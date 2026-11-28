@@ -100,6 +100,34 @@ pub fn validate(fields: ProfileFields) -> Result<ProfileFields> {
 }
 
 impl Users {
+    /// The names people show, in one read: the name of their profile, their given and family names, or else their
+    /// username; for a module that already decided the caller sees these people.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn names(&self, ids: &[AccountId]) -> Result<std::collections::HashMap<AccountId, String>> {
+        let rows = sqlx::query(sql(format!(
+            "select account_id, nullif(trim(coalesce(display_name, '')), '') as shown,
+                    nullif(trim(concat_ws(' ', given_name, family_name)), '') as full
+             from {} where account_id = any($1)",
+            self.table("profile")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut names = self.identity.usernames(ids).await?;
+        for row in &rows {
+            let shown: Option<String> = row.get("shown");
+            let full: Option<String> = row.get("full");
+            if let Some(name) = shown.or(full) {
+                names.insert(AccountId::from_uuid(row.get("account_id")), name);
+            }
+        }
+        Ok(names)
+    }
+
     /// The profile of an account, for the account itself or someone with `identity.account.read` in its
     /// campus.
     ///

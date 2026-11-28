@@ -40,7 +40,7 @@ import { optional } from "../../../../api/server";
 import type { Me } from "../../../../api/types";
 import { AccountsList } from "../../../../features/admin/people/AccountsList";
 import { EmptyState } from "../../../../features/shell/EmptyState";
-import { currentAccount } from "../../../../features/session/current-account";
+import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The accounts of the campus of the person. */
 export default async function PeoplePage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const first = await optional<{ readonly items: readonly Me[]; readonly next: string | null } | null>(`/identity/campuses/${campus}/accounts?limit=25`, null);
   if (!first) return <EmptyState icon="groups" message={t("admin.people.denied")} />;

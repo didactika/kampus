@@ -42,7 +42,7 @@ import { type Provider, Providers } from "../../../../../../features/admin/metho
 import { leveled } from "../../../../../../features/admin/settings/levels";
 import { ModuleSettings } from "../../../../../../features/admin/settings/ModuleSettings";
 import { METHOD } from "../../../../../../features/admin/sections";
-import { currentAccount } from "../../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
 
 /** The props of the page. */
@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: MethodProps): Promise<Metadat
 /** An access method. */
 export default async function MethodPage({ params, searchParams }: MethodProps) {
   const { method } = await params;
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   if (method === "providers") {
     return <Providers campus={campus} providers={await optional<Provider[]>(`/identity/campuses/${campus}/identity-providers`, [])} />;

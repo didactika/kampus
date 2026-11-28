@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { ThemeEditor } from "../../../../../features/admin/appearance/ThemeEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -49,7 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The theme of the campus. */
 export default async function ThemePage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const theme = await optional<{ readonly tokens: Record<string, string>; readonly origins: Record<string, { readonly from: string; readonly scope?: string }> } | null>(`/customise/scopes/${campus}/theme`, null);
   const own = Object.values(theme?.origins ?? {}).some((o) => o.from === "scope" && o.scope === campus);
   return <ThemeEditor scope={campus} tokens={theme?.tokens ?? {}} own={own} />;

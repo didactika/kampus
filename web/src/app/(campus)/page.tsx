@@ -44,7 +44,7 @@ import { optional } from "../../api/server";
 import type { Layout } from "../../api/types";
 import { ArrangedPage } from "../../features/layouts/ArrangedPage";
 import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dashboard/default-layout";
-import { currentAccount } from "../../features/session/current-account";
+import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
 import { WIDGETS } from "../../plugins/widgets.generated";
 
@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The home of the person: their own arrangement, or the one of their campus until they make one. */
 export default async function HomePage() {
-  const [account, { language }] = [(await currentAccount())!, await requestI18n()];
+  const [account, { language }] = [(await signedInAccount()), await requestI18n()];
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
   const widgets = await Promise.all(

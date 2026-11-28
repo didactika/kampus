@@ -59,10 +59,12 @@ export interface CourseHeaderProps {
   readonly activities: number;
   /** Whether the person builds its content, and so is offered its editor. */
   readonly builds?: boolean;
+  /** Whether the person reads its participants, and so is offered their page. */
+  readonly enrols?: boolean;
 }
 
 /** `<CourseHeader course={…} categoryPath="Science" activities={12} />` */
-export function CourseHeader({ course, categoryPath, activities, builds = false }: CourseHeaderProps) {
+export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false }: CourseHeaderProps) {
   const { t, day } = useI18n();
   const dates =
     course.starts_at && course.ends_at ? t("course.dates", { from: day(course.starts_at), to: day(course.ends_at) }) : course.starts_at ? t("course.starts", { date: day(course.starts_at) }) : null;
@@ -92,10 +94,19 @@ export function CourseHeader({ course, categoryPath, activities, builds = false 
             {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={course.language_code.toUpperCase()} variant="outlined" /> : null}
             <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />
           </Stack>
-          {builds ? (
-            <Button component={Link} href={`/courses/${course.id}/content`} variant="contained" startIcon={<Icon name="edit_note" size="small" />} sx={{ mt: 2.5 }}>
-              {t("builder.open")}
-            </Button>
+          {builds || enrols ? (
+            <Stack direction="row" spacing={1} sx={{ mt: 2.5, flexWrap: "wrap" }}>
+              {builds ? (
+                <Button component={Link} href={`/courses/${course.id}/content`} variant="contained" startIcon={<Icon name="edit_note" size="small" />}>
+                  {t("builder.open")}
+                </Button>
+              ) : null}
+              {enrols ? (
+                <Button component={Link} href={`/courses/${course.id}/participants`} variant="outlined" startIcon={<Icon name="groups" size="small" />}>
+                  {t("participants.open")}
+                </Button>
+              ) : null}
+            </Stack>
           ) : null}
         </Box>
       </Card>

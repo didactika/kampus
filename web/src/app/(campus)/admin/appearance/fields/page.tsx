@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { type FieldKind, FieldsEditor, type FieldView } from "../../../../../features/admin/appearance/FieldsEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -55,7 +55,7 @@ interface FieldsProps {
 /** The custom fields of the campus. */
 export default async function FieldsPage({ searchParams }: FieldsProps) {
   const asked = (await searchParams)["kind"];
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const kinds = await optional<FieldKind[]>("/customise/field-kinds", []);
   const kind = kinds.find((k) => k.code === asked)?.code ?? kinds[0]?.code ?? "";
   const fields = kind ? await optional<FieldView[]>(`/customise/scopes/${campus}/fields?kind=${encodeURIComponent(kind)}`, []) : [];

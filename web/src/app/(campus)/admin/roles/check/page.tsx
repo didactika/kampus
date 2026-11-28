@@ -41,7 +41,7 @@ import type { PermissionInfo, RoleView } from "../../../../../api/types";
 import { Explain } from "../../../../../features/admin/roles/Explain";
 import { EmptyState } from "../../../../../features/shell/EmptyState";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -52,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The page, read on the server. */
 export default async function Page() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const [roles, permissions] = await Promise.all([
     optional<RoleView[] | null>(`/access/scopes/${campus}/roles`, null),

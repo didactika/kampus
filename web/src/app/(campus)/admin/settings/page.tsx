@@ -39,11 +39,11 @@ import { redirect } from "next/navigation";
 import { optional } from "../../../../api/server";
 import type { ScopeSetting } from "../../../../api/types";
 import { settingsHref } from "../../../../features/admin/sections";
-import { currentAccount } from "../../../../features/session/current-account";
+import { signedInAccount } from "../../../../features/session/current-account";
 
 /** Goes to the settings of the first module, or to the administration without any. */
 export default async function SettingsPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const first = (await optional<ScopeSetting[]>(`/settings/scopes/${campus}`, [])).map((s) => s.module).sort()[0];
   redirect(first ? settingsHref(first) : "/admin");
 }

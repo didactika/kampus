@@ -101,6 +101,22 @@ test("a category and a course of the administration, in every tab, have no WCAG 
   expect(errors, "the pages render on the server as in the browser").toEqual([]);
 });
 
+test("the participants of a course, in every tab, and the editor of its content have no WCAG 2.2 AA violations", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = page.url().split("/courses/")[1]!;
+  for (const path of [`/courses/${course}/participants`, `/courses/${course}/participants?tab=methods`, `/courses/${course}/participants?tab=requests`, `/courses/${course}/participants?tab=groups`, `/courses/${course}/content`]) {
+    const answer = await page.goto(path);
+    if (answer?.status() === 404) continue;
+    await page.waitForLoadState("networkidle");
+    await expectAccessible(page);
+  }
+  expect(errors, "the pages render on the server as in the browser").toEqual([]);
+});
+
 for (const path of ["/sign-in", "/recovery", "/invitation#token=check", "/recovery/complete", "/email/confirm#token=check"]) {
   test(`${path} before signing in has no WCAG 2.2 AA violations`, async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, colorScheme: test.info().project.use.colorScheme });

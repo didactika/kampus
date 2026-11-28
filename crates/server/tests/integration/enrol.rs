@@ -94,6 +94,13 @@ async fn people_enrol_themselves_with_a_key() {
         .call(Method::GET, &participants, Some(&admin), &[], None)
         .await;
     assert_eq!(listed.body.as_array().unwrap().len(), 1);
+    assert!(
+        listed.body[0]["name"]
+            .as_str()
+            .is_some_and(|name| !name.is_empty()),
+        "a participant shows a name: {}",
+        listed.body
+    );
     let hidden = site.call(Method::GET, &participants, Some(&lea), &[], None).await;
     assert_eq!(
         hidden.status,

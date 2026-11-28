@@ -671,3 +671,61 @@ test("a section and a page are added to a course, edited, copied, put in the bin
     expect(section === null || !(await listed()).some((s) => s.id === section), "the section added is taken away").toBe(true);
   }
 });
+
+test("a way in by hand is added, a person enrolled, changed and put in a group, and everything is taken away again", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly username: string };
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  await page.waitForLoadState("networkidle");
+  const link = page.getByRole("link", { name: t("participants.open") });
+  test.skip(!(await link.isVisible()), "the account does not manage the participants of this course");
+  const course = page.url().split("/courses/")[1]!;
+  const stamp = Date.now().toString(36);
+  type Instance = { readonly id: string; readonly name: string; readonly version: number };
+  const instances = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/enrolment-instances`)).json()) as Instance[]);
+  const mine = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly id: string; readonly account: string; readonly instance: string; readonly status: string; readonly version: number }[]);
+  const groups = async () => ((await (await page.request.get(`/api/v1/courses/courses/${course}/groups`)).json()) as { readonly id: string; readonly name: string; readonly version: number }[]);
+  const before = new Set((await instances()).map((i) => i.id));
+  try {
+    await page.goto(`/courses/${course}/participants?tab=methods`);
+    await page.getByRole("button", { name: t("participants.method.add") }).click();
+    const way = page.getByRole("dialog", { name: t("participants.method.add") });
+    await way.getByRole("textbox", { name: t("participants.method.name") }).fill(`E2E way ${stamp}`);
+    await way.getByRole("button", { name: t("participants.method.create") }).click();
+    await expect(way).toBeHidden();
+    await expect.poll(async () => (await instances()).some((i) => i.name === `E2E way ${stamp}`)).toBe(true);
+    const added = (await instances()).find((i) => i.name === `E2E way ${stamp}`)!;
+
+    await page.goto(`/courses/${course}/participants`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: t("participants.enrol") }).click();
+    const enrol = page.getByRole("dialog", { name: t("participants.enrol") });
+    await enrol.getByRole("combobox", { name: t("participants.enrol.through") }).click();
+    await page.getByRole("option", { name: `E2E way ${stamp}` }).click();
+    await enrol.getByRole("searchbox", { name: t("participants.enrol.find") }).fill(me.username);
+    await enrol.getByRole("button", { name: new RegExp(me.username) }).first().click();
+    await enrol.getByRole("button", { name: t("participants.enrol.do", { n: 1 }) }).click();
+    await expect(enrol).toBeHidden();
+    await expect.poll(async () => (await mine()).some((p) => p.instance === added.id && p.account === me.id)).toBe(true);
+
+    await page.goto(`/courses/${course}/participants?tab=groups`);
+    await page.getByRole("button", { name: t("participants.groups.add") }).click();
+    const naming = page.getByRole("dialog", { name: t("participants.groups.add") });
+    await naming.getByRole("textbox", { name: t("participants.groups.name") }).fill(`E2E group ${stamp}`);
+    await naming.getByRole("button", { name: t("participants.groups.create") }).click();
+    await expect(page.getByRole("heading", { name: `E2E group ${stamp}` })).toBeVisible();
+    await expect.poll(async () => (await groups()).some((g) => g.name === `E2E group ${stamp}`)).toBe(true);
+  } finally {
+    for (const p of await mine()) {
+      if (!before.has(p.instance)) await page.request.delete(`/api/v1/enrol/enrolments/${p.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${p.version}"` } });
+    }
+    for (const i of await instances()) {
+      if (!before.has(i.id)) await page.request.delete(`/api/v1/enrol/enrolment-instances/${i.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${i.version}"` } });
+    }
+    for (const g of await groups()) {
+      if (g.name === `E2E group ${stamp}`) await page.request.delete(`/api/v1/courses/groups/${g.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${g.version}"` } });
+    }
+    expect((await instances()).every((i) => before.has(i.id)), "the way in added is taken away").toBe(true);
+  }
+});

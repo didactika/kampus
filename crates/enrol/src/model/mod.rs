@@ -263,6 +263,26 @@ pub struct Enrolment {
     pub version: i32,
 }
 
+/// An enrolment with the name its person shows, as the participants of a course list it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Participant {
+    /// The enrolment.
+    #[serde(flatten)]
+    pub enrolment: Enrolment,
+    /// The name the person shows.
+    pub name: String,
+}
+
+/// A pending request with the name its person shows, as the requests of a course list it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct NamedRequest {
+    /// The request.
+    #[serde(flatten)]
+    pub request: Request,
+    /// The name the person shows.
+    pub name: String,
+}
+
 /// A change to an enrolment.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 pub struct EnrolmentChange {
