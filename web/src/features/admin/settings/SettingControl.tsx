@@ -61,7 +61,7 @@ const SHORT = 14;
 
 /** The props of `SettingControl`. */
 export interface SettingControlProps {
-  readonly setting: ScopeSetting;
+  readonly setting: Pick<ScopeSetting, "key" | "kind" | "summary">;
   readonly value: unknown;
   readonly onChange: (value: unknown) => void;
   readonly disabled: boolean;

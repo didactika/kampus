@@ -87,6 +87,34 @@ impl Activities {
         Ok(purged)
     }
 
+    /// Removes for good a course module waiting in the recycle bin, before its time there ends; needs
+    /// `activities.module.manage` where it is.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`activities.not_in_bin`) for a course module that is not in the bin, `permission_denied`
+    /// without the permission.
+    pub async fn empty_from_bin(&self, actor: &kampus_access::Actor, id: ModuleId) -> Result<()> {
+        let scope: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select m.scope_id from {} b join {} m on m.id = b.course_module_id where b.course_module_id = $1",
+            self.table("bin_item"),
+            self.table("course_module")
+        )))
+        .bind(id.as_uuid())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let scope = scope.ok_or_else(|| kampus_common::Error::not_found("activities.not_in_bin"))?;
+        self.access
+            .require(
+                actor,
+                crate::permissions::MODULE_MANAGE,
+                kampus_access::ScopeId::from_uuid(scope),
+            )
+            .await?;
+        self.remove_for_good(id).await
+    }
+
     /// Removes a course module with its scope and its file, in one transaction.
     async fn remove_for_good(&self, id: ModuleId) -> Result<()> {
         let mut tx = self.db.begin().await?;

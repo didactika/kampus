@@ -620,6 +620,20 @@ async fn a_deleted_course_module_waits_in_the_bin_and_comes_back_or_is_purged() 
             .code(),
         "activities.section_gone"
     );
+    w.activities.empty_from_bin(&w.admin, a.id).await.unwrap();
+    assert_eq!(
+        w.activities.bin(&w.admin, w.course.id).await.unwrap().len(),
+        0,
+        "removed for good before its time ends"
+    );
+    assert_eq!(
+        w.activities
+            .empty_from_bin(&w.admin, a.id)
+            .await
+            .unwrap_err()
+            .code(),
+        "activities.not_in_bin"
+    );
     w.drop().await;
 }
 

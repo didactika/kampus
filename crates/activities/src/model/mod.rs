@@ -128,6 +128,17 @@ pub struct ActivityType {
     pub features: Vec<String>,
     /// Whether course modules of it may be added.
     pub enabled: bool,
+    /// The settings each of its course modules keeps, with their kinds, to build their fields.
+    pub settings: Vec<TypeSetting>,
+}
+
+/// A setting a type of activity keeps for each of its course modules.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct TypeSetting {
+    /// Its key, unique in the type.
+    pub key: String,
+    /// The kind of value it takes, with its default and bounds.
+    pub kind: kampus_module::StoredKind,
 }
 
 /// A course module in the recycle bin.

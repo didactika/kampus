@@ -83,7 +83,7 @@ const MODULES: &[Operation] = &[
         .returns::<crate::Module>(),
     Operation::delete(
         "/course-modules/{id}",
-        "Put a course module in the recycle bin (query `permanent`)",
+        "Put a course module in the recycle bin (query `remove_conditions` takes away the conditions that depend on it)",
     )
     .no_content(),
     Operation::post(
@@ -95,6 +95,7 @@ const MODULES: &[Operation] = &[
     Operation::post("/course-modules/{id}/copy", "Copy a course module to a section")
         .body::<Destination>()
         .creates::<crate::Module>(),
+    Operation::delete("/course-modules/{id}/bin", "Remove for good a course module waiting in the recycle bin").no_content(),
     Operation::post(
         "/course-modules/{id}/restore",
         "Restore a course module from the recycle bin",
@@ -204,6 +205,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/course-modules/{id}/move", post(move_to))
         .route("/course-modules/{id}/copy", post(copy))
         .route("/course-modules/{id}/restore", post(restore))
+        .route("/course-modules/{id}/bin", axum::routing::delete(empty_from_bin))
         .route("/course-modules/{id}/file", get(file).put(set_file))
         .route(
             "/course-modules/{id}/conditions",
@@ -409,6 +411,21 @@ struct RemoveOptions {
     /// Removes the access conditions that depend on it instead of refusing.
     #[serde(default)]
     remove_conditions: bool,
+}
+
+/// Removes for good a course module waiting in the recycle bin.
+async fn empty_from_bin(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+) -> ApiResult<StatusCode> {
+    let module: ModuleId = id(&module)?;
+    let activities = shared.activities()?;
+    let actor = shared
+        .acting(&caller, MODULE_MANAGE, activities.scope_of(module).await?)
+        .await?;
+    activities.empty_from_bin(actor, module).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The access conditions of a course module.
