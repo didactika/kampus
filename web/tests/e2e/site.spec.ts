@@ -42,6 +42,9 @@ import { expect, test } from "@playwright/test";
 import { translator } from "../../src/i18n/translator";
 import { tAccount as t } from "./support";
 
+// Each test changes the whole site, so they run one after another.
+test.describe.configure({ mode: "serial" });
+
 test("a language uninstalled is no longer offered, and installed again it is; the base one stays installed", async ({ page }) => {
   const installed = async () => ((await (await page.request.get("/api/v1/customise/languages")).json()) as { readonly installed: readonly string[]; readonly default: string });
   const before = await installed();

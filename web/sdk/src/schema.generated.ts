@@ -270,8 +270,25 @@ export type paths = {
         /** Replace a course module */
         put: operations["put_activities_course_modules_id"];
         post?: never;
-        /** Put a course module in the recycle bin (query `permanent`) */
+        /** Put a course module in the recycle bin (query `remove_conditions` takes away the conditions that depend on it) */
         delete: operations["delete_activities_course_modules_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/course-modules/{id}/bin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove for good a course module waiting in the recycle bin */
+        delete: operations["delete_activities_course_modules_id_bin"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4275,6 +4292,8 @@ export type components = {
             features: string[];
             /** @description `activity` or `material`. */
             kind: string;
+            /** @description The settings each of its course modules keeps, with their kinds, to build their fields. */
+            settings: components["schemas"]["TypeSetting"][];
             /** @description What it is. */
             summary: string;
         };
@@ -7323,6 +7342,13 @@ export type components = {
             /** @description The codes of the rules it requires. */
             required: string[];
         };
+        /** @description A setting a type of activity keeps for each of its course modules. */
+        TypeSetting: {
+            /** @description Its key, unique in the type. */
+            key: string;
+            /** @description The kind of value it takes, with its default and bounds. */
+            kind: components["schemas"]["StoredKind"];
+        };
         /** @description An upload: permission to send one file into an area, for a while. */
         Upload: {
             /** @description The area. */
@@ -8171,6 +8197,38 @@ export interface operations {
         };
     };
     delete_activities_course_modules_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_activities_course_modules_id_bin: {
         parameters: {
             query?: never;
             header: {

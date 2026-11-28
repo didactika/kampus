@@ -55,7 +55,7 @@ use kampus_module::{ActivityTypeDeclaration, Module as Declared};
 
 pub use model::{
     ActivityType, Availability, BinItem, ConditionNode, Conditions, Module, ModuleFields, ModuleId,
-    ModuleState, Operator, Restricted,
+    ModuleState, Operator, Restricted, TypeSetting,
 };
 pub use module::MODULE;
 pub use service::exception::{Exception, ExceptionId, Target, Values};

@@ -219,6 +219,13 @@
             "description": "`activity` or `material`.",
             "type": "string"
           },
+          "settings": {
+            "description": "The settings each of its course modules keeps, with their kinds, to build their fields.",
+            "items": {
+              "$ref": "#/components/schemas/TypeSetting"
+            },
+            "type": "array"
+          },
           "summary": {
             "description": "What it is.",
             "type": "string"
@@ -229,7 +236,8 @@
           "kind",
           "summary",
           "features",
-          "enabled"
+          "enabled",
+          "settings"
         ],
         "type": "object"
       },
@@ -7239,6 +7247,24 @@
         ],
         "type": "object"
       },
+      "TypeSetting": {
+        "description": "A setting a type of activity keeps for each of its course modules.",
+        "properties": {
+          "key": {
+            "description": "Its key, unique in the type.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredKind",
+            "description": "The kind of value it takes, with its default and bounds."
+          }
+        },
+        "required": [
+          "key",
+          "kind"
+        ],
+        "type": "object"
+      },
       "Upload": {
         "description": "An upload: permission to send one file into an area, for a while.",
         "properties": {
@@ -8735,7 +8761,7 @@
             "token": []
           }
         ],
-        "summary": "Put a course module in the recycle bin (query `permanent`)",
+        "summary": "Put a course module in the recycle bin (query `remove_conditions` takes away the conditions that depend on it)",
         "tags": [
           "activities"
         ]
@@ -8933,6 +8959,57 @@
           }
         ],
         "summary": "Replace a course module",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/course-modules/{id}/bin": {
+      "delete": {
+        "operationId": "delete_activities_course_modules_id_bin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Remove for good a course module waiting in the recycle bin",
         "tags": [
           "activities"
         ]

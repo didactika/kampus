@@ -214,12 +214,30 @@ impl Activities {
         .map_err(kampus_db::classify)?;
         Ok(rows
             .iter()
-            .map(|r| ActivityType {
-                code: r.get("code"),
-                kind: r.get("kind"),
-                summary: r.get("summary"),
-                features: serde_json::from_value(r.get("features")).unwrap_or_default(),
-                enabled: r.get("enabled"),
+            .map(|r| {
+                let code: String = r.get("code");
+                let settings = self
+                    .modules
+                    .iter()
+                    .flat_map(|m| m.activity_types.iter())
+                    .find(|t| t.code == code)
+                    .map_or_else(Vec::new, |t| {
+                        t.settings
+                            .iter()
+                            .map(|s| crate::TypeSetting {
+                                key: s.key.to_owned(),
+                                kind: s.kind.into(),
+                            })
+                            .collect()
+                    });
+                ActivityType {
+                    code,
+                    kind: r.get("kind"),
+                    summary: r.get("summary"),
+                    features: serde_json::from_value(r.get("features")).unwrap_or_default(),
+                    enabled: r.get("enabled"),
+                    settings,
+                }
             })
             .collect())
     }

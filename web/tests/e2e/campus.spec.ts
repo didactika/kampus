@@ -590,3 +590,71 @@ test("a picture is chosen, framed and used in the profile, and taken away again"
     if (!had && (await page.request.get(`/api/v1/users/accounts/${me.id}/picture`)).ok()) await page.request.delete("/api/v1/users/me/picture", { headers: { "X-Kampus": "1" } });
   }
 });
+
+test("a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was", async ({ page }) => {
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  await page.waitForLoadState("networkidle");
+  const editor = page.getByRole("link", { name: t("builder.open") });
+  test.skip(!(await editor.isVisible()), "the account does not build this course");
+  await editor.click();
+  await expect(page.getByRole("heading", { level: 1, name: t("builder.title") })).toBeVisible();
+  const course = page.url().split("/courses/")[1]!.split("/")[0]!;
+  type Listed = { readonly id: string; readonly title: string | null; readonly version: number };
+  const listed = async () => ((await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as Listed[]);
+  // What the course held before, so whatever the test adds is taken away, even when it stops half way.
+  const before = new Set((await listed()).map((s) => s.id));
+  const made: string[] = [];
+  let section: string | null = null;
+  const title = `E2E section ${Date.now().toString(36)}`;
+  try {
+    await page.getByRole("button", { name: t("builder.section.add") }).first().click();
+    const naming = page.getByRole("dialog", { name: t("builder.section.add") });
+    await naming.getByRole("textbox", { name: t("builder.section.title") }).fill(title);
+    await expect(naming.getByRole("button", { name: t("builder.section.create") })).toBeEnabled();
+    await naming.getByRole("button", { name: t("builder.section.create") }).click();
+    await expect(naming).toBeHidden();
+    const card = page.getByRole("region", { name: title, exact: true });
+    await expect(card).toBeVisible({ timeout: 10_000 });
+    await expect.poll(async () => (await listed()).some((s) => s.title === title)).toBe(true);
+    section = (await listed()).find((s) => s.title === title)!.id;
+
+    await card.getByRole("button", { name: t("builder.add") }).click();
+    await page.getByRole("dialog", { name: t("builder.add") }).getByRole("button", { name: new RegExp(t("activities.page.type")) }).click();
+    const dialog = page.getByRole("dialog", { name: new RegExp(t("builder.module.edit", { name: "" }).trim().slice(0, 6)) });
+    await dialog.getByRole("textbox", { name: t("builder.module.title") }).fill("E2E page");
+    await dialog.getByRole("button", { name: t("builder.module.save") }).click();
+    await expect(dialog).toBeHidden();
+    const list = card.getByRole("list", { name: t("builder.modules.of", { name: title }) });
+    await expect(list.getByText("E2E page")).toBeVisible();
+    const modules = async () => ((await (await page.request.get(`/api/v1/activities/sections/${section}/course-modules`)).json()) as { readonly id: string }[]).map((m) => m.id);
+    made.push(...(await modules()));
+
+    // Each change is waited for in the API and on the page before the next one, since every change reads the page again.
+    await list.getByRole("button", { name: `${t("builder.copy")}: E2E page` }).click();
+    await expect.poll(async () => (await modules()).length).toBe(2);
+    await expect(list.getByText("E2E page")).toHaveCount(2);
+    made.push(...(await modules()).filter((id) => !made.includes(id)));
+    const remove = list.getByRole("button", { name: `${t("builder.delete")}: E2E page` }).last();
+    await expect(remove).toBeEnabled();
+    await remove.click();
+    await expect.poll(async () => (await modules()).length).toBe(1);
+    await expect(list.getByText("E2E page")).toHaveCount(1);
+    const bin = page.getByRole("region", { name: t("builder.bin") });
+    const restore = bin.getByRole("listitem").filter({ hasText: "E2E page" }).first().getByRole("button", { name: t("builder.restore") });
+    await expect(restore).toBeEnabled();
+    await restore.click();
+    await expect.poll(async () => (await modules()).length).toBe(2);
+    await expect(list.getByText("E2E page")).toHaveCount(2);
+  } finally {
+    for (const added of (await listed()).filter((s) => !before.has(s.id))) {
+      const modules = (await (await page.request.get(`/api/v1/activities/sections/${added.id}/course-modules`)).json()) as { readonly id: string }[];
+      // Each course module the test made goes to the bin and is removed from it for good.
+      for (const module of modules.map((m) => m.id)) await page.request.delete(`/api/v1/activities/course-modules/${module}`, { headers: { "X-Kampus": "1" } });
+      for (const module of made) await page.request.delete(`/api/v1/activities/course-modules/${module}/bin`, { headers: { "X-Kampus": "1" } });
+      await page.request.delete(`/api/v1/courses/sections/${added.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${added.version}"` } });
+    }
+    expect(section === null || !(await listed()).some((s) => s.id === section), "the section added is taken away").toBe(true);
+  }
+});
