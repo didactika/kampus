@@ -67,6 +67,9 @@ pub use model::{
 };
 pub use module::MODULE;
 pub use ports::owners::{NoOwners, ScopeOwners};
+pub use service::vocabulary::{
+    FieldKindInfo, RuleActionInfo, RuleActionParameter, RuleTrigger, RuleVocabulary,
+};
 
 /// The customisation of an installation.
 #[derive(Debug, Clone)]

@@ -37,13 +37,18 @@
 
 import { test } from "@playwright/test";
 
+import { expect } from "@playwright/test";
+
 import { expectAccessible, t } from "./support";
 
-for (const path of ["/", "/courses", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/settings/courses", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/terms", "/admin/appearance/features"]) {
-  test(`${path} has no WCAG 2.2 AA violations`, async ({ page }) => {
+for (const path of ["/", "/courses", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/settings/courses", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/terms", "/admin/appearance/features", "/admin/appearance/fields", "/admin/automation/rules", "/admin/automation/packages"]) {
+  test(`${path} has no WCAG 2.2 AA violations and no error in the browser`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await expectAccessible(page);
+    expect(errors, "the page renders on the server as in the browser").toEqual([]);
   });
 }
 

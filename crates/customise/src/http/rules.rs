@@ -51,6 +51,16 @@ use crate::{RuleId, RuleSpec};
 
 /// The operations of rules.
 pub(super) const OPERATIONS: &[Operation] = &[
+    Operation::get(
+        "/field-kinds",
+        "The kinds of entity custom fields can be added to in this build",
+    )
+    .returns::<Vec<crate::FieldKindInfo>>(),
+    Operation::get(
+        "/rule-vocabulary",
+        "The events that trigger rules and the actions rules take in this build",
+    )
+    .returns::<crate::RuleVocabulary>(),
     Operation::get("/scopes/{scope}/rules", "The rules of a scope").returns::<Vec<crate::Rule>>(),
     Operation::post("/scopes/{scope}/rules", "Create a rule in a scope")
         .body::<crate::RuleSpec>()
@@ -66,6 +76,8 @@ pub(super) const OPERATIONS: &[Operation] = &[
 /// The routes.
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
+        .route("/rule-vocabulary", get(vocabulary))
+        .route("/field-kinds", get(field_kinds))
         .route("/scopes/{scope}/rules", get(list).post(create))
         .route("/rules/{id}", get(read).put(update).delete(remove))
         .route("/rules/{id}/runs", get(runs))
@@ -148,4 +160,14 @@ async fn runs(
     let stored = customise.rule(id::<RuleId>(&rule)?).await?;
     shared.acting(&caller, RULE_MANAGE, stored.scope).await?;
     Ok(Json(customise.rule_runs(stored.id).await?).into_response())
+}
+
+/// The vocabulary of rules.
+async fn vocabulary(State(shared): State<Shared>) -> ApiResult<Response> {
+    Ok(Json(shared.customise()?.rule_vocabulary()).into_response())
+}
+
+/// The kinds of entity custom fields can be added to.
+async fn field_kinds(State(shared): State<Shared>) -> ApiResult<Response> {
+    Ok(Json(shared.customise()?.field_kinds()).into_response())
 }

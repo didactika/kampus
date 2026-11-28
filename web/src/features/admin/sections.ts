@@ -101,6 +101,15 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
         { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu" },
         { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate" },
         { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune" },
+        { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note" },
+      ],
+    },
+    {
+      id: "automation",
+      label: "admin.category.automation",
+      pages: [
+        { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt" },
+        { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive" },
       ],
     },
     {

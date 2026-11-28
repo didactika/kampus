@@ -1,9 +1,11 @@
 {
+  "courses.category.fieldkind": "Categories",
   "courses.category.manage.permission": "Manage categories",
   "courses.category.term": "Category",
   "courses.course.archive.permission": "Archive courses",
   "courses.course.create.permission": "Create courses",
   "courses.course.delete.permission": "Delete courses",
+  "courses.course.fieldkind": "Courses",
   "courses.course.term": "Course",
   "courses.course.update.permission": "Change courses",
   "courses.group.courses": "Courses",

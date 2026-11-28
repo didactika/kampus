@@ -91,7 +91,7 @@ export function NotificationRow({ notification: n, onRead, dense = false }: Noti
           {describe(t, n.type)}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          <time dateTime={n.created_at} title={date(n.created_at)}>
+          <time dateTime={n.created_at} title={date(n.created_at)} suppressHydrationWarning>
             {relative(n.created_at)}
           </time>
           {course && !dense ? ` · ${t("notifications.open")}` : null}

@@ -447,3 +447,46 @@ async fn every_term_of_a_scope_is_read_in_a_language() {
 
     site.drop().await;
 }
+
+#[tokio::test]
+async fn the_vocabulary_of_rules_lists_the_events_of_the_build_with_their_fields() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let vocabulary = site
+        .call(
+            Method::GET,
+            "/api/v1/customise/rule-vocabulary",
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(vocabulary.status, StatusCode::OK, "{}", vocabulary.body);
+    let triggers = vocabulary.body["triggers"].as_array().unwrap();
+    assert!(
+        !triggers.is_empty() && triggers.iter().all(|t| t["fields"].is_array()),
+        "{}",
+        vocabulary.body
+    );
+    assert!(vocabulary.body["actions"].is_array());
+    let kinds = site
+        .call(
+            Method::GET,
+            "/api/v1/customise/field-kinds",
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert!(
+        kinds
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k["code"] == "courses.course"),
+        "{}",
+        kinds.body
+    );
+    site.drop().await;
+}
