@@ -508,6 +508,80 @@ async fn the_sizes_of_page_of_lists_are_read_by_anyone_and_only_sensible_ones_ke
 }
 
 #[tokio::test]
+async fn the_logo_of_a_campus_is_set_from_an_upload_read_by_anyone_and_taken_away() {
+    const PIXEL: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0";
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let opened = site
+        .call(
+            Method::POST,
+            "/api/v1/files/uploads",
+            Some(&admin),
+            &[],
+            Some(json!({ "area": "customise.brand", "scope": site.campus.to_string(), "name": "logo.png", "size": PIXEL.len() })),
+        )
+        .await;
+    assert_eq!(opened.status, StatusCode::CREATED, "{}", opened.body);
+    let upload = opened.body["id"].as_str().unwrap().to_owned();
+    let sent = site
+        .send_bytes(
+            Method::PUT,
+            &format!("/api/v1/files/uploads/{upload}"),
+            &admin,
+            PIXEL,
+        )
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let file = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/files/uploads/{upload}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(file.status, StatusCode::CREATED, "{}", file.body);
+    let brand = format!("/api/v1/customise/scopes/{}/brand", site.campus);
+    let given = site
+        .call(
+            Method::PUT,
+            &format!("{brand}/logo"),
+            Some(&admin),
+            &[],
+            Some(json!({ "file": file.body["id"] })),
+        )
+        .await;
+    assert_eq!(given.status, StatusCode::NO_CONTENT, "{}", given.body);
+    let read = site.call(Method::GET, &brand, None, &[], None).await;
+    assert_eq!(
+        read.status,
+        StatusCode::OK,
+        "anyone reads the brand: {}",
+        read.body
+    );
+    assert_eq!(read.body[0]["kind"], "logo");
+    assert!(
+        read.body[0]["url"].as_str().unwrap().contains("/files/"),
+        "{}",
+        read.body
+    );
+    let gone = site
+        .call(
+            Method::PUT,
+            &format!("{brand}/logo"),
+            Some(&admin),
+            &[],
+            Some(json!({ "file": null })),
+        )
+        .await;
+    assert_eq!(gone.status, StatusCode::NO_CONTENT);
+    let read = site.call(Method::GET, &brand, None, &[], None).await;
+    assert_eq!(read.body, json!([]));
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn every_term_of_a_scope_is_read_in_a_language() {
     let site = site().await;
     let admin = site.session("admin").await;

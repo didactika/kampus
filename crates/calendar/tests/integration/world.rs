@@ -94,9 +94,9 @@ pub(crate) async fn world() -> World {
         &kampus_access::MODULE,
         &kampus_identity::MODULE,
         &kampus_settings::MODULE,
+        &kampus_files::MODULE,
         &kampus_customise::MODULE,
         &kampus_courses::MODULE,
-        &kampus_files::MODULE,
         &kampus_activities::MODULE,
         &kampus_calendar::MODULE,
     ];

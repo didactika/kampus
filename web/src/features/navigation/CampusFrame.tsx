@@ -119,12 +119,14 @@ export interface CampusFrameProps {
   readonly administers?: boolean;
   /** The address of the handbook, for the help of each screen; no help link without it. */
   readonly help?: string | null;
+  /** The logo and the mark of the campus, when it has them. */
+  readonly brand?: { readonly logo: string | null; readonly mark: string | null };
   /** The page. */
   readonly children: ReactNode;
 }
 
 /** The frame of the pages of a campus. */
-export function CampusFrame({ account, profile, menu, footer = [], unread = 0, administers = false, help, children }: CampusFrameProps) {
+export function CampusFrame({ account, profile, menu, footer = [], unread = 0, administers = false, help, children, brand }: CampusFrameProps) {
   const { t, language } = useI18n();
   const places: Place[] = menu.length
     ? placesOf(menu, language)
@@ -198,10 +200,16 @@ export function CampusFrame({ account, profile, menu, footer = [], unread = 0, a
             <Icon name="menu" />
           </IconButton>
           <Box component={Link} href="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", mr: 3 }}>
-            <Box component="img" src="/kampus-icon.svg" alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
-            <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
-              {t("app.name")}
-            </Typography>
+            {brand?.logo ? (
+              <Box component="img" src={brand.logo} alt={t("app.name")} sx={{ blockSize: 36, maxInlineSize: 200, objectFit: "contain" }} />
+            ) : (
+              <>
+                <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: 1 }} />
+                <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
+                  {t("app.name")}
+                </Typography>
+              </>
+            )}
           </Box>
           <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}>
             {shown.map((place) => {

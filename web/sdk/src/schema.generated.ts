@@ -1326,6 +1326,40 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/customise/scopes/{scope}/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo and the mark that apply in a scope, with links to read them */
+        get: operations["get_customise_scopes_scope_brand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/scopes/{scope}/brand/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the logo or the mark of a scope from an uploaded file, or take it away with null */
+        put: operations["put_customise_scopes_scope_brand_kind"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customise/scopes/{scope}/fields": {
         parameters: {
             query?: never;
@@ -4309,6 +4343,25 @@ export type components = {
             title: string;
             /** @description Its type. */
             type: string;
+        };
+        /** @description A kind of asset of the brand. */
+        BrandKind: "logo" | "mark";
+        /** @description An asset of the brand that applies in a scope. */
+        BrandView: {
+            /**
+             * Format: uuid
+             * @description Its file.
+             */
+            file: string;
+            /** @description What it is. */
+            kind: components["schemas"]["BrandKind"];
+            /**
+             * Format: uuid
+             * @description The scope that set it.
+             */
+            scope: string;
+            /** @description A link that reads it for a few minutes. */
+            url: string;
         };
         /** @description What a campus sets for a type on a channel. */
         CampusDefault: {
@@ -12229,6 +12282,80 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RuleRun"][];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_scopes_scope_brand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_customise_scopes_scope_brand_kind: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                kind: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A file uploaded into `customise.brand`, or null to take the asset away.
+                     */
+                    file?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

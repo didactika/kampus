@@ -65,6 +65,7 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-files = { path = "../files" }
 sqlx.workspace = true
 tokio.workspace = true
 uuid.workspace = true

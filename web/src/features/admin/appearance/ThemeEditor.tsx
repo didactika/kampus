@@ -52,6 +52,7 @@ import { Button, ChangesBar, SectionCard, TextField, useToast } from "@kampus/ui
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
+import { BrandAssets } from "./BrandAssets";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 
 /** The colours with a role of their own. */
@@ -164,6 +165,7 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
       />
       <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) 320px" }, alignItems: "start" }}>
         <Stack spacing={2.5}>
+          <BrandAssets scope={scope} />
           <SectionCard title={t("admin.theme.colours")} lead={t("admin.theme.colours.lead")}>
             <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
               {COLOURS.map((name) => (

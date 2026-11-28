@@ -118,9 +118,9 @@ pub(crate) async fn world() -> World {
         &kampus_access::MODULE,
         &kampus_identity::MODULE,
         &kampus_settings::MODULE,
+        &kampus_files::MODULE,
         &kampus_customise::MODULE,
         &kampus_courses::MODULE,
-        &kampus_files::MODULE,
         &kampus_activities::MODULE,
     ];
     let schemas: Vec<_> = modules.iter().map(|m| m.schema()).collect();

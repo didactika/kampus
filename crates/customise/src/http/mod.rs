@@ -35,6 +35,7 @@
 //! The HTTP routes of customisation: the words of a scope, its feature flags and its custom fields here,
 //! its layouts, menus and theme in [`pages`], its rules in [`rules`], and its packages in [`packages`].
 
+mod brand;
 mod packages;
 mod pages;
 mod rules;
@@ -61,6 +62,7 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
     pages::OPERATIONS,
     rules::OPERATIONS,
     packages::OPERATIONS,
+    brand::OPERATIONS,
 ];
 
 /// The operations of terms, flags and custom fields.
@@ -120,6 +122,8 @@ pub fn routes(context: &ServiceContext) -> Router {
         customise: context.service::<Customise>().ok(),
         identity: context.service::<Identity>().ok(),
         settings: context.service::<kampus_settings::Settings>().ok(),
+        files: context.service::<kampus_files::Files>().ok(),
+        services: context.clone(),
     };
     Router::new()
         .route("/languages", get(languages))
@@ -136,6 +140,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .merge(pages::routes())
         .merge(rules::routes())
         .merge(packages::routes())
+        .merge(brand::routes())
         .with_state(shared)
 }
 
@@ -148,6 +153,10 @@ struct Shared {
     identity: Option<Identity>,
     /// Settings, for the languages of the site.
     settings: Option<kampus_settings::Settings>,
+    /// Files, for the links to the brand.
+    files: Option<kampus_files::Files>,
+    /// The services, which decide who reads a file.
+    services: ServiceContext,
 }
 
 impl Shared {

@@ -109,3 +109,23 @@ test("the sizes of page of the campus are set in its settings and offered by its
     await expect.poll(sizes).toEqual(before);
   }
 });
+
+test("the logo of the campus is sent from the theme, shown at the head of every page, and taken away", async ({ page }) => {
+  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
+  const brand = async () => ((await (await page.request.get(`/api/v1/customise/scopes/${campus}/brand`)).json()) as { readonly kind: string; readonly scope: string }[]);
+  test.skip((await brand()).some((b) => b.kind === "logo" && b.scope === campus), "the campus has a logo of its own, which the test leaves alone");
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  try {
+    await page.goto("/admin/appearance/theme");
+    await expect(page.getByRole("heading", { name: t("admin.brand.title") })).toBeVisible();
+    await page.getByLabel(t("admin.brand.logo"), { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: pixel });
+    await expect.poll(async () => (await brand()).some((b) => b.kind === "logo" && b.scope === campus)).toBe(true);
+    await page.goto("/");
+    await expect(page.getByRole("banner").getByRole("img", { name: t("app.name") })).toBeVisible();
+    await page.goto("/admin/appearance/theme");
+    await page.getByRole("button", { name: t("admin.brand.remove") }).first().click();
+    await expect.poll(async () => (await brand()).some((b) => b.kind === "logo" && b.scope === campus)).toBe(false);
+  } finally {
+    if ((await brand()).some((b) => b.kind === "logo" && b.scope === campus)) await page.request.put(`/api/v1/customise/scopes/${campus}/brand/logo`, { headers: { "X-Kampus": "1" }, data: { file: null } });
+  }
+});

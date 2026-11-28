@@ -380,6 +380,51 @@
         ],
         "type": "object"
       },
+      "BrandKind": {
+        "description": "A kind of asset of the brand.",
+        "oneOf": [
+          {
+            "const": "logo",
+            "description": "The logo, wide, at the head of pages and of mails.",
+            "type": "string"
+          },
+          {
+            "const": "mark",
+            "description": "The mark, square, as the icon of the campus.",
+            "type": "string"
+          }
+        ]
+      },
+      "BrandView": {
+        "description": "An asset of the brand that applies in a scope.",
+        "properties": {
+          "file": {
+            "description": "Its file.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BrandKind",
+            "description": "What it is."
+          },
+          "scope": {
+            "description": "The scope that set it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "url": {
+            "description": "A link that reads it for a few minutes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "file",
+          "scope",
+          "url"
+        ],
+        "type": "object"
+      },
       "CampusDefault": {
         "description": "What a campus sets for a type on a channel.",
         "properties": {
@@ -16692,6 +16737,138 @@
           }
         ],
         "summary": "The last runs of a rule",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/scopes/{scope}/brand": {
+      "get": {
+        "operationId": "get_customise_scopes_scope_brand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrandView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The logo and the mark that apply in a scope, with links to read them",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/scopes/{scope}/brand/{kind}": {
+      "put": {
+        "operationId": "put_customise_scopes_scope_brand_kind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The file of an asset of the brand.",
+                "properties": {
+                  "file": {
+                    "description": "A file uploaded into `customise.brand`, or null to take the asset away.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Set the logo or the mark of a scope from an uploaded file, or take it away with null",
         "tags": [
           "customise"
         ]

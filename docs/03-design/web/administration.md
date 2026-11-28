@@ -56,6 +56,10 @@ System groups gather people of the whole campus, by hand or by a rule over their
 
 The ways people join and sign in (registration by email, invitation, identity providers, guests) are listed together under People, each opening its own settings. A module gives a method its settings by declaring them in a group named `method.<name>`; they show on the page of that method and not with the other settings of the module, so a new way to sign in, from a module or a plugin, joins the list.
 
+## Appearance
+
+The theme of a scope sets its colours, typefaces, size, corners, density, motion and scheme with a live preview, and its brand: the logo, wide, shown at the head of every page and of every mail, and the mark, square, shown beside the name of the campus when it has no logo. Each is set for the scope and what is below it, and a scope that sets none shows the one above, or Kampus's.
+
 ## Courses
 
 The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level.

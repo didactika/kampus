@@ -588,4 +588,32 @@ alter table {schema}.\"placement\" alter column \"position\" drop not null;",
         table: "menu_item",
         column: Column::new("labels", Type::Json("customise.menu_item_labels")).nullable(),
     }],
+}, Step {
+    sequence: 11,
+    name: "the logo and the mark of a scope",
+    revert: &[],
+    action: None,
+    changes: &[Change::CreateTable(Table {
+        name: "brand_asset",
+        columns: &[
+            Column::new("scope_id", Type::Uuid),
+            Column::new("kind", Type::Text),
+            Column::new("file_id", Type::Uuid),
+        ],
+        primary_key: &["scope_id", "kind"],
+        unique: &[&["file_id"]],
+        foreign_keys: &[
+            SCOPE,
+            ForeignKey {
+                columns: &["file_id"],
+                module: Some("files"),
+                table: "file",
+                references: &["id"],
+                on_delete: OnDelete::Cascade,
+            },
+        ],
+        checks: &[Check::OneOf("kind", &["logo", "mark"])],
+        without_natural_key: Some("one asset of each kind per scope"),
+        ..Table::EMPTY
+    })],
 }];
