@@ -67,8 +67,13 @@ export default async function ContentPage({ params }: ContentProps) {
   // The recycle bin is read by whoever manages the course modules of the course, and only they build it.
   const bin = await optional<BinItem[] | null>(`/activities/courses/${id}/bin`, null);
   if (bin === null) notFound();
-  const [sections, types] = await Promise.all([optional<Section[]>(`/courses/courses/${id}/sections`, []), optional<ModuleType[]>("/activities/types", [])]);
+  const [sections, types, groups, tree] = await Promise.all([
+    optional<Section[]>(`/courses/courses/${id}/sections`, []),
+    optional<ModuleType[]>("/activities/types", []),
+    optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${id}/groups`, []),
+    optional<{ readonly records: readonly { readonly id: string; readonly title: string }[] }>(`/records/courses/${id}/records`, { records: [] }),
+  ]);
   const lists = await Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
   const modules = Object.fromEntries(sections.map((s, i) => [s.id, lists[i] ?? []]));
-  return <CourseBuilder course={{ id, full_name: course.full_name }} sections={sections} modules={modules} types={types} bin={bin} />;
+  return <CourseBuilder course={{ id, full_name: course.full_name }} sections={sections} modules={modules} types={types} bin={bin} groups={groups.map((g) => ({ id: g.id, name: g.name }))} records={tree.records.map((r) => ({ id: r.id, title: r.title }))} />;
 }

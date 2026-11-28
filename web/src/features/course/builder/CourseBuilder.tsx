@@ -77,6 +77,9 @@ export interface CourseBuilderProps {
   readonly modules: Readonly<Record<string, readonly CourseModule[]>>;
   readonly types: readonly ModuleType[];
   readonly bin: readonly BinItem[];
+  /** The groups and the grade records of the course, for the conditions that refer to them. */
+  readonly groups: readonly { readonly id: string; readonly name: string }[];
+  readonly records: readonly { readonly id: string; readonly title: string }[];
 }
 
 /** How deep a section is, from the top of the course. */
@@ -91,7 +94,7 @@ function depthOf(section: Section, all: readonly Section[]): number {
 }
 
 /** `<CourseBuilder course={course} sections={sections} modules={modules} types={types} bin={bin} />` */
-export function CourseBuilder({ course, sections, modules, types, bin }: CourseBuilderProps) {
+export function CourseBuilder({ course, sections, modules, types, bin, groups, records }: CourseBuilderProps) {
   const { t, relative } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -345,6 +348,7 @@ export function CourseBuilder({ course, sections, modules, types, bin }: CourseB
       <ModuleDialog
         module={editing}
         type={editing ? typeOf(editing.type) : undefined}
+        refer={{ modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records }}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);

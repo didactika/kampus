@@ -631,6 +631,19 @@ test("a section and a page are added to a course, edited, copied, put in the bin
     const modules = async () => ((await (await page.request.get(`/api/v1/activities/sections/${section}/course-modules`)).json()) as { readonly id: string }[]).map((m) => m.id);
     made.push(...(await modules()));
 
+    // Access: only from a date on, and listed meanwhile.
+    await list.getByRole("button", { name: `${t("builder.edit")}: E2E page` }).click();
+    const access = page.getByRole("dialog", { name: t("builder.module.edit", { name: "E2E page" }) });
+    await access.getByRole("tab", { name: t("builder.module.access") }).click();
+    await access.getByRole("radio", { name: t("conditions.all") }).check();
+    await access.getByLabel(t("conditions.date.from")).fill("2030-01-01T09:00");
+    await access.getByRole("button", { name: t("builder.module.save") }).click();
+    await expect(access).toBeHidden();
+    const page_ = (await modules())[0]!;
+    await expect
+      .poll(async () => ((await (await page.request.get(`/api/v1/activities/course-modules/${page_}/conditions`)).json()) as { readonly tree: { readonly children?: readonly { readonly kind?: string }[] } }).tree.children?.[0]?.kind)
+      .toBe("activities.date");
+
     // Each change is waited for in the API and on the page before the next one, since every change reads the page again.
     await list.getByRole("button", { name: `${t("builder.copy")}: E2E page` }).click();
     await expect.poll(async () => (await modules()).length).toBe(2);
