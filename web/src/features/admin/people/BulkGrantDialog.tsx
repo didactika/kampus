@@ -80,7 +80,7 @@ export function BulkGrantDialog({ campus, what, accounts, onClose, onDone }: { r
     const read =
       what === "group"
         ? browserApi<GroupView[]>(`/users/scopes/${campus}/system-groups`).then((groups) => groups.map((g) => ({ value: g.id, label: g.name })))
-        : browserApi<RoleView[]>(`/access/scopes/${campus}/roles`).then((roles) => roles.map((r) => ({ value: r.id, label: roleName(t, r) })));
+        : browserApi<RoleView[]>(`/access/scopes/${campus}/roles`).then((roles) => roles.filter((r) => r.kinds.includes("campus")).map((r) => ({ value: r.id, label: roleName(t, r) })));
     read
       .then((list) => {
         if (!current) return;

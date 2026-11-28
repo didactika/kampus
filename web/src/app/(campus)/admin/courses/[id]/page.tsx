@@ -32,19 +32,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** A course of the campus as its administration changes it, read on the server. */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { Category, CourseWithOwners } from "../../../../../api/types";
-import { CourseEditor } from "../../../../../features/admin/courses/CourseEditor";
+import { CourseEditor, type FieldValue } from "../../../../../features/admin/courses/CourseEditor";
+import { scopeData } from "../../../../../features/admin/courses/scope-data";
+import type { Reference } from "../../../../../features/admin/ReferencesEditor";
+import { scopeTabOf } from "../../../../../features/admin/courses/scope-tabs";
+import { currentAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
 interface CourseProps {
   readonly params: Promise<{ readonly id: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /** The title of the page, in the language of the request. */
@@ -54,10 +58,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** A course of the campus. */
-export default async function CoursePage({ params }: CourseProps) {
+export default async function CoursePage({ params, searchParams }: CourseProps) {
   const { id } = await params;
+  const tab = scopeTabOf((await searchParams)["tab"]);
+  const campus = (await currentAccount())!.campus;
   const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
   if (!course) notFound();
-  const category = await optional<Category | null>(`/courses/categories/${course.category}`, null);
-  return <CourseEditor course={course} category={category?.name ?? ""} />;
+  const [category, fields, references, data] = await Promise.all([
+    optional<Category | null>(`/courses/categories/${course.category}`, null),
+    tab === "details" ? optional<FieldValue[]>(`/courses/courses/${id}/fields`, []) : Promise.resolve([] as FieldValue[]),
+    tab === "details" ? optional<Reference[]>(`/courses/courses/${id}/references`, []) : Promise.resolve([] as Reference[]),
+    scopeData(campus, course.scope, tab),
+  ]);
+  return <CourseEditor campus={campus} course={course} category={category?.name ?? ""} fields={fields} references={references} tab={tab} data={data} />;
 }
