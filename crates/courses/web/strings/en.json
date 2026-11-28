@@ -1,8 +1,10 @@
 {
   "courses.category.manage.permission": "Manage categories",
+  "courses.category.term": "Category",
   "courses.course.archive.permission": "Archive courses",
   "courses.course.create.permission": "Create courses",
   "courses.course.delete.permission": "Delete courses",
+  "courses.course.term": "Course",
   "courses.course.update.permission": "Change courses",
   "courses.group.courses": "Courses",
   "courses.group_mode": "Group mode",
@@ -11,9 +13,12 @@
   "courses.group_mode.separate": "Separate groups",
   "courses.group_mode.visible": "Visible groups",
   "courses.groups.access_all.permission": "See every group of a course",
+  "courses.groups.flag": "Groups",
+  "courses.groups.flag.hint": "Groups and group sets in courses, to work and be graded apart.",
   "courses.groups.manage.permission": "Manage groups",
   "courses.hidden.view.permission": "See hidden courses and sections",
   "courses.outline": "Presentation of the course content",
   "courses.outline.hint": "The outline plugin the content of courses is presented with; a course may choose another.",
-  "courses.section.manage.permission": "Manage sections"
+  "courses.section.manage.permission": "Manage sections",
+  "courses.section.term": "Section"
 }

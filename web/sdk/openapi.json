@@ -18309,6 +18309,58 @@
         ]
       }
     },
+    "/customise/scopes/{scope}/terms": {
+      "get": {
+        "operationId": "get_customise_scopes_scope_terms",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Term"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Every term of a scope in a language (query `language`), with where each word comes from",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
     "/customise/scopes/{scope}/terms/{code}": {
       "delete": {
         "operationId": "delete_customise_scopes_scope_terms_code",
