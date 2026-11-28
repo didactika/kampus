@@ -61,6 +61,8 @@ import { ApiError } from "../../../api/problem";
 import type { CourseModule } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { SettingControl } from "../../admin/settings/SettingControl";
+import { ConditionsEditor, type Referable } from "./ConditionsEditor";
+import { type Listed, type Node, listOf, treeOf } from "./conditions";
 import { UploadField } from "../../files/UploadField";
 import { saveModule } from "./builder-api";
 import { type ModuleType, typeName } from "./types";
@@ -72,11 +74,12 @@ const RULES = ["manual", "view", "submit", "grade", "pass"] as const;
 const MATERIAL_RULES: readonly string[] = ["manual", "view"];
 
 /** `<ModuleDialog module={module} type={type} onClose={close} onSaved={refresh} />` */
-export function ModuleDialog({ module, type, onClose, onSaved }: { readonly module: CourseModule | null; readonly type: ModuleType | undefined; readonly onClose: () => void; readonly onSaved: () => void }) {
+export function ModuleDialog({ module, type, refer, onClose, onSaved }: { readonly module: CourseModule | null; readonly type: ModuleType | undefined; readonly refer: Referable; readonly onClose: () => void; readonly onSaved: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const id = useId();
-  const [tab, setTab] = useState<"general" | "completion">("general");
+  const [tab, setTab] = useState<"general" | "access" | "completion">("general");
+  const [access, setAccess] = useState<{ readonly listed: Listed | null; readonly shown: boolean; readonly changed: boolean } | null>(null);
   const [draft, setDraft] = useState({ title: "", shown: true, listed: true, settings: {} as Record<string, unknown> });
   const [rules, setRules] = useState<readonly string[] | null>(null);
   const [file, setFile] = useState<{ readonly name: string } | null>(null);
@@ -89,6 +92,10 @@ export function ModuleDialog({ module, type, onClose, onSaved }: { readonly modu
     setDraft({ title: module.title, shown: module.visibility.mode !== "hidden", listed: module.on_course_page, settings: { ...(module.settings as Record<string, unknown>) } });
     let current = true;
     setRules(null);
+    setAccess(null);
+    browserApi<{ readonly show_when_unmet: boolean; readonly tree: Node }>(`/activities/course-modules/${module.id}/conditions`)
+      .then((found) => current && setAccess({ listed: listOf(found.tree), shown: found.show_when_unmet, changed: false }))
+      .catch(() => current && setAccess({ listed: { combine: "all", conditions: [] }, shown: true, changed: false }));
     browserApi<string[]>(`/progress/course-modules/${module.id}/rules`)
       .then((kinds) => current && setRules(kinds))
       .catch(() => current && setRules([]));
@@ -110,6 +117,7 @@ export function ModuleDialog({ module, type, onClose, onSaved }: { readonly modu
     try {
       await saveModule(module, draft);
       if (rules !== null) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
+      if (access?.changed && access.listed) await browserApi(`/activities/course-modules/${module.id}/conditions`, { method: "PUT", body: { show_when_unmet: access.shown, tree: treeOf(access.listed) } });
       toast(t("builder.module.saved"), "success");
       onSaved();
     } catch (error) {
@@ -128,8 +136,9 @@ export function ModuleDialog({ module, type, onClose, onSaved }: { readonly modu
   return (
     <Dialog open={module !== null} onClose={() => !busy && onClose()} fullWidth maxWidth="md">
       <DialogTitle>{module ? t("builder.module.edit", { name: module.title }) : ""}</DialogTitle>
-      <Tabs value={tab} onChange={(_, next: "general" | "completion") => setTab(next)} sx={{ px: 3 }} aria-label={t("builder.module.tabs")}>
+      <Tabs value={tab} onChange={(_, next: "general" | "access" | "completion") => setTab(next)} sx={{ px: 3 }} aria-label={t("builder.module.tabs")}>
         <Tab value="general" label={t("builder.module.general")} />
+        <Tab value="access" label={t("builder.module.access")} />
         <Tab value="completion" label={t("builder.module.completion")} />
       </Tabs>
       <DialogContent>
@@ -181,6 +190,21 @@ export function ModuleDialog({ module, type, onClose, onSaved }: { readonly modu
                   }}
                 />
               </Stack>
+            ) : null}
+          </Stack>
+        ) : tab === "access" ? (
+          <Stack spacing={1.5} sx={{ pt: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              {t("builder.module.access.lead")}
+            </Typography>
+            {access ? (
+              <ConditionsEditor
+                listed={access.listed}
+                shown={access.shown}
+                refer={{ ...refer, modules: refer.modules.filter((m) => m.id !== module?.id) }}
+                onChange={(listed) => setAccess({ ...access, listed, changed: true })}
+                onShown={(shown) => setAccess({ ...access, shown, changed: true })}
+              />
             ) : null}
           </Stack>
         ) : (
