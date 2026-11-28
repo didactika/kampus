@@ -48,6 +48,7 @@ pub mod run;
 pub mod term;
 pub mod theme;
 pub mod values;
+pub mod vocabulary;
 
 use std::collections::BTreeMap;
 

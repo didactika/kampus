@@ -2146,6 +2146,24 @@
         ],
         "type": "object"
       },
+      "FieldKindInfo": {
+        "description": "A kind of entity custom fields can be added to.",
+        "properties": {
+          "code": {
+            "description": "Its code, such as `courses.course`.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "summary"
+        ],
+        "type": "object"
+      },
       "FieldType": {
         "description": "The type of a custom field.",
         "oneOf": [
@@ -5659,6 +5677,63 @@
         ],
         "type": "object"
       },
+      "RuleActionInfo": {
+        "description": "An action a rule can take.",
+        "properties": {
+          "code": {
+            "description": "Its code.",
+            "type": "string"
+          },
+          "needs": {
+            "description": "The fields the trigger must carry for it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "params": {
+            "description": "Its parameters.",
+            "items": {
+              "$ref": "#/components/schemas/RuleActionParameter"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "description": "What it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "summary",
+          "params",
+          "needs"
+        ],
+        "type": "object"
+      },
+      "RuleActionParameter": {
+        "description": "A parameter of an action.",
+        "properties": {
+          "key": {
+            "description": "Its key.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredKind",
+            "description": "Its type and bounds, to build its field."
+          },
+          "required": {
+            "description": "Whether a rule must give it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "required"
+        ],
+        "type": "object"
+      },
       "RuleField": {
         "description": "The profile field a rule of a system group compares.",
         "oneOf": [
@@ -5795,6 +5870,56 @@
           "conditions",
           "actions",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "RuleTrigger": {
+        "description": "An event a rule can be triggered by.",
+        "properties": {
+          "code": {
+            "description": "The event type.",
+            "type": "string"
+          },
+          "fields": {
+            "description": "The fields its payload carries, which conditions compare.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "description": "What it tells.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "summary",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "RuleVocabulary": {
+        "description": "The vocabulary of rules in this build.",
+        "properties": {
+          "actions": {
+            "description": "The actions, by code.",
+            "items": {
+              "$ref": "#/components/schemas/RuleActionInfo"
+            },
+            "type": "array"
+          },
+          "triggers": {
+            "description": "The events, by code.",
+            "items": {
+              "$ref": "#/components/schemas/RuleTrigger"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "triggers",
+          "actions"
         ],
         "type": "object"
       },
@@ -15736,6 +15861,49 @@
         ]
       }
     },
+    "/customise/field-kinds": {
+      "get": {
+        "operationId": "get_customise_field_kinds",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FieldKindInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The kinds of entity custom fields can be added to in this build",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
     "/customise/fields/{id}": {
       "delete": {
         "operationId": "delete_customise_fields_id",
@@ -15936,6 +16104,46 @@
           }
         ],
         "summary": "Apply a previewed import",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/rule-vocabulary": {
+      "get": {
+        "operationId": "get_customise_rule_vocabulary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleVocabulary"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The events that trigger rules and the actions rules take in this build",
         "tags": [
           "customise"
         ]

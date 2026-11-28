@@ -138,9 +138,13 @@ function Sessions({ sessions }: { readonly sessions: readonly SessionSummary[] }
                   key={session.id}
                   icon="devices"
                   title={name(session.client)}
-                  meta={[session.address, t("sessions.started", { date: date(session.created_at) }), session.last_seen_at ? t("sessions.seen", { date: relative(session.last_seen_at) }) : null]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  meta={
+                    <span suppressHydrationWarning>
+                      {[session.address, t("sessions.started", { date: date(session.created_at) }), session.last_seen_at ? t("sessions.seen", { date: relative(session.last_seen_at) }) : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  }
                   actions={
                     <Button variant="text" tone="danger" icon="logout" size="small" onClick={() => void close(session.id)}>
                       {t("sessions.close")}

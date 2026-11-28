@@ -1,9 +1,11 @@
 {
+  "courses.category.fieldkind": "Categorías",
   "courses.category.manage.permission": "Gestionar categorías",
   "courses.category.term": "Categoría",
   "courses.course.archive.permission": "Archivar cursos",
   "courses.course.create.permission": "Crear cursos",
   "courses.course.delete.permission": "Eliminar cursos",
+  "courses.course.fieldkind": "Cursos",
   "courses.course.term": "Curso",
   "courses.course.update.permission": "Modificar cursos",
   "courses.group.courses": "Cursos",

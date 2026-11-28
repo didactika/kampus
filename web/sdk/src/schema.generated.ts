@@ -1170,6 +1170,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/customise/field-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The kinds of entity custom fields can be added to in this build */
+        get: operations["get_customise_field_kinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customise/fields/{id}": {
         parameters: {
             query?: never;
@@ -1216,6 +1233,23 @@ export type paths = {
         put?: never;
         /** Apply a previewed import */
         post: operations["post_customise_imports_id_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/rule-vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The events that trigger rules and the actions rules take in this build */
+        get: operations["get_customise_rule_vocabulary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5018,6 +5052,13 @@ export type components = {
             /** @description The rule it breaks (`required`, `range`, `format`). */
             rule: string;
         };
+        /** @description A kind of entity custom fields can be added to. */
+        FieldKindInfo: {
+            /** @description Its code, such as `courses.course`. */
+            code: string;
+            /** @description What it is. */
+            summary: string;
+        };
         /** @description The type of a custom field. */
         FieldType: "text" | "integer" | "date" | "boolean" | "choice" | "choices" | "account";
         /** @description Who sees the value of a custom field. */
@@ -6538,6 +6579,26 @@ export type components = {
                 [key: string]: unknown;
             };
         };
+        /** @description An action a rule can take. */
+        RuleActionInfo: {
+            /** @description Its code. */
+            code: string;
+            /** @description The fields the trigger must carry for it. */
+            needs: string[];
+            /** @description Its parameters. */
+            params: components["schemas"]["RuleActionParameter"][];
+            /** @description What it does. */
+            summary: string;
+        };
+        /** @description A parameter of an action. */
+        RuleActionParameter: {
+            /** @description Its key. */
+            key: string;
+            /** @description Its type and bounds, to build its field. */
+            kind: components["schemas"]["StoredKind"];
+            /** @description Whether a rule must give it. */
+            required: boolean;
+        };
         /** @description The profile field a rule of a system group compares. */
         RuleField: "given_name" | "family_name" | "language_code" | "time_zone";
         /** @description What a course module can require of a person. */
@@ -6582,6 +6643,22 @@ export type components = {
             name: string;
             /** @description The event type that triggers it. */
             trigger: string;
+        };
+        /** @description An event a rule can be triggered by. */
+        RuleTrigger: {
+            /** @description The event type. */
+            code: string;
+            /** @description The fields its payload carries, which conditions compare. */
+            fields: string[];
+            /** @description What it tells. */
+            summary: string;
+        };
+        /** @description The vocabulary of rules in this build. */
+        RuleVocabulary: {
+            /** @description The actions, by code. */
+            actions: components["schemas"]["RuleActionInfo"][];
+            /** @description The events, by code. */
+            triggers: components["schemas"]["RuleTrigger"][];
         };
         /**
          * @description An ordered list of items used instead of numbers; a new version is a new row, and a record keeps the
@@ -11626,6 +11703,35 @@ export interface operations {
             };
         };
     };
+    get_customise_field_kinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldKindInfo"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_customise_fields_id: {
         parameters: {
             query?: never;
@@ -11741,6 +11847,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Import"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_rule_vocabulary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleVocabulary"];
                 };
             };
             /** @description A problem (RFC 9457) */

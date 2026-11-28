@@ -137,7 +137,7 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
                 key={factor.id}
                 icon={ICONS[factor.kind] ?? "shield"}
                 title={factor.label}
-                meta={[t(`factor.method.${factor.kind}`), t("factors.since", { date: date(factor.created_at) }), factor.last_used_at ? t("factors.used", { date: relative(factor.last_used_at) }) : t("factors.unused")].join(" · ")}
+                meta={<span suppressHydrationWarning>{[t(`factor.method.${factor.kind}`), t("factors.since", { date: date(factor.created_at) }), factor.last_used_at ? t("factors.used", { date: relative(factor.last_used_at) }) : t("factors.unused")].join(" · ")}</span>}
                 actions={
                   <Button variant="text" tone="danger" icon="delete" size="small" onClick={() => setRemoving(factor)}>
                     {t("factors.remove")}

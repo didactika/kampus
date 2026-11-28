@@ -77,7 +77,7 @@ export function PageHeader({ title, lead, back, actions, leading, meta }: PageHe
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "baseline", flexWrap: "wrap" }}>
             <Typography variant="h1">{title}</Typography>
             {meta ? (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" component={typeof meta === "string" ? "p" : "div"}>
                 {meta}
               </Typography>
             ) : null}

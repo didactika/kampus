@@ -101,7 +101,7 @@ export function Row({ icon, tone, title, meta, actions, marked = false }: RowPro
             {title}
           </Typography>
           {meta ? (
-            <Typography variant="caption" color="text.secondary" component="p" noWrap>
+            <Typography variant="caption" color="text.secondary" component={typeof meta === "string" ? "p" : "div"} noWrap={typeof meta === "string"}>
               {meta}
             </Typography>
           ) : null}
