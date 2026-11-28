@@ -5508,6 +5508,13 @@
             },
             "type": "array"
           },
+          "protected": {
+            "description": "The permissions it may not lose: those its administrator template allows.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "second_factor_required": {
             "description": "Whether whoever holds it must sign in with a second factor.",
             "type": "boolean"
@@ -5540,7 +5547,8 @@
           "kinds",
           "second_factor_required",
           "version",
-          "values"
+          "values",
+          "protected"
         ],
         "type": "object"
       },
@@ -6554,6 +6562,24 @@
             "required": [
               "type",
               "max"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The code of an installed plugin of a type, chosen among those the client has.",
+            "properties": {
+              "of": {
+                "description": "The type of plugin, such as `outline`.",
+                "type": "string"
+              },
+              "type": {
+                "const": "plugin",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "of"
             ],
             "type": "object"
           }
@@ -22650,6 +22676,14 @@
                     "description": "The email.",
                     "type": "string"
                   },
+                  "password": {
+                    "default": null,
+                    "description": "A password the manager chooses: the account is created active, and no invitation is sent.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "username": {
                     "description": "The username; the email when absent.",
                     "type": [
@@ -22697,7 +22731,7 @@
             "token": []
           }
         ],
-        "summary": "Invite a person to a campus",
+        "summary": "Invite a person to a campus, or create them active with a password chosen for them",
         "tags": [
           "identity"
         ]

@@ -22,9 +22,9 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | Area | Pages |
 | --- | --- |
 | Overview | The areas, each with its pages and what needs attention |
-| People | Accounts (list, invitation, account page), system groups, identity providers, service accounts |
+| People | Accounts (list, creation with a password or invitation, account page), access methods, system groups, service accounts |
 | Courses | Categories and courses (the tree, a course page), course requests |
-| Permissions | Roles (a list, and a page per role with its permissions by module), assignments, check access |
+| Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
 | Settings | One page per module that declares settings |
 | Appearance | Theme, menus, terminology, features, custom fields, the home of the campus |
 | Communication | Notification channels and templates |
@@ -45,6 +45,14 @@ Every page of the administration is one of four kinds, each with one layout.
 | Settings | The settings a module declares, in the sections of their groups. A setting shows its name, what it does and its field; it shows more only when there is something to tell: that it is not saved, inherited, locked, needs a restart, or differs from its default (then the default is said). Its actions (lock for the levels below, take the inherited value again, history) are in its menu. The level (this campus or the whole platform) is chosen at the head of the page when the person may set both. |
 
 Pages say little: a short lead under the title, help where a field needs it, and nothing that repeats what the page already shows.
+
+## Access methods
+
+The ways people join and sign in (registration by email, invitation, identity providers, guests) are listed together under People, each opening its own settings. A module gives a method its settings by declaring them in a group named `method.<name>`; they show on the page of that method and not with the other settings of the module, so a new way to sign in, from a module or a plugin, joins the list.
+
+## Administrators
+
+A role made from an administrator template never loses a permission its template allows: the server refuses it (`access.permission_protected`) and the client shows those permissions locked. Nobody can leave a campus without a person able to give roles in it.
 
 ## How a module adds pages
 

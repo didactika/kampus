@@ -155,3 +155,40 @@ async fn the_accounts_of_a_campus_are_listed_found_and_changed_in_bulk() {
     assert_eq!(visitor.status, StatusCode::FORBIDDEN);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_manager_creates_a_person_active_with_a_password_within_the_policy() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let list = format!("/api/v1/identity/campuses/{}/accounts", site.campus);
+    let made = site
+        .call(
+            Method::POST,
+            &list,
+            Some(&admin),
+            &[],
+            Some(json!({ "email": "lin@example.org", "username": "lin", "password": "a-long-enough-password-1" })),
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+    let created = site
+        .call(Method::GET, &format!("{list}?q=lin@"), Some(&admin), &[], None)
+        .await;
+    assert_eq!(created.body["items"][0]["status"], "active", "{}", created.body);
+    let short = site
+        .call(
+            Method::POST,
+            &list,
+            Some(&admin),
+            &[],
+            Some(json!({ "email": "kim@example.org", "password": "short" })),
+        )
+        .await;
+    assert_eq!(
+        short.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "the policy of the campus refuses it"
+    );
+
+    site.drop().await;
+}

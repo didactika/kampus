@@ -50,6 +50,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { Icon, TextField, useToast } from "@kampus/ui";
@@ -153,7 +154,12 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
               {roles.map((role) => (
                 <Box component="th" scope="col" key={role.id} sx={{ px: 1, py: 1.5, minInlineSize: 112, verticalAlign: "bottom" }}>
                   <Stack spacing={0.5} sx={{ alignItems: "center" }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700, textAlign: "center", lineHeight: 1.25 }}>
+                    <Typography
+                      component={Link}
+                      href={`/admin/roles/${role.id}`}
+                      variant="caption"
+                      sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minBlockSize: 32, minInlineSize: 44, px: 0.5, borderRadius: 1, fontWeight: 700, textAlign: "center", lineHeight: 1.25, color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline", color: "primary.main" } }}
+                    >
                       {roleName(t, role)}
                     </Typography>
                     <Tooltip title={role.second_factor_required ? t("admin.roles.factor.off") : t("admin.roles.factor.on")}>
@@ -199,17 +205,27 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
                   {roles.map((role) => {
                     const value = (role.values[permission.code] as Choice | undefined) ?? "none";
                     const look = LOOK[value];
+                    const kept = role.protected.includes(permission.code);
+                    const label = t("admin.roles.cell", { role: roleName(t, role), permission: permission.code, value: valueName(t, value) });
                     return (
                       <Box component="td" key={role.id} sx={{ textAlign: "center", px: 0.5, py: 0.5 }}>
-                        <ButtonBase
-                          aria-haspopup="menu"
-                          aria-label={t("admin.roles.cell", { role: roleName(t, role), permission: permission.code, value: valueName(t, value) })}
-                          disabled={busy}
-                          onClick={(event) => setOpen({ anchor: event.currentTarget, role, permission: permission.code })}
-                          sx={{ inlineSize: 36, blockSize: 32, borderRadius: 2, color: look.color, bgcolor: look.bg, "&:hover, &:focus-visible": { outline: 2, outlineColor: "primary.main" } }}
-                        >
-                          <Icon name={look.icon} size="small" />
-                        </ButtonBase>
+                        {kept ? (
+                          <Tooltip title={t("admin.roles.protected")}>
+                            <Box component="span" role="img" tabIndex={0} aria-label={`${label}. ${t("admin.roles.protected")}`} sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 0.25, inlineSize: 36, blockSize: 32, borderRadius: 2, color: look.color, bgcolor: value === "none" ? "transparent" : look.bg }}>
+                              <Icon name="lock" size="small" />
+                            </Box>
+                          </Tooltip>
+                        ) : (
+                          <ButtonBase
+                            aria-haspopup="menu"
+                            aria-label={label}
+                            disabled={busy}
+                            onClick={(event) => setOpen({ anchor: event.currentTarget, role, permission: permission.code })}
+                            sx={{ inlineSize: 36, blockSize: 32, borderRadius: 2, color: look.color, bgcolor: value === "none" ? "transparent" : look.bg, "&:hover, &:focus-visible": { outline: 2, outlineColor: "primary.main" } }}
+                          >
+                            <Icon name={look.icon} size="small" />
+                          </ButtonBase>
+                        )}
                       </Box>
                     );
                   })}

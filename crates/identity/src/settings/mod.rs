@@ -82,13 +82,13 @@ const fn number(
 pub const SETTINGS: &[SettingDeclaration] = &[
     setting(
         "identity.self_sign_up",
-        "sign_up",
+        "method.self_registration",
         "Whether visitors may sign up by themselves",
         ValueKind::Boolean { default: false },
     ),
     setting(
         "identity.allowed_domains",
-        "sign_up",
+        "method.self_registration",
         "The email domains allowed to sign up, separated by commas; empty allows any",
         ValueKind::Text {
             max: 2000,
@@ -111,7 +111,7 @@ pub const SETTINGS: &[SettingDeclaration] = &[
     ),
     number(
         "identity.confirmation_hours",
-        "sign_up",
+        "method.self_registration",
         "How long a confirmation link lasts, in hours",
         1,
         168,
@@ -119,7 +119,7 @@ pub const SETTINGS: &[SettingDeclaration] = &[
     ),
     number(
         "identity.invitation_days",
-        "sign_up",
+        "method.invitation",
         "How long an invitation link lasts, in days",
         1,
         90,

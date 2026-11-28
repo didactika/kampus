@@ -63,9 +63,18 @@ export const MODULE_ICONS: Readonly<Record<string, string>> = {
   privacy: "verified",
 };
 
+/** The start of the groups that hold the settings of an access method. */
+export const METHOD = "method.";
+
 /** The page of the settings of a module. */
 export function settingsHref(module: string): string {
   return `/admin/settings/${encodeURIComponent(module)}`;
+}
+
+/** The page a setting lives on: the one of its access method, or the settings of its module. */
+export function settingHref(setting: { readonly module: string; readonly group: string; readonly key: string }): string {
+  const page = setting.group.startsWith(METHOD) ? `/admin/people/methods/${setting.group.slice(METHOD.length)}` : settingsHref(setting.module);
+  return `${page}#${setting.key}`;
 }
 
 /** `adminMap(["identity", "notify"])`: the categories, with a page of settings for each module given. */
@@ -74,7 +83,10 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
     {
       id: "people",
       label: "admin.category.people",
-      pages: [{ href: "/admin/people", label: "admin.page.people", icon: "groups" }],
+      pages: [
+        { href: "/admin/people", label: "admin.page.people", icon: "groups" },
+        { href: "/admin/people/methods", label: "admin.page.methods", icon: "key" },
+      ],
     },
     {
       id: "courses",
@@ -86,9 +98,7 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       label: "admin.category.access",
       pages: [
         { href: "/admin/roles", label: "admin.page.roles", icon: "shield" },
-        { href: "/admin/roles/grants", label: "admin.page.grants", icon: "groups" },
         { href: "/admin/roles/check", label: "admin.page.check", icon: "help" },
-        { href: "/admin/roles/compare", label: "admin.page.compare", icon: "grid_view" },
       ],
     },
     {

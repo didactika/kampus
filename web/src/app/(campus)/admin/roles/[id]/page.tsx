@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { PermissionInfo, RoleView } from "../../../../../api/types";
+import type { GrantView, Me, PermissionInfo, RoleView } from "../../../../../api/types";
 import { RoleEditor } from "../../../../../features/admin/roles/RoleEditor";
 import { currentAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
@@ -63,5 +63,7 @@ export default async function RolePage({ params }: RoleProps) {
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
   ]);
   if (!role) notFound();
-  return <RoleEditor role={role} permissions={permissions} />;
+  const grants = (await optional<GrantView[]>(`/access/scopes/${campus}/grants`, [])).filter((g) => g.role === role.id);
+  const held = await Promise.all(grants.map(async (grant) => ({ grant, account: await optional<Me | null>(`/identity/accounts/${grant.principal}`, null) })));
+  return <RoleEditor campus={campus} role={role} permissions={permissions} held={held} />;
 }

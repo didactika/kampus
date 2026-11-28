@@ -34,7 +34,10 @@
 
 "use client";
 
-/** The roles of the campus: each with where it is assigned, how many permissions it allows and its second factor. */
+/**
+ * The ways people join and sign in to the campus, each a card that says whether it is on and opens its own settings:
+ * registration by email, invitations, identity providers, and guests (whose access is the one of the guest role).
+ */
 
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -42,63 +45,61 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 
-import { Button, Icon, IconTile, StatusBadge } from "@kampus/ui";
+import { Icon, IconTile, StatusBadge } from "@kampus/ui";
 
-import type { RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
-import { roleName } from "./words";
 
-/** `<RoleList roles={roles} />` */
-export function RoleList({ roles }: { readonly roles: readonly RoleView[] }) {
+/** An access method as its card shows it. */
+export interface AccessMethod {
+  readonly code: string;
+  readonly icon: string;
+  readonly href: string;
+  /** On, off, or a count to say. */
+  readonly state: { readonly tone: "success" | "neutral" | "info"; readonly label: string };
+}
+
+/** `<AccessMethods methods={methods} />` */
+export function AccessMethods({ methods }: { readonly methods: readonly AccessMethod[] }) {
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
-      <PageHeader
-        title={t("admin.page.roles")}
-        lead={t("admin.page.roles.lead")}
-        actions={
-          <Button variant="outlined" icon="grid_view" href="/admin/roles/compare">
-            {t("admin.page.compare")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("admin.page.methods")} lead={t("admin.page.methods.lead")} />
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" } }}>
-        {roles.map((role) => {
-          const allowed = Object.values(role.values).filter((v) => v === "allow").length;
-          return (
-            <ButtonBase
-              key={role.id}
-              component={Link}
-              href={`/admin/roles/${role.id}`}
-              sx={{
-                display: "flex",
-                justifyContent: "flex-start",
-                alignItems: "center",
-                gap: 1.75,
-                p: 2,
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 3,
-                bgcolor: "background.paper",
-                textAlign: "start",
-                "&:hover, &:focus-visible": { borderColor: "primary.main" },
-              }}
-            >
-              <IconTile name="shield" />
-              <Box sx={{ flex: 1, minInlineSize: 0 }}>
+        {methods.map((method) => (
+          <ButtonBase
+            key={method.code}
+            component={Link}
+            href={method.href}
+            sx={{
+              display: "flex",
+              justifyContent: "flex-start",
+              alignItems: "flex-start",
+              gap: 1.75,
+              p: 2.25,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 3,
+              bgcolor: "background.paper",
+              textAlign: "start",
+              "&:hover, &:focus-visible": { borderColor: "primary.main" },
+            }}
+          >
+            <IconTile name={method.icon} />
+            <Box sx={{ flex: 1, minInlineSize: 0 }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                  {roleName(t, role)}
+                  {t(`admin.method.${method.code}`)}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t("admin.roles.summary", { n: allowed, where: role.kinds.map((k) => t(`admin.roles.kind.${k}`)).join(", ") || "—" })}
-                </Typography>
-              </Box>
-              {role.second_factor_required ? <StatusBadge label={t("admin.roles.factor")} tone="accent" /> : null}
-              <Icon name="chevron_right" size="small" />
-            </ButtonBase>
-          );
-        })}
+                <StatusBadge label={method.state.label} tone={method.state.tone} />
+              </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {t(`admin.method.${method.code}.lead`)}
+              </Typography>
+            </Box>
+            <Icon name="chevron_right" size="small" />
+          </ButtonBase>
+        ))}
       </Box>
     </Stack>
   );

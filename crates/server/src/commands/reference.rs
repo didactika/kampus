@@ -52,6 +52,7 @@ fn accepts(kind: ValueKind) -> Value {
         }
         ValueKind::Text { max, default } => json!({ "type": "text", "max": max, "default": default }),
         ValueKind::RichText { max } => json!({ "type": "rich_text", "max": max, "default": "" }),
+        ValueKind::Plugin { of, default } => json!({ "type": "plugin", "of": of, "default": default }),
     }
 }
 

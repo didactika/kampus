@@ -70,10 +70,10 @@ pub const SETTINGS: &[SettingDeclaration] = &[
     },
     SettingDeclaration {
         key: OUTLINE,
-        summary: "How the content of a course presents its sections and activities: the code of an outline plugin",
+        summary: "How the content of a course presents its sections and activities: an installed outline plugin",
         group: "courses",
-        kind: ValueKind::Text {
-            max: 64,
+        kind: ValueKind::Plugin {
+            of: "outline",
             default: STANDARD_OUTLINE,
         },
         levels: &[

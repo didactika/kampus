@@ -14,6 +14,6 @@
   "courses.groups.manage.permission": "Gestionar grupos",
   "courses.hidden.view.permission": "Ver cursos y secciones ocultos",
   "courses.outline": "Presentación del contenido del curso",
-  "courses.outline.hint": "El código de un complemento de presentación instalado.",
+  "courses.outline.hint": "El complemento de presentación con el que se muestra el contenido de los cursos; un curso puede elegir otro.",
   "courses.section.manage.permission": "Gestionar secciones"
 }

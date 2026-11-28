@@ -278,3 +278,40 @@ async fn a_visitor_reviews_nothing_of_access() {
     assert_eq!(visitor.status, StatusCode::FORBIDDEN, "a visitor reviews nothing");
     site.drop().await;
 }
+
+#[tokio::test]
+async fn an_administrator_role_keeps_every_permission_its_template_allows() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let admin_role = site.roles["campus_administrator"].to_string();
+    let kept = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/access/roles/{admin_role}/permissions/access.role.manage"),
+            Some(&admin),
+            &[],
+            Some(json!({ "value": "deny" })),
+        )
+        .await;
+    assert_eq!(kept.code(), "access.permission_protected", "{}", kept.body);
+    let read = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/access/roles/{admin_role}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert!(
+        read.body["protected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "access.role.manage"),
+        "{}",
+        read.body
+    );
+
+    site.drop().await;
+}

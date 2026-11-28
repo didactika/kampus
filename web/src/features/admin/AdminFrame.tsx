@@ -61,7 +61,7 @@ import { Button, Icon } from "@kampus/ui";
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { settingHint, settingName } from "./names";
-import { adminMap, pageOf, settingsHref, type AdminCategory } from "./sections";
+import { adminMap, pageOf, settingHref, type AdminCategory } from "./sections";
 
 /** How many settings a search lists. */
 const SHOWN = 12;
@@ -142,7 +142,7 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
       ))}
       {found.map((setting) => (
         <ListItem key={setting.key} disablePadding>
-          <ListItemButton component={Link} href={`${settingsHref(setting.module)}#${setting.key}`} onClick={onGo} sx={{ borderRadius: 2 }}>
+          <ListItemButton component={Link} href={settingHref(setting)} onClick={onGo} sx={{ borderRadius: 2 }}>
             <ListItemIcon sx={{ minInlineSize: 34 }}>
               <Icon name="tune" size="small" />
             </ListItemIcon>

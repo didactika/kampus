@@ -1128,8 +1128,8 @@
         {
           "accepts": {
             "default": "outline_sections",
-            "max": 64,
-            "type": "text"
+            "of": "outline",
+            "type": "plugin"
           },
           "key": "courses.outline",
           "levels": [
@@ -1140,7 +1140,7 @@
           ],
           "permission": "courses.course.update",
           "restart_required": false,
-          "summary": "How the content of a course presents its sections and activities: the code of an outline plugin"
+          "summary": "How the content of a course presents its sections and activities: an installed outline plugin"
         }
       ],
       "summary": "Categories, courses, sections, groups and group sets",

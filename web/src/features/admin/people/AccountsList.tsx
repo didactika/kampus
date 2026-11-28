@@ -96,6 +96,7 @@ export function AccountsList({ campus, first }: AccountsListProps) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Transition | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const address = (after?: string | null) => {
@@ -165,9 +166,14 @@ export function AccountsList({ campus, first }: AccountsListProps) {
         title={t("admin.page.people")}
         lead={t("admin.page.people.lead")}
         actions={
-          <Button variant="filled" icon="add" onClick={() => setInviting(true)}>
-            {t("admin.people.invite")}
-          </Button>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" icon="mail" onClick={() => setInviting(true)}>
+              {t("admin.people.invite")}
+            </Button>
+            <Button variant="filled" icon="add" onClick={() => setCreating(true)}>
+              {t("admin.people.create")}
+            </Button>
+          </Stack>
         }
       />
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
@@ -312,6 +318,7 @@ export function AccountsList({ campus, first }: AccountsListProps) {
       >
         {t("admin.people.delete.lead")}
       </ConfirmDialog>
+      <CreateDialog campus={campus} open={creating} onClose={() => setCreating(false)} onDone={(id) => router.push(`/admin/people/${id}`)} />
       <InviteDialog campus={campus} open={inviting} onClose={() => setInviting(false)} onDone={(id) => router.push(`/admin/people/${id}`)} />
     </Stack>
   );
@@ -357,6 +364,65 @@ function InviteDialog({ campus, open, onClose, onDone }: { readonly campus: stri
         </Button>
         <Button variant="filled" icon="mail" busy={busy} disabled={!email.includes("@")} onClick={() => void invite()}>
           {t("admin.people.invite.send")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** Creates a person active at once, with the password chosen for them and their names. */
+function CreateDialog({ campus, open, onClose, onDone }: { readonly campus: string; readonly open: boolean; readonly onClose: () => void; readonly onDone: (id: string) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [fields, setFields] = useState({ given: "", family: "", username: "", email: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (field: keyof typeof fields, value: string) => setFields((current) => ({ ...current, [field]: value }));
+  async function create() {
+    setBusy(true);
+    try {
+      const made = await browserApi<{ readonly id: string }>(`/identity/campuses/${campus}/accounts`, {
+        method: "POST",
+        body: { email: fields.email.trim(), username: fields.username.trim() || null, password: fields.password },
+      });
+      if (fields.given.trim() || fields.family.trim()) {
+        const profile = await browserApi<{ readonly version: number; readonly language_code: string | null; readonly time_zone: string | null }>(`/users/accounts/${made.id}/profile`);
+        await browserApi(`/users/accounts/${made.id}/profile`, {
+          method: "PUT",
+          headers: { "If-Match": `"${profile.version}"` },
+          body: { given_name: fields.given.trim() || null, family_name: fields.family.trim() || null, display_name: null, language_code: profile.language_code, time_zone: profile.time_zone },
+        });
+      }
+      toast(t("admin.people.created"), "success");
+      onDone(made.id);
+    } catch {
+      toast(t("admin.people.create.failed"), "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>{t("admin.people.create")}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            {t("admin.people.create.lead")}
+          </Typography>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            <TextField label={t("admin.people.field.given_name")} autoFocus value={fields.given} onChange={(event) => set("given", event.target.value)} />
+            <TextField label={t("admin.people.field.family_name")} value={fields.family} onChange={(event) => set("family", event.target.value)} />
+          </Stack>
+          <TextField label={t("admin.people.email")} type="email" required value={fields.email} onChange={(event) => set("email", event.target.value)} />
+          <TextField label={t("admin.people.username")} hint={t("admin.people.username.hint")} width="medium" value={fields.username} onChange={(event) => set("username", event.target.value)} />
+          <TextField label={t("admin.people.password")} type="password" required width="medium" hint={t("admin.people.password.hint")} autoComplete="new-password" value={fields.password} onChange={(event) => set("password", event.target.value)} />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button variant="text" onClick={onClose}>
+          {t("changes.discard")}
+        </Button>
+        <Button variant="filled" icon="add" busy={busy} disabled={!fields.email.includes("@") || !fields.password} onClick={() => void create()}>
+          {t("admin.people.create")}
         </Button>
       </DialogActions>
     </Dialog>

@@ -15,7 +15,6 @@
   "identity.group.passwords": "Passwords and recovery",
   "identity.group.sessions": "Sessions",
   "identity.group.sign_in": "Sign-in protection",
-  "identity.group.sign_up": "Sign-up and invitations",
   "identity.group.tokens": "API tokens",
   "identity.invitation_days": "Days an invitation link lasts",
   "identity.invitation_days.hint": "How long the link of an invitation works before it must be sent again.",

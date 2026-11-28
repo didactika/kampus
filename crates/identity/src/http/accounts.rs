@@ -65,7 +65,10 @@ pub(super) const OPERATIONS: &[Operation] = &[
     )
     .body::<BulkBody>()
     .returns::<Vec<Outcome>>(),
-    Operation::post("/campuses/{campus}/accounts", "Invite a person to a campus")
+    Operation::post(
+        "/campuses/{campus}/accounts",
+        "Invite a person to a campus, or create them active with a password chosen for them",
+    )
         .body::<InviteBody>()
         .creates::<Identified<AccountId>>(),
     Operation::post(
@@ -142,6 +145,9 @@ struct InviteBody {
     email: String,
     /// The username; the email when absent.
     username: Option<String>,
+    /// A password the manager chooses: the account is created active, and no invitation is sent.
+    #[serde(default)]
+    password: Option<String>,
 }
 
 /// A service account.
@@ -250,9 +256,18 @@ async fn invite(
     let identity = shared.identity()?;
     let campus: ScopeId = id(&campus)?;
     let actor = caller.acting(identity, ACCOUNT_INVITE, campus).await?;
-    let account = identity
-        .invite(actor, campus, &body.email, body.username.as_deref())
-        .await?;
+    let account = match body.password.as_deref() {
+        Some(password) => {
+            identity
+                .create_person(actor, campus, &body.email, body.username.as_deref(), password)
+                .await?
+        }
+        None => {
+            identity
+                .invite(actor, campus, &body.email, body.username.as_deref())
+                .await?
+        }
+    };
     Ok(created(account))
 }
 
