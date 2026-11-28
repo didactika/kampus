@@ -729,3 +729,53 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
     expect((await instances()).every((i) => before.has(i.id)), "the way in added is taken away").toBe(true);
   }
 });
+
+test("a grade record is added by hand, a grade written in the report, and the record deleted with its grades", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  await page.waitForLoadState("networkidle");
+  const link = page.getByRole("link", { name: t("grades.open") });
+  test.skip(!(await link.isVisible()), "the account does not grade this course");
+  const course = page.url().split("/courses/")[1]!;
+  const title = `E2E record ${Date.now().toString(36)}`;
+  type Tree = { readonly records: readonly { readonly id: string; readonly title: string; readonly version: number }[] };
+  const records = async () => ((await (await page.request.get(`/api/v1/records/courses/${course}/records`)).json()) as Tree).records;
+  const participants = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly account: string }[]);
+  // Somebody to grade: the account itself, enrolled for the test through a way in of its own when the course has nobody.
+  let way: { readonly id: string; readonly version: number } | null = null;
+  if (!(await participants()).length) {
+    const roles = (await (await page.request.get(`/api/v1/access/scopes/${me.campus}/roles`)).json()) as { readonly id: string; readonly short_name: string }[];
+    const made = await page.request.post(`/api/v1/enrol/courses/${course}/enrolment-instances`, { headers: { "X-Kampus": "1" }, data: { method: "manual", name: `E2E grading ${title}`, role: roles.find((r) => r.short_name === "learner")!.id } });
+    way = (await made.json()) as { readonly id: string; readonly version: number };
+    await page.request.post(`/api/v1/enrol/enrolment-instances/${way.id}/enrolments`, { headers: { "X-Kampus": "1" }, data: { accounts: [me.id] } });
+  }
+  try {
+    await page.goto(`/courses/${course}/grades?tab=setup`);
+    await page.getByRole("button", { name: t("grades.setup.record.add") }).click();
+    const dialog = page.getByRole("dialog", { name: t("grades.setup.record.add") });
+    await dialog.getByRole("textbox", { name: t("grades.setup.title") }).fill(title);
+    await dialog.getByRole("textbox", { name: t("grades.setup.max") }).fill("10");
+    await dialog.getByRole("button", { name: t("participants.save") }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await records()).some((r) => r.title === title)).toBe(true);
+    const record = (await records()).find((r) => r.title === title)!;
+
+    await page.goto(`/courses/${course}/grades`);
+    await expect(page.getByRole("columnheader", { name: title })).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(`${title}$`) }).first().click();
+    await page.keyboard.type("7");
+    await page.keyboard.press("Enter");
+    // The report of the server lists the people with grades: the one written is there, with a 7 in the record.
+    const graded = async () => ((await (await page.request.get(`/api/v1/records/courses/${course}/grader-report?limit=200`)).json()) as { readonly rows: readonly { readonly grades: readonly { readonly record: string; readonly final: string | null }[] }[] }).rows;
+    await expect.poll(async () => (await graded()).some((row) => row.grades.some((g) => g.record === record.id && /^7(\.0+)?$/.test(g.final ?? "")))).toBe(true);
+  } finally {
+    for (const r of (await records()).filter((x) => x.title === title)) await page.request.delete(`/api/v1/records/records/${r.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${r.version}"` } });
+    if (way) {
+      const fresh = (await (await page.request.get(`/api/v1/enrol/enrolment-instances/${way.id}`)).json()) as { readonly version: number };
+      await page.request.delete(`/api/v1/enrol/enrolment-instances/${way.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${fresh.version}"` } });
+    }
+    expect((await records()).some((r) => r.title === title), "the record added is deleted").toBe(false);
+  }
+});
