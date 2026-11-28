@@ -66,6 +66,11 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
 /// The operations of terms, flags and custom fields.
 const CUSTOMISE: &[kampus_module::Operation] = &[
     Operation::get(
+        "/lists",
+        "The sizes of page lists of the campus of the request offer when they set none of their own",
+    )
+    .returns::<Lists>(),
+    Operation::get(
         "/languages",
         "The languages installed on the site and the one the campus of the request speaks by default",
     )
@@ -118,6 +123,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     };
     Router::new()
         .route("/languages", get(languages))
+        .route("/lists", get(lists))
         .route("/scopes/{scope}/terms", get(terms))
         .route(
             "/scopes/{scope}/terms/{code}",
@@ -268,6 +274,37 @@ async fn languages(
         installed[0].clone()
     };
     Ok(Json(Languages { installed, default }).into_response())
+}
+
+/// How the lists of a campus page.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+struct Lists {
+    /// The sizes of page offered, smallest first; All is added to lists short enough for it.
+    sizes: Vec<u32>,
+}
+
+/// The sizes of page of the campus of the request: those of its setting that are whole numbers from 1 to 500, or the
+/// usual ones when none is.
+async fn lists(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
+    use crate::settings::customise::{DEFAULT_PAGE_SIZES, LARGEST_PAGE_SIZE, PAGE_SIZES};
+    let settings = shared
+        .settings
+        .as_ref()
+        .ok_or_else(|| Error::internal("customise.settings_missing"))?;
+    let value = settings.resolve(PAGE_SIZES, caller.campus).await?.value;
+    let mut sizes: Vec<u32> = value
+        .as_str()
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|part| part.trim().parse::<u32>().ok())
+        .filter(|size| (1..=LARGEST_PAGE_SIZE).contains(size))
+        .collect();
+    sizes.sort_unstable();
+    sizes.dedup();
+    if sizes.is_empty() {
+        sizes = DEFAULT_PAGE_SIZES.to_vec();
+    }
+    Ok(Json(Lists { sizes }).into_response())
 }
 
 /// Every term of a scope in a language.

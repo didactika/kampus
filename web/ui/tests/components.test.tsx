@@ -54,6 +54,7 @@ import {
   Icon,
   KampusThemeProvider,
   Loading,
+  MultiSelectField,
   SelectField,
   StatusBadge,
   TextField,
@@ -152,6 +153,60 @@ describe("lists to choose from", () => {
     await userEvent.click(screen.getByRole("option", { name: "Zone 17" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(submitted[0]!.get("zone")).toBe("Zone/17");
+  });
+});
+
+describe("lists to choose several from", () => {
+  it("show the options chosen as chips, stay open while choosing, take one away with Backspace and submit each", async () => {
+    const submitted: FormData[] = [];
+    const options = [
+      { value: "a", label: "Art", group: "Humanities" },
+      { value: "h", label: "History", group: "Humanities" },
+      { value: "m", label: "Maths", group: "Sciences" },
+    ];
+    const screen = await themed(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitted.push(new FormData(event.currentTarget));
+        }}
+      >
+        <MultiSelectField name="subjects" label="Subjects" options={options} placeholder="Search" noMatch="None" />
+        <Button type="submit">Save</Button>
+      </form>,
+    );
+    expect(document.querySelector("select"), "no native list").toBeNull();
+    const field = screen.getByRole("combobox", { name: "Subjects" });
+    await userEvent.click(field);
+    await expect.element(screen.getByText("Humanities")).toBeVisible();
+    await userEvent.click(screen.getByRole("option", { name: "Art" }));
+    await userEvent.click(screen.getByRole("option", { name: "Maths" }));
+    await expect.element(screen.getByRole("option", { name: "Maths" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.fill(field, "Hist");
+    await userEvent.click(screen.getByRole("option", { name: "History" }));
+    await userEvent.fill(field, "");
+    await userEvent.keyboard("{Backspace}");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(submitted[0]!.getAll("subjects")).toEqual(["a", "m"]);
+    expect(await violations()).toEqual([]);
+  });
+});
+
+describe("lists to choose one from, in groups", () => {
+  it("list the options of a group under its name", async () => {
+    const screen = await themed(
+      <SelectField
+        label="Kind"
+        options={[
+          { value: "a", label: "Art", group: "Humanities" },
+          { value: "m", label: "Maths", group: "Sciences" },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+    await expect.element(screen.getByText("Sciences")).toBeVisible();
+    await expect.element(screen.getByRole("option", { name: "Maths" })).toBeVisible();
   });
 });
 

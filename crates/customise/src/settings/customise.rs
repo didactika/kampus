@@ -38,7 +38,7 @@ use kampus_module::{
     Grid, MenuKindDeclaration, PageKindDeclaration, ScopeKind, SettingDeclaration, ValueKind,
 };
 
-use crate::permissions::LANGUAGE_MANAGE;
+use crate::permissions::{LANGUAGE_MANAGE, LAYOUT_MANAGE};
 
 /// The languages installed, by tag, separated by commas: only they are spoken and offered. The platform gives them to
 /// every campus, and a campus may offer its own when the platform does not lock them.
@@ -47,8 +47,31 @@ pub const LANGUAGES: &str = "customise.languages";
 /// The language a campus speaks to whoever has chosen none it has installed.
 pub const DEFAULT_LANGUAGE: &str = "customise.default_language";
 
-/// The settings of the languages of the site, managed from their own page of the administration.
+/// The sizes of page a list offers when it sets none of its own, separated by commas; All is added to lists short
+/// enough for it.
+pub const PAGE_SIZES: &str = "customise.page_sizes";
+
+/// The sizes of page lists offer when they set none of their own.
+pub const DEFAULT_PAGE_SIZES: &[u32] = &[12, 24, 48, 96];
+
+/// The largest size of page a list may offer.
+pub const LARGEST_PAGE_SIZE: u32 = 500;
+
+/// The settings of customisation: the languages of the site, managed from their own page of the administration, and
+/// the sizes of page of lists.
 pub const SETTINGS: &[SettingDeclaration] = &[
+    SettingDeclaration {
+        key: PAGE_SIZES,
+        summary: "The sizes of page lists offer, separated by commas, when they set none of their own",
+        group: "lists",
+        kind: ValueKind::Text {
+            max: 60,
+            default: "12, 24, 48, 96",
+        },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: LAYOUT_MANAGE,
+        restart_required: false,
+    },
     SettingDeclaration {
         key: LANGUAGES,
         summary: "The languages installed, separated by commas",

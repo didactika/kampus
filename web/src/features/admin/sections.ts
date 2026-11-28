@@ -61,6 +61,7 @@ export const MODULE_ICONS: Readonly<Record<string, string>> = {
   progress: "trending_up",
   files: "attach_file",
   privacy: "verified",
+  customise: "dashboard_customize",
 };
 
 /** The start of the groups that hold the settings of an access method. */

@@ -74,3 +74,38 @@ test("a language uninstalled is no longer offered, and installed again it is; th
     if (!(await installed()).installed.includes("es")) throw new Error("Spanish was left uninstalled");
   }
 });
+
+test("the sizes of page of the campus are set in its settings and offered by its lists", async ({ page }) => {
+  type Setting = { readonly key: string; readonly value: unknown; readonly version: number; readonly locked: boolean; readonly origin: { readonly scope?: string } };
+  const sizes = async () => ((await (await page.request.get("/api/v1/customise/lists")).json()) as { readonly sizes: readonly number[] }).sizes;
+  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
+  const setting = async () => ((await (await page.request.get(`/api/v1/settings/scopes/${campus}`)).json()) as Setting[]).find((one) => one.key === "customise.page_sizes")!;
+  const address = `/api/v1/settings/scopes/${campus}/customise.page_sizes`;
+  // What the campus had, so the test leaves it exactly so: its own value, or the one it inherits.
+  const original = await setting();
+  const hadOwn = original.origin.scope === campus;
+  const before = await sizes();
+  try {
+    await page.goto("/admin/settings/customise");
+    await expect(page.getByRole("heading", { level: 1, name: t("admin.module.customise") })).toBeVisible();
+    await page.getByRole("textbox", { name: t("customise.page_sizes"), exact: true }).fill("1, 2");
+    await page.getByRole("button", { name: t("admin.save") }).click();
+    await expect.poll(sizes).toEqual([1, 2]);
+    await page.goto("/courses");
+    const perPage = page.getByRole("combobox", { name: t("pager.perpage") });
+    // The pager offers a choice only when the catalogue holds more courses than the smallest size.
+    if (await perPage.isVisible()) {
+      await perPage.click();
+      await expect(page.getByRole("option", { name: "1", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  } finally {
+    const now = await setting();
+    if (hadOwn) {
+      await page.request.put(address, { headers: { "X-Kampus": "1", "If-Match": `"${now.version}"` }, data: { value: original.value, locked: original.locked } });
+    } else if (now.origin.scope === campus) {
+      await page.request.delete(address, { headers: { "X-Kampus": "1" } });
+    }
+    await expect.poll(sizes).toEqual(before);
+  }
+});

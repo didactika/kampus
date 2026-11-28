@@ -37,7 +37,8 @@
 /**
  * A list to choose one from, with its label above it like a text field. It opens a list of the design system, never
  * the one of the browser: the option chosen carries a mark, the keyboard moves through it and types ahead, and a
- * long list gets a search at its top. A hidden input carries the value, so it takes part in the form around it.
+ * long list gets a search at its top. Options of a group are listed together under its name. A hidden input carries the
+ * value, so it takes part in the form around it.
  */
 
 import Autocomplete from "@mui/material/Autocomplete";
@@ -45,6 +46,7 @@ import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import ListItemIcon from "@mui/material/ListItemIcon";
+import ListSubheader from "@mui/material/ListSubheader";
 import MenuItem from "@mui/material/MenuItem";
 import OutlinedInput from "@mui/material/OutlinedInput";
 import Select from "@mui/material/Select";
@@ -62,6 +64,20 @@ export interface SelectOption {
   readonly label: string;
   /** Whether it cannot be chosen. */
   readonly disabled?: boolean;
+  /** The name of the group it is listed under; the options of a group follow one another. */
+  readonly group?: string;
+}
+
+/** The options with the name of their group before the first of each, for a list that shows groups. */
+function withGroups(options: readonly SelectOption[]): ({ readonly heading: string } | SelectOption)[] {
+  const out: ({ readonly heading: string } | SelectOption)[] = [];
+  let last: string | undefined;
+  for (const option of options) {
+    if (option.group !== undefined && option.group !== last) out.push({ heading: option.group });
+    last = option.group;
+    out.push(option);
+  }
+  return out;
 }
 
 /** From how many options a list gets a search. */
@@ -150,6 +166,7 @@ export function SelectField(props: SelectFieldProps) {
             getOptionLabel={(option) => option.label}
             getOptionDisabled={(option) => Boolean(option.disabled)}
             isOptionEqualToValue={(option, chosen) => option.value === chosen.value}
+            groupBy={options.some((o) => o.group !== undefined) ? (option) => option.group ?? "" : undefined}
             disableClearable={required || options.some((o) => o.value === "")}
             disabled={disabled}
             noOptionsText={noMatch}
@@ -195,12 +212,18 @@ export function SelectField(props: SelectFieldProps) {
           renderValue={(chosen) => options.find((o) => o.value === chosen)?.label ?? ""}
           MenuProps={{ anchorOrigin: { vertical: "bottom", horizontal: "left" }, transformOrigin: { vertical: "top", horizontal: "left" }, slotProps: { paper: { sx: { mt: 0.5 } } } }}
         >
-          {options.map((option) => (
-            <MenuItem key={option.value} value={option.value} disabled={option.disabled}>
-              <Mark chosen={option.value === value} />
-              {option.label}
-            </MenuItem>
-          ))}
+          {withGroups(options).map((option) =>
+            "heading" in option ? (
+              <ListSubheader key={`group-${option.heading}`} sx={{ lineHeight: 2.5, fontWeight: 600 }}>
+                {option.heading}
+              </ListSubheader>
+            ) : (
+              <MenuItem key={option.value} value={option.value} disabled={option.disabled}>
+                <Mark chosen={option.value === value} />
+                {option.label}
+              </MenuItem>
+            ),
+          )}
         </Select>
       )}
       {hint ? (

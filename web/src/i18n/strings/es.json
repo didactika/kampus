@@ -204,6 +204,7 @@
   "admin.module.courses": "Cursos",
   "admin.module.courses.lead": "Cómo presentan los cursos su contenido y cómo se trabaja en grupos.",
   "admin.module.customise": "Personalización",
+  "admin.module.customise.lead": "Cómo paginan sus elementos las listas del campus.",
   "admin.module.enrol": "Matriculación",
   "admin.module.events": "Eventos",
   "admin.module.files": "Archivos",
