@@ -38,13 +38,26 @@
 import { describe, expect, it } from "vitest";
 
 import { BUNDLES } from "../../src/i18n/strings.generated";
-import { directionOf, formatNumber, languageOf, translator } from "../../src/i18n/translator";
+import { completenessOf, directionOf, formatNumber, languageOf, spokenOf, translator } from "../../src/i18n/translator";
 
 describe("the language of a request", () => {
   it("is the first the shell speaks, English otherwise", () => {
     expect(languageOf("fr-FR,es;q=0.8,en;q=0.5")).toBe("es");
     expect(languageOf("de-DE")).toBe("en");
     expect(languageOf(null)).toBe("en");
+  });
+
+  it("is one the site has installed, the default of the campus when the browser asks for none of them", () => {
+    expect(languageOf("es-ES,es;q=0.9", ["en"], "en")).toBe("en");
+    expect(languageOf("de-DE", ["en", "es"], "es")).toBe("es");
+    expect(languageOf("de-DE", ["es"], "en")).toBe("es");
+  });
+
+  it("is spoken only when installed and with texts, English when none is", () => {
+    expect(spokenOf(["es", "en", "xx"])).toEqual(["en", "es"]);
+    expect(spokenOf(["xx"])).toEqual(["en"]);
+    expect(completenessOf("en")).toBe(1);
+    expect(completenessOf("xx")).toBe(0);
   });
 
   it("gives the direction of the language", () => {

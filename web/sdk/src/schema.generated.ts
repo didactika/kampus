@@ -1239,6 +1239,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/customise/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The languages installed on the site and the one the campus of the request speaks by default */
+        get: operations["get_customise_languages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customise/rule-vocabulary": {
         parameters: {
             query?: never;
@@ -5525,6 +5542,13 @@ export type components = {
              * @description The request.
              */
             request: string;
+        };
+        /** @description The languages of the site. */
+        Languages: {
+            /** @description The language spoken to whoever has chosen none of them; always one of them. */
+            default: string;
+            /** @description The languages installed, by tag; only they are spoken and offered. */
+            installed: string[];
         };
         /** @description The layout of a page kind in a scope. */
         Layout: {
@@ -11847,6 +11871,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Import"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_languages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Languages"];
                 };
             };
             /** @description A problem (RFC 9457) */

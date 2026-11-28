@@ -41,13 +41,11 @@
  */
 
 import Stack from "@mui/material/Stack";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { ChangesBar, Icon, IconTile, SectionCard, useToast } from "@kampus/ui";
+import { ChangesBar, IconTile, SectionCard, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
@@ -55,7 +53,8 @@ import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
-import { METHOD, MODULE_ICONS } from "../sections";
+import { MODULE_ICONS, ownPageOf } from "../sections";
+import { LevelChoice } from "./LevelChoice";
 import { problemOf, same } from "./format";
 import { HistoryDialog } from "./HistoryDialog";
 import { type Draft, SettingItem } from "./SettingItem";
@@ -91,7 +90,7 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
   const [history, setHistory] = useState<ScopeSetting | null>(null);
   const guard = useLeaveGuard(drafts.size > 0);
 
-  const settings = useMemo(() => all.filter((s) => (only ? s.group === only.group : !s.group.startsWith(METHOD))), [all, only]);
+  const settings = useMemo(() => all.filter((s) => (only ? s.group === only.group : ownPageOf(s.group) === null)), [all, only]);
   const groups = useMemo(() => {
     const byGroup = new Map<string, ScopeSetting[]>();
     for (const setting of settings) byGroup.set(setting.group, [...(byGroup.get(setting.group) ?? []), setting]);
@@ -150,10 +149,6 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
     }
   }
 
-  const choose = (kind: Level["kind"]) => {
-    if (kind !== level.kind) router.push(kind === "campus" ? "?" : `?level=${kind}`);
-  };
-
   return (
     <Stack spacing={3}>
       <PageHeader
@@ -161,27 +156,7 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
         lead={only ? only.lead : t(`admin.module.${module}.lead`) === `admin.module.${module}.lead` ? null : t(`admin.module.${module}.lead`)}
         back={only?.back}
         leading={<IconTile name={MODULE_ICONS[module] ?? "tune"} size="large" />}
-        actions={
-          levels.length > 1 ? (
-            <ToggleButtonGroup
-              exclusive
-              size="small"
-              value={level.kind}
-              aria-label={t("admin.level")}
-              onChange={(_, next: Level["kind"] | null) => next && choose(next)}
-              sx={{ "& .MuiToggleButton-root": { textTransform: "none", px: 2, fontWeight: 600, gap: 1 } }}
-            >
-              <ToggleButton value="campus">
-                <Icon name="school" size="small" />
-                {t("admin.level.campus")}
-              </ToggleButton>
-              <ToggleButton value="platform">
-                <Icon name="public" size="small" />
-                {t("admin.level.platform")}
-              </ToggleButton>
-            </ToggleButtonGroup>
-          ) : undefined
-        }
+        actions={<LevelChoice level={level.kind} levels={levels} />}
       />
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mt: -1 }}>
         <Typography variant="body2" color="text.secondary">

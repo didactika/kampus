@@ -54,7 +54,6 @@ import { Icon, useToast } from "@kampus/ui";
 import { browserApi } from "../../api/browser";
 import type { Profile } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { LANGUAGES } from "../../i18n/translator";
 
 /** How many languages the list shows before it offers to search. */
 const SEARCH_FROM = 6;
@@ -68,7 +67,7 @@ export interface LanguageMenuProps {
 
 /** `<LanguageMenu profile={profile} onDone={close} />` */
 export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
-  const { t, language } = useI18n();
+  const { t, language, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -76,15 +75,15 @@ export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
   const names = useMemo(() => {
     const display = new Intl.DisplayNames([language], { type: "language" });
     return new Map(
-      LANGUAGES.map((code) => {
+      languages.map((code) => {
         const name = display.of(code) ?? code;
         return [code, name.charAt(0).toLocaleUpperCase(language) + name.slice(1)];
       }),
     );
-  }, [language]);
-  if (!profile || LANGUAGES.length < 2) return null;
+  }, [language, languages]);
+  if (!profile || languages.length < 2) return null;
   const wanted = query.trim().toLowerCase();
-  const shown = LANGUAGES.filter((code) => !wanted || code.includes(wanted) || (names.get(code) ?? "").toLowerCase().includes(wanted));
+  const shown = languages.filter((code) => !wanted || code.includes(wanted) || (names.get(code) ?? "").toLowerCase().includes(wanted));
 
   async function choose(code: string) {
     setAnchor(null);
@@ -128,7 +127,7 @@ export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
         transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{ paper: { sx: { minInlineSize: 220, maxBlockSize: 360 } } }}
       >
-        {LANGUAGES.length > SEARCH_FROM ? (
+        {languages.length > SEARCH_FROM ? (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, pb: 1, borderBottom: 1, borderColor: "divider" }} onKeyDown={(event) => event.stopPropagation()}>
             <Icon name="search" size="small" />
             <InputBase autoFocus fullWidth placeholder={t("editor.language.search")} value={query} onChange={(event) => setQuery(event.target.value)} inputProps={{ "aria-label": t("editor.language.search") }} />

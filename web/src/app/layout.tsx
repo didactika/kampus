@@ -61,7 +61,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 /** The root of every page. */
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
-  const { language, direction } = await requestI18n();
+  const { language, languages, direction } = await requestI18n();
   const account = await currentAccount();
   const theme = await scopeTheme(account?.campus);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -70,7 +70,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
       <body>
         <InitColorSchemeScript nonce={nonce} attribute="data-theme" defaultMode={theme.tokens.scheme ?? "system"} modeStorageKey="kampus-scheme" />
         <AppRouterCacheProvider options={{ key: "k", nonce }}>
-          <Providers language={language} theme={theme}>
+          <Providers language={language} languages={languages} theme={theme}>
             {children}
           </Providers>
         </AppRouterCacheProvider>

@@ -47,6 +47,8 @@ import { translator } from "../../i18n/translator";
 export interface ProvidersProps {
   /** The language of the page. */
   readonly language: string;
+  /** The languages the site speaks. */
+  readonly languages: readonly string[];
   /** The theme of the scope of the page. */
   readonly theme: ScopeTheme;
   /** The page. */
@@ -54,10 +56,10 @@ export interface ProvidersProps {
 }
 
 /** Wraps a page in its theme, its language and its toasts. */
-export function Providers({ language, theme, children }: ProvidersProps) {
+export function Providers({ language, languages, theme, children }: ProvidersProps) {
   return (
     <KampusThemeProvider theme={theme}>
-      <I18nProvider language={language}>
+      <I18nProvider language={language} languages={languages}>
         <ToastProvider closeLabel={translator(language)("toast.close")}>{children}</ToastProvider>
       </I18nProvider>
     </KampusThemeProvider>

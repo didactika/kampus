@@ -66,6 +66,11 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
 /// The operations of terms, flags and custom fields.
 const CUSTOMISE: &[kampus_module::Operation] = &[
     Operation::get(
+        "/languages",
+        "The languages installed on the site and the one the campus of the request speaks by default",
+    )
+    .returns::<Languages>(),
+    Operation::get(
         "/scopes/{scope}/terms",
         "Every term of a scope in a language (query `language`), with where each word comes from",
     )
@@ -109,8 +114,10 @@ pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         customise: context.service::<Customise>().ok(),
         identity: context.service::<Identity>().ok(),
+        settings: context.service::<kampus_settings::Settings>().ok(),
     };
     Router::new()
+        .route("/languages", get(languages))
         .route("/scopes/{scope}/terms", get(terms))
         .route(
             "/scopes/{scope}/terms/{code}",
@@ -133,6 +140,8 @@ struct Shared {
     customise: Option<Customise>,
     /// Identity, for the permissions API tokens carry.
     identity: Option<Identity>,
+    /// Settings, for the languages of the site.
+    settings: Option<kampus_settings::Settings>,
 }
 
 impl Shared {
@@ -211,6 +220,54 @@ struct NewField {
     /// The field.
     #[serde(flatten)]
     spec: FieldSpec,
+}
+
+/// The languages of the site.
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+struct Languages {
+    /// The languages installed, by tag; only they are spoken and offered.
+    installed: Vec<String>,
+    /// The language spoken to whoever has chosen none of them; always one of them.
+    default: String,
+}
+
+/// The languages installed on the site and the default one of the campus of the request.
+async fn languages(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+) -> ApiResult<Response> {
+    let settings = shared
+        .settings
+        .as_ref()
+        .ok_or_else(|| Error::internal("customise.settings_missing"))?;
+    let text = |value: serde_json::Value| value.as_str().unwrap_or_default().to_owned();
+    let mut installed: Vec<String> = text(
+        settings
+            .resolve(crate::settings::customise::LANGUAGES, caller.campus)
+            .await?
+            .value,
+    )
+    .split(',')
+    .map(|l| l.trim().to_lowercase())
+    .filter(|l| !l.is_empty())
+    .collect();
+    installed.dedup();
+    if installed.is_empty() {
+        installed.push("en".to_owned());
+    }
+    let chosen = text(
+        settings
+            .resolve(crate::settings::customise::DEFAULT_LANGUAGE, caller.campus)
+            .await?
+            .value,
+    )
+    .to_lowercase();
+    let default = if installed.contains(&chosen) {
+        chosen
+    } else {
+        installed[0].clone()
+    };
+    Ok(Json(Languages { installed, default }).into_response())
 }
 
 /// Every term of a scope in a language.

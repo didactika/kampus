@@ -61,7 +61,7 @@ import { Button, Icon } from "@kampus/ui";
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { settingHint, settingName } from "./names";
-import { adminMap, pageOf, settingHref, type AdminCategory } from "./sections";
+import { adminMap, settingModules, pageOf, settingHref, type AdminCategory } from "./sections";
 
 /** How many settings a search lists. */
 const SHOWN = 12;
@@ -164,7 +164,7 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   const path = usePathname();
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState(false);
-  const map = useMemo(() => adminMap([...new Set(settings.map((s) => s.module))].sort((a, b) => t(`admin.module.${a}`).localeCompare(t(`admin.module.${b}`)))), [settings, t]);
+  const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => t(`admin.module.${a}`).localeCompare(t(`admin.module.${b}`)))), [settings, t]);
   const here = pageOf(map, path);
   const go = () => {
     setDrawer(false);

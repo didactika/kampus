@@ -73,7 +73,7 @@ export interface LanguagePickerProps {
   readonly label?: (name: string) => string;
 }
 
-/** `<LanguagePicker languages={LANGUAGES} value="es" onChange={setLanguage} filled={new Set(["en"])} />` */
+/** `<LanguagePicker languages={languages} value="es" onChange={setLanguage} filled={new Set(["en"])} />` */
 export function LanguagePicker({ languages, value, onChange, filled = new Set(), compact = false, onOpen, label }: LanguagePickerProps) {
   const { t, language } = useI18n();
   const anchor = useRef<HTMLButtonElement>(null);

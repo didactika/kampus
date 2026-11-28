@@ -48,7 +48,6 @@ import { createContext, useContext, useState, type ReactNode, type SyntheticEven
 
 import type { DeclaredSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { LANGUAGES } from "../../i18n/translator";
 import { LanguagePicker, filledIn } from "./LanguagePicker";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -80,21 +79,22 @@ const contained = {
 /** What every editable text needs: its value now, the language being written, and how to write it. */
 function useEditable(setting: string, given: unknown) {
   const edit = useContext(EditInPlaceContext);
-  const { language } = useI18n();
+  const { language, languages } = useI18n();
   const [writing, setWriting] = useState(language);
   const declared = edit?.declared.find((d) => d.key === setting);
   const value = edit ? (edit.settings[setting] ?? given) : given;
-  const translatable = Boolean(declared?.translatable) && LANGUAGES.length > 1;
+  const translatable = Boolean(declared?.translatable) && languages.length > 1;
   const write = (text: string) => edit?.set(setting, translatable ? withText(value, writing, text, FALLBACK) : text);
   return { edit, value, writing, setWriting, translatable, required: Boolean(declared?.required), write, shown: translated(value, language) };
 }
 
 /** The language a text is written in, floating over it while it is edited. */
 function Languages({ value, writing, onWrite }: { readonly value: unknown; readonly writing: string; readonly onWrite: (language: string) => void }) {
+  const { languages } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <Box className="edit-languages" data-open={open} sx={{ position: "absolute", insetBlockEnd: "100%", insetInlineEnd: 0, mb: 0.5, zIndex: 3 }}>
-      <LanguagePicker compact languages={LANGUAGES} value={writing} onChange={onWrite} filled={filledIn(value)} onOpen={setOpen} />
+      <LanguagePicker compact languages={languages} value={writing} onChange={onWrite} filled={filledIn(value)} onOpen={setOpen} />
     </Box>
   );
 }

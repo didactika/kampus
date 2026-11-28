@@ -1,0 +1,76 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   web
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+/**
+ * What changes the whole site, such as the languages it speaks: every page open would change under the other tests,
+ * so these run alone, after all of them, and leave the site as they found it.
+ */
+
+import { expect, test } from "@playwright/test";
+
+import { translator } from "../../src/i18n/translator";
+import { tAccount as t } from "./support";
+
+test("a language uninstalled is no longer offered, and installed again it is; the base one stays installed", async ({ page }) => {
+  const installed = async () => ((await (await page.request.get("/api/v1/customise/languages")).json()) as { readonly installed: readonly string[]; readonly default: string });
+  const before = await installed();
+  test.skip(!before.installed.includes("es") || before.default === "es", "needs Spanish installed and another default language");
+  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
+  const setting = async () =>
+    ((await (await page.request.get(`/api/v1/settings/scopes/${campus}`)).json()) as { readonly key: string; readonly origin: { readonly from: string; readonly scope?: string }; readonly version: number }[]).find((s) => s.key === "customise.languages")!;
+  // Whether the campus had languages of its own, so the test leaves it as it found it.
+  const own = (await setting()).origin.scope === campus;
+  await page.goto("/admin/appearance/languages");
+  await expect(page.getByRole("heading", { level: 1, name: t("admin.page.languages") })).toBeVisible();
+  const base = page.getByLabel(t("admin.languages.install.of", { language: "English" }));
+  await expect(base).toBeChecked();
+  await expect(base).toBeDisabled();
+  try {
+    await page.getByLabel(t("admin.languages.install.of", { language: "Español" })).click();
+    await expect.poll(async () => (await installed()).installed).toEqual(["en"]);
+    // With only English installed, the page speaks English whatever the profile says, and offers no other language.
+    const english = translator("en");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("heading", { level: 1, name: english("admin.page.languages") })).toBeVisible();
+    await page.getByLabel(english("admin.languages.install.of", { language: "Español" })).click();
+    await expect.poll(async () => (await installed()).installed).toEqual(["en", "es"]);
+  } finally {
+    const now = await setting();
+    if (!own && now.origin.scope === campus) {
+      await page.request.delete(`/api/v1/settings/scopes/${campus}/customise.languages`, { headers: { "X-Kampus": "1" } });
+    }
+    if (!(await installed()).installed.includes("es")) throw new Error("Spanish was left uninstalled");
+  }
+});

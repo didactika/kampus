@@ -420,6 +420,53 @@ async fn the_content_of_a_course_keeps_its_one_size() {
 }
 
 #[tokio::test]
+async fn the_languages_of_the_site_are_read_by_anyone_and_the_default_is_installed() {
+    let site = site().await;
+    let read = site
+        .call(Method::GET, "/api/v1/customise/languages", None, &[], None)
+        .await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.body);
+    assert_eq!(
+        (read.body["installed"].clone(), read.body["default"].clone()),
+        (json!(["en"]), json!("en"))
+    );
+    let settings = site.context.service::<kampus_settings::Settings>().unwrap();
+    let platform = site
+        .context
+        .service::<kampus_access::Access>()
+        .unwrap()
+        .platform()
+        .await
+        .unwrap()
+        .unwrap();
+    settings
+        .set_as_operator("customise.languages", platform, Some(json!("en, es, fr")), false)
+        .await
+        .unwrap();
+    settings
+        .set_as_operator("customise.languages", site.campus, Some(json!("en, es")), false)
+        .await
+        .unwrap();
+    settings
+        .set_as_operator(
+            "customise.default_language",
+            site.campus,
+            Some(json!("es")),
+            false,
+        )
+        .await
+        .unwrap();
+    let read = site
+        .call(Method::GET, "/api/v1/customise/languages", None, &[], None)
+        .await;
+    assert_eq!(
+        (read.body["installed"].clone(), read.body["default"].clone()),
+        (json!(["en", "es"]), json!("es"))
+    );
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn every_term_of_a_scope_is_read_in_a_language() {
     let site = site().await;
     let admin = site.session("admin").await;

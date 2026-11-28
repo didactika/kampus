@@ -26,7 +26,7 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | Courses | Categories and courses (the tree, a course page), course requests |
 | Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
 | Settings | One page per module that declares settings |
-| Appearance | Theme, menus, terminology, features, custom fields, the home of the campus |
+| Appearance | Theme, menus, terminology, languages, features, custom fields, the home of the campus |
 | Communication | Notification channels and templates |
 | Privacy | Policies, retention, requests |
 | Automation | Rules, packages |
@@ -50,10 +50,16 @@ Pages say little: a short lead under the title, help where a field needs it, and
 
 The ways people join and sign in (registration by email, invitation, identity providers, guests) are listed together under People, each opening its own settings. A module gives a method its settings by declaring them in a group named `method.<name>`; they show on the page of that method and not with the other settings of the module, so a new way to sign in, from a module or a plugin, joins the list.
 
+## Languages
+
+The site speaks only the languages installed on it. A language is available when the client has texts for it: every module and plugin keeps its own, one file per language in its strings folder, and the shell keeps its own. A language available but not installed is not offered: nobody may choose it, and texts are not written in it. English is the base language: it stays installed, and a text another language lacks is read in English. The Languages page installs and uninstalls the available languages, with how much of each is translated, and chooses the default language, which cannot be uninstalled while it is the default. Both are set for the whole platform, which every campus follows, or for a campus, unless the platform locks them.
+
+A request is spoken in the language of the profile of the person when it is installed, then in the first language the browser asks for that is installed, then in the default language of the campus.
+
 ## Administrators
 
 A role made from an administrator template never loses a permission its template allows: the server refuses it (`access.permission_protected`) and the client shows those permissions locked. Nobody can leave a campus without a person able to give roles in it.
 
 ## How a module adds pages
 
-Settings need no page of their own: a module declares them with a group, and the settings page of the module shows them. Any other page of a module is a page of its UI module, registered with the area it belongs to, as widgets are registered with their type; the map takes it from the registry, so adding a module adds its pages and the frame does not change.
+Settings need no page of their own: a module declares them with a group, and the settings page of the module shows them. A group named `page.<name>` is managed from a page of its own instead (the languages are), and so is a group `method.<name>`. Any other page of a module is a page of its UI module, registered with the area it belongs to, as widgets are registered with their type; the map takes it from the registry, so adding a module adds its pages and the frame does not change.

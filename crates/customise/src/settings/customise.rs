@@ -34,7 +34,46 @@
 
 //! The kinds of menu, the page kind of the home and the widgets customisation declares.
 
-use kampus_module::{Grid, MenuKindDeclaration, PageKindDeclaration};
+use kampus_module::{
+    Grid, MenuKindDeclaration, PageKindDeclaration, ScopeKind, SettingDeclaration, ValueKind,
+};
+
+use crate::permissions::LANGUAGE_MANAGE;
+
+/// The languages installed, by tag, separated by commas: only they are spoken and offered. The platform gives them to
+/// every campus, and a campus may offer its own when the platform does not lock them.
+pub const LANGUAGES: &str = "customise.languages";
+
+/// The language a campus speaks to whoever has chosen none it has installed.
+pub const DEFAULT_LANGUAGE: &str = "customise.default_language";
+
+/// The settings of the languages of the site, managed from their own page of the administration.
+pub const SETTINGS: &[SettingDeclaration] = &[
+    SettingDeclaration {
+        key: LANGUAGES,
+        summary: "The languages installed, separated by commas",
+        group: "page.languages",
+        kind: ValueKind::Text {
+            max: 500,
+            default: "en",
+        },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: LANGUAGE_MANAGE,
+        restart_required: false,
+    },
+    SettingDeclaration {
+        key: DEFAULT_LANGUAGE,
+        summary: "The language spoken to whoever has chosen none of the installed ones",
+        group: "page.languages",
+        kind: ValueKind::Text {
+            max: 16,
+            default: "en",
+        },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: LANGUAGE_MANAGE,
+        restart_required: false,
+    },
+];
 
 /// The page kind of the home of a site: what every person sees first, arranged with widgets per scope.
 pub const DASHBOARD: &str = "customise.dashboard";

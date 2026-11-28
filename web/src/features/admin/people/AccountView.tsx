@@ -55,7 +55,7 @@ import { browserApi } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
 import type { GrantView, Me, Profile, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { LANGUAGES, formatDay, formatRelative } from "../../../i18n/translator";
+import { formatDay, formatRelative } from "../../../i18n/translator";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { roleName } from "../roles/words";
@@ -179,7 +179,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
 
 /** The profile of the account, changed from the floating bar. */
 function ProfileEditor({ account, profile }: { readonly account: Me; readonly profile: Profile }) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const start = useMemo(
@@ -222,7 +222,7 @@ function ProfileEditor({ account, profile }: { readonly account: Me; readonly pr
           width="medium"
           value={values.language_code}
           onChange={(value) => set("language_code", value)}
-          options={[{ value: "", label: t("profile.language.auto") }, ...LANGUAGES.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
+          options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
         />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField label={t("profile.username")} width="medium" value={account.username ?? ""} disabled />

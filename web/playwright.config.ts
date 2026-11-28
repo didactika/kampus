@@ -59,13 +59,19 @@ export default defineConfig({
       name: "light",
       use: { ...devices["Desktop Chrome"], colorScheme: "light", storageState: ".e2e-results/session.json" },
       dependencies: ["session"],
-      testIgnore: /session\.setup\.ts/,
+      testIgnore: [/session\.setup\.ts/, /site\.spec\.ts/],
     },
     {
       name: "dark",
       use: { ...devices["Desktop Chrome"], colorScheme: "dark", storageState: ".e2e-results/session.json" },
       dependencies: ["session"],
       testMatch: /accessibility\.spec\.ts/,
+    },
+    {
+      name: "site",
+      use: { ...devices["Desktop Chrome"], colorScheme: "light", storageState: ".e2e-results/session.json" },
+      dependencies: ["light", "dark"],
+      testMatch: /site\.spec\.ts/,
     },
   ],
 });

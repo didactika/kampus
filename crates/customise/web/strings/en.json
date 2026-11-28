@@ -1,8 +1,11 @@
 {
+  "customise.default_language": "Default language",
   "customise.field.edit.permission": "Fill in custom fields",
   "customise.field.manage.permission": "Define custom fields",
   "customise.field.view.permission": "See custom fields",
   "customise.flag.manage.permission": "Turn features on or off",
+  "customise.language.manage.permission": "Install languages",
+  "customise.languages": "Installed languages",
   "customise.layout.manage.permission": "Arrange the pages of others",
   "customise.layout.own.permission": "Arrange one's own home",
   "customise.menu.manage.permission": "Edit menus",

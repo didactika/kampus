@@ -66,6 +66,15 @@ export const MODULE_ICONS: Readonly<Record<string, string>> = {
 /** The start of the groups that hold the settings of an access method. */
 export const METHOD = "method.";
 
+/** The groups of settings managed from a page of their own rather than from the settings of their module. */
+const OWN_PAGES: Readonly<Record<string, string>> = { "page.languages": "/admin/appearance/languages" };
+
+/** The page of its own a group of settings is managed from, or null when it is shown with the settings of its module. */
+export function ownPageOf(group: string): string | null {
+  if (group.startsWith(METHOD)) return `/admin/people/methods/${group.slice(METHOD.length)}`;
+  return OWN_PAGES[group] ?? null;
+}
+
 /** The page of the settings of a module. */
 export function settingsHref(module: string): string {
   return `/admin/settings/${encodeURIComponent(module)}`;
@@ -73,8 +82,13 @@ export function settingsHref(module: string): string {
 
 /** The page a setting lives on: the one of its access method, or the settings of its module. */
 export function settingHref(setting: { readonly module: string; readonly group: string; readonly key: string }): string {
-  const page = setting.group.startsWith(METHOD) ? `/admin/people/methods/${setting.group.slice(METHOD.length)}` : settingsHref(setting.module);
+  const page = ownPageOf(setting.group) ?? settingsHref(setting.module);
   return `${page}#${setting.key}`;
+}
+
+/** The modules with settings of their own page of settings: those with any not managed from a page of their own. */
+export function settingModules(settings: readonly { readonly module: string; readonly group: string }[]): readonly string[] {
+  return [...new Set(settings.filter((s) => ownPageOf(s.group) === null).map((s) => s.module))];
 }
 
 /** `adminMap(["identity", "notify"])`: the categories, with a page of settings for each module given. */
@@ -100,6 +114,7 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
         { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette" },
         { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu" },
         { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate" },
+        { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language" },
         { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune" },
         { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note" },
       ],

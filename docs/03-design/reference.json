@@ -836,6 +836,19 @@
           ]
         },
         {
+          "code": "customise.language.manage",
+          "granted_by": [
+            "campus_administrator",
+            "manager",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "configuration"
+          ]
+        },
+        {
           "code": "customise.rule.manage",
           "granted_by": [
             "campus_administrator",
@@ -862,7 +875,38 @@
           ]
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": "en",
+            "max": 500,
+            "type": "text"
+          },
+          "key": "customise.languages",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "customise.language.manage",
+          "restart_required": false,
+          "summary": "The languages installed, separated by commas"
+        },
+        {
+          "accepts": {
+            "default": "en",
+            "max": 16,
+            "type": "text"
+          },
+          "key": "customise.default_language",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "customise.language.manage",
+          "restart_required": false,
+          "summary": "The language spoken to whoever has chosen none of the installed ones"
+        }
+      ],
       "summary": "Terminology, feature flags, custom fields, layouts, menus and themes resolved through the scope tree",
       "terms": []
     },

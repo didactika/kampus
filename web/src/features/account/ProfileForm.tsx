@@ -53,7 +53,6 @@ import { browserApi } from "../../api/browser";
 import { ApiError } from "../../api/problem";
 import type { Me, Profile } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { LANGUAGES } from "../../i18n/translator";
 import { useLeaveGuard } from "../shell/LeaveGuard";
 
 /** The props of `ProfileForm`. */
@@ -64,7 +63,7 @@ export interface ProfileFormProps {
 
 /** `<ProfileForm account={…} profile={…} />` */
 export function ProfileForm({ account, profile }: ProfileFormProps) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [version, setVersion] = useState(profile.version);
@@ -144,7 +143,7 @@ export function ProfileForm({ account, profile }: ProfileFormProps) {
                 onChange={check}
                 label={t("profile.language")}
                 defaultValue={profile.language_code ?? ""}
-                options={[{ value: "", label: t("profile.language.auto") }, ...LANGUAGES.map((l) => ({ value: l, label: t(`language.${l}`) === `language.${l}` ? l : t(`language.${l}`) }))]}
+                options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: t(`language.${l}`) === `language.${l}` ? l : t(`language.${l}`) }))]}
               />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>

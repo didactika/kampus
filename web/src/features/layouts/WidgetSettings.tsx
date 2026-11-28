@@ -60,7 +60,6 @@ import { LanguagePicker, filledIn } from "../editor/LanguagePicker";
 import { RichTextEditor } from "../editor/RichTextEditor";
 import { textIn, translated, withText } from "../editor/translated";
 import { useI18n } from "../../i18n/I18nProvider";
-import { LANGUAGES } from "../../i18n/translator";
 
 /** The props of `WidgetSettings`. */
 export interface WidgetSettingsProps {
@@ -119,7 +118,7 @@ function problemOf(setting: DeclaredSetting, value: unknown, t: (key: string, va
 
 /** `<WidgetSettings title="…" declared={…} values={…} onApply={…} onClose={…} />` */
 export function WidgetSettings({ title, icon = "tune", declared, values, applyLabel, onApply, onClose }: WidgetSettingsProps) {
-  const { t, language } = useI18n();
+  const { t, language, languages } = useI18n();
   const heading = useId();
   const [draft, setDraft] = useState<Record<string, unknown>>({ ...values });
   const [writing, setWriting] = useState(language);
@@ -134,7 +133,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
   };
   const problems = Object.fromEntries(declared.map((s) => [s.key, problemOf(s, draft[s.key] ?? s.default, t)]));
   const valid = Object.values(problems).every((p) => p === undefined);
-  const many = LANGUAGES.length > 1;
+  const many = languages.length > 1;
   // Numbers are typed as text and become numbers only when applied, so the person can type freely.
   const applied = () =>
     Object.fromEntries(declared.map((s) => [s.key, s.kind.type === "integer" ? Number(draft[s.key] ?? s.default) : (draft[s.key] ?? s.default)]));
@@ -158,7 +157,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
         </Typography>
         {many && declared.some((s) => s.translatable) ? (
           <LanguagePicker
-            languages={LANGUAGES}
+            languages={languages}
             value={writing}
             onChange={setWriting}
             filled={new Set(declared.filter((s) => s.translatable).flatMap((s) => [...filledIn(draft[s.key])]))}
