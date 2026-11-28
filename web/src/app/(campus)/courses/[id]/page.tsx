@@ -80,12 +80,14 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
 export default async function CoursePage({ params }: CoursePageProps) {
   const { id } = await params;
   const [account, data, { language }] = [(await signedInAccount()), await courseData(id), await requestI18n()];
-  const [layout, bin, ways] = await Promise.all([
+  const [layout, bin, ways, report] = await Promise.all([
     optional<Layout | null>(`/customise/scopes/${data.course.scope}/layouts/${COURSE_PAGE}`, null),
     // Whoever reads the recycle bin of the course manages its course modules, and is offered its editor.
     optional<readonly unknown[] | null>(`/activities/courses/${id}/bin`, null),
     // Whoever reads the ways into the course manages its participants, and is offered their page.
     optional<readonly unknown[] | null>(`/enrol/courses/${id}/enrolment-instances`, null),
+    // Whoever reads the grader report of the course grades it, and is offered its grades.
+    optional<unknown | null>(`/records/courses/${id}/grader-report?limit=1`, null),
   ]);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_COURSE;
   // The content is presented by the outline the course chooses, or the standard one when it is not installed.
@@ -103,7 +105,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   );
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} enrols={ways !== null} />
+      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} enrols={ways !== null} grades={report !== null} />
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}
