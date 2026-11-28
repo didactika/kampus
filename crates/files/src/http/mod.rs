@@ -63,9 +63,19 @@ pub fn routes(context: &ServiceContext) -> Router {
         files: context.service::<Files>().ok(),
         services: context.clone(),
     };
+    let largest = shared.files.as_ref().map_or(0, |files| {
+        usize::try_from(files.largest_area()).unwrap_or(usize::MAX)
+    });
     Router::new()
         .route("/uploads", post(open))
-        .route("/uploads/{id}", axum::routing::put(send).post(complete))
+        .route(
+            "/uploads/{id}",
+            axum::routing::put(send)
+                .post(complete)
+                // The content of an upload may be as large as the largest area; the area of each upload
+                // checks its own size.
+                .layer(axum::extract::DefaultBodyLimit::max(largest)),
+        )
         .route("/files/{id}", get(read))
         .route("/files/{id}/url", post(url))
         .route("/files/{id}/conversions/{kind}", get(conversion))

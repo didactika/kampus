@@ -35,12 +35,15 @@
 
 /** The account of the person: its profile, or its security with `?tab=security`. */
 
+import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 
 import { optional, serverApi } from "../../../api/server";
 import type { Profile, SecondFactor, SessionSummary } from "../../../api/types";
 import { AccountTabs } from "../../../features/account/AccountTabs";
+import { PictureEditor } from "../../../features/account/PictureEditor";
 import { ProfileForm } from "../../../features/account/ProfileForm";
+import { type Quota, QuotaOf } from "../../../features/files/QuotaOf";
 import { SecurityPanel } from "../../../features/account/SecurityPanel";
 import { ACCOUNT_TABS } from "../../../features/account/tabs";
 import { currentAccount } from "../../../features/session/current-account";
@@ -62,10 +65,15 @@ export default async function AccountPage({ searchParams }: AccountProps) {
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((t) => t === asked) ?? "profile";
   const [account, profile] = [(await currentAccount())!, await serverApi<Profile>("/users/me/profile")];
+  const quota = tab === "profile" ? await optional<Quota | null>(`/files/people/${account.id}/quota`, null) : null;
   return (
     <AccountTabs account={account} profile={profile} tab={tab}>
       {tab === "profile" ? (
-        <ProfileForm account={account} profile={profile} />
+        <Stack spacing={3}>
+          <PictureEditor account={account.id} campus={account.campus} initials={(account.username ?? account.email ?? "?").slice(0, 1).toUpperCase()} />
+          <ProfileForm account={account} profile={profile} />
+          {quota ? <QuotaOf account={account.id} quota={quota} /> : null}
+        </Stack>
       ) : (
         <SecurityPanel
           sessions={await optional<SessionSummary[]>("/identity/me/sessions", [])}
