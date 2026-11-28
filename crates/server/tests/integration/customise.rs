@@ -467,6 +467,47 @@ async fn the_languages_of_the_site_are_read_by_anyone_and_the_default_is_install
 }
 
 #[tokio::test]
+async fn the_sizes_of_page_of_lists_are_read_by_anyone_and_only_sensible_ones_kept() {
+    let site = site().await;
+    let read = site
+        .call(Method::GET, "/api/v1/customise/lists", None, &[], None)
+        .await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.body);
+    assert_eq!(read.body["sizes"], json!([12, 24, 48, 96]));
+    let settings = site.context.service::<kampus_settings::Settings>().unwrap();
+    settings
+        .set_as_operator(
+            "customise.page_sizes",
+            site.campus,
+            Some(json!("50, 10, ten, 0, 10, 9000")),
+            false,
+        )
+        .await
+        .unwrap();
+    let read = site
+        .call(Method::GET, "/api/v1/customise/lists", None, &[], None)
+        .await;
+    assert_eq!(
+        read.body["sizes"],
+        json!([10, 50]),
+        "sorted, once each, between 1 and 500"
+    );
+    settings
+        .set_as_operator("customise.page_sizes", site.campus, Some(json!("none")), false)
+        .await
+        .unwrap();
+    let read = site
+        .call(Method::GET, "/api/v1/customise/lists", None, &[], None)
+        .await;
+    assert_eq!(
+        read.body["sizes"],
+        json!([12, 24, 48, 96]),
+        "the usual ones when none is sensible"
+    );
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn every_term_of_a_scope_is_read_in_a_language() {
     let site = site().await;
     let admin = site.session("admin").await;

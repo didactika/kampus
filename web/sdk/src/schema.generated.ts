@@ -1256,6 +1256,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/customise/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sizes of page lists of the campus of the request offer when they set none of their own */
+        get: operations["get_customise_lists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customise/rule-vocabulary": {
         parameters: {
             query?: never;
@@ -5592,6 +5609,11 @@ export type components = {
         };
         /** @description How a provider identity that is not linked yet finds its account. */
         LinkingPolicy: "subject_only" | "verified_email" | "confirm";
+        /** @description How the lists of a campus page. */
+        Lists: {
+            /** @description The sizes of page offered, smallest first; All is added to lists short enough for it. */
+            sizes: number[];
+        };
         /** @description The file of a material. */
         MaterialFile: {
             /**
@@ -11900,6 +11922,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Languages"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_lists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lists"];
                 };
             };
             /** @description A problem (RFC 9457) */

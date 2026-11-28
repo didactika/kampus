@@ -878,6 +878,21 @@
       "settings": [
         {
           "accepts": {
+            "default": "12, 24, 48, 96",
+            "max": 60,
+            "type": "text"
+          },
+          "key": "customise.page_sizes",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "customise.layout.manage",
+          "restart_required": false,
+          "summary": "The sizes of page lists offer, separated by commas, when they set none of their own"
+        },
+        {
+          "accepts": {
             "default": "en",
             "max": 500,
             "type": "text"

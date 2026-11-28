@@ -35,7 +35,7 @@
 
 /** The catalogue of courses as a widget of a page, with a way to the page of every course. */
 
-import { CourseCatalogue, catalogueOf, number, requestI18n, text, type WidgetProps } from "@kampus/web/host";
+import { CourseCatalogue, catalogueOf, listSizes, number, requestI18n, text, type WidgetProps } from "@kampus/web/host";
 
 /** The sizes of page a widget sets, as "5, 10, 200"; none when empty or unreadable. */
 function sizesOf(text: string | undefined): number[] | undefined {
@@ -48,7 +48,7 @@ function sizesOf(text: string | undefined): number[] | undefined {
  * them.
  */
 export async function CatalogueWidget({ settings, context }: WidgetProps) {
-  const [{ t }, catalogue] = await Promise.all([requestI18n(), catalogueOf(context.campus)]);
+  const [{ t }, catalogue, campusSizes] = await Promise.all([requestI18n(), catalogueOf(context.campus), listSizes()]);
   return (
     <CourseCatalogue
       catalogue={catalogue}
@@ -57,7 +57,7 @@ export async function CatalogueWidget({ settings, context }: WidgetProps) {
       view={text(settings, "view") === "list" ? "list" : "grid"}
       size={number(settings, "size", 8)}
       contained
-      sizes={sizesOf(text(settings, "sizes"))}
+      sizes={sizesOf(text(settings, "sizes")) ?? campusSizes}
       more={{ href: "/courses", label: t("catalogue.all") }}
     />
   );

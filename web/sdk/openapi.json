@@ -3333,6 +3333,24 @@
           }
         ]
       },
+      "Lists": {
+        "description": "How the lists of a campus page.",
+        "properties": {
+          "sizes": {
+            "description": "The sizes of page offered, smallest first; All is added to lists short enough for it.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sizes"
+        ],
+        "type": "object"
+      },
       "MaterialFile": {
         "description": "The file of a material.",
         "properties": {
@@ -16165,6 +16183,46 @@
           }
         ],
         "summary": "The languages installed on the site and the one the campus of the request speaks by default",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/lists": {
+      "get": {
+        "operationId": "get_customise_lists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lists"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The sizes of page lists of the campus of the request offer when they set none of their own",
         "tags": [
           "customise"
         ]

@@ -41,7 +41,7 @@ import { expect } from "@playwright/test";
 
 import { expectAccessible, t } from "./support";
 
-for (const path of ["/", "/courses", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/settings/courses", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/terms", "/admin/appearance/features", "/admin/appearance/fields", "/admin/appearance/languages", "/admin/automation/rules", "/admin/automation/packages"]) {
+for (const path of ["/", "/courses", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/settings/courses", "/admin/settings/customise", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/terms", "/admin/appearance/features", "/admin/appearance/fields", "/admin/appearance/languages", "/admin/automation/rules", "/admin/automation/packages"]) {
   test(`${path} has no WCAG 2.2 AA violations and no error in the browser`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

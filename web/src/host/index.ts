@@ -49,6 +49,7 @@ export { requestI18n } from "../i18n/server";
 export { currentAccount } from "../features/session/current-account";
 
 export { catalogueOf } from "../features/courses/catalogue";
+export { listSizes } from "../features/lists/list-sizes";
 export { CourseCatalogue } from "../features/courses/CourseCatalogue";
 export { CourseOutline } from "../features/course/CourseOutline";
 export { CalendarCard, GradesCard, ProgressCard, SummaryCard } from "../features/course/CourseCards";

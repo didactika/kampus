@@ -44,6 +44,7 @@ export * from "./components/ConfirmDialog/index";
 export * from "./components/Icon/index";
 export * from "./components/IconTile/index";
 export * from "./components/Loading/index";
+export * from "./components/MultiSelectField/index";
 export * from "./components/SelectField/index";
 export * from "./components/StatusBadge/index";
 export * from "./components/TextField/index";
