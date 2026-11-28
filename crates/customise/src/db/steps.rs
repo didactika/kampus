@@ -602,16 +602,9 @@ alter table {schema}.\"placement\" alter column \"position\" drop not null;",
         ],
         primary_key: &["scope_id", "kind"],
         unique: &[&["file_id"]],
-        foreign_keys: &[
-            SCOPE,
-            ForeignKey {
-                columns: &["file_id"],
-                module: Some("files"),
-                table: "file",
-                references: &["id"],
-                on_delete: OnDelete::Cascade,
-            },
-        ],
+        // The file is kept by files, which customise does not need installed before it; a file is detached
+        // when its asset is replaced or taken away.
+        foreign_keys: &[SCOPE],
         checks: &[Check::OneOf("kind", &["logo", "mark"])],
         without_natural_key: Some("one asset of each kind per scope"),
         ..Table::EMPTY

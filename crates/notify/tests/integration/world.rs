@@ -100,8 +100,14 @@ pub(crate) fn who(actor: &Actor) -> kampus_access::PrincipalId {
 }
 
 /// Builds the world.
-#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
 pub(crate) async fn world() -> World {
+    // The world is built behind a box, so the future every test awaits stays small.
+    Box::pin(build()).await
+}
+
+/// Builds the world of [`world`].
+#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
+async fn build() -> World {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("v{}_", &simple[simple.len() - 6..]).parse().unwrap();
