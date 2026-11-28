@@ -66,6 +66,11 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
 /// The operations of terms, flags and custom fields.
 const CUSTOMISE: &[kampus_module::Operation] = &[
     Operation::get(
+        "/scopes/{scope}/terms",
+        "Every term of a scope in a language (query `language`), with where each word comes from",
+    )
+    .returns::<Vec<crate::Term>>(),
+    Operation::get(
         "/scopes/{scope}/terms/{code}",
         "A term of a scope in a language (query `language`)",
     )
@@ -106,6 +111,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         identity: context.service::<Identity>().ok(),
     };
     Router::new()
+        .route("/scopes/{scope}/terms", get(terms))
         .route(
             "/scopes/{scope}/terms/{code}",
             get(term).put(rename_term).delete(reset_term),
@@ -205,6 +211,16 @@ struct NewField {
     /// The field.
     #[serde(flatten)]
     spec: FieldSpec,
+}
+
+/// Every term of a scope in a language.
+async fn terms(
+    State(shared): State<Shared>,
+    Path(scope): Path<String>,
+    Query(language): Query<Language>,
+) -> ApiResult<Response> {
+    let found = shared.customise()?.terms(id(&scope)?, &language.language).await?;
+    Ok(Json(found).into_response())
 }
 
 /// The word for a term in a scope.

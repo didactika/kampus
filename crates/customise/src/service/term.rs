@@ -119,6 +119,27 @@ impl Customise {
         })
     }
 
+    /// Every declared term in a scope and a language, by code, each with the word that applies there and
+    /// where it came from.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown scope.
+    pub async fn terms(&self, scope: ScopeId, language: &str) -> Result<Vec<Term>> {
+        let codes: Vec<String> = sqlx::query_scalar(sql(format!(
+            "select code from {} where retired_at is null order by code",
+            self.table("term")
+        )))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut terms = Vec::with_capacity(codes.len());
+        for code in codes {
+            terms.push(self.term(&code, scope, language).await?);
+        }
+        Ok(terms)
+    }
+
     /// Renames a term in a scope and a language, locked or not; needs `customise.term.manage` there.
     ///
     /// # Errors

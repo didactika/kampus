@@ -407,3 +407,17 @@ test("the dialog to create an account asks for what it needs before creating", a
   await dialog.getByRole("button", { name: t("changes.discard") }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("the appearance of the campus: theme, menus, terminology and features open with their values", async ({ page }) => {
+  await page.goto("/admin/appearance/theme");
+  await expect(page.getByRole("heading", { level: 1, name: t("admin.page.theme") })).toBeVisible();
+  await expect(page.getByLabel(t("admin.theme.token.primary"))).toHaveValue(/^#[0-9a-f]{6}$/);
+  await page.goto("/admin/appearance/menus");
+  await expect(page.getByRole("tab", { name: t("admin.menus.kind.customise.main") })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: t("admin.menus.kind.customise.footer") }).click();
+  await expect(page).toHaveURL(/kind=customise\.footer/);
+  await page.goto("/admin/appearance/terms");
+  await expect(page.getByRole("group", { name: t("courses.course.term") })).toBeVisible();
+  await page.goto("/admin/appearance/features");
+  await expect(page.getByRole("switch").or(page.getByRole("checkbox")).first()).toBeVisible();
+});

@@ -1,8 +1,10 @@
 {
   "courses.category.manage.permission": "Gestionar categorías",
+  "courses.category.term": "Categoría",
   "courses.course.archive.permission": "Archivar cursos",
   "courses.course.create.permission": "Crear cursos",
   "courses.course.delete.permission": "Eliminar cursos",
+  "courses.course.term": "Curso",
   "courses.course.update.permission": "Modificar cursos",
   "courses.group.courses": "Cursos",
   "courses.group_mode": "Modo de grupos",
@@ -11,9 +13,12 @@
   "courses.group_mode.separate": "Grupos separados",
   "courses.group_mode.visible": "Grupos visibles",
   "courses.groups.access_all.permission": "Ver todos los grupos de un curso",
+  "courses.groups.flag": "Grupos",
+  "courses.groups.flag.hint": "Grupos y agrupamientos en los cursos, para trabajar y calificar por separado.",
   "courses.groups.manage.permission": "Gestionar grupos",
   "courses.hidden.view.permission": "Ver cursos y secciones ocultos",
   "courses.outline": "Presentación del contenido del curso",
   "courses.outline.hint": "El complemento de presentación con el que se muestra el contenido de los cursos; un curso puede elegir otro.",
-  "courses.section.manage.permission": "Gestionar secciones"
+  "courses.section.manage.permission": "Gestionar secciones",
+  "courses.section.term": "Sección"
 }

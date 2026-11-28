@@ -94,6 +94,16 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       pages: [{ href: "/admin/courses", label: "admin.page.courses", icon: "school" }],
     },
     {
+      id: "appearance",
+      label: "admin.category.appearance",
+      pages: [
+        { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette" },
+        { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu" },
+        { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate" },
+        { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune" },
+      ],
+    },
+    {
       id: "access",
       label: "admin.category.access",
       pages: [

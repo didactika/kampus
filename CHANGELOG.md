@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Appearance in the administration: the theme of the campus (colours, typefaces, size, corners, density, motion, scheme) with a live preview whose text stays readable; the main and foot menus with labels in each installed language, moved by dragging or with buttons, one level of items under an item; the terminology in each language (`GET /api/v1/customise/scopes/{scope}/terms`); and the features, turned on or off. Each can be taken back to the one above.
 - Administrators keep their power: a role made from an administrator template never loses a permission its template allows (`access.permission_protected`), and roles say which permissions they keep (`protected`). Roles are again the matrix of every role and permission, each role opening its page with the people who hold it in the campus and its permissions by module; assignments live there.
 - Accounts can be created active with a password chosen for them (`password` on `POST /api/v1/identity/campuses/{campus}/accounts`), besides invited.
 - A setting may choose an installed plugin of a type (`ValueKind::Plugin`): the outline of courses is chosen among the installed outlines.

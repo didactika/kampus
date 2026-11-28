@@ -418,3 +418,32 @@ async fn the_content_of_a_course_keeps_its_one_size() {
         "the content of a course keeps its one size"
     );
 }
+
+#[tokio::test]
+async fn every_term_of_a_scope_is_read_in_a_language() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus.to_string();
+    let terms = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/customise/scopes/{campus}/terms?language=es"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(terms.status, StatusCode::OK, "{}", terms.body);
+    assert!(
+        terms
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["code"] == "courses.course" && t["language"] == "es"),
+        "{}",
+        terms.body
+    );
+
+    site.drop().await;
+}
