@@ -2190,7 +2190,7 @@ export type paths = {
         /** The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `limit`, `after`) */
         get: operations["get_identity_campuses_campus_accounts"];
         put?: never;
-        /** Invite a person to a campus */
+        /** Invite a person to a campus, or create them active with a password chosen for them */
         post: operations["post_identity_campuses_campus_accounts"];
         delete?: never;
         options?: never;
@@ -6456,6 +6456,8 @@ export type components = {
             id: string;
             /** @description The kinds of scope where it may be granted. */
             kinds: components["schemas"]["ScopeKind"][];
+            /** @description The permissions it may not lose: those its administrator template allows. */
+            protected: string[];
             /** @description Whether whoever holds it must sign in with a second factor. */
             second_factor_required: boolean;
             /** @description Its short name, unique in its campus. */
@@ -6874,6 +6876,11 @@ export type components = {
             max: number;
             /** @constant */
             type: "rich_text";
+        } | {
+            /** @description The type of plugin, such as `outline`. */
+            of: string;
+            /** @constant */
+            type: "plugin";
         };
         /** @description A calendar of another system shown in a scope, read again every so often. */
         Subscription: {
@@ -15323,6 +15330,11 @@ export interface operations {
                 "application/json": {
                     /** @description The email. */
                     email: string;
+                    /**
+                     * @description A password the manager chooses: the account is created active, and no invitation is sent.
+                     * @default null
+                     */
+                    password?: string | null;
                     /** @description The username; the email when absent. */
                     username?: string | null;
                 };

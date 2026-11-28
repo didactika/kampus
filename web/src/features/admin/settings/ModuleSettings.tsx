@@ -55,7 +55,7 @@ import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
-import { MODULE_ICONS } from "../sections";
+import { METHOD, MODULE_ICONS } from "../sections";
 import { problemOf, same } from "./format";
 import { HistoryDialog } from "./HistoryDialog";
 import { type Draft, SettingItem } from "./SettingItem";
@@ -74,10 +74,14 @@ export interface ModuleSettingsProps {
   /** The levels the person may set the settings of this module at. */
   readonly levels: readonly Level["kind"][];
   readonly settings: readonly ScopeSetting[];
+  /** The codes of the installed plugins of each type. */
+  readonly installed: Readonly<Record<string, readonly string[]>>;
+  /** Only the settings of this group, under a head of their own, such as an access method. */
+  readonly only?: { readonly group: string; readonly title: string; readonly lead: string; readonly back: { readonly href: string; readonly label: string } };
 }
 
 /** `<ModuleSettings module="identity" level={campus} levels={["campus", "platform"]} settings={settings} />` */
-export function ModuleSettings({ module, level, levels, settings }: ModuleSettingsProps) {
+export function ModuleSettings({ module, level, levels, settings: all, installed, only }: ModuleSettingsProps) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -87,6 +91,7 @@ export function ModuleSettings({ module, level, levels, settings }: ModuleSettin
   const [history, setHistory] = useState<ScopeSetting | null>(null);
   const guard = useLeaveGuard(drafts.size > 0);
 
+  const settings = useMemo(() => all.filter((s) => (only ? s.group === only.group : !s.group.startsWith(METHOD))), [all, only]);
   const groups = useMemo(() => {
     const byGroup = new Map<string, ScopeSetting[]>();
     for (const setting of settings) byGroup.set(setting.group, [...(byGroup.get(setting.group) ?? []), setting]);
@@ -152,8 +157,9 @@ export function ModuleSettings({ module, level, levels, settings }: ModuleSettin
   return (
     <Stack spacing={3}>
       <PageHeader
-        title={t(`admin.module.${module}`)}
-        lead={t(`admin.module.${module}.lead`) === `admin.module.${module}.lead` ? null : t(`admin.module.${module}.lead`)}
+        title={only ? only.title : t(`admin.module.${module}`)}
+        lead={only ? only.lead : t(`admin.module.${module}.lead`) === `admin.module.${module}.lead` ? null : t(`admin.module.${module}.lead`)}
+        back={only?.back}
         leading={<IconTile name={MODULE_ICONS[module] ?? "tune"} size="large" />}
         actions={
           levels.length > 1 ? (
@@ -195,6 +201,7 @@ export function ModuleSettings({ module, level, levels, settings }: ModuleSettin
                 onChange={(draft) => change(setting, draft)}
                 onReset={() => void reset(setting)}
                 onHistory={() => setHistory(setting)}
+                installed={installed}
               />
             ))}
           </SectionCard>

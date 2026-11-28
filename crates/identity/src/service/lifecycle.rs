@@ -183,6 +183,48 @@ impl Identity {
         Ok(account.id)
     }
 
+    /// Creates a person in a campus with the password a manager chooses for them: the account is active at
+    /// once and no email is sent, for campuses that hand out their accounts themselves.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `identity.account.invite`, `validation` for an invalid email, username or
+    /// a password the policy of the campus refuses, `conflict` when the email or username has an account.
+    pub async fn create_person(
+        &self,
+        actor: &Actor,
+        campus: ScopeId,
+        email: &str,
+        username: Option<&str>,
+        password: &str,
+    ) -> Result<AccountId> {
+        self.access.require(actor, ACCOUNT_INVITE, campus).await?;
+        let email = normalise_email(email)?;
+        let username = match username {
+            Some(username) => normalise_username(username)?,
+            None => email.clone(),
+        };
+        let policy = self.policies.policy(campus).await?;
+        let mut tx = self.db.begin().await?;
+        let account = self
+            .insert_account_in(
+                &mut tx,
+                NewAccount {
+                    campus,
+                    kind: AccountKind::Person,
+                    username: &username,
+                    email: Some(&email),
+                    status: AccountStatus::Active,
+                    actor: principal(actor),
+                },
+            )
+            .await
+            .map_err(taken)?;
+        self.set_password_in(&mut tx, &account, &policy, password).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(account.id)
+    }
+
     /// Accepts an invitation with the link's token and the password the person chooses.
     ///
     /// # Errors

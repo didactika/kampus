@@ -40,6 +40,10 @@ use super::{
 };
 use crate::model::{RoleTemplateDeclaration, Value};
 
+/// The templates of the roles that administer: a role made from one never loses a permission its template
+/// allows, so an administrator cannot be left unable to administer.
+pub const ADMINISTRATOR_TEMPLATES: &[&str] = &["platform_administrator", "campus_administrator"];
+
 /// Every permission of this module, allowed: what an administrator holds.
 const ALL_ALLOWED: &[(&str, Value)] = &[
     (GRANT_CREATE, Value::Allow),

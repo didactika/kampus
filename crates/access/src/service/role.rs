@@ -293,6 +293,10 @@ impl Access {
         {
             return Err(Error::permission_denied("access.denied").with_param("permission", ROLE_MANAGE));
         }
+        if value != Some(Value::Allow) && self.protected_in(&mut tx, role, permission).await? {
+            return Err(Error::conflict("access.permission_protected")
+                .with_param("permission", permission.to_owned()));
+        }
         let before = self.role_value(&mut tx, role, permission).await?;
         let was_managed = self.managed_before(&mut tx, Some(campus)).await?;
         let table = self.table("role_permission");
@@ -598,5 +602,30 @@ pub(crate) const fn principal(actor: &Actor) -> Option<crate::PrincipalId> {
     match actor {
         Actor::Principal(p) | Actor::ViewAs(p, _) => Some(*p),
         Actor::Visitor(_) => None,
+    }
+}
+
+impl Access {
+    /// Whether a role may not lose a permission: it is made from an administrator template that allows it.
+    pub(crate) async fn protected_in(
+        &self,
+        conn: &mut PgConnection,
+        role: RoleId,
+        permission: &str,
+    ) -> Result<bool> {
+        sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {roles} r join {templates} t on t.id = r.template_id
+               join {values} v on v.template_id = t.id
+             where r.id = $1 and t.code = any($2) and v.permission_code = $3 and v.value = 'allow')",
+            roles = self.table("role"),
+            templates = self.table("role_template"),
+            values = self.table("role_template_value"),
+        )))
+        .bind(role.as_uuid())
+        .bind(crate::permissions::templates::ADMINISTRATOR_TEMPLATES)
+        .bind(permission)
+        .fetch_one(conn)
+        .await
+        .map_err(kampus_db::classify)
     }
 }

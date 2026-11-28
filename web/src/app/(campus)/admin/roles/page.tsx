@@ -32,14 +32,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The roles of the campus, read on the server. */
+/** The roles of the campus side by side, permission by permission, read on the server. */
 
 import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
-import type { RoleView } from "../../../../api/types";
-import { RoleList } from "../../../../features/admin/roles/RoleList";
+import type { PermissionInfo, RoleView } from "../../../../api/types";
+import { PermissionMatrix } from "../../../../features/admin/roles/PermissionMatrix";
 import { EmptyState } from "../../../../features/shell/EmptyState";
+import { PageHeader } from "../../../../features/shell/PageHeader";
 import { currentAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 
@@ -53,7 +54,23 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolesPage() {
   const campus = (await currentAccount())!.campus;
   const { t } = await requestI18n();
-  const roles = await optional<RoleView[] | null>(`/access/scopes/${campus}/roles`, null);
-  if (!roles) return <EmptyState icon="shield" message={t("admin.roles.empty")} />;
-  return <RoleList roles={roles} />;
+  const [roles, permissions] = await Promise.all([
+    optional<RoleView[] | null>(`/access/scopes/${campus}/roles`, null),
+    optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
+  ]);
+  const header = <PageHeader title={t("admin.page.roles")} lead={t("admin.page.roles.lead")} />;
+  if (!roles) {
+    return (
+      <>
+        {header}
+        <EmptyState icon="shield" message={t("admin.roles.empty")} />
+      </>
+    );
+  }
+  return (
+    <>
+      {header}
+      <PermissionMatrix roles={roles} permissions={permissions} />
+    </>
+  );
 }

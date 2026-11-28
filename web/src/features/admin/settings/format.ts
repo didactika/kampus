@@ -52,11 +52,19 @@ export function unitOf(key: string): Unit | null {
   return UNITS.find((unit) => key.endsWith(`_${unit}`)) ?? null;
 }
 
+/** `pluginName(t, "outline_sections")`: the name of a plugin in the language of the reader, or its code. */
+export function pluginName(t: Translate, code: string): string {
+  const key = `${code}.name`;
+  const text = t(key);
+  return text === key ? code : text;
+}
+
 /** `formatValue(t, setting, 7)`: a value as a person reads it. */
 export function formatValue(t: Translate, setting: Pick<ScopeSetting, "key" | "kind">, value: unknown): string {
   const kind = setting.kind;
   if (kind.type === "boolean") return value === true ? t("admin.on") : t("admin.off");
   if (kind.type === "choice") return optionName(t, setting.key, String(value));
+  if (kind.type === "plugin") return pluginName(t, String(value));
   if (kind.type === "integer") {
     const unit = unitOf(setting.key);
     return typeof value === "number" && unit ? t(`admin.unit.${unit}`, { n: value }) : String(value ?? "");

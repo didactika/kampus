@@ -40,9 +40,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { optional } from "../../../../../api/server";
-import type { ScopeSetting } from "../../../../../api/types";
-import { type Level, ModuleSettings } from "../../../../../features/admin/settings/ModuleSettings";
+import { leveled } from "../../../../../features/admin/settings/levels";
+import { ModuleSettings } from "../../../../../features/admin/settings/ModuleSettings";
 import { currentAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -59,27 +58,11 @@ export async function generateMetadata({ params }: ModuleProps): Promise<Metadat
   return { title: `${t(`admin.module.${decodeURIComponent(module)}`)} · ${t("admin.title")}` };
 }
 
-/** A scope of the path of the campus. */
-interface Step {
-  readonly id: string;
-  readonly kind: string;
-}
-
 /** The settings of a module at a level. */
 export default async function ModulePage({ params, searchParams }: ModuleProps) {
   const module = decodeURIComponent((await params).module);
-  const asked = (await searchParams)["level"];
   const campus = (await currentAccount())!.campus;
-  const path = await optional<Step[]>(`/access/scopes/${campus}/path`, []);
-  const platform = path.find((s) => s.kind === "platform")?.id ?? null;
-  const [atCampus, atPlatform] = await Promise.all([
-    optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []),
-    platform ? optional<ScopeSetting[]>(`/settings/scopes/${platform}`, []) : Promise.resolve([] as ScopeSetting[]),
-  ]);
-  const own = (list: readonly ScopeSetting[]) => list.filter((s) => s.module === module);
-  const levels: Level["kind"][] = [...(own(atCampus).length ? (["campus"] as const) : []), ...(own(atPlatform).length ? (["platform"] as const) : [])];
-  if (!levels.length) notFound();
-  const kind: Level["kind"] = asked === "platform" && levels.includes("platform") ? "platform" : levels[0]!;
-  const level: Level = { kind, scope: kind === "platform" ? platform! : campus };
-  return <ModuleSettings key={kind} module={module} level={level} levels={levels} settings={own(kind === "platform" ? atPlatform : atCampus)} />;
+  const found = await leveled(campus, module, (await searchParams)["level"]);
+  if (!found) notFound();
+  return <ModuleSettings key={found.level.kind} module={module} {...found} />;
 }

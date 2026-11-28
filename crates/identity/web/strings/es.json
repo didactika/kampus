@@ -15,7 +15,6 @@
   "identity.group.passwords": "Contraseñas y recuperación",
   "identity.group.sessions": "Sesiones",
   "identity.group.sign_in": "Protección del acceso",
-  "identity.group.sign_up": "Registro e invitaciones",
   "identity.group.tokens": "Tokens de API",
   "identity.invitation_days": "Días de validez de una invitación",
   "identity.invitation_days.hint": "Tiempo durante el que funciona el enlace de una invitación antes de tener que enviarla de nuevo.",

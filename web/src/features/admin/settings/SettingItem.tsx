@@ -76,10 +76,12 @@ export interface SettingItemProps {
   readonly onChange: (draft: Draft) => void;
   readonly onReset: () => void;
   readonly onHistory: () => void;
+  /** The codes of the installed plugins of each type. */
+  readonly installed: Readonly<Record<string, readonly string[]>>;
 }
 
 /** `<SettingItem setting={s} scope={campus} … />` */
-export function SettingItem({ setting, scope, draft, failed, busy, onChange, onReset, onHistory }: SettingItemProps) {
+export function SettingItem({ setting, scope, draft, failed, busy, onChange, onReset, onHistory, installed }: SettingItemProps) {
   const { t } = useI18n();
   const own = useId();
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -166,6 +168,7 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
           invalid={Boolean(problem)}
           labelledBy={ids.name}
           describedBy={ids.help}
+          installed={installed}
           onChange={(next) => onChange({ value: next, locked })}
         />
         {problem ? (

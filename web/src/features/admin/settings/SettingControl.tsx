@@ -53,7 +53,7 @@ import { SelectField } from "@kampus/ui";
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { optionName, settingName } from "../names";
-import { unitOf } from "./format";
+import { pluginName, unitOf } from "./format";
 
 /** The most options shown side by side, and the longest name each may have; others are a list. */
 const SIDE_BY_SIDE = 3;
@@ -69,10 +69,12 @@ export interface SettingControlProps {
   readonly labelledBy: string;
   readonly describedBy: string;
   readonly invalid: boolean;
+  /** The codes of the installed plugins of each type, for a setting that chooses one. */
+  readonly installed: Readonly<Record<string, readonly string[]>>;
 }
 
 /** `<SettingControl setting={s} value={v} onChange={…} disabled={false} labelledBy="…" describedBy="…" invalid={false} />` */
-export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid }: SettingControlProps) {
+export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed }: SettingControlProps) {
   const { t } = useI18n();
   const kind = setting.kind;
   const aria = { "aria-labelledby": labelledBy, "aria-describedby": describedBy };
@@ -85,6 +87,12 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
         </Typography>
       </Stack>
     );
+  }
+  if (kind.type === "plugin") {
+    const codes = installed[kind.of] ?? [];
+    const current = String(value ?? "");
+    const options = (codes.includes(current) || !current ? codes : [current, ...codes]).map((code) => ({ value: code, label: pluginName(t, code) }));
+    return <SelectField label={settingName(t, setting)} width="medium" labelHidden value={current} disabled={disabled} onChange={onChange} options={options} />;
   }
   if (kind.type === "choice") {
     if (kind.options.length > SIDE_BY_SIDE || kind.options.some((option) => optionName(t, setting.key, option).length > SHORT)) {

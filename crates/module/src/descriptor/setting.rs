@@ -44,8 +44,10 @@ pub struct SettingDeclaration {
     pub key: &'static str,
     /// What it sets.
     pub summary: &'static str,
-    /// The group it shows in, among the settings of its module (`sign_up`, `sessions`): the administration
-    /// gives each group of a module its own section, so a module with many settings keeps them apart.
+    /// The group it shows in, among the settings of its module (`sessions`, `tokens`): the administration
+    /// gives each group of a module its own section, so a module with many settings keeps them apart. A group
+    /// named `method.<name>` holds the settings of a way of joining or signing in, shown with the access
+    /// methods rather than with the settings of its module.
     pub group: &'static str,
     /// Its type and default.
     pub kind: ValueKind,

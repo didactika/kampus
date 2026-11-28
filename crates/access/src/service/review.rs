@@ -80,6 +80,8 @@ pub struct RoleView {
     pub version: i32,
     /// The value it gives each permission it names; a permission it does not name is not allowed.
     pub values: BTreeMap<String, Value>,
+    /// The permissions it may not lose: those its administrator template allows.
+    pub protected: Vec<String>,
 }
 
 /// A role granted to a principal in a scope.
@@ -263,6 +265,26 @@ impl Access {
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
+        let guarded = sqlx::query(sql(format!(
+            "select r.id as role_id, v.permission_code from {roles} r join {templates} t on t.id = r.template_id
+               join {values} v on v.template_id = t.id
+             where r.id = any($1) and t.code = any($2) and v.value = 'allow' order by v.permission_code",
+            roles = self.table("role"),
+            templates = self.table("role_template"),
+            values = self.table("role_template_value"),
+        )))
+        .bind(&ids)
+        .bind(crate::permissions::templates::ADMINISTRATOR_TEMPLATES)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut protected: BTreeMap<uuid::Uuid, Vec<String>> = BTreeMap::new();
+        for row in guarded {
+            protected
+                .entry(row.get("role_id"))
+                .or_default()
+                .push(row.get("permission_code"));
+        }
         let mut by_role: BTreeMap<uuid::Uuid, BTreeMap<String, Value>> = BTreeMap::new();
         for row in values {
             by_role
@@ -285,6 +307,7 @@ impl Access {
                     second_factor_required: r.get("second_factor_required"),
                     version: r.get("version"),
                     values: by_role.remove(&id).unwrap_or_default(),
+                    protected: protected.remove(&id).unwrap_or_default(),
                 })
             })
             .collect()

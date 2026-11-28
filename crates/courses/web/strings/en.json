@@ -14,6 +14,6 @@
   "courses.groups.manage.permission": "Manage groups",
   "courses.hidden.view.permission": "See hidden courses and sections",
   "courses.outline": "Presentation of the course content",
-  "courses.outline.hint": "The code of an installed outline plugin.",
+  "courses.outline.hint": "The outline plugin the content of courses is presented with; a course may choose another.",
   "courses.section.manage.permission": "Manage sections"
 }

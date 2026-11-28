@@ -60,16 +60,20 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { moduleName } from "../names";
+import { type Held, RoleMembers } from "./RoleMembers";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
 /** The props of `RoleEditor`. */
 export interface RoleEditorProps {
+  readonly campus: string;
   readonly role: RoleView;
   readonly permissions: readonly PermissionInfo[];
+  /** The people who hold the role in the campus itself. */
+  readonly held: readonly Held[];
 }
 
 /** `<RoleEditor role={role} permissions={permissions} />` */
-export function RoleEditor({ role, permissions }: RoleEditorProps) {
+export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps) {
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -136,6 +140,7 @@ export function RoleEditor({ role, permissions }: RoleEditorProps) {
           />
         }
       />
+      <RoleMembers campus={campus} role={role} held={held} />
       <TextField
         label={t("admin.roles.search")}
         type="search"
@@ -152,6 +157,7 @@ export function RoleEditor({ role, permissions }: RoleEditorProps) {
         <SectionCard key={module} title={moduleName(t, module)}>
           {items.map((permission) => {
             const value = valueOf(permission.code);
+            const kept = role.protected.includes(permission.code);
             const risks = permission.risks.map((r) => t(`access.risk.${r}`)).join(", ");
             return (
               <Box
@@ -183,6 +189,12 @@ export function RoleEditor({ role, permissions }: RoleEditorProps) {
                     </Tooltip>
                   ) : null}
                 </Stack>
+                {kept ? (
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", color: "text.secondary" }}>
+                    <Icon name="lock" size="small" />
+                    <Typography variant="body2">{t("admin.roles.protected")}</Typography>
+                  </Stack>
+                ) : (
                 <ToggleButtonGroup
                   exclusive
                   size="small"
@@ -198,6 +210,7 @@ export function RoleEditor({ role, permissions }: RoleEditorProps) {
                     </ToggleButton>
                   ))}
                 </ToggleButtonGroup>
+                )}
               </Box>
             );
           })}

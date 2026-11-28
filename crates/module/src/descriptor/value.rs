@@ -67,6 +67,11 @@ pub enum StoredKind {
         /// The longest HTML.
         max: usize,
     },
+    /// The code of an installed plugin of a type, chosen among those the client has.
+    Plugin {
+        /// The type of plugin, such as `outline`.
+        of: String,
+    },
 }
 
 impl From<ValueKind> for StoredKind {
@@ -79,6 +84,7 @@ impl From<ValueKind> for StoredKind {
             ValueKind::Integer { min, max, .. } => Self::Integer { min, max },
             ValueKind::Text { max, .. } => Self::Text { max },
             ValueKind::RichText { max } => Self::RichText { max },
+            ValueKind::Plugin { of, .. } => Self::Plugin { of: of.to_owned() },
         }
     }
 }
@@ -120,6 +126,25 @@ pub enum ValueKind {
         /// The longest HTML.
         max: usize,
     },
+    /// The code of an installed plugin of a type, such as the outline a course is presented with.
+    Plugin {
+        /// The type of plugin, such as `outline`.
+        of: &'static str,
+        /// The code chosen when none was.
+        default: &'static str,
+    },
+}
+
+/// The longest code of a plugin.
+const PLUGIN_CODE: usize = 64;
+
+/// Whether a text may be the code of a plugin.
+fn plugin_code(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= PLUGIN_CODE
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 impl ValueKind {
@@ -128,7 +153,9 @@ impl ValueKind {
     pub fn default_value(self) -> Value {
         match self {
             Self::Boolean { default } => Value::Bool(default),
-            Self::Choice { default, .. } | Self::Text { default, .. } => Value::String(default.to_owned()),
+            Self::Choice { default, .. } | Self::Text { default, .. } | Self::Plugin { default, .. } => {
+                Value::String(default.to_owned())
+            }
             Self::RichText { .. } => Value::String(String::new()),
             Self::Integer { default, .. } => Value::from(default),
         }
@@ -143,6 +170,7 @@ impl ValueKind {
             (Self::Integer { min, max, .. }, Value::Number(n)) => {
                 n.as_i64().is_some_and(|n| (min..=max).contains(&n))
             }
+            (Self::Plugin { .. }, Value::String(text)) => plugin_code(text),
             (Self::Text { max, .. } | Self::RichText { max }, Value::String(text)) => {
                 text.chars().count() <= max
             }
@@ -166,6 +194,7 @@ impl ValueKind {
                 (Some(n), Some(min), Some(max)) => (min..=max).contains(&n),
                 _ => false,
             },
+            (Some("plugin"), Value::String(text)) => plugin_code(text),
             (Some("text" | "rich_text"), Value::String(text)) => bound("max")
                 .and_then(|m| usize::try_from(m).ok())
                 .is_some_and(|m| text.chars().count() <= m),
