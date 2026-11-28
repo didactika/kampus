@@ -122,6 +122,25 @@ impl Users {
     /// they have none.
     pub async fn remove_picture(&self, actor: &Actor) -> Result<()> {
         let account = Self::own_account(actor)?;
+        self.detach_picture(account).await
+    }
+
+    /// Takes away the picture of someone, such as one that does not belong in the campus: needs
+    /// `users.profile.update_any` in the campus of the account.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission, `not_found` (`users.picture_not_found`) when they have none.
+    pub async fn remove_picture_of(&self, actor: &Actor, account: AccountId) -> Result<()> {
+        let campus = self.identity.campus_of(account).await?;
+        self.access
+            .require(actor, crate::permissions::PROFILE_UPDATE_ANY, campus)
+            .await?;
+        self.detach_picture(account).await
+    }
+
+    /// Takes away the picture of an account.
+    async fn detach_picture(&self, account: AccountId) -> Result<()> {
         let file = self
             .picture(account)
             .await?

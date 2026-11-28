@@ -54,6 +54,7 @@ mod files;
 mod http;
 mod install;
 mod jobs;
+mod people;
 mod progress;
 mod records;
 mod settings;

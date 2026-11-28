@@ -40,7 +40,6 @@
  * identifiers other systems give it.
  */
 
-import Avatar from "@mui/material/Avatar";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
@@ -53,10 +52,13 @@ import { Button, ChangesBar, ConfirmDialog, Icon, RowList, Row, SectionCard, Sel
 
 import { browserApi } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
-import type { GrantView, Me, Profile, RoleView } from "../../../api/types";
+import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { formatDay, formatRelative } from "../../../i18n/translator";
+import { SessionList } from "../../account/SessionList";
 import { PageHeader } from "../../shell/PageHeader";
+import { AccountPicture } from "./AccountPicture";
+import { TokensOf, type TokenView } from "./TokensOf";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { roleName } from "../roles/words";
 import { type AccountTab, type Transition, accountName, initials, statusName, statusTone, transitionsOf } from "./words";
@@ -76,13 +78,19 @@ export interface AccountViewProps {
   readonly roles: readonly RoleView[];
   readonly references: readonly Reference[];
   readonly tab: AccountTab;
+  /** The open sessions of a person, on the tab of sessions. */
+  readonly sessions?: readonly SessionSummary[] | null;
+  /** The tokens of a service account, on the tab of tokens. */
+  readonly tokens?: readonly TokenView[] | null;
+  /** The permissions a token may carry, on the tab of tokens. */
+  readonly permissions: readonly PermissionInfo[];
 }
 
 /** The fields of a profile an administrator changes. */
 const FIELDS = ["given_name", "family_name", "display_name"] as const;
 
 /** `<AccountView campus={campus} account={a} profile={p} grants={g} roles={r} references={x} tab="profile" />` */
-export function AccountView({ campus, account, profile, grants, roles, references, tab }: AccountViewProps) {
+export function AccountView({ campus, account, profile, grants, roles, references, sessions, tokens, permissions, tab }: AccountViewProps) {
   const { t, language } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -114,7 +122,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
       <PageHeader
         title={name}
         lead={account.email && account.email !== name ? account.email : null}
-        leading={<Avatar sx={{ inlineSize: 64, blockSize: 64, fontSize: "1.5rem", fontWeight: 700, backgroundImage: "var(--k-palette-gradient-primary)", color: "primary.contrastText" }}>{initials(account)}</Avatar>}
+        leading={<AccountPicture account={account.id} initials={initials(account)} name={name} />}
         meta={
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <StatusBadge label={due ? t("admin.people.status.deletion_scheduled") : statusName(t, account.status)} tone={due ? "danger" : statusTone(account.status)} />
@@ -142,12 +150,21 @@ export function AccountView({ campus, account, profile, grants, roles, reference
       <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={name}>
         <Tab value="profile" component={Link} href={`/admin/people/${account.id}`} label={t("admin.people.tab.profile")} icon={<Icon name="person" size="small" />} iconPosition="start" />
         <Tab value="roles" component={Link} href={`/admin/people/${account.id}?tab=roles`} label={t("admin.people.tab.roles")} icon={<Icon name="shield" size="small" />} iconPosition="start" />
+        {account.kind === "service" ? (
+          <Tab value="tokens" component={Link} href={`/admin/people/${account.id}?tab=tokens`} label={t("admin.people.tab.tokens")} icon={<Icon name="key" size="small" />} iconPosition="start" />
+        ) : (
+          <Tab value="sessions" component={Link} href={`/admin/people/${account.id}?tab=sessions`} label={t("admin.people.tab.sessions")} icon={<Icon name="devices" size="small" />} iconPosition="start" />
+        )}
         <Tab value="references" component={Link} href={`/admin/people/${account.id}?tab=references`} label={t("admin.people.tab.references")} icon={<Icon name="link" size="small" />} iconPosition="start" />
       </Tabs>
       {tab === "profile" ? (
         profile ? <ProfileEditor account={account} profile={profile} /> : <Typography color="text.secondary">{t("admin.people.noprofile")}</Typography>
       ) : tab === "roles" ? (
         <RolesOf campus={campus} account={account} grants={grants} roles={roles} />
+      ) : tab === "sessions" ? (
+        <SessionList sessions={sessions ?? []} path={`/identity/accounts/${account.id}/sessions`} lead={t("admin.people.sessions.lead")} everywhere />
+      ) : tab === "tokens" ? (
+        <TokensOf campus={campus} account={account.id} tokens={tokens ?? []} permissions={permissions} />
       ) : (
         <SectionCard title={t("admin.people.tab.references")} lead={t("admin.people.references.lead")}>
           {references.length ? (

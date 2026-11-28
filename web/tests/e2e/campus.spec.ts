@@ -422,3 +422,67 @@ test("the appearance of the campus: theme, menus, terminology and features open 
   await page.goto("/admin/appearance/features");
   await expect(page.getByRole("switch").or(page.getByRole("checkbox")).first()).toBeVisible();
 });
+
+test("the page of an account shows where the person is signed in, and several people are invited from a checked list", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string };
+  await page.goto(`/admin/people/${me.id}?tab=sessions`);
+  await expect(page.getByRole("tab", { name: t("admin.people.tab.sessions") })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("list", { name: t("sessions.title") })).toBeVisible();
+  await expect(page.getByRole("button", { name: t("sessions.everywhere") })).toBeVisible();
+
+  await page.goto("/admin/people");
+  await page.getByRole("button", { name: t("admin.people.more") }).click();
+  await page.getByRole("menuitem", { name: t("admin.people.many") }).click();
+  const dialog = page.getByRole("dialog", { name: t("admin.people.many") });
+  await dialog.getByRole("textbox", { name: t("admin.people.many.emails") }).fill("first@example.org, not an email\nfirst@example.org; second@example.org");
+  await expect(dialog.getByText(t("admin.people.many.count", { n: 2 }))).toBeVisible();
+  await expect(dialog.getByText(t("admin.people.many.invalid", { n: 1, first: "not an email" }))).toBeVisible();
+  await expect(dialog.getByRole("button", { name: t("admin.people.many.send", { n: 2 }) })).toBeEnabled();
+  await dialog.getByRole("button", { name: t("changes.discard") }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("a person is added to a system group by hand, from the group and from the list, and taken out again", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string; readonly username: string };
+  type Group = { readonly id: string; readonly code: string; readonly name: string };
+  const groups = `/api/v1/users/scopes/${me.campus}/system-groups`;
+  // The group of these tests is made once and kept, since a system group is not removed.
+  let group = ((await (await page.request.get(groups)).json()) as Group[]).find((g) => g.code === "e2e_staff");
+  if (!group) {
+    await page.goto("/admin/people/groups");
+    await page.getByRole("button", { name: t("admin.groups.create") }).click();
+    const dialog = page.getByRole("dialog", { name: t("admin.groups.create") });
+    await dialog.getByRole("textbox", { name: t("admin.groups.name") }).fill("E2E staff");
+    await dialog.getByRole("button", { name: t("admin.groups.create") }).click();
+    await expect(page).toHaveURL(/\/admin\/people\/groups\/[0-9a-f-]+$/);
+    group = ((await (await page.request.get(groups)).json()) as Group[]).find((g) => g.code === "e2e_staff")!;
+  }
+  const member = `/api/v1/users/system-groups/${group.id}/members/${me.id}`;
+  try {
+    await page.goto(`/admin/people/groups/${group.id}`);
+    await page.getByRole("searchbox", { name: t("admin.account.search") }).fill(me.username);
+    await page.getByRole("button", { name: new RegExp(me.username) }).first().click();
+    await page.getByRole("button", { name: t("admin.groups.add.do") }).click();
+    const row = page.getByRole("list", { name: t("admin.groups.members") }).getByRole("listitem").filter({ hasText: me.username });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: t("admin.groups.remove") }).click();
+    await expect(row).toBeHidden();
+
+    // From the list of accounts, the accounts chosen join the group together.
+    const members = async () => ((await (await page.request.get(`/api/v1/users/system-groups/${group.id}/members`)).json()) as { readonly account: string }[]).map((m) => m.account);
+    await page.goto("/admin/people");
+    await page.getByLabel(t("admin.people.search")).fill(me.username);
+    const account = page.getByRole("row", { name: new RegExp(me.username) }).first();
+    await expect(account).toBeVisible();
+    await account.getByRole("checkbox").check();
+    await page.getByRole("toolbar", { name: t("admin.people.bulk") }).getByRole("button", { name: t("admin.people.give.group") }).click();
+    const dialog = page.getByRole("dialog", { name: t("admin.people.give.group") });
+    await dialog.getByRole("combobox", { name: t("admin.people.give.group.label") }).click();
+    await page.getByRole("option", { name: group.name }).click();
+    await dialog.getByRole("button", { name: t("admin.people.give.group.do") }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(members).toContain(me.id);
+  } finally {
+    await page.request.delete(member, { headers: { "X-Kampus": "1" } });
+  }
+});

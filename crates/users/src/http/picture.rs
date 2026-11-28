@@ -59,6 +59,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
     Operation::delete("/me/picture", "Remove the picture of the caller").no_content(),
     Operation::get("/accounts/{id}/picture", "The file of the picture of an account")
         .returns::<PictureFile>(),
+    Operation::delete("/accounts/{id}/picture", "Take away the picture of an account").no_content(),
 ];
 
 /// The picture of an account.
@@ -72,7 +73,7 @@ struct PictureFile {
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/me/picture", put(set).delete(remove))
-        .route("/accounts/{id}/picture", get(read))
+        .route("/accounts/{id}/picture", get(read).delete(remove_of))
 }
 
 /// The file to make one's picture.
@@ -95,6 +96,25 @@ async fn set(
 /// Removes the caller's profile picture.
 async fn remove(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<StatusCode> {
     shared.users()?.remove_picture(&caller.actor).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Takes away the picture of an account, for whoever may change the profiles of its campus.
+async fn remove_of(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<StatusCode> {
+    let account = id(&account)?;
+    let actor = shared
+        .on_account(
+            &caller,
+            account,
+            crate::permissions::PROFILE_UPDATE_ANY,
+            crate::permissions::PROFILE_UPDATE_ANY,
+        )
+        .await?;
+    shared.users()?.remove_picture_of(actor, account).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

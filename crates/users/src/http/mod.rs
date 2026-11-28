@@ -55,7 +55,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::permissions::{GROUP_MANAGE, PROFILE_UPDATE_ANY, PROFILE_UPDATE_OWN};
-use crate::{GroupId, GroupKind, GroupRule, Member, Profile, ProfileFields, SystemGroup, Users};
+use crate::{
+    GroupId, GroupKind, GroupRule, GroupSummary, Member, Profile, ProfileFields, SystemGroup, Users,
+};
 
 /// The routes of users.
 pub fn routes(context: &ServiceContext) -> Router {
@@ -68,7 +70,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/me/profile", get(my_profile).put(update_my_profile))
         .route("/accounts/{id}/profile", get(profile).put(update_profile))
         .route("/me/preferences", get(preferences).patch(set_preferences))
-        .route("/scopes/{scope}/system-groups", post(create_group))
+        .route("/scopes/{scope}/system-groups", get(groups).post(create_group))
         .route("/system-groups/{id}", get(group))
         .route("/system-groups/{id}/members", get(members))
         .route(
@@ -113,6 +115,11 @@ const USERS: &[Operation] = &[
     )
     .body::<Map<String, Value>>()
     .no_content(),
+    Operation::get(
+        "/scopes/{scope}/system-groups",
+        "The system groups of a scope, by name, with how many people each holds",
+    )
+    .returns::<Vec<GroupSummary>>(),
     Operation::post(
         "/scopes/{scope}/system-groups",
         "Create a system group in a scope",
@@ -319,6 +326,17 @@ async fn create_group(
         .create_group(actor, scope, &body.code, &body.name, kind)
         .await?;
     Ok((StatusCode::CREATED, Json(Identified { id: group })).into_response())
+}
+
+/// The system groups of a campus or a category.
+async fn groups(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(scope): Path<String>,
+) -> ApiResult<Response> {
+    let scope: ScopeId = id(&scope)?;
+    let actor = caller.acting(shared.identity()?, GROUP_MANAGE, scope).await?;
+    Ok(Json(shared.users()?.groups(actor, scope).await?).into_response())
 }
 
 /// The actor managing a group, with the group's scope.

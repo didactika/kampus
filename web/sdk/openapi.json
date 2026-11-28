@@ -1389,6 +1389,21 @@
         ],
         "type": "object"
       },
+      "Ended": {
+        "description": "How many sessions ended.",
+        "properties": {
+          "ended": {
+            "description": "The sessions ended.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "type": "object"
+      },
       "Enrolled": {
         "description": "The answer for one person enrolled by hand: the enrolment, or the code of why it failed.",
         "properties": {
@@ -2724,6 +2739,48 @@
           "name",
           "code",
           "groups"
+        ],
+        "type": "object"
+      },
+      "GroupSummary": {
+        "description": "A system group with how many people it holds.",
+        "properties": {
+          "code": {
+            "description": "Its code, unique in its scope.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The group.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GroupKind",
+            "description": "How its members are chosen."
+          },
+          "members": {
+            "description": "How many people it holds, whatever made them members.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The campus or category it lives in.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "code",
+          "name",
+          "kind",
+          "members"
         ],
         "type": "object"
       },
@@ -21721,7 +21778,224 @@
         ]
       }
     },
+    "/identity/accounts/{id}/sessions": {
+      "delete": {
+        "operationId": "delete_identity_accounts_id_sessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ended"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Sign an account out everywhere",
+        "tags": [
+          "identity"
+        ]
+      },
+      "get": {
+        "operationId": "get_identity_accounts_id_sessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The open sessions of an account, newest first",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/identity/accounts/{id}/sessions/{session}": {
+      "delete": {
+        "operationId": "delete_identity_accounts_id_sessions_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "End one session of an account",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/identity/accounts/{id}/tokens": {
+      "get": {
+        "operationId": "get_identity_accounts_id_tokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TokenSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The API tokens of an account, newest first",
+        "tags": [
+          "identity"
+        ]
+      },
       "post": {
         "operationId": "post_identity_accounts_id_tokens",
         "parameters": [
@@ -31417,6 +31691,55 @@
       }
     },
     "/users/accounts/{id}/picture": {
+      "delete": {
+        "operationId": "delete_users_accounts_id_picture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take away the picture of an account",
+        "tags": [
+          "users"
+        ]
+      },
       "get": {
         "operationId": "get_users_accounts_id_picture",
         "parameters": [
@@ -32018,6 +32341,56 @@
       }
     },
     "/users/scopes/{scope}/system-groups": {
+      "get": {
+        "operationId": "get_users_scopes_scope_system_groups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The system groups of a scope, by name, with how many people each holds",
+        "tags": [
+          "users"
+        ]
+      },
       "post": {
         "operationId": "post_users_scopes_scope_system_groups",
         "parameters": [

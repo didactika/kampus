@@ -1993,7 +1993,25 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/identity/accounts/{id}/tokens": {
+    "/identity/accounts/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The open sessions of an account, newest first */
+        get: operations["get_identity_accounts_id_sessions"];
+        put?: never;
+        post?: never;
+        /** Sign an account out everywhere */
+        delete: operations["delete_identity_accounts_id_sessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/accounts/{id}/sessions/{session}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2001,6 +2019,24 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        post?: never;
+        /** End one session of an account */
+        delete: operations["delete_identity_accounts_id_sessions_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/accounts/{id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The API tokens of an account, newest first */
+        get: operations["get_identity_accounts_id_tokens"];
         put?: never;
         /** Create an API token for an account; shown this once */
         post: operations["post_identity_accounts_id_tokens"];
@@ -3873,7 +3909,8 @@ export type paths = {
         get: operations["get_users_accounts_id_picture"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Take away the picture of an account */
+        delete: operations["delete_users_accounts_id_picture"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3975,7 +4012,8 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The system groups of a scope, by name, with how many people each holds */
+        get: operations["get_users_scopes_scope_system_groups"];
         put?: never;
         /** Create a system group in a scope */
         post: operations["post_users_scopes_scope_system_groups"];
@@ -4714,6 +4752,14 @@ export type components = {
             /** @description The kind of customisation. */
             kind: components["schemas"]["PackageKind"];
         };
+        /** @description How many sessions ended. */
+        Ended: {
+            /**
+             * Format: uint64
+             * @description The sessions ended.
+             */
+            ended: number;
+        };
         /** @description The answer for one person enrolled by hand: the enrolment, or the code of why it failed. */
         Enrolled: {
             /**
@@ -5335,6 +5381,30 @@ export type components = {
             id: string;
             /** @description Its name, unique in the course. */
             name: string;
+        };
+        /** @description A system group with how many people it holds. */
+        GroupSummary: {
+            /** @description Its code, unique in its scope. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description The group.
+             */
+            id: string;
+            /** @description How its members are chosen. */
+            kind: components["schemas"]["GroupKind"];
+            /**
+             * Format: uint64
+             * @description How many people it holds, whatever made them members.
+             */
+            members: number;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The campus or category it lives in.
+             */
+            scope: string;
         };
         /** @description Who sees a group and its members. */
         GroupVisibility: "everyone" | "members" | "own_only" | "nobody";
@@ -14901,6 +14971,135 @@ export interface operations {
             };
         };
     };
+    get_identity_accounts_id_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_identity_accounts_id_sessions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ended"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_identity_accounts_id_sessions_session: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                session: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_identity_accounts_id_tokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenSummary"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_accounts_id_tokens: {
         parameters: {
             query?: never;
@@ -20321,6 +20520,38 @@ export interface operations {
             };
         };
     };
+    delete_users_accounts_id_picture: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_users_accounts_id_profile: {
         parameters: {
             query?: never;
@@ -20634,6 +20865,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_users_scopes_scope_system_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupSummary"][];
                 };
             };
             /** @description A problem (RFC 9457) */

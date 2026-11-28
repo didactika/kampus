@@ -358,13 +358,31 @@ impl Identity {
     ///
     /// `unavailable` when the database fails.
     pub async fn tokens(&self, session: &Session) -> Result<Vec<TokenSummary>> {
+        self.tokens_of_account(session.account).await
+    }
+
+    /// The tokens of an account, newest first, for whoever manages the tokens of its campus, such as those of
+    /// a service account.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `identity.token.manage_any` in the campus of the account, `not_found` for
+    /// an unknown account.
+    pub async fn tokens_of(&self, actor: &Actor, account: AccountId) -> Result<Vec<TokenSummary>> {
+        let campus = self.campus_of(account).await?;
+        self.access.require(actor, TOKEN_MANAGE_ANY, campus).await?;
+        self.tokens_of_account(account).await
+    }
+
+    /// The tokens of an account, newest first.
+    async fn tokens_of_account(&self, account: AccountId) -> Result<Vec<TokenSummary>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let rows = sqlx::query(sql(format!(
             "select id, name, prefix, created_at, expires_at, last_used_at, revoked_at from {} where account_id = $1
              order by created_at desc",
             self.table("api_token")
         )))
-        .bind(session.account.as_uuid())
+        .bind(account.as_uuid())
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;

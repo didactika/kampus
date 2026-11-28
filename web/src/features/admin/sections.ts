@@ -100,6 +100,7 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       label: "admin.category.people",
       pages: [
         { href: "/admin/people", label: "admin.page.people", icon: "groups" },
+        { href: "/admin/people/groups", label: "admin.page.groups", icon: "diversity_3" },
         { href: "/admin/people/methods", label: "admin.page.methods", icon: "key" },
       ],
     },

@@ -38,8 +38,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { GrantView, Me, Profile, RoleView } from "../../../../../api/types";
+import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary } from "../../../../../api/types";
 import { AccountView, type Reference } from "../../../../../features/admin/people/AccountView";
+import type { TokenView } from "../../../../../features/admin/people/TokensOf";
 import { ACCOUNT_TABS } from "../../../../../features/admin/people/words";
 import { currentAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
@@ -64,11 +65,15 @@ export default async function AccountPage({ params, searchParams }: AccountProps
   const campus = (await currentAccount())!.campus;
   const account = await optional<Me | null>(`/identity/accounts/${id}`, null);
   if (!account) notFound();
-  const [profile, grants, roles, references] = await Promise.all([
+  const service = account.kind === "service";
+  const [profile, grants, roles, references, sessions, tokens, permissions] = await Promise.all([
     optional<Profile | null>(`/users/accounts/${id}/profile`, null),
     optional<GrantView[] | null>(`/access/principals/${id}/grants`, null),
     optional<RoleView[]>(`/access/scopes/${campus}/roles`, []),
     optional<Reference[]>(`/identity/accounts/${id}/references`, []),
+    tab === "sessions" && !service ? optional<SessionSummary[] | null>(`/identity/accounts/${id}/sessions`, null) : Promise.resolve(null),
+    tab === "tokens" && service ? optional<TokenView[] | null>(`/identity/accounts/${id}/tokens`, null) : Promise.resolve(null),
+    tab === "tokens" && service ? optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []) : Promise.resolve([] as PermissionInfo[]),
   ]);
-  return <AccountView campus={campus} account={account} profile={profile} grants={grants} roles={roles} references={references} tab={tab} />;
+  return <AccountView campus={campus} account={account} profile={profile} grants={grants} roles={roles} references={references} sessions={sessions} tokens={tokens} permissions={permissions} tab={tab} />;
 }

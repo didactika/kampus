@@ -90,6 +90,12 @@ pub(super) const OPERATIONS: &[Operation] = &[
     )
     .body::<TokenBody>()
     .creates::<crate::service::api_token::NewToken>(),
+    Operation::get("/accounts/{id}/tokens", "The API tokens of an account, newest first")
+        .returns::<Vec<crate::service::api_token::TokenSummary>>(),
+    Operation::get("/accounts/{id}/sessions", "The open sessions of an account, newest first")
+        .returns::<Vec<crate::SessionSummary>>(),
+    Operation::delete("/accounts/{id}/sessions", "Sign an account out everywhere").returns::<Ended>(),
+    Operation::delete("/accounts/{id}/sessions/{session}", "End one session of an account").no_content(),
     Operation::get(
         "/accounts/{id}/references",
         "The identifiers systems give an account",
@@ -125,7 +131,9 @@ pub(super) fn routes() -> Router<Shared> {
         )
         .route("/accounts/{id}", get(account))
         .route("/accounts/{id}/transitions", post(transition))
-        .route("/accounts/{id}/tokens", post(create_token))
+        .route("/accounts/{id}/tokens", get(tokens).post(create_token))
+        .route("/accounts/{id}/sessions", get(sessions).delete(end_sessions))
+        .route("/accounts/{id}/sessions/{session}", delete(end_session))
         .route("/accounts/{id}/references", get(references))
         .route(
             "/accounts/{id}/references/{system}",
@@ -220,6 +228,31 @@ struct ListQuery {
     /// The cursor of the page before.
     #[serde(default)]
     after: Option<String>,
+    /// Only these accounts, by id, separated by commas; at most 200.
+    #[serde(default)]
+    ids: Option<String>,
+}
+
+/// The most accounts a list asks for by id.
+const MOST_IDS: usize = 200;
+
+/// The accounts a list asks for by id, separated by commas.
+fn ids_of(text: Option<&str>) -> ApiResult<Option<Vec<AccountId>>> {
+    let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+        return Ok(None);
+    };
+    let ids = text
+        .split(',')
+        .map(|part| id(part.trim()))
+        .collect::<ApiResult<Vec<AccountId>>>()?;
+    if ids.len() > MOST_IDS {
+        return Err(Error::validation(
+            "identity.too_many_ids",
+            vec![FieldError::new("ids", "at_most_200")],
+        )
+        .into());
+    }
+    Ok(Some(ids))
 }
 
 /// A change of status for several accounts of a campus.
@@ -314,6 +347,7 @@ async fn list(
     let page = PageRequest::new(query.limit, query.after.as_deref())?;
     let actor = caller.acting(identity, ACCOUNT_READ, campus).await?;
     let filter = AccountFilter {
+        ids: ids_of(query.ids.as_deref())?,
         words: query.q,
         status: query.status,
         kind: query.kind,
@@ -386,6 +420,75 @@ async fn create_token(
     let actor = caller.acting(identity, TOKEN_MANAGE_ANY, campus).await?;
     let token = identity.create_token_for(actor, account, body.request()?).await?;
     Ok(created_token(&token))
+}
+
+/// The API tokens of an account.
+async fn tokens(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller.acting(identity, TOKEN_MANAGE_ANY, campus).await?;
+    Ok(Json(identity.tokens_of(actor, account).await?).into_response())
+}
+
+/// How many sessions ended.
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+struct Ended {
+    /// The sessions ended.
+    ended: u64,
+}
+
+/// The open sessions of an account.
+async fn sessions(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller
+        .acting(identity, crate::permissions::ACCOUNT_READ, campus)
+        .await?;
+    Ok(Json(identity.sessions_of(actor, account).await?).into_response())
+}
+
+/// Signs an account out everywhere.
+async fn end_sessions(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller
+        .acting(identity, crate::permissions::ACCOUNT_SUSPEND, campus)
+        .await?;
+    let ended = identity.end_sessions_of(actor, account, None).await?;
+    Ok(Json(Ended { ended }).into_response())
+}
+
+/// Ends one session of an account.
+async fn end_session(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path((account, session)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller
+        .acting(identity, crate::permissions::ACCOUNT_SUSPEND, campus)
+        .await?;
+    identity
+        .end_sessions_of(actor, account, Some(id(&session)?))
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Revokes the API token of any account.
