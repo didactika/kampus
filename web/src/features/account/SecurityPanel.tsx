@@ -39,7 +39,7 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 
-import { Button, Row, RowList, SectionCard, useToast } from "@kampus/ui";
+import { SectionCard } from "@kampus/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -47,15 +47,11 @@ import { browserApi } from "../../api/browser";
 import { ApiError } from "../../api/problem";
 import type { SecondFactor, SessionSummary } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { EmptyState } from "../shell/EmptyState";
 import { NewPasswordForm } from "../session/NewPasswordForm";
 import { PasswordField } from "../session/PasswordField";
-import { deviceOf } from "./device";
+import { SessionList } from "./SessionList";
 import { SecondFactors } from "./SecondFactors";
 import { StepUpProvider } from "./StepUp";
-
-/** How many sessions show before the rest are asked for. */
-const SHOWN = 6;
 
 /**
  * A form that changes the password, asking for the current one and the new one twice. When the session is too old for
@@ -104,76 +100,15 @@ function PasswordForm() {
   );
 }
 
-/** The open sessions of the person, each with its device, when it started and was last used, and a way to close it. */
-function Sessions({ sessions }: { readonly sessions: readonly SessionSummary[] }) {
-  const { t, date, relative } = useI18n();
-  const toast = useToast();
-  const [items, setItems] = useState(sessions);
-  const [all, setAll] = useState(false);
-  const name = (client: string | null | undefined) => {
-    const device = deviceOf(client);
-    if (!device) return t("sessions.unknown");
-    return device.system ? t("sessions.device", { browser: device.browser, system: device.system }) : device.browser;
-  };
-
-  async function close(id: string) {
-    try {
-      await browserApi(`/identity/me/sessions/${id}`, { method: "DELETE" });
-      setItems((list) => list.filter((s) => s.id !== id));
-      toast(t("sessions.closed"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
-
-  return (
-    <SectionCard icon="devices" title={t("sessions.title")} lead={t("sessions.lead")}>
-        {items.length === 0 ? (
-          <EmptyState compact icon="devices" message={t("sessions.empty")} />
-        ) : (
-          <Stack spacing={1}>
-            <RowList label={t("sessions.title")}>
-              {(all ? items : items.slice(0, SHOWN)).map((session) => (
-                <Row
-                  key={session.id}
-                  icon="devices"
-                  title={name(session.client)}
-                  meta={
-                    <span suppressHydrationWarning>
-                      {[session.address, t("sessions.started", { date: date(session.created_at) }), session.last_seen_at ? t("sessions.seen", { date: relative(session.last_seen_at) }) : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  }
-                  actions={
-                    <Button variant="text" tone="danger" icon="logout" size="small" onClick={() => void close(session.id)}>
-                      {t("sessions.close")}
-                    </Button>
-                  }
-                />
-              ))}
-            </RowList>
-            {!all && items.length > SHOWN ? (
-              <Box>
-                <Button variant="text" icon="keyboard_arrow_down" onClick={() => setAll(true)}>
-                  {t("sessions.all", { n: items.length })}
-                </Button>
-              </Box>
-            ) : null}
-          </Stack>
-        )}
-    </SectionCard>
-  );
-}
-
 /** `<SecurityPanel sessions={…} />` */
 export function SecurityPanel({ sessions, factors }: { readonly sessions: readonly SessionSummary[]; readonly factors: readonly SecondFactor[] }) {
+  const { t } = useI18n();
   return (
     <StepUpProvider>
       <Stack spacing={3}>
         <PasswordForm />
         <SecondFactors factors={factors} />
-        <Sessions sessions={sessions} />
+        <SessionList sessions={sessions} path="/identity/me/sessions" lead={t("sessions.lead")} />
       </Stack>
     </StepUpProvider>
   );

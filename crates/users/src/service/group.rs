@@ -44,7 +44,7 @@ use kampus_identity::AccountId;
 use sqlx::Row;
 
 use crate::permissions::GROUP_MANAGE;
-use crate::{GroupId, GroupKind, GroupRule, Member, Origin, SystemGroup, Users, sql};
+use crate::{GroupId, GroupKind, GroupRule, GroupSummary, Member, Origin, SystemGroup, Users, sql};
 use kampus_db::references::ExternalReference;
 
 impl Users {
@@ -136,6 +136,34 @@ impl Users {
         }
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(id)
+    }
+
+    /// The system groups of a campus or a category, by name, with how many people each holds.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `users.system_group.manage` in the scope.
+    pub async fn groups(&self, actor: &Actor, scope: ScopeId) -> Result<Vec<GroupSummary>> {
+        self.access.require(actor, GROUP_MANAGE, scope).await?;
+        let rows = sqlx::query(sql(format!(
+            "select g.id, count(distinct m.account_id) as members from {} g left join {} m on m.group_id = g.id
+             where g.scope_id = $1 group by g.id, g.name order by g.name, g.id",
+            self.table("system_group"),
+            self.table("system_group_member")
+        )))
+        .bind(scope.as_uuid())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut groups = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let group = self.group(GroupId::from_uuid(row.get("id"))).await?;
+            groups.push(GroupSummary {
+                group,
+                members: u64::try_from(row.get::<i64, _>("members")).unwrap_or_default(),
+            });
+        }
+        Ok(groups)
     }
 
     /// A system group.

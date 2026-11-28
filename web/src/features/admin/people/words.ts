@@ -92,7 +92,7 @@ export function transitionsOf(status: string, deletionDue: boolean): readonly Tr
 }
 
 /** The tabs of an account, by the value of `?tab=`. */
-export const ACCOUNT_TABS = ["profile", "roles", "references"] as const;
+export const ACCOUNT_TABS = ["profile", "roles", "sessions", "tokens", "references"] as const;
 
 /** A tab of an account. */
 export type AccountTab = (typeof ACCOUNT_TABS)[number];

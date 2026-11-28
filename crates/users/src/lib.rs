@@ -50,7 +50,8 @@ use kampus_identity::Identity;
 use kampus_module::PreferenceDeclaration;
 
 pub use model::{
-    GroupId, GroupKind, GroupRule, Member, Origin, Profile, ProfileFields, RuleField, SystemGroup,
+    GroupId, GroupKind, GroupRule, GroupSummary, Member, Origin, Profile, ProfileFields, RuleField,
+    SystemGroup,
 };
 pub use module::MODULE;
 

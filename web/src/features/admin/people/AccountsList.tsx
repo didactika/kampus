@@ -46,13 +46,18 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -65,6 +70,9 @@ import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { formatRelative } from "../../../i18n/translator";
 import { PageHeader } from "../../shell/PageHeader";
+import { BulkGrantDialog, type BulkGrant } from "./BulkGrantDialog";
+import { InviteManyDialog } from "./InviteManyDialog";
+import { ServiceAccountDialog } from "./ServiceAccountDialog";
 import { STATUSES, type Transition, accountName, initials, statusName, statusTone } from "./words";
 
 /** How many accounts a page holds. */
@@ -96,6 +104,10 @@ export function AccountsList({ campus, first }: AccountsListProps) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Transition | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const [many, setMany] = useState(false);
+  const [service, setService] = useState(false);
+  const [giving, setGiving] = useState<BulkGrant | null>(null);
   const [creating, setCreating] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -132,6 +144,15 @@ export function AccountsList({ campus, first }: AccountsListProps) {
     const page = await browserApi<AccountPage>(address(next)).catch(() => null);
     if (page) {
       setRows((current) => [...current, ...page.items]);
+      setNext(page.next);
+    }
+  }
+
+  /** Reads the first page again, as the search and the filters ask. */
+  async function reload() {
+    const page = await browserApi<AccountPage>(address()).catch(() => null);
+    if (page) {
+      setRows(page.items);
       setNext(page.next);
     }
   }
@@ -179,6 +200,35 @@ export function AccountsList({ campus, first }: AccountsListProps) {
             <Button variant="filled" icon="add" onClick={() => setCreating(true)}>
               {t("admin.people.create")}
             </Button>
+            <Tooltip title={t("admin.people.more")}>
+              <IconButton aria-label={t("admin.people.more")} aria-haspopup="menu" onClick={(event) => setMenu(event.currentTarget)}>
+                <Icon name="more_vert" />
+              </IconButton>
+            </Tooltip>
+            <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
+              <MenuItem
+                onClick={() => {
+                  setMenu(null);
+                  setMany(true);
+                }}
+              >
+                <ListItemIcon>
+                  <Icon name="group_add" size="small" />
+                </ListItemIcon>
+                {t("admin.people.many")}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setMenu(null);
+                  setService(true);
+                }}
+              >
+                <ListItemIcon>
+                  <Icon name="smart_toy" size="small" />
+                </ListItemIcon>
+                {t("admin.people.service")}
+              </MenuItem>
+            </Menu>
           </Stack>
         }
       />
@@ -230,6 +280,12 @@ export function AccountsList({ campus, first }: AccountsListProps) {
           </Button>
           <Button variant="tonal" icon="check_circle" busy={busy} onClick={() => void apply("active")}>
             {t("admin.people.to.active")}
+          </Button>
+          <Button variant="tonal" icon="diversity_3" busy={busy} onClick={() => setGiving("group")}>
+            {t("admin.people.give.group")}
+          </Button>
+          <Button variant="tonal" icon="shield" busy={busy} onClick={() => setGiving("role")}>
+            {t("admin.people.give.role")}
           </Button>
           <Button variant="tonal" tone="danger" icon="delete" busy={busy} onClick={() => setConfirm("deletion_scheduled")}>
             {t("admin.people.to.deletion_scheduled")}
@@ -326,6 +382,18 @@ export function AccountsList({ campus, first }: AccountsListProps) {
       </ConfirmDialog>
       <CreateDialog campus={campus} open={creating} onClose={() => setCreating(false)} onDone={(id) => router.push(`/admin/people/${id}`)} />
       <InviteDialog campus={campus} open={inviting} onClose={() => setInviting(false)} onDone={(id) => router.push(`/admin/people/${id}`)} />
+      <BulkGrantDialog
+        campus={campus}
+        what={giving}
+        accounts={[...chosen]}
+        onClose={() => setGiving(null)}
+        onDone={() => {
+          setGiving(null);
+          setChosen(new Set());
+        }}
+      />
+      <InviteManyDialog campus={campus} open={many} onClose={() => setMany(false)} onDone={() => void reload()} />
+      <ServiceAccountDialog campus={campus} open={service} onClose={() => setService(false)} onDone={(id) => router.push(`/admin/people/${id}?tab=tokens`)} />
     </Stack>
   );
 }

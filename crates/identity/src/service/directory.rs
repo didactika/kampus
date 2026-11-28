@@ -40,7 +40,7 @@ use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result};
 
 use crate::permissions::ACCOUNT_READ;
 use crate::service::account::{COLUMNS, from_row};
-use crate::{Account, AccountKind, AccountStatus, Identity, sql};
+use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, sql};
 
 /// What a list of accounts keeps.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,6 +51,8 @@ pub struct AccountFilter {
     pub status: Option<AccountStatus>,
     /// Only the accounts of this kind.
     pub kind: Option<AccountKind>,
+    /// Only these accounts, such as the members of a group to show by name.
+    pub ids: Option<Vec<AccountId>>,
 }
 
 /// A pattern of `ilike` that finds words as they are written, whatever they hold.
@@ -97,6 +99,7 @@ impl Identity {
                and ($3::text is null or username ilike $3 or email ilike $3)
                and ($4::text is null or status = $4)
                and ($5::text is null or kind = $5)
+               and ($7::uuid[] is null or id = any($7))
              order by id desc limit $6",
             self.table("account")
         )))
@@ -106,6 +109,12 @@ impl Identity {
         .bind(filter.status.map(AccountStatus::as_str))
         .bind(filter.kind.map(AccountKind::as_str))
         .bind(i64::from(page.limit()) + 1)
+        .bind(
+            filter
+                .ids
+                .as_ref()
+                .map(|ids| ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>()),
+        )
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

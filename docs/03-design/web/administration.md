@@ -46,6 +46,12 @@ Every page of the administration is one of four kinds, each with one layout.
 
 Pages say little: a short lead under the title, help where a field needs it, and nothing that repeats what the page already shows.
 
+## People
+
+The list of accounts finds people by their username or email and keeps them by status and kind. From its head a person is invited or created with a password; its menu invites several people at once, from a list written, pasted or read from a file, and creates a service account for an integration. The accounts chosen are suspended, activated, deleted, added to a system group or given a role together, each on its own, and those that could not change say so. The page of a person holds their profile, their picture, their roles, where they are signed in and the identifiers other systems give them; the page of a service account holds its API tokens instead of sessions. A token carries only permissions its account holds, and its secret is shown once.
+
+System groups gather people of the whole campus, by hand or by a rule over their profiles, to enrol them together or give them a role. A system group is not removed from the administration, since the enrolments that follow it would end with it.
+
 ## Access methods
 
 The ways people join and sign in (registration by email, invitation, identity providers, guests) are listed together under People, each opening its own settings. A module gives a method its settings by declaring them in a group named `method.<name>`; they show on the page of that method and not with the other settings of the module, so a new way to sign in, from a module or a plugin, joins the list.

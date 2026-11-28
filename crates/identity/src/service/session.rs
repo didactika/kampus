@@ -193,12 +193,68 @@ impl Identity {
     ///
     /// `unavailable` when the database fails.
     pub async fn sessions(&self, session: &Session) -> Result<Vec<SessionSummary>> {
+        self.sessions_of_account(session.account).await
+    }
+
+    /// The open sessions of an account, newest first, for whoever may read the accounts of its campus.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `identity.account.read` in the campus of the account, `not_found` for an
+    /// unknown account.
+    pub async fn sessions_of(
+        &self,
+        actor: &kampus_access::Actor,
+        account: AccountId,
+    ) -> Result<Vec<SessionSummary>> {
+        let campus = self.campus_of(account).await?;
+        self.access
+            .require(actor, crate::permissions::ACCOUNT_READ, campus)
+            .await?;
+        self.sessions_of_account(account).await
+    }
+
+    /// Ends sessions of an account, one or all, for whoever may suspend the accounts of its campus: the
+    /// person is signed out there at once. Returns how many ended.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `identity.account.suspend` in the campus of the account, `not_found` for
+    /// an unknown account or a session it does not have.
+    pub async fn end_sessions_of(
+        &self,
+        actor: &kampus_access::Actor,
+        account: AccountId,
+        only: Option<SessionId>,
+    ) -> Result<u64> {
+        let campus = self.campus_of(account).await?;
+        self.access
+            .require(actor, crate::permissions::ACCOUNT_SUSPEND, campus)
+            .await?;
+        let ended = sqlx::query(sql(format!(
+            "delete from {} where account_id = $1 and ($2::uuid is null or id = $2)",
+            self.table("session")
+        )))
+        .bind(account.as_uuid())
+        .bind(only.map(|id| id.as_uuid()))
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        if only.is_some() && ended == 0 {
+            return Err(Error::not_found("identity.session_not_found"));
+        }
+        Ok(ended)
+    }
+
+    /// The open sessions of an account, newest first.
+    async fn sessions_of_account(&self, account: AccountId) -> Result<Vec<SessionSummary>> {
         let rows = sqlx::query(sql(format!(
             "select id, created_at, last_seen_at, expires_at, client, address from {} where account_id = $1
              order by created_at desc",
             self.table("session")
         )))
-        .bind(session.account.as_uuid())
+        .bind(account.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

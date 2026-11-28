@@ -120,6 +120,16 @@ pub enum GroupKind {
     Rule(GroupRule),
 }
 
+/// A system group with how many people it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct GroupSummary {
+    /// The group.
+    #[serde(flatten)]
+    pub group: SystemGroup,
+    /// How many people it holds, whatever made them members.
+    pub members: u64,
+}
+
 /// Where a membership comes from; a rule or a sync removes only the memberships it made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
