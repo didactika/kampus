@@ -1,0 +1,187 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   web
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+
+"use client";
+
+/**
+ * Where files are added: dropped on it or chosen from a button, each sent at once with its progress, and each that
+ * could not be sent says why and may be sent again or taken away.
+ */
+
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import LinearProgress from "@mui/material/LinearProgress";
+import Stack from "@mui/material/Stack";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import { useId, useRef, useState } from "react";
+
+import { Button, Icon } from "@kampus/ui";
+
+import { ApiError } from "../../api/problem";
+import { useI18n } from "../../i18n/I18nProvider";
+import { type Destination, type FileView, sizeText, uploadFile } from "./upload";
+
+/** A file being added. */
+interface Item {
+  readonly key: number;
+  readonly file: File;
+  readonly share: number;
+  readonly state: "sending" | "done" | "failed";
+  readonly problem?: string;
+  readonly abort?: () => void;
+}
+
+/** The props of `UploadField`. */
+export interface UploadFieldProps extends Destination {
+  readonly label: string;
+  readonly hint?: string;
+  /** The types it takes, as an `accept` attribute does. */
+  readonly accept?: string;
+  readonly multiple?: boolean;
+  /** Each file once it is complete. */
+  readonly onUploaded: (file: FileView) => void;
+}
+
+let counter = 0;
+
+/** `<UploadField area="activities.material" scope={course} label="Files" onUploaded={add} multiple />` */
+export function UploadField({ area, scope, label, hint, accept, multiple = false, onUploaded }: UploadFieldProps) {
+  const { t, language } = useI18n();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<readonly Item[]>([]);
+  const [over, setOver] = useState(false);
+  const patch = (key: number, change: Partial<Item>) => setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
+
+  const problemOf = (error: unknown): string => {
+    if (!(error instanceof ApiError)) return t("files.failed");
+    if (error.code === "files.too_large") return t("files.too_large", { size: sizeText(Number(error.params["max_size"] ?? 0), language) });
+    if (error.code === "files.type_not_allowed") return t("files.type_not_allowed");
+    if (error.code === "files.quota_exceeded") return t("files.quota_exceeded");
+    if (error.status === 0) return t("files.network");
+    return t("files.failed");
+  };
+
+  function start(file: File, key = (counter += 1)) {
+    const sending = uploadFile(file, { area, scope }, (share) => patch(key, { share }));
+    setItems((list) => [...list.filter((i) => i.key !== key), { key, file, share: 0, state: "sending", abort: sending.abort }]);
+    sending.done.then(
+      (made) => {
+        patch(key, { state: "done", share: 1 });
+        onUploaded(made);
+      },
+      (error: unknown) => patch(key, { state: "failed", problem: problemOf(error) }),
+    );
+  }
+
+  const add = (files: FileList | null) => {
+    for (const file of Array.from(files ?? []).slice(0, multiple ? undefined : 1)) start(file);
+  };
+
+  return (
+    <Stack spacing={1}>
+      <Box
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setOver(false);
+          add(event.dataTransfer.files);
+        }}
+        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: 3, p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
+      >
+        <Stack spacing={1} sx={{ alignItems: "center" }}>
+          <Icon name="cloud_upload" />
+          <Typography variant="body2" id={`${id}-label`} sx={{ fontWeight: 600 }}>
+            {label}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {hint ?? (multiple ? t("files.drop.many") : t("files.drop.one"))}
+          </Typography>
+          <Button variant="outlined" icon="folder_open" onClick={() => input.current?.click()} aria-describedby={`${id}-label`}>
+            {multiple ? t("files.choose.many") : t("files.choose.one")}
+          </Button>
+          <input ref={input} hidden type="file" accept={accept} multiple={multiple} onChange={(event) => { add(event.target.files); event.target.value = ""; }} />
+        </Stack>
+      </Box>
+      {items.length ? (
+        <Box component="ul" aria-label={t("files.list")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
+          {items.map((item) => (
+            <Box component="li" key={item.key} sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, border: 1, borderColor: "divider", borderRadius: 2 }}>
+              <Icon name={item.state === "done" ? "check_circle" : item.state === "failed" ? "error" : "description"} size="small" />
+              <Box sx={{ flex: 1, minInlineSize: 0 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                  {item.file.name}
+                </Typography>
+                {item.state === "sending" ? (
+                  <LinearProgress variant="determinate" value={item.share * 100} aria-label={t("files.sending", { name: item.file.name })} sx={{ mt: 0.5 }} />
+                ) : (
+                  <Typography variant="caption" color={item.state === "failed" ? "error" : "text.secondary"} component="div" role={item.state === "failed" ? "alert" : undefined}>
+                    {item.state === "failed" ? item.problem : sizeText(item.file.size, language)}
+                  </Typography>
+                )}
+              </Box>
+              {item.state === "failed" ? (
+                <Tooltip title={t("files.again")}>
+                  <IconButton size="small" aria-label={t("files.again.of", { name: item.file.name })} onClick={() => start(item.file, item.key)}>
+                    <Icon name="refresh" size="small" />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+              {item.state !== "done" ? (
+                <Tooltip title={t("files.cancel")}>
+                  <IconButton
+                    size="small"
+                    aria-label={t("files.cancel.of", { name: item.file.name })}
+                    onClick={() => {
+                      item.abort?.();
+                      setItems((list) => list.filter((i) => i.key !== item.key));
+                    }}
+                  >
+                    <Icon name="close" size="small" />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+            </Box>
+          ))}
+        </Box>
+      ) : null}
+    </Stack>
+  );
+}

@@ -85,6 +85,58 @@ impl Site {
 }
 
 #[tokio::test]
+async fn an_upload_takes_content_up_to_the_size_of_its_area_beyond_the_usual_limit_of_a_request() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    // Content of a test lives for the whole run, as the sender of the site takes it.
+    let content = |size: usize| -> &'static [u8] {
+        let mut bytes = PNG.to_vec();
+        bytes.resize(size, 0);
+        Box::leak(bytes.into_boxed_slice())
+    };
+    let picture = content(3 * 1024 * 1024);
+    let opened = site
+        .call(
+            Method::POST,
+            "/api/v1/files/uploads",
+            Some(&admin),
+            &[],
+            Some(json!({ "area": "users.picture", "scope": site.campus.to_string(), "name": "large.png", "size": picture.len() })),
+        )
+        .await;
+    assert_eq!(opened.status, StatusCode::CREATED, "{}", opened.body);
+    let upload = opened.body["id"].as_str().unwrap().to_owned();
+    let received = site
+        .send_bytes(
+            Method::PUT,
+            &format!("/api/v1/files/uploads/{upload}"),
+            &admin,
+            picture,
+        )
+        .await;
+    assert_eq!(
+        received.status,
+        StatusCode::OK,
+        "three megabytes fit an area of five: {}",
+        received.body
+    );
+    let too_large = site
+        .send_bytes(
+            Method::PUT,
+            &format!("/api/v1/files/uploads/{upload}"),
+            &admin,
+            content(6 * 1024 * 1024),
+        )
+        .await;
+    assert!(
+        too_large.status.is_client_error(),
+        "beyond its area: {}",
+        too_large.status
+    );
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn a_profile_picture_is_uploaded_attached_and_served_through_a_signed_link() {
     let site = site().await;
     let admin = site.session("admin").await;

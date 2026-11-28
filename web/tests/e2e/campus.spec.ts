@@ -542,11 +542,15 @@ test("a role and a permission are given in a category and taken back, and course
 test("a category is given an identifier of another system and it is taken away again", async ({ page }) => {
   await page.goto("/admin/courses");
   await page.getByRole("navigation", { name: t("admin.courses.tree") }).getByRole("link").first().click();
-  await page.getByRole("link", { name: t("admin.courses.category.edit") }).click();
-  const category = page.url().split("/").pop()!.split("?")[0]!;
+  await expect(page).toHaveURL(/category=/);
+  const category = new URL(page.url()).searchParams.get("category")!;
   const address = `/api/v1/courses/categories/${category}/references/e2e`;
   try {
+    // The page is opened on its own and fully loaded before anything is typed in it.
+    await page.goto(`/admin/courses/categories/${category}`);
+    await page.waitForLoadState("networkidle");
     await page.getByRole("textbox", { name: t("admin.references.system") }).fill("e2e");
+    await expect(page.getByRole("textbox", { name: t("admin.references.system") })).toHaveValue("e2e");
     await page.getByRole("textbox", { name: t("admin.references.id") }).fill(`e2e-${category.slice(0, 8)}`);
     await page.getByRole("button", { name: t("admin.references.give") }).click();
     const row = page.getByRole("list", { name: t("admin.references.title") }).getByRole("listitem").filter({ hasText: `e2e-${category.slice(0, 8)}` });
@@ -555,5 +559,34 @@ test("a category is given an identifier of another system and it is taken away a
     await expect(row).toBeHidden();
   } finally {
     await page.request.delete(address, { headers: { "X-Kampus": "1" } });
+  }
+});
+
+test("a picture is chosen, framed and used in the profile, and taken away again", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string };
+  // An account with a picture of its own keeps it: the picture is framed and the frame put away.
+  const had = (await page.request.get(`/api/v1/users/accounts/${me.id}/picture`)).ok();
+  // The smallest image a browser draws: one pixel.
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  try {
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { name: t("files.picture.title") })).toBeVisible();
+    await page.locator('input[type="file"][accept^="image/png"]').setInputFiles({ name: "me.png", mimeType: "image/png", buffer: pixel });
+    const dialog = page.getByRole("dialog", { name: t("files.picture.frame") });
+    await expect(dialog.getByRole("img", { name: t("files.picture.window") })).toBeVisible();
+    await dialog.getByRole("img", { name: t("files.picture.window") }).press("ArrowLeft");
+    if (had) {
+      await dialog.getByRole("button", { name: t("changes.discard") }).click();
+      await expect(dialog).toBeHidden();
+      return;
+    }
+    await dialog.getByRole("button", { name: t("files.picture.use") }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await page.request.get(`/api/v1/users/accounts/${me.id}/picture`)).ok()).toBe(true);
+    await expect(page.getByRole("img", { name: t("files.picture.yours") })).toBeVisible();
+    await page.getByRole("button", { name: t("files.picture.remove") }).click();
+    await expect.poll(async () => (await page.request.get(`/api/v1/users/accounts/${me.id}/picture`)).ok()).toBe(false);
+  } finally {
+    if (!had && (await page.request.get(`/api/v1/users/accounts/${me.id}/picture`)).ok()) await page.request.delete("/api/v1/users/me/picture", { headers: { "X-Kampus": "1" } });
   }
 });

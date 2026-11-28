@@ -131,6 +131,17 @@ impl Files {
         Self { scanner, ..self }
     }
 
+    /// The largest content any area of the build takes, in bytes: what an upload may send at most.
+    #[must_use]
+    pub fn largest_area(&self) -> u64 {
+        self.modules
+            .iter()
+            .flat_map(|m| m.file_areas.iter())
+            .map(|a| a.max_size)
+            .max()
+            .unwrap_or(0)
+    }
+
     /// The area a module of the build declares with a code.
     fn area_declaration(&self, code: &str) -> Option<&'static FileAreaDeclaration> {
         self.modules

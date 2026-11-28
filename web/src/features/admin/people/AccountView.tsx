@@ -57,6 +57,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { formatDay, formatRelative } from "../../../i18n/translator";
 import { SessionList } from "../../account/SessionList";
 import { ReferencesEditor } from "../ReferencesEditor";
+import { type Quota, QuotaOf } from "../../files/QuotaOf";
 import { PageHeader } from "../../shell/PageHeader";
 import { AccountPicture } from "./AccountPicture";
 import { TokensOf, type TokenView } from "./TokensOf";
@@ -85,13 +86,15 @@ export interface AccountViewProps {
   readonly tokens?: readonly TokenView[] | null;
   /** The permissions a token may carry, on the tab of tokens. */
   readonly permissions: readonly PermissionInfo[];
+  /** How much the files of the person take and may take, on the tab of the profile. */
+  readonly quota?: Quota | null;
 }
 
 /** The fields of a profile an administrator changes. */
 const FIELDS = ["given_name", "family_name", "display_name"] as const;
 
 /** `<AccountView campus={campus} account={a} profile={p} grants={g} roles={r} references={x} tab="profile" />` */
-export function AccountView({ campus, account, profile, grants, roles, references, sessions, tokens, permissions, tab }: AccountViewProps) {
+export function AccountView({ campus, account, profile, grants, roles, references, sessions, tokens, permissions, quota, tab }: AccountViewProps) {
   const { t, language } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -159,7 +162,10 @@ export function AccountView({ campus, account, profile, grants, roles, reference
         <Tab value="references" component={Link} href={`/admin/people/${account.id}?tab=references`} label={t("admin.people.tab.references")} icon={<Icon name="link" size="small" />} iconPosition="start" />
       </Tabs>
       {tab === "profile" ? (
-        profile ? <ProfileEditor account={account} profile={profile} /> : <Typography color="text.secondary">{t("admin.people.noprofile")}</Typography>
+        <Stack spacing={3}>
+          {profile ? <ProfileEditor account={account} profile={profile} /> : <Typography color="text.secondary">{t("admin.people.noprofile")}</Typography>}
+          {quota ? <QuotaOf account={account.id} quota={quota} editable /> : null}
+        </Stack>
       ) : tab === "roles" ? (
         <RolesOf campus={campus} account={account} grants={grants} roles={roles} />
       ) : tab === "sessions" ? (
