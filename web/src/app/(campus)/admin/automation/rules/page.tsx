@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { RulesEditor, type RuleView, type Vocabulary } from "../../../../../features/admin/automation/RulesEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -49,7 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The rules of the campus. */
 export default async function RulesPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const [rules, vocabulary] = await Promise.all([
     optional<RuleView[]>(`/customise/scopes/${campus}/rules`, []),
     optional<Vocabulary>("/customise/rule-vocabulary", { triggers: [], actions: [] }),

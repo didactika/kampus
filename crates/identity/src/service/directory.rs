@@ -38,6 +38,8 @@
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result};
 
+use sqlx::Row;
+
 use crate::permissions::ACCOUNT_READ;
 use crate::service::account::{COLUMNS, from_row};
 use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, sql};
@@ -66,6 +68,27 @@ fn containing(words: &str) -> String {
 }
 
 impl Identity {
+    /// The usernames of accounts, or their email when they have none, in one read: for a module that already
+    /// decided the caller sees these people, such as the participants of a course.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn usernames(&self, ids: &[AccountId]) -> Result<std::collections::HashMap<AccountId, String>> {
+        let rows = sqlx::query(sql(format!(
+            "select id, coalesce(username, email, '') as name from {} where id = any($1)",
+            self.table("account")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| (AccountId::from_uuid(r.get("id")), r.get("name")))
+            .collect())
+    }
+
     /// A page of the accounts of a campus, newest first, that a filter keeps.
     ///
     /// # Errors

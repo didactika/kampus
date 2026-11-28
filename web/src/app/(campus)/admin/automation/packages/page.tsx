@@ -37,7 +37,7 @@
 import type { Metadata } from "next";
 
 import { Packages } from "../../../../../features/admin/automation/Packages";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -48,6 +48,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Exporting and importing packages. */
 export default async function PackagesPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   return <Packages scope={campus} />;
 }

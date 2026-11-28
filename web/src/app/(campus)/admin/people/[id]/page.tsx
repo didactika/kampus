@@ -43,7 +43,7 @@ import { AccountView, type Reference } from "../../../../../features/admin/peopl
 import type { TokenView } from "../../../../../features/admin/people/TokensOf";
 import type { Quota } from "../../../../../features/files/QuotaOf";
 import { ACCOUNT_TABS } from "../../../../../features/admin/people/words";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -63,7 +63,7 @@ export default async function AccountPage({ params, searchParams }: AccountProps
   const { id } = await params;
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((name) => name === asked) ?? "profile";
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const account = await optional<Me | null>(`/identity/accounts/${id}`, null);
   if (!account) notFound();
   const service = account.kind === "service";

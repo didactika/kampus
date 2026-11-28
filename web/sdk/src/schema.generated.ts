@@ -5907,6 +5907,40 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description A pending request with the name its person shows, as the requests of a course list it. */
+        NamedRequest: {
+            /**
+             * Format: uuid
+             * @description The account asking.
+             */
+            account: string;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The group of the key they gave, when any.
+             */
+            group: string | null;
+            /**
+             * Format: uuid
+             * @description The request.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its instance.
+             */
+            instance: string;
+            /** @description What they wrote. */
+            message: string | null;
+            /** @description The name the person shows. */
+            name: string;
+            /** @description Its state. */
+            state: components["schemas"]["RequestState"];
+        };
         /** @description A new feed, with its secret address, shown once. */
         NewFeedAnswer: {
             /** @description The feed. */
@@ -6209,6 +6243,55 @@ export type components = {
              * @description The height of a row, in CSS pixels.
              */
             row_pixels: number;
+        };
+        /** @description An enrolment with the name its person shows, as the participants of a course list it. */
+        Participant: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description Its course.
+             */
+            course: string;
+            /**
+             * Format: uuid
+             * @description Who created it, when a person did.
+             */
+            created_by: string | null;
+            /**
+             * Format: date-time
+             * @description When it ends; open when absent.
+             */
+            ends_at: string | null;
+            /**
+             * Format: uuid
+             * @description The enrolment.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its instance.
+             */
+            instance: string;
+            /** @description The name the person shows. */
+            name: string;
+            /** @description Why, as told by who made the last change. */
+            reason: string | null;
+            /**
+             * Format: date-time
+             * @description When it starts.
+             */
+            starts_at: string;
+            /** @description Its status. */
+            status: components["schemas"]["Status"];
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
         };
         /** @description One scope on the path from a scope up to the root. */
         PathScope: {
@@ -13873,7 +13956,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request"][];
+                    "application/json": components["schemas"]["NamedRequest"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -13904,7 +13987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Enrolment"][];
+                    "application/json": components["schemas"]["Participant"][];
                 };
             };
             /** @description A problem (RFC 9457) */

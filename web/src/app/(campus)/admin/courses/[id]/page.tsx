@@ -42,7 +42,7 @@ import { CourseEditor, type FieldValue } from "../../../../../features/admin/cou
 import { scopeData } from "../../../../../features/admin/courses/scope-data";
 import type { Reference } from "../../../../../features/admin/ReferencesEditor";
 import { scopeTabOf } from "../../../../../features/admin/courses/scope-tabs";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -61,7 +61,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CoursePage({ params, searchParams }: CourseProps) {
   const { id } = await params;
   const tab = scopeTabOf((await searchParams)["tab"]);
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
   if (!course) notFound();
   const [category, fields, references, data] = await Promise.all([

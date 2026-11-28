@@ -39,7 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminOverview } from "../../../features/admin/AdminOverview";
-import { currentAccount } from "../../../features/session/current-account";
+import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -50,6 +50,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The categories of the administration and their pages. */
 export default async function AdminPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   return <AdminOverview settings={await optional<ScopeSetting[]>(`/settings/scopes/${campus}`, [])} />;
 }

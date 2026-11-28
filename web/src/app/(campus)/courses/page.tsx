@@ -40,7 +40,7 @@ import type { Metadata } from "next";
 import { catalogueOf } from "../../../features/courses/catalogue";
 import { CourseCatalogue } from "../../../features/courses/CourseCatalogue";
 import { listSizes } from "../../../features/lists/list-sizes";
-import { currentAccount } from "../../../features/session/current-account";
+import { signedInAccount } from "../../../features/session/current-account";
 import { PageHeader } from "../../../features/shell/PageHeader";
 import { requestI18n } from "../../../i18n/server";
 
@@ -66,7 +66,7 @@ function paramsOf(search: Record<string, string | string[] | undefined>): string
 
 /** The catalogue of the campus of the person. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
-  const account = (await currentAccount())!;
+  const account = (await signedInAccount());
   const [{ t }, catalogue, search, sizes] = await Promise.all([requestI18n(), catalogueOf(account.campus), searchParams, listSizes()]);
   return (
     <>

@@ -47,7 +47,7 @@ import { courseData } from "../../../../features/course/course-data";
 import { CourseHeader } from "../../../../features/course/CourseHeader";
 import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
-import { currentAccount } from "../../../../features/session/current-account";
+import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 import { OUTLINES } from "../../../../plugins/outlines.generated";
 import { WIDGETS } from "../../../../plugins/widgets.generated";
@@ -79,11 +79,13 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
 /** A course as the person sees it. */
 export default async function CoursePage({ params }: CoursePageProps) {
   const { id } = await params;
-  const [account, data, { language }] = [(await currentAccount())!, await courseData(id), await requestI18n()];
-  const [layout, bin] = await Promise.all([
+  const [account, data, { language }] = [(await signedInAccount()), await courseData(id), await requestI18n()];
+  const [layout, bin, ways] = await Promise.all([
     optional<Layout | null>(`/customise/scopes/${data.course.scope}/layouts/${COURSE_PAGE}`, null),
     // Whoever reads the recycle bin of the course manages its course modules, and is offered its editor.
     optional<readonly unknown[] | null>(`/activities/courses/${id}/bin`, null),
+    // Whoever reads the ways into the course manages its participants, and is offered their page.
+    optional<readonly unknown[] | null>(`/enrol/courses/${id}/enrolment-instances`, null),
   ]);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_COURSE;
   // The content is presented by the outline the course chooses, or the standard one when it is not installed.
@@ -101,7 +103,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   );
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} />
+      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} enrols={ways !== null} />
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}

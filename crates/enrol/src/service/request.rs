@@ -64,6 +64,24 @@ fn request(row: &PgRow) -> Request {
 }
 
 impl Enrol {
+    /// The requests of a course that wait for a decision with the names their people show, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// As [`Enrol::pending_requests`].
+    pub async fn named_requests(&self, actor: &Actor, course: CourseId) -> Result<Vec<crate::NamedRequest>> {
+        let requests = self.pending_requests(actor, course).await?;
+        let ids: Vec<_> = requests.iter().map(|r| r.account).collect();
+        let names = self.users.names(&ids).await?;
+        Ok(requests
+            .into_iter()
+            .map(|request| crate::NamedRequest {
+                name: names.get(&request.account).cloned().unwrap_or_default(),
+                request,
+            })
+            .collect())
+    }
+
     /// The requests of a course that wait for a decision, oldest first; needs `enrol.request.decide`.
     ///
     /// # Errors

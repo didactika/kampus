@@ -41,7 +41,7 @@ import type { RoleView, ScopeSetting } from "../../../../../api/types";
 import { type AccessMethod, AccessMethods } from "../../../../../features/admin/methods/AccessMethods";
 import type { Provider } from "../../../../../features/admin/methods/Providers";
 import { METHOD } from "../../../../../features/admin/sections";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -52,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The access methods of the campus. */
 export default async function MethodsPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const [settings, providers, roles] = await Promise.all([
     optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []),

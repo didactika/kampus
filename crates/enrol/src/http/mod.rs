@@ -113,7 +113,7 @@ const ENROL: &[Operation] = &[
         "/courses/{id}/participants",
         "The enrolments of a course (query `active`)",
     )
-    .returns::<Vec<crate::Enrolment>>(),
+    .returns::<Vec<crate::Participant>>(),
     Operation::get("/enrolments/{id}", "An enrolment, with its version as ETag")
         .returns::<crate::Enrolment>(),
     Operation::put("/enrolments/{id}", "Change the period or status of an enrolment")
@@ -124,7 +124,7 @@ const ENROL: &[Operation] = &[
         "/courses/{id}/enrolment-requests",
         "The pending enrolment requests of a course",
     )
-    .returns::<Vec<crate::Request>>(),
+    .returns::<Vec<crate::NamedRequest>>(),
     Operation::put(
         "/enrolment-requests/{id}/decision",
         "Approve or reject an enrolment request",
@@ -481,7 +481,13 @@ async fn participants(
 ) -> ApiResult<Response> {
     let course: CourseId = id(&course)?;
     let actor = shared.acting(&caller, ENROLMENT_READ, course).await?;
-    Ok(Json(shared.enrol()?.participants(actor, course, filter.active).await?).into_response())
+    Ok(Json(
+        shared
+            .enrol()?
+            .named_participants(actor, course, filter.active)
+            .await?,
+    )
+    .into_response())
 }
 
 /// An enrolment, for its owner or who reads the participants of its course.
@@ -543,7 +549,7 @@ async fn requests(
 ) -> ApiResult<Response> {
     let course: CourseId = id(&course)?;
     let actor = shared.acting(&caller, REQUEST_DECIDE, course).await?;
-    Ok(Json(shared.enrol()?.pending_requests(actor, course).await?).into_response())
+    Ok(Json(shared.enrol()?.named_requests(actor, course).await?).into_response())
 }
 
 /// Decides a request.

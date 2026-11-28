@@ -42,7 +42,7 @@ import { optional } from "../../../../../../api/server";
 import type { Me } from "../../../../../../api/types";
 import { GroupMembers, type MemberView } from "../../../../../../features/admin/groups/GroupMembers";
 import type { GroupView } from "../../../../../../features/admin/groups/words";
-import { currentAccount } from "../../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
 
 /** How many accounts are asked for by id at once. */
@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** A system group. */
 export default async function GroupPage({ params }: { readonly params: Promise<{ readonly id: string }> }) {
   const { id } = await params;
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const group = await optional<GroupView | null>(`/users/system-groups/${id}`, null);
   if (!group) notFound();
   const members = await optional<{ readonly account: string; readonly origin: MemberView["origin"] }[]>(`/users/system-groups/${id}/members`, []);

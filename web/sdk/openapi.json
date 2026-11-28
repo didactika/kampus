@@ -3838,6 +3838,65 @@
           }
         ]
       },
+      "NamedRequest": {
+        "description": "A pending request with the name its person shows, as the requests of a course list it.",
+        "properties": {
+          "account": {
+            "description": "The account asking.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "group": {
+            "description": "The group of the key they gave, when any.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The request.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Its instance.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "What they wrote.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name the person shows.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RequestState",
+            "description": "Its state."
+          }
+        },
+        "required": [
+          "id",
+          "instance",
+          "account",
+          "message",
+          "group",
+          "state",
+          "created_at",
+          "name"
+        ],
+        "type": "object"
+      },
       "NewFeedAnswer": {
         "description": "A new feed, with its secret address, shown once.",
         "properties": {
@@ -4571,6 +4630,86 @@
           "columns",
           "row",
           "row_pixels"
+        ],
+        "type": "object"
+      },
+      "Participant": {
+        "description": "An enrolment with the name its person shows, as the participants of a course list it.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "course": {
+            "description": "Its course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "created_by": {
+            "description": "Who created it, when a person did.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "description": "When it ends; open when absent.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The enrolment.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Its instance.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the person shows.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why, as told by who made the last change.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "description": "When it starts.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "description": "Its status."
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "instance",
+          "course",
+          "account",
+          "status",
+          "starts_at",
+          "ends_at",
+          "created_by",
+          "reason",
+          "version",
+          "name"
         ],
         "type": "object"
       },
@@ -19779,7 +19918,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Request"
+                    "$ref": "#/components/schemas/NamedRequest"
                   },
                   "type": "array"
                 }
@@ -19831,7 +19970,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Enrolment"
+                    "$ref": "#/components/schemas/Participant"
                   },
                   "type": "array"
                 }

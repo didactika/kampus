@@ -39,7 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../api/server";
 import type { Category, Course } from "../../../../api/types";
 import { CourseBrowser } from "../../../../features/admin/courses/CourseBrowser";
-import { currentAccount } from "../../../../features/session/current-account";
+import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -59,7 +59,7 @@ const DEEPEST = 20;
 /** The categories and the courses of the one chosen. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
   const asked = (await searchParams)["category"];
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const top = await optional<Category[]>(`/courses/campuses/${campus}/categories`, []);
   const trail: Category[] = [];
   let next = typeof asked === "string" ? asked : null;

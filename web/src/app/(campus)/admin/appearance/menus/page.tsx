@@ -39,7 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../../api/server";
 import type { Menu } from "../../../../../api/types";
 import { MenusEditor } from "../../../../../features/admin/appearance/MenusEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -57,7 +57,7 @@ interface MenusProps {
 export default async function MenusPage({ searchParams }: MenusProps) {
   const asked = (await searchParams)["kind"];
   const kind = asked === "customise.footer" ? "customise.footer" : "customise.main";
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const menu = await optional<Menu | null>(`/customise/scopes/${campus}/menus/${kind}`, null);
   const origin = menu?.origin as { readonly from: string; readonly scope?: string } | undefined;
   return <MenusEditor key={kind} scope={campus} kind={kind} items={menu?.items ?? []} own={origin?.from === "scope" && origin.scope === campus} />;

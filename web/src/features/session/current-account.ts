@@ -35,6 +35,7 @@
 
 /** The account of the person whose request is rendered, asked of the API once per request. */
 
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { optional } from "../../api/server";
@@ -42,3 +43,13 @@ import type { Me } from "../../api/types";
 
 /** The signed-in account, or none. */
 export const currentAccount = cache(() => optional<Me | null>("/identity/me", null));
+
+/**
+ * The signed-in account of a page that needs one: whoever is not signed in is sent to sign in. A page renders beside its
+ * layout, which also sends them, so it cannot count on the layout having done it first.
+ */
+export async function signedInAccount(): Promise<Me> {
+  const account = await currentAccount();
+  if (!account) redirect("/sign-in");
+  return account;
+}

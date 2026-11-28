@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { FeaturesEditor, type FlagView } from "../../../../../features/admin/appearance/FeaturesEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -49,6 +49,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The features of the campus. */
 export default async function FeaturesPage() {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   return <FeaturesEditor scope={campus} flags={await optional<FlagView[]>(`/customise/scopes/${campus}/flags`, [])} />;
 }

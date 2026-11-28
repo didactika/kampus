@@ -38,7 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { TermsEditor, type TermView } from "../../../../../features/admin/appearance/TermsEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -57,7 +57,7 @@ export default async function TermsPage({ searchParams }: TermsProps) {
   const asked = (await searchParams)["language"];
   const { language: own, languages } = await requestI18n();
   const language = typeof asked === "string" && languages.includes(asked) ? asked : own;
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const terms = await optional<TermView[]>(`/customise/scopes/${campus}/terms?language=${language}`, []);
   return <TermsEditor key={language} scope={campus} language={language} terms={terms} />;
 }

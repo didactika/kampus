@@ -46,7 +46,7 @@ import { ProfileForm } from "../../../features/account/ProfileForm";
 import { type Quota, QuotaOf } from "../../../features/files/QuotaOf";
 import { SecurityPanel } from "../../../features/account/SecurityPanel";
 import { ACCOUNT_TABS } from "../../../features/account/tabs";
-import { currentAccount } from "../../../features/session/current-account";
+import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -64,7 +64,7 @@ interface AccountProps {
 export default async function AccountPage({ searchParams }: AccountProps) {
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((t) => t === asked) ?? "profile";
-  const [account, profile] = [(await currentAccount())!, await serverApi<Profile>("/users/me/profile")];
+  const [account, profile] = [(await signedInAccount()), await serverApi<Profile>("/users/me/profile")];
   const quota = tab === "profile" ? await optional<Quota | null>(`/files/people/${account.id}/quota`, null) : null;
   return (
     <AccountTabs account={account} profile={profile} tab={tab}>

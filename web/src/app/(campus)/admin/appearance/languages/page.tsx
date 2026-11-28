@@ -40,7 +40,7 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../api/server";
 import { LanguagesEditor } from "../../../../../features/admin/languages/LanguagesEditor";
 import { leveled } from "../../../../../features/admin/settings/levels";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 import { spokenOf } from "../../../../../i18n/translator";
 
@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The languages of the site. */
 export default async function LanguagesPage({ searchParams }: LanguagesProps) {
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const [found, site] = await Promise.all([
     leveled(campus, "customise", (await searchParams)["level"]),
     optional<{ readonly installed: readonly string[]; readonly default: string }>("/customise/languages", { installed: ["en"], default: "en" }),

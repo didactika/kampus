@@ -44,7 +44,7 @@ import { CategoryEditor } from "../../../../../../features/admin/courses/Categor
 import { scopeData } from "../../../../../../features/admin/courses/scope-data";
 import type { Reference } from "../../../../../../features/admin/ReferencesEditor";
 import { scopeTabOf } from "../../../../../../features/admin/courses/scope-tabs";
-import { currentAccount } from "../../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
 
 /** The props of the page. */
@@ -76,7 +76,7 @@ async function pathOf(category: Category): Promise<string[]> {
 export default async function CategoryPage({ params, searchParams }: CategoryProps) {
   const { id } = await params;
   const tab = scopeTabOf((await searchParams)["tab"]);
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const category = await optional<Category | null>(`/courses/categories/${id}`, null);
   if (!category) notFound();
   const [path, references, data] = await Promise.all([

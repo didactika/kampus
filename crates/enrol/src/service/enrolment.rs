@@ -165,6 +165,29 @@ impl Enrol {
         Ok(rows.iter().map(enrolment).collect())
     }
 
+    /// The enrolments of a course with the names their people show, for the lists of participants.
+    ///
+    /// # Errors
+    ///
+    /// As [`Enrol::participants`].
+    pub async fn named_participants(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        active_only: bool,
+    ) -> Result<Vec<crate::Participant>> {
+        let enrolments = self.participants(actor, course, active_only).await?;
+        let ids: Vec<_> = enrolments.iter().map(|e| e.account).collect();
+        let names = self.users.names(&ids).await?;
+        Ok(enrolments
+            .into_iter()
+            .map(|enrolment| crate::Participant {
+                name: names.get(&enrolment.account).cloned().unwrap_or_default(),
+                enrolment,
+            })
+            .collect())
+    }
+
     /// Changes the status, period or reason of an enrolment: suspending it takes its role away until it
     /// is active again, and a new end moves the end of its role. Needs `enrol.enrolment.manage`.
     ///

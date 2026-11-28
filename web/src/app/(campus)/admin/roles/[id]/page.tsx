@@ -40,7 +40,7 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../api/server";
 import type { GrantView, Me, PermissionInfo, RoleView } from "../../../../../api/types";
 import { RoleEditor } from "../../../../../features/admin/roles/RoleEditor";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** A role of the campus. */
 export default async function RolePage({ params }: RoleProps) {
   const { id } = await params;
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const [role, permissions] = await Promise.all([
     optional<RoleView | null>(`/access/roles/${id}`, null),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),

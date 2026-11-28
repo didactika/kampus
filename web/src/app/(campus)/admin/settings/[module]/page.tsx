@@ -42,7 +42,7 @@ import { notFound } from "next/navigation";
 
 import { leveled } from "../../../../../features/admin/settings/levels";
 import { ModuleSettings } from "../../../../../features/admin/settings/ModuleSettings";
-import { currentAccount } from "../../../../../features/session/current-account";
+import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: ModuleProps): Promise<Metadat
 /** The settings of a module at a level. */
 export default async function ModulePage({ params, searchParams }: ModuleProps) {
   const module = decodeURIComponent((await params).module);
-  const campus = (await currentAccount())!.campus;
+  const campus = (await signedInAccount()).campus;
   const found = await leveled(campus, module, (await searchParams)["level"]);
   if (!found) notFound();
   return <ModuleSettings key={found.level.kind} module={module} {...found} />;
