@@ -35,6 +35,7 @@
 //! The service API of customisation, one file per kind, and what the kinds share: resolution from the
 //! nearest scope up with locks, and the record and event of every change.
 
+pub mod brand;
 pub mod declarations;
 pub mod export;
 pub mod field;

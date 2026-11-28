@@ -46,16 +46,17 @@ import { currentAccount } from "../../features/session/current-account";
 export default async function CampusLayout({ children }: { readonly children: ReactNode }) {
   const account = await currentAccount();
   if (!account) redirect("/sign-in");
-  const [menu, footer, profile, inbox, settings, accounts] = await Promise.all([
+  const [menu, footer, profile, inbox, settings, accounts, brand] = await Promise.all([
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.main`, null),
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.footer`, null),
     optional<Profile | null>("/users/me/profile", null),
     optional<{ readonly unread: number } | null>("/notify/inbox?limit=1", null),
     optional<readonly unknown[]>(`/settings/scopes/${account.campus}`, []),
     optional<{ readonly items: readonly unknown[] } | null>(`/identity/campuses/${account.campus}/accounts?limit=1`, null),
+    optional<readonly { readonly kind: string; readonly url: string }[]>(`/customise/scopes/${account.campus}/brand`, []),
   ]);
   return (
-    <CampusFrame account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? 0} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null}>
+    <CampusFrame account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? 0} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ logo: brand.find((b) => b.kind === "logo")?.url ?? null, mark: brand.find((b) => b.kind === "mark")?.url ?? null }}>
       {children}
     </CampusFrame>
   );

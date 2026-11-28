@@ -67,6 +67,7 @@ pub use model::{
 };
 pub use module::MODULE;
 pub use ports::owners::{NoOwners, ScopeOwners};
+pub use service::brand::{BrandAsset, BrandKind};
 pub use service::vocabulary::{
     FieldKindInfo, RuleActionInfo, RuleActionParameter, RuleTrigger, RuleVocabulary,
 };
@@ -80,6 +81,8 @@ pub struct Customise {
     access: Access,
     /// The modules of the build, for the actions of rules.
     modules: &'static [&'static Module],
+    /// Files, for the logo and the mark of a scope; without it there are none.
+    files: Option<kampus_files::Files>,
     /// Who owns the scopes of people, for their personal pages.
     owners: std::sync::Arc<dyn ScopeOwners>,
 }
@@ -92,6 +95,7 @@ impl Customise {
             db,
             access,
             modules: &[],
+            files: None,
             owners: std::sync::Arc::new(NoOwners),
         }
     }
@@ -100,6 +104,15 @@ impl Customise {
     #[must_use]
     pub fn with_modules(self, modules: &'static [&'static Module]) -> Self {
         Self { modules, ..self }
+    }
+
+    /// The customisation that keeps the logo and the mark of scopes as files.
+    #[must_use]
+    pub fn with_files(self, files: kampus_files::Files) -> Self {
+        Self {
+            files: Some(files),
+            ..self
+        }
     }
 
     /// The customisation that knows who owns the scopes of people, so each arranges their personal pages.

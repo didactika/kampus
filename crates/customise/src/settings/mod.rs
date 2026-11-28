@@ -36,3 +36,4 @@
 //! may show.
 
 pub mod customise;
+pub mod files;

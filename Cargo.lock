@@ -2160,6 +2160,7 @@ dependencies = [
  "kampus-common",
  "kampus-db",
  "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-module",
  "kampus-settings",

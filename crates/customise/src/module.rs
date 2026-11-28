@@ -59,7 +59,7 @@ pub const MODULE: Module = Module {
     outlines: &[],
     menu_kinds: crate::settings::customise::MENU_KINDS,
     rule_actions: &[],
-    file_areas: &[],
+    file_areas: crate::settings::files::FILE_AREAS,
     activity_types: &[],
     notification_types: &[],
     privacy_handlers: &[],

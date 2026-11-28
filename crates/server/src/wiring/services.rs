@@ -148,7 +148,7 @@ impl Services {
             Some(cost) => identity.with_password_cost(cost),
             None => identity,
         };
-        let customise = customise(&parts.db, &access, &identity);
+        let customise = customise(&parts.db, &access, &identity).with_files(files.clone());
         let preferences = MODULES
             .iter()
             .flat_map(|m| m.preferences.iter().copied())
