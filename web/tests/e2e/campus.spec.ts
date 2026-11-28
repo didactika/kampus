@@ -486,3 +486,74 @@ test("a person is added to a system group by hand, from the group and from the l
     await page.request.delete(member, { headers: { "X-Kampus": "1" } });
   }
 });
+
+test("a role and a permission are given in a category and taken back, and courses chosen are offered a move", async ({ page }) => {
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly username: string };
+  await page.goto("/admin/courses");
+  await page.getByRole("navigation", { name: t("admin.courses.tree") }).getByRole("link").first().click();
+  await expect(page).toHaveURL(/category=/);
+  const category = new URL(page.url()).searchParams.get("category")!;
+  const scope = ((await (await page.request.get(`/api/v1/courses/categories/${category}`)).json()) as { readonly scope: string }).scope;
+  const grants = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/grants`)).json()) as { readonly id: string; readonly principal: string; readonly origin: string }[]).filter((g) => g.principal === me.id && g.origin === "manual");
+  const overrides = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/overrides`)).json()) as { readonly role: string; readonly permission: string }[]);
+  const before = { grants: (await grants()).map((g) => g.id), overrides: (await overrides()).map((o) => `${o.role}:${o.permission}`) };
+
+  // Courses chosen are offered a move to another category.
+  const first = page.getByRole("checkbox", { name: new RegExp(`^${t("admin.courses.choose.one", { name: "" })}`) }).first();
+  if (await first.isVisible()) {
+    await first.check();
+    await page.getByRole("toolbar", { name: t("admin.courses.bulk") }).getByRole("button", { name: t("admin.courses.move") }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("list", { name: t("admin.courses.tree") })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: t("admin.courses.move.do") })).toBeDisabled();
+    await dialog.getByRole("button", { name: t("changes.discard") }).click();
+  }
+
+  try {
+    await page.goto(`/admin/courses/categories/${category}?tab=roles`);
+    await page.getByRole("searchbox", { name: t("admin.account.search") }).fill(me.username);
+    await page.getByRole("button", { name: new RegExp(me.username) }).first().click();
+    await page.getByRole("button", { name: t("admin.scope.grants.do") }).click();
+    await expect.poll(async () => (await grants()).length).toBeGreaterThan(before.grants.length);
+    const given = page.getByRole("list", { name: t("admin.scope.grants.title") }).getByRole("listitem").filter({ hasText: me.username }).filter({ has: page.getByRole("button", { name: t("admin.scope.grants.take") }) }).last();
+    await given.getByRole("button", { name: t("admin.scope.grants.take") }).click();
+    await expect.poll(async () => (await grants()).length).toBe(before.grants.length);
+
+    await page.goto(`/admin/courses/categories/${category}?tab=permissions`);
+    await page.getByRole("button", { name: t("admin.scope.overrides.add") }).first().click();
+    const dialog = page.getByRole("dialog", { name: t("admin.scope.overrides.add") });
+    await dialog.getByRole("combobox", { name: t("admin.scope.overrides.permission") }).click();
+    await page.getByRole("option").nth(1).click();
+    await dialog.getByRole("button", { name: t("admin.scope.overrides.add") }).click();
+    await expect.poll(async () => (await overrides()).length).toBe(before.overrides.length + 1);
+    const added = (await overrides()).find((o) => !before.overrides.includes(`${o.role}:${o.permission}`))!;
+    const named = t(`${added.permission}.permission`);
+    const row = page.getByRole("list", { name: t("admin.scope.overrides.title") }).getByRole("listitem").filter({ hasText: named === `${added.permission}.permission` ? added.permission : named });
+    await row.first().getByRole("button", { name: t("admin.scope.overrides.remove") }).click();
+    await expect.poll(async () => (await overrides()).length).toBe(before.overrides.length);
+  } finally {
+    for (const grant of await grants()) if (!before.grants.includes(grant.id)) await page.request.delete(`/api/v1/access/grants/${grant.id}`, { headers: { "X-Kampus": "1" } });
+    for (const o of await overrides()) {
+      if (!before.overrides.includes(`${o.role}:${o.permission}`)) await page.request.put(`/api/v1/access/scopes/${scope}/overrides/${o.role}/${encodeURIComponent(o.permission)}`, { headers: { "X-Kampus": "1" }, data: { value: null } });
+    }
+  }
+});
+
+test("a category is given an identifier of another system and it is taken away again", async ({ page }) => {
+  await page.goto("/admin/courses");
+  await page.getByRole("navigation", { name: t("admin.courses.tree") }).getByRole("link").first().click();
+  await page.getByRole("link", { name: t("admin.courses.category.edit") }).click();
+  const category = page.url().split("/").pop()!.split("?")[0]!;
+  const address = `/api/v1/courses/categories/${category}/references/e2e`;
+  try {
+    await page.getByRole("textbox", { name: t("admin.references.system") }).fill("e2e");
+    await page.getByRole("textbox", { name: t("admin.references.id") }).fill(`e2e-${category.slice(0, 8)}`);
+    await page.getByRole("button", { name: t("admin.references.give") }).click();
+    const row = page.getByRole("list", { name: t("admin.references.title") }).getByRole("listitem").filter({ hasText: `e2e-${category.slice(0, 8)}` });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: t("admin.references.remove") }).click();
+    await expect(row).toBeHidden();
+  } finally {
+    await page.request.delete(address, { headers: { "X-Kampus": "1" } });
+  }
+});

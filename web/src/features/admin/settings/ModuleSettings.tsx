@@ -36,28 +36,25 @@
 
 /**
  * The settings of one module at one level (the campus, or the platform for those set there), in the sections of their
- * groups. Only the changed ones can be shown; changes wait in the floating bar until they are saved, each on the version
- * it was read on, and leaving the page with changes asks first.
+ * groups. Changes wait in the floating bar until they are saved, each on the version it was read on, and leaving the
+ * page with changes asks first.
  */
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { ChangesBar, IconTile, SectionCard, useToast } from "@kampus/ui";
+import { ChangesBar, IconTile, SectionCard } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
-import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { MODULE_ICONS, ownPageOf } from "../sections";
 import { LevelChoice } from "./LevelChoice";
-import { problemOf, same } from "./format";
+import { same } from "./format";
 import { HistoryDialog } from "./HistoryDialog";
-import { type Draft, SettingItem } from "./SettingItem";
+import { SettingItem } from "./SettingItem";
+import { useSettingDrafts } from "./useSettingDrafts";
 
 /** A level the settings of a page may be set at. */
 export interface Level {
@@ -82,72 +79,15 @@ export interface ModuleSettingsProps {
 /** `<ModuleSettings module="identity" level={campus} levels={["campus", "platform"]} settings={settings} />` */
 export function ModuleSettings({ module, level, levels, settings: all, installed, only }: ModuleSettingsProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
-  const [failed, setFailed] = useState<ReadonlyMap<string, string>>(new Map());
-  const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<ScopeSetting | null>(null);
-  const guard = useLeaveGuard(drafts.size > 0);
-
   const settings = useMemo(() => all.filter((s) => (only ? s.group === only.group : ownPageOf(s.group) === null)), [all, only]);
+  const { drafts, failed, busy, change, save, reset, discard, guard } = useSettingDrafts(settings, level.scope);
   const groups = useMemo(() => {
     const byGroup = new Map<string, ScopeSetting[]>();
     for (const setting of settings) byGroup.set(setting.group, [...(byGroup.get(setting.group) ?? []), setting]);
     return [...byGroup.entries()];
   }, [settings]);
   const changedCount = settings.filter((s) => !same(s.value, s.default_value)).length;
-
-  const change = (setting: ScopeSetting, draft: Draft) =>
-    setDrafts((current) => {
-      const next = new Map(current);
-      if (same(draft.value, setting.value) && draft.locked === setting.locked) next.delete(setting.key);
-      else next.set(setting.key, draft);
-      return next;
-    });
-  const invalid = settings.some((s) => drafts.has(s.key) && problemOf(s, drafts.get(s.key)!.value) !== null);
-  const path = (key: string) => `/settings/scopes/${level.scope}/${encodeURIComponent(key)}`;
-
-  async function save() {
-    if (invalid) {
-      toast(t("admin.invalid"), "danger");
-      return;
-    }
-    setBusy(true);
-    const problems = new Map<string, string>();
-    for (const setting of settings) {
-      const draft = drafts.get(setting.key);
-      if (!draft) continue;
-      try {
-        await browserApi<ScopeSetting>(path(setting.key), {
-          method: "PUT",
-          headers: { "If-Match": `"${setting.version}"` },
-          body: { value: draft.value, locked: draft.locked },
-        });
-      } catch (error) {
-        problems.set(setting.key, error instanceof ApiError ? error.status.toString() : "error");
-      }
-    }
-    setFailed(problems);
-    setDrafts((current) => new Map([...current].filter(([key]) => problems.has(key))));
-    setBusy(false);
-    toast(problems.size ? t("admin.failed", { n: problems.size }) : t("admin.saved"), problems.size ? "danger" : "success");
-    router.refresh();
-  }
-
-  async function reset(setting: ScopeSetting) {
-    setBusy(true);
-    try {
-      await browserApi<ScopeSetting>(path(setting.key), { method: "DELETE" });
-      setDrafts((current) => new Map([...current].filter(([key]) => key !== setting.key)));
-      toast(t("admin.reset.done"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <Stack spacing={3}>
@@ -189,10 +129,7 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
         discardLabel={t("changes.discard")}
         busy={busy}
         onSave={() => void save()}
-        onDiscard={() => {
-          setDrafts(new Map());
-          setFailed(new Map());
-        }}
+        onDiscard={discard}
       />
       <HistoryDialog scope={level.scope} setting={history} onClose={() => setHistory(null)} />
       {guard}

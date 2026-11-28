@@ -56,6 +56,7 @@ import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary }
 import { useI18n } from "../../../i18n/I18nProvider";
 import { formatDay, formatRelative } from "../../../i18n/translator";
 import { SessionList } from "../../account/SessionList";
+import { ReferencesEditor } from "../ReferencesEditor";
 import { PageHeader } from "../../shell/PageHeader";
 import { AccountPicture } from "./AccountPicture";
 import { TokensOf, type TokenView } from "./TokensOf";
@@ -166,17 +167,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
       ) : tab === "tokens" ? (
         <TokensOf campus={campus} account={account.id} tokens={tokens ?? []} permissions={permissions} />
       ) : (
-        <SectionCard title={t("admin.people.tab.references")} lead={t("admin.people.references.lead")}>
-          {references.length ? (
-            <RowList label={t("admin.people.tab.references")}>
-              {references.map((reference) => (
-                <Row key={reference.system} icon="link" title={reference.external_id} meta={reference.system} />
-              ))}
-            </RowList>
-          ) : (
-            <Typography color="text.secondary">{t("admin.people.references.none")}</Typography>
-          )}
-        </SectionCard>
+        <ReferencesEditor path={`/identity/accounts/${account.id}/references`} references={references} />
       )}
       <ConfirmDialog
         open={confirm !== null}

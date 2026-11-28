@@ -80,10 +80,12 @@ export interface AccountPickerProps {
   readonly campus: string;
   readonly value: Me | null;
   readonly onChange: (account: Me | null) => void;
+  /** The label of its search; finding a person by username or email unless given. */
+  readonly label?: string;
 }
 
 /** `<AccountPicker campus={campus} value={person} onChange={setPerson} />` */
-export function AccountPicker({ campus, value, onChange }: AccountPickerProps) {
+export function AccountPicker({ campus, value, onChange, label }: AccountPickerProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<readonly Me[] | null>(null);
@@ -116,7 +118,7 @@ export function AccountPicker({ campus, value, onChange }: AccountPickerProps) {
   return (
     <Stack spacing={1}>
       <TextField
-        label={t("admin.account.search")}
+        label={label ?? t("admin.account.search")}
         width="long"
         type="search"
         value={query}

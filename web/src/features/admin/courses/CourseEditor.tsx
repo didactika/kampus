@@ -52,6 +52,12 @@ import { ApiError } from "../../../api/problem";
 import type { Course } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
+import { type Reference, ReferencesEditor } from "../ReferencesEditor";
+import { FieldInput, type FieldOfRecord } from "./FieldInput";
+import type { ScopeData } from "./scope-data";
+import type { ScopeTab } from "./scope-tabs";
+import { ScopePanel } from "./ScopePanel";
+import { ScopeTabs } from "./ScopeTabs";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { nextStates, stateTone } from "./words";
 
@@ -65,10 +71,24 @@ export interface CourseEditorProps {
   readonly course: Course;
   /** The name of its category. */
   readonly category: string;
+  readonly campus: string;
+  /** The custom fields of courses with the values of this one. */
+  readonly fields: readonly FieldValue[];
+  /** The identifiers other systems give the course. */
+  readonly references: readonly Reference[];
+  readonly tab: ScopeTab;
+  /** What the tab other than the details shows. */
+  readonly data: ScopeData;
 }
 
-/** `<CourseEditor course={course} category="Sciences" />` */
-export function CourseEditor({ course, category }: CourseEditorProps) {
+/** A custom field with its value for the course. */
+export interface FieldValue {
+  readonly field: { readonly code: string; readonly name: string; readonly type: string; readonly required: boolean; readonly max_length?: number | null; readonly choices: readonly { readonly code: string; readonly label: string }[] };
+  readonly value: unknown;
+}
+
+/** `<CourseEditor campus={campus} course={course} category="Sciences" fields={fields} tab="details" data={data} />` */
+export function CourseEditor({ campus, course, category, fields, references, tab, data }: CourseEditorProps) {
   const { t, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -82,8 +102,9 @@ export function CourseEditor({ course, category }: CourseEditorProps) {
       starts_at: day(course.starts_at),
       ends_at: day(course.ends_at),
       shown: course.visibility.mode !== "hidden",
+      fields: Object.fromEntries(fields.map((f) => [f.field.code, f.value ?? null])) as Record<string, unknown>,
     }),
-    [course],
+    [course, fields],
   );
   const [values, setValues] = useState(start);
   const [busy, setBusy] = useState(false);
@@ -96,6 +117,16 @@ export function CourseEditor({ course, category }: CourseEditorProps) {
   async function save() {
     setBusy(true);
     try {
+      const { fields: _own, ...base } = values;
+      const { fields: _start, ...was } = start;
+      for (const [code, value] of Object.entries(values.fields)) {
+        if (JSON.stringify(value) !== JSON.stringify(start.fields[code])) await browserApi(`/courses/courses/${course.id}/fields/${encodeURIComponent(code)}`, { method: "PUT", body: { value } });
+      }
+      if (JSON.stringify(base) === JSON.stringify(was)) {
+        toast(t("admin.courses.saved"), "success");
+        router.refresh();
+        return;
+      }
       await browserApi<Course>(`/courses/courses/${course.id}`, {
         method: "PUT",
         headers: { "If-Match": `"${course.version}"` },
@@ -153,6 +184,11 @@ export function CourseEditor({ course, category }: CourseEditorProps) {
           </Stack>
         }
       />
+      <ScopeTabs base={`/admin/courses/${course.id}`} tab={tab} label={course.full_name} />
+      {tab !== "details" ? (
+        <ScopePanel campus={campus} scope={course.scope} kind="course" name={course.full_name} tab={tab} data={data} />
+      ) : (
+        <>
       <SectionCard title={t("admin.courses.section.identity")}>
         <Stack spacing={2.5}>
           <TextField label={t("admin.courses.field.full_name")} width="long" required value={values.full_name} onChange={(event) => set("full_name", event.target.value)} />
@@ -179,6 +215,18 @@ export function CourseEditor({ course, category }: CourseEditorProps) {
           <FormControlLabel control={<Switch checked={values.shown} onChange={(event) => set("shown", event.target.checked)} />} label={t("admin.courses.field.shown")} />
         </Stack>
       </SectionCard>
+      {fields.length ? (
+        <SectionCard title={t("admin.courses.section.fields")} lead={t("admin.courses.section.fields.lead")}>
+          <Stack spacing={2.5}>
+            {fields.map(({ field }) => (
+              <FieldInput key={field.code} campus={campus} field={field as FieldOfRecord} value={values.fields[field.code]} onChange={(value) => set("fields", { ...values.fields, [field.code]: value })} />
+            ))}
+          </Stack>
+        </SectionCard>
+      ) : null}
+      <ReferencesEditor path={`/courses/courses/${course.id}/references`} references={references} />
+        </>
+      )}
       <ChangesBar open={dirty} label={course.full_name} message={t("changes.unsaved")} saveLabel={t("admin.courses.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues(start)} />
       {guard}
     </Stack>

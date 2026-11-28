@@ -75,6 +75,32 @@ test("a course has no WCAG 2.2 AA violations", async ({ page }) => {
   await expectAccessible(page);
 });
 
+test("a category and a course of the administration, in every tab, have no WCAG 2.2 AA violations", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/admin/courses");
+  await page.getByRole("navigation", { name: t("admin.courses.tree") }).getByRole("link").first().click();
+  await page.getByRole("link", { name: t("admin.courses.category.edit") }).click();
+  const category = page.url().split("?")[0]!;
+  await page.goto("/admin/courses");
+  await page.getByRole("navigation", { name: t("admin.courses.tree") }).getByRole("link").first().click();
+  // A course is looked at too when the first category has one.
+  const course = page.locator('table a[href^="/admin/courses/"]').first();
+  const pages = [category];
+  if (await course.isVisible()) {
+    await course.click();
+    pages.push(page.url().split("?")[0]!);
+  }
+  for (const base of pages) {
+    for (const tab of ["", "?tab=roles", "?tab=permissions", "?tab=settings"]) {
+      await page.goto(`${base}${tab}`);
+      await page.waitForLoadState("networkidle");
+      await expectAccessible(page);
+    }
+  }
+  expect(errors, "the pages render on the server as in the browser").toEqual([]);
+});
+
 for (const path of ["/sign-in", "/recovery", "/invitation#token=check", "/recovery/complete", "/email/confirm#token=check"]) {
   test(`${path} before signing in has no WCAG 2.2 AA violations`, async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, colorScheme: test.info().project.use.colorScheme });

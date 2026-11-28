@@ -56,6 +56,10 @@ System groups gather people of the whole campus, by hand or by a rule over their
 
 The ways people join and sign in (registration by email, invitation, identity providers, guests) are listed together under People, each opening its own settings. A module gives a method its settings by declaring them in a group named `method.<name>`; they show on the page of that method and not with the other settings of the module, so a new way to sign in, from a module or a plugin, joins the list.
 
+## Courses
+
+The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level.
+
 ## Languages
 
 The site speaks only the languages installed on it. A language is available when the client has texts for it: every module and plugin keeps its own, one file per language in its strings folder, and the shell keeps its own. A language available but not installed is not offered: nobody may choose it, and texts are not written in it. English is the base language: it stays installed, and a text another language lacks is read in English. The Languages page installs and uninstalls the available languages, with how much of each is translated, and chooses the default language, which cannot be uninstalled while it is the default. Both are set for the whole platform, which every campus follows, or for a campus, unless the platform locks them.
