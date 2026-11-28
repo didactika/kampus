@@ -168,11 +168,12 @@ test("a widget of the home moves and resizes with the keyboard and every change 
     await frame.focus();
     await page.keyboard.press(back);
     await expect.poll(async () => (await welcomeOf())?.y, { timeout: 5000 }).toBe(welcome!.y);
-    // Shift and an arrow resize it, within the sizes the widget declares: shorter when it can be, taller otherwise.
-    const smallest = 3;
+    // Shift and an arrow resize it, within the sizes the widget declares: narrower when it can be, wider otherwise.
+    // Its height follows its content, never taller than what it shows, so the width is what always has room.
+    const narrowest = 6;
     await frame.focus();
-    await page.keyboard.press(welcome!.h > smallest ? "Shift+ArrowUp" : "Shift+ArrowDown");
-    await expect.poll(async () => (await welcomeOf())?.h, { timeout: 5000 }).not.toBe(welcome!.h);
+    await page.keyboard.press(welcome!.w > narrowest ? "Shift+ArrowLeft" : "Shift+ArrowRight");
+    await expect.poll(async () => (await welcomeOf())?.w, { timeout: 5000 }).not.toBe(welcome!.w);
   } finally {
     // Leaving the mode saves whatever is still pending, so nothing the page saves lands after the home is restored.
     if (await mode.isChecked()) await mode.uncheck();

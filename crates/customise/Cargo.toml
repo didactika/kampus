@@ -54,6 +54,7 @@ kampus-access.workspace = true
 async-trait.workspace = true
 kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
+kampus-settings = { path = "../settings" }
 axum.workspace = true
 schemars.workspace = true
 serde.workspace = true

@@ -49,7 +49,6 @@ import { Button, ChangesBar, SectionCard, StatusBadge, TextField, useToast } fro
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { LANGUAGES } from "../../../i18n/translator";
 import { LanguagePicker } from "../../editor/LanguagePicker";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
@@ -72,7 +71,7 @@ export interface TermsEditorProps {
 
 /** `<TermsEditor scope={campus} language="es" terms={terms} />` */
 export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const start = useMemo(() => Object.fromEntries(terms.map((term) => [term.code, { singular: term.singular, plural: term.plural }])), [terms]);
@@ -117,7 +116,7 @@ export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
       <PageHeader
         title={t("admin.page.terms")}
         lead={t("admin.page.terms.lead")}
-        actions={<LanguagePicker languages={LANGUAGES} value={language} onChange={(code) => router.push(`?language=${code}`)} label={(n) => t("admin.terms.language", { language: n })} />}
+        actions={<LanguagePicker languages={languages} value={language} onChange={(code) => router.push(`?language=${code}`)} label={(n) => t("admin.terms.language", { language: n })} />}
       />
       <SectionCard title={t("admin.terms.words")}>
         {terms.map((term) => {

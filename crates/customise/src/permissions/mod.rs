@@ -60,6 +60,8 @@ pub const MENU_MANAGE: &str = "customise.menu.manage";
 pub const THEME_MANAGE: &str = "customise.theme.manage";
 /// Write, change and remove the rules of a scope.
 pub const RULE_MANAGE: &str = "customise.rule.manage";
+/// Install and uninstall the languages of the site, and choose the language a campus speaks by default.
+pub const LANGUAGE_MANAGE: &str = "customise.language.manage";
 /// Export the customisations of a scope and import packages into it.
 pub const PACKAGE_MANAGE: &str = "customise.package.manage";
 
@@ -118,6 +120,12 @@ pub const PERMISSIONS: &[PermissionDeclaration] = &[
         kind: PermissionKind::Write,
         risks: &[Risk::Configuration],
         lowest_kind: ScopeKind::Course,
+    },
+    PermissionDeclaration {
+        code: LANGUAGE_MANAGE,
+        kind: PermissionKind::Write,
+        risks: &[Risk::Configuration],
+        lowest_kind: ScopeKind::Campus,
     },
     PermissionDeclaration {
         code: RULE_MANAGE,

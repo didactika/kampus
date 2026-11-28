@@ -44,6 +44,8 @@ import { formatDate, formatDay, formatNumber, formatRelative, translator, type T
 export interface I18n {
   /** The language. */
   readonly language: string;
+  /** The languages installed on the site the client speaks: the only ones offered to choose or to write in. */
+  readonly languages: readonly string[];
   /** Its messages. */
   readonly t: Translate;
   /** A date and time in it. */
@@ -59,17 +61,18 @@ export interface I18n {
 const I18nContext = createContext<I18n | null>(null);
 
 /** Gives the language of the page to everything inside. */
-export function I18nProvider({ language, children }: { readonly language: string; readonly children: ReactNode }) {
+export function I18nProvider({ language, languages, children }: { readonly language: string; readonly languages: readonly string[]; readonly children: ReactNode }) {
   const value = useMemo<I18n>(
     () => ({
       language,
+      languages,
       t: translator(language),
       date: (iso) => formatDate(language, iso),
       day: (iso) => formatDay(language, iso),
       relative: (iso) => formatRelative(language, iso),
       number: (n) => formatNumber(language, n),
     }),
-    [language],
+    [language, languages],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

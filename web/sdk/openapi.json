@@ -3209,6 +3209,27 @@
           }
         ]
       },
+      "Languages": {
+        "description": "The languages of the site.",
+        "properties": {
+          "default": {
+            "description": "The language spoken to whoever has chosen none of them; always one of them.",
+            "type": "string"
+          },
+          "installed": {
+            "description": "The languages installed, by tag; only they are spoken and offered.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "installed",
+          "default"
+        ],
+        "type": "object"
+      },
       "Layout": {
         "description": "The layout of a page kind in a scope.",
         "properties": {
@@ -16104,6 +16125,46 @@
           }
         ],
         "summary": "Apply a previewed import",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/languages": {
+      "get": {
+        "operationId": "get_customise_languages",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Languages"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The languages installed on the site and the one the campus of the request speaks by default",
         "tags": [
           "customise"
         ]

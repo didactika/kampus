@@ -110,16 +110,22 @@ export function AccountsList({ campus, first }: AccountsListProps) {
   useEffect(() => {
     if (!loaded && !query && status === "all" && kind === "all") return;
     setLoaded(true);
+    // An answer to a search typed over by a newer one is dropped; the rows chosen that are still listed stay chosen.
+    let current = true;
     const timer = setTimeout(() => {
       browserApi<AccountPage>(address())
         .then((page) => {
+          if (!current) return;
           setRows(page.items);
           setNext(page.next);
-          setChosen(new Set());
+          setChosen((chosen) => new Set([...chosen].filter((id) => page.items.some((row) => row.id === id))));
         })
-        .catch(() => toast(t("error.generic"), "danger"));
+        .catch(() => current && toast(t("error.generic"), "danger"));
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [query, status, kind]);
 
   async function more() {

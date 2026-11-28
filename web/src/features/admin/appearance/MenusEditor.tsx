@@ -56,7 +56,6 @@ import { Button, ChangesBar, Icon, SectionCard, TextField, useToast } from "@kam
 import { browserApi } from "../../../api/browser";
 import type { MenuItem } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { LANGUAGES } from "../../../i18n/translator";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 
@@ -76,11 +75,11 @@ interface Draft {
 let counter = 0;
 const keyed = () => `item-${(counter += 1)}`;
 
-/** An item of the server as a draft. */
-function draftOf(item: MenuItem): Draft {
+/** An item of the server as a draft; a label kept in no language is taken as written in the first one given. */
+function draftOf(item: MenuItem, first: string): Draft {
   const labels: Record<string, string> = { ...(item.labels as Record<string, string>) };
-  if (!Object.values(labels).length) labels[LANGUAGES[0] ?? "en"] = item.label;
-  return { key: keyed(), labels, target: item.target, permission: item.permission ?? null, children: (item.children ?? []).map(draftOf) };
+  if (!Object.values(labels).length) labels[first] = item.label;
+  return { key: keyed(), labels, target: item.target, permission: item.permission ?? null, children: (item.children ?? []).map((child) => draftOf(child, first)) };
 }
 
 /** A draft as the server takes it. */
@@ -101,11 +100,11 @@ export interface MenusEditorProps {
 
 /** `<MenusEditor scope={campus} kind="customise.main" items={items} own />` */
 export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
-  const { t, language: reader } = useI18n();
+  const { t, language: reader, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const languageName = (code: string) => (new Intl.DisplayNames([reader], { type: "language" }).of(code) ?? code).toLocaleLowerCase(reader);
-  const start = useMemo(() => items.map(draftOf), [items]);
+  const start = useMemo(() => items.map((item) => draftOf(item, languages[0] ?? "en")), [items, languages]);
   const [drafts, setDrafts] = useState<readonly Draft[]>(start);
   const [dragged, setDragged] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,8 +174,8 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         <Box sx={{ color: "text.secondary", cursor: "grab", pt: 3.5 }} aria-hidden>
           <Icon name="drag_indicator" size="small" />
         </Box>
-        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: `repeat(${LANGUAGES.length}, minmax(0, 1fr))` } }}>
-          {LANGUAGES.map((language) => (
+        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
+          {languages.map((language) => (
             <TextField
               key={language}
               label={t("admin.menus.label", { language: languageName(language) })}

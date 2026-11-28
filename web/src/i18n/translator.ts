@@ -41,19 +41,38 @@
 
 import { BUNDLES } from "./strings.generated";
 
-/** The languages the client speaks: every language with texts in a strings folder. */
-export const LANGUAGES = Object.keys(BUNDLES);
+/**
+ * The languages the client has texts for: every language with a file in a strings folder. A site speaks only those of
+ * them it has installed (see `spokenOf`).
+ */
+export const AVAILABLE = Object.keys(BUNDLES);
+
+/** The languages a site speaks: those installed on it that the client has texts for; English when it has none of them. */
+export function spokenOf(installed: readonly string[]): readonly string[] {
+  const spoken = AVAILABLE.filter((language) => installed.includes(language));
+  return spoken.length ? spoken : ["en"];
+}
+
+/** How much of the client a language translates, from 0 to 1: its texts against the English ones. */
+export function completenessOf(language: string): number {
+  const english = Object.keys(BUNDLES["en"] ?? {});
+  const own = BUNDLES[language] ?? {};
+  return english.length ? english.filter((key) => key in own).length / english.length : 0;
+}
 
 /** The languages written right to left. */
 const RIGHT_TO_LEFT = new Set(["ar", "fa", "he", "ur"]);
 
-/** The language of a request from its `Accept-Language`: the first the shell speaks, English otherwise. */
-export function languageOf(acceptLanguage: string | null | undefined): string {
+/**
+ * The language of a request from its `Accept-Language`: the first of the languages spoken, the fallback otherwise (or
+ * the first spoken when the fallback is not).
+ */
+export function languageOf(acceptLanguage: string | null | undefined, spoken: readonly string[] = AVAILABLE, fallback = "en"): string {
   const asked = (acceptLanguage ?? "")
     .split(",")
     .map((part) => part.trim().split(";")[0]!.toLowerCase().slice(0, 2))
     .filter(Boolean);
-  return asked.find((code) => code in BUNDLES) ?? "en";
+  return asked.find((code) => spoken.includes(code)) ?? (spoken.includes(fallback) ? fallback : (spoken[0] ?? "en"));
 }
 
 /** The direction of a language. */

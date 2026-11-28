@@ -51,7 +51,6 @@ import { browserApi } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
 import type { Course } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { LANGUAGES } from "../../../i18n/translator";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { nextStates, stateTone } from "./words";
@@ -70,7 +69,7 @@ export interface CourseEditorProps {
 
 /** `<CourseEditor course={course} category="Sciences" />` */
 export function CourseEditor({ course, category }: CourseEditorProps) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const start = useMemo(
@@ -175,7 +174,7 @@ export function CourseEditor({ course, category }: CourseEditorProps) {
             width="medium"
             value={values.language_code}
             onChange={(value) => set("language_code", value)}
-            options={[{ value: "", label: t("admin.courses.field.language.any") }, ...LANGUAGES.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
+            options={[{ value: "", label: t("admin.courses.field.language.any") }, ...languages.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
           />
           <FormControlLabel control={<Switch checked={values.shown} onChange={(event) => set("shown", event.target.checked)} />} label={t("admin.courses.field.shown")} />
         </Stack>

@@ -37,8 +37,8 @@
 use kampus_access::{RoleTemplateDeclaration, Value};
 
 use super::{
-    FIELD_EDIT, FIELD_MANAGE, FIELD_VIEW, FLAG_MANAGE, LAYOUT_MANAGE, LAYOUT_OWN, MENU_MANAGE,
-    PACKAGE_MANAGE, RULE_MANAGE, TERM_MANAGE, THEME_MANAGE,
+    FIELD_EDIT, FIELD_MANAGE, FIELD_VIEW, FLAG_MANAGE, LANGUAGE_MANAGE, LAYOUT_MANAGE, LAYOUT_OWN,
+    MENU_MANAGE, PACKAGE_MANAGE, RULE_MANAGE, TERM_MANAGE, THEME_MANAGE,
 };
 
 /// Every permission of this module, allowed: what an administrator holds.
@@ -54,6 +54,7 @@ const ALL_ALLOWED: &[(&str, Value)] = &[
     (THEME_MANAGE, Value::Allow),
     (RULE_MANAGE, Value::Allow),
     (PACKAGE_MANAGE, Value::Allow),
+    (LANGUAGE_MANAGE, Value::Allow),
 ];
 
 /// The values customisation gives in the default role templates; templates it leaves out give none of

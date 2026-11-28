@@ -82,7 +82,7 @@ A module uses the components and patterns of `@kampus/ui`, or MUI directly with 
 | Navigation | Menus from data (DEC-071), filtered by permissions |
 | Session | Signed-in account, current scope, language and time zone; reacts to revocation (DEC-031) |
 | Theme | Turns the theme of the scope of the page into the MUI theme, in light and dark; the scheme of the person; direction from the language (RN-192) |
-| Strings | Loads message bundles per module and language (RN-191), with terms applied |
+| Strings | Loads message bundles per module and language (RN-191), with terms applied; speaks only the languages installed on the site, from the profile, the browser and the default of the campus |
 | Help | Opens the help topic of the current screen and runs guided tours (DEC-077) |
 | Error boundary | One per extension point: a failing UI module shows an error card and reports it, the rest of the page works |
 
