@@ -89,6 +89,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- `curve25519-dalek` 5.1.0, which corrects scalar multiplication in its AVX-512 backend (RUSTSEC-2026-0620); it reaches the server through the OpenID Connect client.
 - Pictures and brand images signed by a store whose public address is not secure, as a local installation has it, were refused by the content security policy of the web client: images and media may come from the public address of the store, which the web image now reads too (`KAMPUS_STORAGE_PUBLIC_URL`).
 - A mark, a decision or a grade that changed the state of a person in an activity while the activity was being recalculated could be undone by the recalculation, which wrote the state it had read before: the evaluations of one person in one activity now wait for each other, and a batch evaluates people in a fixed order.
 - Evaluating progress no longer waits for a second connection of the pool while it holds one, which could stall the whole server when many people opened or marked activities at once; a recalculation of an activity is done a hundred people at a time and leaves the queue only once everyone is done, so a stop halfway is taken up again; the completion of courses is assessed outside its transaction and written in one per person.
