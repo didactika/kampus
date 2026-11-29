@@ -904,6 +904,124 @@ async fn a_forbid_below_a_grant_leaves_its_courses_out_of_the_page_the_total_and
 
 #[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
+async fn a_forbid_on_a_course_a_hidden_category_and_a_frozen_one_keep_what_they_hold_out() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let open = site.category_in(&admin, None, "Open", "OPN").await;
+    let staff = site.category_in(&admin, None, "Staff only", "STF").await;
+    let frozen = site.category_in(&admin, None, "Closed year", "CLS").await;
+    site.published(&admin, &open, json!({ "short_name": "S", "full_name": "Shown" }))
+        .await;
+    let secret = site
+        .published(
+            &admin,
+            &open,
+            json!({ "short_name": "H", "full_name": "Hidden here", "visibility": { "mode": "hidden" } }),
+        )
+        .await;
+    site.draft(
+        &admin,
+        &open,
+        json!({ "short_name": "D", "full_name": "Drafted" }),
+    )
+    .await;
+    site.draft(
+        &admin,
+        &staff,
+        json!({ "short_name": "BUD", "full_name": "Budget" }),
+    )
+    .await;
+    site.draft(
+        &admin,
+        &frozen,
+        json!({ "short_name": "OLD", "full_name": "Old plan" }),
+    )
+    .await;
+    site.hide(&admin, &staff).await;
+    let (mia_account, mia) = site.learner(&admin, "mia@example.org").await;
+    site.grant(&admin, &site.campus.to_string(), "manager", &mia_account)
+        .await;
+    let all = site.found(&mia, "").await;
+    assert_eq!(
+        all["total"], 5,
+        "a manager of the campus sees every course: {all}"
+    );
+
+    let secret_scope = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/courses/{secret}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await
+        .body["scope"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    site.set_override(&admin, &secret_scope, "manager", "courses.hidden.view", "forbid")
+        .await;
+    let page = site.found(&mia, "").await;
+    assert_eq!(
+        page["total"], 4,
+        "a forbid on the course itself takes it out of the total: {page}"
+    );
+    assert!(
+        !names(&page).contains(&"Hidden here".to_owned()),
+        "and of the page: {page}"
+    );
+    assert_eq!(
+        site.found(&mia, "q=hidden").await["total"],
+        0,
+        "nor is it found by its words"
+    );
+
+    site.set_override(
+        &admin,
+        &site.campus.to_string(),
+        "manager",
+        "courses.hidden.view",
+        "forbid",
+    )
+    .await;
+    let page = site.found(&mia, "").await;
+    assert_eq!(
+        names(&page),
+        ["Drafted", "Old plan", "Shown"],
+        "who may change courses but not see hidden ones gets the drafts that are shown, never one of a hidden category: {page}"
+    );
+    assert!(
+        counts(facet(&page, "category"))
+            .iter()
+            .all(|(id, _)| *id != staff),
+        "nor the hidden category in the facet: {page}"
+    );
+
+    let frozen_scope = site.scope_of(&admin, &frozen).await;
+    let access = site.context.service::<kampus_access::Access>().unwrap();
+    let mut conn = site.db.pool().acquire().await.unwrap();
+    access
+        .set_frozen_in(
+            &mut conn,
+            kampus_access::ScopeId::from_uuid(uuid::Uuid::parse_str(&frozen_scope).unwrap()),
+            true,
+        )
+        .await
+        .unwrap();
+    drop(conn);
+    let page = site.found(&mia, "").await;
+    assert_eq!(
+        names(&page),
+        ["Drafted", "Shown"],
+        "a frozen category refuses changing its courses, so its drafts reach only who sees hidden courses: {page}"
+    );
+    assert_eq!(page["total"], 2);
+    site.drop().await;
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn an_allow_set_below_for_a_role_held_above_opens_the_hidden_courses_and_drafts_there() {
     let site = site().await;
     let admin = site.session("admin").await;

@@ -262,7 +262,13 @@ impl World {
     async fn granting(&self, actor: &Actor, permission: &str) -> Granting {
         let mut conn = self.db.pool().acquire().await.unwrap();
         self.access
-            .granting_in(&mut conn, actor, permission, self.campus)
+            .granting_in(
+                &mut conn,
+                actor,
+                permission,
+                self.campus,
+                &[ScopeKind::Campus, ScopeKind::Category, ScopeKind::Course],
+            )
             .await
             .unwrap()
     }
@@ -975,8 +981,63 @@ async fn granting_names_where_a_permission_allowed_above_is_refused_below() {
         granting.holds_along(&[w.category, w.course]),
         "the rest still allows"
     );
-    assert!(granting.refused_along(&[w.category, w.other_course]));
-    assert!(!granting.refused_along(&[w.category, w.course]));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn granting_reads_the_scopes_that_turn_an_answer_back_below_one_that_turned_it() {
+    let w = world().await;
+    let manager = w.roles["manager"];
+    let below = w
+        .access
+        .create_scope(w.category, ScopeKind::Category)
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.campus, manager, UPDATE, Some(Value::Deny))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.category, manager, UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, below, manager, UPDATE, Some(Value::Forbid))
+        .await
+        .unwrap();
+    let granting = w.granting(&w.manager, UPDATE).await;
+    assert_eq!(
+        (granting.allowed.clone(), granting.denied.clone()),
+        (BTreeSet::from([w.category]), BTreeSet::from([below])),
+        "refused in the campus, allowed in a category and refused again in one of its own"
+    );
+    assert!(granting.holds_along(&[w.category]) && granting.holds_along(&[w.category, w.course]));
+    assert!(!granting.holds_along(&[w.category, below]));
+
+    w.access
+        .set_override(&w.admin, w.campus, manager, UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let closed = w
+        .access
+        .create_scope(w.campus, ScopeKind::Category)
+        .await
+        .unwrap();
+    let opened = w.access.create_scope(closed, ScopeKind::Course).await.unwrap();
+    w.access
+        .set_override(&w.admin, closed, manager, UPDATE, Some(Value::Deny))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, opened, manager, UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let granting = w.granting(&w.manager, UPDATE).await;
+    assert!(
+        granting.denied.contains(&closed) && granting.allowed.contains(&opened),
+        "allowed in the campus, refused in a category and allowed again in a course of it: {granting:?}"
+    );
+    assert!(!granting.holds_along(&[closed]) && granting.holds_along(&[closed, opened]));
     w.drop().await;
 }
 

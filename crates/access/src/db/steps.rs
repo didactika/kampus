@@ -36,7 +36,7 @@
 //! parents, and the lowest kind of an override, are rules of the service.
 
 use kampus_db::Step;
-use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, OnDelete, Table, Type};
+use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, Index, OnDelete, Table, Type};
 
 /// The kinds of scope, as stored.
 const KINDS: &[&str] = &[
@@ -350,6 +350,19 @@ pub const STEPS: &[Step] = &[
         changes: &[Change::AddColumn {
             table: "role",
             column: Column::new("second_factor_required", Type::Boolean).default(ColumnDefault::Bool(false)),
+        }],
+    },
+    Step {
+        sequence: 3,
+        name: "scopes found by their kind and frozen state",
+        revert: &[],
+        action: None,
+        changes: &[Change::AddIndex {
+            table: "scope",
+            index: Index {
+                columns: &["kind", "frozen"],
+                unique: false,
+            },
         }],
     },
 ];

@@ -63,6 +63,9 @@ use crate::{
 /// The most courses one search resolves; a campus with more needs a search engine.
 const MAX_MATCHES: i64 = 50_000;
 
+/// The kinds of scope whose permissions a search reads: the campus, its categories and their courses.
+const READ_KINDS: &[ScopeKind] = &[ScopeKind::Campus, ScopeKind::Category, ScopeKind::Course];
+
 /// Whether a course is shown now by its own setting, with `$2` the instant.
 const OWN_SHOWN: &str = "(k.visibility = 'shown' or (k.visibility = 'scheduled' and (k.visible_from is null \
     or k.visible_from <= $2) and (k.visible_until is null or $2 < k.visible_until)))";
@@ -83,29 +86,23 @@ struct Node {
     path_text: String,
     /// Whether it and every category above it are shown now.
     shown: bool,
-    /// Whether the actor sees hidden courses in it.
-    hidden: Reach,
-    /// Whether the actor changes the courses in it, drafts included.
-    update: Reach,
+    /// Whether the actor sees hidden courses in it: the nearest scope above that allows it, unless a deeper one
+    /// refuses it.
+    sees_hidden: bool,
+    /// Whether the actor changes the courses in it, by the same rule.
+    updates: bool,
 }
 
-/// How far a permission reaches the courses of a category.
-#[derive(Debug, Clone, Copy)]
-struct Reach {
-    /// Whether it holds there: the nearest scope above that allows it, unless a deeper one refuses it.
-    holds: bool,
-    /// Whether a scope from the top down to the category refuses it.
-    refused_above: bool,
-}
-
-impl Reach {
-    /// The reach of a permission at the end of a chain of scopes from the top.
-    fn along(granting: &Granting, chain: &[ScopeId]) -> Self {
-        Self {
-            holds: granting.holds_along(chain),
-            refused_above: granting.refused_along(chain),
-        }
-    }
+/// Which of the categories, states and languages filtered in the query a facet of the catalogue counts: a course that
+/// fails one of them is still read, for that count, and one that fails another is not.
+#[derive(Debug, Clone, Copy, Default)]
+struct Faceted {
+    /// The categories.
+    category: bool,
+    /// The states.
+    state: bool,
+    /// The languages.
+    language: bool,
 }
 
 /// The categories under the root, each found by its id.
@@ -170,6 +167,8 @@ struct Wanted {
     languages: BTreeSet<String>,
     /// The values asked of each custom field.
     fields: BTreeMap<FieldId, BTreeSet<String>>,
+    /// Which of the categories, states and languages a facet counts.
+    faceted: Faceted,
     /// The order.
     sort: ConfiguredEntry,
     /// Whether it goes the other way.
@@ -265,13 +264,19 @@ fn order_of(
     }
 }
 
-/// The query as it applies, the explicit parameters replacing those of the saved search.
+/// The query as it applies, the explicit parameters replacing those of the saved search, with what the facets count.
 fn wanted(
     query: &CatalogueQuery,
     applied: Option<&SavedSearch>,
-    sorts: &[ConfiguredEntry],
+    (sorts, facets): (&[ConfiguredEntry], &[ConfiguredEntry]),
     fields: &[Field],
 ) -> Result<Wanted> {
+    let dimensions: Vec<Dimension> = facets.iter().filter_map(Narrowing::dimension).collect();
+    let faceted = Faceted {
+        category: dimensions.contains(&Dimension::Category),
+        state: dimensions.contains(&Dimension::State),
+        language: dimensions.contains(&Dimension::Language),
+    };
     let mut problems = Vec::new();
     let q = query
         .q
@@ -321,6 +326,7 @@ fn wanted(
             .cloned()
             .collect(),
         fields: by_field,
+        faceted,
         sort,
         descending,
         size: query.size.or_else(|| applied.and_then(|s| s.size)),
@@ -367,7 +373,7 @@ fn category_values(
         .iter()
         .filter_map(|node| {
             let count = counts.get(&node.id).copied().unwrap_or(0);
-            let asked = selected.contains(&node.id) && (node.shown || node.hidden.holds);
+            let asked = selected.contains(&node.id) && (node.shown || node.sees_hidden);
             let below = category_values(children, Some(node.id), counts, selected);
             (count > 0 || asked || !below.is_empty()).then(|| FacetValue {
                 code: node.id.to_string(),
@@ -603,14 +609,10 @@ struct Found {
     applied: Option<usize>,
     /// The query as it applies.
     wanted: Wanted,
-    /// Where the actor sees hidden courses and where that is refused.
-    hidden: Granting,
-    /// Where the actor changes courses and where that is refused.
-    updating: Granting,
     /// The categories under the root.
     nodes: Tree,
-    /// The courses that match the query's visibility, words and all but one of its categories, states and languages,
-    /// in its order.
+    /// The courses that match the query's visibility and words and all but one of its categories, states and
+    /// languages, that one counted by a facet: those that fail none first, each part in the order of the query.
     matches: Vec<Match>,
     /// Whether more courses match than one search resolves, so that only the first of them were read.
     truncated: bool,
@@ -688,17 +690,6 @@ impl Found {
                 .collect()
         })
     }
-
-    /// Whether a course is to be checked once more for hidden courses and for changing it: whether the scopes from the
-    /// top down to it pass through one where either is refused.
-    fn in_doubt(&self, course: &Paged) -> (bool, bool) {
-        let scope = ScopeId::from_uuid(course.scope);
-        let node = self.nodes.get(&course.category);
-        (
-            node.is_none_or(|n| n.hidden.refused_above) || self.hidden.denied.contains(&scope),
-            node.is_none_or(|n| n.update.refused_above) || self.updating.denied.contains(&scope),
-        )
-    }
 }
 
 /// The page of a result: every course when the size is 0, which only up to 500 may take.
@@ -726,9 +717,14 @@ impl Courses {
     /// category configures, and the saved searches it offers.
     ///
     /// A course is in it when it and every category above it are shown now and it is published or archived; a hidden
-    /// one only for who holds `courses.hidden.view` over it, and a draft or one scheduled for deletion only for who
-    /// holds `courses.hidden.view` over it or may change it; both are marked hidden. When more courses match than
-    /// one search resolves, the answer says it is truncated.
+    /// one only for who holds `courses.hidden.view` over it. A draft or one scheduled for deletion reaches who holds
+    /// `courses.hidden.view` over it or may change it, and only where it and every category above it are shown now
+    /// unless they hold `courses.hidden.view` over it, so it never reveals a hidden category or course; both are
+    /// marked hidden. A frozen category refuses changing the courses below it.
+    ///
+    /// The courses that match every category, state and language asked for are read first, up to the most one
+    /// search resolves, so the page and the total are whole while no more than that match; when more courses are
+    /// read, those a facet counts included, the answer says it is truncated and the counts of the facets are partial.
     ///
     /// # Errors
     ///
@@ -764,7 +760,7 @@ impl Courses {
         let offered = size == defaults.size || defaults.sizes.contains(&size) || applied_size == Some(size);
         let page = query.page.unwrap_or(1);
         let paged = page_of(result, size, page, offered)?;
-        let items = self.items_in(&mut conn, actor, &found, &paged).await?;
+        let items = self.items_in(&mut conn, &found, &paged).await?;
         drop(conn);
         let sorts = if found.config.sorts.entries.is_empty() {
             labelled(std::slice::from_ref(&found.wanted.sort))
@@ -822,13 +818,16 @@ impl Courses {
         let wanted = wanted(
             query,
             applied.and_then(|i| searches.get(i)),
-            &config.sorts.entries,
+            (&config.sorts.entries, &config.facets.entries),
             &fields,
         )?;
-        let hidden = self.access.granting_in(conn, actor, HIDDEN_VIEW, campus).await?;
+        let hidden = self
+            .access
+            .granting_in(conn, actor, HIDDEN_VIEW, campus, READ_KINDS)
+            .await?;
         let updating = self
             .access
-            .granting_in(conn, actor, COURSE_UPDATE, campus)
+            .granting_in(conn, actor, COURSE_UPDATE, campus, READ_KINDS)
             .await?;
         let nodes = Tree::new(
             self.catalogue_tree_in(conn, campus, &hidden, &updating)
@@ -860,8 +859,6 @@ impl Courses {
             searches,
             applied,
             wanted,
-            hidden,
-            updating,
             nodes,
             matches,
             truncated,
@@ -870,12 +867,11 @@ impl Courses {
         })
     }
 
-    /// The courses of a page, read whole with the values of their cards. A hidden one or a draft is checked once more
-    /// only when the scopes from the top down to it pass through one where seeing or changing it is refused.
+    /// The courses of a page, read whole with the values of their cards. The query that found them decided who sees
+    /// them, so none is checked again.
     async fn items_in(
         &self,
         conn: &mut PgConnection,
-        actor: &Actor,
         found: &Found,
         paged: &[Paged],
     ) -> Result<Vec<CatalogueItem>> {
@@ -898,17 +894,6 @@ impl Courses {
             let state: CourseState = row.get::<String, _>("state").parse()?;
             let draft = !matches!(state, CourseState::Published | CourseState::Archived);
             let scope = ScopeId::from_uuid(course.scope);
-            let (hidden_doubt, update_doubt) = found.in_doubt(course);
-            let kept = if draft {
-                !(hidden_doubt || update_doubt)
-                    || self.allows_in(conn, actor, HIDDEN_VIEW, scope).await?
-                    || self.allows_in(conn, actor, COURSE_UPDATE, scope).await?
-            } else {
-                course.visible || !hidden_doubt || self.allows_in(conn, actor, HIDDEN_VIEW, scope).await?
-            };
-            if !kept {
-                continue;
-            }
             let mut item = CatalogueItem {
                 id: CourseId::from_uuid(course.id),
                 scope,
@@ -965,24 +950,9 @@ impl Courses {
         Ok(Defaults { view, size, sizes })
     }
 
-    /// Whether a check on the caller's connection allows a permission in a scope.
-    async fn allows_in(
-        &self,
-        conn: &mut PgConnection,
-        actor: &Actor,
-        permission: &str,
-        scope: ScopeId,
-    ) -> Result<bool> {
-        Ok(self
-            .access
-            .check_in(conn, actor, permission, scope)
-            .await?
-            .allowed)
-    }
-
     /// The categories of a campus with what the search needs of each: the path from the top, its texts, whether it is
-    /// shown now, whether the actor sees hidden courses or changes courses in it (the nearest scope above that allows
-    /// it, unless a deeper one refuses it) and whether a scope above refuses either.
+    /// shown now and whether the actor sees hidden courses or changes courses in it (the nearest scope above that
+    /// allows it, unless a deeper one refuses it).
     async fn catalogue_tree_in(
         &self,
         conn: &mut PgConnection,
@@ -1031,8 +1001,8 @@ impl Courses {
                     .collect::<Vec<_>>()
                     .join(" "),
                 shown: chain.iter().all(|r| visibility_of(r).shown_at(now)),
-                hidden: Reach::along(hidden, &scopes),
-                update: Reach::along(updating, &scopes),
+                sees_hidden: hidden.holds_along(&scopes),
+                updates: updating.holds_along(&scopes),
             });
         }
         Ok(nodes)
@@ -1040,10 +1010,12 @@ impl Courses {
 
     /// The courses of the categories given that match, in the order asked for, and whether there were more than one
     /// search resolves: those the actor sees, in a state the actor may see, with every word, and failing at most one
-    /// of the categories, states and languages asked for, so that each of those facets is counted over the others.
-    /// A published or archived course needs to be shown now or `courses.hidden.view` over it; a draft or one
-    /// scheduled for deletion needs either permission. The scope of the course decides when either list names it,
-    /// and its category otherwise.
+    /// of the categories, states and languages asked for, that one counted by a facet, so that each of those facets
+    /// is counted over the others. Those that fail none come first, so the page and the total are whole while no
+    /// more than a search resolves match. A published or archived course needs to be shown now or
+    /// `courses.hidden.view` over it; a draft or one scheduled for deletion needs that permission, or to be shown
+    /// now to who may change it. The scope of the course decides when either list names it, and its category
+    /// otherwise.
     async fn matching_in(
         &self,
         conn: &mut PgConnection,
@@ -1056,8 +1028,8 @@ impl Courses {
         let ids: Vec<uuid::Uuid> = nodes.iter().map(|n| n.id).collect();
         let texts: Vec<&str> = nodes.iter().map(|n| n.path_text.as_str()).collect();
         let shown: Vec<bool> = nodes.iter().map(|n| n.shown).collect();
-        let may_hidden: Vec<bool> = nodes.iter().map(|n| n.hidden.holds).collect();
-        let may_update: Vec<bool> = nodes.iter().map(|n| n.update.holds).collect();
+        let may_hidden: Vec<bool> = nodes.iter().map(|n| n.sees_hidden).collect();
+        let may_update: Vec<bool> = nodes.iter().map(|n| n.updates).collect();
         let in_category: Vec<bool> = nodes
             .iter()
             .map(|n| in_categories(n, &wanted.categories))
@@ -1076,15 +1048,18 @@ impl Courses {
              cross join lateral (select t.shown and {OWN_SHOWN} as visible,
                  k.scope_id = any($9::uuid[]) or (t.may_hidden and k.scope_id <> all($10::uuid[])) as sees_hidden,
                  k.scope_id = any($11::uuid[]) or (t.may_update and k.scope_id <> all($12::uuid[])) as updates) a
+             cross join lateral (select (not t.in_category)::int as category,
+                 (cardinality($14::text[]) > 0 and k.state <> all($14::text[]))::int as state,
+                 (cardinality($15::text[]) > 0 and not coalesce(k.language_code = any($15::text[]), false))::int
+                     as language) f
              where k.campus_id = $1
                  and case when k.state in ('published', 'archived') then a.visible or a.sees_hidden
-                     else a.sees_hidden or a.updates end
+                     else a.sees_hidden or (a.updates and a.visible) end
                  and (k.search_text || ' ' || t.path_text) like all($13::text[])
-                 and (not t.in_category)::int
-                     + (cardinality($14::text[]) > 0 and k.state <> all($14::text[]))::int
-                     + (cardinality($15::text[]) > 0 and not coalesce(k.language_code = any($15::text[]), false))::int
-                     <= 1
-             order by {order} limit $16",
+                 and (f.category + f.state + f.language = 0
+                     or (f.category + f.state + f.language = 1
+                         and ((f.category = 1 and $17) or (f.state = 1 and $18) or (f.language = 1 and $19))))
+             order by f.category + f.state + f.language, {order} limit $16",
             course = self.table("course")
         )))
         .bind(campus.as_uuid())
@@ -1103,6 +1078,9 @@ impl Courses {
         .bind(&states)
         .bind(&languages)
         .bind(MAX_MATCHES + 1)
+        .bind(wanted.faceted.category)
+        .bind(wanted.faceted.state)
+        .bind(wanted.faceted.language)
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;

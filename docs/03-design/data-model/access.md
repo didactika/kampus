@@ -15,7 +15,7 @@ PostgreSQL schema `access`, owned by `kampus-access` (DEC-014). Keys are UUID ve
 
 | Table | Columns | Constraints and indexes |
 | --- | --- | --- |
-| `scope` | `id`, `kind` (checked against the nine kinds), `parent_id` FK → `scope` (`ON DELETE CASCADE`), `campus_id` FK → `scope` (the campus itself for a campus), `frozen` boolean, `version` | Which kinds may contain which (RN-001) is a rule of the service, checked when a scope is created; index on `parent_id` |
+| `scope` | `id`, `kind` (checked against the nine kinds), `parent_id` FK → `scope` (`ON DELETE CASCADE`), `campus_id` FK → `scope` (the campus itself for a campus), `frozen` boolean, `version` | Which kinds may contain which (RN-001) is a rule of the service, checked when a scope is created; index on `parent_id`; index (`kind`, `frozen`), by which the campuses and the frozen categories below a scope are found without walking it |
 | `scope_closure` | `ancestor_id` FK → `scope`, `descendant_id` FK → `scope`, `depth` smallint | PK (`ancestor_id`, `descendant_id`); index (`descendant_id`, `depth`); kept in the same transaction as every insert or move of a scope |
 | `permission` | `code` text PK, `module` text, `kind` (`read`, `write`), `risks` text[] checked against a fixed set, `lowest_kind` FK → `scope_kind`, `retired_at` | Rows synchronised from module declarations at start-up (DEC-015); never deleted while referenced, only retired |
 | `role_template` | `id`, `code`, `version` integer, `name_message` | `UNIQUE` (`code`, `version`) |
