@@ -36,5 +36,5 @@ import { CourseOutline, type OutlineProps } from "@kampus/web/host";
 
 /** The sections of the course in their order, each with its activities, open or folded as the content sets. */
 export function SectionsOutline({ course, collapsed }: OutlineProps) {
-  return <CourseOutline sections={course.sections} modules={course.modules} progress={course.progress} collapsed={collapsed} />;
+  return <CourseOutline sections={course.sections} modules={course.modules} progress={course.progress} marks={course.marks} collapsed={collapsed} />;
 }

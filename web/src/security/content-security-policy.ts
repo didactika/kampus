@@ -37,17 +37,34 @@
  * The content security policy of every page: scripts and style sheets only from the client itself or carrying the
  * nonce of the request, no plugins, no framing, forms and links to the API of the same origin. Inline style
  * attributes stay allowed, since the components of the design system set some; they cannot run code. Images may
- * come from any secure address, as a theme can point its icons and brand images elsewhere.
+ * come from any secure address, as a theme can point its icons and brand images elsewhere, and images and media from
+ * the public address of the store of files, which signs the links to them, even when it is not secure, as a local
+ * installation has it.
  */
 
-/** The policy for a request with its nonce; `development` allows what the development server needs. */
-export function contentSecurityPolicy(nonce: string, development = false): string {
+/** The origin of an address, or nothing when it is not one. */
+function originOf(address: string | null): string | null {
+  if (!address) return null;
+  try {
+    return new URL(address).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The policy for a request with its nonce; `development` allows what the development server needs, and `storage`
+ * is the public address of the store of files, when it signs links of its own.
+ */
+export function contentSecurityPolicy(nonce: string, development = false, storage: string | null = null): string {
+  const store = originOf(storage);
   const directives: Readonly<Record<string, readonly string[]>> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(development ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", `'nonce-${nonce}'`],
     "style-src-attr": ["'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", "https:"],
+    "img-src": ["'self'", "data:", "blob:", "https:", ...(store ? [store] : [])],
+    "media-src": ["'self'", "blob:", ...(store ? [store] : [])],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(development ? ["ws:"] : [])],
     "object-src": ["'none'"],

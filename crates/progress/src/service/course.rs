@@ -76,7 +76,7 @@ const fn kind(criterion: &Criterion) -> &'static str {
 
 impl Progress {
     /// The course and its scope, for someone who sees it.
-    async fn seen_course(&self, actor: &Actor, course: CourseId) -> Result<Course> {
+    pub(crate) async fn seen_course(&self, actor: &Actor, course: CourseId) -> Result<Course> {
         let found = self.courses.course(course).await?;
         if !self.courses.sees(actor, found.scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
@@ -336,7 +336,7 @@ impl Progress {
     }
 
     /// The criteria of a course with their ids, in order.
-    async fn criteria_in(
+    pub(crate) async fn criteria_in(
         &self,
         conn: &mut PgConnection,
         course: CourseId,
@@ -520,7 +520,12 @@ impl Progress {
         let mut states = Vec::new();
         for (id, criterion) in criteria {
             let met = self.meets(course, id, &criterion, account).await?;
-            states.push(CriterionState { id, criterion, met });
+            states.push(CriterionState {
+                id,
+                criterion,
+                met,
+                hidden: false,
+            });
         }
         let met = if aggregation == "any" {
             states.iter().any(|s| s.met)
@@ -618,11 +623,13 @@ impl Progress {
     }
 
     /// Evaluates the people queued, at most a batch per run, and returns how many it evaluated. Someone the
-    /// course does not follow keeps what they had.
+    /// course does not follow keeps what they had. The batch is taken from the queue first; each person is then
+    /// assessed with no transaction open and their completion written in a short one of its own, so nothing waits
+    /// on a second connection while it holds the first.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails; the queue keeps what was not done.
+    /// `unavailable` when the database fails; what was not done is queued again.
     pub async fn recalculate_courses(&self) -> Result<u64> {
         let mut tx = self.db.begin().await?;
         let rows = sqlx::query(sql(format!(
@@ -635,27 +642,46 @@ impl Progress {
         .fetch_all(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        for row in &rows {
-            let Ok(course) = self
-                .courses
-                .course_in(&mut tx, CourseId::from_uuid(row.get("course_id")))
-                .await
-            else {
-                continue;
-            };
-            let account = PrincipalId::from_uuid(row.get("account_id"));
-            if !self.tracked_one(&course, account).await? {
-                continue;
-            }
-            let (_, met) = self.assess(&course, account).await?;
-            self.apply_in(&mut tx, &course, account, met).await?;
-        }
         tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(u64::try_from(rows.len()).unwrap_or(u64::MAX))
+        let claimed: Vec<(CourseId, PrincipalId)> = rows
+            .iter()
+            .map(|row| {
+                (
+                    CourseId::from_uuid(row.get("course_id")),
+                    PrincipalId::from_uuid(row.get("account_id")),
+                )
+            })
+            .collect();
+        for (at, (course, account)) in claimed.iter().enumerate() {
+            if let Err(error) = self.recalculate_one(*course, *account).await {
+                let mut tx = self.db.begin().await?;
+                for (course, account) in &claimed[at..] {
+                    self.queue_course_in(&mut tx, *course, &[*account]).await?;
+                }
+                tx.commit().await.map_err(kampus_db::classify)?;
+                return Err(error);
+            }
+        }
+        Ok(u64::try_from(claimed.len()).unwrap_or(u64::MAX))
+    }
+
+    /// Evaluates one person queued in a course: assessed with no transaction open, written in one of its own.
+    async fn recalculate_one(&self, course: CourseId, account: PrincipalId) -> Result<()> {
+        let Ok(found) = self.courses.course(course).await else {
+            return Ok(());
+        };
+        if !self.tracked_one(&found, account).await? {
+            return Ok(());
+        }
+        let (_, met) = self.assess(&found, account).await?;
+        let (_, is_final) = self.setting(found.id).await?;
+        let mut tx = self.db.begin().await?;
+        self.apply_in(&mut tx, &found, account, met, is_final).await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Whether a course follows one person.
-    async fn tracked_one(&self, course: &Course, account: PrincipalId) -> Result<bool> {
+    pub(crate) async fn tracked_one(&self, course: &Course, account: PrincipalId) -> Result<bool> {
         Ok(self.courses.takes_part(course.id, account).await?
             && self
                 .access
@@ -672,8 +698,8 @@ impl Progress {
         course: &Course,
         account: PrincipalId,
         met: bool,
+        is_final: bool,
     ) -> Result<()> {
-        let (_, is_final) = self.setting(course.id).await?;
         let current: Option<String> = sqlx::query_scalar(sql(format!(
             "select state from {} where course_id = $1 and account_id = $2 for update",
             self.table("course_state")
@@ -780,19 +806,34 @@ impl Progress {
         {
             return Err(Error::permission_denied("access.denied").with_param("permission", permission));
         }
+        let tracked = self.tracked_one(&found, account).await?;
+        let standing = self.standing(&found, account, tracked).await?;
+        Ok(self.seen(actor, course, account).await?.progress(standing))
+    }
+
+    /// Where a person stands in a course already checked, whether progress follows them there or not.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database cannot be read.
+    pub(crate) async fn standing(
+        &self,
+        found: &Course,
+        account: PrincipalId,
+        tracked: bool,
+    ) -> Result<CourseProgress> {
         let row = sqlx::query(sql(format!(
             "select state, completed_at from {} where course_id = $1 and account_id = $2",
             self.table("course_state")
         )))
-        .bind(course.as_uuid())
+        .bind(found.id.as_uuid())
         .bind(account.as_uuid())
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let (criteria, _) = self.assess(&found, account).await?;
-        let tracked = self.tracked_one(&found, account).await?;
+        let (criteria, _) = self.assess(found, account).await?;
         Ok(CourseProgress {
-            course,
+            course: found.id,
             account,
             state: match &row {
                 Some(r) => r.get("state"),

@@ -77,10 +77,7 @@ impl Progress {
         let stored = self.require_module(actor, module).await?;
         self.require_viewing(actor, stored.scope, account).await?;
         let course = self.activities.course_of_module(module).await?;
-        let shown = self
-            .records
-            .modules_with_visible_grade(actor, course, account)
-            .await?;
+        let seen = self.seen(actor, course, account).await?;
         let row = sqlx::query(sql(format!(
             "select {STATE_COLUMNS} from {} where course_module_id = $1 and account_id = $2",
             self.table("activity_state")
@@ -101,7 +98,7 @@ impl Progress {
             },
             state,
         );
-        Ok(masked(found, &shown))
+        Ok(seen.state(found))
     }
 
     /// The states of a person in a course as the actor may see them: those of the course modules they see,
@@ -121,10 +118,7 @@ impl Progress {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.require_viewing(actor, found.scope, account).await?;
-        let shown = self
-            .records
-            .modules_with_visible_grade(actor, course, account)
-            .await?;
+        let seen = self.seen(actor, course, account).await?;
         let mut modules = Vec::new();
         for section in self.courses.sections(actor, course).await? {
             for module in self.activities.modules(actor, section.id).await? {
@@ -140,16 +134,8 @@ impl Progress {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut found: Vec<ActivityState> = rows.iter().map(state).map(|s| masked(s, &shown)).collect();
+        let mut found: Vec<ActivityState> = rows.iter().map(state).map(|s| seen.state(s)).collect();
         found.sort_by_key(|s| modules.iter().position(|m| *m == s.course_module.as_uuid()));
         Ok(found)
     }
-}
-
-/// A state with how it ended taken out when the grade it depends on is not shown.
-fn masked(mut found: ActivityState, shown: &std::collections::HashSet<ModuleId>) -> ActivityState {
-    if !shown.contains(&found.course_module) {
-        found.state = found.state.without_outcome();
-    }
-    found
 }

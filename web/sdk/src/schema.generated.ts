@@ -3371,6 +3371,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/progress/courses/{id}/abilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do with progress in a course */
+        get: operations["get_progress_courses_id_abilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/progress/courses/{id}/course-progress": {
         parameters: {
             query?: never;
@@ -3440,6 +3457,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/progress/courses/{id}/my-marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course modules of a course the caller marks done themselves, and whether they did */
+        get: operations["get_progress_courses_id_my_marks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/progress/courses/{id}/my-progress": {
         parameters: {
             query?: never;
@@ -3468,6 +3502,40 @@ export type paths = {
         get: operations["get_progress_courses_id_prerequisites"];
         /** Replace the prerequisites of a course */
         put: operations["put_progress_courses_id_prerequisites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/progress/courses/{id}/progress-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the progress report of a course (query `limit`, `after`) */
+        get: operations["get_progress_courses_id_progress_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/progress/courses/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each course module of a course requires to be complete */
+        get: operations["get_progress_courses_id_rules"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4199,6 +4267,22 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /** @description What a person may do with progress in a course. */
+        Abilities: {
+            /** @description The criteria of the course that ask for an approval the person may give, by the role they hold there. */
+            approves: string[];
+            /** @description Decide the state of a person in its course modules. */
+            decide: boolean;
+            /** @description Set what completes its course modules and the course. */
+            manage: boolean;
+            /**
+             * @description Mark their own course modules done in the course, where a course module asks for it; a course module may
+             *     still allow or refuse it on its own.
+             */
+            mark: boolean;
+            /** @description Follow the progress of everyone in it. */
+            view_all: boolean;
+        };
         /** @description An account as read. */
         Account: {
             /**
@@ -4732,6 +4816,8 @@ export type components = {
         };
         /** @description A criterion with whether a person meets it. */
         CriterionState: {
+            /** @description Whether it rests on a grade the reader does not see, so it reads as not met. */
+            hidden: boolean;
             /**
              * Format: uuid
              * @description The criterion.
@@ -5905,6 +5991,18 @@ export type components = {
             /** @description Whether it is shown, hidden or shown for a while. */
             visibility: components["schemas"]["Visibility"];
         };
+        /** @description What a course module of a course requires to be complete. */
+        ModuleRules: {
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            course_module: string;
+            /** @description The kinds of rule it requires. */
+            kinds: components["schemas"]["RuleKind"][];
+            /** @description Whether rules of its type are required too. */
+            of_type: boolean;
+        };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
         /** @description A pending request with the name its person shows, as the requests of a course list it. */
@@ -6066,6 +6164,16 @@ export type components = {
              * @description Its version.
              */
             version: number;
+        };
+        /** @description A course module a person marks done themselves, and whether they marked it. */
+        OwnMark: {
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            course_module: string;
+            /** @description Whether they marked it done. */
+            marked: boolean;
         };
         /** @description A package of customisations. */
         Package: {
@@ -6491,6 +6599,40 @@ export type components = {
              * @description The version, for `If-Match`; 0 while the profile was never saved.
              */
             version: number;
+        };
+        /** @description A page of the progress report of a course. */
+        ProgressReport: {
+            /**
+             * Format: uuid
+             * @description The last person of the page when more follow.
+             */
+            next: string | null;
+            /** @description The people of the page, ordered by person. */
+            rows: components["schemas"]["ProgressRow"][];
+        };
+        /** @description A person in the progress report of a course: where they stand in the course and in each course module. */
+        ProgressRow: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /**
+             * Format: date-time
+             * @description When they completed it.
+             */
+            completed_at: string | null;
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /** @description Each criterion with whether they meet it. */
+            criteria: components["schemas"]["CriterionState"][];
+            /** @description `in_progress` or `completed`; `not_tracked` for someone progress does not follow there. */
+            state: string;
+            /** @description Their states on the course modules where they started, in the order of the course. */
+            states: components["schemas"]["ActivityState"][];
         };
         /** @description A provider as listed on the sign-in page. */
         Provider: {
@@ -18730,6 +18872,37 @@ export interface operations {
             };
         };
     };
+    get_progress_courses_id_abilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Abilities"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_progress_courses_id_course_progress: {
         parameters: {
             query?: never;
@@ -18958,6 +19131,37 @@ export interface operations {
             };
         };
     };
+    get_progress_courses_id_my_marks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnMark"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_progress_courses_id_my_progress: {
         parameters: {
             query?: never;
@@ -19048,6 +19252,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Prerequisites"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_progress_courses_id_progress_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressReport"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_progress_courses_id_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleRules"][];
                 };
             };
             /** @description A problem (RFC 9457) */

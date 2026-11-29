@@ -63,10 +63,12 @@ export interface CourseHeaderProps {
   readonly enrols?: boolean;
   /** Whether the person reads its grader report, and so is offered the grades of the course. */
   readonly grades?: boolean;
+  /** Whether the person follows the progress of everyone in it or sets what completes it, and so is offered its progress. */
+  readonly progress?: boolean;
 }
 
 /** `<CourseHeader course={…} categoryPath="Science" activities={12} />` */
-export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false }: CourseHeaderProps) {
+export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false, progress = false }: CourseHeaderProps) {
   const { t, day } = useI18n();
   const dates =
     course.starts_at && course.ends_at ? t("course.dates", { from: day(course.starts_at), to: day(course.ends_at) }) : course.starts_at ? t("course.starts", { date: day(course.starts_at) }) : null;
@@ -96,7 +98,7 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
             {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={course.language_code.toUpperCase()} variant="outlined" /> : null}
             <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />
           </Stack>
-          {builds || enrols || grades ? (
+          {builds || enrols || grades || progress ? (
             <Stack direction="row" spacing={1} sx={{ mt: 2.5, flexWrap: "wrap" }}>
               {builds ? (
                 <Button component={Link} href={`/courses/${course.id}/content`} variant="contained" startIcon={<Icon name="edit_note" size="small" />}>
@@ -111,6 +113,11 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
               {grades ? (
                 <Button component={Link} href={`/courses/${course.id}/grades`} variant="outlined" startIcon={<Icon name="grading" size="small" />}>
                   {t("grades.open")}
+                </Button>
+              ) : null}
+              {progress ? (
+                <Button component={Link} href={`/courses/${course.id}/progress`} variant="outlined" startIcon={<Icon name="trending_up" size="small" />}>
+                  {t("tracking.open.page")}
                 </Button>
               ) : null}
             </Stack>

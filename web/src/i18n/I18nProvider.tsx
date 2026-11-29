@@ -38,7 +38,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-import { formatDate, formatDay, formatNumber, formatRelative, translator, type Translate } from "./translator";
+import { formatCalendarDay, formatDate, formatDay, formatNumber, formatRelative, translator, type Translate } from "./translator";
 
 /** What a component needs to speak the language of the page. */
 export interface I18n {
@@ -52,6 +52,8 @@ export interface I18n {
   readonly date: (iso: string) => string;
   /** A day in it. */
   readonly day: (iso: string) => string;
+  /** A day of the calendar kept as its midnight in UTC, the same day wherever it is read. */
+  readonly calendarDay: (iso: string) => string;
   /** How long ago a moment was, in it. */
   readonly relative: (iso: string) => string;
   /** A number in it. */
@@ -69,6 +71,7 @@ export function I18nProvider({ language, languages, children }: { readonly langu
       t: translator(language),
       date: (iso) => formatDate(language, iso),
       day: (iso) => formatDay(language, iso),
+      calendarDay: (iso) => formatCalendarDay(language, iso),
       relative: (iso) => formatRelative(language, iso),
       number: (n) => formatNumber(language, n),
     }),

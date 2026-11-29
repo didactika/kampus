@@ -35,7 +35,7 @@
 //! The HTTP routes of progress: the rules of a course module, what a person does about them, the states
 //! people read, and the decisions teachers take.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
@@ -144,6 +144,26 @@ const COURSES: &[Operation] = &[
     )
     .returns::<Vec<crate::CourseProgress>>(),
     Operation::get(
+        "/courses/{id}/abilities",
+        "What the caller may do with progress in a course",
+    )
+    .returns::<crate::Abilities>(),
+    Operation::get(
+        "/courses/{id}/my-marks",
+        "The course modules of a course the caller marks done themselves, and whether they did",
+    )
+    .returns::<Vec<crate::OwnMark>>(),
+    Operation::get(
+        "/courses/{id}/rules",
+        "What each course module of a course requires to be complete",
+    )
+    .returns::<Vec<crate::ModuleRules>>(),
+    Operation::get(
+        "/courses/{id}/progress-report",
+        "A page of the progress report of a course (query `limit`, `after`)",
+    )
+    .returns::<crate::ProgressReport>(),
+    Operation::get(
         "/courses/{id}/course-progress/{account}",
         "The progress of a person in a course",
     )
@@ -206,6 +226,10 @@ pub fn routes(context: &ServiceContext) -> Router {
             get(prerequisites).put(set_prerequisites),
         )
         .route("/courses/{id}/course-progress", get(course_report))
+        .route("/courses/{id}/progress-report", get(progress_report))
+        .route("/courses/{id}/rules", get(course_rules))
+        .route("/courses/{id}/abilities", get(abilities))
+        .route("/courses/{id}/my-marks", get(my_marks))
         .route("/courses/{id}/course-progress/{account}", get(course_progress))
         .route("/courses/{id}/my-course-progress", get(my_course_progress))
         .route("/criteria/{id}/approvals/{account}", put(approve))
@@ -445,6 +469,71 @@ async fn course_report(
         shared
             .progress()?
             .course_report(&caller.actor, id(&course)?)
+            .await?,
+    )
+    .into_response())
+}
+
+/// What the caller may do with progress in a course.
+async fn abilities(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.progress()?.abilities(&caller.actor, id(&course)?).await?).into_response())
+}
+
+/// The course modules of a course the caller marks done themselves.
+async fn my_marks(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.progress()?.my_marks(&caller.actor, id(&course)?).await?).into_response())
+}
+
+/// What each course module of a course requires.
+async fn course_rules(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(
+        shared
+            .progress()?
+            .course_rules(&caller.actor, id(&course)?)
+            .await?,
+    )
+    .into_response())
+}
+
+/// A page of the progress report.
+#[derive(Debug, Deserialize)]
+struct Page {
+    /// The most people.
+    #[serde(default = "fifty")]
+    limit: i64,
+    /// The last person of the page before.
+    #[serde(default)]
+    after: Option<PrincipalId>,
+}
+
+/// The people of a page when none is asked for.
+const fn fifty() -> i64 {
+    50
+}
+
+/// A page of the progress report of a course.
+async fn progress_report(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+    Query(page): Query<Page>,
+) -> ApiResult<Response> {
+    Ok(Json(
+        shared
+            .progress()?
+            .progress_report(&caller.actor, id(&course)?, page.limit, page.after)
             .await?,
     )
     .into_response())

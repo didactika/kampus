@@ -54,6 +54,16 @@ use crate::{
     Records, Source, events, sql,
 };
 
+/// The grades a person has in a course that a reader may not see: by grade record, and by the course module each
+/// one ends. A record on which the person has no grade hides nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HiddenGrades {
+    /// The grade records whose grade of the person the reader does not see.
+    pub records: HashSet<RecordId>,
+    /// The course modules those grade records end.
+    pub modules: HashSet<kampus_activities::ModuleId>,
+}
+
 /// The most grades one call sets.
 const BATCH_LIMIT: usize = 500;
 
@@ -730,6 +740,47 @@ impl Records {
         Ok(Detail {
             grade: found,
             entries: rows.iter().map(entry).collect(),
+        })
+    }
+
+    /// The grades a person has in a course that the actor may not see, for modules that tell what a grade
+    /// decides and must keep quiet about what is hidden: someone who may read no grades there sees none of them.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course, `unavailable` when the database fails.
+    pub async fn hidden_grades(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        account: PrincipalId,
+    ) -> Result<HiddenGrades> {
+        let found = self.courses.course(course).await?;
+        let viewer = self.viewer(actor, &found).await?;
+        let all = self.grades_in_course(found.id, &[account.as_uuid()]).await?;
+        let graded: HashSet<RecordId> = all.iter().map(|g| g.record).collect();
+        let seen: HashSet<RecordId> = self
+            .visible_grades(&viewer, found.id, all)
+            .await?
+            .into_iter()
+            .map(|g| g.record)
+            .collect();
+        let records: HashSet<RecordId> = graded.difference(&seen).copied().collect();
+        let ids: Vec<uuid::Uuid> = records.iter().map(RecordId::as_uuid).collect();
+        let modules: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select course_module_id from {} where id = any($1) and course_module_id is not null",
+            self.table("record")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(HiddenGrades {
+            records,
+            modules: modules
+                .into_iter()
+                .map(kampus_activities::ModuleId::from_uuid)
+                .collect(),
         })
     }
 

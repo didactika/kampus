@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "Abilities": {
+        "description": "What a person may do with progress in a course.",
+        "properties": {
+          "approves": {
+            "description": "The criteria of the course that ask for an approval the person may give, by the role they hold there.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "decide": {
+            "description": "Decide the state of a person in its course modules.",
+            "type": "boolean"
+          },
+          "manage": {
+            "description": "Set what completes its course modules and the course.",
+            "type": "boolean"
+          },
+          "mark": {
+            "description": "Mark their own course modules done in the course, where a course module asks for it; a course module may\nstill allow or refuse it on its own.",
+            "type": "boolean"
+          },
+          "view_all": {
+            "description": "Follow the progress of everyone in it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "view_all",
+          "decide",
+          "manage",
+          "mark",
+          "approves"
+        ],
+        "type": "object"
+      },
       "Account": {
         "description": "An account as read.",
         "properties": {
@@ -1348,6 +1385,10 @@
           }
         ],
         "properties": {
+          "hidden": {
+            "description": "Whether it rests on a grade the reader does not see, so it reads as not met.",
+            "type": "boolean"
+          },
           "id": {
             "description": "The criterion.",
             "format": "uuid",
@@ -1360,7 +1401,8 @@
         },
         "required": [
           "id",
-          "met"
+          "met",
+          "hidden"
         ],
         "type": "object"
       },
@@ -3823,6 +3865,33 @@
         ],
         "type": "object"
       },
+      "ModuleRules": {
+        "description": "What a course module of a course requires to be complete.",
+        "properties": {
+          "course_module": {
+            "description": "The course module.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "The kinds of rule it requires.",
+            "items": {
+              "$ref": "#/components/schemas/RuleKind"
+            },
+            "type": "array"
+          },
+          "of_type": {
+            "description": "Whether rules of its type are required too.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "course_module",
+          "kinds",
+          "of_type"
+        ],
+        "type": "object"
+      },
       "ModuleState": {
         "description": "Where a course module stands.",
         "oneOf": [
@@ -4215,6 +4284,25 @@
           "permission",
           "value",
           "version"
+        ],
+        "type": "object"
+      },
+      "OwnMark": {
+        "description": "A course module a person marks done themselves, and whether they marked it.",
+        "properties": {
+          "course_module": {
+            "description": "The course module.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "marked": {
+            "description": "Whether they marked it done.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "course_module",
+          "marked"
         ],
         "type": "object"
       },
@@ -5116,6 +5204,81 @@
           "language_code",
           "time_zone",
           "version"
+        ],
+        "type": "object"
+      },
+      "ProgressReport": {
+        "description": "A page of the progress report of a course.",
+        "properties": {
+          "next": {
+            "description": "The last person of the page when more follow.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The people of the page, ordered by person.",
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "next"
+        ],
+        "type": "object"
+      },
+      "ProgressRow": {
+        "description": "A person in the progress report of a course: where they stand in the course and in each course module.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "completed_at": {
+            "description": "When they completed it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "criteria": {
+            "description": "Each criterion with whether they meet it.",
+            "items": {
+              "$ref": "#/components/schemas/CriterionState"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "`in_progress` or `completed`; `not_tracked` for someone progress does not follow there.",
+            "type": "string"
+          },
+          "states": {
+            "description": "Their states on the course modules where they started, in the order of the course.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "course",
+          "account",
+          "state",
+          "completed_at",
+          "criteria",
+          "states"
         ],
         "type": "object"
       },
@@ -28307,6 +28470,55 @@
         ]
       }
     },
+    "/progress/courses/{id}/abilities": {
+      "get": {
+        "operationId": "get_progress_courses_id_abilities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Abilities"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller may do with progress in a course",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
     "/progress/courses/{id}/course-progress": {
       "get": {
         "operationId": "get_progress_courses_id_course_progress",
@@ -28733,6 +28945,58 @@
         ]
       }
     },
+    "/progress/courses/{id}/my-marks": {
+      "get": {
+        "operationId": "get_progress_courses_id_my_marks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnMark"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course modules of a course the caller marks done themselves, and whether they did",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
     "/progress/courses/{id}/my-progress": {
       "get": {
         "operationId": "get_progress_courses_id_my_progress",
@@ -28909,6 +29173,107 @@
           }
         ],
         "summary": "Replace the prerequisites of a course",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/progress/courses/{id}/progress-report": {
+      "get": {
+        "operationId": "get_progress_courses_id_progress_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressReport"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the progress report of a course (query `limit`, `after`)",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/progress/courses/{id}/rules": {
+      "get": {
+        "operationId": "get_progress_courses_id_rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleRules"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What each course module of a course requires to be complete",
         "tags": [
           "progress"
         ]
