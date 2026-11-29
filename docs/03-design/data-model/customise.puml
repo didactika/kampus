@@ -86,8 +86,32 @@ entity layout {
   id <<PK>>
   page_kind_code <<FK>>
   scope_id <<FK>>
+  template_id <<FK>>
   locked
   version
+}
+entity page_template {
+  id <<PK>>
+  scope_id <<FK>>
+  page_kind_code <<FK>>
+  code
+  labels
+  position
+  created_by <<FK>>
+  version
+}
+entity page_template_account {
+  template_id <<PK, FK>>
+  principal_id <<PK, FK>>
+}
+entity page_template_role {
+  template_id <<PK, FK>>
+  role_id <<PK, FK>>
+  scope_id <<PK, FK>>
+}
+entity page_template_place {
+  template_id <<PK, FK>>
+  scope_id <<PK, FK>>
 }
 entity placement {
   id <<PK>>
@@ -187,6 +211,11 @@ field_value_choice }o--|| field_choice
 placement }o--|| layout
 placement }o--|| widget
 layout }o--|| page_kind
+layout |o--o| page_template : body of
+page_template }o--|| page_kind
+page_template_account }o--|| page_template
+page_template_role }o--|| page_template
+page_template_place }o--|| page_template
 menu }o--|| menu_kind
 menu_item }o--|| menu
 menu_item }o--o| menu_item : parent

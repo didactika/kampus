@@ -69,6 +69,14 @@ entity group_set_group {
   * group_id : uuid <<PK, FK>>
   course_id : uuid <<FK>>
 }
+entity page_template_group {
+  * template_id : uuid <<PK, FK>>
+  * group_id : uuid <<PK, FK>>
+}
+entity page_template_group_set {
+  * template_id : uuid <<PK, FK>>
+  * set_id : uuid <<PK, FK>>
+}
 
 entity category_reference {
   * campus_id : uuid <<PK, FK>>
@@ -112,6 +120,8 @@ group_member }o--|| group
 group_set }o--|| course
 group_set_group }o--|| group_set
 group_set_group }o--|| group
+page_template_group }o--|| group
+page_template_group_set }o--|| group_set
 course_field }o--|| course
 category_reference }o--|| category
 course_reference }o--|| course

@@ -33,13 +33,14 @@
 // ------------------------------------------------------------------------------
 
 //! The entities of customisation: resolved terms and flags with where they came from, custom fields with
-//! their choices and types, and in [`layout`] and [`theme`] layouts, menus and themes.
+//! their choices and types, in [`layout`] and [`theme`] layouts, menus and themes, and in [`template`] page templates.
 
 pub mod colour;
 pub mod layout;
 pub mod package;
 pub mod palette;
 pub mod rule;
+pub mod template;
 pub mod theme;
 
 use std::str::FromStr;
@@ -69,6 +70,15 @@ pub enum Origin {
         /// The scope.
         scope: ScopeId,
         /// Whether that scope locks it for the scopes below.
+        locked: bool,
+    },
+    /// A page template that reaches the reader stands in for the layout of the scope that owns it.
+    Template {
+        /// The template.
+        template: template::TemplateId,
+        /// The scope that owns it.
+        scope: ScopeId,
+        /// Whether it locks its arrangement for the scopes below its owner.
         locked: bool,
     },
 }

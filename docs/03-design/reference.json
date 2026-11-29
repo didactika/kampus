@@ -711,7 +711,14 @@
         }
       ],
       "flags": [],
-      "jobs": [],
+      "jobs": [
+        {
+          "code": "customise.apply_template",
+          "max_attempts": 5,
+          "schedule": null,
+          "summary": "Discard the own arrangements of the pages a page template reaches"
+        }
+      ],
       "name": "customise",
       "notification_types": [],
       "permissions": [

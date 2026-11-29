@@ -54,6 +54,7 @@ kampus-access.workspace = true
 kampus-identity = { path = "../identity" }
 kampus-files = { path = "../files" }
 kampus-events = { path = "../events" }
+kampus-customise = { path = "../customise" }
 jiff.workspace = true
 schemars.workspace = true
 serde.workspace = true

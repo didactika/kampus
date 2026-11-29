@@ -35,6 +35,7 @@
 //! The service API of access, one file per area.
 
 pub mod acting;
+pub mod audience;
 pub mod check;
 pub mod grant;
 pub(crate) mod history;

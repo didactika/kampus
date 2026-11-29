@@ -39,6 +39,7 @@
 pub mod db;
 pub mod events;
 pub mod http;
+pub mod jobs;
 pub mod model;
 pub mod module;
 pub mod observers;
@@ -60,12 +61,17 @@ pub use model::package::{
     PackageMenu, PackageTerm, PackageTheme,
 };
 pub use model::rule::{Comparison, Condition, Operator, Rule, RuleAction, RuleId, RuleRun, RuleSpec};
+pub use model::template::{
+    AudienceLabel, AudienceSpec, NewTemplate, Reach, RoleAudience, Template, TemplateAudiences, TemplateId,
+    TemplateSummary,
+};
 pub use model::theme::Theme;
 pub use model::{
     Choice, Field, FieldEntry, FieldId, FieldSpec, FieldType, FieldValueId, FieldVisibility, Flag, Origin,
     Term,
 };
 pub use module::MODULE;
+pub use ports::audiences::{AudienceGroups, AudienceView, Audiences, NoAudiences};
 pub use ports::owners::{NoOwners, ScopeOwners};
 pub use service::brand::{BrandAsset, BrandKind};
 pub use service::vocabulary::{
@@ -85,6 +91,8 @@ pub struct Customise {
     files: Option<kampus_files::Files>,
     /// Who owns the scopes of people, for their personal pages.
     owners: std::sync::Arc<dyn ScopeOwners>,
+    /// The audiences of page templates that other modules keep.
+    audiences: std::sync::Arc<dyn Audiences>,
 }
 
 impl Customise {
@@ -97,6 +105,7 @@ impl Customise {
             modules: &[],
             files: None,
             owners: std::sync::Arc::new(NoOwners),
+            audiences: std::sync::Arc::new(NoAudiences),
         }
     }
 
@@ -119,6 +128,12 @@ impl Customise {
     #[must_use]
     pub fn with_owners(self, owners: std::sync::Arc<dyn ScopeOwners>) -> Self {
         Self { owners, ..self }
+    }
+
+    /// The customisation whose page templates reach the groups other modules keep.
+    #[must_use]
+    pub fn with_audiences(self, audiences: std::sync::Arc<dyn Audiences>) -> Self {
+        Self { audiences, ..self }
     }
 
     /// Whether a kind of page of the build is arranged by each person for themselves.

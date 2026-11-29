@@ -39,7 +39,8 @@ use async_trait::async_trait;
 use kampus_access::{PrincipalId, ScopeId};
 use kampus_common::Result;
 use kampus_customise::ScopeOwners;
-use kampus_identity::Identity;
+use kampus_identity::{AccountId, Identity};
+use sqlx::PgConnection;
 
 /// The owner of a scope of a person is the account it was made for.
 #[derive(Clone)]
@@ -59,5 +60,24 @@ impl ScopeOwners for AccountScopes {
             .account_of_scope(scope)
             .await?
             .map(|account| PrincipalId::from_uuid(account.as_uuid())))
+    }
+
+    async fn owner_of_in(&self, conn: &mut PgConnection, scope: ScopeId) -> Result<Option<PrincipalId>> {
+        Ok(self
+            .0
+            .account_of_scope_in(conn, scope)
+            .await?
+            .map(|account| PrincipalId::from_uuid(account.as_uuid())))
+    }
+
+    async fn scopes_of_in(&self, conn: &mut PgConnection, people: &[PrincipalId]) -> Result<Vec<ScopeId>> {
+        let accounts: Vec<AccountId> = people.iter().map(|p| AccountId::from_uuid(p.as_uuid())).collect();
+        Ok(self
+            .0
+            .scopes_of_in(conn, &accounts)
+            .await?
+            .into_iter()
+            .map(|(_, scope)| scope)
+            .collect())
     }
 }

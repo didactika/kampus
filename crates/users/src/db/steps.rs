@@ -187,4 +187,35 @@ pub const STEPS: &[Step] = &[
             ..Table::EMPTY
         })],
     },
+    Step {
+        sequence: 4,
+        name: "audiences of page templates in system groups",
+        revert: &[],
+        action: None,
+        changes: &[Change::CreateTable(Table {
+            name: "page_template_system_group",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("group_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "group_id"],
+            foreign_keys: &[
+                ForeignKey {
+                    columns: &["template_id"],
+                    module: Some("customise"),
+                    table: "page_template",
+                    references: &["id"],
+                    on_delete: OnDelete::Cascade,
+                },
+                ForeignKey {
+                    columns: &["group_id"],
+                    module: None,
+                    table: "system_group",
+                    references: &["id"],
+                    on_delete: OnDelete::Cascade,
+                },
+            ],
+            ..Table::EMPTY
+        })],
+    },
 ];

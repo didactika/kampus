@@ -37,6 +37,7 @@
 
 pub mod brand;
 pub mod declarations;
+pub mod effective;
 pub mod export;
 pub mod field;
 pub mod flag;
@@ -46,6 +47,7 @@ pub mod layout;
 pub mod menu;
 pub mod rule;
 pub mod run;
+pub mod template;
 pub mod term;
 pub mod theme;
 pub mod values;
@@ -67,6 +69,7 @@ pub(crate) fn refuse_below_lock(current: Origin, scope: ScopeId) -> Result<()> {
             scope: at,
             locked: true,
         } if at != scope => Err(Error::conflict("customise.locked_above")),
+        Origin::Template { locked: true, .. } => Err(Error::conflict("customise.locked_above")),
         _ => Ok(()),
     }
 }

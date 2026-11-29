@@ -34,6 +34,7 @@
 
 //! The service API of courses, one file per area, and the checks every area shares.
 
+pub mod audience;
 pub mod category;
 pub mod course;
 pub mod field;

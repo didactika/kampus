@@ -96,6 +96,10 @@ package users {
     * account_id : uuid <<PK, FK>>
     * origin : text <<PK>>
   }
+  entity page_template_system_group {
+    * template_id : uuid <<PK, FK>>
+    * group_id : uuid <<PK, FK>>
+  }
 }
 
 password ||--|| account
@@ -109,6 +113,7 @@ one_time_token }o--|| account
 profile ||--|| account
 account_field }o--|| account
 system_group_member }o--|| system_group
+page_template_system_group }o--|| system_group
 system_group_member }o--|| account
 account_reference }o--|| account
 system_group_reference }o--|| system_group

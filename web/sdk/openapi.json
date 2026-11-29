@@ -304,6 +304,20 @@
         "type": "object"
       },
       "Applied": {
+        "description": "The job that applies a template.",
+        "properties": {
+          "job": {
+            "description": "The job, which goes on in the background.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "type": "object"
+      },
+      "Applied2": {
         "description": "How many members a group has after its rule was applied.",
         "properties": {
           "members": {
@@ -315,6 +329,34 @@
         },
         "required": [
           "members"
+        ],
+        "type": "object"
+      },
+      "AudienceLabel": {
+        "description": "A target of an audience with what names it.",
+        "properties": {
+          "detail": {
+            "default": null,
+            "description": "What it belongs to, such as the course of a group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name; empty when no module names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "detail"
         ],
         "type": "object"
       },
@@ -3485,6 +3527,22 @@
           }
         ]
       },
+      "Listed": {
+        "description": "The templates of a page kind.",
+        "properties": {
+          "items": {
+            "description": "The templates of the scope in their order, then those of the scopes above it.",
+            "items": {
+              "$ref": "#/components/schemas/TemplateSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Lists": {
         "description": "How the lists of a campus page.",
         "properties": {
@@ -4166,6 +4224,36 @@
             },
             "required": [
               "from",
+              "scope",
+              "locked"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A page template that reaches the reader stands in for the layout of the scope that owns it.",
+            "properties": {
+              "from": {
+                "const": "template",
+                "type": "string"
+              },
+              "locked": {
+                "description": "Whether it locks its arrangement for the scopes below its owner.",
+                "type": "boolean"
+              },
+              "scope": {
+                "description": "The scope that owns it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "template": {
+                "description": "The template.",
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "template",
               "scope",
               "locked"
             ],
@@ -5375,6 +5463,28 @@
         ],
         "type": "object"
       },
+      "Reach": {
+        "description": "How far a template reaches, counted before it is applied.",
+        "properties": {
+          "own": {
+            "description": "How many of them have an arrangement of their own, which applying it discards.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reached": {
+            "description": "The people, or the pages, it reaches.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reached",
+          "own"
+        ],
+        "type": "object"
+      },
       "ReadAll": {
         "description": "How many notifications were marked read.",
         "properties": {
@@ -5961,6 +6071,30 @@
             "type": "string"
           }
         ]
+      },
+      "RoleAudience": {
+        "description": "The holders of a role in a scope or below it.",
+        "properties": {
+          "role": {
+            "description": "The role.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "within": {
+            "default": null,
+            "description": "The scope it is held in or below; the owner of the template when absent.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "within"
+        ],
+        "type": "object"
       },
       "RoleView": {
         "description": "A role of a campus with the value it gives each permission.",
@@ -7305,6 +7439,72 @@
         ]
       },
       "Template": {
+        "description": "A page template with its audiences.",
+        "properties": {
+          "audiences": {
+            "$ref": "#/components/schemas/TemplateAudiences",
+            "description": "Whom or what it reaches."
+          },
+          "code": {
+            "description": "Its code, unique among the templates of the page kind of its scope.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inherited": {
+            "description": "Whether it belongs to a scope above the one it is listed for, which only reads it.",
+            "type": "boolean"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name in each language, by language tag.",
+            "type": "object"
+          },
+          "locked": {
+            "description": "Whether it locks its arrangement over the own arrangements of the scopes below its owner.",
+            "type": "boolean"
+          },
+          "page_kind": {
+            "description": "The page kind it arranges.",
+            "type": "string"
+          },
+          "position": {
+            "description": "Its place in the order of the templates of the page kind of its scope: the first that reaches someone wins.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "description": "The scope that owns it and gives it to its audience.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version, which a change names.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "page_kind",
+          "code",
+          "labels",
+          "position",
+          "locked",
+          "inherited",
+          "version",
+          "audiences"
+        ],
+        "type": "object"
+      },
+      "Template2": {
         "description": "A template of a campus for a type, a channel and a language.",
         "properties": {
           "body": {
@@ -7334,6 +7534,123 @@
           "locale",
           "subject",
           "body"
+        ],
+        "type": "object"
+      },
+      "TemplateAudiences": {
+        "description": "Whom or what a template reaches, as the editor shows it.",
+        "properties": {
+          "accounts": {
+            "description": "Accounts picked one by one.",
+            "items": {
+              "$ref": "#/components/schemas/AudienceLabel"
+            },
+            "type": "array"
+          },
+          "group_sets": {
+            "description": "Group sets, whose groups it reaches.",
+            "items": {
+              "$ref": "#/components/schemas/AudienceLabel"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "description": "Course groups.",
+            "items": {
+              "$ref": "#/components/schemas/AudienceLabel"
+            },
+            "type": "array"
+          },
+          "places": {
+            "description": "Places: categories or courses; for a personal page the people with a role there, otherwise the pages there.",
+            "items": {
+              "$ref": "#/components/schemas/AudienceLabel"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "description": "Holders now of a role in a scope or below it.",
+            "items": {
+              "$ref": "#/components/schemas/RoleAudience"
+            },
+            "type": "array"
+          },
+          "system_groups": {
+            "description": "System groups.",
+            "items": {
+              "$ref": "#/components/schemas/AudienceLabel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts",
+          "roles",
+          "places",
+          "groups",
+          "group_sets",
+          "system_groups"
+        ],
+        "type": "object"
+      },
+      "TemplateSummary": {
+        "description": "A page template as listed: without its audiences.",
+        "properties": {
+          "code": {
+            "description": "Its code, unique among the templates of the page kind of its scope.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inherited": {
+            "description": "Whether it belongs to a scope above the one it is listed for, which only reads it.",
+            "type": "boolean"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name in each language, by language tag.",
+            "type": "object"
+          },
+          "locked": {
+            "description": "Whether it locks its arrangement over the own arrangements of the scopes below its owner.",
+            "type": "boolean"
+          },
+          "page_kind": {
+            "description": "The page kind it arranges.",
+            "type": "string"
+          },
+          "position": {
+            "description": "Its place in the order of the templates of the page kind of its scope: the first that reaches someone wins.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "description": "The scope that owns it and gives it to its audience.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version, which a change names.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "page_kind",
+          "code",
+          "labels",
+          "position",
+          "locked",
+          "inherited",
+          "version"
         ],
         "type": "object"
       },
@@ -18431,7 +18748,7 @@
             "token": []
           }
         ],
-        "summary": "The layout of a kind of page in a scope",
+        "summary": "The layout of a kind of page in a scope, or previewed as a person (query `for`)",
         "tags": [
           "customise"
         ]
@@ -19249,6 +19566,245 @@
         ]
       }
     },
+    "/customise/scopes/{scope}/templates": {
+      "get": {
+        "operationId": "get_customise_scopes_scope_templates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The page templates of a page kind a scope gives (query `page_kind`), then those of the scopes above it",
+        "tags": [
+          "customise"
+        ]
+      },
+      "post": {
+        "operationId": "post_customise_scopes_scope_templates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A template to create.",
+                "properties": {
+                  "code": {
+                    "description": "Its code.",
+                    "type": "string"
+                  },
+                  "from": {
+                    "default": null,
+                    "description": "A scope whose page, as it resolves for the creator, it starts as; empty when absent.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Its name in each language, by language tag; at least one.",
+                    "type": "object"
+                  },
+                  "locked": {
+                    "default": false,
+                    "description": "Whether it locks its arrangement over the own arrangements below its owner.",
+                    "type": "boolean"
+                  },
+                  "page_kind": {
+                    "description": "The page kind it arranges.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "page_kind",
+                  "code",
+                  "labels"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Create a page template in a scope",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/scopes/{scope}/templates/order": {
+      "put": {
+        "operationId": "put_customise_scopes_scope_templates_order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A new order of the templates of a page kind.",
+                "properties": {
+                  "page_kind": {
+                    "description": "The page kind.",
+                    "type": "string"
+                  },
+                  "templates": {
+                    "description": "Every template of the scope for the page kind, the first first.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "page_kind",
+                  "templates"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Put the page templates of a page kind of a scope in a new order",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
     "/customise/scopes/{scope}/terms": {
       "get": {
         "operationId": "get_customise_scopes_scope_terms",
@@ -19753,6 +20309,654 @@
           }
         ],
         "summary": "The theme of a scope as CSS custom properties",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/templates/{id}": {
+      "delete": {
+        "operationId": "delete_customise_templates_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a page template with its arrangement and its audiences",
+        "tags": [
+          "customise"
+        ]
+      },
+      "get": {
+        "operationId": "get_customise_templates_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page template with its audiences",
+        "tags": [
+          "customise"
+        ]
+      },
+      "put": {
+        "operationId": "put_customise_templates_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A new code and new names of a template.",
+                "properties": {
+                  "code": {
+                    "description": "Its code.",
+                    "type": "string"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Its name in each language.",
+                    "type": "object"
+                  },
+                  "version": {
+                    "description": "The version it was read at.",
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "code",
+                  "labels",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Rename a page template",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/templates/{id}/apply": {
+      "post": {
+        "operationId": "post_customise_templates_id_apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Discard in the background the own arrangements of the pages a page template reaches",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/templates/{id}/audiences": {
+      "put": {
+        "operationId": "put_customise_templates_id_audiences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The whole audience a template is given, which replaces the one it had.",
+                "properties": {
+                  "accounts": {
+                    "default": [],
+                    "description": "Accounts picked one by one.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "group_sets": {
+                    "default": [],
+                    "description": "Group sets.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "groups": {
+                    "default": [],
+                    "description": "Course groups.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "places": {
+                    "default": [],
+                    "description": "Categories or courses.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "roles": {
+                    "default": [],
+                    "description": "Holders of roles.",
+                    "items": {
+                      "description": "The holders of a role in a scope or below it.",
+                      "properties": {
+                        "role": {
+                          "description": "The role.",
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "within": {
+                          "default": null,
+                          "description": "The scope it is held in or below; the owner of the template when absent.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "role"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "system_groups": {
+                    "default": [],
+                    "description": "System groups.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace whom or what a page template reaches",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/templates/{id}/layout": {
+      "get": {
+        "operationId": "get_customise_templates_id_layout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The arrangement of a page template",
+        "tags": [
+          "customise"
+        ]
+      },
+      "put": {
+        "operationId": "put_customise_templates_id_layout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "An arrangement of a template.",
+                "properties": {
+                  "locked": {
+                    "default": false,
+                    "description": "Whether it locks its arrangement over the own arrangements below its owner.",
+                    "type": "boolean"
+                  },
+                  "placements": {
+                    "description": "Its widgets, each a rectangle of cells of the grid.",
+                    "items": {
+                      "description": "A widget on the grid of a layout: the rectangle of cells it takes, and its settings.",
+                      "properties": {
+                        "grows": {
+                          "default": false,
+                          "description": "Whether its height is the height of its content rather than its rows, as its widget declares on the page kind;\ngiven by the server and ignored when a layout is written.",
+                          "type": "boolean"
+                        },
+                        "h": {
+                          "description": "How many rows it takes, within the sizes the widget declares for the page kind.",
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "held": {
+                          "default": false,
+                          "description": "Whether a scope above locked it on this page, so it shows as that scope placed it; given by the server and\nignored when a layout is written.",
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "default": false,
+                          "description": "Whether the scope it is placed in locks it for the scopes below: there it shows as placed here, and it cannot\nbe moved, resized, edited or removed.",
+                          "type": "boolean"
+                        },
+                        "permission": {
+                          "default": null,
+                          "description": "The permission a person needs to see it; everyone who sees the page when absent.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pinned": {
+                          "default": false,
+                          "description": "Whether the person pinned it where it is; otherwise it rises to the widgets above it, so no row is left empty.",
+                          "type": "boolean"
+                        },
+                        "settings": {
+                          "additionalProperties": true,
+                          "default": {},
+                          "description": "Its settings, each of the kind the widget declares; the defaults fill what is left out.",
+                          "type": "object"
+                        },
+                        "w": {
+                          "description": "How many columns it takes, within the sizes the widget declares for the page kind.",
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "widget": {
+                          "description": "The widget, by code.",
+                          "type": "string"
+                        },
+                        "x": {
+                          "description": "The first column it takes, from 0.",
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "description": "The first row it takes, from 0.",
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "widget",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "placements"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Place widgets on the grid of a page template",
+        "tags": [
+          "customise"
+        ]
+      }
+    },
+    "/customise/templates/{id}/reach": {
+      "get": {
+        "operationId": "get_customise_templates_id_reach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reach"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "How many people or pages a page template reaches, and how many have their own arrangement",
         "tags": [
           "customise"
         ]
@@ -25549,7 +26753,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Template"
+                    "$ref": "#/components/schemas/Template2"
                   },
                   "type": "array"
                 }
@@ -25647,7 +26851,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Template"
+                  "$ref": "#/components/schemas/Template2"
                 }
               }
             },
@@ -33490,7 +34694,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Applied"
+                  "$ref": "#/components/schemas/Applied2"
                 }
               }
             },

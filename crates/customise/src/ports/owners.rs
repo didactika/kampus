@@ -37,12 +37,26 @@
 use async_trait::async_trait;
 use kampus_access::{PrincipalId, ScopeId};
 use kampus_common::Result;
+use sqlx::PgConnection;
 
 /// Who owns a scope of a person.
 #[async_trait]
 pub trait ScopeOwners: Send + Sync + std::fmt::Debug {
     /// The person a scope belongs to; none for a scope that is not a person's.
     async fn owner_of(&self, scope: ScopeId) -> Result<Option<PrincipalId>>;
+
+    /// The person a scope belongs to, read on the caller's connection. It falls back on [`ScopeOwners::owner_of`],
+    /// which takes a connection of its own while the caller holds one: an implementation that reads the database
+    /// overrides it.
+    async fn owner_of_in(&self, _conn: &mut PgConnection, scope: ScopeId) -> Result<Option<PrincipalId>> {
+        self.owner_of(scope).await
+    }
+
+    /// The scopes of some people, on the caller's connection; a person without one is left out, and none are known
+    /// until an implementation answers.
+    async fn scopes_of_in(&self, _conn: &mut PgConnection, _people: &[PrincipalId]) -> Result<Vec<ScopeId>> {
+        Ok(Vec::new())
+    }
 }
 
 /// No scope belongs to anyone: personal pages are arranged only by who may arrange the scope, until accounts answer.

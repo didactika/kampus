@@ -151,8 +151,8 @@ async fn world() -> World {
         &kampus_access::MODULE,
         &kampus_identity::MODULE,
         &kampus_files::MODULE,
-        &kampus_users::MODULE,
         &kampus_customise::MODULE,
+        &kampus_users::MODULE,
         &kampus_courses::MODULE,
         &kampus_enrol::MODULE,
     ];

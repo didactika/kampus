@@ -30,8 +30,21 @@ class "Custom field value" as Customfieldvalue {
 }
 class "Layout" as Layout {
   page kind
-  scope
+  scope or template
+  locked
   version
+}
+class "Page template" as Pagetemplate {
+  owner scope
+  page kind
+  code
+  names per language
+  position
+  version
+}
+class "Template audience" as Templateaudience {
+  kind
+  target
 }
 class "Widget placement" as Widgetplacement {
   region
@@ -80,5 +93,7 @@ class "Customisation package" as Customisationpackage {
 Termoverride "*" --> "1" Term
 Customfieldvalue "*" --> "1" Customfield
 Widgetplacement "*" --> "1" Layout
+Layout "0..1" --> "0..1" Pagetemplate : body of
+Templateaudience "*" --> "1" Pagetemplate
 Rulerun "*" --> "1" Rule
 @enduml

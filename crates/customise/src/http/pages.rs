@@ -37,7 +37,7 @@
 
 use std::collections::BTreeMap;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -57,7 +57,7 @@ use crate::{MenuItem, Placement};
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/scopes/{scope}/layouts/{page_kind}",
-        "The layout of a kind of page in a scope",
+        "The layout of a kind of page in a scope, or previewed as a person (query `for`)",
     )
     .returns::<crate::Layout>(),
     Operation::put(
@@ -124,6 +124,14 @@ struct LayoutBody {
     locked: bool,
 }
 
+/// Whom a page is previewed as.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct Preview {
+    /// The account the page is read as, read-only; the caller when absent.
+    #[serde(default, rename = "for")]
+    person: Option<String>,
+}
+
 /// A menu to set.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct MenuBody {
@@ -149,10 +157,16 @@ async fn layout(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path((scope, page_kind)): Path<(String, String)>,
+    Query(preview): Query<Preview>,
 ) -> ApiResult<Response> {
+    let person = preview
+        .person
+        .as_deref()
+        .map(id::<kampus_access::PrincipalId>)
+        .transpose()?;
     let layout = shared
         .customise()?
-        .layout(&caller.actor, &page_kind, id(&scope)?)
+        .layout_for(&caller.actor, &page_kind, id(&scope)?, person)
         .await?;
     Ok(Json(layout).into_response())
 }
