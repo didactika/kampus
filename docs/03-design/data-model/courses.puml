@@ -12,6 +12,7 @@ entity category {
   code : text
   sort_key : text
   visibility : text
+  search_text : text
 }
 entity course {
   * id : uuid <<PK>>
@@ -25,6 +26,7 @@ entity course {
   ends_at : timestamptz
   state : text
   visibility : text
+  search_text : text
 }
 entity course_layout_setting {
   * course_id : uuid <<PK, FK>>
@@ -78,6 +80,38 @@ entity page_template_group_set {
   * set_id : uuid <<PK, FK>>
 }
 
+entity catalogue_field {
+  * id : uuid <<PK>>
+  scope_id : uuid <<FK>>
+  usage : text
+  field_id : uuid <<FK>>
+  attribute : text
+  descending : boolean
+  position : integer
+}
+entity saved_search {
+  * id : uuid <<PK>>
+  scope_id : uuid <<FK>>
+  code : text
+  labels : jsonb
+  q : text
+  states : text[]
+  sort_field_id : uuid <<FK>>
+  sort_attribute : text
+  view : text
+  size : integer
+  position : integer
+  created_by : uuid <<FK>>
+}
+entity saved_search_category {
+  * search_id : uuid <<PK, FK>>
+  * category_id : uuid <<PK, FK>>
+}
+entity saved_search_choice {
+  * search_id : uuid <<PK, FK>>
+  * choice_id : uuid <<PK, FK>>
+}
+
 entity category_reference {
   * campus_id : uuid <<PK, FK>>
   * system : text <<PK>>
@@ -123,6 +157,9 @@ group_set_group }o--|| group
 page_template_group }o--|| group
 page_template_group_set }o--|| group_set
 course_field }o--|| course
+saved_search_category }o--|| saved_search
+saved_search_category }o--|| category
+saved_search_choice }o--|| saved_search
 category_reference }o--|| category
 course_reference }o--|| course
 section_reference }o--|| section

@@ -816,6 +816,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/courses/campuses/{campus}/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the courses of a campus the caller sees, with facets counted over those that match: query `q` (every word, ignoring case and accents), `category` (with its subcategories), `state`, `language` and `field.<code>` (each repeated: any value of one, all of them), `sort` (an order the catalogue offers), `page` (from 1), `size` (a size offered, or 0 for every course up to 500), `search` (a saved search to start from) and `locale` (the reader's language) */
+        get: operations["get_courses_campuses_campus_catalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/campuses/{campus}/catalogue/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The facets, fields of a card and orders of the catalogue of a campus, with where each list comes from */
+        get: operations["get_courses_campuses_campus_catalogue_config"];
+        /** Replace the lists the campus sets for its catalogue; a list left empty is the one of the scopes above */
+        put: operations["put_courses_campuses_campus_catalogue_config"];
+        post?: never;
+        /** Remove the lists the campus sets, which then takes those of the scopes above */
+        delete: operations["delete_courses_campuses_campus_catalogue_config"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/campuses/{campus}/categories": {
         parameters: {
             query?: never;
@@ -844,6 +880,41 @@ export type paths = {
         get?: never;
         /** Update the category a system knows by an identifier; 201 when it was created last under its parent */
         put: operations["put_courses_campuses_campus_categories_by_reference_system_external_id"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/campuses/{campus}/saved-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved searches of the catalogue of a campus, in their order */
+        get: operations["get_courses_campuses_campus_saved_searches"];
+        put?: never;
+        /** Add a saved search to the catalogue of a campus, after its others */
+        post: operations["post_courses_campuses_campus_saved_searches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/campuses/{campus}/saved-searches/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put the saved searches of a campus in a new order, naming each once */
+        put: operations["put_courses_campuses_campus_saved_searches_order"];
         post?: never;
         delete?: never;
         options?: never;
@@ -887,6 +958,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/courses/categories/{id}/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the courses of a category and its subcategories, with the query of the catalogue of a campus */
+        get: operations["get_courses_categories_id_catalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/categories/{id}/catalogue/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The facets, fields of a card and orders of the catalogue of a category, with where each list comes from */
+        get: operations["get_courses_categories_id_catalogue_config"];
+        /** Replace the lists the category sets for its catalogue; a list left empty is the one of the scopes above */
+        put: operations["put_courses_categories_id_catalogue_config"];
+        post?: never;
+        /** Remove the lists the category sets, which then takes those of the scopes above */
+        delete: operations["delete_courses_categories_id_catalogue_config"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/categories/{id}/courses": {
         parameters: {
             query?: never;
@@ -916,6 +1023,41 @@ export type paths = {
         put?: never;
         /** Move a category under another parent and/or between two siblings */
         post: operations["post_courses_categories_id_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/categories/{id}/saved-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved searches of the catalogue of a category, those of the scopes above first */
+        get: operations["get_courses_categories_id_saved_searches"];
+        put?: never;
+        /** Add a saved search to the catalogue of a category, after its others */
+        post: operations["post_courses_categories_id_saved_searches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/categories/{id}/saved-searches/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put the saved searches of a category in a new order, naming each once */
+        put: operations["put_courses_categories_id_saved_searches_order"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1129,6 +1271,25 @@ export type paths = {
         post?: never;
         /** Remove a manual membership */
         delete: operations["delete_courses_groups_id_members_account"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/saved-searches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A saved search, with its version as ETag */
+        get: operations["get_courses_saved_searches_id"];
+        /** Replace a saved search */
+        put: operations["put_courses_saved_searches_id"];
+        post?: never;
+        /** Delete a saved search */
+        delete: operations["delete_courses_saved_searches_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4626,6 +4787,97 @@ export type components = {
             /** @description The type. */
             type: string;
         };
+        /** @description A page of the catalogue of a campus or a category. */
+        Catalogue: {
+            /** @description The fields of a card, in order. */
+            card: components["schemas"]["Labelled"][];
+            /** @description The facets, with counts over the courses that match. */
+            facets: components["schemas"]["Facet"][];
+            /** @description The courses of the page, in order. */
+            items: components["schemas"]["CatalogueItem"][];
+            /**
+             * Format: uint32
+             * @description The page, from 1.
+             */
+            page: number;
+            /** @description The code of the saved search the page started from, when it exists. */
+            search: string | null;
+            /** @description The saved searches offered, from the campus down. */
+            searches: components["schemas"]["Labelled"][];
+            /**
+             * Format: uint32
+             * @description The size of page; 0 when every course is on it.
+             */
+            size: number;
+            /** @description The sizes of page offered, smallest first; 0 (every course) is also taken when at most 500 match. */
+            sizes: number[];
+            /** @description The code of the order used. */
+            sort: string;
+            /** @description The orders offered, the first the default. */
+            sorts: components["schemas"]["Labelled"][];
+            /**
+             * Format: uint
+             * @description How many courses match.
+             */
+            total: number;
+            /** @description How the courses are laid out: `grid` or `list`. */
+            view: string;
+        };
+        /** @description The configuration of a catalogue as it applies in a campus or a category. */
+        CatalogueConfig: {
+            /** @description The fields of a card. */
+            card: components["schemas"]["ConfiguredList"];
+            /** @description The facets. */
+            facets: components["schemas"]["ConfiguredList"];
+            /** @description The orders, the first the default. */
+            sorts: components["schemas"]["ConfiguredList"];
+        };
+        /** @description A course of a page of the catalogue. */
+        CatalogueItem: {
+            /** @description Its category. */
+            category: components["schemas"]["ItemCategory"];
+            /** @description Its code. */
+            code: string | null;
+            /**
+             * Format: date-time
+             * @description When it ends.
+             */
+            ends_at: string | null;
+            /** @description What it shows for each field of the card, by the code of the field of the card; null when it has nothing. */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** @description Its full name. */
+            full_name: string;
+            /**
+             * @description Whether learners do not see it: it or a category above it is hidden now, or it is a draft or scheduled for
+             *     deletion; only who may see it so gets it.
+             */
+            hidden: boolean;
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            id: string;
+            /** @description The language it is given in, when forced. */
+            language_code: string | null;
+            /**
+             * Format: uuid
+             * @description Its scope.
+             */
+            scope: string;
+            /** @description Its short name. */
+            short_name: string;
+            /**
+             * Format: date-time
+             * @description When it starts.
+             */
+            starts_at: string | null;
+            /** @description Its lifecycle state. */
+            state: components["schemas"]["CourseState"];
+            /** @description Its summary. */
+            summary: string | null;
+        };
         /** @description A course category. */
         Category: {
             /**
@@ -4756,6 +5008,38 @@ export type components = {
             show_when_unmet: boolean;
             /** @description The tree. */
             tree: components["schemas"]["ConditionNode"];
+        };
+        /** @description An entry of a list as the catalogue uses it, with its code and what it says. */
+        ConfiguredEntry: {
+            /**
+             * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+             *     `name`, `code`, `starts` or `newest` as orders.
+             */
+            attribute?: string | null;
+            /** @description Its code: the attribute, or `field.<code>`. */
+            code: string;
+            /**
+             * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+             * @default false
+             */
+            descending: boolean;
+            /**
+             * Format: uuid
+             * @description The custom field.
+             */
+            field?: string | null;
+            /** @description What it says: the code of an attribute, the name of a field. */
+            label: string;
+        };
+        /** @description A list of a catalogue and where it comes from. */
+        ConfiguredList: {
+            /** @description The entries, in order. */
+            entries: components["schemas"]["ConfiguredEntry"][];
+            /**
+             * Format: uuid
+             * @description The scope that sets it; absent when no scope does and the default applies.
+             */
+            from: string | null;
         };
         /** @description A conversation between people: two, a group someone gathered, or the members of a group of a course. */
         Conversation: {
@@ -5355,6 +5639,38 @@ export type components = {
             /** @description The system, such as `sis` or `lms`: lowercase letters, digits, `_`, `-` and `.`. */
             system: string;
         };
+        /** @description A facet of the catalogue: the values courses can be narrowed by, with their counts. */
+        Facet: {
+            /** @description Its code, which is also its parameter: `category`, `state`, `language` or `field.<code>`. */
+            code: string;
+            /** @description What it counts by. */
+            kind: components["schemas"]["FacetKind"];
+            /** @description What it says. */
+            label: string;
+            /** @description Its values; those no course of the result has are left out unless asked for. */
+            values: components["schemas"]["FacetValue"][];
+        };
+        /** @description What a facet counts by. */
+        FacetKind: "category" | "state" | "language" | "field";
+        /** @description One value of a facet, with how many courses of the result have it. */
+        FacetValue: {
+            /** @description The subcategories of a category, in their order. */
+            children?: components["schemas"]["FacetValue"][];
+            /**
+             * @description The value, as the parameter of the facet takes it: the id of a category, a state, a language, the code of a
+             *     choice, or `true` and `false`.
+             */
+            code: string;
+            /**
+             * Format: uint
+             * @description How many courses have it, among those that match every other facet (a category counts its subcategories).
+             */
+            count: number;
+            /** @description What it says. */
+            label: string;
+            /** @description Whether the query asks for it. */
+            selected: boolean;
+        };
         /** @description The kind of a second factor. */
         FactorKind: "totp" | "passkey" | "email";
         /** @description A personal feed: a secret address a calendar application reads what its owner sees from. */
@@ -5914,6 +6230,16 @@ export type components = {
             /** @description `pending`, `completed` or `failed`. */
             state: string;
         };
+        /** @description The category a course is in, with the names from the top of its campus. */
+        ItemCategory: {
+            /**
+             * Format: uuid
+             * @description The category.
+             */
+            id: string;
+            /** @description The names of the categories from the top down to it. */
+            path: string[];
+        };
         /** @description What an item of a calendar is. */
         ItemKind: "entry" | "opens" | "due" | "closes" | "cutoff" | "imported";
         /** @description The outcome of enrolling oneself. */
@@ -5933,6 +6259,16 @@ export type components = {
              * @description The request.
              */
             request: string;
+        };
+        /**
+         * @description A code with what it says: a facet, an order or a field of a card. Own attributes are named by their code, which
+         *     the client says in the reader's language; custom fields by their name.
+         */
+        Labelled: {
+            /** @description Its code: an attribute such as `name`, or `field.<code>` for a custom field. */
+            code: string;
+            /** @description What it says. */
+            label: string;
         };
         /** @description The languages of the site. */
         Languages: {
@@ -7265,6 +7601,56 @@ export type components = {
             actions: components["schemas"]["RuleActionInfo"][];
             /** @description The events, by code. */
             triggers: components["schemas"]["RuleTrigger"][];
+        };
+        /** @description A saved search. */
+        SavedSearch: {
+            /** @description The categories it narrows to, each with its subcategories; those deleted since are gone. */
+            categories: string[];
+            /** @description Its code, unique in its scope, which pages and widgets name it by. */
+            code: string;
+            /** @description Whether that order goes the other way. */
+            descending: boolean;
+            /** @description The choices of custom fields it narrows to, by field code; those deleted since are gone. */
+            fields: {
+                [key: string]: string[];
+            };
+            /**
+             * Format: uuid
+             * @description The saved search.
+             */
+            id: string;
+            /** @description What it is called in each language, by language tag. */
+            labels: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uint32
+             * @description Its place among the saved searches of its scope.
+             */
+            position: number;
+            /** @description The text it searches. */
+            q: string;
+            /**
+             * Format: uuid
+             * @description The campus or category it belongs to.
+             */
+            scope: string;
+            /**
+             * Format: uint32
+             * @description Its size of page; as the catalogue when absent.
+             */
+            size: number | null;
+            /** @description The code of the order it uses, one the catalogue offers; the default when absent. */
+            sort: string | null;
+            /** @description The states it narrows to. */
+            states: components["schemas"]["CourseState"][];
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
+            /** @description How it lays courses out; as the catalogue when absent. */
+            view: string | null;
         };
         /**
          * @description An ordered list of items used instead of numbers; a new version is a new row, and a record keeps the
@@ -10622,6 +11008,204 @@ export interface operations {
             };
         };
     };
+    get_courses_campuses_campus_catalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_campuses_campus_catalogue_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_campuses_campus_catalogue_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The fields of a card, in order.
+                     * @default []
+                     */
+                    card?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                    /**
+                     * @description The facets, in order.
+                     * @default []
+                     */
+                    facets?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                    /**
+                     * @description The orders, the first the default.
+                     * @default []
+                     */
+                    sorts?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_courses_campuses_campus_catalogue_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_courses_campuses_campus_categories: {
         parameters: {
             query?: never;
@@ -10826,6 +11410,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_campuses_campus_saved_searches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_courses_campuses_campus_saved_searches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The categories it narrows to, of its campus and inside its category.
+                     * @default []
+                     */
+                    categories?: string[];
+                    /** @description Its code: lowercase letters, digits and `_`. */
+                    code: string;
+                    /**
+                     * @description Whether that order goes the other way.
+                     * @default false
+                     */
+                    descending?: boolean;
+                    /**
+                     * @description The choices it narrows to, by the code of a public choice field of courses.
+                     * @default {}
+                     */
+                    fields?: {
+                        [key: string]: string[];
+                    };
+                    /** @description What it is called in each language, at least one. */
+                    labels: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * @description The text it searches.
+                     * @default
+                     */
+                    q?: string;
+                    /**
+                     * Format: uint32
+                     * @description A size of page from 1 to 500.
+                     * @default null
+                     */
+                    size?: number | null;
+                    /**
+                     * @description The code of an order the catalogue offers.
+                     * @default null
+                     */
+                    sort?: string | null;
+                    /**
+                     * @description The states it narrows to.
+                     * @default []
+                     */
+                    states?: ("draft" | "published" | "archived" | "deletion_scheduled")[];
+                    /**
+                     * @description `grid` or `list`.
+                     * @default null
+                     */
+                    view?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_campuses_campus_saved_searches_order: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Every saved search of the scope, once each, in the new order. */
+                    searches: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -11082,6 +11826,204 @@ export interface operations {
             };
         };
     };
+    get_courses_categories_id_catalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_categories_id_catalogue_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_categories_id_catalogue_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The fields of a card, in order.
+                     * @default []
+                     */
+                    card?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                    /**
+                     * @description The facets, in order.
+                     * @default []
+                     */
+                    facets?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                    /**
+                     * @description The orders, the first the default.
+                     * @default []
+                     */
+                    sorts?: {
+                        /**
+                         * @description The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;
+                         *     `name`, `code`, `starts` or `newest` as orders.
+                         */
+                        attribute?: string | null;
+                        /**
+                         * @description For an order, whether it goes the other way: Z to A, latest first, oldest first.
+                         * @default false
+                         */
+                        descending?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description The custom field.
+                         */
+                        field?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_courses_categories_id_catalogue_config: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueConfig"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_courses_categories_id_courses: {
         parameters: {
             query?: never;
@@ -11282,6 +12224,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_categories_id_saved_searches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_courses_categories_id_saved_searches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The categories it narrows to, of its campus and inside its category.
+                     * @default []
+                     */
+                    categories?: string[];
+                    /** @description Its code: lowercase letters, digits and `_`. */
+                    code: string;
+                    /**
+                     * @description Whether that order goes the other way.
+                     * @default false
+                     */
+                    descending?: boolean;
+                    /**
+                     * @description The choices it narrows to, by the code of a public choice field of courses.
+                     * @default {}
+                     */
+                    fields?: {
+                        [key: string]: string[];
+                    };
+                    /** @description What it is called in each language, at least one. */
+                    labels: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * @description The text it searches.
+                     * @default
+                     */
+                    q?: string;
+                    /**
+                     * Format: uint32
+                     * @description A size of page from 1 to 500.
+                     * @default null
+                     */
+                    size?: number | null;
+                    /**
+                     * @description The code of an order the catalogue offers.
+                     * @default null
+                     */
+                    sort?: string | null;
+                    /**
+                     * @description The states it narrows to.
+                     * @default []
+                     */
+                    states?: ("draft" | "published" | "archived" | "deletion_scheduled")[];
+                    /**
+                     * @description `grid` or `list`.
+                     * @default null
+                     */
+                    view?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_categories_id_saved_searches_order: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Every saved search of the scope, once each, in the new order. */
+                    searches: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -12176,6 +13278,157 @@ export interface operations {
             };
             path: {
                 account: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_saved_searches_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_saved_searches_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The categories it narrows to, of its campus and inside its category.
+                     * @default []
+                     */
+                    categories?: string[];
+                    /** @description Its code: lowercase letters, digits and `_`. */
+                    code: string;
+                    /**
+                     * @description Whether that order goes the other way.
+                     * @default false
+                     */
+                    descending?: boolean;
+                    /**
+                     * @description The choices it narrows to, by the code of a public choice field of courses.
+                     * @default {}
+                     */
+                    fields?: {
+                        [key: string]: string[];
+                    };
+                    /** @description What it is called in each language, at least one. */
+                    labels: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * @description The text it searches.
+                     * @default
+                     */
+                    q?: string;
+                    /**
+                     * Format: uint32
+                     * @description A size of page from 1 to 500.
+                     * @default null
+                     */
+                    size?: number | null;
+                    /**
+                     * @description The code of an order the catalogue offers.
+                     * @default null
+                     */
+                    sort?: string | null;
+                    /**
+                     * @description The states it narrows to.
+                     * @default []
+                     */
+                    states?: ("draft" | "published" | "archived" | "deletion_scheduled")[];
+                    /**
+                     * @description `grid` or `list`.
+                     * @default null
+                     */
+                    view?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_courses_saved_searches_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
                 id: string;
             };
             cookie?: never;

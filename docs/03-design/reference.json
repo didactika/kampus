@@ -1207,6 +1207,40 @@
           "permission": "courses.course.update",
           "restart_required": false,
           "summary": "How the content of a course presents its sections and activities: an installed outline plugin"
+        },
+        {
+          "accepts": {
+            "default": "grid",
+            "options": [
+              "grid",
+              "list"
+            ],
+            "type": "choice"
+          },
+          "key": "courses.catalogue_view",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "courses.category.manage",
+          "restart_required": false,
+          "summary": "How the catalogue lays its courses out: as a grid of cards or as a list"
+        },
+        {
+          "accepts": {
+            "default": 12,
+            "max": 500,
+            "min": 1,
+            "type": "integer"
+          },
+          "key": "courses.catalogue_size",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "courses.category.manage",
+          "restart_required": false,
+          "summary": "How many courses a page of the catalogue holds when the reader chooses none"
         }
       ],
       "summary": "Categories, courses, sections, groups and group sets",

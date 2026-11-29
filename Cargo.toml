@@ -99,6 +99,7 @@ metrics = "0.24.6"
 metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
 uuid = { version = "1.29.3", features = ["v7", "serde"] }
+unicode-normalization = "0.1.26"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

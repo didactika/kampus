@@ -107,7 +107,12 @@ export default function browse(data) {
   sleep(1 + Math.random() * 2);
 
   group("catalogue", () => {
-    ok([get(`/courses/campuses/${campus}/categories`, "categories"), get(`/courses/categories/${category}/courses?limit=24`, "courses")]);
+    ok([
+      get(`/courses/campuses/${campus}/categories`, "categories"),
+      get(`/courses/categories/${category}/courses?limit=24`, "courses"),
+      get(`/courses/campuses/${campus}/catalogue?page=1`, "catalogue"),
+      get(`/courses/campuses/${campus}/catalogue?q=course&category=${category}&state=published&page=2`, "catalogue search"),
+    ]);
   });
   sleep(1 + Math.random() * 2);
 

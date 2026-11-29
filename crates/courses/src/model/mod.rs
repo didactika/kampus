@@ -33,7 +33,12 @@
 // ------------------------------------------------------------------------------
 
 //! The entities of courses: categories, courses, sections, groups and group sets, with their visibility
-//! and the lifecycle of a course.
+//! and the lifecycle of a course; in [`catalogue`], [`catalogue_config`] and [`saved_search`] the catalogue of a
+//! campus.
+
+pub mod catalogue;
+pub mod catalogue_config;
+pub mod saved_search;
 
 use std::str::FromStr;
 

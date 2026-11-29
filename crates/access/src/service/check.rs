@@ -531,4 +531,68 @@ impl Access {
         allowed.sort();
         Ok(allowed)
     }
+
+    /// The scopes, related to `within`, where an actor holds a permission through its grants, read on the caller's
+    /// connection: only `within` when the permission is allowed there, which then holds for everything below it;
+    /// otherwise every scope of a grant below it that allows it at that scope. A list filters by them in its query,
+    /// before paging; it costs at most one check per grant of the actor, however large the tree. A forbid set below
+    /// a granting scope is not seen here, so what is finally shown is checked once more.
+    ///
+    /// # Errors
+    ///
+    /// A `not_found` error for an unknown scope, an `unavailable` error when the database fails.
+    pub async fn granting_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        within: ScopeId,
+    ) -> Result<Vec<ScopeId>> {
+        if self
+            .evaluate(conn, actor, permission, within, false)
+            .await?
+            .allowed
+        {
+            return Ok(vec![within]);
+        }
+        let below: Vec<uuid::Uuid> = match *actor {
+            Actor::Principal(principal) => sqlx::query_scalar(sql(format!(
+                "select distinct g.scope_id from {grant} g join {closure} c on c.descendant_id = g.scope_id
+                 where c.ancestor_id = $1 and c.depth > 0 and g.principal_id = $2
+                     and g.valid_from <= $3 and (g.valid_until is null or g.valid_until > $3)",
+                grant = self.table("grant"),
+                closure = self.table("scope_closure")
+            )))
+            .bind(within.as_uuid())
+            .bind(principal.as_uuid())
+            .bind(self.now().as_offset_date_time())
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?,
+            Actor::ViewAs(principal, session) => sqlx::query_scalar(sql(format!(
+                "select v.scope_id from {view_as} v join {closure} c on c.descendant_id = v.scope_id
+                 where v.id = $1 and v.principal_id = $2 and v.ended_at is null and c.ancestor_id = $3 and c.depth > 0",
+                view_as = self.table("view_as_session"),
+                closure = self.table("scope_closure")
+            )))
+            .bind(session.as_uuid())
+            .bind(principal.as_uuid())
+            .bind(within.as_uuid())
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?,
+            Actor::Visitor(_) => Vec::new(),
+        };
+        let mut granting = Vec::new();
+        for scope in below.into_iter().map(ScopeId::from_uuid) {
+            if self
+                .evaluate(conn, actor, permission, scope, false)
+                .await?
+                .allowed
+            {
+                granting.push(scope);
+            }
+        }
+        Ok(granting)
+    }
 }

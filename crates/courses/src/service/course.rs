@@ -42,6 +42,7 @@ use sqlx::{PgConnection, Row};
 
 use super::{check_version, instant, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
+use crate::support::fold::folded;
 use crate::support::sort_key;
 use crate::{
     CategoryId, Course, CourseFields, CourseId, CourseState, Courses, DEFAULT_LAYOUT, DELETION_GRACE, Place,
@@ -111,6 +112,16 @@ fn checked(fields: CourseFields) -> Result<CourseFields> {
     })
 }
 
+/// The texts of a course it is searched by, folded: its names, code and summary.
+fn search_text(fields: &CourseFields) -> String {
+    folded([
+        Some(fields.short_name.as_str()),
+        Some(fields.full_name.as_str()),
+        fields.code.as_deref(),
+        fields.summary.as_deref(),
+    ])
+}
+
 /// The principal of an actor, if it acts as one.
 const fn principal(actor: &Actor) -> Option<PrincipalId> {
     match actor {
@@ -162,8 +173,8 @@ impl Courses {
         let (from, until) = window_of(fields.visibility);
         let row = sqlx::query(sql(format!(
             "insert into {} (id, scope_id, campus_id, category_id, short_name, full_name, code, summary,
-             layout_code, language_code, starts_at, ends_at, visibility, visible_from, visible_until, sort_key)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning {COLUMNS}",
+             layout_code, language_code, starts_at, ends_at, visibility, visible_from, visible_until, sort_key, search_text)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning {COLUMNS}",
             self.table("course")
         )))
         .bind(CourseId::generate().as_uuid())
@@ -182,6 +193,7 @@ impl Courses {
         .bind(from)
         .bind(until)
         .bind(&key)
+        .bind(search_text(&fields))
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)
@@ -306,7 +318,7 @@ impl Courses {
         let row = sqlx::query(sql(format!(
             "update {} set short_name = $2, full_name = $3, code = $4, summary = $5, layout_code = $6,
              language_code = $7, starts_at = $8, ends_at = $9, visibility = $10, visible_from = $11,
-             visible_until = $12, version = version + 1 where id = $1 returning {COLUMNS}",
+             visible_until = $12, search_text = $13, version = version + 1 where id = $1 returning {COLUMNS}",
             self.table("course")
         )))
         .bind(id.as_uuid())
@@ -321,6 +333,7 @@ impl Courses {
         .bind(fields.visibility.mode())
         .bind(from)
         .bind(until)
+        .bind(search_text(&fields))
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)

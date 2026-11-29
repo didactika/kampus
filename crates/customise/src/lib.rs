@@ -66,6 +66,7 @@ pub use model::template::{
     TemplateSummary,
 };
 pub use model::theme::Theme;
+pub use model::value::{ChoiceId, FieldChoice, FieldValueView};
 pub use model::{
     Choice, Field, FieldEntry, FieldId, FieldSpec, FieldType, FieldValueId, FieldVisibility, Flag, Origin,
     Term,

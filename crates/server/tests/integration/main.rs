@@ -45,6 +45,7 @@ mod accounts;
 mod activities;
 mod api;
 mod calendar;
+mod catalogue;
 mod completion;
 mod conditions;
 mod courses;

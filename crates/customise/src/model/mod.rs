@@ -42,6 +42,7 @@ pub mod palette;
 pub mod rule;
 pub mod template;
 pub mod theme;
+pub mod value;
 
 use std::str::FromStr;
 

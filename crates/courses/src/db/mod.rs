@@ -35,6 +35,7 @@
 //! The database of courses: the upgrade steps of its schema. Its queries live with the services that run
 //! them.
 
+pub mod search;
 pub mod steps;
 
 pub use steps::STEPS;

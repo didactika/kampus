@@ -45,6 +45,24 @@ class GroupSet {
   code
 }
 class Account <<identity>>
+class CatalogueField {
+  usage : facet | card | sort
+  attribute
+  descending
+  position
+}
+class SavedSearch {
+  code
+  labels
+  text
+  states
+  order
+  view
+  size
+  position
+}
+class CustomField <<customise>>
+class FieldChoice <<customise>>
 
 CourseCategory "0..1" <-- "*" CourseCategory : parent
 Course "*" --> "1" CourseCategory
@@ -59,6 +77,12 @@ GroupMembership "*" --> "1" Group
 GroupMembership "*" --> "1" Account
 GroupSet "*" --> "1" Course
 GroupSet "*" -- "*" Group
+CatalogueField "*" --> "1" Scope : campus or category
+CatalogueField "*" --> "0..1" CustomField
+SavedSearch "*" --> "1" Scope : campus or category
+SavedSearch "*" -- "*" CourseCategory
+SavedSearch "*" -- "*" FieldChoice
+FieldChoice "*" --> "1" CustomField
 CourseCategory --> Scope
 Course --> Scope
 Section --> Scope

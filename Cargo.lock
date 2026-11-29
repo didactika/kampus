@@ -2148,6 +2148,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "unicode-normalization",
  "uuid",
 ]
 
