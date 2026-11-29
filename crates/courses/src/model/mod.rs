@@ -38,6 +38,7 @@
 
 pub mod catalogue;
 pub mod catalogue_config;
+pub mod named;
 pub mod saved_search;
 
 use std::str::FromStr;

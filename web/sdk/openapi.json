@@ -303,6 +303,30 @@
         ],
         "type": "object"
       },
+      "Agenda": {
+        "description": "What a person sees in a window across the calendars they follow.",
+        "properties": {
+          "calendars": {
+            "description": "The calendars they follow: the campus, then categories, then courses, by name.",
+            "items": {
+              "$ref": "#/components/schemas/Followed"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "What happens in the window, in order: their own entries and those of the calendars they follow.",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "calendars"
+        ],
+        "type": "object"
+      },
       "Applied": {
         "description": "The job that applies a template.",
         "properties": {
@@ -2830,6 +2854,47 @@
         ],
         "type": "object"
       },
+      "Followed": {
+        "description": "A calendar a person follows: that of the campus, of a category or of a course they take part in.",
+        "properties": {
+          "course": {
+            "description": "The course, for the calendar of a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScopeKind",
+            "description": "What it is the calendar of: a campus, a category or a course."
+          },
+          "manages": {
+            "description": "Whether the person may add entries to it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name of the category or of the course; none for the campus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "kind",
+          "course",
+          "name",
+          "manages"
+        ],
+        "type": "object"
+      },
       "Formula": {
         "description": "The formula of a record.",
         "properties": {
@@ -3652,6 +3717,14 @@
               "null"
             ]
           },
+          "scope": {
+            "description": "The scope it belongs to: a campus, a category or a course; none for a personal entry.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "starts_at": {
             "description": "When it starts, or happens.",
             "format": "date-time",
@@ -3670,7 +3743,8 @@
           "all_day",
           "occurrence",
           "entry",
-          "course_module"
+          "course_module",
+          "scope"
         ],
         "type": "object"
       },
@@ -12277,6 +12351,46 @@
         "summary": "The types of activity and material this build provides",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/calendar/agenda": {
+      "get": {
+        "operationId": "get_calendar_agenda",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agenda"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller sees in a window across their own entries and the calendars they follow (query `from`, `to`)",
+        "tags": [
+          "calendar"
         ]
       }
     },

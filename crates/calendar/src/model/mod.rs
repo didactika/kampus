@@ -35,9 +35,10 @@
 //! The entities of calendar: the entries people create, and the items a calendar shows, which also include
 //! the dates of activities that calendar never copies.
 
-use kampus_access::{PrincipalId, ScopeId};
+use kampus_access::{PrincipalId, ScopeId, ScopeKind};
 use kampus_activities::ModuleId;
 use kampus_common::Timestamp;
+use kampus_courses::CourseId;
 use serde::{Deserialize, Serialize};
 
 kampus_common::define_id! {
@@ -137,6 +138,32 @@ pub struct Item {
     pub entry: Option<EntryId>,
     /// The course module, for the date of an activity.
     pub course_module: Option<ModuleId>,
+    /// The scope it belongs to: a campus, a category or a course; none for a personal entry.
+    pub scope: Option<ScopeId>,
+}
+
+/// A calendar a person follows: that of the campus, of a category or of a course they take part in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Followed {
+    /// Its scope.
+    pub scope: ScopeId,
+    /// What it is the calendar of: a campus, a category or a course.
+    pub kind: ScopeKind,
+    /// The course, for the calendar of a course.
+    pub course: Option<CourseId>,
+    /// The name of the category or of the course; none for the campus.
+    pub name: Option<String>,
+    /// Whether the person may add entries to it.
+    pub manages: bool,
+}
+
+/// What a person sees in a window across the calendars they follow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Agenda {
+    /// What happens in the window, in order: their own entries and those of the calendars they follow.
+    pub items: Vec<Item>,
+    /// The calendars they follow: the campus, then categories, then courses, by name.
+    pub calendars: Vec<Followed>,
 }
 
 /// A change of one occurrence of a recurring entry.

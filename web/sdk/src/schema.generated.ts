@@ -588,6 +588,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/calendar/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller sees in a window across their own entries and the calendars they follow (query `from`, `to`) */
+        get: operations["get_calendar_agenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/courses/{id}/calendar": {
         parameters: {
             query?: never;
@@ -4675,6 +4692,13 @@ export type components = {
             /** @description A new set of recovery codes, shown this once, when the account had none. */
             recovery_codes: string[] | null;
         };
+        /** @description What a person sees in a window across the calendars they follow. */
+        Agenda: {
+            /** @description The calendars they follow: the campus, then categories, then courses, by name. */
+            calendars: components["schemas"]["Followed"][];
+            /** @description What happens in the window, in order: their own entries and those of the calendars they follow. */
+            items: components["schemas"]["Item"][];
+        };
         /** @description The job that applies a template. */
         Applied: {
             /**
@@ -5813,6 +5837,25 @@ export type components = {
             /** @description Where the value came from. */
             origin: components["schemas"]["Origin"];
         };
+        /** @description A calendar a person follows: that of the campus, of a category or of a course they take part in. */
+        Followed: {
+            /**
+             * Format: uuid
+             * @description The course, for the calendar of a course.
+             */
+            course: string | null;
+            /** @description What it is the calendar of: a campus, a category or a course. */
+            kind: components["schemas"]["ScopeKind"];
+            /** @description Whether the person may add entries to it. */
+            manages: boolean;
+            /** @description The name of the category or of the course; none for the campus. */
+            name: string | null;
+            /**
+             * Format: uuid
+             * @description Its scope.
+             */
+            scope: string;
+        };
         /** @description The formula of a record. */
         Formula: {
             /** @description The records it reads. */
@@ -6218,6 +6261,11 @@ export type components = {
              * @description For an occurrence of a recurring entry, when it was due to start by the rule.
              */
             occurrence: string | null;
+            /**
+             * Format: uuid
+             * @description The scope it belongs to: a campus, a category or a course; none for a personal entry.
+             */
+            scope: string | null;
             /**
              * Format: date-time
              * @description When it starts, or happens.
@@ -10206,6 +10254,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityType"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_calendar_agenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agenda"];
                 };
             };
             /** @description A problem (RFC 9457) */

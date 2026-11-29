@@ -53,7 +53,8 @@ use kampus_courses::Courses;
 use kampus_db::Database;
 
 pub use model::{
-    Entry, EntryFields, EntryId, Feed, FeedId, Item, ItemKind, OccurrenceChange, Subscription, SubscriptionId,
+    Agenda, Entry, EntryFields, EntryId, Feed, FeedId, Followed, Item, ItemKind, OccurrenceChange,
+    Subscription, SubscriptionId,
 };
 pub use module::MODULE;
 

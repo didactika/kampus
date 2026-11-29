@@ -41,9 +41,44 @@ use kampus_common::Result;
 use sqlx::{PgConnection, Row};
 
 use crate::permissions::GUEST_TEMPLATE;
-use crate::{Access, PrincipalId, RoleId, ScopeId, ScopeKind, sql};
+use crate::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind, sql};
 
 impl Access {
+    /// The scopes a person takes part in now: those where they hold a grant, and every scope above each, with
+    /// their kinds. None for a visitor, nor for someone who views as another.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn taking_part(&self, actor: &Actor) -> Result<Vec<(ScopeId, ScopeKind)>> {
+        let Actor::Principal(principal) = *actor else {
+            return Ok(Vec::new());
+        };
+        let rows = sqlx::query(sql(format!(
+            "select distinct s.id, s.kind from {} g
+             join {} c on c.descendant_id = g.scope_id
+             join {} s on s.id = c.ancestor_id
+             where g.principal_id = $1 and g.valid_from <= $2 and (g.valid_until is null or g.valid_until > $2)
+             order by s.id",
+            self.table("grant"),
+            self.table("scope_closure"),
+            self.table("scope")
+        )))
+        .bind(principal.as_uuid())
+        .bind(self.now().as_offset_date_time())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        rows.iter()
+            .map(|r| {
+                Ok((
+                    ScopeId::from_uuid(r.get("id")),
+                    r.get::<String, _>("kind").parse()?,
+                ))
+            })
+            .collect()
+    }
+
     /// For each pair of a role (any role when none) and a scope, whether a principal holds it now through a grant in
     /// that scope or in a scope below it; in one query, in the order of the pairs.
     ///
