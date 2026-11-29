@@ -35,11 +35,14 @@
 //! The service API of courses, one file per area, and the checks every area shares.
 
 pub mod audience;
+pub mod catalogue;
+pub mod catalogue_config;
 pub mod category;
 pub mod course;
 pub mod field;
 pub mod group;
 pub mod reference;
+pub mod saved_search;
 pub mod section;
 pub mod visibility;
 

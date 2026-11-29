@@ -35,29 +35,25 @@
 
 /** The catalogue of courses as a widget of a page, with a way to the page of every course. */
 
-import { CourseCatalogue, catalogueOf, listSizes, number, requestI18n, text, type WidgetProps } from "@kampus/web/host";
-
-/** The sizes of page a widget sets, as "5, 10, 200"; none when empty or unreadable. */
-function sizesOf(text: string | undefined): number[] | undefined {
-  const sizes = (text ?? "").split(",").map((part) => Number(part.trim())).filter((size) => Number.isInteger(size) && size > 0);
-  return sizes.length ? sizes : undefined;
-}
+import { CourseCatalogue, number, requestI18n, searchCatalogue, text, type WidgetProps } from "@kampus/web/host";
 
 /**
  * The catalogue as a widget: its heading, tools and pager stay in the height it is given, and the courses scroll between
- * them.
+ * them. It starts with the size of page its settings ask for when the catalogue offers it, and with its own otherwise.
  */
-export async function CatalogueWidget({ settings, context }: WidgetProps) {
-  const [{ t }, catalogue, campusSizes] = await Promise.all([requestI18n(), catalogueOf(context.campus), listSizes()]);
+export async function CatalogueWidget({ settings, context, language }: WidgetProps) {
+  const { t } = await requestI18n();
+  const size = number(settings, "size", 0);
+  const found = await searchCatalogue(context.campus, new URLSearchParams(size > 0 ? { size: String(size) } : {}), language);
   return (
     <CourseCatalogue
-      catalogue={catalogue}
+      campus={context.campus}
+      first={found}
+      initial={found.size === size ? `size=${size}` : ""}
       inAddress={false}
       heading={settings["heading"]}
       view={text(settings, "view") === "list" ? "list" : "grid"}
-      size={number(settings, "size", 8)}
       contained
-      sizes={sizesOf(text(settings, "sizes")) ?? campusSizes}
       more={{ href: "/courses", label: t("catalogue.all") }}
     />
   );

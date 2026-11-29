@@ -33,13 +33,15 @@
 // ------------------------------------------------------------------------------
 
 //! The HTTP routes of courses: categories, courses, sections and groups, read as the caller sees them and
-//! changed with `If-Match`.
+//! changed with `If-Match`, and the catalogue of a campus with its configuration and saved searches.
 
+mod catalogue;
 mod categories;
 mod courses;
 mod fields;
 mod groups;
 mod references;
+mod saved_searches;
 mod sections;
 
 use crate::Courses;
@@ -52,12 +54,14 @@ use kampus_module::ServiceContext;
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
+    catalogue::OPERATIONS,
     categories::OPERATIONS,
     courses::OPERATIONS,
     fields::OPERATIONS,
     sections::OPERATIONS,
     groups::OPERATIONS,
     references::OPERATIONS,
+    saved_searches::OPERATIONS,
 ];
 
 /// The routes of courses.
@@ -67,12 +71,14 @@ pub fn routes(context: &ServiceContext) -> Router {
         identity: context.service::<Identity>().ok(),
     };
     Router::new()
+        .merge(catalogue::routes())
         .merge(categories::routes())
         .merge(courses::routes())
         .merge(fields::routes())
         .merge(sections::routes())
         .merge(groups::routes())
         .merge(references::routes())
+        .merge(saved_searches::routes())
         .with_state(shared)
 }
 

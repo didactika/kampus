@@ -41,7 +41,7 @@
 //!    the role's own value; guests and visitors never get a write or a risky permission.
 //! 5. Any `forbid` fails; otherwise one `allow` passes.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kampus_common::{Error, Result};
 use serde::Serialize;
@@ -91,6 +91,58 @@ impl Decision {
             grants: Vec::new(),
         }
     }
+}
+
+/// Where a permission holds for an actor within a scope and below it, among the scopes of the kinds a list reads, as
+/// it filters by it in its query: the scopes of those kinds where its answer may change, split by what a check there
+/// answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Granting {
+    /// The scope it was asked within.
+    pub within: ScopeId,
+    /// Where a check allows it: `within` when it does there, and scopes below it.
+    pub allowed: BTreeSet<ScopeId>,
+    /// The scopes below `within` where a check refuses it.
+    pub denied: BTreeSet<ScopeId>,
+}
+
+impl Granting {
+    /// Whether the permission holds in the last scope of a chain that goes down from just below `within`, each scope
+    /// the parent of the next and of the kinds it was asked for: the deepest scope of the chain that either list
+    /// names decides, and `within` when none does. It answers as a check there would.
+    #[must_use]
+    pub fn holds_along(&self, chain: &[ScopeId]) -> bool {
+        chain
+            .iter()
+            .fold(self.allowed.contains(&self.within), |holds, scope| {
+                if self.allowed.contains(scope) {
+                    true
+                } else if self.denied.contains(scope) {
+                    false
+                } else {
+                    holds
+                }
+            })
+    }
+}
+
+/// What a caller of [`Access::granting_in`] reads, as the scopes where an answer may change are looked for.
+struct Reading<'a> {
+    /// The kinds of scope it reads; no scope of another kind is looked for.
+    kinds: &'a [ScopeKind],
+    /// Whether the campuses below are looked for: campuses are read, and `within` is above them.
+    campuses: bool,
+    /// Whether the frozen categories below are looked for: the permission is a write, and categories are read.
+    frozen: bool,
+}
+
+/// What a scope below can do to the answer of a check, where a grant adds a role or an override sets a value.
+#[derive(Debug, Clone, Copy, Default)]
+struct Turn {
+    /// Whether a check may allow there what it refuses above.
+    may_allow: bool,
+    /// Whether a check may refuse there what it allows above.
+    may_refuse: bool,
 }
 
 /// The declared facts of a permission.
@@ -234,7 +286,22 @@ impl Access {
             return Ok(Decision::refuse(permission, "unknown_permission"));
         };
         let path = self.path(conn, scope).await?;
-        let Some(held) = self.held(conn, actor, &path, declared.kind).await? else {
+        self.evaluate_along(conn, actor, permission, &declared, &path, ignore_frozen)
+            .await
+    }
+
+    /// Evaluates a check of a declared permission in the first scope of a path read already, so that several
+    /// checks of one permission read its declaration once.
+    async fn evaluate_along(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        declared: &Declared,
+        path: &[PathScope],
+        ignore_frozen: bool,
+    ) -> Result<Decision> {
+        let Some(held) = self.held(conn, actor, path, declared.kind).await? else {
             let rule = if matches!(actor, Actor::ViewAs(..)) {
                 "view_as_limit"
             } else {
@@ -246,7 +313,7 @@ impl Access {
             return Ok(Decision::refuse(permission, "frozen_scope"));
         }
 
-        let values = self.role_values(conn, permission, &held, &path).await?;
+        let values = self.role_values(conn, permission, &held, path).await?;
         let (overrides, own, guests) = (values.overrides, values.own, values.guests);
 
         let visitor = matches!(actor, Actor::Visitor(_));
@@ -530,5 +597,214 @@ impl Access {
         }
         allowed.sort();
         Ok(allowed)
+    }
+
+    /// Where an actor holds a permission within a scope and below it, among the scopes of the kinds a list reads, read
+    /// on the caller's connection so that the list filters by it in its query before paging. `within` is checked, and
+    /// so is every scope of those kinds below it where the answer may change:
+    ///
+    /// - a grant of the actor whose role allows or forbids the permission there, by its own value or by an override on
+    ///   the scope of the grant or above it (never one whose role does neither, as the grants of a learner's
+    ///   enrolments);
+    /// - an override of the permission for a role the actor holds (the guest roles of a visitor, the role of "view
+    ///   as"), which covers the overrides below a grant;
+    /// - the scope of a "view as" session;
+    /// - a campus, when `within` is a platform or a tenant;
+    /// - for a write, a frozen category, where a write is refused, and so below it.
+    ///
+    /// Between two of them the answer stays the same along a chain of those kinds, which [`Granting::holds_along`]
+    /// relies on; when none of those that could change the answer of `within` does, the others are not checked. The
+    /// cost is one check per such scope, however large the tree. Only categories are named for being frozen: a frozen
+    /// scope of another kind, as an archived course, is not, and a write there is refused only by its own check.
+    ///
+    /// # Errors
+    ///
+    /// A `not_found` error for an unknown scope, an `unavailable` error when the database fails.
+    pub async fn granting_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        within: ScopeId,
+        kinds: &[ScopeKind],
+    ) -> Result<Granting> {
+        let mut granting = Granting {
+            within,
+            allowed: BTreeSet::new(),
+            denied: BTreeSet::new(),
+        };
+        let Some(declared) = self.declared(conn, permission).await? else {
+            tracing::warn!(permission, "check of an undeclared or retired permission");
+            return Ok(granting);
+        };
+        let path = self.path(conn, within).await?;
+        let at_within = self
+            .evaluate_along(conn, actor, permission, &declared, &path, false)
+            .await?;
+        if at_within.allowed {
+            granting.allowed.insert(within);
+        }
+        if at_within.rule == "inactive_account" {
+            return Ok(granting);
+        }
+        let reading = Reading {
+            kinds,
+            campuses: kinds.contains(&ScopeKind::Campus)
+                && path
+                    .first()
+                    .is_some_and(|s| s.kind.rank() < ScopeKind::Campus.rank()),
+            frozen: declared.kind == PermissionKind::Write && kinds.contains(&ScopeKind::Category),
+        };
+        let (first, rest): (Vec<_>, Vec<_>) = self
+            .turns_in(conn, actor, permission, within, &reading)
+            .await?
+            .into_iter()
+            .partition(|(_, turn)| {
+                if at_within.allowed {
+                    turn.may_refuse
+                } else {
+                    turn.may_allow
+                }
+            });
+        self.place_in(conn, actor, permission, &declared, first, &mut granting)
+            .await?;
+        let turned = if at_within.allowed {
+            !granting.denied.is_empty()
+        } else {
+            !granting.allowed.is_empty()
+        };
+        if turned {
+            self.place_in(conn, actor, permission, &declared, rest, &mut granting)
+                .await?;
+        }
+        Ok(granting)
+    }
+
+    /// Checks each scope and adds it to those where the permission is allowed or to those where it is refused.
+    async fn place_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        declared: &Declared,
+        scopes: Vec<(ScopeId, Turn)>,
+        granting: &mut Granting,
+    ) -> Result<()> {
+        for (scope, _) in scopes {
+            let path = self.path(conn, scope).await?;
+            if self
+                .evaluate_along(conn, actor, permission, declared, &path, false)
+                .await?
+                .allowed
+            {
+                granting.allowed.insert(scope);
+            } else {
+                granting.denied.insert(scope);
+            }
+        }
+        Ok(())
+    }
+
+    /// The scopes of the kinds read below `within` where the answer of a check may change for an actor, in one query:
+    /// the grants of a principal whose role allows or forbids the permission on the scope of the grant or above it,
+    /// the overrides of the permission for a role the actor holds, the scope of a "view as" session, and, when the
+    /// reading asks for them, the campuses and the frozen categories. Campuses and frozen categories are found through
+    /// the index on the kind and the frozen state of a scope, never by walking the scopes below `within`.
+    async fn turns_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        within: ScopeId,
+        reading: &Reading<'_>,
+    ) -> Result<BTreeMap<ScopeId, Turn>> {
+        let (principal, session, visitor) = match *actor {
+            Actor::Principal(principal) => (Some(principal.as_uuid()), None, None),
+            Actor::ViewAs(principal, session) => (None, Some((session.as_uuid(), principal.as_uuid())), None),
+            Actor::Visitor(campus) => (None, None, Some(campus.as_uuid())),
+        };
+        let (scope, closure) = (self.table("scope"), self.table("scope_closure"));
+        let below = |kind: &str, frozen: &str, turn: &str| {
+            format!(
+                " union all
+                 select s.id, {turn} from {scope} s
+                 where s.kind = '{kind}'{frozen} and exists (select 1 from {closure} c
+                     where c.ancestor_id = $1 and c.descendant_id = s.id and c.depth > 0)"
+            )
+        };
+        let campuses = if reading.campuses {
+            below("campus", "", "true, true")
+        } else {
+            String::new()
+        };
+        let frozen = if reading.frozen {
+            below("category", " and s.frozen", "false, true")
+        } else {
+            String::new()
+        };
+        let kinds: Vec<&str> = reading.kinds.iter().map(|k| k.as_str()).collect();
+        let rows = sqlx::query(sql(format!(
+            "with roles as (
+                 select g.role_id from {grant} g
+                 where g.principal_id = $3 and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
+                 union
+                 select v.role_id from {view_as} v where v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                 union
+                 select r.id from {role} r join {template} t on t.id = r.template_id where t.code = $8 and r.campus_id = $7
+             )
+             select t.scope_id, t.may_allow, t.may_refuse from (
+                 select g.scope_id,
+                     exists (select 1 from {own} p where p.role_id = g.role_id and p.permission_code = $2
+                         and p.value = 'allow')
+                         or exists (select 1 from {overrides} o join {closure} u on u.ancestor_id = o.scope_id
+                             where u.descendant_id = g.scope_id and o.role_id = g.role_id and o.permission_code = $2
+                             and o.value = 'allow') as may_allow,
+                     exists (select 1 from {own} p where p.role_id = g.role_id and p.permission_code = $2
+                         and p.value = 'forbid')
+                         or exists (select 1 from {overrides} o join {closure} u on u.ancestor_id = o.scope_id
+                             where u.descendant_id = g.scope_id and o.role_id = g.role_id and o.permission_code = $2
+                             and o.value = 'forbid') as may_refuse
+                 from {grant} g join {closure} c on c.descendant_id = g.scope_id
+                 where c.ancestor_id = $1 and c.depth > 0 and g.principal_id = $3
+                     and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
+                 union all
+                 select o.scope_id, o.value <> 'forbid', o.value <> 'allow'
+                 from {overrides} o join {closure} c on c.descendant_id = o.scope_id
+                 where c.ancestor_id = $1 and c.depth > 0 and o.permission_code = $2
+                     and o.role_id in (select role_id from roles)
+                 union all
+                 select v.scope_id, true, true from {view_as} v join {closure} c on c.descendant_id = v.scope_id
+                 where c.ancestor_id = $1 and c.depth > 0 and v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                 {campuses}{frozen}
+             ) t (scope_id, may_allow, may_refuse)
+             join {scope} s on s.id = t.scope_id
+             where s.kind = any($9::text[])",
+            grant = self.table("grant"),
+            view_as = self.table("view_as_session"),
+            role = self.table("role"),
+            template = self.table("role_template"),
+            own = self.table("role_permission"),
+            overrides = self.table("permission_override"),
+        )))
+        .bind(within.as_uuid())
+        .bind(permission)
+        .bind(principal)
+        .bind(self.now().as_offset_date_time())
+        .bind(session.map(|(id, _)| id))
+        .bind(session.map(|(_, principal)| principal))
+        .bind(visitor)
+        .bind(GUEST_TEMPLATE)
+        .bind(&kinds)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut turns: BTreeMap<ScopeId, Turn> = BTreeMap::new();
+        for row in rows {
+            let turn = turns.entry(ScopeId::from_uuid(row.get("scope_id"))).or_default();
+            turn.may_allow |= row.get::<bool, _>("may_allow");
+            turn.may_refuse |= row.get::<bool, _>("may_refuse");
+        }
+        turns.retain(|_, turn| turn.may_allow || turn.may_refuse);
+        Ok(turns)
     }
 }

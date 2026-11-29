@@ -32,99 +32,98 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 /**
- * What the person asks of the catalogue (search, categories, states, order, layout, page and its size), read from and
- * written to the address of the page so a view can be shared and comes back, and applied to the courses.
+ * What the person asks of the catalogue (search, categories, states, languages, choices of custom fields, order,
+ * layout, page and its size, or a saved search to start from), read from and written to the address of the page so a
+ * view can be shared and comes back, and sent to the server, which searches.
  */
-
-import type { CatalogueCourse } from "./catalogue";
-
-/** The orders of the catalogue. */
-export const SORTS = ["name", "starts", "code"] as const;
 
 /** The layouts of the catalogue. */
 export const VIEWS = ["grid", "list"] as const;
+
+/** A layout of the catalogue. */
+export type CatalogueView = (typeof VIEWS)[number];
 
 /** What the person asks of the catalogue. */
 export interface CatalogueQuery {
   readonly q: string;
   readonly categories: readonly string[];
   readonly states: readonly string[];
-  readonly sort: (typeof SORTS)[number];
-  readonly view: (typeof VIEWS)[number];
+  readonly languages: readonly string[];
+  /** The choices asked of each custom field, by the code of the field. */
+  readonly fields: Readonly<Record<string, readonly string[]>>;
+  /** The code of an order the catalogue offers; its own first one when empty. */
+  readonly sort: string;
+  /** The layout; the one of the catalogue when empty. */
+  readonly view: CatalogueView | "";
+  /** The page, from 0. */
   readonly page: number;
-  readonly size: number;
+  /** The size of page, 0 for every course; the one of the catalogue when null. */
+  readonly size: number | null;
+  /** The code of a saved search the query starts from. */
+  readonly search: string;
 }
 
 /** The query of a fresh catalogue. */
-export const FRESH: CatalogueQuery = { q: "", categories: [], states: [], sort: "name", view: "grid", page: 0, size: 12 };
+export const FRESH: CatalogueQuery = { q: "", categories: [], states: [], languages: [], fields: {}, sort: "", view: "", page: 0, size: null, search: "" };
 
-/** One of a list of words, or the first. */
-function oneOf<T extends string>(value: string | null | undefined, options: readonly T[]): T {
-  return options.includes(value as T) ? (value as T) : options[0]!;
-}
+/** The prefix of the parameter of a custom field. */
+const FIELD = "field.";
 
 /** A whole number at least 0, or the fallback. */
-function whole(value: string | null | undefined, fallback: number): number {
-  if (value === null || value === undefined || value === "") return fallback;
+function whole<T>(value: string | null, fallback: T): number | T {
+  if (value === null || value === "") return fallback;
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 }
 
-/** The query in the parameters of an address; what they leave out is as in `start`. */
-export function readQuery(params: URLSearchParams, start: CatalogueQuery = FRESH): CatalogueQuery {
+/** The query in the parameters of an address; the page there counts from 1. */
+export function readQuery(params: URLSearchParams): CatalogueQuery {
+  const fields: Record<string, string[]> = {};
+  for (const [name, value] of params) {
+    if (name.startsWith(FIELD) && name.length > FIELD.length) (fields[name.slice(FIELD.length)] ??= []).push(value);
+  }
+  const view = params.get("view");
   return {
-    q: params.get("q") ?? start.q,
+    q: params.get("q") ?? "",
     categories: params.getAll("category"),
     states: params.getAll("state"),
-    sort: params.has("sort") ? oneOf(params.get("sort"), SORTS) : start.sort,
-    view: params.has("view") ? oneOf(params.get("view"), VIEWS) : start.view,
-    page: whole(params.get("page"), 0),
-    size: whole(params.get("size"), start.size),
+    languages: params.getAll("language"),
+    fields,
+    sort: params.get("sort") ?? "",
+    view: VIEWS.includes(view as CatalogueView) ? (view as CatalogueView) : "",
+    page: Math.max(0, whole(params.get("page"), 1) - 1),
+    size: whole(params.get("size"), null),
+    search: params.get("search") ?? "",
   };
 }
 
-/** The parameters of an address for a query, leaving out what is as in `start`. */
-export function writeQuery(query: CatalogueQuery, start: CatalogueQuery = FRESH): URLSearchParams {
+/** The parameters of an address for a query, leaving out what the catalogue decides. */
+export function writeQuery(query: CatalogueQuery): URLSearchParams {
   const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
   if (query.q) params.set("q", query.q);
   for (const id of query.categories) params.append("category", id);
   for (const state of query.states) params.append("state", state);
-  if (query.sort !== start.sort) params.set("sort", query.sort);
-  if (query.view !== start.view) params.set("view", query.view);
-  if (query.page > 0) params.set("page", String(query.page));
-  if (query.size !== start.size) params.set("size", String(query.size));
+  for (const language of query.languages) params.append("language", language);
+  for (const [code, values] of Object.entries(query.fields)) {
+    for (const value of values) params.append(`${FIELD}${code}`, value);
+  }
+  if (query.sort) params.set("sort", query.sort);
+  if (query.view) params.set("view", query.view);
+  if (query.page > 0) params.set("page", String(query.page + 1));
+  if (query.size !== null) params.set("size", String(query.size));
   return params;
 }
 
-/** A text without case or accents, for searching. */
-function folded(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+/** The parameters the server searches with: those of the address without the layout, and the language of the reader. */
+export function searchParams(query: CatalogueQuery, language: string): URLSearchParams {
+  const params = writeQuery({ ...query, view: "" });
+  params.set("locale", language);
+  return params;
 }
 
-/** The courses that match a query, in its order. */
-export function matching(courses: readonly CatalogueCourse[], query: CatalogueQuery, language: string): CatalogueCourse[] {
-  const words = folded(query.q).split(/\s+/).filter(Boolean);
-  const found = courses.filter((course) => {
-    if (query.categories.length && !query.categories.includes(course.category)) return false;
-    if (query.states.length && !query.states.includes(course.state)) return false;
-    if (!words.length) return true;
-    const text = folded([course.full_name, course.short_name, course.code, course.summary, course.categoryPath].filter(Boolean).join(" "));
-    return words.every((word) => text.includes(word));
-  });
-  const collator = new Intl.Collator(language, { sensitivity: "base", numeric: true });
-  const by: Record<CatalogueQuery["sort"], (a: CatalogueCourse, b: CatalogueCourse) => number> = {
-    name: (a, b) => collator.compare(a.full_name, b.full_name),
-    code: (a, b) => collator.compare(a.code ?? a.short_name, b.code ?? b.short_name),
-    starts: (a, b) => (a.starts_at ?? "9999").localeCompare(b.starts_at ?? "9999") || collator.compare(a.full_name, b.full_name),
-  };
-  return found.sort(by[query.sort]);
-}
-
-/** How many courses have each value of a field, among some courses. */
-export function counts(courses: readonly CatalogueCourse[], field: (course: CatalogueCourse) => string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const course of courses) out.set(field(course), (out.get(field(course)) ?? 0) + 1);
-  return out;
+/** How many filters a query narrows by. */
+export function narrowing(query: CatalogueQuery): number {
+  return query.categories.length + query.states.length + query.languages.length + Object.values(query.fields).reduce((n, values) => n + values.length, 0);
 }

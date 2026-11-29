@@ -34,4 +34,5 @@
 
 //! Helpers of courses that are not part of its API.
 
+pub mod fold;
 pub mod sort_key;

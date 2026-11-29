@@ -35,8 +35,8 @@
 //! The upgrade steps of the `courses` schema, in the neutral schema. Each category, course and section
 //! owns a scope of access; the forced language of a course gains its foreign key once languages exist.
 
-use kampus_db::Step;
 use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, Index, OnDelete, Table, Type};
+use kampus_db::{Action, Step};
 
 /// The visibility modes of a node.
 pub const VISIBILITIES: &[&str] = &["shown", "hidden", "scheduled"];
@@ -46,6 +46,20 @@ pub const STATES: &[&str] = &["draft", "published", "archived", "deletion_schedu
 
 /// Who sees a group.
 pub const GROUP_VISIBILITIES: &[&str] = &["everyone", "members", "own_only", "nobody"];
+
+/// What a campus or category configures for its catalogue: the facets, the fields of a card and the orders.
+pub const CATALOGUE_USAGES: &[&str] = &["facet", "card", "sort"];
+
+/// The own attributes of a course a catalogue uses as a facet, on a card or as an order.
+pub const CATALOGUE_ATTRIBUTES: &[&str] = &[
+    "category", "state", "language", "code", "starts", "ends", "name", "newest",
+];
+
+/// The own attributes of a course a catalogue orders by.
+pub const SORT_ATTRIBUTES: &[&str] = &["name", "code", "starts", "newest"];
+
+/// How a catalogue lays its courses out.
+pub const CATALOGUE_VIEWS: &[&str] = &["grid", "list"];
 
 /// A foreign key to a scope of access, which takes the row with it.
 const fn scope(columns: &'static [&'static str]) -> ForeignKey {
@@ -402,5 +416,123 @@ alter table {schema}.\"group_member\" add constraint \"group_member_origin_check
             ],
             ..Table::EMPTY
         }),
+    ],
+}, Step {
+    sequence: 5,
+    name: "the catalogue of a campus",
+    revert: &[],
+    action: Some(Action {
+        name: "fold the texts of every course and category for search",
+        run: super::search::fold_texts,
+    }),
+    changes: &[
+        Change::AddColumn {
+            table: "course",
+            column: Column::new("search_text", Type::Text).default(ColumnDefault::Text("")),
+        },
+        Change::AddColumn {
+            table: "category",
+            column: Column::new("search_text", Type::Text).default(ColumnDefault::Text("")),
+        },
+        Change::CreateTable(Table {
+            name: "catalogue_field",
+            columns: &[
+                Column::new("id", Type::Uuid),
+                Column::new("scope_id", Type::Uuid),
+                Column::new("usage", Type::Text),
+                Column::new("field_id", Type::Uuid).nullable(),
+                Column::new("attribute", Type::Text).nullable(),
+                Column::new("descending", Type::Boolean).default(ColumnDefault::Bool(false)),
+                Column::new("position", Type::Integer).default(ColumnDefault::Int(0)),
+            ],
+            primary_key: &["id"],
+            unique: &[&["scope_id", "usage", "field_id"], &["scope_id", "usage", "attribute"]],
+            foreign_keys: &[scope(&["scope_id"]), customise(&["field_id"], "field")],
+            checks: &[
+                Check::OneOf("usage", CATALOGUE_USAGES),
+                Check::OneOf("attribute", CATALOGUE_ATTRIBUTES),
+                Check::NonNegative("position"),
+                Check::ExactlyOne(&["field_id", "attribute"]),
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "saved_search",
+            columns: &[
+                Column::new("id", Type::Uuid),
+                Column::new("scope_id", Type::Uuid),
+                Column::new("code", Type::Text),
+                Column::new("labels", Type::Json("courses.saved_search_labels")),
+                Column::new("q", Type::Text).default(ColumnDefault::Text("")),
+                Column::new("states", Type::TextArray).nullable(),
+                Column::new("sort_field_id", Type::Uuid).nullable(),
+                Column::new("sort_attribute", Type::Text).nullable(),
+                Column::new("descending", Type::Boolean).default(ColumnDefault::Bool(false)),
+                Column::new("view", Type::Text).nullable(),
+                Column::new("size", Type::Integer).nullable(),
+                Column::new("position", Type::Integer).default(ColumnDefault::Int(0)),
+                Column::new("created_by", Type::Uuid).nullable(),
+                Column::new("version", Type::Integer).default(ColumnDefault::Int(1)),
+                Column::new("created_at", Type::Timestamptz).default(ColumnDefault::Now),
+                Column::new("updated_at", Type::Timestamptz).default(ColumnDefault::Now),
+            ],
+            primary_key: &["id"],
+            unique: &[&["scope_id", "code"]],
+            foreign_keys: &[
+                scope(&["scope_id"]),
+                ForeignKey {
+                    columns: &["sort_field_id"],
+                    module: Some("customise"),
+                    table: "field",
+                    references: &["id"],
+                    on_delete: OnDelete::SetNull,
+                },
+                ForeignKey {
+                    columns: &["created_by"],
+                    module: Some("identity"),
+                    table: "account",
+                    references: &["id"],
+                    on_delete: OnDelete::SetNull,
+                },
+            ],
+            checks: &[
+                Check::OneOf("sort_attribute", SORT_ATTRIBUTES),
+                Check::OneOf("view", CATALOGUE_VIEWS),
+                Check::Positive("size"),
+                Check::NonNegative("position"),
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "saved_search_category",
+            columns: &[
+                Column::new("search_id", Type::Uuid),
+                Column::new("category_id", Type::Uuid),
+            ],
+            primary_key: &["search_id", "category_id"],
+            foreign_keys: &[
+                own(&["search_id"], "saved_search", &["id"], OnDelete::Cascade),
+                own(&["category_id"], "category", &["id"], OnDelete::Cascade),
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "saved_search_choice",
+            columns: &[
+                Column::new("search_id", Type::Uuid),
+                Column::new("choice_id", Type::Uuid),
+            ],
+            primary_key: &["search_id", "choice_id"],
+            foreign_keys: &[
+                own(&["search_id"], "saved_search", &["id"], OnDelete::Cascade),
+                customise(&["choice_id"], "field_choice"),
+            ],
+            ..Table::EMPTY
+        }),
+        Change::Postgres {
+            sql: "alter table {schema}.\"saved_search\" add constraint \"saved_search_states_check\" check (\"states\" <@ array['draft', 'published', 'archived', 'deletion_scheduled']::text[]);
+alter table {schema}.\"saved_search\" add constraint \"saved_search_sort_check\" check (num_nonnulls(\"sort_field_id\", \"sort_attribute\") <= 1);",
+            reason: "the neutral schema has no check on the items of a list, and its exclusive arc needs one column set where a saved search may set none",
+        },
     ],
 }];

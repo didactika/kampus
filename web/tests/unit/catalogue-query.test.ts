@@ -33,63 +33,38 @@
 // ------------------------------------------------------------------------------
 
 
-/** What the person asks of the catalogue: read from and written to the address, and applied to the courses. */
+/** What the person asks of the catalogue: read from and written to the address, and sent to the server. */
 
 import { describe, expect, it } from "vitest";
 
-import type { CatalogueCourse } from "../../src/features/courses/catalogue";
-import { FRESH, counts, matching, readQuery, writeQuery } from "../../src/features/courses/query";
+import { FRESH, narrowing, readQuery, searchParams, writeQuery } from "../../src/features/courses/query";
 import { subjectIcon } from "../../src/features/courses/subject";
 
-/** A course of the catalogue. */
-function course(id: string, fields: Partial<CatalogueCourse> = {}): CatalogueCourse {
-  return ({
-    id,
-    category: "science",
-    short_name: id.toUpperCase(),
-    full_name: id,
-    code: null,
-    summary: null,
-    language_code: null,
-    starts_at: null,
-    ends_at: null,
-    state: "published",
-    categoryName: "Science",
-    categoryPath: "Science",
-    ...fields,
-  }) as CatalogueCourse;
-}
-
-const courses = [
-  course("Física cuántica", { code: "PHY2", starts_at: "2027-02-01T00:00:00Z" }),
-  course("Physics I", { code: "PHY1", starts_at: "2026-09-01T00:00:00Z" }),
-  course("Art history", { category: "arts", categoryPath: "Arts", state: "draft" }),
-];
-
 describe("the query of the catalogue", () => {
-  it("survives the address and leaves out what is as in a fresh catalogue", () => {
-    const query = { ...FRESH, q: "phys", categories: ["science"], states: ["draft"], view: "list" as const, page: 2, size: 24 };
+  it("survives the address and leaves out what the catalogue decides", () => {
+    const query = { ...FRESH, q: "phys", categories: ["science"], states: ["draft"], languages: ["es"], fields: { level: ["basic", "expert"] }, sort: "starts", view: "list" as const, page: 2, size: 24, search: "new" };
     expect(readQuery(writeQuery(query))).toEqual(query);
     expect(writeQuery(FRESH).toString()).toBe("");
     expect(readQuery(new URLSearchParams("")), "an address without parameters is a fresh catalogue").toEqual(FRESH);
-    expect(readQuery(new URLSearchParams("sort=nope&page=-3&size=x"))).toEqual(FRESH);
+    expect(readQuery(new URLSearchParams("view=nope&page=-3&size=x"))).toEqual(FRESH);
   });
 
-  it("searches every word, without case or accents, in names, codes, summaries and categories", () => {
-    expect(matching(courses, { ...FRESH, q: "FISICA" }, "es").map((c) => c.id)).toEqual(["Física cuántica"]);
-    expect(matching(courses, { ...FRESH, q: "phy 1" }, "en").map((c) => c.id)).toEqual(["Physics I"]);
-    expect(matching(courses, { ...FRESH, q: "arts" }, "en").map((c) => c.id)).toEqual(["Art history"]);
+  it("counts pages from 1 in the address and from 0 in the page", () => {
+    expect(writeQuery({ ...FRESH, page: 1 }).get("page")).toBe("2");
+    expect(readQuery(new URLSearchParams("page=1")).page).toBe(0);
+    expect(readQuery(new URLSearchParams("size=0")).size, "every course is a size asked for on purpose").toBe(0);
   });
 
-  it("filters by category and state, and orders by name, start or code", () => {
-    expect(matching(courses, { ...FRESH, categories: ["arts"] }, "en")).toHaveLength(1);
-    expect(matching(courses, { ...FRESH, states: ["published"] }, "en")).toHaveLength(2);
-    expect(matching(courses, { ...FRESH, sort: "starts" }, "en").map((c) => c.id)).toEqual(["Physics I", "Física cuántica", "Art history"]);
-    expect(matching(courses, { ...FRESH, sort: "code" }, "en")[0]!.id).toBe("Art history");
+  it("asks the server without the layout and in the language of the reader", () => {
+    const params = searchParams({ ...FRESH, q: "art", view: "list", fields: { level: ["basic"] } }, "es");
+    expect(params.get("view")).toBeNull();
+    expect(params.get("locale")).toBe("es");
+    expect(params.getAll("field.level")).toEqual(["basic"]);
   });
 
-  it("counts the courses of each value", () => {
-    expect(Object.fromEntries(counts(courses, (c) => c.state))).toEqual({ published: 2, draft: 1 });
+  it("counts the filters it narrows by", () => {
+    expect(narrowing(FRESH)).toBe(0);
+    expect(narrowing({ ...FRESH, q: "x", categories: ["a"], states: ["draft"], fields: { level: ["basic", "expert"] } })).toBe(4);
   });
 });
 

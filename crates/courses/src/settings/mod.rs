@@ -33,7 +33,8 @@
 // ------------------------------------------------------------------------------
 
 //! The settings courses declares: the group mode, resolved through course, section and activity, so a
-//! section can work in groups while the rest of the course does not.
+//! section can work in groups while the rest of the course does not; the outline of a course; and how the
+//! catalogue lays out and pages its courses.
 
 pub mod customise;
 
@@ -42,7 +43,7 @@ use kampus_common::Result;
 use kampus_module::{ScopeKind, SettingDeclaration, ValueKind};
 use kampus_settings::Settings;
 
-use crate::permissions::{COURSE_UPDATE, GROUPS_MANAGE};
+use crate::permissions::{CATEGORY_MANAGE, COURSE_UPDATE, GROUPS_MANAGE};
 use crate::{Courses, GroupMode};
 
 /// The key of the group mode.
@@ -53,6 +54,15 @@ pub const OUTLINE: &str = "courses.outline";
 
 /// The outline of a course when no scope chooses another, or the one chosen is no longer installed.
 pub const STANDARD_OUTLINE: &str = "outline_sections";
+
+/// The key of how the catalogue lays its courses out.
+pub const CATALOGUE_VIEW: &str = "courses.catalogue_view";
+
+/// The key of how many courses a page of the catalogue holds.
+pub const CATALOGUE_SIZE: &str = "courses.catalogue_size";
+
+/// How many courses a page of the catalogue holds when no scope says.
+pub const DEFAULT_CATALOGUE_SIZE: u32 = 12;
 
 /// The settings of this module.
 pub const SETTINGS: &[SettingDeclaration] = &[
@@ -83,6 +93,41 @@ pub const SETTINGS: &[SettingDeclaration] = &[
             ScopeKind::Course,
         ],
         permission: COURSE_UPDATE,
+        restart_required: false,
+    },
+    SettingDeclaration {
+        key: CATALOGUE_VIEW,
+        summary: "How the catalogue lays its courses out: as a grid of cards or as a list",
+        group: "courses",
+        kind: ValueKind::Choice {
+            options: &["grid", "list"],
+            default: "grid",
+        },
+        levels: &[
+            ScopeKind::Platform,
+            ScopeKind::Tenant,
+            ScopeKind::Campus,
+            ScopeKind::Category,
+        ],
+        permission: CATEGORY_MANAGE,
+        restart_required: false,
+    },
+    SettingDeclaration {
+        key: CATALOGUE_SIZE,
+        summary: "How many courses a page of the catalogue holds when the reader chooses none",
+        group: "courses",
+        kind: ValueKind::Integer {
+            min: 1,
+            max: 500,
+            default: 12,
+        },
+        levels: &[
+            ScopeKind::Platform,
+            ScopeKind::Tenant,
+            ScopeKind::Campus,
+            ScopeKind::Category,
+        ],
+        permission: CATEGORY_MANAGE,
         restart_required: false,
     },
 ];

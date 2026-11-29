@@ -27,6 +27,8 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 | Group mode | 2 | `none`, `separate` or `visible`: a setting resolved through the scopes course → section → activity, so a section or activity can use its own mode | value |
 | Group visibility | 3 | Who sees a group and its members: everyone, its members, each member only themselves, nobody | value |
 | Course lifecycle state | 2 | `draft`, `published`, `archived`, `deletion_scheduled` | value, changed by, changed at |
+| Catalogue field | 3 | A facet, field of a card or order a campus or category offers in its catalogue, from an own attribute of courses or a public custom field of courses | scope, usage (facet, card, sort), field or attribute, descending, position |
+| Saved search | 3 | A named query of the catalogue that a campus or category offers, which pages and widgets open by its code | scope, code, names per language, text, categories, choices, states, order, view, size of page, position |
 
 ## Business rules
 
@@ -52,6 +54,9 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 | RN-057 | Group mode is a setting resolved course → section → activity (DEC-008), so a section can work in groups while the rest of the course does not. |
 | RN-058 | A group set holds each group at most once; groups can belong to several sets. |
 | RN-059 | Joining keys of groups are stored hashed, like any secret (DEC-030). |
+| RN-231 | **The catalogue is resolved in the server.** A course is in it when it and every category above it are shown now (RN-043) and it is published or archived; a hidden one only for who holds `courses.hidden.view` over it (RN-044), and a draft or one scheduled for deletion only for who holds `courses.hidden.view` over it, or holds `courses.course.update` over it while it and every category above it are shown now, so a draft never reveals a hidden category or course; both are marked hidden. A frozen category refuses changing the courses below it, so their drafts reach only who sees hidden courses there. The courses that match every filter are read first, so the page and the total are whole while no more than a search resolves match; beyond that the answer says it is truncated and only the counts of the facets may be partial. Over it means the nearest scope above the course where the permission is allowed is not followed by a deeper one where it is refused, so a forbid on a category takes its courses out of the page, the total and the facets alike. Visibility, state, categories and languages are filtered before paging. Its text matches every word, ignoring case and accents, in the names, code and summary of a course and the names and codes of its categories; a category includes its subcategories; choices of one field widen and choices of several fields narrow. Facets are counted over the courses that match every other facet. A page has a total and holds one of the sizes the campus offers (`customise.page_sizes`), its own size (`courses.catalogue_size`) or, when at most 500 courses match, every course; up to 50 000 courses are resolved per search, and a search that matches more says it is truncated. |
+| RN-232 | Facets, fields of a card and orders are configured per campus or category; for each of the three lists, the nearest scope that sets one replaces the lists above, and a list left empty is the one above; with none, the facets are categories and states and the orders name, start and code. Only public custom fields of courses that apply in the scope (defined there or above) are used: as facets those of one choice, several choices or yes and no, as orders numbers, dates and texts, on a card any but an account; a field that turns private is left out when read. The first order is the default. |
+| RN-233 | A saved search belongs to a campus or a category and keeps its categories and choices as references: deleting a category or a choice removes it from every saved search. A query that names a saved search starts from it and each parameter it gives replaces the saved one; a page or widget that names a saved search that is gone shows the whole catalogue. |
 
 ## Main flows
 
@@ -60,6 +65,7 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 - **Organise sections** (UC-013): add, nest, move, reorder, hide, schedule and delete sections, with RN-043, RN-045, RN-047 and RN-048.
 - **Manage groups** (UC-014): groups, group sets, members, group mode per course, section or activity.
 - **Choose a course layout** (UC-015): select the layout plugin and its settings.
+- **Search the catalogue**: search, narrow by facets, order and page the courses of a campus or a category, from a saved search or from scratch, with RN-231 to RN-233.
 
 ## Lifecycles
 
@@ -76,12 +82,16 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 | Group mode | Course, section, activity |
 | Terminology (course, section, group…) | Campus, category, course, section |
 | Custom fields of courses and sections | Campus, category |
+| Facets, fields of a card and orders of the catalogue (RN-232) | Campus, category |
+| Saved searches of the catalogue (RN-233) | Campus, category |
+| Layout and size of page of the catalogue (`courses.catalogue_view`, `courses.catalogue_size`) | Platform, tenant, campus, category |
 
 ## Contracts
 
 | Kind | Items |
 | --- | --- |
-| Service API | `create_category`, `move_category`, `create_course`, `update_course`, `transition_course`, `add_section`, `move_section`, `delete_section`, `effective_visibility`, `create_group`, `add_member`, `remove_member`, `group_mode` |
+| Service API | `create_category`, `move_category`, `create_course`, `update_course`, `transition_course`, `add_section`, `move_section`, `delete_section`, `effective_visibility`, `create_group`, `add_member`, `remove_member`, `group_mode`, `catalogue`, `catalogue_config`, `set_catalogue_config`, `reset_catalogue_config`, `saved_searches`, `create_saved_search`, `update_saved_search`, `delete_saved_search`, `order_saved_searches` |
+| Settings | `courses.group_mode`, `courses.outline`, `courses.catalogue_view`, `courses.catalogue_size` |
 | Events | `courses.category_created`, `courses.category_updated`, `courses.category_moved`, `courses.category_deleted`, `courses.course_created`, `courses.course_updated`, `courses.course_state_changed`, `courses.course_deleted`, `courses.section_created`, `courses.section_updated`, `courses.section_moved`, `courses.section_deleted`, `courses.group_created`, `courses.group_updated`, `courses.group_deleted`, `courses.group_member_added`, `courses.group_member_removed` |
 | API | [courses.openapi.yaml](../03-design/api/courses.openapi.yaml) |
 | Permissions | `courses.category.manage`, `courses.course.create`, `courses.course.update`, `courses.course.archive`, `courses.course.delete`, `courses.hidden.view`, `courses.section.manage`, `courses.groups.manage`, `courses.groups.access_all` |

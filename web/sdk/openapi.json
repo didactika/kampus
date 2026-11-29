@@ -541,6 +541,224 @@
         ],
         "type": "object"
       },
+      "Catalogue": {
+        "description": "A page of the catalogue of a campus or a category.",
+        "properties": {
+          "card": {
+            "description": "The fields of a card, in order.",
+            "items": {
+              "$ref": "#/components/schemas/Labelled"
+            },
+            "type": "array"
+          },
+          "facets": {
+            "description": "The facets, with counts over the courses that match.",
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "The courses of the page, in order.",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueItem"
+            },
+            "type": "array"
+          },
+          "page": {
+            "description": "The page, from 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "search": {
+            "description": "The code of the saved search the page started from, when it exists.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "searches": {
+            "description": "The saved searches offered, from the campus down.",
+            "items": {
+              "$ref": "#/components/schemas/Labelled"
+            },
+            "type": "array"
+          },
+          "size": {
+            "description": "The size of page; 0 when every course is on it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sizes": {
+            "description": "The sizes of page offered, smallest first; 0 (every course) is also taken when at most 500 match.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "sort": {
+            "description": "The code of the order used.",
+            "type": "string"
+          },
+          "sorts": {
+            "description": "The orders offered, the first the default.",
+            "items": {
+              "$ref": "#/components/schemas/Labelled"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many courses match.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Whether more courses match than one search resolves (50 000): the total, the facets and the pages then cover\nonly the first of them, and the query needs narrowing.",
+            "type": "boolean"
+          },
+          "view": {
+            "description": "How the courses are laid out: `grid` or `list`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "truncated",
+          "page",
+          "size",
+          "view",
+          "sizes",
+          "sort",
+          "sorts",
+          "facets",
+          "card",
+          "items",
+          "search",
+          "searches"
+        ],
+        "type": "object"
+      },
+      "CatalogueConfig": {
+        "description": "The configuration of a catalogue as it applies in a campus or a category.",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ConfiguredList",
+            "description": "The fields of a card."
+          },
+          "facets": {
+            "$ref": "#/components/schemas/ConfiguredList",
+            "description": "The facets."
+          },
+          "sorts": {
+            "$ref": "#/components/schemas/ConfiguredList",
+            "description": "The orders, the first the default."
+          }
+        },
+        "required": [
+          "facets",
+          "card",
+          "sorts"
+        ],
+        "type": "object"
+      },
+      "CatalogueItem": {
+        "description": "A course of a page of the catalogue.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ItemCategory",
+            "description": "Its category."
+          },
+          "code": {
+            "description": "Its code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "description": "When it ends.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "additionalProperties": true,
+            "description": "What it shows for each field of the card, by the code of the field of the card; null when it has nothing.",
+            "type": "object"
+          },
+          "full_name": {
+            "description": "Its full name.",
+            "type": "string"
+          },
+          "hidden": {
+            "description": "Whether learners do not see it: it or a category above it is hidden now, or it is a draft or scheduled for\ndeletion; only who may see it so gets it.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "language_code": {
+            "description": "The language it is given in, when forced.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "short_name": {
+            "description": "Its short name.",
+            "type": "string"
+          },
+          "starts_at": {
+            "description": "When it starts.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/CourseState",
+            "description": "Its lifecycle state."
+          },
+          "summary": {
+            "description": "Its summary.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "short_name",
+          "full_name",
+          "code",
+          "summary",
+          "starts_at",
+          "ends_at",
+          "state",
+          "language_code",
+          "hidden",
+          "category",
+          "fields"
+        ],
+        "type": "object"
+      },
       "Category": {
         "description": "A course category.",
         "properties": {
@@ -834,6 +1052,70 @@
         "required": [
           "show_when_unmet",
           "tree"
+        ],
+        "type": "object"
+      },
+      "ConfiguredEntry": {
+        "description": "An entry of a list as the catalogue uses it, with its code and what it says.",
+        "properties": {
+          "attribute": {
+            "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "description": "Its code: the attribute, or `field.<code>`.",
+            "type": "string"
+          },
+          "descending": {
+            "default": false,
+            "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+            "type": "boolean"
+          },
+          "field": {
+            "description": "The custom field.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "description": "What it says: the code of an attribute, the name of a field.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "descending"
+        ],
+        "type": "object"
+      },
+      "ConfiguredList": {
+        "description": "A list of a catalogue and where it comes from.",
+        "properties": {
+          "entries": {
+            "description": "The entries, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ConfiguredEntry"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "The scope that sets it; absent when no scope does and the default applies.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entries",
+          "from"
         ],
         "type": "object"
       },
@@ -2127,6 +2409,99 @@
         ],
         "type": "object"
       },
+      "Facet": {
+        "description": "A facet of the catalogue: the values courses can be narrowed by, with their counts.",
+        "properties": {
+          "code": {
+            "description": "Its code, which is also its parameter: `category`, `state`, `language` or `field.<code>`.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FacetKind",
+            "description": "What it counts by."
+          },
+          "label": {
+            "description": "What it says.",
+            "type": "string"
+          },
+          "values": {
+            "description": "Its values; those no course of the result has are left out unless asked for.",
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "kind",
+          "values"
+        ],
+        "type": "object"
+      },
+      "FacetKind": {
+        "description": "What a facet counts by.",
+        "oneOf": [
+          {
+            "const": "category",
+            "description": "The categories, as a tree.",
+            "type": "string"
+          },
+          {
+            "const": "state",
+            "description": "The lifecycle states.",
+            "type": "string"
+          },
+          {
+            "const": "language",
+            "description": "The languages courses are given in.",
+            "type": "string"
+          },
+          {
+            "const": "field",
+            "description": "The choices of a custom field, or yes and no for a boolean one.",
+            "type": "string"
+          }
+        ]
+      },
+      "FacetValue": {
+        "description": "One value of a facet, with how many courses of the result have it.",
+        "properties": {
+          "children": {
+            "description": "The subcategories of a category, in their order.",
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array"
+          },
+          "code": {
+            "description": "The value, as the parameter of the facet takes it: the id of a category, a state, a language, the code of a\nchoice, or `true` and `false`.",
+            "type": "string"
+          },
+          "count": {
+            "description": "How many courses have it, among those that match every other facet (a category counts its subcategories).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "description": "What it says.",
+            "type": "string"
+          },
+          "selected": {
+            "description": "Whether the query asks for it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "count",
+          "selected"
+        ],
+        "type": "object"
+      },
       "FactorKind": {
         "description": "The kind of a second factor.",
         "oneOf": [
@@ -3325,6 +3700,28 @@
         ],
         "type": "object"
       },
+      "ItemCategory": {
+        "description": "The category a course is in, with the names from the top of its campus.",
+        "properties": {
+          "id": {
+            "description": "The category.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "path": {
+            "description": "The names of the categories from the top down to it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "path"
+        ],
+        "type": "object"
+      },
       "ItemKind": {
         "description": "What an item of a calendar is.",
         "oneOf": [
@@ -3402,6 +3799,24 @@
             "type": "object"
           }
         ]
+      },
+      "Labelled": {
+        "description": "A code with what it says: a facet, an order or a field of a card. Own attributes are named by their code, which\nthe client says in the reader's language; custom fields by their name.",
+        "properties": {
+          "code": {
+            "description": "Its code: an attribute such as `name`, or `field.<code>` for a custom field.",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "type": "object"
       },
       "Languages": {
         "description": "The languages of the site.",
@@ -6505,6 +6920,116 @@
         "required": [
           "triggers",
           "actions"
+        ],
+        "type": "object"
+      },
+      "SavedSearch": {
+        "description": "A saved search.",
+        "properties": {
+          "categories": {
+            "description": "The categories it narrows to, each with its subcategories; those deleted since are gone.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "code": {
+            "description": "Its code, unique in its scope, which pages and widgets name it by.",
+            "type": "string"
+          },
+          "descending": {
+            "description": "Whether that order goes the other way.",
+            "type": "boolean"
+          },
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The choices of custom fields it narrows to, by field code; those deleted since are gone.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The saved search.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it is called in each language, by language tag.",
+            "type": "object"
+          },
+          "position": {
+            "description": "Its place among the saved searches of its scope.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "The text it searches.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The campus or category it belongs to.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "size": {
+            "description": "Its size of page; as the catalogue when absent.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sort": {
+            "description": "The code of the order it uses, one the catalogue offers; the default when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "states": {
+            "description": "The states it narrows to.",
+            "items": {
+              "$ref": "#/components/schemas/CourseState"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "view": {
+            "description": "How it lays courses out; as the catalogue when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "code",
+          "labels",
+          "q",
+          "categories",
+          "fields",
+          "states",
+          "sort",
+          "descending",
+          "view",
+          "size",
+          "position",
+          "version"
         ],
         "type": "object"
       },
@@ -12824,6 +13349,322 @@
         ]
       }
     },
+    "/courses/campuses/{campus}/catalogue": {
+      "get": {
+        "operationId": "get_courses_campuses_campus_catalogue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the courses of a campus the caller sees, with facets counted over those that match: query `q` (every word, ignoring case and accents), `category` (with its subcategories), `state`, `language` and `field.<code>` (each repeated: any value of one, all of them), `sort` (an order the catalogue offers), `page` (from 1), `size` (a size offered, or 0 for every course up to 500), `search` (a saved search to start from) and `locale` (the reader's language)",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/campuses/{campus}/catalogue/config": {
+      "delete": {
+        "operationId": "delete_courses_campuses_campus_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Remove the lists the campus sets, which then takes those of the scopes above",
+        "tags": [
+          "courses"
+        ]
+      },
+      "get": {
+        "operationId": "get_courses_campuses_campus_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The facets, fields of a card and orders of the catalogue of a campus, with where each list comes from",
+        "tags": [
+          "courses"
+        ]
+      },
+      "put": {
+        "operationId": "put_courses_campuses_campus_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The lists a scope sets for its catalogue; a list left empty is the one of the scopes above.",
+                "properties": {
+                  "card": {
+                    "default": [],
+                    "description": "The fields of a card, in order.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "facets": {
+                    "default": [],
+                    "description": "The facets, in order.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sorts": {
+                    "default": [],
+                    "description": "The orders, the first the default.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace the lists the campus sets for its catalogue; a list left empty is the one of the scopes above",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/courses/campuses/{campus}/categories": {
       "get": {
         "operationId": "get_courses_campuses_campus_categories",
@@ -13284,6 +14125,313 @@
           }
         ],
         "summary": "Update the category a system knows by an identifier; 201 when it was created last under its parent",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/campuses/{campus}/saved-searches": {
+      "get": {
+        "operationId": "get_courses_campuses_campus_saved_searches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedSearch"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The saved searches of the catalogue of a campus, in their order",
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "post_courses_campuses_campus_saved_searches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What a manager writes of a saved search.",
+                "properties": {
+                  "categories": {
+                    "default": [],
+                    "description": "The categories it narrows to, of its campus and inside its category.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "code": {
+                    "description": "Its code: lowercase letters, digits and `_`.",
+                    "type": "string"
+                  },
+                  "descending": {
+                    "default": false,
+                    "description": "Whether that order goes the other way.",
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "default": {},
+                    "description": "The choices it narrows to, by the code of a public choice field of courses.",
+                    "type": "object"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "What it is called in each language, at least one.",
+                    "type": "object"
+                  },
+                  "q": {
+                    "default": "",
+                    "description": "The text it searches.",
+                    "type": "string"
+                  },
+                  "size": {
+                    "default": null,
+                    "description": "A size of page from 1 to 500.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sort": {
+                    "default": null,
+                    "description": "The code of an order the catalogue offers.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "states": {
+                    "default": [],
+                    "description": "The states it narrows to.",
+                    "items": {
+                      "description": "The lifecycle state of a course.",
+                      "oneOf": [
+                        {
+                          "const": "draft",
+                          "description": "Being prepared.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "published",
+                          "description": "Open to its participants.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "archived",
+                          "description": "Kept read-only: its scope is frozen.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "deletion_scheduled",
+                          "description": "Waiting for its deletion at the end of the grace period.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  "view": {
+                    "default": null,
+                    "description": "`grid` or `list`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "labels"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Add a saved search to the catalogue of a campus, after its others",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/campuses/{campus}/saved-searches/order": {
+      "put": {
+        "operationId": "put_courses_campuses_campus_saved_searches_order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A new order of the saved searches of a scope.",
+                "properties": {
+                  "searches": {
+                    "description": "Every saved search of the scope, once each, in the new order.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "searches"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedSearch"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Put the saved searches of a campus in a new order, naming each once",
         "tags": [
           "courses"
         ]
@@ -13827,6 +14975,322 @@
         ]
       }
     },
+    "/courses/categories/{id}/catalogue": {
+      "get": {
+        "operationId": "get_courses_categories_id_catalogue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the courses of a category and its subcategories, with the query of the catalogue of a campus",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/categories/{id}/catalogue/config": {
+      "delete": {
+        "operationId": "delete_courses_categories_id_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Remove the lists the category sets, which then takes those of the scopes above",
+        "tags": [
+          "courses"
+        ]
+      },
+      "get": {
+        "operationId": "get_courses_categories_id_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The facets, fields of a card and orders of the catalogue of a category, with where each list comes from",
+        "tags": [
+          "courses"
+        ]
+      },
+      "put": {
+        "operationId": "put_courses_categories_id_catalogue_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The lists a scope sets for its catalogue; a list left empty is the one of the scopes above.",
+                "properties": {
+                  "card": {
+                    "default": [],
+                    "description": "The fields of a card, in order.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "facets": {
+                    "default": [],
+                    "description": "The facets, in order.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sorts": {
+                    "default": [],
+                    "description": "The orders, the first the default.",
+                    "items": {
+                      "description": "An entry of a list of a catalogue: a public custom field of courses or an own attribute of a course.",
+                      "properties": {
+                        "attribute": {
+                          "description": "The attribute: `category`, `state` or `language` as facets; `code`, `starts`, `ends` or `language` on a card;\n`name`, `code`, `starts` or `newest` as orders.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "descending": {
+                          "default": false,
+                          "description": "For an order, whether it goes the other way: Z to A, latest first, oldest first.",
+                          "type": "boolean"
+                        },
+                        "field": {
+                          "description": "The custom field.",
+                          "format": "uuid",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueConfig"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace the lists the category sets for its catalogue; a list left empty is the one of the scopes above",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/courses/categories/{id}/courses": {
       "get": {
         "operationId": "get_courses_categories_id_courses",
@@ -14282,6 +15746,313 @@
           }
         ],
         "summary": "Move a category under another parent and/or between two siblings",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/categories/{id}/saved-searches": {
+      "get": {
+        "operationId": "get_courses_categories_id_saved_searches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedSearch"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The saved searches of the catalogue of a category, those of the scopes above first",
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "post_courses_categories_id_saved_searches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What a manager writes of a saved search.",
+                "properties": {
+                  "categories": {
+                    "default": [],
+                    "description": "The categories it narrows to, of its campus and inside its category.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "code": {
+                    "description": "Its code: lowercase letters, digits and `_`.",
+                    "type": "string"
+                  },
+                  "descending": {
+                    "default": false,
+                    "description": "Whether that order goes the other way.",
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "default": {},
+                    "description": "The choices it narrows to, by the code of a public choice field of courses.",
+                    "type": "object"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "What it is called in each language, at least one.",
+                    "type": "object"
+                  },
+                  "q": {
+                    "default": "",
+                    "description": "The text it searches.",
+                    "type": "string"
+                  },
+                  "size": {
+                    "default": null,
+                    "description": "A size of page from 1 to 500.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sort": {
+                    "default": null,
+                    "description": "The code of an order the catalogue offers.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "states": {
+                    "default": [],
+                    "description": "The states it narrows to.",
+                    "items": {
+                      "description": "The lifecycle state of a course.",
+                      "oneOf": [
+                        {
+                          "const": "draft",
+                          "description": "Being prepared.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "published",
+                          "description": "Open to its participants.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "archived",
+                          "description": "Kept read-only: its scope is frozen.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "deletion_scheduled",
+                          "description": "Waiting for its deletion at the end of the grace period.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  "view": {
+                    "default": null,
+                    "description": "`grid` or `list`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "labels"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Add a saved search to the catalogue of a category, after its others",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/categories/{id}/saved-searches/order": {
+      "put": {
+        "operationId": "put_courses_categories_id_saved_searches_order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A new order of the saved searches of a scope.",
+                "properties": {
+                  "searches": {
+                    "description": "Every saved search of the scope, once each, in the new order.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "searches"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedSearch"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Put the saved searches of a category in a new order, naming each once",
         "tags": [
           "courses"
         ]
@@ -16020,6 +17791,274 @@
           }
         ],
         "summary": "Remove a manual membership",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/saved-searches/{id}": {
+      "delete": {
+        "operationId": "delete_courses_saved_searches_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a saved search",
+        "tags": [
+          "courses"
+        ]
+      },
+      "get": {
+        "operationId": "get_courses_saved_searches_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A saved search, with its version as ETag",
+        "tags": [
+          "courses"
+        ]
+      },
+      "put": {
+        "operationId": "put_courses_saved_searches_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What a manager writes of a saved search.",
+                "properties": {
+                  "categories": {
+                    "default": [],
+                    "description": "The categories it narrows to, of its campus and inside its category.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "code": {
+                    "description": "Its code: lowercase letters, digits and `_`.",
+                    "type": "string"
+                  },
+                  "descending": {
+                    "default": false,
+                    "description": "Whether that order goes the other way.",
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "default": {},
+                    "description": "The choices it narrows to, by the code of a public choice field of courses.",
+                    "type": "object"
+                  },
+                  "labels": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "What it is called in each language, at least one.",
+                    "type": "object"
+                  },
+                  "q": {
+                    "default": "",
+                    "description": "The text it searches.",
+                    "type": "string"
+                  },
+                  "size": {
+                    "default": null,
+                    "description": "A size of page from 1 to 500.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sort": {
+                    "default": null,
+                    "description": "The code of an order the catalogue offers.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "states": {
+                    "default": [],
+                    "description": "The states it narrows to.",
+                    "items": {
+                      "description": "The lifecycle state of a course.",
+                      "oneOf": [
+                        {
+                          "const": "draft",
+                          "description": "Being prepared.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "published",
+                          "description": "Open to its participants.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "archived",
+                          "description": "Kept read-only: its scope is frozen.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "deletion_scheduled",
+                          "description": "Waiting for its deletion at the end of the grace period.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  "view": {
+                    "default": null,
+                    "description": "`grid` or `list`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "labels"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSearch"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Replace a saved search",
         "tags": [
           "courses"
         ]

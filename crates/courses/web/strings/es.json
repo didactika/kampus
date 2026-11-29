@@ -1,4 +1,10 @@
 {
+  "courses.catalogue_size": "Cursos por página del catálogo",
+  "courses.catalogue_size.hint": "Cuántos cursos muestra cada página del catálogo cuando el lector no elige otro número.",
+  "courses.catalogue_view": "Presentación del catálogo",
+  "courses.catalogue_view.grid": "Cuadrícula de tarjetas",
+  "courses.catalogue_view.hint": "Cómo presenta el catálogo sus cursos cuando el lector no elige otra presentación.",
+  "courses.catalogue_view.list": "Lista",
   "courses.category.fieldkind": "Categorías",
   "courses.category.manage.permission": "Gestionar categorías",
   "courses.category.term": "Categoría",

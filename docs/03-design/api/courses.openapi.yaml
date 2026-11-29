@@ -72,6 +72,32 @@ paths:
     put: { summary: 'Update the category a system knows by an identifier, or create it with that identifier last under its parent', responses: { '200': { description: Updated }, '201': { description: Created } } }
   /api/v1/courses/categories/{category_id}/courses/by-reference/{system}/{external_id}:
     put: { summary: 'Update the course a system knows by an identifier in the campus, or create it with that identifier last in the category; a course found elsewhere stays where it is', responses: { '200': { description: Updated }, '201': { description: Created } } }
+  /api/v1/courses/campuses/{campus_id}/catalogue:
+    get: { summary: 'A page of the courses of a campus the caller sees, searched, narrowed and ordered in the server (RN-231): q matches every word ignoring case and accents, category includes its subcategories, field.<code> choices widen within a field and narrow across fields; facets are counted over the courses that match every other facet; hidden courses only for courses.hidden.view, drafts for who may change them or holds courses.hidden.view over them, a forbid below an allow taking its courses out of the page, the total and the facets', parameters: [{ name: q, in: query, schema: { type: string } }, { name: category, in: query, schema: { type: array, items: { type: string, format: uuid } } }, { name: state, in: query, schema: { type: array, items: { enum: [draft, published, archived, deletion_scheduled] } } }, { name: language, in: query, schema: { type: array, items: { type: string } } }, { name: 'field.{code}', in: query, schema: { type: array, items: { type: string } } }, { name: sort, in: query, schema: { type: string } }, { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }, { name: size, in: query, schema: { type: integer, minimum: 0, maximum: 500 } }, { name: search, in: query, schema: { type: string } }, { name: locale, in: query, schema: { type: string } }], responses: { '200': { description: 'Total, whether it is truncated (more than 50 000 courses match: the total, the facets and the pages cover only the first of them), page, size, view, sizes, the order and those offered, facets with counts, the fields of a card, the courses of the page with their category path and card values, and the saved searches offered' }, '404': { description: Unknown campus }, '422': { description: 'An order or a size of page not offered, a field that cannot narrow, every course when more than 500 match (courses.catalogue_query_invalid)' } } }
+  /api/v1/courses/categories/{category_id}/catalogue:
+    get: { summary: 'A page of the courses of a category and its subcategories, with the query and answer of the catalogue of a campus and the configuration of the category', responses: { '200': { description: A page of the catalogue }, '404': { description: Unknown or hidden } } }
+  /api/v1/courses/campuses/{campus_id}/catalogue/config:
+    get: { summary: 'The facets, fields of a card and orders of the catalogue, with the scope each list comes from (RN-232); needs courses.category.manage', responses: { '200': { description: The configuration } } }
+    put: { summary: 'Replace the lists the campus sets; a list left empty is the one above', requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CatalogueConfig' } } } }, responses: { '200': { description: The configuration }, '422': { description: 'A private field, one that does not apply in the scope, of a type or an attribute the list does not take, or an entry repeated (courses.catalogue_field)' } } }
+    delete: { summary: 'Remove the lists the campus sets, which then takes those above', responses: { '200': { description: The configuration } } }
+  /api/v1/courses/categories/{category_id}/catalogue/config:
+    get: { summary: The configuration of the catalogue of a category, responses: { '200': { description: The configuration } } }
+    put: { summary: 'Replace the lists the category sets; a list left empty is the one of the scopes above', requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CatalogueConfig' } } } }, responses: { '200': { description: The configuration }, '422': { description: courses.catalogue_field } } }
+    delete: { summary: 'Remove the lists the category sets, which then takes those above', responses: { '200': { description: The configuration } } }
+  /api/v1/courses/campuses/{campus_id}/saved-searches:
+    get: { summary: 'The saved searches of a campus, in their order; whoever reads the catalogue reads them (RN-233)', responses: { '200': { description: Saved searches } } }
+    post: { summary: 'Add a saved search after the others; needs courses.category.manage', responses: { '201': { description: 'Created, with its version as ETag' }, '409': { description: 'Code in use (courses.saved_search_taken), or one hundred already (courses.saved_search_limit)' }, '422': { description: 'Categories of another campus or outside its category, choices of no public choice field that applies, an order not offered (courses.saved_search_invalid)' } } }
+  /api/v1/courses/campuses/{campus_id}/saved-searches/order:
+    put: { summary: 'Put the saved searches of a campus in a new order, naming each once', responses: { '200': { description: Saved searches }, '422': { description: Not every one once } } }
+  /api/v1/courses/categories/{category_id}/saved-searches:
+    get: { summary: 'The saved searches of a category, those of the scopes above first', responses: { '200': { description: Saved searches } } }
+    post: { summary: Add a saved search to a category, responses: { '201': { description: Created } } }
+  /api/v1/courses/categories/{category_id}/saved-searches/order:
+    put: { summary: 'Put the saved searches of a category in a new order, naming each once', responses: { '200': { description: Saved searches } } }
+  /api/v1/courses/saved-searches/{search_id}:
+    get: { summary: 'A saved search, for whoever sees its catalogue', responses: { '200': { description: 'The saved search, with its version as ETag' }, '404': { description: Unknown or hidden } } }
+    put: { summary: Replace a saved search, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated } } }
+    delete: { summary: Delete a saved search, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '204': { description: Deleted } } }
 components:
   parameters:
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
@@ -90,6 +116,18 @@ components:
       properties:
         parent: { type: [string, 'null'], format: uuid, description: 'The new parent; the top when absent' }
         place: { $ref: '#/components/schemas/Place' }
+    CatalogueEntry:
+      type: object
+      properties:
+        field: { type: string, format: uuid, description: 'A public custom field of courses that applies in the scope' }
+        attribute: { enum: [category, state, language, code, starts, ends, name, newest] }
+        descending: { type: boolean, default: false }
+    CatalogueConfig:
+      type: object
+      properties:
+        facets: { type: array, items: { $ref: '#/components/schemas/CatalogueEntry' } }
+        card: { type: array, items: { $ref: '#/components/schemas/CatalogueEntry' } }
+        sorts: { type: array, items: { $ref: '#/components/schemas/CatalogueEntry' } }
     StateChange:
       type: object
       required: [to]

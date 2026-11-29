@@ -46,7 +46,10 @@ use sqlx::{PgConnection, Row};
 
 use super::principal;
 use crate::permissions::{FIELD_MANAGE, FIELD_VIEW};
-use crate::{Choice, Customise, Field, FieldId, FieldSpec, FieldType, FieldValueId, FieldVisibility, sql};
+use crate::{
+    Choice, ChoiceId, Customise, Field, FieldChoice, FieldId, FieldSpec, FieldType, FieldValueId,
+    FieldValueView, FieldVisibility, sql,
+};
 
 /// The longest text value when a field says nothing.
 const MAX_TEXT: i32 = 1000;
@@ -228,7 +231,22 @@ impl Customise {
     /// `not_found` for an unknown scope.
     pub async fn fields_for(&self, kind: &str, scope: ScopeId) -> Result<Vec<Field>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let depths = self.depths(&mut conn, scope).await?;
+        self.fields_for_in(&mut conn, kind, scope).await
+    }
+
+    /// The custom fields that apply to a kind of entity in a scope, read on a connection the caller holds, such as
+    /// the one a list of the owning module reads its entities on.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown scope.
+    pub async fn fields_for_in(
+        &self,
+        conn: &mut PgConnection,
+        kind: &str,
+        scope: ScopeId,
+    ) -> Result<Vec<Field>> {
+        let depths = self.depths(conn, scope).await?;
         let ids: Vec<uuid::Uuid> = depths.keys().copied().collect();
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} f where f.kind_code = $1 and f.scope_id = any($2) order by f.sort_key, f.id",
@@ -250,8 +268,96 @@ impl Customise {
                 nearest.insert(code, (depth, row));
             }
         }
-        self.with_choices(nearest.into_values().map(|(_, r)| r).collect())
+        self.with_choices_in(conn, nearest.into_values().map(|(_, r)| r).collect())
             .await
+    }
+
+    /// The choices of some fields with their identities, in each field's order, read on a connection the caller
+    /// holds.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn choices_in(&self, conn: &mut PgConnection, fields: &[FieldId]) -> Result<Vec<FieldChoice>> {
+        let ids: Vec<uuid::Uuid> = fields.iter().map(FieldId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select id, field_id, code, label from {} where field_id = any($1) order by field_id, sort_key",
+            self.table("field_choice")
+        )))
+        .bind(&ids)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| FieldChoice {
+                id: ChoiceId::from_uuid(r.get("id")),
+                field: FieldId::from_uuid(r.get("field_id")),
+                code: r.get("code"),
+                label: r.get("label"),
+            })
+            .collect())
+    }
+
+    /// What some values hold, in one query on a connection the caller holds: the choices of each and what it shows,
+    /// the labels of its choices for choice fields. A value that does not exist is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn values_in(
+        &self,
+        conn: &mut PgConnection,
+        ids: &[FieldValueId],
+    ) -> Result<Vec<FieldValueView>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<uuid::Uuid> = ids.iter().map(FieldValueId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select v.id, v.field_id, f.type, v.text_value, v.integer_value, v.date_value::text as date_value,
+             v.boolean_value, v.account_id, c.code as choice, c.label as choice_label,
+             coalesce(m.codes, '{{}}') as codes, coalesce(m.labels, '{{}}') as labels
+             from {values} v join {fields} f on f.id = v.field_id left join {choices} c on c.id = v.choice_id
+             left join lateral (select array_agg(cc.code order by cc.sort_key) as codes,
+                 array_agg(cc.label order by cc.sort_key) as labels
+                 from {mc} mm join {choices} cc on cc.id = mm.choice_id where mm.field_value_id = v.id) m on true
+             where v.id = any($1)",
+            mc = self.table("field_value_choice"),
+            choices = self.table("field_choice"),
+            values = self.table("field_value"),
+            fields = self.table("field")
+        )))
+        .bind(&ids)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                let (choices, display) = match r.get::<String, _>("type").as_str() {
+                    "text" => (Vec::new(), json!(r.get::<Option<String>, _>("text_value"))),
+                    "integer" => (Vec::new(), json!(r.get::<Option<i64>, _>("integer_value"))),
+                    "date" => (Vec::new(), json!(r.get::<Option<String>, _>("date_value"))),
+                    "boolean" => (Vec::new(), json!(r.get::<Option<bool>, _>("boolean_value"))),
+                    "choice" => (
+                        r.get::<Option<String>, _>("choice").into_iter().collect(),
+                        json!(r.get::<Option<String>, _>("choice_label")),
+                    ),
+                    "choices" => (
+                        r.get::<Vec<String>, _>("codes"),
+                        json!(r.get::<Vec<String>, _>("labels")),
+                    ),
+                    _ => (Vec::new(), json!(r.get::<Option<uuid::Uuid>, _>("account_id"))),
+                };
+                FieldValueView {
+                    id: FieldValueId::from_uuid(r.get("id")),
+                    field: FieldId::from_uuid(r.get("field_id")),
+                    choices,
+                    display,
+                }
+            })
+            .collect())
     }
 
     /// Removes a custom field with every value of it; needs `customise.field.manage` in its scope.
@@ -428,13 +534,19 @@ impl Customise {
 
     /// Fields from their rows, with their choices in order.
     pub(super) async fn with_choices(&self, rows: Vec<PgRow>) -> Result<Vec<Field>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.with_choices_in(&mut conn, rows).await
+    }
+
+    /// Fields from their rows, with their choices in order, read on a connection the caller holds.
+    async fn with_choices_in(&self, conn: &mut PgConnection, rows: Vec<PgRow>) -> Result<Vec<Field>> {
         let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get("id")).collect();
         let choices = sqlx::query(sql(format!(
             "select field_id, code, label from {} where field_id = any($1) order by sort_key",
             self.table("field_choice")
         )))
         .bind(&ids)
-        .fetch_all(self.db.pool())
+        .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
         rows.iter()

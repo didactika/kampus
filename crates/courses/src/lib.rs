@@ -54,6 +54,13 @@ use kampus_access::Access;
 use kampus_common::{Clock, Timestamp};
 use kampus_db::Database;
 
+pub use model::catalogue::{
+    Catalogue, CatalogueItem, CatalogueQuery, Facet, FacetKind, FacetValue, ItemCategory, Labelled,
+};
+pub use model::catalogue_config::{
+    CatalogueConfig, CatalogueConfigFields, CatalogueEntry, ConfiguredEntry, ConfiguredList,
+};
+pub use model::saved_search::{SavedSearch, SavedSearchFields, SavedSearchId};
 pub use model::{
     Category, CategoryFields, CategoryId, Course, CourseFields, CourseId, CourseState, Group, GroupFields,
     GroupId, GroupMode, GroupSet, GroupSetId, GroupVisibility, Member, MemberOrigin, Place, Section,
@@ -82,6 +89,8 @@ pub struct Courses {
     participants: Arc<dyn Participants>,
     /// Customisation, for custom fields and features; without it every feature is on.
     customise: Option<kampus_customise::Customise>,
+    /// The collations of the database that order names in a language, read once.
+    collations: Arc<std::sync::OnceLock<Vec<String>>>,
 }
 
 impl std::fmt::Debug for Courses {
@@ -107,6 +116,7 @@ impl Courses {
             clock,
             participants,
             customise: None,
+            collations: Arc::default(),
         }
     }
 

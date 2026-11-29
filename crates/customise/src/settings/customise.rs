@@ -57,6 +57,25 @@ pub const DEFAULT_PAGE_SIZES: &[u32] = &[12, 24, 48, 96];
 /// The largest size of page a list may offer.
 pub const LARGEST_PAGE_SIZE: u32 = 500;
 
+/// The sizes of page a value of [`PAGE_SIZES`] offers: its whole numbers from 1 to [`LARGEST_PAGE_SIZE`], smallest
+/// first and once each, or [`DEFAULT_PAGE_SIZES`] when none is.
+#[must_use]
+pub fn page_sizes(value: &serde_json::Value) -> Vec<u32> {
+    let mut sizes: Vec<u32> = value
+        .as_str()
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|part| part.trim().parse::<u32>().ok())
+        .filter(|size| (1..=LARGEST_PAGE_SIZE).contains(size))
+        .collect();
+    sizes.sort_unstable();
+    sizes.dedup();
+    if sizes.is_empty() {
+        sizes = DEFAULT_PAGE_SIZES.to_vec();
+    }
+    sizes
+}
+
 /// The settings of customisation: the languages of the site, managed from their own page of the administration, and
 /// the sizes of page of lists.
 pub const SETTINGS: &[SettingDeclaration] = &[

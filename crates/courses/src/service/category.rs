@@ -42,6 +42,7 @@ use sqlx::{PgConnection, Row};
 
 use super::{check_version, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::CATEGORY_MANAGE;
+use crate::support::fold::folded;
 use crate::support::sort_key;
 use crate::{Category, CategoryFields, CategoryId, Courses, Place, RecordKind, sql};
 use kampus_db::references::ExternalReference;
@@ -66,6 +67,12 @@ fn category(row: &PgRow) -> Category {
         visibility: visibility_of(row),
         version: row.get("version"),
     }
+}
+
+/// The texts of a category its courses are searched by, folded: its name and code. A course is found by those of
+/// every category above it, joined when it is searched, so moving or renaming a category rewrites only its own row.
+fn search_text(fields: &CategoryFields) -> String {
+    folded([Some(fields.name.as_str()), fields.code.as_deref()])
 }
 
 /// Checks the fields of a category, every problem at once.
@@ -125,7 +132,8 @@ impl Courses {
         let (from, until) = window_of(fields.visibility);
         let row = sqlx::query(sql(format!(
             "insert into {} (id, scope_id, campus_id, parent_id, code, name, description, sort_key, visibility,
-             visible_from, visible_until) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning {COLUMNS}",
+             visible_from, visible_until, search_text) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             returning {COLUMNS}",
             self.table("category")
         )))
         .bind(CategoryId::generate().as_uuid())
@@ -139,6 +147,7 @@ impl Courses {
         .bind(fields.visibility.mode())
         .bind(from)
         .bind(until)
+        .bind(search_text(&fields))
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)
@@ -216,7 +225,7 @@ impl Courses {
         let (from, until) = window_of(fields.visibility);
         let row = sqlx::query(sql(format!(
             "update {} set code = $2, name = $3, description = $4, visibility = $5, visible_from = $6,
-             visible_until = $7, version = version + 1 where id = $1 returning {COLUMNS}",
+             visible_until = $7, search_text = $8, version = version + 1 where id = $1 returning {COLUMNS}",
             self.table("category")
         )))
         .bind(id.as_uuid())
@@ -226,6 +235,7 @@ impl Courses {
         .bind(fields.visibility.mode())
         .bind(from)
         .bind(until)
+        .bind(search_text(&fields))
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)

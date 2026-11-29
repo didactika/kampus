@@ -931,3 +931,33 @@ test("a home template is added empty, given a category as audience, counted, pre
     expect(await listed(), "the template added is deleted").toEqual([]);
   }
 });
+
+test("a saved search is added to the catalogue of the campus, offered in the catalogue, applied and deleted", async ({ page }) => {
+  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+  test.setTimeout(120_000);
+  const soon = { timeout: 12_000 };
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string };
+  const name = `E2E search ${Date.now().toString(36)}`;
+  type Saved = { readonly id: string; readonly version: number; readonly labels: Readonly<Record<string, string>> };
+  const saved = async () => ((await (await page.request.get(`/api/v1/courses/campuses/${me.campus}/saved-searches`)).json()) as Saved[]).filter((s) => Object.values(s.labels).includes(name));
+  try {
+    await page.goto("/admin/appearance/catalogue", soon);
+    await expect(page.getByRole("heading", { level: 1, name: t("admin.page.catalogue") })).toBeVisible(soon);
+    await page.getByRole("button", { name: t("admin.catalogue.searches.add") }).click(soon);
+    const dialog = page.getByRole("dialog", { name: t("admin.catalogue.searches.add") });
+    await dialog.getByRole("textbox", { name: t("admin.templates.name") }).fill(name, soon);
+    await dialog.getByRole("textbox", { name: t("admin.catalogue.searches.q") }).fill("calculus", soon);
+    await dialog.getByRole("button", { name: t("admin.templates.add.one"), exact: true }).click(soon);
+    await expect(dialog).toBeHidden(soon);
+    await expect.poll(async () => (await saved()).length, soon).toBe(1);
+
+    await page.goto("/courses", soon);
+    const offered = page.getByRole("group", { name: t("catalogue.searches") }).getByRole("button", { name });
+    await offered.click(soon);
+    await expect(page).toHaveURL(/search=/, soon);
+    await expect(page.getByRole("heading", { name: /Calculus/ }).first()).toBeVisible(soon);
+  } finally {
+    for (const s of await saved()) await page.request.delete(`/api/v1/courses/saved-searches/${s.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${s.version}"` } });
+    expect(await saved(), "the saved search added is deleted").toEqual([]);
+  }
+});
