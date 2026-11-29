@@ -32,13 +32,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
- * A course in the catalogue, as a card or as a row. Its name opens it; its cover says its subject; its code, its
- * category, its dates and its language say the rest at a glance; a course not yet published or archived says so on
- * its cover.
+ * A course in the catalogue, as a card or as a row. Its name opens it; its cover says its subject; its category and
+ * the fields its catalogue chose (its code, its dates, its language, custom fields) say the rest at a glance; a course
+ * not yet published or archived, or hidden, says so on its cover.
  */
 
 import Box from "@mui/material/Box";
@@ -51,54 +50,85 @@ import Link from "next/link";
 import { CoverArt, Icon, StatusBadge, type StatusTone } from "@kampus/ui";
 
 import { useI18n } from "../../i18n/I18nProvider";
-import type { CatalogueCourse } from "./catalogue";
+import type { CatalogueItem, CatalogueLabel } from "./catalogue";
 import { subjectIcon } from "./subject";
 
 /** The tone of a state a course is not usually in. */
-const UNUSUAL: Readonly<Partial<Record<CatalogueCourse["state"], StatusTone>>> = {
+const UNUSUAL: Readonly<Partial<Record<CatalogueItem["state"], StatusTone>>> = {
   draft: "warning",
   archived: "neutral",
   deletion_scheduled: "danger",
 };
 
-/** What a course says about its dates and language. */
-function Facts({ course }: { readonly course: CatalogueCourse }) {
+/** The fields a card shows when its catalogue chose none. */
+const USUAL: readonly CatalogueLabel[] = [
+  { code: "code", label: "" },
+  { code: "starts", label: "" },
+  { code: "ends", label: "" },
+  { code: "language", label: "" },
+];
+
+/** What a card or a row shows of a course. */
+export interface CourseCardProps {
+  readonly course: CatalogueItem;
+  /** The fields its catalogue chose, in order; the usual ones when none. */
+  readonly card: readonly CatalogueLabel[];
+}
+
+/** Whether a card shows a field. */
+const shows = (card: readonly CatalogueLabel[], code: string) => (card.length ? card : USUAL).some((field) => field.code === code);
+
+/** What a course says before its name: its code, when the card shows it, and its category. */
+function above(course: CatalogueItem, card: readonly CatalogueLabel[]): string {
+  return [shows(card, "code") ? (course.code ?? course.short_name) : null, course.category.path.join(" / ")].filter(Boolean).join(" · ");
+}
+
+/** What a course says about its dates, its language and its custom fields. */
+function Facts({ course, card }: CourseCardProps) {
   const { t, day } = useI18n();
-  const dates =
-    course.starts_at && course.ends_at
-      ? t("course.dates", { from: day(course.starts_at), to: day(course.ends_at) })
-      : course.starts_at
-        ? t("course.starts", { date: day(course.starts_at) })
-        : null;
-  if (!dates && !course.language_code) return null;
+  const from = shows(card, "starts") ? course.starts_at : null;
+  const to = shows(card, "ends") ? course.ends_at : null;
+  const dates = from && to ? t("course.dates", { from: day(from), to: day(to) }) : from ? t("course.starts", { date: day(from) }) : to ? t("course.ends", { date: day(to) }) : null;
+  const language = shows(card, "language") ? course.language_code : null;
+  const custom = card
+    .filter((field) => field.code.startsWith("field."))
+    .map((field) => ({ ...field, value: (course.fields as Record<string, unknown>)[field.code] }))
+    .filter((field) => field.value !== null && field.value !== undefined && field.value !== "");
+  if (!dates && !language && !custom.length) return null;
   return (
-    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 2, color: "text.secondary" }}>
+    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", columnGap: 2, rowGap: 0.5, color: "text.secondary" }}>
       {dates ? (
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
           <Icon name="event" size="small" />
           <Typography variant="caption">{dates}</Typography>
         </Stack>
       ) : null}
-      {course.language_code ? (
+      {language ? (
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
           <Icon name="translate" size="small" />
-          <Typography variant="caption">{course.language_code.toUpperCase()}</Typography>
+          <Typography variant="caption">{language.toUpperCase()}</Typography>
         </Stack>
       ) : null}
+      {custom.map((field) => (
+        <Typography key={field.code} variant="caption">
+          {t("catalogue.field", { name: field.label, value: Array.isArray(field.value) ? field.value.join(", ") : field.value === true ? t("catalogue.yes") : field.value === false ? t("catalogue.no") : String(field.value) })}
+        </Typography>
+      ))}
     </Stack>
   );
 }
 
-/** The badge of a course in an unusual state. */
-function State({ course }: { readonly course: CatalogueCourse }) {
+/** The badge of a course in an unusual state, or hidden. */
+function State({ course }: { readonly course: CatalogueItem }) {
   const { t } = useI18n();
   const tone = UNUSUAL[course.state];
-  return tone ? <StatusBadge tone={tone} label={t(`coursestate.${course.state}`)} /> : null;
+  if (tone) return <StatusBadge tone={tone} label={t(`coursestate.${course.state}`)} />;
+  return course.hidden ? <StatusBadge tone="neutral" label={t("catalogue.hidden")} /> : null;
 }
 
-/** `<CourseCard course={…} />`: a course as a card of the grid. */
-export function CourseCard({ course }: { readonly course: CatalogueCourse }) {
-  const icon = subjectIcon(course.full_name, course.short_name, course.categoryPath);
+/** `<CourseCard course={…} card={…} />`: a course as a card of the grid. */
+export function CourseCard({ course, card }: CourseCardProps) {
+  const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
   return (
     <Card
       sx={{
@@ -114,7 +144,7 @@ export function CourseCard({ course }: { readonly course: CatalogueCourse }) {
         </CoverArt>
         <Stack spacing={1} sx={{ p: 2.5, flex: 1 }}>
           <Typography variant="overline" color="text.secondary" noWrap>
-            {[course.code ?? course.short_name, course.categoryPath].join(" · ")}
+            {above(course, card)}
           </Typography>
           <Typography variant="h4" component="h3" sx={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
             {course.full_name}
@@ -125,16 +155,16 @@ export function CourseCard({ course }: { readonly course: CatalogueCourse }) {
             </Typography>
           ) : null}
           <Box sx={{ flex: 1 }} />
-          <Facts course={course} />
+          <Facts course={course} card={card} />
         </Stack>
       </CardActionArea>
     </Card>
   );
 }
 
-/** `<CourseRow course={…} />`: a course as a row of the list. */
-export function CourseRow({ course }: { readonly course: CatalogueCourse }) {
-  const icon = subjectIcon(course.full_name, course.short_name, course.categoryPath);
+/** `<CourseRow course={…} card={…} />`: a course as a row of the list. */
+export function CourseRow({ course, card }: CourseCardProps) {
+  const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
   return (
     <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: 2 }}>
       <Box sx={{ inlineSize: 72, flex: "none", borderRadius: 2, overflow: "hidden" }}>
@@ -145,11 +175,11 @@ export function CourseRow({ course }: { readonly course: CatalogueCourse }) {
           {course.full_name}
         </Typography>
         <Typography variant="body2" color="text.secondary" noWrap>
-          {[course.code ?? course.short_name, course.categoryPath].join(" · ")}
+          {above(course, card)}
         </Typography>
       </Box>
       <Box sx={{ display: { xs: "none", md: "block" } }}>
-        <Facts course={course} />
+        <Facts course={course} card={card} />
       </Box>
       <State course={course} />
       <Box sx={{ color: "text.secondary", display: "flex" }}>

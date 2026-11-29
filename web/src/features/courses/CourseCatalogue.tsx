@@ -32,33 +32,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
- * The catalogue of courses: a toolbar to search, filter by category and state, order and choose cards or a list;
- * the courses that match; and the pager. What the person asks stays in the address of the page.
+ * The catalogue of courses: a toolbar to search, narrow by the facets its campus chose, order and choose cards or a
+ * list; the saved searches it offers; the courses that match; and the pager. The server searches, counts and pages;
+ * what the person asks stays in the address of the page.
  */
 
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
+import Chip from "@mui/material/Chip";
+import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Button, FilterGroup, ListToolbar, Pager, PillSelect, ViewToggle, pageSize } from "@kampus/ui";
+import { Button, FilterGroup, ListToolbar, Pager, PillSelect, ViewToggle } from "@kampus/ui";
 
+import { browserApi } from "../../api/browser";
 import { EditableText } from "../editor/EditInPlace";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
-import type { Catalogue } from "./catalogue";
+import type { CatalogueAnswer, CatalogueFacetValue } from "./catalogue";
 import { CourseCard, CourseRow } from "./CourseCard";
-import { FRESH, SORTS, counts, matching, readQuery, writeQuery, type CatalogueQuery } from "./query";
+import { FRESH, narrowing, readQuery, searchParams, writeQuery, type CatalogueQuery, type CatalogueView } from "./query";
 
 /** The props of `CourseCatalogue`. */
 export interface CourseCatalogueProps {
-  /** The catalogue of the campus. */
-  readonly catalogue: Catalogue;
+  /** The campus whose catalogue it is. */
+  readonly campus: string;
+  /** What the server found for the query the page was asked with. */
+  readonly first: CatalogueAnswer;
   /** The parameters of the address the page was asked with. */
   readonly initial?: string;
   /** Its heading: a text, or one per language; the title of the catalogue when none is given. It is written in place
@@ -68,12 +73,8 @@ export interface CourseCatalogueProps {
   readonly titleless?: boolean;
   /** Whether what the person asks is kept in the address; a widget among others does not. */
   readonly inAddress?: boolean;
-  /** The layout it starts with. */
-  readonly view?: CatalogueQuery["view"];
-  /** The size of its pages it starts with. */
-  readonly size?: number;
-  /** The sizes of page offered, such as 5, 10 and 200; 12, 24, 48 and 96 when none. */
-  readonly sizes?: readonly number[];
+  /** The layout it starts with, when the address says none; the one of the catalogue otherwise. */
+  readonly view?: CatalogueView;
   /**
    * Whether it fits the height it is given, as a widget does: its heading, tools and pager stay, and only the courses
    * scroll.
@@ -83,47 +84,85 @@ export interface CourseCatalogueProps {
   readonly more?: { readonly href: string; readonly label: string };
 }
 
-/** `<CourseCatalogue catalogue={…} initial="q=phys" />` */
-export function CourseCatalogue({ catalogue, initial = "", heading, titleless = false, inAddress = true, view, size: startSize, sizes, more, contained = false }: CourseCatalogueProps) {
+/** The values of a facet as a flat list, each category under the names of those above it. */
+function flat(values: readonly CatalogueFacetValue[], above = ""): { readonly value: string; readonly label: string; readonly count: number }[] {
+  return values.flatMap((value) => {
+    const label = above ? `${above} / ${value.label}` : value.label;
+    return [{ value: value.code, label, count: value.count }, ...flat(value.children ?? [], label)];
+  });
+}
+
+/** `<CourseCatalogue campus={campus} first={found} initial="q=phys" />` */
+export function CourseCatalogue({ campus, first, initial = "", heading, titleless = false, inAddress = true, view, contained = false, more }: CourseCatalogueProps) {
   const { t, language } = useI18n();
-  const start = useMemo<CatalogueQuery>(() => ({ ...FRESH, ...(view ? { view } : {}), ...(startSize ? { size: startSize } : {}) }), [view, startSize]);
-  const [query, setQuery] = useState<CatalogueQuery>(() => ({ ...start, ...readQuery(new URLSearchParams(initial), start) }));
+  const [query, setQuery] = useState<CatalogueQuery>(() => readQuery(new URLSearchParams(initial)));
+  const [found, setFound] = useState<CatalogueAnswer>(first);
+  const [searching, setSearching] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(0);
+  const started = useRef(false);
   const headingId = useId();
 
   const change = useCallback((next: Partial<CatalogueQuery>) => {
     setQuery((current) => ({ ...current, page: 0, ...next }));
   }, []);
 
+  // The server searches each time the query changes; an answer that arrives after a newer question is dropped.
+  useEffect(() => {
+    if (!started.current) {
+      started.current = true;
+      return;
+    }
+    const turn = ++asked.current;
+    setSearching(true);
+    browserApi<CatalogueAnswer>(`/courses/campuses/${campus}/catalogue?${searchParams(query, language).toString()}`)
+      .then((answer) => {
+        if (turn !== asked.current) return;
+        setFound(answer);
+        setFailed(false);
+      })
+      .catch(() => turn === asked.current && setFailed(true))
+      .finally(() => turn === asked.current && setSearching(false));
+  }, [query, campus, language]);
+
   useEffect(() => {
     if (!inAddress) return;
-    const params = writeQuery(query, start).toString();
+    const params = writeQuery(query).toString();
     window.history.replaceState(null, "", params ? `?${params}` : window.location.pathname);
-  }, [query, inAddress, start]);
+  }, [query, inAddress]);
 
-  const found = useMemo(() => matching(catalogue.courses, query, language), [catalogue.courses, query, language]);
-  const size = pageSize(query.size, found.length, startSize ?? 0, sizes);
-  const per = size === 0 ? found.length : size;
-  const pages = Math.max(1, Math.ceil(found.length / Math.max(per, 1)));
-  const page = Math.min(query.page, pages - 1);
-  const shown = found.slice(page * per, page * per + per);
+  const layout: CatalogueView = query.view || view || (found.view === "list" ? "list" : "grid");
+  const active = narrowing(query);
+  const empty = found.total === 0;
+  const untouched = !query.q && !active && !query.search;
+  const title = (kind: string, label: string) => (kind === "category" ? t("catalogue.category") : kind === "state" ? t("catalogue.state") : kind === "language" ? t("catalogue.language") : label);
+  const said = (kind: string, value: { readonly value: string; readonly label: string }) => (kind === "state" ? t(`coursestate.${value.value}`) : kind === "language" ? value.value.toUpperCase() : value.label);
+  const order = (code: string, label: string) => (t(`sort.${code}`) === `sort.${code}` ? label : t(`sort.${code}`));
 
-  const byCategory = counts(catalogue.courses, (c) => c.category);
-  const byState = counts(catalogue.courses, (c) => c.state);
-  const active = query.categories.length + query.states.length;
+  /** What a facet has chosen in the query, and how to choose in it. */
+  function chosen(kind: string, code: string): { readonly selected: readonly string[]; readonly choose: (values: string[]) => void } {
+    if (kind === "category") return { selected: query.categories, choose: (categories) => change({ categories }) };
+    if (kind === "state") return { selected: query.states, choose: (states) => change({ states }) };
+    if (kind === "language") return { selected: query.languages, choose: (languages) => change({ languages }) };
+    const field = code.replace(/^field\./, "");
+    return {
+      selected: query.fields[field] ?? [],
+      choose: (values) => change({ fields: Object.fromEntries(Object.entries({ ...query.fields, [field]: values }).filter(([, v]) => v.length)) }),
+    };
+  }
 
   return (
     <Box
       component="section"
       aria-labelledby={titleless ? undefined : headingId}
+      aria-busy={searching}
       sx={contained ? { display: "flex", flexDirection: "column", minBlockSize: 0, "& > *": { flex: "none" } } : undefined}
     >
       <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "baseline" }}>
-          {titleless ? null : (
-            <EditableText id={headingId} setting="heading" value={heading} fallback={t("catalogue.title")} variant="h2" component="h2" />
-          )}
+          {titleless ? null : <EditableText id={headingId} setting="heading" value={heading} fallback={t("catalogue.title")} variant="h2" component="h2" />}
           <Typography variant="body2" color="text.secondary" aria-live="polite">
-            {t("catalogue.found", { n: found.length })}
+            {t("catalogue.found", { n: found.total })}
           </Typography>
         </Stack>
         {more ? (
@@ -132,45 +171,39 @@ export function CourseCatalogue({ catalogue, initial = "", heading, titleless = 
           </Button>
         ) : null}
       </Stack>
+      {found.searches.length ? (
+        <Stack direction="row" useFlexGap role="group" aria-label={t("catalogue.searches")} sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+          {found.searches.map((search) => {
+            const on = query.search === search.code;
+            return <Chip key={search.code} label={search.label} color={on ? "primary" : "default"} variant={on ? "filled" : "outlined"} aria-pressed={on} onClick={() => setQuery(on ? FRESH : { ...FRESH, search: search.code, view: query.view })} />;
+          })}
+        </Stack>
+      ) : null}
       <ListToolbar
         search={query.q}
-        onSearch={(q) => change({ q })}
+        onSearch={(q) => q !== query.q && change({ q })}
         searchLabel={t("catalogue.search")}
         filtersLabel={t("catalogue.filters")}
         resetLabel={t("catalogue.reset")}
         activeFilters={active}
-        onReset={() => change({ categories: [], states: [] })}
+        onReset={() => change({ categories: [], states: [], languages: [], fields: {} })}
         filters={
           <>
-            <FilterGroup
-              title={t("catalogue.category")}
-              values={catalogue.categories.filter((c) => byCategory.has(c.id)).map((c) => ({ value: c.id, label: c.path, count: byCategory.get(c.id) }))}
-              selected={query.categories}
-              onChange={(categories) => change({ categories })}
-            />
-            {byState.size > 1 ? (
-              <FilterGroup
-                title={t("catalogue.state")}
-                values={[...byState.keys()].map((s) => ({ value: s, label: t(`coursestate.${s}`), count: byState.get(s) }))}
-                selected={query.states}
-                onChange={(states) => change({ states })}
-              />
-            ) : null}
+            {found.facets
+              .filter((facet) => facet.values.length > 0)
+              .map((facet) => {
+                const { selected, choose } = chosen(facet.kind, facet.code);
+                return <FilterGroup key={facet.code} title={title(facet.kind, facet.label)} values={flat(facet.values).map((value) => ({ ...value, label: said(facet.kind, value) }))} selected={selected} onChange={choose} />;
+              })}
           </>
         }
         view={
           <>
-            <PillSelect
-              label={t("catalogue.sort")}
-              icon="sort"
-              value={query.sort}
-              onChange={(sort) => change({ sort: sort as CatalogueQuery["sort"] })}
-              options={SORTS.map((sort) => ({ value: sort, label: t(`sort.${sort}`) }))}
-            />
+            {found.sorts.length > 1 ? <PillSelect label={t("catalogue.sort")} icon="sort" value={found.sort} onChange={(sort) => change({ sort })} options={found.sorts.map((sort) => ({ value: sort.code, label: order(sort.code, sort.label) }))} /> : null}
             <ViewToggle
               label={t("catalogue.view")}
-              value={query.view}
-              onChange={(view) => setQuery((current) => ({ ...current, view: view as CatalogueQuery["view"] }))}
+              value={layout}
+              onChange={(next) => setQuery((current) => ({ ...current, view: next as CatalogueView }))}
               options={[
                 { value: "grid", label: t("view.grid"), icon: "grid_view" },
                 { value: "list", label: t("view.list"), icon: "view_list" },
@@ -179,45 +212,56 @@ export function CourseCatalogue({ catalogue, initial = "", heading, titleless = 
           </>
         }
       />
+      <Box sx={{ blockSize: 4, mb: 1 }}>{searching ? <LinearProgress aria-label={t("catalogue.searching")} /> : null}</Box>
+      {failed ? (
+        <Typography role="alert" variant="body2" sx={{ color: "error.main", mb: 1 }}>
+          {t("catalogue.failed")}
+        </Typography>
+      ) : null}
+      {found.truncated ? (
+        <Typography role="status" variant="body2" sx={{ color: "warning.main", mb: 1 }}>
+          {t("catalogue.truncated")}
+        </Typography>
+      ) : null}
       <Box sx={contained ? { flex: "1 1 auto !important", minBlockSize: 0, overflowY: "auto", p: 0.75, mx: -0.75 } : undefined}>
-      {found.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon="search"
-            message={catalogue.courses.length === 0 ? t("courses.empty") : t("catalogue.nomatch")}
-            action={
-              catalogue.courses.length > 0 ? (
-                <Button variant="tonal" icon="filter_alt_off" onClick={() => setQuery(start)}>
-                  {t("catalogue.reset")}
-                </Button>
-              ) : null
-            }
-          />
-        </Card>
-      ) : query.view === "grid" ? (
-        // As many columns as the width of the catalogue itself holds, so it fits a wide page, a column or a side.
-        <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>
-          {shown.map((course) => (
-            <CourseCard key={course.id} course={course} />
-          ))}
-        </Box>
-      ) : (
-        <Card sx={{ p: 1 }}>
-          <Stack divider={<Box sx={{ borderBottom: 1, borderColor: "divider", mx: 1.5 }} />}>
-            {shown.map((course) => (
-              <CourseRow key={course.id} course={course} />
+        {empty ? (
+          <Card>
+            <EmptyState
+              icon="search"
+              message={untouched ? t("courses.empty") : t("catalogue.nomatch")}
+              action={
+                untouched ? null : (
+                  <Button variant="tonal" icon="filter_alt_off" onClick={() => setQuery({ ...FRESH, view: query.view })}>
+                    {t("catalogue.reset")}
+                  </Button>
+                )
+              }
+            />
+          </Card>
+        ) : layout === "grid" ? (
+          // As many columns as the width of the catalogue itself holds, so it fits a wide page, a column or a side.
+          <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>
+            {found.items.map((course) => (
+              <CourseCard key={course.id} course={course} card={found.card} />
             ))}
-          </Stack>
-        </Card>
-      )}
+          </Box>
+        ) : (
+          <Card sx={{ p: 1 }}>
+            <Stack divider={<Box sx={{ borderBottom: 1, borderColor: "divider", mx: 1.5 }} />}>
+              {found.items.map((course) => (
+                <CourseRow key={course.id} course={course} card={found.card} />
+              ))}
+            </Stack>
+          </Card>
+        )}
       </Box>
-      {found.length > 0 ? (
+      {empty ? null : (
         <Pager
-          preferred={startSize ?? 0}
-          sizes={sizes}
-          total={found.length}
-          page={page}
-          size={size}
+          sizes={found.sizes}
+          preferred={first.size}
+          total={found.total}
+          page={Math.max(0, found.page - 1)}
+          size={found.size}
           onPage={(next) => setQuery((current) => ({ ...current, page: next }))}
           onSize={(next) => change({ size: next })}
           labels={{
@@ -228,7 +272,7 @@ export function CourseCatalogue({ catalogue, initial = "", heading, titleless = 
             range: (from, to, total) => t("pager.range", { from, to, total }),
           }}
         />
-      ) : null}
+      )}
     </Box>
   );
 }

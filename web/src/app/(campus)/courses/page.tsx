@@ -37,9 +37,8 @@
 
 import type { Metadata } from "next";
 
-import { catalogueOf } from "../../../features/courses/catalogue";
+import { searchCatalogue } from "../../../features/courses/catalogue";
 import { CourseCatalogue } from "../../../features/courses/CourseCatalogue";
-import { listSizes } from "../../../features/lists/list-sizes";
 import { signedInAccount } from "../../../features/session/current-account";
 import { PageHeader } from "../../../features/shell/PageHeader";
 import { requestI18n } from "../../../i18n/server";
@@ -67,11 +66,13 @@ function paramsOf(search: Record<string, string | string[] | undefined>): string
 /** The catalogue of the campus of the person. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
   const account = (await signedInAccount());
-  const [{ t }, catalogue, search, sizes] = await Promise.all([requestI18n(), catalogueOf(account.campus), searchParams, listSizes()]);
+  const [{ t, language }, search] = await Promise.all([requestI18n(), searchParams]);
+  const asked = paramsOf(search);
+  const found = await searchCatalogue(account.campus, new URLSearchParams(asked), language);
   return (
     <>
       <PageHeader title={t("courses.title")} lead={t("courses.page.lead")} />
-      <CourseCatalogue catalogue={catalogue} initial={paramsOf(search)} sizes={sizes} titleless />
+      <CourseCatalogue campus={account.campus} first={found} initial={asked} titleless />
     </>
   );
 }

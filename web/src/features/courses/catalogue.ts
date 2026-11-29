@@ -41,7 +41,42 @@
 import { cache } from "react";
 
 import { serverApi } from "../../api/server";
+import type { Schema } from "@kampus/sdk";
+
 import type { Category, Course } from "../../api/types";
+
+/** What the server found in a catalogue: a page of courses with its facets, orders, card fields and saved searches. */
+export type CatalogueAnswer = Schema<"Catalogue">;
+
+/** A course of a page of the catalogue. */
+export type CatalogueItem = Schema<"CatalogueItem">;
+
+/** A value of a facet, with the values under it when it is a category. */
+export type CatalogueFacetValue = Schema<"FacetValue">;
+
+/** A code with what it says: an order, a field of a card or a saved search. */
+export type CatalogueLabel = Schema<"Labelled">;
+
+/** The parameters of the address of a page that the server searches a catalogue with. */
+const SEARCHED = ["q", "category", "state", "language", "sort", "page", "size", "search"];
+
+/**
+ * The catalogue of a campus as the server finds it for the parameters of an address, in the language of the reader;
+ * the fresh catalogue when the parameters ask for something the catalogue does not offer.
+ */
+export async function searchCatalogue(campus: string, asked: URLSearchParams, language: string): Promise<CatalogueAnswer> {
+  const params = new URLSearchParams();
+  for (const [name, value] of asked) {
+    if (SEARCHED.includes(name) || name.startsWith("field.")) params.append(name, value);
+  }
+  params.set("locale", language);
+  const base = `/courses/campuses/${encodeURIComponent(campus)}/catalogue`;
+  try {
+    return await serverApi<CatalogueAnswer>(`${base}?${params.toString()}`);
+  } catch {
+    return serverApi<CatalogueAnswer>(`${base}?locale=${encodeURIComponent(language)}`);
+  }
+}
 
 /** A category with the names of the categories above it. */
 export interface CatalogueCategory {
