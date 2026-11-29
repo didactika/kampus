@@ -115,6 +115,7 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       pages: [
         { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette" },
         { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu" },
+        { href: "/admin/appearance/templates", label: "admin.page.templates", icon: "dashboard_customize" },
         { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate" },
         { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language" },
         { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune" },

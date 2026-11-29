@@ -105,6 +105,10 @@ export interface ArrangedPageProps {
   readonly lockable?: boolean;
   /** The widgets the reader may add, with their sizes on the page. */
   readonly available: readonly AvailableWidget[];
+  /** Where the arrangement is read and written, when it is not the layout of the page kind in the scope. */
+  readonly endpoint?: string;
+  /** Whether the arrangement may be put back to what the scope inherits. */
+  readonly resettable?: boolean;
 }
 
 let keys = 0;
@@ -119,7 +123,8 @@ function fall(items: readonly Draft[]): Draft[] {
 const settingsOf = (widget: AvailableWidget | undefined): DeclaredSetting[] => (widget?.settings ?? []) as DeclaredSetting[];
 
 /** `<ArrangedPage scope="…" pageKind="customise.dashboard" grid={{ columns: 12, row: 72 }} widgets={…} … />` */
-export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available }: ArrangedPageProps) {
+export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available, endpoint, resettable = true }: ArrangedPageProps) {
+  const address = endpoint ?? `/customise/scopes/${scope}/layouts/${pageKind}`;
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -154,7 +159,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
     const items = latest.current;
     setPending(false);
     try {
-      await browserApi(`/customise/scopes/${scope}/layouts/${pageKind}`, {
+      await browserApi(address, {
         method: "PUT",
         body: {
           // What a scope above locks here is theirs and is never written here.
@@ -167,7 +172,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
     } catch {
       toast(t("dashboard.savefailed"), "danger");
     }
-  }, [scope, pageKind, router, toast, t]);
+  }, [address, router, toast, t]);
 
   // Every change is saved a moment after it is made, so several quick ones go together.
   useEffect(() => {
@@ -220,7 +225,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
   async function reset() {
     setBusy(true);
     try {
-      await browserApi(`/customise/scopes/${scope}/layouts/${pageKind}`, { method: "DELETE" });
+      await browserApi(address, { method: "DELETE" });
       toast(t("dashboard.restored"), "success");
       setResetting(false);
       setPending(false);
@@ -274,13 +279,15 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
           <Button variant="filled" icon="add_circle" onClick={() => setAdding(true)} disabled={offered.length === 0}>
             {t("dashboard.add")}
           </Button>
-          <Tooltip title={t("dashboard.reset.hint")}>
-            <span>
-              <Button variant="tonal" icon="restart_alt" onClick={() => setResetting(true)} disabled={busy}>
-                {t("dashboard.reset")}
-              </Button>
-            </span>
-          </Tooltip>
+          {resettable ? (
+            <Tooltip title={t("dashboard.reset.hint")}>
+              <span>
+                <Button variant="tonal" icon="restart_alt" onClick={() => setResetting(true)} disabled={busy}>
+                  {t("dashboard.reset")}
+                </Button>
+              </span>
+            </Tooltip>
+          ) : null}
         </Stack>
       ) : null}
       {editing && wide ? (

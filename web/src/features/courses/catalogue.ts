@@ -47,6 +47,8 @@ import type { Category, Course } from "../../api/types";
 export interface CatalogueCategory {
   readonly id: string;
   readonly name: string;
+  /** Its scope, where roles are held and templates reach. */
+  readonly scope: string;
   /** Its names from the top, such as "Science / Physics". */
   readonly path: string;
 }
@@ -75,7 +77,7 @@ async function categoriesOf(campus: string): Promise<CatalogueCategory[]> {
       level.map(async (parent) => {
         const query = parent.id ? `?parent=${encodeURIComponent(parent.id)}` : "";
         const list = await serverApi<Category[]>(`/courses/campuses/${encodeURIComponent(campus)}/categories${query}`);
-        return list.map((c) => ({ id: c.id, name: c.name, path: parent.path ? `${parent.path} / ${c.name}` : c.name }));
+        return list.map((c) => ({ id: c.id, name: c.name, scope: c.scope, path: parent.path ? `${parent.path} / ${c.name}` : c.name }));
       }),
     );
     const next = children.flat();
