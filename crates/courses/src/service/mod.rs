@@ -41,6 +41,7 @@ pub mod category;
 pub mod course;
 pub mod field;
 pub mod group;
+pub mod named;
 pub mod reference;
 pub mod saved_search;
 pub mod section;

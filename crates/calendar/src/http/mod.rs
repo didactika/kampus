@@ -79,6 +79,11 @@ const CALENDAR: &[Operation] = &[
         "Restore one occurrence of a repeating entry",
     )
     .no_content(),
+    Operation::get(
+        "/agenda",
+        "What the caller sees in a window across their own entries and the calendars they follow (query `from`, `to`)",
+    )
+    .returns::<crate::Agenda>(),
     Operation::get("/courses/{id}/calendar", "The calendar of a course in a window")
         .returns::<Vec<crate::Item>>(),
     Operation::get("/feeds", "The calendar feeds of the caller").returns::<Vec<crate::Feed>>(),
@@ -127,6 +132,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/entries/{id}/occurrences/{at}",
             axum::routing::put(change_occurrence).delete(restore_occurrence),
         )
+        .route("/agenda", get(agenda))
         .route("/courses/{id}/calendar", get(course))
         .route("/feeds", get(feeds).post(create_feed))
         .route("/feeds/{id}", axum::routing::delete(revoke_feed))
@@ -257,6 +263,19 @@ async fn remove(
         .delete_entry(&caller.actor, id(&entry)?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// What the caller sees in a window across the calendars they follow.
+async fn agenda(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(span): Query<Span>,
+) -> ApiResult<Response> {
+    let found = shared
+        .calendar()?
+        .agenda(&caller.actor, span.from, span.to)
+        .await?;
+    Ok(Json(found).into_response())
 }
 
 /// The calendar of a course in a window.

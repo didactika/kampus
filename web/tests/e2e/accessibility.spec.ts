@@ -41,7 +41,7 @@ import { expect } from "@playwright/test";
 
 import { expectAccessible, t } from "./support";
 
-for (const path of ["/", "/courses", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/people/groups", "/admin/settings/courses", "/admin/settings/customise", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/templates", "/admin/appearance/templates?kind=courses.course", "/admin/appearance/catalogue", "/admin/appearance/terms", "/admin/appearance/features", "/admin/appearance/fields", "/admin/appearance/languages", "/admin/automation/rules", "/admin/automation/packages"]) {
+for (const path of ["/", "/courses", "/calendar", "/calendar?view=week", "/calendar?view=agenda", "/notifications", "/notifications/preferences", "/account", "/account?tab=security", "/admin", "/admin/settings/identity", "/admin/roles", "/admin/roles/check", "/admin/people", "/admin/courses", "/admin/people/methods", "/admin/people/groups", "/admin/settings/courses", "/admin/settings/customise", "/admin/appearance/theme", "/admin/appearance/menus", "/admin/appearance/templates", "/admin/appearance/templates?kind=courses.course", "/admin/appearance/catalogue", "/admin/appearance/terms", "/admin/appearance/features", "/admin/appearance/fields", "/admin/appearance/languages", "/admin/automation/rules", "/admin/automation/packages"]) {
   test(`${path} has no WCAG 2.2 AA violations and no error in the browser`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -108,7 +108,7 @@ test("the participants, the grades, the progress and the editor of the content o
   await page.locator('a[href^="/courses/"]').first().click();
   await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
   const course = page.url().split("/courses/")[1]!;
-  for (const path of [`/courses/${course}/participants`, `/courses/${course}/participants?tab=methods`, `/courses/${course}/participants?tab=requests`, `/courses/${course}/participants?tab=groups`, `/courses/${course}/content`, `/courses/${course}/grades`, `/courses/${course}/grades?tab=setup`, `/courses/${course}/grades?tab=exports`, `/courses/${course}/progress`, `/courses/${course}/progress?tab=criteria`]) {
+  for (const path of [`/courses/${course}/calendar`, `/courses/${course}/participants`, `/courses/${course}/participants?tab=methods`, `/courses/${course}/participants?tab=requests`, `/courses/${course}/participants?tab=groups`, `/courses/${course}/content`, `/courses/${course}/grades`, `/courses/${course}/grades?tab=setup`, `/courses/${course}/grades?tab=exports`, `/courses/${course}/progress`, `/courses/${course}/progress?tab=criteria`]) {
     const answer = await page.goto(path);
     if (answer?.status() === 404) continue;
     expect(answer?.status(), `${path} renders`).toBeLessThan(400);
