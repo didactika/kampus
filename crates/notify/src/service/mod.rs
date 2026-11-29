@@ -41,6 +41,7 @@ pub mod conversation;
 pub mod delivery;
 pub mod inbox;
 pub mod message;
+pub mod people;
 pub mod preference;
 pub mod types;
 

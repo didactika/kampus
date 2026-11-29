@@ -5459,6 +5459,25 @@
           }
         ]
       },
+      "Person": {
+        "description": "A person of messaging, by the name they go by.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name they show: that of their profile, or their username; empty for someone with neither.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "name"
+        ],
+        "type": "object"
+      },
       "PictureFile": {
         "description": "The picture of an account.",
         "properties": {
@@ -29828,6 +29847,49 @@
         ]
       }
     },
+    "/notify/people": {
+      "get": {
+        "operationId": "get_notify_people",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The names of the people among some accounts the caller shares a conversation with (query `accounts`)",
+        "tags": [
+          "notify"
+        ]
+      }
+    },
     "/notify/preferences": {
       "get": {
         "operationId": "get_notify_preferences",
@@ -30173,6 +30235,49 @@
           }
         ],
         "summary": "Remove a push subscription",
+        "tags": [
+          "notify"
+        ]
+      }
+    },
+    "/notify/recipients": {
+      "get": {
+        "operationId": "get_notify_recipients",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The people the caller may write to whose name holds some words (query `q`, `limit`)",
         "tags": [
           "notify"
         ]

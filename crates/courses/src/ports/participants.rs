@@ -64,6 +64,11 @@ pub trait Participants: Send + Sync {
 
     /// Whether two accounts take part in a course together now.
     async fn together(&self, one: PrincipalId, other: PrincipalId) -> Result<bool>;
+    /// The accounts that take part now in a course the account takes part in, the account left out, up to a
+    /// limit; none for a port that does not know who is enrolled.
+    async fn companions(&self, _account: PrincipalId, _limit: u32) -> Result<Vec<PrincipalId>> {
+        Ok(Vec::new())
+    }
 }
 
 /// Everyone of the course's campus takes part and nobody is counted, until enrolment answers.

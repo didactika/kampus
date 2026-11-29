@@ -132,6 +132,11 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       ],
     },
     {
+      id: "communication",
+      label: "admin.category.communication",
+      pages: [{ href: "/admin/communication/notifications", label: "admin.page.notifications", icon: "notifications" }],
+    },
+    {
       id: "access",
       label: "admin.category.access",
       pages: [

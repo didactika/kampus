@@ -136,7 +136,7 @@ pub(crate) fn position(
 
 impl Notify {
     /// Courses, which conversations of groups and the rule of shared courses read.
-    fn courses(&self) -> Result<&Courses> {
+    pub(crate) fn courses(&self) -> Result<&Courses> {
         self.courses
             .as_ref()
             .ok_or_else(|| Error::unavailable("notify.courses_unavailable"))

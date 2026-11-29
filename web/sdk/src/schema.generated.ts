@@ -3256,6 +3256,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/notify/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names of the people among some accounts the caller shares a conversation with (query `accounts`) */
+        get: operations["get_notify_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notify/preferences": {
         parameters: {
             query?: never;
@@ -3337,6 +3354,23 @@ export type paths = {
         post?: never;
         /** Remove a push subscription */
         delete: operations["delete_notify_push_subscriptions_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people the caller may write to whose name holds some words (query `q`, `limit`) */
+        get: operations["get_notify_recipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6988,6 +7022,16 @@ export type components = {
         };
         /** @description Whether a permission only reads or also changes something. */
         PermissionKind: "read" | "write";
+        /** @description A person of messaging, by the name they go by. */
+        Person: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /** @description The name they show: that of their profile, or their username; empty for someone with neither. */
+            name: string;
+        };
         /** @description The picture of an account. */
         PictureFile: {
             /**
@@ -19870,6 +19914,35 @@ export interface operations {
             };
         };
     };
+    get_notify_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_notify_preferences: {
         parameters: {
             query?: never;
@@ -20068,6 +20141,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_notify_recipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"][];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

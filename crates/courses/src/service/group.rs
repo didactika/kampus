@@ -539,6 +539,16 @@ impl Courses {
         self.participants.together(one, other).await
     }
 
+    /// The people who take part now in a course a person takes part in, up to a limit, by the enrolments the
+    /// server knows.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the participants cannot be read.
+    pub async fn companions_of(&self, account: PrincipalId, limit: u32) -> Result<Vec<PrincipalId>> {
+        self.participants.companions(account, limit).await
+    }
+
     /// The members of a group, whoever asks; for modules that follow the membership of a group.
     ///
     /// # Errors

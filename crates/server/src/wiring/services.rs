@@ -129,6 +129,22 @@ fn customise(
     (customise, audiences)
 }
 
+/// The transports notifications leave by: the mailer and the pusher of the build, or the log without them.
+fn transports(
+    mailer: Option<Arc<dyn kampus_mail::Mailer>>,
+    pusher: Option<Arc<dyn kampus_push::Pusher>>,
+) -> (Arc<dyn Transport>, Arc<dyn Transport>) {
+    let email: Arc<dyn Transport> = match mailer {
+        Some(mailer) => Arc::new(MailTransport::new(mailer)),
+        None => Arc::new(LogTransport),
+    };
+    let push: Arc<dyn Transport> = match pusher {
+        Some(pusher) => Arc::new(PushTransport::new(pusher)),
+        None => Arc::new(LogTransport),
+    };
+    (email, push)
+}
+
 impl Services {
     /// Builds the services of the modules of this build.
     #[must_use]
@@ -177,18 +193,12 @@ impl Services {
         .with_customise(customise.clone());
         audiences.bind(users.clone(), courses.clone());
         let learning = Learning::build(&parts.db, &access, &courses, &files);
-        let email: Arc<dyn Transport> = match parts.mailer.clone() {
-            Some(mailer) => Arc::new(MailTransport::new(mailer)),
-            None => Arc::new(LogTransport),
-        };
-        let push: Arc<dyn Transport> = match parts.pusher.clone() {
-            Some(pusher) => Arc::new(PushTransport::new(pusher)),
-            None => Arc::new(LogTransport),
-        };
+        let (email, push) = transports(parts.mailer.clone(), parts.pusher.clone());
         let notify = kampus_notify::Notify::new(parts.db.clone())
             .with_transports(email, push)
             .with_courses(courses.clone())
-            .with_files(files.clone());
+            .with_files(files.clone())
+            .with_people(users.clone(), identity.clone());
         let privacy = kampus_privacy::Privacy::new(parts.db.clone(), access.clone())
             .with_modules(MODULES)
             .with_files(files.clone());

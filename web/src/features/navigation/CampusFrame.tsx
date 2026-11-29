@@ -90,6 +90,7 @@ function iconOf(target: string): string {
   if (target === "/") return "home";
   if (target.startsWith("/courses")) return "school";
   if (target.startsWith("/calendar")) return "calendar_month";
+  if (target.startsWith("/messages")) return "forum";
   if (target.startsWith("/notifications")) return "notifications";
   return "arrow_forward";
 }
@@ -135,6 +136,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread = 0, a
         { href: "/", label: t("nav.home"), icon: "home", children: [] },
         { href: "/courses", label: t("nav.courses"), icon: "school", children: [] },
         { href: "/calendar", label: t("nav.calendar"), icon: "calendar_month", children: [] },
+        { href: "/messages", label: t("nav.messages"), icon: "forum", children: [] },
         { href: "/notifications", label: t("nav.notifications"), icon: "notifications", children: [] },
       ];
   const shown: Place[] = administers ? [...places, { href: "/admin", label: t("nav.admin"), icon: "settings", children: [] }] : places;
