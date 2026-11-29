@@ -46,4 +46,5 @@ mod pages;
 mod resolution;
 mod rules;
 mod schemes;
+mod templates;
 mod world;

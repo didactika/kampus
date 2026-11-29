@@ -889,3 +889,45 @@ test("a teacher decides the state of a person in an activity and removes the dec
     }
   }
 });
+
+test("a home template is added empty, given a category as audience, counted, previewed and deleted", async ({ page }) => {
+  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+  test.setTimeout(120_000);
+  const soon = { timeout: 12_000 };
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
+  const name = `E2E template ${Date.now().toString(36)}`;
+  type Listed = { readonly items: readonly { readonly id: string; readonly labels: Readonly<Record<string, string>> }[] };
+  const listed = async () => ((await (await page.request.get(`/api/v1/customise/scopes/${me.campus}/templates?page_kind=customise.dashboard`)).json()) as Listed).items.filter((x) => Object.values(x.labels).includes(name));
+  try {
+    await page.goto("/admin/appearance/templates", soon);
+    await page.getByRole("button", { name: t("admin.templates.add") }).click(soon);
+    const dialog = page.getByRole("dialog", { name: t("admin.templates.add") });
+    await dialog.getByRole("textbox", { name: t("admin.templates.name") }).fill(name, soon);
+    await dialog.getByRole("combobox", { name: t("admin.templates.start") }).click(soon);
+    await page.getByRole("option", { name: t("admin.templates.start.empty") }).click(soon);
+    await dialog.getByRole("button", { name: t("admin.templates.add.one"), exact: true }).click(soon);
+    await expect(dialog).toBeHidden(soon);
+    await expect.poll(async () => (await listed()).length, soon).toBe(1);
+    const template = (await listed())[0]!;
+
+    await page.getByRole("link", { name }).click(soon);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(soon);
+    await page.getByRole("tab", { name: t("admin.templates.tab.audience") }).click(soon);
+    const places = page.getByRole("combobox", { name: t("admin.templates.audience.places.field") });
+    await places.click(soon);
+    await page.getByRole("option").first().click(soon);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: t("admin.templates.save"), exact: true }).click(soon);
+    await expect
+      .poll(async () => ((await (await page.request.get(`/api/v1/customise/templates/${template.id}`)).json()) as { readonly audiences: { readonly places: readonly unknown[] } }).audiences.places.length, soon)
+      .toBe(1);
+
+    await page.getByRole("tab", { name: t("admin.templates.tab.apply") }).click(soon);
+    await expect(page.getByText(new RegExp(t("admin.templates.reach")))).toBeVisible(soon);
+    await page.goto(`/admin/appearance/templates/${template.id}/preview?for=${me.id}`, soon);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible(soon);
+  } finally {
+    for (const x of await listed()) await page.request.delete(`/api/v1/customise/templates/${x.id}`, { headers: { "X-Kampus": "1" } });
+    expect(await listed(), "the template added is deleted").toEqual([]);
+  }
+});

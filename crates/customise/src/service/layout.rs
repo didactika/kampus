@@ -38,16 +38,27 @@
 
 use std::collections::BTreeMap;
 
-use kampus_access::{Actor, ScopeId, ScopeKind};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, FieldError, Result};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
 use super::gravity::{room, settle};
 use super::values;
-use super::{is_code, principal, refuse_below_lock};
+use super::{is_code, principal};
 use crate::permissions::{LAYOUT_MANAGE, LAYOUT_OWN};
-use crate::{AvailableWidget, Customise, Layout, Origin, PageGrid, Placement, RowHeight, WidgetSizes, sql};
+use crate::{
+    AvailableWidget, Customise, Layout, PageGrid, Placement, RowHeight, TemplateId, WidgetSizes, sql,
+};
+
+/// What a layout belongs to: a scope, or a page template whose body it is.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Holder {
+    /// The layout a scope sets.
+    Scope(ScopeId),
+    /// The body of a template.
+    Template(TemplateId),
+}
 
 /// The most widgets a layout holds.
 const MAX_PLACEMENTS: usize = 50;
@@ -264,102 +275,162 @@ impl Customise {
     ///
     /// # Errors
     ///
-    /// `not_found` (`customise.page_kind_unknown`) for a page kind no module declares.
+    /// As [`Customise::layout_for`].
     pub async fn layout(&self, actor: &Actor, page_kind: &str, scope: ScopeId) -> Result<Layout> {
+        self.layout_for(actor, page_kind, scope, None).await
+    }
+
+    /// The layout of a page kind in a scope, with the widgets the actor sees or, previewed as a person, read-only with
+    /// the widgets that person sees.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`customise.page_kind_unknown`) for a page kind no module declares, `permission_denied` for a
+    /// personal page of someone else read by who may not arrange it there and for a preview by who may not arrange
+    /// the page, `validation` (`customise.preview_person`) for a preview of a personal page as someone it does not
+    /// belong to.
+    pub async fn layout_for(
+        &self,
+        actor: &Actor,
+        page_kind: &str,
+        scope: ScopeId,
+        preview: Option<PrincipalId>,
+    ) -> Result<Layout> {
         // Everything is read on one connection, which is given back before any permission is checked: a check takes
         // a connection of its own, and holding one while waiting for another starves the pool under load.
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let grid = self.grid(&mut conn, page_kind).await?;
-        let nearest = self
-            .nearest(&mut conn, ("layout", "page_kind_code"), page_kind, scope)
-            .await?;
+        let resolution = self.resolve_in(&mut conn, page_kind, scope).await?;
         let available = self.available(&mut conn, page_kind).await?;
-        let rows = match &nearest {
-            Some((id, _)) => sqlx::query(sql(format!(
-                "select p.widget_code, p.x, p.y, p.w, p.h, p.pinned, p.locked, p.settings, p.permission, w.single, w.sizes, w.settings as declared
-                 from {} p join {} w on w.code = p.widget_code
-                 where p.layout_id = $1 and w.retired_at is null order by p.y, p.x",
-                self.table("placement"),
-                self.table("widget")
-            )))
-            .bind(*id)
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(kampus_db::classify)?,
+        let chosen = resolution.chosen();
+        let rows = match chosen {
+            Some(row) => self.placements_in(&mut conn, row.layout).await?,
             None => Vec::new(),
         };
-        let origin = nearest.map_or(Origin::Declared, |(_, origin)| origin);
-        // The widgets locked by the scopes above the one the layout comes from.
-        let held_rows = match origin {
-            Origin::Scope { scope: from, .. } => self.locked_above(&mut conn, page_kind, from).await?,
-            Origin::Declared => Vec::new(),
-        };
-        // Only a scope that holds others arranging the same pages locks widgets for them: a platform, a tenant, a
-        // campus or a category; a course, a section or a person has no such scopes below.
-        let gathers = self
-            .access
-            .path(&mut conn, scope)
-            .await?
-            .iter()
-            .find(|s| s.depth == 0)
-            .is_some_and(|s| {
-                matches!(
-                    s.kind,
-                    ScopeKind::Platform | ScopeKind::Tenant | ScopeKind::Campus | ScopeKind::Category
-                )
-            });
-        drop(conn);
-        let locked_above = matches!(origin, Origin::Scope { scope: at, locked: true } if at != scope);
-        let editable = !locked_above && self.arranges(actor, page_kind, scope).await?;
-        let lockable = editable && gathers;
-        let held = self
-            .read_placements(actor, page_kind, scope, grid, &held_rows)
+        // The widgets locked by the rows above the one the layout comes from.
+        let held_rows = self
+            .held_in(&mut conn, &resolution.above(chosen.map_or(i32::MAX, |r| r.depth)))
             .await?;
-        let mut placements = self.read_placements(actor, page_kind, scope, grid, &rows).await?;
-        hold(&mut placements, held);
-        // A widget every page holds is on the page even when the layout was written before it was declared so: it takes
-        // the first room that holds it, and the next arrangement saved keeps it there.
-        if nearest.is_some() {
-            for kept in available.iter().filter(|w| w.required) {
-                if !placements.iter().any(|(p, _)| p.widget == kept.code) {
-                    let (w, h) = (kept.sizes.default.w.min(grid.columns), kept.sizes.default.h);
-                    let taken: Vec<Placement> = placements.iter().map(|(p, _)| p.clone()).collect();
-                    let (x, y) = room(&taken, w, h, grid.columns);
-                    let settings = kept
-                        .settings
-                        .iter()
-                        .filter_map(|s| Some((s.get("key")?.as_str()?.to_owned(), s.get("default")?.clone())))
-                        .collect();
-                    placements.push((
-                        Placement {
-                            widget: kept.code.clone(),
-                            x,
-                            y,
-                            w,
-                            h,
-                            pinned: false,
-                            locked: false,
-                            held: false,
-                            grows: kept.sizes.grows,
-                            settings,
-                            permission: None,
-                        },
-                        true,
-                    ));
-                }
-            }
-        }
-        let placements = settle(placements.into_iter().map(|(p, _)| p).collect());
+        drop(conn);
+        self.require_reads(actor, page_kind, scope, resolution.person, preview)
+            .await?;
+        let reader = preview.map_or(*actor, Actor::Principal);
+        let editable =
+            preview.is_none() && !resolution.locked_above() && self.arranges(actor, page_kind, scope).await?;
+        let lockable = editable && resolution.gathers();
+        let placements = self
+            .compose(
+                &reader,
+                (page_kind, scope, grid),
+                (&rows, &held_rows),
+                chosen.is_some().then_some(available.as_slice()),
+            )
+            .await?;
         let widgets = if editable { available } else { Vec::new() };
         Ok(Layout {
             page_kind: page_kind.to_owned(),
             grid,
             placements,
-            origin,
+            origin: resolution.origin(),
             editable,
             lockable,
             widgets,
         })
+    }
+
+    /// Fails unless an actor may read a page as asked: a personal page of a scope only its owner reads, or who may
+    /// arrange it there; a preview as a person only who may arrange the page, as the person it belongs to.
+    async fn require_reads(
+        &self,
+        actor: &Actor,
+        page_kind: &str,
+        scope: ScopeId,
+        owner: Option<PrincipalId>,
+        preview: Option<PrincipalId>,
+    ) -> Result<()> {
+        let personal = self.personal(page_kind);
+        let own = owner.is_some_and(|o| principal(actor) == Some(o.as_uuid()));
+        if preview.is_none() && (!personal || owner.is_none() || own) {
+            return Ok(());
+        }
+        if !self.access.check(actor, LAYOUT_MANAGE, scope).await?.allowed {
+            return Err(Error::permission_denied("access.denied")
+                .with_param("permission", LAYOUT_MANAGE)
+                .with_param("rule", "no_allow"));
+        }
+        if personal && preview.is_some() && preview != owner {
+            return Err(Error::validation(
+                "customise.preview_person",
+                vec![FieldError::new("for", "owner")],
+            ));
+        }
+        Ok(())
+    }
+
+    /// What a page shows from the rows of its placements and of the widgets held over it, as a reader sees it: the
+    /// held widgets in their place and, when `required` gives the widgets of the page kind, those every page holds.
+    pub(super) async fn compose(
+        &self,
+        reader: &Actor,
+        (page_kind, scope, grid): (&str, ScopeId, PageGrid),
+        (rows, held_rows): (&[sqlx::postgres::PgRow], &[sqlx::postgres::PgRow]),
+        required: Option<&[AvailableWidget]>,
+    ) -> Result<Vec<Placement>> {
+        let held = self
+            .read_placements(reader, page_kind, scope, grid, held_rows)
+            .await?;
+        let mut placements = self.read_placements(reader, page_kind, scope, grid, rows).await?;
+        hold(&mut placements, held);
+        // A widget every page holds is on the page even when the layout was written before it was declared so: it takes
+        // the first room that holds it, and the next arrangement saved keeps it there.
+        for kept in required.unwrap_or_default().iter().filter(|w| w.required) {
+            if !placements.iter().any(|(p, _)| p.widget == kept.code) {
+                let (w, h) = (kept.sizes.default.w.min(grid.columns), kept.sizes.default.h);
+                let taken: Vec<Placement> = placements.iter().map(|(p, _)| p.clone()).collect();
+                let (x, y) = room(&taken, w, h, grid.columns);
+                let settings = kept
+                    .settings
+                    .iter()
+                    .filter_map(|s| Some((s.get("key")?.as_str()?.to_owned(), s.get("default")?.clone())))
+                    .collect();
+                placements.push((
+                    Placement {
+                        widget: kept.code.clone(),
+                        x,
+                        y,
+                        w,
+                        h,
+                        pinned: false,
+                        locked: false,
+                        held: false,
+                        grows: kept.sizes.grows,
+                        settings,
+                        permission: None,
+                    },
+                    true,
+                ));
+            }
+        }
+        Ok(settle(placements.into_iter().map(|(p, _)| p).collect()))
+    }
+
+    /// The rows of the placements of a layout whose widgets are still declared.
+    pub(super) async fn placements_in(
+        &self,
+        conn: &mut PgConnection,
+        layout: uuid::Uuid,
+    ) -> Result<Vec<sqlx::postgres::PgRow>> {
+        sqlx::query(sql(format!(
+            "select p.widget_code, p.x, p.y, p.w, p.h, p.pinned, p.locked, p.settings, p.permission, w.single, w.sizes, w.settings as declared
+             from {} p join {} w on w.code = p.widget_code
+             where p.layout_id = $1 and w.retired_at is null order by p.y, p.x",
+            self.table("placement"),
+            self.table("widget")
+        )))
+        .bind(layout)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)
     }
 
     /// The placements of rows as the actor sees them: the widgets it may see that the page kind still offers, each at
@@ -414,40 +485,32 @@ impl Customise {
         Ok(placements)
     }
 
-    /// The rows of the widgets the scopes above one lock on a page kind, the highest scope first.
-    async fn locked_above(
+    /// The rows of the widgets some layouts lock, given with their depths: the highest layout first.
+    pub(super) async fn held_in(
         &self,
         conn: &mut PgConnection,
-        page_kind: &str,
-        scope: ScopeId,
+        layouts: &BTreeMap<uuid::Uuid, i32>,
     ) -> Result<Vec<sqlx::postgres::PgRow>> {
-        let depths = self.depths(conn, scope).await?;
-        let above: Vec<uuid::Uuid> = depths
-            .iter()
-            .filter(|(_, depth)| **depth > 0)
-            .map(|(id, _)| *id)
-            .collect();
-        if above.is_empty() {
+        if layouts.is_empty() {
             return Ok(Vec::new());
         }
+        let ids: Vec<uuid::Uuid> = layouts.keys().copied().collect();
         let mut rows = sqlx::query(sql(format!(
             "select p.widget_code, p.x, p.y, p.w, p.h, p.pinned, p.locked, p.settings, p.permission, w.single, w.sizes,
-                    w.settings as declared, l.scope_id
-             from {} p join {} l on l.id = p.layout_id join {} w on w.code = p.widget_code
-             where l.page_kind_code = $1 and l.scope_id = any($2) and p.locked and w.retired_at is null",
+                    w.settings as declared, p.layout_id
+             from {} p join {} w on w.code = p.widget_code
+             where p.layout_id = any($1) and p.locked and w.retired_at is null",
             self.table("placement"),
-            self.table("layout"),
             self.table("widget")
         )))
-        .bind(page_kind)
-        .bind(&above)
+        .bind(&ids)
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         rows.sort_by_key(|r| {
             std::cmp::Reverse(
-                depths
-                    .get(&r.get::<uuid::Uuid, _>("scope_id"))
+                layouts
+                    .get(&r.get::<uuid::Uuid, _>("layout_id"))
                     .copied()
                     .unwrap_or(0),
             )
@@ -456,7 +519,11 @@ impl Customise {
     }
 
     /// The widgets that may be placed on a page kind, with their sizes there and their settings as declared.
-    async fn available(&self, conn: &mut PgConnection, page_kind: &str) -> Result<Vec<AvailableWidget>> {
+    pub(super) async fn available(
+        &self,
+        conn: &mut PgConnection,
+        page_kind: &str,
+    ) -> Result<Vec<AvailableWidget>> {
         let rows = sqlx::query(sql(format!(
             "select code, summary, icon, single, required, sizes, settings from {} where retired_at is null order by code",
             self.table("widget")
@@ -490,7 +557,7 @@ impl Customise {
     /// (`customise.layout_invalid`) for an unknown widget, one not offered for the page kind, a rectangle outside
     /// the grid or the sizes of its widget, two rectangles that overlap, a second of a widget a page holds once, or a
     /// setting the widget does not declare,
-    /// `conflict` (`customise.locked_above`) below a scope that locks it.
+    /// `conflict` (`customise.locked_above`) below a scope or a template that locks it.
     pub async fn set_layout(
         &self,
         actor: &Actor,
@@ -502,10 +569,42 @@ impl Customise {
         self.require_arranges(actor, page_kind, scope).await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let grid = self.grid(&mut conn, page_kind).await?;
-        // The widgets the scopes above lock here are theirs: what the writer sends of them is left out, and a widget
-        // every page holds counts as held when they hold it.
-        let held_rows = self.locked_above(&mut conn, page_kind, scope).await?;
+        let resolution = self.resolve_in(&mut conn, page_kind, scope).await?;
+        let held_rows = self.held_in(&mut conn, &resolution.above(0)).await?;
+        let placements = self
+            .checked_in(&mut conn, page_kind, grid, &held_rows, placements)
+            .await?;
         drop(conn);
+        if resolution.locked_above() {
+            return Err(Error::conflict("customise.locked_above"));
+        }
+        let mut tx = self.db.begin().await?;
+        self.write_layout_in(&mut tx, page_kind, Holder::Scope(scope), &placements, locked)
+            .await?;
+        self.record_in(
+            &mut tx,
+            "layout",
+            page_kind,
+            scope,
+            principal(actor),
+            (None, Some(json!({ "placements": placements, "locked": locked }))),
+        )
+        .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        self.layout(actor, page_kind, scope).await
+    }
+
+    /// The placements a writer sends, checked and as they are stored: without the widgets the rows above hold, which
+    /// are theirs, every widget not pinned risen to the ones above it, and rich text sanitised.
+    pub(super) async fn checked_in(
+        &self,
+        conn: &mut PgConnection,
+        page_kind: &str,
+        grid: PageGrid,
+        held_rows: &[sqlx::postgres::PgRow],
+        placements: Vec<Placement>,
+    ) -> Result<Vec<Placement>> {
+        // A widget every page holds counts as held when the rows above hold it.
         let held: Vec<String> = held_rows
             .iter()
             .map(|r| r.get::<String, _>("widget_code"))
@@ -520,10 +619,9 @@ impl Customise {
             .filter(|p| !p.held && !held_once.contains(&p.widget))
             .map(|p| Placement { held: false, ..p })
             .collect();
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let widgets = self.widgets(&mut conn, &placements).await?;
+        let widgets = self.widgets(conn, &placements).await?;
         let required: Vec<AvailableWidget> = self
-            .required(&mut conn, page_kind)
+            .required(conn, page_kind)
             .await?
             .into_iter()
             .filter(|w| !held.contains(&w.code))
@@ -532,16 +630,7 @@ impl Customise {
         if !problems.is_empty() {
             return Err(Error::validation("customise.layout_invalid", problems));
         }
-        if let Some((_, origin)) = self
-            .nearest(&mut conn, ("layout", "page_kind_code"), page_kind, scope)
-            .await?
-        {
-            refuse_below_lock(origin, scope)?;
-        }
-        drop(conn);
-        // What is stored is what the page shows: every widget not pinned risen to the ones above it, and rich text
-        // sanitised.
-        let placements: Vec<Placement> = settle(placements)
+        Ok(settle(placements)
             .into_iter()
             .map(|p| {
                 let settings = widgets.get(&p.widget).map_or_else(
@@ -550,21 +639,7 @@ impl Customise {
                 );
                 Placement { settings, ..p }
             })
-            .collect();
-        let mut tx = self.db.begin().await?;
-        self.write_layout_in(&mut tx, page_kind, scope, &placements, locked)
-            .await?;
-        self.record_in(
-            &mut tx,
-            "layout",
-            page_kind,
-            scope,
-            principal(actor),
-            (None, Some(json!({ "placements": placements, "locked": locked }))),
-        )
-        .await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        self.layout(actor, page_kind, scope).await
+            .collect())
     }
 
     /// Removes the layout a scope set for a page kind, so it comes from above again.
@@ -630,24 +705,29 @@ impl Customise {
         Ok(grid_of(grid))
     }
 
-    /// Stores the layout of a page kind in a scope with its placements, replacing the ones it had.
-    pub(super) async fn write_layout_in(
+    /// Stores the layout of a page kind in a scope, or the body of a template, with its placements, replacing the ones
+    /// it had.
+    pub(crate) async fn write_layout_in(
         &self,
         conn: &mut PgConnection,
         page_kind: &str,
-        scope: ScopeId,
+        holder: Holder,
         placements: &[Placement],
         locked: bool,
     ) -> Result<()> {
+        let (column, key, holder_id) = match holder {
+            Holder::Scope(scope) => ("scope_id", "page_kind_code, scope_id", scope.as_uuid()),
+            Holder::Template(template) => ("template_id", "template_id", template.as_uuid()),
+        };
         let id: uuid::Uuid = sqlx::query_scalar(sql(format!(
-            "insert into {t} (id, page_kind_code, scope_id, locked) values ($1, $2, $3, $4)
-             on conflict (page_kind_code, scope_id) do update set locked = excluded.locked,
+            "insert into {t} (id, page_kind_code, {column}, locked) values ($1, $2, $3, $4)
+             on conflict ({key}) do update set locked = excluded.locked,
              version = {t}.version + 1 returning id",
             t = self.table("layout")
         )))
         .bind(uuid::Uuid::now_v7())
         .bind(page_kind)
-        .bind(scope.as_uuid())
+        .bind(holder_id)
         .bind(locked)
         .fetch_one(&mut *conn)
         .await

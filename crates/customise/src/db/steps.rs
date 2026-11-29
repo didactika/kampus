@@ -34,8 +34,8 @@
 
 //! The upgrade steps of the `customise` schema, in the neutral schema: terms and their overrides, feature
 //! flags and their values, custom fields with their choices and typed values, the record of changes, and
-//! layouts with their placements, menus with their items, themes, rules with their runs, and imports of
-//! packages.
+//! layouts with their placements, menus with their items, themes, rules with their runs, imports of
+//! packages, and page templates with their audiences.
 
 use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, Index, OnDelete, Table, Type};
 use kampus_db::{Action, Step};
@@ -616,4 +616,122 @@ alter table {schema}.\"placement\" alter column \"position\" drop not null;",
         without_natural_key: Some("one asset of each kind per scope"),
         ..Table::EMPTY
     })],
+}, Step {
+    sequence: 12,
+    name: "page templates and their audiences",
+    revert: &[],
+    action: None,
+    changes: &[
+        Change::CreateTable(Table {
+            name: "page_template",
+            columns: &[
+                Column::new("id", Type::Uuid),
+                Column::new("scope_id", Type::Uuid),
+                Column::new("page_kind_code", Type::Text),
+                Column::new("code", Type::Text),
+                Column::new("labels", Type::Json("customise.page_template_labels")),
+                Column::new("position", Type::Integer).default(ColumnDefault::Int(0)),
+                Column::new("created_by", Type::Uuid).nullable(),
+                Column::new("version", Type::Integer).default(ColumnDefault::Int(1)),
+                Column::new("created_at", Type::Timestamptz).default(ColumnDefault::Now),
+                Column::new("updated_at", Type::Timestamptz).default(ColumnDefault::Now),
+            ],
+            primary_key: &["id"],
+            unique: &[&["scope_id", "page_kind_code", "code"], &["id", "page_kind_code"]],
+            foreign_keys: &[
+                SCOPE,
+                own(&["page_kind_code"], "page_kind", &["code"], OnDelete::Cascade),
+                ForeignKey {
+                    columns: &["created_by"],
+                    module: Some("access"),
+                    table: "principal",
+                    references: &["id"],
+                    on_delete: OnDelete::SetNull,
+                },
+            ],
+            checks: &[Check::NonNegative("position")],
+            ..Table::EMPTY
+        }),
+        Change::AddColumn {
+            table: "layout",
+            column: Column::new("template_id", Type::Uuid).nullable(),
+        },
+        Change::AddForeignKey {
+            table: "layout",
+            foreign_key: own(
+                &["template_id", "page_kind_code"],
+                "page_template",
+                &["id", "page_kind_code"],
+                OnDelete::Cascade,
+            ),
+        },
+        Change::AddIndex {
+            table: "layout",
+            index: Index {
+                columns: &["template_id"],
+                unique: true,
+            },
+        },
+        Change::Postgres {
+            sql: "alter table {schema}.\"layout\" alter column \"scope_id\" drop not null;",
+            reason: "the neutral schema cannot make a column optional; the layout of a page template belongs to no scope, and the unique key of a page kind and a scope still holds because nulls are distinct",
+        },
+        Change::AddCheck {
+            table: "layout",
+            check: Check::ExactlyOne(&["scope_id", "template_id"]),
+        },
+        Change::CreateTable(Table {
+            name: "page_template_account",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("principal_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "principal_id"],
+            foreign_keys: &[
+                own(&["template_id"], "page_template", &["id"], OnDelete::Cascade),
+                ForeignKey {
+                    columns: &["principal_id"],
+                    module: Some("access"),
+                    table: "principal",
+                    references: &["id"],
+                    on_delete: OnDelete::Cascade,
+                },
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "page_template_role",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("role_id", Type::Uuid),
+                Column::new("scope_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "role_id", "scope_id"],
+            foreign_keys: &[
+                own(&["template_id"], "page_template", &["id"], OnDelete::Cascade),
+                ForeignKey {
+                    columns: &["role_id"],
+                    module: Some("access"),
+                    table: "role",
+                    references: &["id"],
+                    on_delete: OnDelete::Cascade,
+                },
+                SCOPE,
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "page_template_place",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("scope_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "scope_id"],
+            foreign_keys: &[
+                own(&["template_id"], "page_template", &["id"], OnDelete::Cascade),
+                SCOPE,
+            ],
+            ..Table::EMPTY
+        }),
+    ],
 }];

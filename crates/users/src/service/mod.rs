@@ -34,6 +34,7 @@
 
 //! The service API of users, one file per area.
 
+pub mod audience;
 pub mod group;
 pub mod picture;
 pub mod preference;

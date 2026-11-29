@@ -37,8 +37,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use kampus_access::{Access, Actor, PrincipalId, ScopeId, ScopeKind};
-use kampus_common::SystemClock;
+use std::collections::BTreeMap;
+
+use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind};
+use kampus_common::{Clock, SystemClock};
 use kampus_customise::{Choice, Customise, FieldSpec, FieldType, FieldVisibility};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_module::{
@@ -282,6 +284,12 @@ pub(crate) struct World {
     pub(crate) customise: Customise,
     /// The database.
     pub(crate) db: Database,
+    /// Access, for grants and scopes.
+    pub(crate) access: Access,
+    /// The platform.
+    pub(crate) platform: ScopeId,
+    /// The roles of the campus, by the code of their template.
+    pub(crate) roles: BTreeMap<&'static str, RoleId>,
     /// A campus.
     pub(crate) campus: ScopeId,
     /// A category of the campus.
@@ -298,25 +306,37 @@ pub(crate) struct World {
     pub(crate) person: Actor,
     /// The scope of the person.
     pub(crate) person_scope: ScopeId,
+    /// Another person of the campus, who owns the other scope.
+    pub(crate) other: Actor,
     /// The scope of another person.
     pub(crate) other_scope: ScopeId,
 }
 
-/// Builds the world in an installation of its own prefix.
-/// One scope, owned by one person.
+/// Scopes of people, each owned by one person.
 #[derive(Debug)]
-struct OneOwner {
-    scope: ScopeId,
-    owner: PrincipalId,
-}
+struct Owners(Vec<(ScopeId, PrincipalId)>);
 
 #[async_trait::async_trait]
-impl kampus_customise::ScopeOwners for OneOwner {
+impl kampus_customise::ScopeOwners for Owners {
     async fn owner_of(&self, scope: ScopeId) -> kampus_common::Result<Option<PrincipalId>> {
-        Ok((scope == self.scope).then_some(self.owner))
+        Ok(self.0.iter().find(|(s, _)| *s == scope).map(|(_, owner)| *owner))
+    }
+
+    async fn scopes_of_in(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        people: &[PrincipalId],
+    ) -> kampus_common::Result<Vec<ScopeId>> {
+        Ok(self
+            .0
+            .iter()
+            .filter(|(_, owner)| people.contains(owner))
+            .map(|(scope, _)| *scope)
+            .collect())
     }
 }
 
+/// Builds the world in an installation of its own prefix.
 pub(crate) async fn world() -> World {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
@@ -324,6 +344,7 @@ pub(crate) async fn world() -> World {
     let db = Database::connect(&url, prefix, 4).await.unwrap();
     let modules = [
         &kampus_events::MODULE,
+        &kampus_tasks::MODULE,
         &kampus_access::MODULE,
         &kampus_identity::MODULE,
         &kampus_files::MODULE,
@@ -338,6 +359,10 @@ pub(crate) async fn world() -> World {
         .unwrap();
     kampus_events::Events::new(db.clone())
         .sync_declarations(&[&kampus_events::MODULE, &kampus_customise::MODULE, &TESTING])
+        .await
+        .unwrap();
+    kampus_tasks::Tasks::new(db.clone())
+        .sync_declarations(&[&TESTING], SystemClock.now())
         .await
         .unwrap();
     let customise = Customise::new(db.clone(), access.clone()).with_modules(MODULES);
@@ -362,15 +387,24 @@ pub(crate) async fn world() -> World {
         .grant_for_module("setup", roles["authenticated_user"], campus, person, None)
         .await
         .unwrap();
+    let other = PrincipalId::generate();
+    access.create_principal(other, campus).await.unwrap();
+    access
+        .grant_for_module("setup", roles["authenticated_user"], campus, other, None)
+        .await
+        .unwrap();
     let person_scope = access.create_scope(campus, ScopeKind::User).await.unwrap();
     let other_scope = access.create_scope(campus, ScopeKind::User).await.unwrap();
-    let customise = customise.with_owners(Arc::new(OneOwner {
-        scope: person_scope,
-        owner: person,
-    }));
+    let customise = customise.with_owners(Arc::new(Owners(vec![
+        (person_scope, person),
+        (other_scope, other),
+    ])));
     World {
         customise,
         db,
+        access,
+        platform,
+        roles,
         campus,
         category,
         course,
@@ -379,6 +413,7 @@ pub(crate) async fn world() -> World {
         nobody: Actor::Principal(nobody),
         person: Actor::Principal(person),
         person_scope,
+        other: Actor::Principal(other),
         other_scope,
     }
 }
@@ -386,7 +421,15 @@ pub(crate) async fn world() -> World {
 impl World {
     /// Drops the installation.
     pub(crate) async fn drop(self) {
-        for module in ["customise", "identity", "access", "events", "db"] {
+        for module in [
+            "customise",
+            "files",
+            "identity",
+            "access",
+            "tasks",
+            "events",
+            "db",
+        ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
                 self.db.prefix().schema(module)

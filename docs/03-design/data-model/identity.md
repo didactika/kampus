@@ -43,6 +43,7 @@ PostgreSQL schemas `identity` (owned by `kampus-identity`) and `users` (owned by
 | `system_group_reference` | External references of system groups (`users` step 2), in the shape of the [conventions](conventions.md#external-references); the campus is the scope of the group or the campus above it | Read and set with `users.system_group.manage`; a group is created once by one |
 | `profile_picture` | `account_id` PK FK → `identity.account` (`CASCADE`), `file_id` FK → `files.file` (`CASCADE`) `UNIQUE` (step 3) | The link of a person to the file of their picture (area `users.picture`), so files keeps no polymorphic owner (RN-127); setting another detaches the old file in the same transaction, and detaching the file removes the link |
 | `system_group_member` | `group_id` FK (`CASCADE`), `account_id` FK (`CASCADE`), `origin` (`manual`, `rule`, `sync`), `added_at` | PK (`group_id`, `account_id`, `origin`) (RN-037) |
+| `page_template_system_group` | `template_id` FK → `customise.page_template` (`CASCADE`), `group_id` FK → `system_group` (`CASCADE`) | PK (`template_id`, `group_id`) (`users` step 4): the system groups a page template reaches, each in the owner of the template; written and read for customisation through its port `Audiences` (RN-224) |
 
 ## Anti-patterns avoided (DEC-014)
 

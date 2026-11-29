@@ -370,4 +370,37 @@ alter table {schema}.\"group_member\" add constraint \"group_member_origin_check
         kampus_db::reference_table!("group_reference", "group"),
         kampus_db::reference_table!("group_set_reference", "group_set"),
     ],
+}, Step {
+    sequence: 4,
+    name: "audiences of page templates in groups",
+    revert: &[],
+    action: None,
+    changes: &[
+        Change::CreateTable(Table {
+            name: "page_template_group",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("group_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "group_id"],
+            foreign_keys: &[
+                customise(&["template_id"], "page_template"),
+                own(&["group_id"], "group", &["id"], OnDelete::Cascade),
+            ],
+            ..Table::EMPTY
+        }),
+        Change::CreateTable(Table {
+            name: "page_template_group_set",
+            columns: &[
+                Column::new("template_id", Type::Uuid),
+                Column::new("set_id", Type::Uuid),
+            ],
+            primary_key: &["template_id", "set_id"],
+            foreign_keys: &[
+                customise(&["template_id"], "page_template"),
+                own(&["set_id"], "group_set", &["id"], OnDelete::Cascade),
+            ],
+            ..Table::EMPTY
+        }),
+    ],
 }];

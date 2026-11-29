@@ -1454,7 +1454,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The layout of a kind of page in a scope */
+        /** The layout of a kind of page in a scope, or previewed as a person (query `for`) */
         get: operations["get_customise_scopes_scope_layouts_page_kind"];
         /** Place widgets on the grid of a kind of page */
         put: operations["put_customise_scopes_scope_layouts_page_kind"];
@@ -1514,6 +1514,41 @@ export type paths = {
         put?: never;
         /** Create a rule in a scope */
         post: operations["post_customise_scopes_scope_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/scopes/{scope}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The page templates of a page kind a scope gives (query `page_kind`), then those of the scopes above it */
+        get: operations["get_customise_scopes_scope_templates"];
+        put?: never;
+        /** Create a page template in a scope */
+        post: operations["post_customise_scopes_scope_templates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/scopes/{scope}/templates/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put the page templates of a page kind of a scope in a new order */
+        put: operations["put_customise_scopes_scope_templates_order"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1584,6 +1619,94 @@ export type paths = {
         };
         /** The theme of a scope as CSS custom properties */
         get: operations["get_customise_scopes_scope_theme_css"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page template with its audiences */
+        get: operations["get_customise_templates_id"];
+        /** Rename a page template */
+        put: operations["put_customise_templates_id"];
+        post?: never;
+        /** Delete a page template with its arrangement and its audiences */
+        delete: operations["delete_customise_templates_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/templates/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard in the background the own arrangements of the pages a page template reaches */
+        post: operations["post_customise_templates_id_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/templates/{id}/audiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace whom or what a page template reaches */
+        put: operations["put_customise_templates_id_audiences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/templates/{id}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The arrangement of a page template */
+        get: operations["get_customise_templates_id_layout"];
+        /** Place widgets on the grid of a page template */
+        put: operations["put_customise_templates_id_layout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customise/templates/{id}/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many people or pages a page template reaches, and how many have their own arrangement */
+        get: operations["get_customise_templates_id_reach"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4391,13 +4514,36 @@ export type components = {
             /** @description A new set of recovery codes, shown this once, when the account had none. */
             recovery_codes: string[] | null;
         };
-        /** @description How many members a group has after its rule was applied. */
+        /** @description The job that applies a template. */
         Applied: {
+            /**
+             * Format: uuid
+             * @description The job, which goes on in the background.
+             */
+            job: string;
+        };
+        /** @description How many members a group has after its rule was applied. */
+        Applied2: {
             /**
              * Format: uint
              * @description The members.
              */
             members: number;
+        };
+        /** @description A target of an audience with what names it. */
+        AudienceLabel: {
+            /**
+             * @description What it belongs to, such as the course of a group.
+             * @default null
+             */
+            detail: string | null;
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
+            /** @description Its name; empty when no module names it. */
+            label: string;
         };
         /** @description A widget that may be placed on a page kind. */
         AvailableWidget: {
@@ -5837,6 +5983,11 @@ export type components = {
         };
         /** @description How a provider identity that is not linked yet finds its account. */
         LinkingPolicy: "subject_only" | "verified_email" | "confirm";
+        /** @description The templates of a page kind. */
+        Listed: {
+            /** @description The templates of the scope in their order, then those of the scopes above it. */
+            items: components["schemas"]["TemplateSummary"][];
+        };
         /** @description How the lists of a campus page. */
         Lists: {
             /** @description The sizes of page offered, smallest first; All is added to lists short enough for it. */
@@ -6120,6 +6271,21 @@ export type components = {
              * @description The scope.
              */
             scope: string;
+        } | {
+            /** @constant */
+            from: "template";
+            /** @description Whether it locks its arrangement for the scopes below its owner. */
+            locked: boolean;
+            /**
+             * Format: uuid
+             * @description The scope that owns it.
+             */
+            scope: string;
+            /**
+             * Format: uuid
+             * @description The template.
+             */
+            template: string;
         };
         /** @description Where a resolved value came from. */
         Origin2: {
@@ -6679,6 +6845,19 @@ export type components = {
              */
             used_bytes: number;
         };
+        /** @description How far a template reaches, counted before it is applied. */
+        Reach: {
+            /**
+             * Format: uint64
+             * @description How many of them have an arrangement of their own, which applying it discards.
+             */
+            own: number;
+            /**
+             * Format: uint64
+             * @description The people, or the pages, it reaches.
+             */
+            reached: number;
+        };
         /** @description How many notifications were marked read. */
         ReadAll: {
             /**
@@ -6918,6 +7097,20 @@ export type components = {
         };
         /** @description What a permission can expose. */
         Risk: "personal_data" | "configuration" | "script_injection" | "data_loss" | "trust_escalation" | "spam";
+        /** @description The holders of a role in a scope or below it. */
+        RoleAudience: {
+            /**
+             * Format: uuid
+             * @description The role.
+             */
+            role: string;
+            /**
+             * Format: uuid
+             * @description The scope it is held in or below; the owner of the template when absent.
+             * @default null
+             */
+            within: string | null;
+        };
         /** @description A role of a campus with the value it gives each permission. */
         RoleView: {
             /**
@@ -7458,8 +7651,45 @@ export type components = {
             /** Format: uuid */
             group: string;
         };
-        /** @description A template of a campus for a type, a channel and a language. */
+        /** @description A page template with its audiences. */
         Template: {
+            /** @description Whom or what it reaches. */
+            audiences: components["schemas"]["TemplateAudiences"];
+            /** @description Its code, unique among the templates of the page kind of its scope. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
+            /** @description Whether it belongs to a scope above the one it is listed for, which only reads it. */
+            inherited: boolean;
+            /** @description Its name in each language, by language tag. */
+            labels: {
+                [key: string]: string;
+            };
+            /** @description Whether it locks its arrangement over the own arrangements of the scopes below its owner. */
+            locked: boolean;
+            /** @description The page kind it arranges. */
+            page_kind: string;
+            /**
+             * Format: uint32
+             * @description Its place in the order of the templates of the page kind of its scope: the first that reaches someone wins.
+             */
+            position: number;
+            /**
+             * Format: uuid
+             * @description The scope that owns it and gives it to its audience.
+             */
+            scope: string;
+            /**
+             * Format: int32
+             * @description Its version, which a change names.
+             */
+            version: number;
+        };
+        /** @description A template of a campus for a type, a channel and a language. */
+        Template2: {
             /** @description The text, with placeholders taken from the notification. */
             body: string;
             /** @description The channel, `email` or `push`. */
@@ -7470,6 +7700,56 @@ export type components = {
             subject: string;
             /** @description The type. */
             type: string;
+        };
+        /** @description Whom or what a template reaches, as the editor shows it. */
+        TemplateAudiences: {
+            /** @description Accounts picked one by one. */
+            accounts: components["schemas"]["AudienceLabel"][];
+            /** @description Group sets, whose groups it reaches. */
+            group_sets: components["schemas"]["AudienceLabel"][];
+            /** @description Course groups. */
+            groups: components["schemas"]["AudienceLabel"][];
+            /** @description Places: categories or courses; for a personal page the people with a role there, otherwise the pages there. */
+            places: components["schemas"]["AudienceLabel"][];
+            /** @description Holders now of a role in a scope or below it. */
+            roles: components["schemas"]["RoleAudience"][];
+            /** @description System groups. */
+            system_groups: components["schemas"]["AudienceLabel"][];
+        };
+        /** @description A page template as listed: without its audiences. */
+        TemplateSummary: {
+            /** @description Its code, unique among the templates of the page kind of its scope. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
+            /** @description Whether it belongs to a scope above the one it is listed for, which only reads it. */
+            inherited: boolean;
+            /** @description Its name in each language, by language tag. */
+            labels: {
+                [key: string]: string;
+            };
+            /** @description Whether it locks its arrangement over the own arrangements of the scopes below its owner. */
+            locked: boolean;
+            /** @description The page kind it arranges. */
+            page_kind: string;
+            /**
+             * Format: uint32
+             * @description Its place in the order of the templates of the page kind of its scope: the first that reaches someone wins.
+             */
+            position: number;
+            /**
+             * Format: uuid
+             * @description The scope that owns it and gives it to its audience.
+             */
+            scope: string;
+            /**
+             * Format: int32
+             * @description Its version, which a change names.
+             */
+            version: number;
         };
         /** @description The word for a term in a scope and a language. */
         Term: {
@@ -13623,6 +13903,138 @@ export interface operations {
             };
         };
     };
+    get_customise_scopes_scope_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Listed"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_customise_scopes_scope_templates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its code. */
+                    code: string;
+                    /**
+                     * Format: uuid
+                     * @description A scope whose page, as it resolves for the creator, it starts as; empty when absent.
+                     * @default null
+                     */
+                    from?: string | null;
+                    /** @description Its name in each language, by language tag; at least one. */
+                    labels: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * @description Whether it locks its arrangement over the own arrangements below its owner.
+                     * @default false
+                     */
+                    locked?: boolean;
+                    /** @description The page kind it arranges. */
+                    page_kind: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_customise_scopes_scope_templates_order: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The page kind. */
+                    page_kind: string;
+                    /** @description Every template of the scope for the page kind, the first first. */
+                    templates: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Listed"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_customise_scopes_scope_terms: {
         parameters: {
             query?: never;
@@ -13906,6 +14318,400 @@ export interface operations {
                 };
                 content: {
                     "text/css": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_templates_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_customise_templates_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its code. */
+                    code: string;
+                    /** @description Its name in each language. */
+                    labels: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * Format: int32
+                     * @description The version it was read at.
+                     */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_customise_templates_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_customise_templates_id_apply: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_customise_templates_id_audiences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Accounts picked one by one.
+                     * @default []
+                     */
+                    accounts?: string[];
+                    /**
+                     * @description Group sets.
+                     * @default []
+                     */
+                    group_sets?: string[];
+                    /**
+                     * @description Course groups.
+                     * @default []
+                     */
+                    groups?: string[];
+                    /**
+                     * @description Categories or courses.
+                     * @default []
+                     */
+                    places?: string[];
+                    /**
+                     * @description Holders of roles.
+                     * @default []
+                     */
+                    roles?: {
+                        /**
+                         * Format: uuid
+                         * @description The role.
+                         */
+                        role: string;
+                        /**
+                         * Format: uuid
+                         * @description The scope it is held in or below; the owner of the template when absent.
+                         * @default null
+                         */
+                        within?: string | null;
+                    }[];
+                    /**
+                     * @description System groups.
+                     * @default []
+                     */
+                    system_groups?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_templates_id_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_customise_templates_id_layout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Whether it locks its arrangement over the own arrangements below its owner.
+                     * @default false
+                     */
+                    locked?: boolean;
+                    /** @description Its widgets, each a rectangle of cells of the grid. */
+                    placements: {
+                        /**
+                         * @description Whether its height is the height of its content rather than its rows, as its widget declares on the page kind;
+                         *     given by the server and ignored when a layout is written.
+                         * @default false
+                         */
+                        grows?: boolean;
+                        /**
+                         * Format: uint16
+                         * @description How many rows it takes, within the sizes the widget declares for the page kind.
+                         */
+                        h: number;
+                        /**
+                         * @description Whether a scope above locked it on this page, so it shows as that scope placed it; given by the server and
+                         *     ignored when a layout is written.
+                         * @default false
+                         */
+                        held?: boolean;
+                        /**
+                         * @description Whether the scope it is placed in locks it for the scopes below: there it shows as placed here, and it cannot
+                         *     be moved, resized, edited or removed.
+                         * @default false
+                         */
+                        locked?: boolean;
+                        /**
+                         * @description The permission a person needs to see it; everyone who sees the page when absent.
+                         * @default null
+                         */
+                        permission?: string | null;
+                        /**
+                         * @description Whether the person pinned it where it is; otherwise it rises to the widgets above it, so no row is left empty.
+                         * @default false
+                         */
+                        pinned?: boolean;
+                        /**
+                         * @description Its settings, each of the kind the widget declares; the defaults fill what is left out.
+                         * @default {}
+                         */
+                        settings?: {
+                            [key: string]: unknown;
+                        };
+                        /**
+                         * Format: uint16
+                         * @description How many columns it takes, within the sizes the widget declares for the page kind.
+                         */
+                        w: number;
+                        /** @description The widget, by code. */
+                        widget: string;
+                        /**
+                         * Format: uint16
+                         * @description The first column it takes, from 0.
+                         */
+                        x: number;
+                        /**
+                         * Format: uint16
+                         * @description The first row it takes, from 0.
+                         */
+                        y: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_customise_templates_id_reach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reach"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -17202,7 +18008,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Template"][];
+                    "application/json": components["schemas"]["Template2"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -17251,7 +18057,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Template"];
+                    "application/json": components["schemas"]["Template2"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21596,7 +22402,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Applied"];
+                    "application/json": components["schemas"]["Applied2"];
                 };
             };
             /** @description A problem (RFC 9457) */

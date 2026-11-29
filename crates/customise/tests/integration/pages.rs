@@ -204,11 +204,18 @@ async fn each_person_arranges_their_own_home_and_nothing_else() {
             .unwrap_err();
         assert_eq!(denied.kind(), ErrorKind::PermissionDenied, "{why}");
     }
+    let unread = c
+        .layout(&w.person, "testing.home", w.other_scope)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        unread.kind(),
+        ErrorKind::PermissionDenied,
+        "the home of another person is theirs to read"
+    );
     assert!(
-        !c.layout(&w.person, "testing.home", w.other_scope)
-            .await
-            .unwrap()
-            .editable
+        c.layout(&w.admin, "testing.home", w.other_scope).await.is_ok(),
+        "and of who may arrange it"
     );
     c.reset_layout(&w.person, "testing.home", w.person_scope)
         .await

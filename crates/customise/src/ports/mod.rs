@@ -34,4 +34,5 @@
 
 //! The ports of customisation: what it asks of other parts of the installation.
 
+pub mod audiences;
 pub mod owners;

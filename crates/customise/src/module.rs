@@ -67,7 +67,7 @@ pub const MODULE: Module = Module {
     progress_rules: &[],
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
-    jobs: &[],
+    jobs: crate::jobs::JOBS,
     schedules: &[],
     routes: Some(crate::http::routes),
     operations: crate::http::OPERATIONS,

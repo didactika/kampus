@@ -3,7 +3,7 @@ info:
   title: Kampus customisation API (design fragment)
   version: 0.1.0
   description: >-
-    Terms, custom fields, layouts, menus, themes, rules, feature flags and packages, each resolved by
+    Terms, custom fields, layouts, page templates, menus, themes, rules, feature flags and packages, each resolved by
     scope with its origin (RN-213). Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/customise/scopes/{scope_id}/terms:
@@ -20,9 +20,27 @@ paths:
     patch: { summary: Change a field; changing the type is refused when values exist, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Changed }, '409': { description: Values exist } } }
     delete: { summary: Delete a field and its values after confirmation, responses: { '204': { description: Deleted } } }
   /api/v1/customise/scopes/{scope_id}/layouts/{page_kind}:
-    get: { summary: 'Resolved layout with its regions, the placements the caller sees with their settings and defaults, and origin; whether the caller may change it here (editable), and then the widgets they may place with their settings', responses: { '200': { description: Layout }, '404': { description: Unknown page kind } } }
+    get: { summary: 'Resolved layout, the placements the caller sees with their settings and defaults, and origin (a scope, a page template or the declaration); whether the caller may change it here (editable), and then the widgets they may place with their settings. With for, the page previewed read-only as that person, which needs customise.layout.manage (RN-228); the personal page of someone else is read only by who may arrange it (RN-230)', parameters: [{ name: for, in: query, schema: { type: string, format: uuid } }], responses: { '200': { description: Layout }, '403': { description: 'A personal page of someone else, or a preview, without customise.layout.manage' }, '404': { description: Unknown page kind }, '422': { description: 'A preview of a personal page as someone it does not belong to (customise.preview_person)' } } }
     put: { summary: 'Replace the placements, locked or not (RN-216)', responses: { '200': { description: The layout as it now resolves }, '409': { description: Locked above }, '422': { description: 'Unknown region or widget, a widget not offered for the page kind, or a setting it does not declare' } } }
     delete: { summary: 'Remove the layout of the scope; the one above applies again', responses: { '200': { description: The layout as it now resolves } } }
+  /api/v1/customise/scopes/{scope_id}/templates:
+    get: { summary: 'The page templates of a page kind the scope gives, in their order, then those of the scopes above it (inherited, read-only); needs customise.layout.manage there', parameters: [{ name: page_kind, in: query, required: true, schema: { type: string } }], responses: { '200': { description: Templates } } }
+    post: { summary: 'Create a page template, empty or as the page of a scope resolves for its creator (from), last in the order (RN-223)', responses: { '201': { description: The template }, '409': { description: 'Code taken (customise.template_code_taken), or 100 already (customise.template_limit)' }, '422': { description: 'A code or name that is not one, or a scope that gathers none, or a category for a personal page (customise.template_scope)' } } }
+  /api/v1/customise/scopes/{scope_id}/templates/order:
+    put: { summary: 'Rewrite the order of every template of a page kind of the scope; the first that reaches wins (RN-226)', responses: { '200': { description: Templates }, '422': { description: 'Not every template of the scope once (customise.template_order)' } } }
+  /api/v1/customise/templates/{template_id}:
+    get: { summary: A page template with its audiences named, responses: { '200': { description: Template } } }
+    put: { summary: Rename a page template on the version it was read at, responses: { '200': { description: Renamed }, '409': { description: 'Changed since it was read, or code taken' } } }
+    delete: { summary: 'Delete a page template with its arrangement and audiences', responses: { '204': { description: Deleted } } }
+  /api/v1/customise/templates/{template_id}/layout:
+    get: { summary: 'The arrangement of a template, with the widgets the scopes above its owner lock on it', responses: { '200': { description: Layout } } }
+    put: { summary: 'Replace the arrangement of a template, locked or not (RN-216, RN-225)', responses: { '200': { description: The arrangement }, '409': { description: Locked above }, '422': { description: Invalid placements } } }
+  /api/v1/customise/templates/{template_id}/audiences:
+    put: { summary: 'Replace whom a template reaches: accounts, roles within a scope, places, course groups, group sets and system groups on a personal page; places only on any other (RN-224, RN-227)', responses: { '200': { description: The template }, '422': { description: 'A kind the page does not take (customise.audience_kind), a target outside the owner (customise.audience_outside), a role without grants (customise.audience_implicit), too many (customise.audience_limit), or one that does not exist (customise.audience_unknown)' } } }
+  /api/v1/customise/templates/{template_id}/reach:
+    get: { summary: 'How many people or pages the template reaches, and how many have their own arrangement', responses: { '200': { description: 'reached and own' } } }
+  /api/v1/customise/templates/{template_id}/apply:
+    post: { summary: 'Discard in the background, as the job customise.apply_template, the own arrangements of the pages the template reaches (RN-229)', responses: { '202': { description: The job } } }
   /api/v1/customise/scopes/{scope_id}/menus/{menu_kind}:
     get: { summary: "Resolved menu with the items the caller's permissions show, and origin; whether the caller may change it here (editable)", responses: { '200': { description: Menu }, '404': { description: Unknown kind of menu } } }
     put: { summary: 'Replace the items, nested at most 3 deep and 100 in all, locked or not', responses: { '200': { description: The menu as it now resolves }, '409': { description: Locked above }, '422': { description: 'Empty label, a target that is neither a path nor a web address, too many or too deep' } } }

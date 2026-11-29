@@ -53,6 +53,7 @@ use kampus_settings::Settings;
 use kampus_tasks::Tasks;
 use kampus_users::Users;
 
+use crate::wiring::audiences::GroupAudiences;
 use crate::wiring::registry::MODULES;
 
 /// What the services of a process are built from.
@@ -109,11 +110,23 @@ pub struct Services {
     pub context: ServiceContext,
 }
 
-/// Customisation for the modules of the build, which knows who owns the scopes of people from their accounts.
-fn customise(db: &Database, access: &Access, identity: &Identity) -> Customise {
-    Customise::new(db.clone(), access.clone())
+/// Customisation for the modules of the build, which knows who owns the scopes of people from their accounts, and
+/// whose page templates reach the groups of courses and users through an adapter bound once they are built.
+/// Courses keeps a copy of customisation, as the routes do: every copy shares the adapter, which is given back to be
+/// bound.
+fn customise(
+    db: &Database,
+    access: &Access,
+    identity: &Identity,
+    files: &Files,
+) -> (Customise, GroupAudiences) {
+    let audiences = GroupAudiences::new(access.clone());
+    let customise = Customise::new(db.clone(), access.clone())
         .with_modules(MODULES)
         .with_owners(Arc::new(super::owners::AccountScopes(identity.clone())))
+        .with_audiences(Arc::new(audiences.clone()))
+        .with_files(files.clone());
+    (customise, audiences)
 }
 
 impl Services {
@@ -148,7 +161,7 @@ impl Services {
             Some(cost) => identity.with_password_cost(cost),
             None => identity,
         };
-        let customise = customise(&parts.db, &access, &identity).with_files(files.clone());
+        let (customise, audiences) = customise(&parts.db, &access, &identity, &files);
         let preferences = MODULES
             .iter()
             .flat_map(|m| m.preferences.iter().copied())
@@ -162,6 +175,7 @@ impl Services {
             Arc::new(Participation::new(parts.db.clone(), parts.clock.clone())),
         )
         .with_customise(customise.clone());
+        audiences.bind(users.clone(), courses.clone());
         let learning = Learning::build(&parts.db, &access, &courses, &files);
         let email: Arc<dyn Transport> = match parts.mailer.clone() {
             Some(mailer) => Arc::new(MailTransport::new(mailer)),

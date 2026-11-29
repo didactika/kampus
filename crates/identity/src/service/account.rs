@@ -269,15 +269,59 @@ impl Identity {
     ///
     /// `unavailable` when the database fails.
     pub async fn account_of_scope(&self, scope: ScopeId) -> Result<Option<AccountId>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.account_of_scope_in(&mut conn, scope).await
+    }
+
+    /// The account a scope of a person belongs to, on the caller's connection.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn account_of_scope_in(
+        &self,
+        conn: &mut PgConnection,
+        scope: ScopeId,
+    ) -> Result<Option<AccountId>> {
         let id: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select id from {} where scope_id = $1",
             self.table("account")
         )))
         .bind(scope.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(id.map(AccountId::from_uuid))
+    }
+
+    /// The scopes of some accounts, on the caller's connection; an account that does not exist is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn scopes_of_in(
+        &self,
+        conn: &mut PgConnection,
+        accounts: &[AccountId],
+    ) -> Result<Vec<(AccountId, ScopeId)>> {
+        let ids: Vec<uuid::Uuid> = accounts.iter().map(AccountId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select id, scope_id from {} where id = any($1) order by id",
+            self.table("account")
+        )))
+        .bind(&ids)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    AccountId::from_uuid(r.get("id")),
+                    ScopeId::from_uuid(r.get("scope_id")),
+                )
+            })
+            .collect())
     }
 
     /// An account, for the account itself or for someone with `identity.account.read` in its campus.

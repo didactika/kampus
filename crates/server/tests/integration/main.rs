@@ -59,3 +59,4 @@ mod progress;
 mod records;
 mod settings;
 mod site;
+mod templates;

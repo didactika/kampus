@@ -33,12 +33,14 @@
 // ------------------------------------------------------------------------------
 
 //! The HTTP routes of customisation: the words of a scope, its feature flags and its custom fields here,
-//! its layouts, menus and theme in [`pages`], its rules in [`rules`], and its packages in [`packages`].
+//! its layouts, menus and theme in [`pages`], its page templates in [`templates`], its rules in [`rules`], and its
+//! packages in [`packages`].
 
 mod brand;
 mod packages;
 mod pages;
 mod rules;
+mod templates;
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -63,6 +65,7 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
     rules::OPERATIONS,
     packages::OPERATIONS,
     brand::OPERATIONS,
+    templates::OPERATIONS,
 ];
 
 /// The operations of terms, flags and custom fields.
@@ -141,6 +144,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .merge(rules::routes())
         .merge(packages::routes())
         .merge(brand::routes())
+        .merge(templates::routes())
         .with_state(shared)
 }
 

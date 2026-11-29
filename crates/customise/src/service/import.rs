@@ -505,8 +505,14 @@ impl Customise {
             self.write_field_in(conn, scope, field).await?;
         }
         for layout in &package.layouts {
-            self.write_layout_in(conn, &layout.page_kind, scope, &layout.placements, layout.locked)
-                .await?;
+            self.write_layout_in(
+                conn,
+                &layout.page_kind,
+                super::layout::Holder::Scope(scope),
+                &layout.placements,
+                layout.locked,
+            )
+            .await?;
         }
         for menu in &package.menus {
             let id: uuid::Uuid = sqlx::query_scalar(sql(format!(
