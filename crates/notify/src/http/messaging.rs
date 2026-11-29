@@ -82,6 +82,16 @@ pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get("/blocks", "The people the caller blocked").returns::<Vec<PrincipalId>>(),
     Operation::put("/blocks/{account}", "Block a person from messaging the caller").no_content(),
     Operation::delete("/blocks/{account}", "Unblock a person").no_content(),
+    Operation::get(
+        "/people",
+        "The names of the people among some accounts the caller shares a conversation with (query `accounts`)",
+    )
+    .returns::<Vec<crate::Person>>(),
+    Operation::get(
+        "/recipients",
+        "The people the caller may write to whose name holds some words (query `q`, `limit`)",
+    )
+    .returns::<Vec<crate::Person>>(),
 ];
 
 /// The routes of messaging, under those of notify.
@@ -96,6 +106,8 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/messages/{id}", axum::routing::delete(delete_message))
         .route("/blocks", get(blocked))
         .route("/blocks/{account}", put(block).delete(unblock))
+        .route("/people", get(people))
+        .route("/recipients", get(recipients))
 }
 
 /// A page of a list.
@@ -292,4 +304,50 @@ async fn unblock(
         .unblock(&caller.actor, id::<PrincipalId>(&account)?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The accounts whose names are asked for.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct Naming {
+    /// The accounts, separated by commas.
+    #[serde(default)]
+    accounts: String,
+}
+
+/// The names of people the caller shares a conversation with.
+async fn people(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(naming): Query<Naming>,
+) -> ApiResult<Response> {
+    let accounts = naming
+        .accounts
+        .split(',')
+        .filter(|text| !text.trim().is_empty())
+        .map(|text| id::<PrincipalId>(text.trim()))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(Json(shared.notify()?.people(&caller.actor, &accounts).await?).into_response())
+}
+
+/// A search of the people the caller may write to.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct Looking {
+    /// What their name holds.
+    #[serde(default)]
+    q: String,
+    /// How many at most.
+    limit: Option<u32>,
+}
+
+/// The people the caller may write to.
+async fn recipients(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(looking): Query<Looking>,
+) -> ApiResult<Response> {
+    let found = shared
+        .notify()?
+        .recipients(&caller.actor, &looking.q, looking.limit.unwrap_or(20))
+        .await?;
+    Ok(Json(found).into_response())
 }

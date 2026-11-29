@@ -143,6 +143,26 @@ impl Participants for Participation {
         .map_err(kampus_db::classify)
     }
 
+    async fn companions(&self, account: PrincipalId, limit: u32) -> Result<Vec<PrincipalId>> {
+        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select distinct e.account_id from {e} e join {i} i on i.id = e.instance_id
+             where e.account_id <> $1 and {active}
+               and i.course_id in (select i.course_id from {e} e join {i} i on i.id = e.instance_id
+                                   where e.account_id = $1 and {active})
+             order by e.account_id limit $3",
+            e = table(&self.db, "enrolment"),
+            i = table(&self.db, "instance"),
+            active = active("$2")
+        )))
+        .bind(account.as_uuid())
+        .bind(self.now())
+        .bind(i64::from(limit))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(ids.into_iter().map(PrincipalId::from_uuid).collect())
+    }
+
     async fn takes_part(&self, course: CourseId, account: PrincipalId) -> Result<bool> {
         self.is_active(course, account).await
     }

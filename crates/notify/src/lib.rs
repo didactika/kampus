@@ -56,7 +56,7 @@ use kampus_db::Database;
 use crate::ports::transport::{LogTransport, Transport};
 
 pub use model::{
-    Conversation, ConversationId, Inbox, Message, MessageId, Notification, NotificationId, Preference,
+    Conversation, ConversationId, Inbox, Message, MessageId, Notification, NotificationId, Person, Preference,
 };
 pub use module::MODULE;
 
@@ -85,6 +85,10 @@ pub struct Notify {
     courses: Option<kampus_courses::Courses>,
     /// Files, for the files attached to messages.
     files: Option<kampus_files::Files>,
+    /// Users, for the names of the people of messaging.
+    users: Option<kampus_users::Users>,
+    /// Identity, for who may sign in among the people someone may write to.
+    identity: Option<kampus_identity::Identity>,
 }
 
 impl std::fmt::Debug for Notify {
@@ -105,6 +109,8 @@ impl Notify {
             push: Arc::new(LogTransport),
             courses: None,
             files: None,
+            users: None,
+            identity: None,
         }
     }
 
@@ -128,6 +134,16 @@ impl Notify {
     pub fn with_files(self, files: kampus_files::Files) -> Self {
         Self {
             files: Some(files),
+            ..self
+        }
+    }
+
+    /// The same with users and identity, which name the people of messaging and tell who may sign in.
+    #[must_use]
+    pub fn with_people(self, users: kampus_users::Users, identity: kampus_identity::Identity) -> Self {
+        Self {
+            users: Some(users),
+            identity: Some(identity),
             ..self
         }
     }

@@ -124,6 +124,15 @@ pub struct Conversation {
     pub muted: bool,
 }
 
+/// A person of messaging, by the name they go by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Person {
+    /// The account.
+    pub account: PrincipalId,
+    /// The name they show: that of their profile, or their username; empty for someone with neither.
+    pub name: String,
+}
+
 /// One message of a conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Message {

@@ -58,7 +58,8 @@ pub struct AccountFilter {
 }
 
 /// A pattern of `ilike` that finds words as they are written, whatever they hold.
-fn containing(words: &str) -> String {
+#[must_use]
+pub fn containing(words: &str) -> String {
     let escaped = words
         .trim()
         .replace('\\', "\\\\")
@@ -151,5 +152,38 @@ impl Identity {
             )
         });
         Ok(Page { items, next })
+    }
+}
+
+impl Identity {
+    /// The people of a campus who may sign in, among some accounts or with a username that holds some words:
+    /// for a module that already decided whom the caller may look for. Never by email, which a search would
+    /// reveal.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn active_people(
+        &self,
+        campus: ScopeId,
+        words: Option<&str>,
+        among: &[AccountId],
+        limit: u32,
+    ) -> Result<Vec<AccountId>> {
+        let words = words.filter(|w| !w.trim().is_empty()).map(containing);
+        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where campus_id = $1 and status = 'active' and kind = 'person'
+               and (id = any($2) or ($3::text is not null and username ilike $3))
+             order by id limit $4",
+            self.table("account")
+        )))
+        .bind(campus.as_uuid())
+        .bind(among.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .bind(words)
+        .bind(i64::from(limit))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(ids.into_iter().map(AccountId::from_uuid).collect())
     }
 }
