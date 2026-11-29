@@ -4820,6 +4820,11 @@ export type components = {
              * @description How many courses match.
              */
             total: number;
+            /**
+             * @description Whether more courses match than one search resolves (50 000): the total, the facets and the pages then cover
+             *     only the first of them, and the query needs narrowing.
+             */
+            truncated: boolean;
             /** @description How the courses are laid out: `grid` or `list`. */
             view: string;
         };

@@ -33,13 +33,14 @@
 // ------------------------------------------------------------------------------
 
 //! The catalogue of a campus, searched in the server. One connection reads the configuration and the saved searches,
-//! the scopes where the actor sees hidden courses or changes them, the tree of categories and then every course that
-//! matches, its visibility, state and words filtered in the query; facets are counted, choices filtered and custom
-//! fields ordered in memory over those, and only the page is read whole.
+//! where the actor sees hidden courses or changes them and where that is refused below, the tree of categories and
+//! then every course that matches, its visibility, state and words filtered in the query with the categories, states
+//! and languages asked for (all but one of them, which the facets count); facets are counted, choices filtered and
+//! custom fields ordered in memory over those, and only the page is read whole.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use kampus_access::{Actor, ScopeId, ScopeKind};
+use kampus_access::{Actor, Granting, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
 use kampus_customise::settings::customise::{LARGEST_PAGE_SIZE, PAGE_SIZES, page_sizes};
 use kampus_customise::{Field, FieldId, FieldType, FieldValueId, FieldValueView, FieldVisibility};
@@ -83,9 +84,49 @@ struct Node {
     /// Whether it and every category above it are shown now.
     shown: bool,
     /// Whether the actor sees hidden courses in it.
-    may_hidden: bool,
+    hidden: Reach,
     /// Whether the actor changes the courses in it, drafts included.
-    may_update: bool,
+    update: Reach,
+}
+
+/// How far a permission reaches the courses of a category.
+#[derive(Debug, Clone, Copy)]
+struct Reach {
+    /// Whether it holds there: the nearest scope above that allows it, unless a deeper one refuses it.
+    holds: bool,
+    /// Whether a scope from the top down to the category refuses it.
+    refused_above: bool,
+}
+
+impl Reach {
+    /// The reach of a permission at the end of a chain of scopes from the top.
+    fn along(granting: &Granting, chain: &[ScopeId]) -> Self {
+        Self {
+            holds: granting.holds_along(chain),
+            refused_above: granting.refused_along(chain),
+        }
+    }
+}
+
+/// The categories under the root, each found by its id.
+struct Tree {
+    /// The categories.
+    nodes: Vec<Node>,
+    /// The place of each in `nodes`, by id.
+    index: HashMap<uuid::Uuid, usize>,
+}
+
+impl Tree {
+    /// The tree of some categories.
+    fn new(nodes: Vec<Node>) -> Self {
+        let index = nodes.iter().enumerate().map(|(i, n)| (n.id, i)).collect();
+        Self { nodes, index }
+    }
+
+    /// A category, by id.
+    fn get(&self, id: &uuid::Uuid) -> Option<&Node> {
+        self.index.get(id).and_then(|i| self.nodes.get(*i))
+    }
 }
 
 /// A course that matches, as the search reads it before paging.
@@ -176,6 +217,11 @@ fn narrows(field: &Field) -> bool {
             field.field_type,
             FieldType::Choice | FieldType::Choices | FieldType::Boolean
         )
+}
+
+/// Whether a category is one of those asked for or below one of them; any is when none is asked for.
+fn in_categories(node: &Node, asked: &BTreeSet<uuid::Uuid>) -> bool {
+    asked.is_empty() || node.path.iter().any(|c| asked.contains(c))
 }
 
 /// The order by name, when no order the catalogue offers applies.
@@ -321,7 +367,7 @@ fn category_values(
         .iter()
         .filter_map(|node| {
             let count = counts.get(&node.id).copied().unwrap_or(0);
-            let asked = selected.contains(&node.id) && (node.shown || node.may_hidden);
+            let asked = selected.contains(&node.id) && (node.shown || node.hidden.holds);
             let below = category_values(children, Some(node.id), counts, selected);
             (count > 0 || asked || !below.is_empty()).then(|| FacetValue {
                 code: node.id.to_string(),
@@ -367,8 +413,8 @@ fn labelled(entries: &[ConfiguredEntry]) -> Vec<Labelled> {
 struct Narrowing<'a> {
     /// The query as it applies.
     wanted: &'a Wanted,
-    /// The categories, by id.
-    nodes: BTreeMap<uuid::Uuid, &'a Node>,
+    /// The categories.
+    tree: &'a Tree,
     /// The custom fields that apply.
     fields: &'a [Field],
     /// The values of the custom fields read.
@@ -387,9 +433,9 @@ impl Narrowing<'_> {
         let mut failed = Vec::new();
         if !wanted.categories.is_empty()
             && !self
-                .nodes
+                .tree
                 .get(&m.category)
-                .is_some_and(|n| n.path.iter().any(|c| wanted.categories.contains(c)))
+                .is_some_and(|n| in_categories(n, &wanted.categories))
         {
             failed.push(Dimension::Category);
         }
@@ -448,12 +494,12 @@ impl Narrowing<'_> {
                 "category" => {
                     let mut tally: BTreeMap<uuid::Uuid, usize> = BTreeMap::new();
                     for m in counted_in {
-                        for id in self.nodes.get(&m.category).map_or_default(|n| n.path.as_slice()) {
+                        for id in self.tree.get(&m.category).map_or_default(|n| n.path.as_slice()) {
                             *tally.entry(*id).or_default() += 1;
                         }
                     }
                     let mut children: BTreeMap<Option<uuid::Uuid>, Vec<&Node>> = BTreeMap::new();
-                    for node in self.nodes.values() {
+                    for node in &self.tree.nodes {
                         children.entry(node.parent).or_default().push(node);
                     }
                     for list in children.values_mut() {
@@ -557,10 +603,17 @@ struct Found {
     applied: Option<usize>,
     /// The query as it applies.
     wanted: Wanted,
+    /// Where the actor sees hidden courses and where that is refused.
+    hidden: Granting,
+    /// Where the actor changes courses and where that is refused.
+    updating: Granting,
     /// The categories under the root.
-    nodes: Vec<Node>,
-    /// The courses that match the query's visibility, states and words, in its order.
+    nodes: Tree,
+    /// The courses that match the query's visibility, words and all but one of its categories, states and languages,
+    /// in its order.
     matches: Vec<Match>,
+    /// Whether more courses match than one search resolves, so that only the first of them were read.
+    truncated: bool,
     /// The values of the custom fields facets, filters and orders need.
     values: Values,
     /// Those custom fields.
@@ -591,7 +644,7 @@ impl Found {
     fn narrowed(&self, root: Option<uuid::Uuid>) -> (Vec<Facet>, Vec<Paged>) {
         let narrowing = Narrowing {
             wanted: &self.wanted,
-            nodes: self.nodes.iter().map(|n| (n.id, n)).collect(),
+            tree: &self.nodes,
             fields: &self.fields,
             values: &self.values,
         };
@@ -628,13 +681,23 @@ impl Found {
 
     /// The names of the categories from the top down to one.
     fn path_of(&self, category: uuid::Uuid) -> Vec<String> {
-        let node = |id: &uuid::Uuid| self.nodes.iter().find(|n| n.id == *id);
-        node(&category).map_or_default(|n| {
+        self.nodes.get(&category).map_or_default(|n| {
             n.path
                 .iter()
-                .filter_map(|c| node(c).map(|p| p.name.clone()))
+                .filter_map(|c| self.nodes.get(c).map(|p| p.name.clone()))
                 .collect()
         })
+    }
+
+    /// Whether a course is to be checked once more for hidden courses and for changing it: whether the scopes from the
+    /// top down to it pass through one where either is refused.
+    fn in_doubt(&self, course: &Paged) -> (bool, bool) {
+        let scope = ScopeId::from_uuid(course.scope);
+        let node = self.nodes.get(&course.category);
+        (
+            node.is_none_or(|n| n.hidden.refused_above) || self.hidden.denied.contains(&scope),
+            node.is_none_or(|n| n.update.refused_above) || self.updating.denied.contains(&scope),
+        )
     }
 }
 
@@ -664,7 +727,8 @@ impl Courses {
     ///
     /// A course is in it when it and every category above it are shown now and it is published or archived; a hidden
     /// one only for who holds `courses.hidden.view` over it, and a draft or one scheduled for deletion only for who
-    /// may change it; both are marked hidden.
+    /// holds `courses.hidden.view` over it or may change it; both are marked hidden. When more courses match than
+    /// one search resolves, the answer says it is truncated.
     ///
     /// # Errors
     ///
@@ -709,6 +773,7 @@ impl Courses {
         };
         Ok(Catalogue {
             total,
+            truncated: found.truncated,
             page: if size == 0 { 1 } else { page },
             size,
             view: found.wanted.view.clone().unwrap_or(defaults.view),
@@ -765,15 +830,23 @@ impl Courses {
             .access
             .granting_in(conn, actor, COURSE_UPDATE, campus)
             .await?;
-        let nodes: Vec<Node> = self
-            .catalogue_tree_in(conn, campus, &hidden, &updating)
-            .await?
-            .into_iter()
-            .filter(|n| root.is_none_or(|r| n.path.contains(&r)))
-            .collect();
+        let nodes = Tree::new(
+            self.catalogue_tree_in(conn, campus, &hidden, &updating)
+                .await?
+                .into_iter()
+                .filter(|n| root.is_none_or(|r| n.path.contains(&r)))
+                .collect(),
+        );
         let collate = self.collation_in(conn, query.locale.as_deref()).await?;
-        let matches = self
-            .matching_in(conn, campus, &nodes, (&hidden, &updating), &wanted, &collate)
+        let (matches, truncated) = self
+            .matching_in(
+                conn,
+                campus,
+                &nodes.nodes,
+                (&hidden, &updating),
+                &wanted,
+                &collate,
+            )
             .await?;
         let mut needed: BTreeSet<FieldId> = wanted.fields.keys().copied().collect();
         needed.extend(config.facets.entries.iter().filter_map(|e| e.entry.field));
@@ -787,15 +860,18 @@ impl Courses {
             searches,
             applied,
             wanted,
+            hidden,
+            updating,
             nodes,
             matches,
+            truncated,
             values,
             needed,
         })
     }
 
-    /// The courses of a page, read whole with the values of their cards. A hidden one is checked once more, for a
-    /// forbid set below the scope that let it through.
+    /// The courses of a page, read whole with the values of their cards. A hidden one or a draft is checked once more
+    /// only when the scopes from the top down to it pass through one where seeing or changing it is refused.
     async fn items_in(
         &self,
         conn: &mut PgConnection,
@@ -822,22 +898,15 @@ impl Courses {
             let state: CourseState = row.get::<String, _>("state").parse()?;
             let draft = !matches!(state, CourseState::Published | CourseState::Archived);
             let scope = ScopeId::from_uuid(course.scope);
-            if !course.visible
-                && !self
-                    .access
-                    .check_in(conn, actor, HIDDEN_VIEW, scope)
-                    .await?
-                    .allowed
-            {
-                continue;
-            }
-            if draft
-                && !self
-                    .access
-                    .check_in(conn, actor, COURSE_UPDATE, scope)
-                    .await?
-                    .allowed
-            {
+            let (hidden_doubt, update_doubt) = found.in_doubt(course);
+            let kept = if draft {
+                !(hidden_doubt || update_doubt)
+                    || self.allows_in(conn, actor, HIDDEN_VIEW, scope).await?
+                    || self.allows_in(conn, actor, COURSE_UPDATE, scope).await?
+            } else {
+                course.visible || !hidden_doubt || self.allows_in(conn, actor, HIDDEN_VIEW, scope).await?
+            };
+            if !kept {
                 continue;
             }
             let mut item = CatalogueItem {
@@ -896,14 +965,30 @@ impl Courses {
         Ok(Defaults { view, size, sizes })
     }
 
+    /// Whether a check on the caller's connection allows a permission in a scope.
+    async fn allows_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        scope: ScopeId,
+    ) -> Result<bool> {
+        Ok(self
+            .access
+            .check_in(conn, actor, permission, scope)
+            .await?
+            .allowed)
+    }
+
     /// The categories of a campus with what the search needs of each: the path from the top, its texts, whether it is
-    /// shown now and whether the actor sees hidden courses or changes courses in it.
+    /// shown now, whether the actor sees hidden courses or changes courses in it (the nearest scope above that allows
+    /// it, unless a deeper one refuses it) and whether a scope above refuses either.
     async fn catalogue_tree_in(
         &self,
         conn: &mut PgConnection,
         campus: ScopeId,
-        hidden: &[ScopeId],
-        updating: &[ScopeId],
+        hidden: &Granting,
+        updating: &Granting,
     ) -> Result<Vec<Node>> {
         let rows = sqlx::query(sql(format!(
             "select id, scope_id, parent_id, name, sort_key, search_text, visibility, visible_from, visible_until
@@ -915,13 +1000,7 @@ impl Courses {
         .await
         .map_err(kampus_db::classify)?;
         let now = self.now();
-        let by_id: BTreeMap<uuid::Uuid, &PgRow> = rows.iter().map(|r| (r.get("id"), r)).collect();
-        let hidden: BTreeSet<uuid::Uuid> = hidden.iter().map(ScopeId::as_uuid).collect();
-        let updating: BTreeSet<uuid::Uuid> = updating.iter().map(ScopeId::as_uuid).collect();
-        let everywhere = (
-            hidden.contains(&campus.as_uuid()),
-            updating.contains(&campus.as_uuid()),
-        );
+        let by_id: HashMap<uuid::Uuid, &PgRow> = rows.iter().map(|r| (r.get("id"), r)).collect();
         let mut nodes = Vec::with_capacity(rows.len());
         for row in &rows {
             let mut chain = vec![row];
@@ -936,7 +1015,10 @@ impl Courses {
                 chain.push(parent);
             }
             chain.reverse();
-            let scopes: Vec<uuid::Uuid> = chain.iter().map(|r| r.get("scope_id")).collect();
+            let scopes: Vec<ScopeId> = chain
+                .iter()
+                .map(|r| ScopeId::from_uuid(r.get("scope_id")))
+                .collect();
             nodes.push(Node {
                 id: row.get("id"),
                 parent: row.get("parent_id"),
@@ -949,43 +1031,60 @@ impl Courses {
                     .collect::<Vec<_>>()
                     .join(" "),
                 shown: chain.iter().all(|r| visibility_of(r).shown_at(now)),
-                may_hidden: everywhere.0 || scopes.iter().any(|s| hidden.contains(s)),
-                may_update: everywhere.1 || scopes.iter().any(|s| updating.contains(s)),
+                hidden: Reach::along(hidden, &scopes),
+                update: Reach::along(updating, &scopes),
             });
         }
         Ok(nodes)
     }
 
-    /// The courses of the categories given that match: those the actor sees, in a state the actor may see, with
-    /// every word, in the order asked for.
+    /// The courses of the categories given that match, in the order asked for, and whether there were more than one
+    /// search resolves: those the actor sees, in a state the actor may see, with every word, and failing at most one
+    /// of the categories, states and languages asked for, so that each of those facets is counted over the others.
+    /// A published or archived course needs to be shown now or `courses.hidden.view` over it; a draft or one
+    /// scheduled for deletion needs either permission. The scope of the course decides when either list names it,
+    /// and its category otherwise.
     async fn matching_in(
         &self,
         conn: &mut PgConnection,
         campus: ScopeId,
         nodes: &[Node],
-        (hidden, updating): (&[ScopeId], &[ScopeId]),
+        (hidden, updating): (&Granting, &Granting),
         wanted: &Wanted,
         collate: &str,
-    ) -> Result<Vec<Match>> {
+    ) -> Result<(Vec<Match>, bool)> {
         let ids: Vec<uuid::Uuid> = nodes.iter().map(|n| n.id).collect();
         let texts: Vec<&str> = nodes.iter().map(|n| n.path_text.as_str()).collect();
         let shown: Vec<bool> = nodes.iter().map(|n| n.shown).collect();
-        let may_hidden: Vec<bool> = nodes.iter().map(|n| n.may_hidden).collect();
-        let may_update: Vec<bool> = nodes.iter().map(|n| n.may_update).collect();
-        let hidden: Vec<uuid::Uuid> = hidden.iter().map(ScopeId::as_uuid).collect();
-        let updating: Vec<uuid::Uuid> = updating.iter().map(ScopeId::as_uuid).collect();
+        let may_hidden: Vec<bool> = nodes.iter().map(|n| n.hidden.holds).collect();
+        let may_update: Vec<bool> = nodes.iter().map(|n| n.update.holds).collect();
+        let in_category: Vec<bool> = nodes
+            .iter()
+            .map(|n| in_categories(n, &wanted.categories))
+            .collect();
+        let uuids =
+            |scopes: &BTreeSet<ScopeId>| -> Vec<uuid::Uuid> { scopes.iter().map(ScopeId::as_uuid).collect() };
+        let states: Vec<&str> = wanted.states.iter().map(String::as_str).collect();
+        let languages: Vec<&str> = wanted.languages.iter().map(String::as_str).collect();
         let patterns: Vec<String> = wanted.words.iter().map(|w| pattern(w)).collect();
         let order = order_by(wanted, collate);
         let rows = sqlx::query(sql(format!(
-            "select k.id, k.scope_id, k.category_id, k.state, k.language_code, (t.shown and {OWN_SHOWN}) as visible
+            "select k.id, k.scope_id, k.category_id, k.state, k.language_code, a.visible
              from {course} k
-             join unnest($3::uuid[], $4::text[], $5::boolean[], $6::boolean[], $7::boolean[])
-                 as t(id, path_text, shown, may_hidden, may_update) on t.id = k.category_id
+             join unnest($3::uuid[], $4::text[], $5::boolean[], $6::boolean[], $7::boolean[], $8::boolean[])
+                 as t(id, path_text, shown, may_hidden, may_update, in_category) on t.id = k.category_id
+             cross join lateral (select t.shown and {OWN_SHOWN} as visible,
+                 k.scope_id = any($9::uuid[]) or (t.may_hidden and k.scope_id <> all($10::uuid[])) as sees_hidden,
+                 k.scope_id = any($11::uuid[]) or (t.may_update and k.scope_id <> all($12::uuid[])) as updates) a
              where k.campus_id = $1
-                 and ((t.shown and {OWN_SHOWN}) or t.may_hidden or k.scope_id = any($8))
-                 and (k.state in ('published', 'archived') or t.may_update or k.scope_id = any($9))
-                 and (k.search_text || ' ' || t.path_text) like all($10::text[])
-             order by {order} limit $11",
+                 and case when k.state in ('published', 'archived') then a.visible or a.sees_hidden
+                     else a.sees_hidden or a.updates end
+                 and (k.search_text || ' ' || t.path_text) like all($13::text[])
+                 and (not t.in_category)::int
+                     + (cardinality($14::text[]) > 0 and k.state <> all($14::text[]))::int
+                     + (cardinality($15::text[]) > 0 and not coalesce(k.language_code = any($15::text[]), false))::int
+                     <= 1
+             order by {order} limit $16",
             course = self.table("course")
         )))
         .bind(campus.as_uuid())
@@ -995,24 +1094,34 @@ impl Courses {
         .bind(&shown)
         .bind(&may_hidden)
         .bind(&may_update)
-        .bind(&hidden)
-        .bind(&updating)
+        .bind(&in_category)
+        .bind(uuids(&hidden.allowed))
+        .bind(uuids(&hidden.denied))
+        .bind(uuids(&updating.allowed))
+        .bind(uuids(&updating.denied))
         .bind(&patterns)
-        .bind(MAX_MATCHES)
+        .bind(&states)
+        .bind(&languages)
+        .bind(MAX_MATCHES + 1)
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| Match {
-                id: r.get("id"),
-                scope: r.get("scope_id"),
-                category: r.get("category_id"),
-                state: r.get("state"),
-                language: r.get("language_code"),
-                visible: r.get("visible"),
-            })
-            .collect())
+        let most = usize::try_from(MAX_MATCHES).unwrap_or(usize::MAX);
+        let truncated = rows.len() > most;
+        Ok((
+            rows.iter()
+                .take(most)
+                .map(|r| Match {
+                    id: r.get("id"),
+                    scope: r.get("scope_id"),
+                    category: r.get("category_id"),
+                    state: r.get("state"),
+                    language: r.get("language_code"),
+                    visible: r.get("visible"),
+                })
+                .collect(),
+            truncated,
+        ))
     }
 
     /// The values some courses have for some custom fields, in two queries: the links of this module, then the

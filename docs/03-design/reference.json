@@ -1220,7 +1220,9 @@
           "key": "courses.catalogue_view",
           "levels": [
             "platform",
-            "campus"
+            "tenant",
+            "campus",
+            "category"
           ],
           "permission": "courses.category.manage",
           "restart_required": false,
@@ -1236,7 +1238,9 @@
           "key": "courses.catalogue_size",
           "levels": [
             "platform",
-            "campus"
+            "tenant",
+            "campus",
+            "category"
           ],
           "permission": "courses.category.manage",
           "restart_required": false,

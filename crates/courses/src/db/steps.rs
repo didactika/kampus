@@ -529,13 +529,6 @@ alter table {schema}.\"group_member\" add constraint \"group_member_origin_check
             ],
             ..Table::EMPTY
         }),
-        Change::AddIndex {
-            table: "course_field",
-            index: Index {
-                columns: &["field_id", "field_value_id"],
-                unique: false,
-            },
-        },
         Change::Postgres {
             sql: "alter table {schema}.\"saved_search\" add constraint \"saved_search_states_check\" check (\"states\" <@ array['draft', 'published', 'archived', 'deletion_scheduled']::text[]);
 alter table {schema}.\"saved_search\" add constraint \"saved_search_sort_check\" check (num_nonnulls(\"sort_field_id\", \"sort_attribute\") <= 1);",

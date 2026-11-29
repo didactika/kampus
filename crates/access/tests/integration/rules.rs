@@ -37,13 +37,13 @@
 
 #![allow(clippy::too_many_lines, reason = "each rule reads as one story")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
-    Access, Actor, PermissionDeclaration, PermissionKind, PrincipalId, Risk, RoleId, RoleTemplateDeclaration,
-    ScopeId, ScopeKind, Value,
+    Access, Actor, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk, RoleId,
+    RoleTemplateDeclaration, ScopeId, ScopeKind, Value,
 };
 use kampus_common::{ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
@@ -256,6 +256,15 @@ impl World {
     async fn can(&self, actor: &Actor, permission: &str, scope: ScopeId) -> (bool, &'static str) {
         let decision = self.access.check(actor, permission, scope).await.unwrap();
         (decision.allowed, decision.rule)
+    }
+
+    /// Where an actor holds a permission within the campus, read on a connection of its own.
+    async fn granting(&self, actor: &Actor, permission: &str) -> Granting {
+        let mut conn = self.db.pool().acquire().await.unwrap();
+        self.access
+            .granting_in(&mut conn, actor, permission, self.campus)
+            .await
+            .unwrap()
     }
 
     /// Drops the installation.
@@ -840,6 +849,134 @@ async fn lists_filter_by_the_scopes_where_a_permission_is_allowed() {
         !scopes.contains(&w.other_course),
         "nothing outside the actor's grants"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn granting_takes_only_the_grants_whose_role_allows_or_forbids() {
+    let w = world().await;
+    let teacher = w.granting(&w.teacher, UPDATE).await;
+    assert_eq!(
+        (teacher.allowed.clone(), teacher.denied.clone()),
+        (BTreeSet::from([w.course]), BTreeSet::new()),
+        "the course of the teacher's grant"
+    );
+    assert!(teacher.holds_along(&[w.category, w.course]));
+    assert!(
+        !teacher.holds_along(&[w.category, w.other_course]) && !teacher.holds_along(&[w.category]),
+        "nothing outside it"
+    );
+    let learner = w.granting(&w.learner, UPDATE).await;
+    assert!(
+        learner.allowed.is_empty() && learner.denied.is_empty(),
+        "a learner's grant gives no role that allows or forbids it: {learner:?}"
+    );
+    assert!(!learner.holds_along(&[w.category, w.course]));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn granting_takes_the_overrides_below_for_the_roles_the_actor_holds() {
+    let w = world().await;
+    let other = w
+        .access
+        .create_scope(w.campus, ScopeKind::Category)
+        .await
+        .unwrap();
+    let manager = w.roles["manager"];
+    assert!(
+        w.granting(&w.manager, UPDATE).await.allowed.is_empty(),
+        "managers do not change courses in these tests"
+    );
+    w.access
+        .set_override(&w.admin, w.category, manager, UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let granting = w.granting(&w.manager, UPDATE).await;
+    assert_eq!(
+        granting.allowed,
+        BTreeSet::from([w.category]),
+        "an allow set below for a role held above"
+    );
+    assert!(granting.holds_along(&[w.category, w.course]));
+    assert!(!granting.holds_along(&[other]), "and only there");
+
+    let visitor = Actor::Visitor(w.campus);
+    let guest = w.roles["guest"];
+    w.access
+        .set_override(&w.admin, w.campus, guest, VIEW, Some(Value::Deny))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.category, guest, VIEW, Some(Value::Allow))
+        .await
+        .unwrap();
+    let granting = w.granting(&visitor, VIEW).await;
+    assert_eq!(
+        granting.allowed,
+        BTreeSet::from([w.category]),
+        "the same for the guest role of a visitor"
+    );
+    assert!(granting.holds_along(&[w.category, w.course]) && !granting.holds_along(&[other]));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn granting_names_where_a_permission_allowed_above_is_refused_below() {
+    let w = world().await;
+    let forbidden = w
+        .access
+        .create_scope(w.campus, ScopeKind::Category)
+        .await
+        .unwrap();
+    let denied = w
+        .access
+        .create_scope(w.campus, ScopeKind::Category)
+        .await
+        .unwrap();
+    let manager = w.roles["manager"];
+    w.access
+        .set_role_value(&w.admin, manager, UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let everywhere = w.granting(&w.manager, UPDATE).await;
+    assert_eq!(
+        (everywhere.allowed.clone(), everywhere.denied.clone()),
+        (BTreeSet::from([w.campus]), BTreeSet::new()),
+        "the campus holds for everything below it"
+    );
+    assert!(everywhere.holds_along(&[w.category, w.course]));
+
+    w.access
+        .set_override(&w.admin, forbidden, manager, UPDATE, Some(Value::Forbid))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, denied, manager, UPDATE, Some(Value::Deny))
+        .await
+        .unwrap();
+    w.access
+        .grant(&w.admin, w.roles["learner"], w.other_course, id(w.manager), None)
+        .await
+        .unwrap();
+    w.access
+        .set_role_value(&w.admin, w.roles["learner"], UPDATE, Some(Value::Forbid))
+        .await
+        .unwrap();
+    let granting = w.granting(&w.manager, UPDATE).await;
+    assert_eq!(
+        granting.denied,
+        BTreeSet::from([forbidden, denied, w.other_course]),
+        "a forbid or a deny of the role, and a grant of a role that forbids"
+    );
+    assert!(!granting.holds_along(&[forbidden]) && !granting.holds_along(&[denied]));
+    assert!(!granting.holds_along(&[w.category, w.other_course]));
+    assert!(
+        granting.holds_along(&[w.category, w.course]),
+        "the rest still allows"
+    );
+    assert!(granting.refused_along(&[w.category, w.other_course]));
+    assert!(!granting.refused_along(&[w.category, w.course]));
     w.drop().await;
 }
 

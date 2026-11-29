@@ -244,6 +244,9 @@ pub struct CatalogueItem {
 pub struct Catalogue {
     /// How many courses match.
     pub total: usize,
+    /// Whether more courses match than one search resolves (50 000): the total, the facets and the pages then cover
+    /// only the first of them, and the query needs narrowing.
+    pub truncated: bool,
     /// The page, from 1.
     pub page: u32,
     /// The size of page; 0 when every course is on it.

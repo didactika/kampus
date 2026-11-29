@@ -156,6 +156,77 @@ impl Site {
         };
         self.call(Method::PUT, &uri, Some(admin), &[], Some(config)).await
     }
+
+    /// Hides a category; returns its scope.
+    async fn hide(&self, admin: &str, category: &str) -> String {
+        let read = self
+            .call(
+                Method::GET,
+                &format!("/api/v1/courses/categories/{category}"),
+                Some(admin),
+                &[],
+                None,
+            )
+            .await;
+        let etag = read.headers[header::ETAG].to_str().unwrap().to_owned();
+        let hidden = self
+            .call(
+                Method::PUT,
+                &format!("/api/v1/courses/categories/{category}"),
+                Some(admin),
+                &[("if-match", &etag)],
+                Some(json!({ "name": read.body["name"], "code": read.body["code"], "visibility": { "mode": "hidden" } })),
+            )
+            .await;
+        assert_eq!(hidden.status, StatusCode::OK, "{}", hidden.body);
+        hidden.body["scope"].as_str().unwrap().to_owned()
+    }
+
+    /// The scope of a category.
+    async fn scope_of(&self, admin: &str, category: &str) -> String {
+        let read = self
+            .call(
+                Method::GET,
+                &format!("/api/v1/courses/categories/{category}"),
+                Some(admin),
+                &[],
+                None,
+            )
+            .await;
+        assert_eq!(read.status, StatusCode::OK, "{}", read.body);
+        read.body["scope"].as_str().unwrap().to_owned()
+    }
+
+    /// Grants a role of the campus to an account in a scope.
+    async fn grant(&self, admin: &str, scope: &str, role: &str, account: &str) {
+        let granted = self
+            .call(
+                Method::POST,
+                &format!("/api/v1/access/scopes/{scope}/grants"),
+                Some(admin),
+                &[],
+                Some(json!({ "role": self.roles[role], "principal": account })),
+            )
+            .await;
+        assert_eq!(granted.status, StatusCode::CREATED, "{}", granted.body);
+    }
+
+    /// Sets the value of a permission for a role of the campus in a scope.
+    async fn set_override(&self, admin: &str, scope: &str, role: &str, permission: &str, value: &str) {
+        let set = self
+            .call(
+                Method::PUT,
+                &format!(
+                    "/api/v1/access/scopes/{scope}/overrides/{}/{permission}",
+                    self.roles[role]
+                ),
+                Some(admin),
+                &[],
+                Some(json!({ "value": value })),
+            )
+            .await;
+        assert_eq!(set.status, StatusCode::NO_CONTENT, "{}", set.body);
+    }
 }
 
 /// The full names of the courses of a page, in order.
@@ -509,9 +580,10 @@ async fn orders_pages_and_totals_come_from_the_server() {
         (
             default["sort"].clone(),
             default["view"].clone(),
-            default["size"].clone()
+            default["size"].clone(),
+            default["truncated"].clone()
         ),
-        (json!("name"), json!("grid"), json!(12))
+        (json!("name"), json!("grid"), json!(12), json!(false))
     );
     assert_eq!(
         names(&site.found(&admin, "sort=starts").await),
@@ -551,6 +623,11 @@ async fn orders_pages_and_totals_come_from_the_server() {
         .set_as_operator("customise.page_sizes", site.campus, Some(json!("2, 4")), false)
         .await
         .unwrap();
+    assert_eq!(
+        names(&site.found(&admin, "size=2&page=2").await),
+        ["Astronomy", "Botany"],
+        "a custom field orders every course before the page is cut"
+    );
     let second = site.found(&admin, "sort=name&size=2&page=2").await;
     assert_eq!(names(&second), ["Chemistry", "Dynamics"]);
     assert_eq!(
@@ -664,6 +741,7 @@ async fn hidden_courses_and_categories_reach_only_who_sees_them() {
         ["Hidden course", "Shown"],
         "a teacher sees the hidden course they teach"
     );
+    assert_eq!(teacher["total"], 2, "and counts only those");
     assert_eq!(teacher["items"][0]["hidden"], true);
     let everyone = site.found(&admin, "").await;
     assert_eq!(
@@ -699,7 +777,7 @@ async fn hidden_courses_and_categories_reach_only_who_sees_them() {
 }
 
 #[tokio::test]
-async fn drafts_reach_only_who_may_change_the_course() {
+async fn drafts_reach_only_who_may_change_the_course_or_see_its_hidden_courses() {
     let site = site().await;
     let admin = site.session("admin").await;
     let category = site.category_in(&admin, None, "Science", "SCI").await;
@@ -724,22 +802,190 @@ async fn drafts_reach_only_who_may_change_the_course() {
     .await;
     let (lea_account, lea) = site.learner(&admin, "lea@example.org").await;
     let (tom_account, tom) = site.learner(&admin, "tom@example.org").await;
+    let (nora_account, nora) = site.learner(&admin, "nora@example.org").await;
     site.enrol(&admin, &draft, &lea_account, "learner").await;
     site.enrol(&admin, &draft, &tom_account, "teacher").await;
-    assert_eq!(
-        names(&site.found(&lea, "").await),
-        ["Published"],
-        "a learner never sees a draft"
-    );
+    site.enrol(&admin, &draft, &nora_account, "non_editing_teacher")
+        .await;
+    let lea_page = site.found(&lea, "").await;
+    assert_eq!(names(&lea_page), ["Published"], "a learner never sees a draft");
+    assert_eq!(lea_page["total"], 1, "nor counts one");
+    assert_eq!(counts(facet(&lea_page, "state")), [("published".to_owned(), 1)]);
     let teacher = site.found(&tom, "").await;
     assert_eq!(
         names(&teacher),
         ["Draft", "Published"],
         "a teacher sees the draft they change, not another"
     );
+    assert_eq!(teacher["total"], 2);
     assert_eq!(teacher["items"][0]["hidden"], true);
+    let observer = site.found(&nora, "").await;
+    assert_eq!(
+        (names(&observer), observer["total"].clone()),
+        (vec!["Draft".to_owned(), "Published".to_owned()], json!(2)),
+        "and so does who sees the hidden courses there without changing them"
+    );
     let admin_page = site.found(&admin, "state=draft").await;
     assert_eq!(names(&admin_page), ["Draft", "Other draft"]);
+    site.drop().await;
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
+async fn a_forbid_below_a_grant_leaves_its_courses_out_of_the_page_the_total_and_the_facets() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let open = site.category_in(&admin, None, "Open", "OPN").await;
+    let staff = site.category_in(&admin, None, "Staff only", "STF").await;
+    site.published(&admin, &open, json!({ "short_name": "S", "full_name": "Shown" }))
+        .await;
+    site.published(
+        &admin,
+        &open,
+        json!({ "short_name": "H", "full_name": "Hidden here", "visibility": { "mode": "hidden" } }),
+    )
+    .await;
+    site.published(
+        &admin,
+        &staff,
+        json!({ "short_name": "PAY", "full_name": "Payroll" }),
+    )
+    .await;
+    site.draft(
+        &admin,
+        &staff,
+        json!({ "short_name": "BUD", "full_name": "Budget" }),
+    )
+    .await;
+    let staff_scope = site.hide(&admin, &staff).await;
+    let (mia_account, mia) = site.learner(&admin, "mia@example.org").await;
+    site.grant(&admin, &site.campus.to_string(), "manager", &mia_account)
+        .await;
+    assert_eq!(
+        site.found(&mia, "").await["total"],
+        4,
+        "a manager of the campus sees every course"
+    );
+
+    for permission in ["courses.hidden.view", "courses.course.update"] {
+        site.set_override(&admin, &staff_scope, "manager", permission, "forbid")
+            .await;
+    }
+    let page = site.found(&mia, "").await;
+    assert_eq!(
+        names(&page),
+        ["Hidden here", "Shown"],
+        "a forbid below the grant takes the courses of its category out: {page}"
+    );
+    assert_eq!(page["total"], 2, "out of the total");
+    assert_eq!(
+        counts(facet(&page, "category")),
+        [(open.clone(), 2)],
+        "and out of the facets, which do not name their category"
+    );
+    assert_eq!(counts(facet(&page, "state")), [("published".to_owned(), 2)]);
+    assert_eq!(
+        site.found(&mia, "q=payroll").await["total"],
+        0,
+        "nor are they found by their words"
+    );
+    let inside = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/categories/{staff}/catalogue"),
+            Some(&mia),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(inside.status, StatusCode::NOT_FOUND, "{}", inside.body);
+    site.drop().await;
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
+async fn an_allow_set_below_for_a_role_held_above_opens_the_hidden_courses_and_drafts_there() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let sciences = site.category_in(&admin, None, "Sciences", "SCI").await;
+    let arts = site.category_in(&admin, None, "Arts", "ART").await;
+    site.published(
+        &admin,
+        &sciences,
+        json!({ "short_name": "GEN", "full_name": "Genetics" }),
+    )
+    .await;
+    site.draft(
+        &admin,
+        &sciences,
+        json!({ "short_name": "BOT", "full_name": "Botany draft" }),
+    )
+    .await;
+    site.published(
+        &admin,
+        &arts,
+        json!({ "short_name": "DRA", "full_name": "Drawing" }),
+    )
+    .await;
+    site.published(
+        &admin,
+        &arts,
+        json!({ "short_name": "HID", "full_name": "Hidden art", "visibility": { "mode": "hidden" } }),
+    )
+    .await;
+    site.draft(
+        &admin,
+        &arts,
+        json!({ "short_name": "ADR", "full_name": "Art draft" }),
+    )
+    .await;
+    let sciences_scope = site.hide(&admin, &sciences).await;
+    let arts_scope = site.scope_of(&admin, &arts).await;
+    let campus = site.campus.to_string();
+    let (tutor_account, tutor) = site.learner(&admin, "tutor@example.org").await;
+    site.grant(&admin, &campus, "manager", &tutor_account).await;
+    for permission in ["courses.hidden.view", "courses.course.update"] {
+        site.set_override(&admin, &campus, "manager", permission, "deny")
+            .await;
+    }
+    assert_eq!(
+        names(&site.found(&tutor, "").await),
+        ["Drawing"],
+        "without either permission, only what is shown"
+    );
+
+    site.set_override(&admin, &sciences_scope, "manager", "courses.hidden.view", "allow")
+        .await;
+    let page = site.found(&tutor, "").await;
+    assert_eq!(
+        names(&page),
+        ["Botany draft", "Drawing", "Genetics"],
+        "an allow in a category opens its hidden courses and its drafts: {page}"
+    );
+    assert_eq!(page["total"], 3);
+    let inside = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/categories/{sciences}/catalogue"),
+            Some(&tutor),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(inside.status, StatusCode::OK, "{}", inside.body);
+    assert_eq!(
+        names(&inside.body),
+        ["Botany draft", "Genetics"],
+        "the catalogue of the category too"
+    );
+
+    site.set_override(&admin, &arts_scope, "manager", "courses.course.update", "allow")
+        .await;
+    assert_eq!(
+        names(&site.found(&tutor, "").await),
+        ["Art draft", "Botany draft", "Drawing", "Genetics"],
+        "changing courses opens the drafts, not the hidden courses"
+    );
     site.drop().await;
 }
 
@@ -826,6 +1072,7 @@ async fn private_fields_and_fields_of_another_type_are_refused() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn a_category_inherits_the_configuration_of_its_campus_until_it_sets_its_own() {
     let site = site().await;
     let admin = site.session("admin").await;
@@ -894,6 +1141,31 @@ async fn a_category_inherits_the_configuration_of_its_campus_until_it_sets_its_o
     let campus_page = site.found(&admin, "").await;
     assert_eq!(campus_page["facets"].as_array().unwrap().len(), 1);
     assert_eq!(facet(&campus_page, "state")["kind"], "state");
+
+    let scope = kampus_access::ScopeId::from_uuid(site.scope_of(&admin, &category).await.parse().unwrap());
+    site.context
+        .service::<kampus_settings::Settings>()
+        .unwrap()
+        .set_as_operator("courses.catalogue_view", scope, Some(json!("list")), false)
+        .await
+        .unwrap();
+    let listed = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/categories/{category}/catalogue"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(
+        (
+            listed.body["view"].clone(),
+            site.found(&admin, "").await["view"].clone()
+        ),
+        (json!("list"), json!("grid")),
+        "a category lays its catalogue out its own way"
+    );
 
     let reset = site
         .call(

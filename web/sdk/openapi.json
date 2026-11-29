@@ -617,6 +617,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "truncated": {
+            "description": "Whether more courses match than one search resolves (50 000): the total, the facets and the pages then cover\nonly the first of them, and the query needs narrowing.",
+            "type": "boolean"
+          },
           "view": {
             "description": "How the courses are laid out: `grid` or `list`.",
             "type": "string"
@@ -624,6 +628,7 @@
         },
         "required": [
           "total",
+          "truncated",
           "page",
           "size",
           "view",
