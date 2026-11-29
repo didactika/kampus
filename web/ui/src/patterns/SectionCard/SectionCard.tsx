@@ -68,12 +68,18 @@ export function SectionCard({ title, lead, icon, actions, dense = false, childre
   return (
     <Card component="section" aria-labelledby={id}>
       <CardContent sx={{ p: dense ? 2.5 : { xs: 2.5, md: 4 }, "&:last-child": { pb: dense ? 2.5 : { xs: 2.5, md: 4 } } }}>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: lead ? 0.5 : dense ? 1.5 : 2.5 }}>
-          {icon ? <IconTile name={icon} size="small" /> : null}
-          <Typography id={id} variant={dense ? "h4" : "h3"} component="h2" sx={{ flex: 1, minInlineSize: 0 }}>
-            {title}
-          </Typography>
-          {actions ? <Stack direction="row" spacing={1}>{actions}</Stack> : null}
+        <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1.5, rowGap: 1, mb: lead ? 0.5 : dense ? 1.5 : 2.5 }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: "1 1 14rem", minInlineSize: 0 }}>
+            {icon ? <IconTile name={icon} size="small" /> : null}
+            <Typography id={id} variant={dense ? "h4" : "h3"} component="h2" sx={{ flex: 1, minInlineSize: 0 }}>
+              {title}
+            </Typography>
+          </Stack>
+          {actions ? (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+              {actions}
+            </Stack>
+          ) : null}
         </Stack>
         {lead ? (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, maxInlineSize: "70ch" }}>

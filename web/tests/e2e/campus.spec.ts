@@ -961,3 +961,83 @@ test("a saved search is added to the catalogue of the campus, offered in the cat
     expect(await saved(), "the saved search added is deleted").toEqual([]);
   }
 });
+
+test("an entry is added to the calendar, changed and deleted, and a calendar address is created and revoked", async ({ page }) => {
+  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+  test.setTimeout(120_000);
+  const soon = { timeout: 12_000 };
+  const title = `E2E entry ${Date.now().toString(36)}`;
+  const feed = `E2E feed ${Date.now().toString(36)}`;
+  const around = `from=${encodeURIComponent(new Date(Date.now() - 2 * 864e5).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 40 * 864e5).toISOString())}`;
+  type Item = { readonly entry: string | null; readonly title: string };
+  type Feed = { readonly id: string; readonly name: string; readonly revoked_at: string | null };
+  const entries = async () => ((await (await page.request.get(`/api/v1/calendar/entries?${around}`)).json()) as Item[]).filter((i) => i.title.startsWith(title));
+  const feeds = async () => ((await (await page.request.get("/api/v1/calendar/feeds")).json()) as Feed[]).filter((f) => f.name === feed && !f.revoked_at);
+  try {
+    await page.goto("/calendar", soon);
+    await expect(page.getByRole("heading", { level: 1, name: t("nav.calendar") })).toBeVisible(soon);
+    await page.getByRole("button", { name: t("calendar.entry.add"), exact: true }).click(soon);
+    const adding = page.getByRole("dialog", { name: t("calendar.entry.add") });
+    await adding.getByRole("textbox", { name: t("calendar.entry.title") }).fill(title, soon);
+    await adding.getByRole("button", { name: t("calendar.entry.save") }).click(soon);
+    await expect(adding).toBeHidden(soon);
+    await expect.poll(async () => (await entries()).length, soon).toBe(1);
+
+    await page.goto("/calendar?view=agenda", soon);
+    await page.getByRole("button", { name: new RegExp(title) }).click(soon);
+    await page.getByRole("dialog", { name: title }).getByRole("button", { name: t("calendar.entry.change") }).click(soon);
+    const changing = page.getByRole("dialog", { name: t("calendar.entry.change") });
+    await changing.getByRole("textbox", { name: t("calendar.entry.title") }).fill(`${title} changed`, soon);
+    await changing.getByRole("switch", { name: t("calendar.entry.allday") }).check(soon);
+    await changing.getByRole("button", { name: t("calendar.entry.save") }).click(soon);
+    await expect(changing).toBeHidden(soon);
+
+    await page.getByRole("button", { name: new RegExp(`${title} changed`) }).click(soon);
+    await page.getByRole("dialog", { name: `${title} changed` }).getByRole("button", { name: t("calendar.entry.delete") }).click(soon);
+    await page.getByRole("dialog", { name: t("calendar.entry.delete") }).getByRole("button", { name: t("calendar.entry.delete") }).click(soon);
+    await expect.poll(async () => (await entries()).length, soon).toBe(0);
+
+    await page.getByRole("button", { name: t("calendar.feeds.add") }).click(soon);
+    const naming = page.getByRole("dialog", { name: t("calendar.feeds.add") });
+    await naming.getByRole("textbox", { name: t("calendar.feeds.name") }).fill(feed, soon);
+    await naming.getByRole("button", { name: t("calendar.feeds.add") }).click(soon);
+    const address = page.getByRole("dialog", { name: t("calendar.feeds.address") });
+    await expect(address.getByRole("textbox", { name: t("calendar.feeds.address") })).toHaveValue(/\/api\/v1\/calendar\/feed\/[0-9a-f]+\.ics$/, soon);
+    await address.getByRole("button", { name: t("calendar.feeds.done") }).click(soon);
+    await page.getByRole("button", { name: t("calendar.feeds.revoke.of", { name: feed }) }).click(soon);
+    await page.getByRole("dialog", { name: t("calendar.feeds.revoke") }).getByRole("button", { name: t("calendar.feeds.revoke") }).click(soon);
+    await expect.poll(async () => (await feeds()).length, soon).toBe(0);
+  } finally {
+    for (const item of await entries()) if (item.entry) await page.request.delete(`/api/v1/calendar/entries/${item.entry}`, { headers: { "X-Kampus": "1" } });
+    for (const made of await feeds()) await page.request.delete(`/api/v1/calendar/feeds/${made.id}`, { headers: { "X-Kampus": "1" } });
+    expect(await entries(), "the entry added is deleted").toEqual([]);
+    expect(await feeds(), "the address created is revoked").toEqual([]);
+  }
+});
+
+test("one occurrence of an entry that repeats is left out of the calendar and put back", async ({ page }) => {
+  test.setTimeout(120_000);
+  const soon = { timeout: 12_000 };
+  const title = `E2E repeats ${Date.now().toString(36)}`;
+  const starts = new Date(Date.now() + 864e5);
+  starts.setMinutes(0, 0, 0);
+  const made = await page.request.post("/api/v1/calendar/entries", {
+    headers: { "X-Kampus": "1" },
+    data: { title, starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 36e5).toISOString(), time_zone: "UTC", recurrence: "FREQ=DAILY;COUNT=3" },
+  });
+  expect(made.status()).toBe(201);
+  const entry = ((await made.json()) as { readonly id: string }).id;
+  try {
+    await page.goto("/calendar?view=agenda", soon);
+    const shown = page.getByRole("button", { name: new RegExp(title) });
+    await expect(shown).toHaveCount(3, soon);
+    await shown.first().click(soon);
+    await page.getByRole("dialog", { name: title }).getByRole("button", { name: t("calendar.occurrence.cancel") }).click(soon);
+    await expect(shown).toHaveCount(2, soon);
+    await page.getByRole("alert").getByRole("button", { name: t("calendar.occurrence.restore") }).click(soon);
+    await expect(shown).toHaveCount(3, soon);
+  } finally {
+    const gone = await page.request.delete(`/api/v1/calendar/entries/${entry}`, { headers: { "X-Kampus": "1" } });
+    expect(gone.status(), "the entry made is deleted").toBe(204);
+  }
+});

@@ -51,7 +51,8 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
-import { Icon, IconTile, ProgressRing } from "@kampus/ui";
+import { Button, Icon, IconTile, ProgressRing } from "@kampus/ui";
+import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
 import type { CalendarItem, CourseWithOwners, Grade } from "../../api/types";
@@ -139,8 +140,8 @@ export function GradesCard({ heading, grades, titles }: { readonly heading?: unk
 /** The icon of each kind of date. */
 const DATE_ICONS: Readonly<Record<string, string>> = { opens: "event", due: "schedule", closes: "event", cutoff: "warning", entry: "calendar_month" };
 
-/** The dates of the course in the days ahead. */
-export function CalendarCard({ items, days }: { readonly items: readonly CalendarItem[]; readonly days: number }) {
+/** The dates of the course in the days ahead, with where its whole calendar is. */
+export function CalendarCard({ items, days, href }: { readonly items: readonly CalendarItem[]; readonly days: number; readonly href?: string }) {
   const { t, date } = useI18n();
   const until = Date.now() + days * 864e5;
   const shown = items.filter((item) => new Date(item.starts_at).getTime() <= until);
@@ -172,6 +173,11 @@ export function CalendarCard({ items, days }: { readonly items: readonly Calenda
           ))}
         </List>
       )}
+      {href ? (
+        <Button component={Link} href={href} variant="text" size="small" icon="calendar_month" sx={{ mt: 1, ml: -1 }}>
+          {t("calendar.open")}
+        </Button>
+      ) : null}
     </SideCard>
   );
 }
