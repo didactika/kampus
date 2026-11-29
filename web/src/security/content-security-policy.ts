@@ -67,6 +67,7 @@ export function contentSecurityPolicy(nonce: string, development = false, storag
     "media-src": ["'self'", "blob:", ...(store ? [store] : [])],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(development ? ["ws:"] : [])],
+    "worker-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

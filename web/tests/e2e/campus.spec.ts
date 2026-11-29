@@ -1041,3 +1041,19 @@ test("one occurrence of an entry that repeats is left out of the calendar and pu
     expect(gone.status(), "the entry made is deleted").toBe(204);
   }
 });
+
+test("the messages open, a new conversation looks for people by name, and the preferences offer notifications in this browser", async ({ page }) => {
+  const soon = { timeout: 12_000 };
+  await page.goto("/messages", soon);
+  await expect(page.getByRole("heading", { level: 1, name: t("nav.messages") })).toBeVisible(soon);
+  await page.getByRole("button", { name: t("messages.new"), exact: true }).click(soon);
+  const dialog = page.getByRole("dialog", { name: t("messages.new") });
+  await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(`nobody-${Date.now().toString(36)}`, soon);
+  await expect(dialog.getByRole("status")).toHaveText(t("messages.new.nobody"), soon);
+  await expect(dialog.getByRole("button", { name: t("messages.new.open") })).toBeDisabled();
+  await dialog.getByRole("button", { name: t("changes.discard") }).click(soon);
+  await expect(dialog).toBeHidden(soon);
+
+  await page.goto("/notifications/preferences", soon);
+  await expect(page.getByRole("heading", { name: t("push.title") })).toBeVisible(soon);
+});

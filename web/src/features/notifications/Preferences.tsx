@@ -60,6 +60,7 @@ import type { Preference } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 import { PageHeader } from "../shell/PageHeader";
+import { BrowserPush } from "./BrowserPush";
 import { describe } from "./describe";
 import { lookOf } from "./look";
 
@@ -87,6 +88,9 @@ export function Preferences({ preferences }: { readonly preferences: readonly Pr
   return (
     <>
       <PageHeader title={t("prefs.title")} lead={t("prefs.lead")} back={{ href: "/notifications", label: t("notifications.title") }} />
+      <Box sx={{ mb: 2.5 }}>
+        <BrowserPush />
+      </Box>
       <Card>
         {types.length === 0 ? (
           <EmptyState icon="tune" message={t("prefs.empty")} />
