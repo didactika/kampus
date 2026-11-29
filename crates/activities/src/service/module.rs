@@ -567,6 +567,30 @@ impl Activities {
         let module = self.stored(id).await?;
         Ok(self.courses.section(module.section).await?.course)
     }
+
+    /// The scope of a course module read on a connection the caller holds, such as its own transaction, so it
+    /// never waits for another connection of the pool.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course module.
+    pub async fn scope_of_in(&self, conn: &mut PgConnection, id: ModuleId) -> Result<ScopeId> {
+        Ok(self.stored_in(conn, id, false).await?.scope)
+    }
+
+    /// The course of a course module read on a connection the caller holds.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course module.
+    pub async fn course_of_module_in(
+        &self,
+        conn: &mut PgConnection,
+        id: ModuleId,
+    ) -> Result<kampus_courses::CourseId> {
+        let module = self.stored_in(conn, id, false).await?;
+        Ok(self.courses.section_in(conn, module.section).await?.course)
+    }
 }
 
 impl Activities {

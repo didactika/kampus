@@ -239,6 +239,128 @@ async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stop
         inbox.body
     );
 
+    let hidden = format!("/api/v1/records/records/{record}/grades/{lea_id}/hidden");
+    let hid = site
+        .call(
+            Method::PUT,
+            &hidden,
+            Some(&admin),
+            &[],
+            Some(json!({ "until": "2999-12-31T00:00:00Z" })),
+        )
+        .await;
+    assert!(hid.status.is_success(), "{}", hid.body);
+    let unseen = mine(&site, &lea, &course).await;
+    let by_grade = unseen["criteria"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "grade")
+        .unwrap();
+    assert_eq!(
+        by_grade["hidden"], true,
+        "a hidden grade decides nothing the learner reads: {unseen}"
+    );
+    assert_eq!(by_grade["met"], false, "{unseen}");
+    site.call(Method::DELETE, &hidden, Some(&admin), &[], None).await;
+    let seen = mine(&site, &lea, &course).await;
+    assert!(
+        seen["criteria"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["hidden"] == false),
+        "shown again: {seen}"
+    );
+    for (who, expected) in [
+        (
+            &admin,
+            json!({ "view_all": true, "decide": true, "manage": true }),
+        ),
+        (
+            &lea,
+            json!({ "view_all": false, "decide": false, "manage": false, "mark": true }),
+        ),
+    ] {
+        let abilities = site
+            .call(
+                Method::GET,
+                &format!("/api/v1/progress/courses/{course}/abilities"),
+                Some(who),
+                &[],
+                None,
+            )
+            .await;
+        assert_eq!(abilities.status, StatusCode::OK, "{}", abilities.body);
+        for (key, value) in expected.as_object().unwrap() {
+            assert_eq!(&abilities.body[key], value, "{key}: {}", abilities.body);
+        }
+    }
+    let marks = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/progress/courses/{course}/my-marks"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(marks.status, StatusCode::OK, "{}", marks.body);
+    assert!(
+        marks.body.as_array().unwrap().is_empty(),
+        "no course module asks to be marked: {}",
+        marks.body
+    );
+    let manual = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/activities/sections/{section}/course-modules"),
+            Some(&admin),
+            &[],
+            Some(json!({ "type": "activities.page", "title": "Mark me", "settings": { "content": "x" } })),
+        )
+        .await;
+    let manual = manual.body["id"].as_str().unwrap().to_owned();
+    site.call(
+        Method::PUT,
+        &format!("/api/v1/progress/course-modules/{manual}/rules"),
+        Some(&admin),
+        &[],
+        Some(json!({ "kinds": ["manual"] })),
+    )
+    .await;
+    let own_marks = async || {
+        site.call(
+            Method::GET,
+            &format!("/api/v1/progress/courses/{course}/my-marks"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await
+        .body
+    };
+    assert_eq!(
+        own_marks().await,
+        json!([{ "course_module": manual, "marked": false }]),
+        "the course module that asks to be marked is offered"
+    );
+    let marked = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/progress/course-modules/{manual}/mark"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert!(marked.status.is_success(), "{}", marked.body);
+    assert_eq!(
+        own_marks().await,
+        json!([{ "course_module": manual, "marked": true }]),
+        "and read as marked once marked"
+    );
+
     let report = site
         .call(
             Method::GET,
@@ -254,6 +376,60 @@ async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stop
         1,
         "only who the course follows"
     );
+    let paged = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/progress/courses/{course}/progress-report?limit=1"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(paged.status, StatusCode::OK, "{}", paged.body);
+    let rows = paged.body["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{}", paged.body);
+    assert_eq!(rows[0]["account"], lea_id.as_str());
+    assert_eq!(rows[0]["state"], "completed", "{}", paged.body);
+    assert!(
+        rows[0]["states"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["course_module"] == page.as_str()),
+        "the states of the person come with the report: {}",
+        paged.body
+    );
+    assert!(paged.body["next"].is_null(), "one person, one page");
+    let rules = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/progress/courses/{course}/rules"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(rules.status, StatusCode::OK, "{}", rules.body);
+    assert!(
+        rules
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["course_module"] == page.as_str() && !r["kinds"].as_array().unwrap().is_empty()),
+        "the rules of the course modules come together: {}",
+        rules.body
+    );
+    let refused = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/progress/courses/{course}/progress-report"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
 
     site.call(
         Method::PUT,

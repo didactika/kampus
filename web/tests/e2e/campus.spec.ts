@@ -275,7 +275,8 @@ test("every page of the campus has its frame: the notifications, the language an
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("contentinfo")).toContainText(t("footer.version", { version: "0.1.0" }));
-  await page.getByRole("banner").getByRole("link", { name: new RegExp(t("nav.notifications")) }).click();
+  // The bell, which names the unread ones, and not the item of the main menu of the same name.
+  await page.getByRole("banner").locator('a[href="/notifications"][aria-label]').click();
   await expect(page.getByRole("heading", { level: 1, name: t("notifications.title") })).toBeVisible();
 });
 
@@ -717,20 +718,25 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
     await expect(page.getByRole("heading", { name: `E2E group ${stamp}` })).toBeVisible();
     await expect.poll(async () => (await groups()).some((g) => g.name === `E2E group ${stamp}`)).toBe(true);
   } finally {
+    // Only what this test made is taken away: other tests may have ways in of their own in the course meanwhile.
+    const made = new Set((await instances()).filter((i) => !before.has(i.id) && i.name === `E2E way ${stamp}`).map((i) => i.id));
     for (const p of await mine()) {
-      if (!before.has(p.instance)) await page.request.delete(`/api/v1/enrol/enrolments/${p.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${p.version}"` } });
+      if (made.has(p.instance)) await page.request.delete(`/api/v1/enrol/enrolments/${p.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${p.version}"` } });
     }
     for (const i of await instances()) {
-      if (!before.has(i.id)) await page.request.delete(`/api/v1/enrol/enrolment-instances/${i.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${i.version}"` } });
+      if (made.has(i.id)) await page.request.delete(`/api/v1/enrol/enrolment-instances/${i.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${i.version}"` } });
     }
     for (const g of await groups()) {
       if (g.name === `E2E group ${stamp}`) await page.request.delete(`/api/v1/courses/groups/${g.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${g.version}"` } });
     }
-    expect((await instances()).every((i) => before.has(i.id)), "the way in added is taken away").toBe(true);
+    expect((await instances()).some((i) => i.name === `E2E way ${stamp}`), "the way in added is taken away").toBe(false);
   }
 });
 
 test("a grade record is added by hand, a grade written in the report, and the record deleted with its grades", async ({ page }) => {
+  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+  test.setTimeout(120_000);
+  const soon = { timeout: 12_000 };
   const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
   await page.goto("/courses");
   await page.locator('a[href^="/courses/"]').first().click();
@@ -742,34 +748,34 @@ test("a grade record is added by hand, a grade written in the report, and the re
   const title = `E2E record ${Date.now().toString(36)}`;
   type Tree = { readonly records: readonly { readonly id: string; readonly title: string; readonly version: number }[] };
   const records = async () => ((await (await page.request.get(`/api/v1/records/courses/${course}/records`)).json()) as Tree).records;
-  const participants = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly account: string }[]);
-  // Somebody to grade: the account itself, enrolled for the test through a way in of its own when the course has nobody.
+  // Somebody to grade: the account itself, enrolled for the test through a way in of its own, so no other test that
+  // takes its own ways in away takes this one.
   let way: { readonly id: string; readonly version: number } | null = null;
-  if (!(await participants()).length) {
+  {
     const roles = (await (await page.request.get(`/api/v1/access/scopes/${me.campus}/roles`)).json()) as { readonly id: string; readonly short_name: string }[];
     const made = await page.request.post(`/api/v1/enrol/courses/${course}/enrolment-instances`, { headers: { "X-Kampus": "1" }, data: { method: "manual", name: `E2E grading ${title}`, role: roles.find((r) => r.short_name === "learner")!.id } });
     way = (await made.json()) as { readonly id: string; readonly version: number };
     await page.request.post(`/api/v1/enrol/enrolment-instances/${way.id}/enrolments`, { headers: { "X-Kampus": "1" }, data: { accounts: [me.id] } });
   }
   try {
-    await page.goto(`/courses/${course}/grades?tab=setup`);
-    await page.getByRole("button", { name: t("grades.setup.record.add") }).click();
+    await page.goto(`/courses/${course}/grades?tab=setup`, soon);
+    await page.getByRole("button", { name: t("grades.setup.record.add") }).click(soon);
     const dialog = page.getByRole("dialog", { name: t("grades.setup.record.add") });
-    await dialog.getByRole("textbox", { name: t("grades.setup.title") }).fill(title);
-    await dialog.getByRole("textbox", { name: t("grades.setup.max") }).fill("10");
-    await dialog.getByRole("button", { name: t("participants.save") }).click();
-    await expect(dialog).toBeHidden();
-    await expect.poll(async () => (await records()).some((r) => r.title === title)).toBe(true);
+    await dialog.getByRole("textbox", { name: t("grades.setup.title") }).fill(title, soon);
+    await dialog.getByRole("textbox", { name: t("grades.setup.max") }).fill("10", soon);
+    await dialog.getByRole("button", { name: t("participants.save") }).click(soon);
+    await expect(dialog).toBeHidden(soon);
+    await expect.poll(async () => (await records()).some((r) => r.title === title), soon).toBe(true);
     const record = (await records()).find((r) => r.title === title)!;
 
-    await page.goto(`/courses/${course}/grades`);
-    await expect(page.getByRole("columnheader", { name: title })).toBeVisible();
-    await page.getByRole("button", { name: new RegExp(`${title}$`) }).first().click();
+    await page.goto(`/courses/${course}/grades`, soon);
+    await expect(page.getByRole("columnheader", { name: title })).toBeVisible(soon);
+    await page.getByRole("button", { name: new RegExp(`${title}$`) }).first().click(soon);
     await page.keyboard.type("7");
     await page.keyboard.press("Enter");
     // The report of the server lists the people with grades: the one written is there, with a 7 in the record.
     const graded = async () => ((await (await page.request.get(`/api/v1/records/courses/${course}/grader-report?limit=200`)).json()) as { readonly rows: readonly { readonly grades: readonly { readonly record: string; readonly final: string | null }[] }[] }).rows;
-    await expect.poll(async () => (await graded()).some((row) => row.grades.some((g) => g.record === record.id && /^7(\.0+)?$/.test(g.final ?? "")))).toBe(true);
+    await expect.poll(async () => (await graded()).some((row) => row.grades.some((g) => g.record === record.id && /^7(\.0+)?$/.test(g.final ?? ""))), soon).toBe(true);
   } finally {
     for (const r of (await records()).filter((x) => x.title === title)) await page.request.delete(`/api/v1/records/records/${r.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${r.version}"` } });
     if (way) {
@@ -777,5 +783,109 @@ test("a grade record is added by hand, a grade written in the report, and the re
       await page.request.delete(`/api/v1/enrol/enrolment-instances/${way.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${fresh.version}"` } });
     }
     expect((await records()).some((r) => r.title === title), "the record added is deleted").toBe(false);
+  }
+});
+
+test("a criterion is added to what completes a course and saved, and the course is left as it was", async ({ page }) => {
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  await page.waitForLoadState("networkidle");
+  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  const course = page.url().split("/courses/")[1]!;
+  const url = `/api/v1/progress/courses/${course}/criteria`;
+  type Criteria = { readonly aggregation: string; readonly final: boolean; readonly criteria: readonly { readonly kind: string; readonly on_or_after?: string }[] };
+  const read = async () => (await (await page.request.get(url)).json()) as Criteria;
+  test.setTimeout(90_000);
+  const soon = { timeout: 12_000 };
+  const before = await read();
+  // A day that changes nobody's completion: always met when every criterion must hold, never met otherwise.
+  const date = before.aggregation === "all" && before.criteria.length ? "2000-01-15" : "2030-01-15";
+  try {
+    await page.goto(`/courses/${course}/progress?tab=criteria`, soon);
+    await page.getByRole("button", { name: t("tracking.criteria.add") }).click(soon);
+    const dialog = page.getByRole("dialog", { name: t("tracking.criteria.add") });
+    await dialog.getByRole("combobox", { name: t("tracking.criteria.kind") }).click(soon);
+    await page.getByRole("option", { name: t("tracking.kind.date") }).click(soon);
+    await dialog.getByLabel(t("tracking.field.date")).fill(date, soon);
+    await dialog.getByRole("button", { name: t("tracking.criteria.add.one"), exact: true }).click(soon);
+    await expect(dialog).toBeHidden(soon);
+    // The save of the browser is waited for, so the criteria are never put back before it lands.
+    const saved = page.waitForResponse((answer) => answer.url().endsWith(`/progress/courses/${course}/criteria`) && answer.request().method() === "PUT", soon);
+    await page.getByRole("button", { name: t("tracking.criteria.save"), exact: true }).click(soon);
+    expect((await saved).ok(), "the criteria are saved").toBe(true);
+    expect((await read()).criteria.some((c) => c.kind === "date" && Boolean(c.on_or_after?.startsWith(date)))).toBe(true);
+  } finally {
+    await page.request.put(url, { headers: { "X-Kampus": "1" }, data: before });
+    expect(await read(), "the criteria are put back").toEqual(before);
+  }
+});
+
+test("a teacher decides the state of a person in an activity and removes the decision, and the person marks it done and takes the mark back", async ({ page }) => {
+  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+  test.setTimeout(180_000);
+  const soon = { timeout: 12_000 };
+  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  await page.waitForLoadState("networkidle");
+  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  const course = page.url().split("/courses/")[1]!;
+  const sections = (await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as { readonly id: string }[];
+  test.skip(!sections.length, "the course has no section");
+  const stamp = Date.now().toString(36);
+  let activity: { readonly id: string; readonly title: string } | null = null;
+  let way: { readonly id: string } | null = null;
+  try {
+    // An activity of its own that the person marks done, so no activity of the course is touched.
+    const made = await page.request.post(`/api/v1/activities/sections/${sections[0]!.id}/course-modules`, { headers: { "X-Kampus": "1" }, data: { type: "activities.page", title: `E2E progress ${stamp}`, settings: { content: "E2E" } } });
+    expect(made.ok(), "the activity of the test is made").toBe(true);
+    activity = (await made.json()) as { readonly id: string; readonly title: string };
+    await page.request.put(`/api/v1/progress/course-modules/${activity.id}/rules`, { headers: { "X-Kampus": "1" }, data: { kinds: ["manual"] } });
+    // The account itself is the person followed, enrolled for the test through a way in of its own, so no other test
+    // that takes its own ways in away takes this one.
+    {
+      const roles = (await (await page.request.get(`/api/v1/access/scopes/${me.campus}/roles`)).json()) as { readonly id: string; readonly short_name: string }[];
+      const opened = await page.request.post(`/api/v1/enrol/courses/${course}/enrolment-instances`, { headers: { "X-Kampus": "1" }, data: { method: "manual", name: `E2E progress ${stamp}`, role: roles.find((r) => r.short_name === "learner")!.id } });
+      way = (await opened.json()) as { readonly id: string };
+      await page.request.post(`/api/v1/enrol/enrolment-instances/${way.id}/enrolments`, { headers: { "X-Kampus": "1" }, data: { accounts: [me.id] } });
+    }
+    const state = async () => (await (await page.request.get(`/api/v1/progress/course-modules/${activity!.id}/states/${me.id}`)).json()) as { readonly state: string; readonly source: string };
+    const participants = (await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly account: string; readonly name: string }[];
+    const name = participants.find((p) => p.account === me.id)!.name;
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const cell = page.getByRole("button", { name: new RegExp(`^${escape(name)} \\S+ ${escape(activity.title)}: `) });
+
+    await page.goto(`/courses/${course}/progress`, soon);
+    await cell.click(soon);
+    await page.getByRole("menuitem", { name: t("tracking.decide.as", { state: t("state.done") }) }).click(soon);
+    const dialog = page.getByRole("dialog", { name: t("tracking.decide.title") });
+    await dialog.getByRole("textbox", { name: t("tracking.decide.reason") }).fill("Checked in class", soon);
+    await dialog.getByRole("button", { name: t("tracking.decide.save"), exact: true }).click(soon);
+    await expect(dialog).toBeHidden(soon);
+    await expect.poll(async () => (await state()).source, soon).toBe("exception");
+    expect((await state()).state).toBe("done");
+
+    await page.reload(soon);
+    await cell.click(soon);
+    await page.getByRole("menuitem", { name: t("tracking.decide.clear") }).click(soon);
+    await expect.poll(async () => (await state()).source, soon).toBe("automatic");
+    expect((await state()).state, "the rules count again: nothing was marked").not.toBe("done");
+
+    await page.goto(`/courses/${course}`, soon);
+    await page.getByRole("button", { name: t("course.mark.for", { name: activity.title }) }).click(soon);
+    await expect.poll(async () => (await state()).state, soon).toBe("done");
+    await page.getByRole("button", { name: t("course.mark.undo", { name: activity.title }) }).click(soon);
+    await expect.poll(async () => (await state()).state, soon).not.toBe("done");
+  } finally {
+    if (activity) {
+      await page.request.delete(`/api/v1/activities/course-modules/${activity.id}`, { headers: { "X-Kampus": "1" } });
+      await page.request.delete(`/api/v1/activities/course-modules/${activity.id}/bin`, { headers: { "X-Kampus": "1" } });
+    }
+    if (way) {
+      const fresh = (await (await page.request.get(`/api/v1/enrol/enrolment-instances/${way.id}`)).json()) as { readonly version: number };
+      await page.request.delete(`/api/v1/enrol/enrolment-instances/${way.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${fresh.version}"` } });
+    }
   }
 });

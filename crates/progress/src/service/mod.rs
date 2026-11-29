@@ -35,13 +35,17 @@
 //! The service API of progress, one file per area, and what they share: reading states from their rows,
 //! evaluating the state of a person on a course module, and the events.
 
+pub mod abilities;
 pub mod course;
+pub mod course_rules;
 pub mod exception;
 pub mod prerequisite;
 pub mod read;
 pub mod recalc;
+pub mod report;
 pub mod rule;
 pub mod type_rule;
+pub mod visibility;
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::ModuleId;
@@ -106,7 +110,7 @@ impl Progress {
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let grade = self.records.activity_grade(module, account).await?;
+        let grade = self.records.activity_grade_in(conn, module, account).await?;
         let typed = sqlx::query(sql(format!(
             "select r.type_rule_code as code, coalesce(s.met, false) as met, s.code is not null as said
              from {} r left join {} s on s.course_module_id = r.course_module_id and s.code = r.type_rule_code
@@ -133,7 +137,8 @@ impl Progress {
 
     /// Evaluates the state of a person on a course module, and when it differs from the stored one writes it,
     /// keeps the change in the history and publishes it. A teacher's exception wins over the rules. A person
-    /// who has not started has no row.
+    /// who has not started has no row. The evaluations of one person on one course module wait for each other
+    /// until the transaction that holds them ends, so what they read is never older than what they replace.
     pub(crate) async fn evaluate_in(
         &self,
         conn: &mut PgConnection,
@@ -141,6 +146,14 @@ impl Progress {
         account: PrincipalId,
         cause: &str,
     ) -> Result<ActivityState> {
+        // A row lock comes too late: the rules and what the person did are read before it, and a person who has
+        // not started has no row to lock. Without this, a recalculation that read before a mark was committed
+        // would write its older state over the newer one once the mark let go of the row.
+        sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("{}:{module}:{account}", self.table("activity_state")))
+            .execute(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?;
         let exception: Option<String> = sqlx::query_scalar(sql(format!(
             "select state from {} where course_module_id = $1 and account_id = $2",
             self.table("activity_exception")
@@ -232,8 +245,10 @@ impl Progress {
         about: Option<(PrincipalId, State)>,
         actor: Option<PrincipalId>,
     ) -> Result<()> {
-        let course = self.activities.course_of_module(module).await?;
-        let scope = self.activities.scope_of(module).await?;
+        // Read on the connection of the change: a transaction that waits for a second connection of the pool
+        // while it holds the first starves the pool when many arrive at once.
+        let course = self.activities.course_of_module_in(conn, module).await?;
+        let scope = self.activities.scope_of_in(conn, module).await?;
         let mut payload = json!({ "module": module, "course": course });
         if let Some((account, state)) = about {
             payload["account"] = json!(account);

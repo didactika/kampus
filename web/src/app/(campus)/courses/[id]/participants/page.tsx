@@ -73,7 +73,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
     optional<RequestView[]>(`/enrol/courses/${id}/enrolment-requests`, []),
     tab === "groups" ? optional<{ readonly id: string; readonly name: string; readonly code: string | null }[]>(`/courses/courses/${id}/groups`, []) : Promise.resolve([]),
     tab === "groups" ? optional<GroupSetView[]>(`/courses/courses/${id}/group-sets`, []) : Promise.resolve([] as GroupSetView[]),
-    tab === "methods" ? optional<RoleView[]>(`/access/scopes/${campus}/roles`, []) : Promise.resolve([] as RoleView[]),
+    tab === "methods" ? optional<RoleView[]>(`/access/scopes/${course.scope}/roles`, []) : Promise.resolve([] as RoleView[]),
     tab === "methods" ? optional<{ readonly id: string; readonly name: string }[]>(`/users/scopes/${campus}/system-groups`, []) : Promise.resolve([]),
   ]);
   const members = await Promise.all(groups.map((g) => optional<GroupView["members"]>(`/courses/groups/${g.id}/members`, [])));

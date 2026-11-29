@@ -264,6 +264,8 @@ pub struct CriterionState {
     pub criterion: Criterion,
     /// Whether the person meets it now.
     pub met: bool,
+    /// Whether it rests on a grade the reader does not see, so it reads as not met.
+    pub hidden: bool,
 }
 
 /// Where a person stands in a course.
@@ -279,4 +281,63 @@ pub struct CourseProgress {
     pub completed_at: Option<Timestamp>,
     /// Each criterion with whether they meet it.
     pub criteria: Vec<CriterionState>,
+}
+
+/// What a person may do with progress in a course.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one thing a person may do, answered together for the client"
+)]
+pub struct Abilities {
+    /// Follow the progress of everyone in it.
+    pub view_all: bool,
+    /// Decide the state of a person in its course modules.
+    pub decide: bool,
+    /// Set what completes its course modules and the course.
+    pub manage: bool,
+    /// Mark their own course modules done in the course, where a course module asks for it; a course module may
+    /// still allow or refuse it on its own.
+    pub mark: bool,
+    /// The criteria of the course that ask for an approval the person may give, by the role they hold there.
+    pub approves: Vec<uuid::Uuid>,
+}
+
+/// A course module a person marks done themselves, and whether they marked it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct OwnMark {
+    /// The course module.
+    pub course_module: ModuleId,
+    /// Whether they marked it done.
+    pub marked: bool,
+}
+
+/// What a course module of a course requires to be complete.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ModuleRules {
+    /// The course module.
+    pub course_module: ModuleId,
+    /// The kinds of rule it requires.
+    pub kinds: Vec<RuleKind>,
+    /// Whether rules of its type are required too.
+    pub of_type: bool,
+}
+
+/// A person in the progress report of a course: where they stand in the course and in each course module.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ProgressRow {
+    /// Where they stand in the course.
+    #[serde(flatten)]
+    pub progress: CourseProgress,
+    /// Their states on the course modules where they started, in the order of the course.
+    pub states: Vec<ActivityState>,
+}
+
+/// A page of the progress report of a course.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ProgressReport {
+    /// The people of the page, ordered by person.
+    pub rows: Vec<ProgressRow>,
+    /// The last person of the page when more follow.
+    pub next: Option<PrincipalId>,
 }

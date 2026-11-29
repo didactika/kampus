@@ -53,6 +53,8 @@ export interface CourseData {
   readonly sections: readonly Section[];
   readonly modules: readonly (readonly CourseModule[])[];
   readonly progress: readonly ActivityState[];
+  /** The activities the person marks done themselves, each with whether they marked it. */
+  readonly marks: readonly { readonly course_module: string; readonly marked: boolean }[];
   readonly grades: readonly Grade[];
   readonly recordTitles: Readonly<Record<string, string>>;
   readonly items: readonly CalendarItem[];
@@ -64,13 +66,14 @@ export async function courseData(id: string): Promise<CourseData> {
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 3600 * 1000);
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-  const [category, modules, tree, grades, progress, items] = await Promise.all([
+  const [category, modules, tree, grades, progress, items, marks] = await Promise.all([
     optional<Category | null>(`/courses/categories/${course.category}`, null),
     Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, []))),
     optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
+    optional<{ readonly course_module: string; readonly marked: boolean }[]>(`/progress/courses/${id}/my-marks`, []),
   ]);
   return {
     course,
@@ -78,6 +81,7 @@ export async function courseData(id: string): Promise<CourseData> {
     sections,
     modules,
     progress,
+    marks,
     grades,
     recordTitles: Object.fromEntries(tree.records.map((r) => [r.id, r.title])),
     items,

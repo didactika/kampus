@@ -56,8 +56,8 @@ use kampus_db::Database;
 use kampus_records::Records;
 
 pub use model::{
-    ActivityState, CourseCriteria, CourseProgress, Criterion, CriterionState, Exception, RuleKind, Source,
-    State,
+    Abilities, ActivityState, CourseCriteria, CourseProgress, Criterion, CriterionState, Exception,
+    ModuleRules, OwnMark, ProgressReport, ProgressRow, RuleKind, Source, State,
 };
 pub use module::MODULE;
 pub use service::prerequisite::{PrerequisiteGate, Prerequisites};

@@ -464,6 +464,22 @@ impl Records {
         module: ModuleId,
         account: kampus_access::PrincipalId,
     ) -> Result<Option<ActivityGrade>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.activity_grade_in(&mut conn, module, account).await
+    }
+
+    /// The grade of a person on a course module read on a connection the caller holds, such as the transaction of
+    /// a module that reacts to grades, so it never waits for another connection of the pool.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn activity_grade_in(
+        &self,
+        conn: &mut PgConnection,
+        module: ModuleId,
+        account: kampus_access::PrincipalId,
+    ) -> Result<Option<ActivityGrade>> {
         let row = sqlx::query(sql(format!(
             "select r.\"min\", r.\"max\", r.pass_grade, g.\"final\" from {} r
              left join {} g on g.record_id = r.id and g.account_id = $2 and not g.excluded
@@ -473,7 +489,7 @@ impl Records {
         )))
         .bind(module.as_uuid())
         .bind(account.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(row.map(|r| ActivityGrade {
@@ -559,7 +575,7 @@ impl Records {
     /// `unavailable` when the database fails.
     pub async fn graded_accounts_in(
         &self,
-        conn: &mut sqlx::PgConnection,
+        conn: &mut PgConnection,
         module: ModuleId,
     ) -> Result<Vec<kampus_access::PrincipalId>> {
         let people: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(

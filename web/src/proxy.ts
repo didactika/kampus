@@ -45,7 +45,7 @@ import { contentSecurityPolicy, newNonce } from "./security/content-security-pol
 /** Adds the nonce and the policy to the request and the answer. */
 export function proxy(request: NextRequest): NextResponse {
   const nonce = newNonce();
-  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
+  const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", process.env["KAMPUS_STORAGE_PUBLIC_URL"] ?? null);
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", policy);

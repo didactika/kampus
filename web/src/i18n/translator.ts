@@ -109,6 +109,11 @@ export function formatDay(language: string, iso: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
 }
 
+/** A day of the calendar chosen as such and kept as its midnight in UTC, read as the same day wherever it is read. */
+export function formatCalendarDay(language: string, iso: string): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+}
+
 /** How long ago a moment was, in a language ("2 hours ago"), or its date and time after a week. */
 export function formatRelative(language: string, iso: string, now = Date.now()): string {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
