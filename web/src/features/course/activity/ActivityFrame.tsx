@@ -54,7 +54,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { MarkDone } from "../MarkDone";
 import { STATE_TONES } from "../activity-look";
-import type { Beside } from "./around";
+import type { Neighbour } from "./neighbours";
 
 /** The props of `ActivityFrame`. */
 export interface ActivityFrameProps {
@@ -70,8 +70,8 @@ export interface ActivityFrameProps {
   readonly marked: boolean | null;
   /** Its dates and limits as they apply to the person. */
   readonly values: ActivityValues | null;
-  readonly previous: Beside | null;
-  readonly next: Beside | null;
+  readonly previous: Neighbour | null;
+  readonly next: Neighbour | null;
   readonly children: ReactNode;
 }
 
@@ -91,7 +91,7 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
     ...(values?.time_limit_seconds ? [{ key: "time", icon: "schedule", label: t("activity.time", { n: Math.ceil(values.time_limit_seconds / 60) }) }] : []),
     ...(values?.attempts ? [{ key: "attempts", icon: "refresh", label: t("activity.attempts", { n: values.attempts }) }] : []),
   ];
-  const beside = (one: Beside | null, way: "previous" | "next") =>
+  const beside = (one: Neighbour | null, way: "previous" | "next") =>
     one ? (
       <Button
         component={Link}

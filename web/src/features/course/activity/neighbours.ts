@@ -32,17 +32,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** Where an activity is among those of its course, in the order of the content. */
+/** The activities a person goes through one after another: those listed on the course page that they may open. */
+
+import type { CourseModule } from "../../../api/types";
 
 /** An activity beside another. */
-export interface Beside {
+export interface Neighbour {
   readonly id: string;
   readonly title: string;
 }
 
-/** `aroundOf(sections, id)`: the activity before one and the one after it, across the sections of the course. */
-export function aroundOf(sections: readonly (readonly Beside[])[], id: string): { readonly previous: Beside | null; readonly next: Beside | null } {
-  const all = sections.flat();
-  const at = all.findIndex((one) => one.id === id);
-  return at < 0 ? { previous: null, next: null } : { previous: all[at - 1] ?? null, next: all[at + 1] ?? null };
+/** `neighbours(modules, id)`: the activities before and after one, in the order of the course. */
+export function neighbours(modules: readonly CourseModule[], id: string): { readonly previous: Neighbour | null; readonly next: Neighbour | null } {
+  const at = modules.findIndex((m) => m.id === id);
+  if (at < 0) return { previous: null, next: null };
+  const opens = (m: CourseModule) => m.on_course_page && m.available;
+  const named = (m: CourseModule | undefined) => (m ? { id: m.id, title: m.title } : null);
+  return { previous: named(modules.slice(0, at).findLast(opens)), next: named(modules.slice(at + 1).find(opens)) };
 }

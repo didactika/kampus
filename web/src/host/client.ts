@@ -39,7 +39,8 @@
  *
  * - The API: `browserApi` asks it with the session of the person and answers a failure as an `ApiError`, whose words
  *   `explain` gives; `useRead` reads what shows after the page is drawn and `useAction` runs what a button does.
- * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it.
+ * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it
+ *   and `signedUrl` gives a link that reads it for a few minutes.
  * - The words of the campus for what its modules name: `useTerms`.
  */
 
@@ -58,6 +59,7 @@ export { browserApi, versioned } from "../api/browser";
 export { Cancelled, explain, fieldProblems, type Words } from "../api/explain";
 export { ApiError, type ProblemField } from "../api/problem";
 export { UploadField, type UploadFieldProps } from "../features/files/UploadField";
+export { signedUrl } from "../features/files/signed-url";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
 export { useTerms } from "../features/terms/useTerms";

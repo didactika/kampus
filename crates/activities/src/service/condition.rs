@@ -636,7 +636,7 @@ impl Activities {
     }
 
     /// A course module the actor sees with whether they may open it: without its settings when they may not,
-    /// and not found when its conditions hide it.
+    /// and not found when its conditions hide it. Its rich text is sanitised again as it is given.
     ///
     /// # Errors
     ///
@@ -648,10 +648,20 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Module> {
         let module = self.module(actor, id).await?;
-        self.as_available(actor, vec![module], services)
+        let mut module = self
+            .as_available(actor, vec![module], services)
             .await?
             .pop()
-            .ok_or_else(|| Error::not_found("activities.module_not_found"))
+            .ok_or_else(|| Error::not_found("activities.module_not_found"))?;
+        let declared = self
+            .modules
+            .iter()
+            .flat_map(|m| m.activity_types.iter())
+            .find(|t| t.code == module.type_code);
+        if let Some(declared) = declared {
+            super::module::sanitise(declared, &mut module.settings);
+        }
+        Ok(module)
     }
 
     /// Course modules as the actor may have them.

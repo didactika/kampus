@@ -115,7 +115,7 @@ test("the sizes of page of the campus are set in its settings and offered by its
 
 test("the logo of the campus is sent from the theme, shown at the head of every page, and taken away", async ({ page }) => {
   const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
-  const brand = async () => ((await (await page.request.get(`/api/v1/customise/scopes/${campus}/brand`)).json()) as { readonly kind: string; readonly scope: string }[]);
+  const brand = async () => ((await (await page.request.get(`/api/v1/customise/scopes/${campus}/brand`)).json()) as { readonly assets: { readonly kind: string; readonly scope: string }[] }).assets;
   test.skip((await brand()).some((b) => b.kind === "logo" && b.scope === campus), "the campus has a logo of its own, which the test leaves alone");
   const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   try {

@@ -94,7 +94,7 @@ export function CourseOutline({ sections, modules, progress, marks = [], icons =
   return (
     <Stack spacing={1.5} component="section" aria-label={t("course.tab.content")}>
       {sections.map((section, at) => {
-        const list = modules[at] ?? [];
+        const list = (modules[at] ?? []).filter((m) => m.on_course_page);
         const done = list.filter((m) => isDone(stateOf.get(m.id))).length;
         return (
           <Accordion key={section.id} defaultExpanded={!collapsed && at < 2} disableGutters elevation={0}>
@@ -129,11 +129,19 @@ export function CourseOutline({ sections, modules, progress, marks = [], icons =
                       <ListItem key={module.id} disableGutters sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
                         <ListItemIcon sx={{ minInlineSize: 48 }}>
                           <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: isDone(state) ? "success.container" : "primary.container", color: isDone(state) ? "success.onContainer" : "primary.onContainer" }}>
-                            <Icon name={isDone(state) ? "check" : (icons[module.type] ?? "auto_stories")} size="small" />
+                            <Icon name={!module.available ? "lock" : isDone(state) ? "check" : (icons[module.type] ?? "auto_stories")} size="small" />
                           </Box>
                         </ListItemIcon>
                         <Box sx={{ flex: 1, minInlineSize: 0, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}>
-                          <ListItemText primary={<Link component={NextLink} href={`/courses/${section.course}/activities/${module.id}`} color="inherit" underline="hover">{module.title}</Link>} slotProps={{ primary: { variant: "subtitle1" } }} sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }} />
+                          <ListItemText
+                            primary={
+                              <Link component={NextLink} href={`/courses/${section.course}/activities/${module.id}`} color="inherit" underline="hover">
+                                {module.title}
+                              </Link>
+                            }
+                            slotProps={{ primary: { variant: "subtitle1" } }}
+                            sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }}
+                          />
                           <Activity state={state} mark={marks.find((m) => m.course_module === module.id)} module={module} />
                         </Box>
                       </ListItem>

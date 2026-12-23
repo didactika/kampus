@@ -32,14 +32,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The page of an activity: what a person still needs in words, what is beside it, and a type that fails or is not here. */
+/** The page of an activity: what a person still needs in words, and a type that fails or is not here. */
 
 import { notFound } from "next/navigation";
 import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Requirement } from "../../src/api/types";
-import { aroundOf } from "../../src/features/course/activity/around";
 import { renderActivity } from "../../src/features/course/activity/render-activity";
 import { type Names, requirementText } from "../../src/features/course/activity/requirements";
 import { typeIcon, typeName } from "../../src/features/course/builder/types";
@@ -75,15 +74,6 @@ describe("what a person still needs to open an activity", () => {
     expect(words("activity_poll.voted", { times: 2 })).toBe("Vote at least 2 times.");
     expect(words("local_rank.level", { level: 3 })).toBe("A condition set by the teaching staff.");
     expect(words("progress.state", null)).toBe("A condition that can no longer be met. Contact the teaching staff.");
-  });
-});
-
-describe("the activities beside one", () => {
-  it("follow the order of the content across its sections", () => {
-    const sections = [[{ id: "a", title: "A" }], [], [{ id: "b", title: "B" }, { id: "c", title: "C" }]];
-    expect(aroundOf(sections, "b")).toEqual({ previous: { id: "a", title: "A" }, next: { id: "c", title: "C" } });
-    expect(aroundOf(sections, "a").previous).toBeNull();
-    expect(aroundOf(sections, "unlisted")).toEqual({ previous: null, next: null });
   });
 });
 

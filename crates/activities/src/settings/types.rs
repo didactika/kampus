@@ -52,10 +52,7 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[
         features: &["copy"],
         settings: &[ActivitySetting {
             key: "content",
-            kind: ValueKind::Text {
-                max: 20_000,
-                default: "",
-            },
+            kind: ValueKind::RichText { max: 100_000 },
         }],
     },
     ActivityTypeDeclaration {

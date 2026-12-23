@@ -33,20 +33,19 @@
 // ------------------------------------------------------------------------------
 
 /**
- * The materials of the core, shown as any type of activity a plugin brings: a page of text and a file. The text of a
- * page is plain, so its lines are kept as they were written.
+ * The materials of the core, shown as any type of activity a plugin brings: a page of rich text and a file.
  */
 
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import Typography from "@mui/material/Typography";
 
 import { optional } from "../../../api/server";
 import type { ActivityPlugin, ActivityProps } from "../../../host/activity";
 import { requestI18n } from "../../../i18n/server";
+import { RichText } from "../../editor/RichText";
 import { EmptyState } from "../../shell/EmptyState";
 import type { FileView } from "../../files/upload";
-import { FileMaterial } from "./FileMaterial";
+import { MaterialFile } from "./MaterialFile";
 
 /** A page of text. */
 async function PageText({ settings }: ActivityProps) {
@@ -56,9 +55,7 @@ async function PageText({ settings }: ActivityProps) {
   return (
     <Card>
       <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
-        <Typography component="div" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxInlineSize: "75ch" }}>
-          {content}
-        </Typography>
+        <RichText html={content} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} />
       </CardContent>
     </Card>
   );
@@ -68,7 +65,7 @@ async function PageText({ settings }: ActivityProps) {
 async function File({ module }: ActivityProps) {
   const [{ t }, material] = await Promise.all([requestI18n(), optional<{ readonly file: string } | null>(`/activities/course-modules/${module.id}/file`, null)]);
   const file = material ? await optional<FileView | null>(`/files/files/${material.file}`, null) : null;
-  return file ? <FileMaterial file={file} /> : <EmptyState icon="attach_file" message={t("activity.file.none")} />;
+  return file ? <MaterialFile file={file} /> : <EmptyState icon="attach_file" message={t("activity.file.none")} />;
 }
 
 /** The types of the core, by code. */
