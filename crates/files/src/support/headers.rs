@@ -35,12 +35,15 @@
 //! The headers content is served with, by the API or by the store: inline when it cannot run and an
 //! attachment otherwise, with the name of the file, kept privately for the life of a link.
 
+use std::fmt::Write;
+
 use crate::support::sniff;
 
 /// How long a browser keeps served content: privately, for the life of a link.
 pub const CACHE_CONTROL: &str = "private, max-age=300";
 
-/// The `Content-Disposition` of a file of a name and a media type.
+/// The `Content-Disposition` of a file of a name and a media type. A name with letters outside ASCII, which a header
+/// cannot hold as they are, goes encoded in `filename*` as well (RFC 6266), and browsers save the file with that one.
 #[must_use]
 pub fn disposition(name: &str, media_type: &str) -> String {
     let kind = if sniff::active(media_type) {
@@ -48,5 +51,29 @@ pub fn disposition(name: &str, media_type: &str) -> String {
     } else {
         "inline"
     };
-    format!("{kind}; filename=\"{}\"", name.replace(['"', '\\'], "_"))
+    let plain: String = name
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' => '_',
+            c if c == ' ' || c.is_ascii_graphic() => c,
+            _ => '_',
+        })
+        .collect();
+    if name.is_ascii() {
+        format!("{kind}; filename=\"{plain}\"")
+    } else {
+        format!("{kind}; filename=\"{plain}\"; filename*=UTF-8''{}", encoded(name))
+    }
+}
+
+/// A name as `filename*` takes it: every byte outside the characters it allows, percent-encoded (RFC 8187).
+fn encoded(name: &str) -> String {
+    name.bytes().fold(String::new(), |mut out, byte| {
+        if byte.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+        out
+    })
 }

@@ -38,8 +38,7 @@
 
 mod quota;
 
-use axum::body::Bytes;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -54,6 +53,7 @@ use serde::Deserialize;
 
 use crate::service::principal;
 use crate::service::serve::Part;
+use crate::service::upload::too_large;
 use crate::support::headers;
 use crate::{FileId, Files, UploadId};
 
@@ -63,19 +63,9 @@ pub fn routes(context: &ServiceContext) -> Router {
         files: context.service::<Files>().ok(),
         services: context.clone(),
     };
-    let largest = shared.files.as_ref().map_or(0, |files| {
-        usize::try_from(files.largest_area()).unwrap_or(usize::MAX)
-    });
     Router::new()
         .route("/uploads", post(open))
-        .route(
-            "/uploads/{id}",
-            axum::routing::put(send)
-                .post(complete)
-                // The content of an upload may be as large as the largest area; the area of each upload
-                // checks its own size.
-                .layer(axum::extract::DefaultBodyLimit::max(largest)),
-        )
+        .route("/uploads/{id}", axum::routing::put(send).post(complete))
         .route("/files/{id}", get(read))
         .route("/files/{id}/url", post(url))
         .route("/files/{id}/conversions/{kind}", get(conversion))
@@ -176,18 +166,21 @@ async fn open(
     Ok((StatusCode::CREATED, Json(upload)).into_response())
 }
 
-/// Receives the content of an upload, as the raw body.
+/// Receives the content of an upload, as the raw body: read only for the person who opened it, and no further than
+/// the size it was opened with.
 async fn send(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(upload): Path<String>,
-    content: Bytes,
+    request: Request,
 ) -> ApiResult<Response> {
     let upload: UploadId = id(&upload)?;
-    let upload = shared
-        .files()?
-        .send_upload(&caller.actor, upload, content)
-        .await?;
+    let files = shared.files()?;
+    let limit = files.upload_limit(&caller.actor, upload).await?;
+    let content = axum::body::to_bytes(request.into_body(), usize::try_from(limit).unwrap_or(0))
+        .await
+        .map_err(|_| too_large(limit))?;
+    let upload = files.send_upload(&caller.actor, upload, content).await?;
     Ok(Json(upload).into_response())
 }
 

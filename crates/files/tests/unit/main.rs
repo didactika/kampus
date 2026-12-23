@@ -40,5 +40,6 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod headers;
 mod sign;
 mod sniff;

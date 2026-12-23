@@ -93,6 +93,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Files: the content of an upload is read only for the person who opened it and no further than its size, where anyone could make the server hold up to the largest area in memory; a store on the network that stops answering fails within limits instead of holding every request, and an operation that fails for a passing reason is tried again; a file whose name has accents or other letters is saved with its name (`filename*`).
+- Deleting a course gives back the room its files took and deletes their content: until now the content stayed in the store for good and kept counting in the quotas of the campus and of whoever uploaded it. The purge also finds the content older deletions left, and never takes a file that is attached, or content uploaded again, while it runs.
 - The header of a section card wraps where there is no room: its actions go under its title on a narrow screen instead of over it.
 - `curve25519-dalek` 5.1.0, which corrects scalar multiplication in its AVX-512 backend (RUSTSEC-2026-0620); it reaches the server through the OpenID Connect client.
 - Pictures and brand images signed by a store whose public address is not secure, as a local installation has it, were refused by the content security policy of the web client: images and media may come from the public address of the store, which the web image now reads too (`KAMPUS_STORAGE_PUBLIC_URL`).

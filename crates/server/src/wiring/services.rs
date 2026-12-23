@@ -190,7 +190,8 @@ impl Services {
             parts.clock.clone(),
             Arc::new(Participation::new(parts.db.clone(), parts.clock.clone())),
         )
-        .with_customise(customise.clone());
+        .with_customise(customise.clone())
+        .with_files(files.clone());
         audiences.bind(users.clone(), courses.clone());
         let learning = Learning::build(&parts.db, &access, &courses, &files);
         let (email, push) = transports(parts.mailer.clone(), parts.pusher.clone());
