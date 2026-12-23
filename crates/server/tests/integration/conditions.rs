@@ -219,6 +219,20 @@ async fn a_learner_opens_what_their_progress_and_grade_allow() {
         .await;
     assert_eq!(closed.body["available"], false);
     assert_eq!(closed.body["settings"], json!({}), "nothing of what it holds");
+    let early = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/progress/course-modules/{next}/views"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(
+        early.status,
+        StatusCode::FORBIDDEN,
+        "what is closed is not completed"
+    );
     let missed = requirements(&site, &lea, &next).await;
     assert_eq!(missed.status, StatusCode::OK, "{}", missed.body);
     assert_eq!(missed.body.as_array().unwrap().len(), 1);
