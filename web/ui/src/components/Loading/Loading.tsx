@@ -85,8 +85,9 @@ export function Loading({ label, contained = false, size = 3 }: LoadingProps) {
           inlineSize: contained ? "58%" : "79%",
           blockSize: contained ? "58%" : "79%",
           backgroundColor: "primary.main",
+          borderRadius: "50%",
           animation: `${morph} 2.8s cubic-bezier(0.38, 1.21, 0.22, 1) infinite, ${turn} 4.2s linear infinite`,
-          "@media (prefers-reduced-motion: reduce)": { animation: "none", borderRadius: "50%" },
+          "@media (prefers-reduced-motion: reduce)": { animation: "none" },
         }}
       />
     </Box>

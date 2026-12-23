@@ -66,7 +66,7 @@ import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { TOP } from "./CategoryPicker";
-import { MoveDialog, type Moving, move } from "./MoveDialog";
+import { MoveDialog, type Moved, type Moving, move } from "./MoveDialog";
 import { useCategories } from "./useCategories";
 import { nextStates, stateTone } from "./words";
 
@@ -82,15 +82,27 @@ export interface CourseBrowserProps {
 /** The kinds of what is dragged in the tree. */
 const DRAGGED = { course: "application/x-kampus-course", category: "application/x-kampus-category" } as const;
 
-/** What a drop on a category of the tree does: moves the courses or the category dragged there. */
-type Dropping = (target: string | null, dragged: { readonly kind: "course" | "category"; readonly id: string }) => void;
+/** What is dragged: a course or a category, at the version the page shows. */
+interface Dragged extends Moved {
+  readonly kind: "course" | "category";
+}
+
+/** What a drop on a category of the tree does: moves the course or the category dragged there. */
+type Dropping = (target: string | null, dragged: Dragged) => void;
+
+/** Puts what is dragged in the data of its drag. */
+function drag(data: DataTransfer, kind: Dragged["kind"], { id, version }: Moved): void {
+  data.setData(DRAGGED[kind], JSON.stringify({ id, version }));
+  data.effectAllowed = "move";
+}
 
 /** What was dragged, from the data of a drag. */
-function draggedOf(data: DataTransfer): { readonly kind: "course" | "category"; readonly id: string } | null {
-  const course = data.getData(DRAGGED.course);
-  if (course) return { kind: "course", id: course };
-  const category = data.getData(DRAGGED.category);
-  return category ? { kind: "category", id: category } : null;
+function draggedOf(data: DataTransfer): Dragged | null {
+  for (const kind of ["course", "category"] as const) {
+    const held = data.getData(DRAGGED[kind]);
+    if (held) return { kind, ...(JSON.parse(held) as Moved) };
+  }
+  return null;
 }
 
 /** A category of the tree and, once opened, the ones under it; a course or another category is dropped on it. */
@@ -108,10 +120,7 @@ function Node({ campus, category, chosen, open: initial, depth, revision, onDrop
     <li>
       <Box
         draggable
-        onDragStart={(event) => {
-          event.dataTransfer.setData(DRAGGED.category, category.id);
-          event.dataTransfer.effectAllowed = "move";
-        }}
+        onDragStart={(event) => drag(event.dataTransfer, "category", category)}
         onDragOver={(event) => {
           if (![...event.dataTransfer.types].some((type) => type === DRAGGED.course || type === DRAGGED.category)) return;
           event.preventDefault();
@@ -174,7 +183,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
   /** A drop on the tree: the course or the category dragged moves there, last among its new siblings. */
   const dropped: Dropping = (target, dragged) => {
     void (async () => {
-      const failed = await move({ kind: dragged.kind, ids: [dragged.id] }, target ?? TOP);
+      const failed = await move({ kind: dragged.kind, items: [dragged] }, target ?? TOP);
       toast(failed ? t("admin.courses.move.partial", { n: failed }) : t(`admin.courses.move.done.${dragged.kind}`, { n: 1 }), failed ? "danger" : "success");
       router.refresh();
     })();
@@ -285,7 +294,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                 <Button variant="tonal" icon="inventory_2" busy={busy} onClick={() => void changeState("archived")}>
                   {t("admin.courses.state.to.archived")}
                 </Button>
-                <Button variant="tonal" icon="drive_file_move" busy={busy} onClick={() => setMoving({ kind: "course", ids: here.map((c) => c.id) })}>
+                <Button variant="tonal" icon="drive_file_move" busy={busy} onClick={() => setMoving({ kind: "course", items: here })}>
                   {t("admin.courses.move")}
                 </Button>
               </SelectionBar>
@@ -314,10 +323,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                         hover
                         selected={picked.has(course.id)}
                         draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.setData(DRAGGED.course, course.id);
-                          event.dataTransfer.effectAllowed = "move";
-                        }}
+                        onDragStart={(event) => drag(event.dataTransfer, "course", course)}
                       >
                         <TableCell padding="checkbox">
                           <Checkbox

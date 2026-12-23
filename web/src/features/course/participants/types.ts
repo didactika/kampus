@@ -47,6 +47,12 @@ export interface ParticipantView {
   readonly version: number;
 }
 
+/** What may happen to an enrolment when its time ends, in the order it is offered. */
+export const EXPIRY_ACTIONS = ["suspend", "keep_without_role", "remove"] as const;
+
+/** What happens to an enrolment when its time ends. */
+export type ExpiryAction = (typeof EXPIRY_ACTIONS)[number];
+
 /** A way into the course. */
 export interface InstanceView {
   readonly id: string;
@@ -60,7 +66,7 @@ export interface InstanceView {
   readonly open_from: string | null;
   readonly open_until: string | null;
   readonly default_days: number | null;
-  readonly expiry_action: string;
+  readonly expiry_action: ExpiryAction;
   readonly source: string | null;
   readonly version: number;
 }

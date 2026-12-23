@@ -35,7 +35,7 @@
 
 /** The welcome of the home: a greeting in the colours of the brand with the figures of the person. */
 
-import { catalogueCount, currentAccount, optional, type Inbox, type WidgetProps } from "@kampus/web/host";
+import { catalogueCount, currentName, optional, type Inbox, type WidgetProps } from "@kampus/web/host";
 import { Welcome } from "./Welcome";
 
 /** The fewest rows that hold the figures under the greeting. */
@@ -43,15 +43,16 @@ const ROWS_FOR_FIGURES = 4;
 
 /** The greeting, and the figures of the reader when the widget is tall enough. */
 export async function WelcomeWidget({ settings, context, size, language }: WidgetProps) {
-  const account = await currentAccount();
   // Its presentation follows its size: the greeting alone when short, with the figures of the reader when taller.
   const figures = size.h >= ROWS_FOR_FIGURES;
-  const [catalogue, inbox] = figures
-    ? await Promise.all([catalogueCount(context.campus, language), optional<Inbox | null>("/notify/inbox?limit=1", null)])
-    : [null, null];
+  const [name, catalogue, inbox] = await Promise.all([
+    currentName(),
+    figures ? catalogueCount(context.campus, language) : null,
+    figures ? optional<Inbox | null>("/notify/inbox?limit=1", null) : null,
+  ]);
   return (
     <Welcome
-      name={account?.username ?? ""}
+      name={name}
       heading={settings["heading"]}
       figures={
         catalogue

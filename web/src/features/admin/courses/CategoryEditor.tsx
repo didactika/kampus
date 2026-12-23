@@ -37,7 +37,8 @@
 
 /**
  * A category of the campus: its name, code, description and whether it is shown, saved from the floating bar; moved
- * under another category from its head; and the roles given there, its permissions and its settings in their tabs.
+ * under another category, or deleted once it is empty, from its head; and the roles given there, its permissions and its
+ * settings in their tabs.
  */
 
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -46,7 +47,7 @@ import Switch from "@mui/material/Switch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, SectionCard, StatusBadge, TextField } from "@kampus/ui";
+import { Button, ChangesBar, ConfirmDialog, SectionCard, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import type { Category } from "../../../api/types";
@@ -82,6 +83,7 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
   const start = useMemo(() => ({ name: category.name, code: category.code ?? "", description: category.description ?? "", shown: category.visibility.mode !== "hidden" }), [category]);
   const { draft: values, change: setValues, dirty, discard, settle } = useDraft(start);
   const [moving, setMoving] = useState<Moving | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const guard = useLeaveGuard(dirty);
   const text = (v: string) => (v.trim() === "" ? null : v.trim());
 
@@ -98,6 +100,16 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
       { done: t("admin.courses.category.saved"), otherwise: t("admin.courses.failed") },
     );
 
+  const removal = () =>
+    run(
+      async () => {
+        await browserApi(`/courses/categories/${category.id}`, { method: "DELETE", headers: versioned(category.version) });
+        discard();
+        router.push(category.parent ? `/admin/courses?category=${category.parent}` : "/admin/courses");
+      },
+      { done: t("admin.courses.category.deleted"), words: { "courses.category_not_empty": t("admin.courses.category.not_empty") }, refresh: false },
+    ).then((done) => done || setDeleting(false));
+
   return (
     <Stack spacing={3}>
       <PageHeader
@@ -106,9 +118,14 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
         back={{ href: `/admin/courses?category=${category.id}`, label: t("admin.page.courses") }}
         meta={category.visibility.mode === "hidden" ? <StatusBadge label={t("admin.courses.hidden")} tone="neutral" /> : undefined}
         actions={
-          <Button variant="outlined" icon="drive_file_move" onClick={() => setMoving({ kind: "category", ids: [category.id], name: category.name })}>
-            {t("admin.courses.move")}
-          </Button>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+            <Button variant="outlined" icon="drive_file_move" onClick={() => setMoving({ kind: "category", items: [{ id: category.id, version: category.version }], name: category.name })}>
+              {t("admin.courses.move")}
+            </Button>
+            <Button variant="outlined" tone="danger" icon="delete" onClick={() => setDeleting(true)}>
+              {t("admin.courses.category.delete")}
+            </Button>
+          </Stack>
         }
       />
       <ScopeTabs base={`/admin/courses/categories/${category.id}`} tab={tab} label={category.name} />
@@ -135,6 +152,17 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
           router.refresh();
         }}
       />
+      <ConfirmDialog
+        open={deleting}
+        title={t("admin.courses.delete.title", { name: category.name })}
+        confirmLabel={t("admin.courses.category.delete")}
+        cancelLabel={t("action.cancel")}
+        busy={busy}
+        onConfirm={() => void removal()}
+        onClose={() => setDeleting(false)}
+      >
+        {t("admin.courses.category.delete.lead")}
+      </ConfirmDialog>
       {guard}
     </Stack>
   );

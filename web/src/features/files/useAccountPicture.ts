@@ -37,6 +37,7 @@
 /** The picture of an account, by a link that reads it for a few minutes; nothing while it is read or when it has none. */
 
 import { browserApi } from "../../api/browser";
+import { signedUrl } from "./signed-url";
 import { isAbsent } from "../../api/problem";
 import { useRead } from "../shell/useRead";
 
@@ -44,7 +45,7 @@ import { useRead } from "../shell/useRead";
 async function linkOf(address: string): Promise<string | null> {
   try {
     const picture = await browserApi<{ readonly file: string }>(address);
-    return (await browserApi<{ readonly url: string }>(`/files/files/${picture.file}/url`, { method: "POST" })).url;
+    return await signedUrl(picture.file);
   } catch (failure) {
     if (isAbsent(failure)) return null;
     throw failure;

@@ -43,6 +43,7 @@ node_modules/
 # Local output
 *.png
 !docs/assets/**/*.png
+!/web/ui/tests/visual/pictures/*.png
 /dist/
 .env
 /config.toml

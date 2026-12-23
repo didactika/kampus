@@ -275,11 +275,11 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
     kind: ActivityKind::Material,
     summary: "A page of text",
     features: &["copy"],
-    settings: &[ActivitySetting { key: "content", kind: ValueKind::Text { max: 20_000, default: "" } }],
+    settings: &[ActivitySetting { key: "content", kind: ValueKind::RichText { max: 100_000 } }],
 }];
 ```
 
-A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in. A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to`.
+A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to`.
 
 ## File areas
 

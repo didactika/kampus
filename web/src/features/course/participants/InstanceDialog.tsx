@@ -37,7 +37,8 @@
 
 /**
  * Adds a way into a course, or changes one: by hand, by the people themselves (with a key, an approval, a capacity and
- * a window), or following a system group of the campus; each gives a role, and an enrolment may last some days.
+ * a window), or following a system group of the campus; each gives a role, and an enrolment may last some days, with
+ * what happens when it ends.
  */
 
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -54,7 +55,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { dayEnd, dayInput, dayStart } from "../../../i18n/moments";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import type { InstanceView, RoleChoice } from "./types";
+import { EXPIRY_ACTIONS, type InstanceView, type RoleChoice } from "./types";
 
 /** The props of `InstanceDialog`. */
 export interface InstanceDialogProps {
@@ -71,14 +72,14 @@ export interface InstanceDialogProps {
 export function InstanceDialog({ course, instance, roles, groups, onClose, onDone }: InstanceDialogProps) {
   const { t } = useI18n();
   const { busy, run, problems, forget } = useAction({ words: { "access.no_allowance": t("participants.method.role.denied") }, otherwise: t("participants.method.failed") });
-  const empty = { method: "manual" as InstanceView["method"], name: "", role: roles[0]?.id ?? "", enabled: true, approval: false, capacity: "", days: "", from: "", until: "", source: groups[0]?.id ?? "", key: "" };
+  const empty = { method: "manual" as InstanceView["method"], name: "", role: roles[0]?.id ?? "", enabled: true, approval: false, capacity: "", days: "", expiry: "suspend" as InstanceView["expiry_action"], from: "", until: "", source: groups[0]?.id ?? "", key: "" };
   const [draft, setDraft] = useState(empty);
 
   useEffect(() => {
     if (instance === undefined) return;
     setDraft(
       instance
-        ? { method: instance.method, name: instance.name, role: instance.role, enabled: instance.enabled, approval: instance.requires_approval, capacity: instance.capacity === null ? "" : String(instance.capacity), days: instance.default_days === null ? "" : String(instance.default_days), from: dayInput(instance.open_from), until: dayInput(instance.open_until), source: instance.source ?? "", key: "" }
+        ? { method: instance.method, name: instance.name, role: instance.role, enabled: instance.enabled, approval: instance.requires_approval, capacity: instance.capacity === null ? "" : String(instance.capacity), days: instance.default_days === null ? "" : String(instance.default_days), expiry: instance.expiry_action, from: dayInput(instance.open_from), until: dayInput(instance.open_until), source: instance.source ?? "", key: "" }
         : empty,
     );
     forget();
@@ -92,13 +93,14 @@ export function InstanceDialog({ course, instance, roles, groups, onClose, onDon
       enabled: draft.enabled,
       capacity: draft.capacity ? Number(draft.capacity) : null,
       default_days: draft.days ? Number(draft.days) : null,
+      expiry_action: draft.expiry,
       requires_approval: draft.method === "self" && draft.approval,
       open_from: draft.method === "self" ? dayStart(draft.from) : null,
       open_until: draft.method === "self" ? dayEnd(draft.until) : null,
     };
     void run(
       async () => {
-        if (instance) await browserApi(`/enrol/enrolment-instances/${instance.id}`, { method: "PUT", headers: versioned(instance.version), body: { ...common, expiry_action: instance.expiry_action } });
+        if (instance) await browserApi(`/enrol/enrolment-instances/${instance.id}`, { method: "PUT", headers: versioned(instance.version), body: common });
         else await browserApi(`/enrol/courses/${course}/enrolment-instances`, { method: "POST", body: { ...common, method: draft.method, source: draft.method === "system_group" ? draft.source : null, key: draft.method === "self" && draft.key.trim() ? draft.key.trim() : null } });
         onDone();
       },
@@ -140,6 +142,7 @@ export function InstanceDialog({ course, instance, roles, groups, onClose, onDon
         <TextField label={t("participants.method.capacity")} hint={t("participants.method.capacity.hint")} type="number" width="number" value={draft.capacity} error={problems["capacity"]} onChange={(event) => setDraft({ ...draft, capacity: event.target.value })} />
         <TextField label={t("participants.method.days")} hint={t("participants.method.days.hint")} type="number" width="number" value={draft.days} error={problems["default_days"]} onChange={(event) => setDraft({ ...draft, days: event.target.value })} />
       </Stack>
+      <SelectField label={t("participants.method.expiry")} hint={t(`participants.method.expiry.${draft.expiry}.hint`)} width="long" value={draft.expiry} onChange={(expiry) => setDraft({ ...draft, expiry: expiry as InstanceView["expiry_action"] })} options={EXPIRY_ACTIONS.map((value) => ({ value, label: t(`participants.method.expiry.${value}`) }))} />
       <FormControlLabel control={<Switch checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />} label={t("participants.method.enabled")} />
     </FormDialog>
   );

@@ -161,9 +161,15 @@ export function fieldsOf(draft: Draft, timeZone: string): Record<string, unknown
   };
 }
 
+/** The last day a draft with times takes: one that ends at midnight does not take the day that begins then. */
+function lastDayOf(draft: Draft): string {
+  const moments = momentsOf(draft);
+  return moments ? dayKey(new Date(Math.max(moments.starts.getTime(), moments.ends.getTime() - 1))) : draft.ends.slice(0, 10);
+}
+
 /** A draft whose days or moments follow whether it lasts whole days. */
 export function withAllDay(draft: Draft, allDay: boolean): Draft {
   if (allDay === draft.allDay) return draft;
-  if (allDay) return { ...draft, allDay, starts: draft.starts.slice(0, 10), ends: draft.ends.slice(0, 10) };
+  if (allDay) return { ...draft, allDay, starts: draft.starts.slice(0, 10), ends: lastDayOf(draft) };
   return { ...draft, allDay, starts: `${draft.starts}T09:00`, ends: `${draft.ends}T10:00` };
 }

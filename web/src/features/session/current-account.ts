@@ -39,10 +39,17 @@ import { redirect } from "next/navigation";
 
 import { ApiError, isAbsent } from "../../api/problem";
 import { optional, serverApi } from "../../api/server";
-import type { Me } from "../../api/types";
+import type { Me, Profile } from "../../api/types";
+import { nameOf } from "../account/names";
 
 /** The signed-in account, or none. */
 export const currentAccount = () => optional<Me | null>("/identity/me", null);
+
+/** The name of the signed-in person as the client writes it: that of their profile before their username; empty for nobody. */
+export async function currentName(): Promise<string> {
+  const [account, profile] = await Promise.all([currentAccount(), optional<Profile | null>("/users/me/profile", null)]);
+  return account ? nameOf(profile, account) : "";
+}
 
 /**
  * The signed-in account of a page that needs one: whoever is not signed in is sent to sign in, and told why when the
