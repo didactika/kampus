@@ -35,10 +35,12 @@
 //! The kind of access condition progress provides: the state a person reached on another course module of
 //! the course.
 
+use std::collections::HashMap;
+
 use kampus_activities::ModuleId;
 use kampus_common::{Error, FieldError};
 use kampus_module::{
-    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionTarget, ConditionWrite,
+    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionRead, ConditionTarget, ConditionWrite,
 };
 use serde_json::{Value, json};
 use sqlx::Row;
@@ -121,7 +123,7 @@ async fn leaf(
 }
 
 /// The parameters of a leaf.
-fn params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
+fn params(check: ConditionRead<'_>) -> ConditionFuture<'_, Option<Value>> {
     Box::pin(async move {
         let progress = check.services.service::<Progress>()?;
         Ok(leaf(&progress, check.condition)
@@ -130,31 +132,37 @@ fn params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
     })
 }
 
-/// Whether the person reached the required state, read as it is kept, whatever the person may see of it.
-fn met(check: ConditionCheck<'_>) -> ConditionFuture<'_, bool> {
+/// Whether the person reached the state each leaf requires, read as it is kept, whatever the person may see of it.
+fn met(check: ConditionCheck<'_>) -> ConditionFuture<'_, HashMap<uuid::Uuid, bool>> {
     Box::pin(async move {
         let progress = check.services.service::<Progress>()?;
-        let Some((module, required)) = leaf(&progress, check.condition).await? else {
-            return Ok(false);
-        };
-        let state: Option<String> = sqlx::query_scalar(sql(format!(
-            "select state from {} where course_module_id = $1 and account_id = $2",
+        let rows = sqlx::query(sql(format!(
+            "select l.condition_id, l.required, coalesce(s.state, '') as state from {} l
+             left join {} s on s.course_module_id = l.course_module_id and s.account_id = $2
+             where l.condition_id = any($1)",
+            progress.table("condition_state"),
             progress.table("activity_state")
         )))
-        .bind(module)
+        .bind(check.conditions)
         .bind(check.account)
-        .fetch_optional(progress.db.pool())
+        .fetch_all(progress.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let state = state.unwrap_or_default();
-        let done = matches!(state.as_str(), "done" | "done_passed" | "done_failed");
-        Ok(match required.as_str() {
-            "done" => done,
-            "not_done" => !done,
-            "passed" => state == "done_passed",
-            "failed" => state == "done_failed",
-            _ => false,
-        })
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let state: String = row.get("state");
+                let done = matches!(state.as_str(), "done" | "done_passed" | "done_failed");
+                let met = match row.get::<String, _>("required").as_str() {
+                    "done" => done,
+                    "not_done" => !done,
+                    "passed" => state == "done_passed",
+                    "failed" => state == "done_failed",
+                    _ => false,
+                };
+                (row.get("condition_id"), met)
+            })
+            .collect())
     })
 }
 

@@ -743,8 +743,9 @@ impl Records {
         })
     }
 
-    /// The grades a person has in a course that the actor may not see, for modules that tell what a grade
+    /// The grades each of some people has in a course that the actor may not see, for modules that tell what a grade
     /// decides and must keep quiet about what is hidden: someone who may read no grades there sees none of them.
+    /// Someone from whom nothing is hidden is left out.
     ///
     /// # Errors
     ///
@@ -753,35 +754,39 @@ impl Records {
         &self,
         actor: &Actor,
         course: CourseId,
-        account: PrincipalId,
-    ) -> Result<HiddenGrades> {
+        accounts: &[PrincipalId],
+    ) -> Result<HashMap<PrincipalId, HiddenGrades>> {
         let found = self.courses.course(course).await?;
         let viewer = self.viewer(actor, &found).await?;
-        let all = self.grades_in_course(found.id, &[account.as_uuid()]).await?;
-        let graded: HashSet<RecordId> = all.iter().map(|g| g.record).collect();
-        let seen: HashSet<RecordId> = self
-            .visible_grades(&viewer, found.id, all)
-            .await?
-            .into_iter()
-            .map(|g| g.record)
-            .collect();
-        let records: HashSet<RecordId> = graded.difference(&seen).copied().collect();
-        let ids: Vec<uuid::Uuid> = records.iter().map(RecordId::as_uuid).collect();
-        let modules: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where id = any($1) and course_module_id is not null",
+        let ids: Vec<uuid::Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
+        let all = self.grades_in_course(found.id, &ids).await?;
+        let mut unseen: HashSet<(PrincipalId, RecordId)> =
+            all.iter().map(|g| (g.account, g.record)).collect();
+        for seen in self.visible_grades(&viewer, found.id, all).await? {
+            unseen.remove(&(seen.account, seen.record));
+        }
+        let records: HashSet<uuid::Uuid> = unseen.iter().map(|(_, r)| r.as_uuid()).collect();
+        let modules: HashMap<uuid::Uuid, uuid::Uuid> = sqlx::query_as(sql(format!(
+            "select id, course_module_id from {} where id = any($1) and course_module_id is not null",
             self.table("record")
         )))
-        .bind(&ids)
+        .bind(records.into_iter().collect::<Vec<_>>())
         .fetch_all(self.db.pool())
         .await
-        .map_err(kampus_db::classify)?;
-        Ok(HiddenGrades {
-            records,
-            modules: modules
-                .into_iter()
-                .map(kampus_activities::ModuleId::from_uuid)
-                .collect(),
-        })
+        .map_err(kampus_db::classify)?
+        .into_iter()
+        .collect();
+        let mut hidden: HashMap<PrincipalId, HiddenGrades> = HashMap::new();
+        for (account, record) in unseen {
+            let entry = hidden.entry(account).or_default();
+            entry.records.insert(record);
+            if let Some(module) = modules.get(&record.as_uuid()) {
+                entry
+                    .modules
+                    .insert(kampus_activities::ModuleId::from_uuid(*module));
+            }
+        }
+        Ok(hidden)
     }
 
     /// The grades of a person in a course that the actor may see; a person sees their own, and someone with

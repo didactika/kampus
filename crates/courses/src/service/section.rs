@@ -36,13 +36,15 @@
 //! parent. Moving a section moves its subtree, its permissions and its content; deleting one keeps it
 //! recoverable.
 
+use std::collections::HashMap;
+
 use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use super::{check_version, optional, valid, visibility_of, window_of};
-use crate::permissions::{HIDDEN_VIEW, SECTION_MANAGE};
+use crate::permissions::SECTION_MANAGE;
 use crate::support::sort_key;
 use crate::{Course, CourseId, Courses, Place, Section, SectionFields, SectionId, sql};
 
@@ -156,39 +158,107 @@ impl Courses {
     ///
     /// `not_found` for an unknown course.
     pub async fn sections(&self, actor: &Actor, course: CourseId) -> Result<Vec<Section>> {
+        let course = self.course(course).await?;
+        self.sections_among(actor, &[course.id]).await
+    }
+
+    /// The sections the actor sees in some courses, course by course as given, each depth first as
+    /// [`Courses::sections`] answers, in a fixed number of queries; an unknown course has none.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn sections_among(&self, actor: &Actor, courses: &[CourseId]) -> Result<Vec<Section>> {
+        if courses.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<uuid::Uuid> = courses.iter().map(CourseId::as_uuid).collect();
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where course_id = $1 and deleted_at is null order by sort_key",
+            "select {COLUMNS} from {} where course_id = any($1) and deleted_at is null order by sort_key",
             self.table("section")
         )))
-        .bind(course.as_uuid())
+        .bind(&ids)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let all: Vec<Section> = rows.iter().map(section).collect();
-        let course = self.course(course).await?;
-        let now = self.now();
-        let course_shown = self.shown(course.scope).await?;
-        let mut ordered = Vec::with_capacity(all.len());
-        let mut stack: Vec<(&Section, bool)> = all
-            .iter()
-            .filter(|s| s.parent.is_none())
-            .rev()
-            .map(|s| (s, course_shown))
-            .collect();
-        while let Some((next, parent_shown)) = stack.pop() {
-            let shown = parent_shown && next.visibility.shown_at(now);
-            if !shown && !self.access.check(actor, HIDDEN_VIEW, next.scope).await?.allowed {
-                continue;
+        let mut children: HashMap<(CourseId, Option<SectionId>), Vec<Section>> = HashMap::new();
+        for found in rows.iter().map(section) {
+            children
+                .entry((found.course, found.parent))
+                .or_default()
+                .push(found);
+        }
+        let scopes: Vec<ScopeId> = children.values().flatten().map(|s| s.scope).collect();
+        let seen = self.seen_among(actor, &scopes).await?;
+        let mut ordered = Vec::with_capacity(rows.len());
+        for course in courses {
+            let mut stack: Vec<Section> = children.remove(&(*course, None)).unwrap_or_default();
+            stack.reverse();
+            while let Some(next) = stack.pop() {
+                if !seen.contains(&next.scope) {
+                    continue;
+                }
+                let nested = children.remove(&(*course, Some(next.id))).unwrap_or_default();
+                stack.extend(nested.into_iter().rev());
+                ordered.push(next);
             }
-            ordered.push(next.clone());
-            stack.extend(
-                all.iter()
-                    .filter(|s| s.parent == Some(next.id))
-                    .rev()
-                    .map(|s| (s, shown)),
-            );
         }
         Ok(ordered)
+    }
+
+    /// Each of some sections with the sections above it, itself first; an unknown or deleted section is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn sections_above(&self, sections: &[SectionId]) -> Result<HashMap<SectionId, Vec<SectionId>>> {
+        let ids: Vec<uuid::Uuid> = sections.iter().map(SectionId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "with recursive up as (
+                 select id as of, id, parent_id, 0 as depth from {t} where id = any($1) and deleted_at is null
+                 union all
+                 select up.of, s.id, s.parent_id, up.depth + 1 from {t} s join up on s.id = up.parent_id
+             ) select of, id from up order by of, depth",
+            t = self.table("section")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut above: HashMap<SectionId, Vec<SectionId>> = HashMap::new();
+        for row in &rows {
+            above
+                .entry(SectionId::from_uuid(row.get("of")))
+                .or_default()
+                .push(SectionId::from_uuid(row.get("id")));
+        }
+        Ok(above)
+    }
+
+    /// The course of each of some sections, whoever asks; an unknown or deleted section is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn courses_of_sections(&self, sections: &[SectionId]) -> Result<HashMap<SectionId, CourseId>> {
+        let ids: Vec<uuid::Uuid> = sections.iter().map(SectionId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select id, course_id from {} where id = any($1) and deleted_at is null",
+            self.table("section")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    SectionId::from_uuid(r.get("id")),
+                    CourseId::from_uuid(r.get("course_id")),
+                )
+            })
+            .collect())
     }
 
     /// Changes the fields of a section; needs `courses.section.manage` in it.

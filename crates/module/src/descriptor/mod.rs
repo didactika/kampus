@@ -53,8 +53,8 @@ mod value;
 pub use activity::{ActivityKind, ActivitySetting, ActivityTypeDeclaration};
 pub use command::{Argument, Command, CommandContext, CommandFuture};
 pub use condition::{
-    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionTarget, ConditionWrite,
-    nothing_depends,
+    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionRead, ConditionTarget,
+    ConditionWrite, nothing_depends,
 };
 pub use customise::{
     Band, Cells, FieldKindDeclaration, FlagDeclaration, Grid, MenuKindDeclaration, OutlineDeclaration,

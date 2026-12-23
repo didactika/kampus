@@ -37,6 +37,7 @@
 //! the enrolment its start, so one that starts now takes part at once. Every module asks the same
 //! question here, and courses through its participants port.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -44,6 +45,7 @@ use kampus_access::PrincipalId;
 use kampus_common::{Clock, Result, Timestamp};
 use kampus_courses::{CourseId, Participants};
 use kampus_db::Database;
+use sqlx::Row;
 
 use crate::{Enrol, sql, table};
 
@@ -199,21 +201,34 @@ impl Participants for Participation {
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    async fn since(&self, course: CourseId, account: PrincipalId) -> Result<Option<Timestamp>> {
-        let since: Option<time::OffsetDateTime> = sqlx::query_scalar(sql(format!(
-            "select min(e.starts_at) from {} e join {} i on i.id = e.instance_id
-             where i.course_id = $1 and e.account_id = $2 and {}",
+    async fn since_among(
+        &self,
+        course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        let ids: Vec<uuid::Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select e.account_id, min(e.starts_at) as since from {} e join {} i on i.id = e.instance_id
+             where i.course_id = $1 and e.account_id = any($2) and {} group by e.account_id",
             table(&self.db, "enrolment"),
             table(&self.db, "instance"),
             active("$3")
         )))
         .bind(course.as_uuid())
-        .bind(account.as_uuid())
+        .bind(&ids)
         .bind(self.now())
-        .fetch_one(self.db.pool())
+        .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(since.map(Timestamp::from_offset_date_time))
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    PrincipalId::from_uuid(r.get("account_id")),
+                    super::instant(r, "since"),
+                )
+            })
+            .collect())
     }
 }
 

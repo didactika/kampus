@@ -41,4 +41,5 @@
 )]
 
 mod exceptions;
+mod queries;
 mod rules;

@@ -37,6 +37,8 @@
 //! one place: their own exception wins, setting by setting; otherwise, among the groups they belong to, the
 //! most generous value of each setting; otherwise the value of the course module.
 
+use std::collections::HashMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
@@ -448,35 +450,60 @@ impl Activities {
     /// `not_found` for an unknown course module.
     pub async fn effective_values(&self, module: ModuleId, account: PrincipalId) -> Result<Values> {
         let stored = self.stored(module).await?;
-        let course = self.courses.section(stored.section).await?.course;
+        Ok(self
+            .effective_values_among(std::slice::from_ref(&stored), account)
+            .await?
+            .remove(&module)
+            .unwrap_or_default())
+    }
+
+    /// What applies to a person on each of some course modules, as [`Activities::effective_values`] answers for one,
+    /// in two queries.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn effective_values_among(
+        &self,
+        modules: &[Module],
+        account: PrincipalId,
+    ) -> Result<HashMap<ModuleId, Values>> {
         let groups: Vec<uuid::Uuid> = self
             .courses
-            .groups_of(course, account)
+            .memberships_of(account)
             .await?
             .into_iter()
-            .map(|g| g.as_uuid())
+            .map(|(group, _)| group.as_uuid())
             .collect();
+        let ids: Vec<uuid::Uuid> = modules.iter().map(|m| m.id.as_uuid()).collect();
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where course_module_id = $1 and (account_id = $2 or group_id = any($3))",
+            "select {COLUMNS} from {} where course_module_id = any($1) and (account_id = $2 or group_id = any($3))",
             self.table("exception")
         )))
-        .bind(module.as_uuid())
+        .bind(&ids)
         .bind(account.as_uuid())
         .bind(&groups)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let own = rows
+        let mut own: HashMap<ModuleId, Values> = HashMap::new();
+        let mut of_groups: HashMap<ModuleId, Vec<Values>> = HashMap::new();
+        for found in rows.iter().map(exception) {
+            match found.target {
+                Target::Person(_) => {
+                    own.insert(found.module, found.values);
+                }
+                Target::Group(_) => of_groups.entry(found.module).or_default().push(found.values),
+            }
+        }
+        Ok(modules
             .iter()
-            .find(|r| r.get::<Option<uuid::Uuid>, _>("account_id").is_some())
-            .map_or_else(Values::default, values_of);
-        let of_groups: Vec<Values> = rows
-            .iter()
-            .filter(|r| r.get::<Option<uuid::Uuid>, _>("group_id").is_some())
-            .map(values_of)
-            .collect();
-        let base = own_values(&stored);
-        Ok(own.or(generous(&of_groups)).or(base))
+            .map(|module| {
+                let mine = own.get(&module.id).copied().unwrap_or_default();
+                let theirs = generous(of_groups.get(&module.id).map_or(&[], Vec::as_slice));
+                (module.id, mine.or(theirs).or(own_values(module)))
+            })
+            .collect())
     }
 }
 

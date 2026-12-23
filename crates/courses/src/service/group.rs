@@ -35,6 +35,8 @@
 //! Groups and group sets of a course: only participants are members, a group limited to a section takes
 //! only people who see it, and a membership a module added is removed only by that module.
 
+use std::collections::BTreeMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result};
 use sqlx::postgres::PgRow;
@@ -155,6 +157,15 @@ impl Courses {
     pub async fn group(&self, id: GroupId) -> Result<Group> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.read_group_in(&mut conn, id, false).await
+    }
+
+    /// A group, as stored, read on a connection the caller holds, such as the transaction of a change.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown group.
+    pub async fn group_in(&self, conn: &mut PgConnection, id: GroupId) -> Result<Group> {
+        self.read_group_in(conn, id, false).await
     }
 
     /// The groups of a course the actor sees: every group with `courses.groups.access_all`; otherwise the
@@ -566,17 +577,18 @@ impl Courses {
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    /// Since when a person takes part in a course without a break, when they do.
+    /// The people, among those given, who take part in a course now, each with since when without a break when it is
+    /// known; for modules that ask about a page of people at once.
     ///
     /// # Errors
     ///
     /// `unavailable` when the participants cannot be read.
-    pub async fn taking_part_since(
+    pub async fn taking_part_among(
         &self,
         course: CourseId,
-        account: PrincipalId,
-    ) -> Result<Option<kampus_common::Timestamp>> {
-        self.participants.since(course, account).await
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<kampus_common::Timestamp>>> {
+        self.participants.since_among(course, accounts).await
     }
 
     /// Whether a person takes part in a course now, by the enrolments the server knows; for modules that
@@ -720,6 +732,59 @@ impl Courses {
 }
 
 impl Courses {
+    /// Every group a person belongs to, by any origin, with its course; for modules that resolve what applies to a
+    /// person across their courses, which never show them to anyone.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn memberships_of(&self, account: PrincipalId) -> Result<Vec<(GroupId, CourseId)>> {
+        let rows = sqlx::query(sql(format!(
+            "select distinct g.id, g.course_id from {} m join {} g on g.id = m.group_id where m.account_id = $1",
+            self.table("group_member"),
+            self.table("group")
+        )))
+        .bind(account.as_uuid())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    GroupId::from_uuid(r.get("id")),
+                    CourseId::from_uuid(r.get("course_id")),
+                )
+            })
+            .collect())
+    }
+
+    /// The groups in some group sets, whoever asks.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn groups_of_sets(&self, sets: &[GroupSetId]) -> Result<Vec<(GroupSetId, GroupId)>> {
+        let ids: Vec<uuid::Uuid> = sets.iter().map(GroupSetId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select set_id, group_id from {} where set_id = any($1)",
+            self.table("group_set_group")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    GroupSetId::from_uuid(r.get("set_id")),
+                    GroupId::from_uuid(r.get("group_id")),
+                )
+            })
+            .collect())
+    }
+
     /// The groups of a course a person belongs to, by any origin; for modules that resolve what applies to a
     /// person, which never show them to anyone.
     ///

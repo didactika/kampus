@@ -41,10 +41,13 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use kampus_access::{Access, Actor, ScopeId, ScopeKind};
-use kampus_activities::{Activities, Module, ModuleFields, ModuleState};
+use kampus_activities::{
+    Activities, ConditionNode, Conditions, Module, ModuleFields, ModuleState, Operator, Restricted,
+};
 use kampus_common::{AdapterSettings, ErrorKind, SystemClock};
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, Courses, Place, Section, Visibility,
+    CampusMembers, CategoryFields, Course, CourseFields, Courses, GroupFields, GroupVisibility, Place,
+    Section, Visibility,
 };
 use kampus_db::references::ExternalReference;
 use kampus_db::{Database, Prefix, Upgrader};
@@ -52,6 +55,8 @@ use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_module::ServiceContext;
 use serde_json::json;
+
+use crate::queries::counted;
 
 /// The password of every account of these tests.
 const PASSWORD: &str = "a-long-and-quiet-river";
@@ -799,5 +804,117 @@ async fn course_modules_are_found_and_updated_by_the_identifier_a_system_gives_t
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    w.drop().await;
+}
+
+/// Conditions of one leaf.
+fn when(kind: &str, params: serde_json::Value) -> Conditions {
+    Conditions {
+        show_when_unmet: true,
+        tree: leaf(kind, params),
+    }
+}
+
+/// A leaf of a tree of conditions.
+fn leaf(kind: &str, params: serde_json::Value) -> ConditionNode {
+    ConditionNode {
+        operator: Operator::Leaf,
+        children: Vec::new(),
+        kind: Some(kind.to_owned()),
+        params: Some(params),
+        broken: false,
+    }
+}
+
+/// The fields of a group everyone sees.
+fn group(name: &str) -> GroupFields {
+    GroupFields {
+        name: name.to_owned(),
+        code: None,
+        description: None,
+        section: None,
+        visibility: GroupVisibility::Everyone,
+    }
+}
+
+#[tokio::test]
+async fn a_section_is_listed_with_the_same_queries_however_many_course_modules_it_has() {
+    let w = world().await;
+    let open = json!({ "opens_at": "2020-01-01T00:00:00Z" });
+    let closed = json!({ "opens_at": "2090-01-01T00:00:00Z" });
+    let list = async || {
+        let listed = w
+            .activities
+            .available_modules(&w.learner, w.first.id, &w.services);
+        let (listed, queries) = counted(listed).await;
+        (listed.unwrap(), queries)
+    };
+    let add = async |title: &str, params: &serde_json::Value| {
+        let page = w.add_page(&w.first, title).await;
+        w.activities
+            .set_conditions(
+                &w.admin,
+                Restricted::Module(page.id),
+                Some(when("activities.date", params.clone())),
+                &w.services,
+            )
+            .await
+            .unwrap();
+    };
+    add("Open", &open).await;
+    add("Closed", &closed).await;
+    let (_, few) = list().await;
+    for n in 0..10 {
+        add(&format!("Open {n}"), &open).await;
+        add(&format!("Closed {n}"), &closed).await;
+    }
+    let (listed, many) = list().await;
+    assert_eq!(listed.iter().filter(|m| m.available).count(), 11);
+    assert_eq!(listed.iter().filter(|m| m.settings.is_empty()).count(), 11);
+    assert!(
+        few > 0 && many == few,
+        "{few} queries for two, {many} for twenty-two"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_condition_that_lost_its_group_opens_nothing_even_where_it_is_denied() {
+    let w = world().await;
+    let page = w.add_page(&w.first, "For the others").await;
+    let lab = w
+        .courses
+        .create_group(&w.admin, w.course.id, group("Lab"))
+        .await
+        .unwrap();
+    let outside_the_lab = Conditions {
+        show_when_unmet: true,
+        tree: ConditionNode {
+            operator: Operator::Not,
+            children: vec![leaf("activities.group", json!({ "group": lab.id }))],
+            kind: None,
+            params: None,
+            broken: false,
+        },
+    };
+    w.activities
+        .set_conditions(
+            &w.admin,
+            Restricted::Module(page.id),
+            Some(outside_the_lab),
+            &w.services,
+        )
+        .await
+        .unwrap();
+    let open = async || {
+        w.activities
+            .availability(&w.learner, &page, &w.services)
+            .await
+            .unwrap()
+            .available
+    };
+    assert!(open().await, "the learner is not in the group");
+    w.courses.delete_group(&w.admin, lab.id, None).await.unwrap();
+    assert!(!open().await, "the condition no longer says who it is for");
     w.drop().await;
 }

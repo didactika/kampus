@@ -509,34 +509,46 @@ impl Records {
         Ok(self.stored_record(record).await?.course)
     }
 
-    /// The grade of a person on a record as a share of its range, from 0 to 100, read as kept whatever the
-    /// person may see of it; none without a grade, or when it is excluded.
+    /// The grade of each of some people on a record as a share of its range, from 0 to 100, read as kept whatever they
+    /// may see of it; someone without a grade, or whose grade is excluded, is left out.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
-    pub async fn grade_share(
+    pub async fn grade_shares(
         &self,
         record: RecordId,
-        account: kampus_access::PrincipalId,
-    ) -> Result<Option<Decimal>> {
-        let row = sqlx::query(sql(format!(
-            "select r.\"min\", r.\"max\", g.\"final\" from {} r
-             join {} g on g.record_id = r.id and g.account_id = $2 and not g.excluded where r.id = $1",
+        accounts: &[kampus_access::PrincipalId],
+    ) -> Result<std::collections::HashMap<kampus_access::PrincipalId, Decimal>> {
+        let ids: Vec<uuid::Uuid> = accounts.iter().map(kampus_access::PrincipalId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select g.account_id, r.\"min\", r.\"max\", g.\"final\" from {} r
+             join {} g on g.record_id = r.id and not g.excluded and g.\"final\" is not null
+             where r.id = $1 and g.account_id = any($2)",
             self.table("record"),
             self.table("grade")
         )))
         .bind(record.as_uuid())
-        .bind(account.as_uuid())
-        .fetch_optional(self.db.pool())
+        .bind(&ids)
+        .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let Some(row) = row else { return Ok(None) };
-        let (low, high): (Decimal, Decimal) = (sqlx::Row::get(&row, "min"), sqlx::Row::get(&row, "max"));
-        let value: Option<Decimal> = sqlx::Row::get(&row, "final");
-        Ok(value
-            .filter(|_| high > low)
-            .and_then(|v| ((v - low) * Decimal::ONE_HUNDRED).checked_div(high - low)))
+        Ok(rows
+            .iter()
+            .filter_map(|row| {
+                let (low, high): (Decimal, Decimal) =
+                    (sqlx::Row::get(row, "min"), sqlx::Row::get(row, "max"));
+                let value: Decimal = sqlx::Row::get(row, "final");
+                ((value - low) * Decimal::ONE_HUNDRED)
+                    .checked_div(high - low)
+                    .map(|share| {
+                        (
+                            kampus_access::PrincipalId::from_uuid(sqlx::Row::get(row, "account_id")),
+                            share,
+                        )
+                    })
+            })
+            .collect())
     }
 
     /// The course module a grade record belongs to, when it is the record of an activity.
