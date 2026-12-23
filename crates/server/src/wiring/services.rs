@@ -242,7 +242,6 @@ impl Services {
             parts.db,
             access.clone(),
             courses.clone(),
-            identity.clone(),
             users.clone(),
             parts.clock,
             hasher,

@@ -168,6 +168,15 @@ async fn a_record_graded_with_a_scale_takes_its_items_as_range_and_keeps_its_ver
         .define_scale(&w.admin, w.course.campus, "quality", items(&["No", "Yes"]))
         .await
         .unwrap();
+    let tree = w.records.tree(&w.lea, w.course.id).await.unwrap();
+    assert_eq!(
+        tree.scales
+            .iter()
+            .map(|s| (s.version, s.items.len()))
+            .collect::<Vec<_>>(),
+        [(1, 4)],
+        "the records of the course come with the items they grade with"
+    );
     let again = w.records.record(&w.admin, record.id).await.unwrap();
     assert_eq!(
         (again.scale, again.max),
@@ -284,5 +293,89 @@ async fn letters_follow_the_nearest_set_and_the_percentage_picks_the_band() {
             .kind(),
         ErrorKind::PermissionDenied
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_scope_withdraws_its_scales_and_letters_and_those_above_apply_again() {
+    let w = world().await;
+    let (campus, course) = (w.course.campus, w.course.scope);
+    for (scope, list) in [(campus, ["Poor", "Good"]), (course, ["No", "Yes"])] {
+        w.records
+            .define_scale(&w.admin, scope, "quality", items(&list))
+            .await
+            .unwrap();
+        w.records
+            .define_letters(&w.admin, scope, vec![band(0, list[0]), band(50, list[1])])
+            .await
+            .unwrap();
+    }
+    let offered = async || w.records.scales_of_course(&w.lea, w.course.id).await.unwrap();
+    let own = offered().await.remove(0);
+    let mut fields = RecordFields::new("Presentation", Decimal::TEN);
+    fields.grade_type = GradeType::Scale;
+    fields.scale = Some(own.id);
+    w.records
+        .define_record(&w.admin, w.course.id, None, fields)
+        .await
+        .unwrap();
+    let denied = w
+        .records
+        .withdraw_scale(&w.lea, course, "quality")
+        .await
+        .unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+
+    w.records
+        .withdraw_scale(&w.admin, course, "quality")
+        .await
+        .unwrap();
+    assert_eq!(offered().await[0].scope, campus);
+    let tree = w.records.tree(&w.lea, w.course.id).await.unwrap();
+    assert_eq!(tree.scales, [own], "what was graded with it keeps it");
+    assert_eq!(
+        w.records
+            .withdraw_scale(&w.admin, course, "quality")
+            .await
+            .unwrap_err()
+            .code(),
+        "records.scale_not_found"
+    );
+    let again = w
+        .records
+        .define_scale(&w.admin, course, "quality", items(&["Never", "Always"]))
+        .await
+        .unwrap();
+    assert_eq!(again.version, 2);
+
+    w.records.remove_letters(&w.admin, course).await.unwrap();
+    let letters = w.records.letters_of_course(&w.lea, w.course.id).await.unwrap();
+    assert_eq!(letters.unwrap().scope, campus);
+    assert_eq!(
+        w.records
+            .remove_letters(&w.admin, course)
+            .await
+            .unwrap_err()
+            .code(),
+        "records.letters_not_found"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn versions_defined_at_once_are_numbered_one_after_another() {
+    let w = world().await;
+    let define = |n: usize| {
+        w.records.define_scale(
+            &w.admin,
+            w.course.scope,
+            "quality",
+            vec!["No".to_owned(), format!("Yes {n}")],
+        )
+    };
+    let made = tokio::join!(define(1), define(2), define(3));
+    let mut versions = [made.0.unwrap(), made.1.unwrap(), made.2.unwrap()].map(|s| s.version);
+    versions.sort_unstable();
+    assert_eq!(versions, [1, 2, 3]);
     w.drop().await;
 }

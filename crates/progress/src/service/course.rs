@@ -32,10 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Course progress: a course requires typed criteria, combined with `all` or `any`; the people it follows are
-//! its active participants who hold `progress.tracked`; a queue and a job evaluate them when something they
-//! depend on changes, record the completion, and revoke it when a criterion stops being met unless the course
-//! says completion is final.
+//! What a course requires: typed criteria, combined with `all` or `any`, each checked against the course when it is
+//! defined, and the approvals people give for those that ask for one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -48,11 +46,8 @@ use serde_json::json;
 use sqlx::{PgConnection, Row};
 
 use super::principal;
-use crate::permissions::{MANAGE, TRACKED, VIEW_ALL, VIEW_OWN};
-use crate::{CourseCriteria, CourseProgress, Criterion, CriterionState, Progress, events, sql};
-
-/// How many people one run evaluates.
-const BATCH: i64 = 200;
+use crate::permissions::MANAGE;
+use crate::{CourseCriteria, Criterion, Progress, events, sql};
 
 /// The most criteria a course may have.
 const MAX_CRITERIA: usize = 50;
@@ -198,6 +193,7 @@ impl Progress {
         for criterion in &criteria.criteria {
             self.check_criterion(&found, criterion).await?;
         }
+        let people = self.tracked(&found).await?;
         let mut tx = self.db.begin().await?;
         let mut graph = self.requirement_graph_in(&mut tx, Some(course), None).await?;
         for criterion in &criteria.criteria {
@@ -266,7 +262,6 @@ impl Progress {
         .map_err(kampus_db::classify)?;
         self.publish_course_in(&mut tx, events::CRITERIA_CHANGED, &found, None, principal(actor))
             .await?;
-        let people = self.tracked(&found).await?;
         self.queue_course_in(&mut tx, course, &people).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.course_criteria(actor, course).await
@@ -398,7 +393,7 @@ impl Progress {
     }
 
     /// How the criteria of a course combine and whether completion is final.
-    async fn setting(&self, course: CourseId) -> Result<(String, bool)> {
+    pub(super) async fn setting(&self, course: CourseId) -> Result<(String, bool)> {
         let row = sqlx::query(sql(format!(
             "select aggregation, \"final\" from {} where course_id = $1",
             self.table("course_setting")
@@ -430,341 +425,8 @@ impl Progress {
         })
     }
 
-    /// The people progress follows in a course: its active participants who hold `progress.tracked` there.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the participants cannot be read.
-    pub async fn tracked(&self, course: &Course) -> Result<Vec<PrincipalId>> {
-        let mut followed = Vec::new();
-        for account in self.courses.participants_of(course.id).await? {
-            if self
-                .access
-                .check(&Actor::Principal(account), TRACKED, course.scope)
-                .await?
-                .allowed
-            {
-                followed.push(account);
-            }
-        }
-        Ok(followed)
-    }
-
-    /// Whether a person meets one criterion now.
-    async fn meets(
-        &self,
-        course: &Course,
-        id: uuid::Uuid,
-        criterion: &Criterion,
-        account: PrincipalId,
-    ) -> Result<bool> {
-        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
-        Ok(match criterion {
-            Criterion::Activity { module, required } => {
-                let state: Option<String> = sqlx::query_scalar(sql(format!(
-                    "select state from {} where course_module_id = $1 and account_id = $2",
-                    self.table("activity_state")
-                )))
-                .bind(module.as_uuid())
-                .bind(account.as_uuid())
-                .fetch_optional(self.db.pool())
-                .await
-                .map_err(kampus_db::classify)?;
-                let state = state.unwrap_or_default();
-                match required.as_str() {
-                    "passed" => state == "done_passed",
-                    _ => matches!(state.as_str(), "done" | "done_passed" | "done_failed"),
-                }
-            }
-            Criterion::Grade { record, min_percent } => self
-                .records
-                .grade_share(*record, account)
-                .await?
-                .is_some_and(|share| share >= *min_percent),
-            Criterion::Date { on_or_after } => now >= *on_or_after,
-            Criterion::Duration { enrolled_days } => self
-                .courses
-                .taking_part_since(course.id, account)
-                .await?
-                .is_some_and(|since| {
-                    since.as_offset_date_time() + time::Duration::days(i64::from(*enrolled_days))
-                        <= now.as_offset_date_time()
-                }),
-            Criterion::RoleApproval { .. } => sqlx::query_scalar(sql(format!(
-                "select exists (select 1 from {} where criterion_id = $1 and account_id = $2)",
-                self.table("approval")
-            )))
-            .bind(id)
-            .bind(account.as_uuid())
-            .fetch_one(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?,
-            Criterion::Course { course: other } => sqlx::query_scalar(sql(format!(
-                "select exists (select 1 from {} where course_id = $1 and account_id = $2 and state = 'completed')",
-                self.table("course_state")
-            )))
-            .bind(other.as_uuid())
-            .bind(account.as_uuid())
-            .fetch_one(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?,
-        })
-    }
-
-    /// Each criterion of a course with whether a person meets it, and whether the course is met.
-    async fn assess(&self, course: &Course, account: PrincipalId) -> Result<(Vec<CriterionState>, bool)> {
-        let (aggregation, _) = self.setting(course.id).await?;
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let criteria = self.criteria_in(&mut conn, course.id).await?;
-        drop(conn);
-        let mut states = Vec::new();
-        for (id, criterion) in criteria {
-            let met = self.meets(course, id, &criterion, account).await?;
-            states.push(CriterionState {
-                id,
-                criterion,
-                met,
-                hidden: false,
-            });
-        }
-        let met = if aggregation == "any" {
-            states.iter().any(|s| s.met)
-        } else {
-            !states.is_empty() && states.iter().all(|s| s.met)
-        };
-        Ok((states, met))
-    }
-
-    /// Queues people of a course to be evaluated, and the job that does it when something new was queued.
-    pub(crate) async fn queue_course_in(
-        &self,
-        conn: &mut PgConnection,
-        course: CourseId,
-        accounts: &[PrincipalId],
-    ) -> Result<()> {
-        let ids: Vec<uuid::Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
-        let queued = sqlx::query(sql(format!(
-            "insert into {} (course_id, account_id) select $1, unnest($2::uuid[]) on conflict do nothing",
-            self.table("course_pending")
-        )))
-        .bind(course.as_uuid())
-        .bind(&ids)
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?
-        .rows_affected();
-        if queued > 0 {
-            kampus_tasks::Tasks::new(self.db.clone())
-                .enqueue_in(conn, "progress.course_recalculate", &json!({}), None)
-                .await?;
-        }
-        Ok(())
-    }
-
-    /// Queues one person of a course, for the listeners.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn queue_course(&self, course: CourseId, account: PrincipalId) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        self.queue_course_in(&mut tx, course, &[account]).await?;
-        tx.commit().await.map_err(kampus_db::classify)
-    }
-
-    /// Queues the people of the courses that require a course, after their progress in it changed.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn queue_requiring(&self, course: CourseId, account: PrincipalId) -> Result<()> {
-        let requiring: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select distinct c.course_id from {} c join {} k on k.criterion_id = c.id where k.required_course_id = $1",
-            self.table("criterion"),
-            self.table("criterion_course")
-        )))
-        .bind(course.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let mut tx = self.db.begin().await?;
-        for other in requiring {
-            self.queue_course_in(&mut tx, CourseId::from_uuid(other), &[account])
-                .await?;
-        }
-        tx.commit().await.map_err(kampus_db::classify)
-    }
-
-    /// Queues everyone followed in the courses whose criteria depend on time, for the daily job.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn queue_timed(&self) -> Result<u64> {
-        let courses: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select distinct course_id from {} where kind in ('date', 'duration')",
-            self.table("criterion")
-        )))
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let mut queued = 0;
-        for course in courses {
-            let Ok(found) = self.courses.course(CourseId::from_uuid(course)).await else {
-                continue;
-            };
-            let people = self.tracked(&found).await?;
-            queued += u64::try_from(people.len()).unwrap_or(0);
-            let mut tx = self.db.begin().await?;
-            self.queue_course_in(&mut tx, found.id, &people).await?;
-            tx.commit().await.map_err(kampus_db::classify)?;
-        }
-        Ok(queued)
-    }
-
-    /// Evaluates the people queued, at most a batch per run, and returns how many it evaluated. Someone the
-    /// course does not follow keeps what they had. The batch is taken from the queue first; each person is then
-    /// assessed with no transaction open and their completion written in a short one of its own, so nothing waits
-    /// on a second connection while it holds the first.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails; what was not done is queued again.
-    pub async fn recalculate_courses(&self) -> Result<u64> {
-        let mut tx = self.db.begin().await?;
-        let rows = sqlx::query(sql(format!(
-            "delete from {t} q using (select course_id, account_id from {t} order by queued_at
-                 limit $1 for update skip locked) s
-             where q.course_id = s.course_id and q.account_id = s.account_id returning q.course_id, q.account_id",
-            t = self.table("course_pending")
-        )))
-        .bind(BATCH)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        let claimed: Vec<(CourseId, PrincipalId)> = rows
-            .iter()
-            .map(|row| {
-                (
-                    CourseId::from_uuid(row.get("course_id")),
-                    PrincipalId::from_uuid(row.get("account_id")),
-                )
-            })
-            .collect();
-        for (at, (course, account)) in claimed.iter().enumerate() {
-            if let Err(error) = self.recalculate_one(*course, *account).await {
-                let mut tx = self.db.begin().await?;
-                for (course, account) in &claimed[at..] {
-                    self.queue_course_in(&mut tx, *course, &[*account]).await?;
-                }
-                tx.commit().await.map_err(kampus_db::classify)?;
-                return Err(error);
-            }
-        }
-        Ok(u64::try_from(claimed.len()).unwrap_or(u64::MAX))
-    }
-
-    /// Evaluates one person queued in a course: assessed with no transaction open, written in one of its own.
-    async fn recalculate_one(&self, course: CourseId, account: PrincipalId) -> Result<()> {
-        let Ok(found) = self.courses.course(course).await else {
-            return Ok(());
-        };
-        if !self.tracked_one(&found, account).await? {
-            return Ok(());
-        }
-        let (_, met) = self.assess(&found, account).await?;
-        let (_, is_final) = self.setting(found.id).await?;
-        let mut tx = self.db.begin().await?;
-        self.apply_in(&mut tx, &found, account, met, is_final).await?;
-        tx.commit().await.map_err(kampus_db::classify)
-    }
-
-    /// Whether a course follows one person.
-    pub(crate) async fn tracked_one(&self, course: &Course, account: PrincipalId) -> Result<bool> {
-        Ok(self.courses.takes_part(course.id, account).await?
-            && self
-                .access
-                .check(&Actor::Principal(account), TRACKED, course.scope)
-                .await?
-                .allowed)
-    }
-
-    /// Records whether a person completed a course: a completion when they meet it, a revocation when they no
-    /// longer do and completion is not final.
-    async fn apply_in(
-        &self,
-        conn: &mut PgConnection,
-        course: &Course,
-        account: PrincipalId,
-        met: bool,
-        is_final: bool,
-    ) -> Result<()> {
-        let current: Option<String> = sqlx::query_scalar(sql(format!(
-            "select state from {} where course_id = $1 and account_id = $2 for update",
-            self.table("course_state")
-        )))
-        .bind(course.id.as_uuid())
-        .bind(account.as_uuid())
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let completed = current.as_deref() == Some("completed");
-        let change = match (met, completed) {
-            (true, false) => Some(("completed", events::COURSE_COMPLETED)),
-            (false, true) if !is_final => Some(("in_progress", events::COURSE_REVOKED)),
-            _ => None,
-        };
-        let Some((state, code)) = change else {
-            if current.is_none() {
-                sqlx::query(sql(format!(
-                    "insert into {} (course_id, account_id, state) values ($1, $2, 'in_progress') on conflict do nothing",
-                    self.table("course_state")
-                )))
-                .bind(course.id.as_uuid())
-                .bind(account.as_uuid())
-                .execute(&mut *conn)
-                .await
-                .map_err(kampus_db::classify)?;
-            }
-            return Ok(());
-        };
-        sqlx::query(sql(format!(
-            "insert into {t} (course_id, account_id, state, completed_at, revoked_at)
-             values ($1, $2, $3, case when $3 = 'completed' then now() end, case when $3 = 'in_progress' then now() end)
-             on conflict (course_id, account_id) do update set state = excluded.state,
-                 completed_at = case when excluded.state = 'completed' then now() else {t}.completed_at end,
-                 revoked_at = case when excluded.state = 'in_progress' then now() else {t}.revoked_at end,
-                 version = {t}.version + 1",
-            t = self.table("course_state")
-        )))
-        .bind(course.id.as_uuid())
-        .bind(account.as_uuid())
-        .bind(state)
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        sqlx::query(sql(format!(
-            "insert into {} (id, course_id, account_id, event, cause) values ($1, $2, $3, $4, 'criteria')",
-            self.table("course_history")
-        )))
-        .bind(uuid::Uuid::now_v7())
-        .bind(course.id.as_uuid())
-        .bind(account.as_uuid())
-        .bind(if state == "completed" {
-            "completed"
-        } else {
-            "revoked"
-        })
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        self.publish_course_in(conn, code, course, Some(account), None)
-            .await
-    }
-
     /// Publishes an event about a course, and a person when there is one.
-    async fn publish_course_in(
+    pub(super) async fn publish_course_in(
         &self,
         conn: &mut PgConnection,
         code: &str,
@@ -784,83 +446,6 @@ impl Progress {
             .publish_in(conn, event)
             .await
             .map(drop)
-    }
-
-    /// The progress of a person in a course: their own with `progress.view_own`, anyone's with
-    /// `progress.view_all`.
-    ///
-    /// # Errors
-    ///
-    /// `not_found`, `permission_denied`.
-    pub async fn course_progress(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        account: PrincipalId,
-    ) -> Result<CourseProgress> {
-        let found = self.seen_course(actor, course).await?;
-        let own = principal(actor) == Some(account);
-        let permission = if own { VIEW_OWN } else { VIEW_ALL };
-        if !self.access.check(actor, permission, found.scope).await?.allowed
-            && !self.access.check(actor, VIEW_ALL, found.scope).await?.allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", permission));
-        }
-        let tracked = self.tracked_one(&found, account).await?;
-        let standing = self.standing(&found, account, tracked).await?;
-        Ok(self.seen(actor, course, account).await?.progress(standing))
-    }
-
-    /// Where a person stands in a course already checked, whether progress follows them there or not.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database cannot be read.
-    pub(crate) async fn standing(
-        &self,
-        found: &Course,
-        account: PrincipalId,
-        tracked: bool,
-    ) -> Result<CourseProgress> {
-        let row = sqlx::query(sql(format!(
-            "select state, completed_at from {} where course_id = $1 and account_id = $2",
-            self.table("course_state")
-        )))
-        .bind(found.id.as_uuid())
-        .bind(account.as_uuid())
-        .fetch_optional(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let (criteria, _) = self.assess(found, account).await?;
-        Ok(CourseProgress {
-            course: found.id,
-            account,
-            state: match &row {
-                Some(r) => r.get("state"),
-                None if tracked => "in_progress".to_owned(),
-                None => "not_tracked".to_owned(),
-            },
-            completed_at: row.as_ref().and_then(|r| {
-                r.get::<Option<time::OffsetDateTime>, _>("completed_at")
-                    .map(Timestamp::from_offset_date_time)
-            }),
-            criteria,
-        })
-    }
-
-    /// The progress of everyone a course follows; needs `progress.view_all`.
-    ///
-    /// # Errors
-    ///
-    /// `not_found`, `permission_denied`.
-    pub async fn course_report(&self, actor: &Actor, course: CourseId) -> Result<Vec<CourseProgress>> {
-        let found = self.seen_course(actor, course).await?;
-        self.access.require(actor, VIEW_ALL, found.scope).await?;
-        let mut report = Vec::new();
-        for account in self.tracked(&found).await? {
-            report.push(self.course_progress(actor, course, account).await?);
-        }
-        Ok(report)
     }
 
     /// Approves a person for a criterion of their course: whoever approves must hold the role the criterion

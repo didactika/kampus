@@ -1356,6 +1356,35 @@
           "personal_fields": [],
           "summary": "An enrolment was removed",
           "version": 1
+        },
+        {
+          "audited": false,
+          "code": "enrol.request_created",
+          "fields": [
+            "request",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Someone asked to join a course",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "enrol.request_decided",
+          "fields": [
+            "request",
+            "course",
+            "account",
+            "approved"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A request to join a course was approved or rejected",
+          "version": 1
         }
       ],
       "flags": [],
@@ -1377,6 +1406,15 @@
             "time_zone": "UTC"
           },
           "summary": "Apply the expiry rule to the enrolments whose end has passed"
+        },
+        {
+          "code": "enrol.purge_attempts",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "15 4 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Delete the old attempts with self-enrolment keys"
         }
       ],
       "name": "enrol",
@@ -1914,7 +1952,45 @@
           ]
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": "points",
+            "options": [
+              "points",
+              "percentage",
+              "letter"
+            ],
+            "type": "choice"
+          },
+          "key": "records.display",
+          "levels": [
+            "campus",
+            "category",
+            "course"
+          ],
+          "permission": "records.manage",
+          "restart_required": false,
+          "summary": "How grades are shown: as points, percentages or letters"
+        },
+        {
+          "accepts": {
+            "default": 2,
+            "max": 5,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "records.decimals",
+          "levels": [
+            "campus",
+            "category",
+            "course"
+          ],
+          "permission": "records.manage",
+          "restart_required": false,
+          "summary": "How many decimals the numbers of grades show"
+        }
+      ],
       "summary": "Academic records: the grade records of a course, their categories and the grades people get",
       "terms": []
     },

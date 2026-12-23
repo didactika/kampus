@@ -183,12 +183,13 @@ impl Activities {
             visibility: source.visibility,
             settings: source.settings.clone(),
         };
+        let file = self.file_of(id).await?;
         let mut tx = self.db.begin().await?;
         let new = self
             .insert_module_in(&mut tx, actor, (&target, declared), fields, place)
             .await?;
         let created = self.stored_in(&mut tx, new, false).await?;
-        if let Some(file) = self.file_of(id).await? {
+        if let Some(file) = file {
             let copy = self.files.copy_attached_in(&mut tx, file, created.scope).await?;
             sqlx::query(sql(format!(
                 "insert into {} (course_module_id, file_id) values ($1, $2)",

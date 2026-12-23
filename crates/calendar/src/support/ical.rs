@@ -35,7 +35,7 @@
 //! iCalendar (RFC 5545), without the database: writing the events of a feed, with escaped text and folded
 //! lines, and reading the events of a subscription: their UID, sequence, title, description, start and end
 //! (as UTC, as a local time of a named time zone, or as a whole day) and recurrence rule. A cancelled
-//! event, or one without a UID or a start, is left out.
+//! event, one without a UID or a start, and one that only changes an occurrence of another are left out.
 
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
@@ -64,6 +64,8 @@ pub struct Event {
     pub ends_at: Timestamp,
     /// Whether it lasts whole days.
     pub all_day: bool,
+    /// The time zone whose days it lasts, for whole days; UTC when there is none.
+    pub time_zone: Option<String>,
     /// Its recurrence rule.
     pub recurrence: Option<String>,
 }
@@ -136,8 +138,13 @@ pub fn write(name: &str, events: &[Event], now: Timestamp) -> String {
         out.push_str(&fold(&format!("SEQUENCE:{}", event.sequence)));
         out.push_str(&fold(&format!("DTSTAMP:{}", utc(now))));
         if event.all_day {
+            let zone = event
+                .time_zone
+                .as_deref()
+                .and_then(|name| TimeZone::get(name).ok())
+                .unwrap_or(TimeZone::UTC);
             let day = |at: Timestamp| {
-                at.to_zoned_datetime(TimeZone::UTC)
+                at.to_zoned_datetime(zone.clone())
                     .date()
                     .strftime("%Y%m%d")
                     .to_string()
@@ -237,14 +244,16 @@ struct Reading {
     ends: Option<(Timestamp, bool)>,
     /// Its rule.
     recurrence: Option<String>,
-    /// Whether it was cancelled.
-    cancelled: bool,
+    /// Whether it was cancelled, or changes one occurrence of another event of its UID.
+    left_out: bool,
+    /// How many components it holds are open, such as an alarm, whose properties are not its own.
+    nested: usize,
 }
 
 impl Reading {
     /// The event, when it has what an event needs.
     fn finish(self) -> Option<Event> {
-        if self.cancelled {
+        if self.left_out {
             return None;
         }
         let (starts_at, all_day) = self.starts?;
@@ -261,6 +270,7 @@ impl Reading {
             starts_at,
             ends_at,
             all_day,
+            time_zone: None,
             recurrence: self.recurrence,
         })
     }
@@ -287,6 +297,10 @@ pub fn read(text: &str) -> Vec<Event> {
                     }
                 }
             }
+            ("BEGIN", Some(r)) => r.nested += 1,
+            ("END", Some(r)) => r.nested = r.nested.saturating_sub(1),
+            (_, Some(r)) if r.nested > 0 => {}
+            ("RECURRENCE-ID", Some(r)) => r.left_out = true,
             ("UID", Some(r)) => r.uid = Some(unescape(value)).filter(|u| !u.is_empty()),
             ("SEQUENCE", Some(r)) => r.sequence = value.trim().parse().unwrap_or(0),
             ("SUMMARY", Some(r)) => r.title = Some(unescape(value)),
@@ -298,7 +312,7 @@ pub fn read(text: &str) -> Vec<Event> {
                     .ok()
                     .map(|_| value.trim().to_owned());
             }
-            ("STATUS", Some(r)) => r.cancelled = value.trim().eq_ignore_ascii_case("CANCELLED"),
+            ("STATUS", Some(r)) => r.left_out |= value.trim().eq_ignore_ascii_case("CANCELLED"),
             _ => {}
         }
     }

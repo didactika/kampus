@@ -434,6 +434,16 @@ alter table {schema}.\"record\" alter column \"sort_key\" type text collate \"C\
             ..Table::EMPTY
         })],
     },
+    Step {
+        sequence: 7,
+        name: "scales a scope no longer offers",
+        revert: &[],
+        action: None,
+        changes: &[Change::AddColumn {
+            table: "scale",
+            column: Column::new("withdrawn_at", Type::Timestamptz).nullable(),
+        }],
+    },
 ];
 
 /// Where an export stands.

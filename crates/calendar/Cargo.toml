@@ -76,6 +76,7 @@ kampus-files = { path = "../files" }
 kampus-storage.workspace = true
 kampus-storage-opendal = { path = "../storage/adapters/opendal" }
 tempfile.workspace = true
+tracing.workspace = true
 tokio.workspace = true
 
 [lints]

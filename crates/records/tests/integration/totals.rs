@@ -337,3 +337,47 @@ async fn a_total_that_adds_up_something_hidden_is_hidden_with_it() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_natural_category_of_penalties_or_only_extra_credit_has_a_total_and_stops_nobody() {
+    let w = world().await;
+    let mut made = Vec::new();
+    for (name, min, max, extra) in [("Penalties", -10, -5, false), ("Bonus", 0, 10, true)] {
+        let of = w
+            .records
+            .define_category(
+                &w.admin,
+                w.course.id,
+                None,
+                category(name, Method::Natural),
+                Place::Last,
+            )
+            .await
+            .unwrap();
+        let mut fields = RecordFields::new(name, Decimal::from(max));
+        fields.min = Decimal::from(min);
+        fields.extra_credit = extra;
+        let record = w
+            .records
+            .define_record(&w.admin, w.course.id, Some(of.id), fields)
+            .await
+            .unwrap();
+        made.push((of.id, record.id));
+    }
+    grade(&w, made[0].1, &w.lea, -7).await;
+    grade(&w, made[1].1, &w.lea, 6).await;
+    run_queue(&w).await;
+    let (penalties, _) = totals(&w, made[0].0).await;
+    let (bonus, _) = totals(&w, made[1].0).await;
+    assert_eq!(
+        final_of(&w, &w.admin, &w.lea, penalties).await,
+        Some(Decimal::ZERO),
+        "a total never goes below its range"
+    );
+    assert_eq!(
+        final_of(&w, &w.admin, &w.lea, bonus).await,
+        Some(Decimal::from(6)),
+        "what is given on top still adds up"
+    );
+    w.drop().await;
+}

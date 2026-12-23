@@ -46,6 +46,7 @@ pub mod module;
 pub mod observers;
 pub mod permissions;
 pub mod ports;
+pub mod privacy;
 pub mod service;
 
 use std::sync::Arc;
@@ -54,7 +55,7 @@ use kampus_access::Access;
 use kampus_common::{Clock, Timestamp};
 use kampus_courses::Courses;
 use kampus_db::Database;
-use kampus_identity::{Identity, PasswordHasher};
+use kampus_identity::PasswordHasher;
 use kampus_users::Users;
 
 pub use model::{
@@ -73,8 +74,6 @@ pub struct Enrol {
     access: Access,
     /// Courses, for their scopes and groups.
     courses: Courses,
-    /// Identity, for the campus of an account.
-    identity: Identity,
     /// Users, for the members of system groups.
     users: Users,
     /// Where "now" comes from.
@@ -100,7 +99,6 @@ impl Enrol {
         db: Database,
         access: Access,
         courses: Courses,
-        identity: Identity,
         users: Users,
         clock: Arc<dyn Clock>,
         hasher: PasswordHasher,
@@ -109,7 +107,6 @@ impl Enrol {
             db,
             access,
             courses,
-            identity,
             users,
             clock,
             hasher,

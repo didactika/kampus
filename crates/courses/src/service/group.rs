@@ -35,6 +35,8 @@
 //! Groups and group sets of a course: only participants are members, a group limited to a section takes
 //! only people who see it, and a membership a module added is removed only by that module.
 
+use std::collections::BTreeMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result};
 use sqlx::postgres::PgRow;
@@ -157,14 +159,26 @@ impl Courses {
         self.read_group_in(&mut conn, id, false).await
     }
 
+    /// A group, as stored, read on a connection the caller holds, such as the transaction of a change.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown group.
+    pub async fn group_in(&self, conn: &mut PgConnection, id: GroupId) -> Result<Group> {
+        self.read_group_in(conn, id, false).await
+    }
+
     /// The groups of a course the actor sees: every group with `courses.groups.access_all`; otherwise the
     /// groups shown to everyone, and those the actor belongs to unless they are shown to nobody.
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown course.
+    /// `not_found` for an unknown course or one the actor does not see.
     pub async fn groups(&self, actor: &Actor, course: CourseId) -> Result<Vec<Group>> {
         let course = self.course(course).await?;
+        if !self.sees(actor, course.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
         let all = self
             .access
             .check(actor, GROUPS_ACCESS_ALL, course.scope)
@@ -283,9 +297,27 @@ impl Courses {
     /// `permission_denied` without the permission, `validation` (`courses.member_not_participant`) for
     /// someone who does not take part in the course or does not see the group's section.
     pub async fn add_member(&self, actor: &Actor, group: GroupId, account: PrincipalId) -> Result<()> {
-        let (group, course) = self.group_and_course(group).await?;
-        self.access.require(actor, GROUPS_MANAGE, course.scope).await?;
-        self.insert_member(&group, &course, account, MANUAL).await
+        self.add_member_from(Some(actor), group, account, MANUAL).await
+    }
+
+    /// Adds a membership of an origin, when the actor, if there is one, manages the groups of the course.
+    async fn add_member_from(
+        &self,
+        actor: Option<&Actor>,
+        group: GroupId,
+        account: PrincipalId,
+        origin: &str,
+    ) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        if let Some(actor) = actor {
+            let course = self.read_group_in(&mut tx, group, false).await?.course;
+            let scope = self.read_course_in(&mut tx, course, false).await?.scope;
+            self.access
+                .require_in(&mut tx, actor, GROUPS_MANAGE, scope)
+                .await?;
+        }
+        self.insert_member_in(&mut tx, group, account, origin).await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Removes the membership a person added by hand; one a module added stays.
@@ -313,10 +345,8 @@ impl Courses {
         group: GroupId,
         account: PrincipalId,
     ) -> Result<()> {
-        let origin = module_origin(module)?;
-        let (group, course) = self.group_and_course(group).await?;
-        self.access.require(actor, GROUPS_MANAGE, course.scope).await?;
-        self.insert_member(&group, &course, account, origin).await
+        self.add_member_from(Some(actor), group, account, module_origin(module)?)
+            .await
     }
 
     /// Adds a membership that a module owns, such as enrolment; only that module removes it.
@@ -325,9 +355,53 @@ impl Courses {
     ///
     /// `validation` for an invalid module name or someone who does not take part in the course.
     pub async fn add_module_member(&self, module: &str, group: GroupId, account: PrincipalId) -> Result<()> {
+        self.add_member_from(None, group, account, module_origin(module)?)
+            .await
+    }
+
+    /// As [`Courses::add_module_member`], in the caller's transaction, so the membership comes with what gives it, such
+    /// as an enrolment made in it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Courses::add_module_member`].
+    pub async fn add_module_member_in(
+        &self,
+        conn: &mut PgConnection,
+        module: &str,
+        group: GroupId,
+        account: PrincipalId,
+    ) -> Result<()> {
+        self.insert_member_in(conn, group, account, module_origin(module)?)
+            .await
+    }
+
+    /// Removes memberships a module owns in the caller's transaction, so they go with what gave them.
+    ///
+    /// # Errors
+    ///
+    /// `validation` for an invalid module name.
+    pub async fn remove_module_members_in(
+        &self,
+        conn: &mut PgConnection,
+        module: &str,
+        members: &[(GroupId, PrincipalId)],
+    ) -> Result<()> {
         let origin = module_origin(module)?;
-        let (group, course) = self.group_and_course(group).await?;
-        self.insert_member(&group, &course, account, origin).await
+        let groups: Vec<uuid::Uuid> = members.iter().map(|(g, _)| g.as_uuid()).collect();
+        let accounts: Vec<uuid::Uuid> = members.iter().map(|(_, a)| a.as_uuid()).collect();
+        sqlx::query(sql(format!(
+            "delete from {} m using unnest($1::uuid[], $2::uuid[]) as gone(group_id, account_id)
+             where m.group_id = gone.group_id and m.account_id = gone.account_id and m.origin = $3",
+            self.table("group_member")
+        )))
+        .bind(&groups)
+        .bind(&accounts)
+        .bind(origin)
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
     }
 
     /// Removes a membership a module owns.
@@ -351,9 +425,12 @@ impl Courses {
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown group.
+    /// `not_found` for an unknown group or one of a course the actor does not see.
     pub async fn members(&self, actor: &Actor, group: GroupId) -> Result<Vec<Member>> {
         let (group, course) = self.group_and_course(group).await?;
+        if !self.sees(actor, course.scope).await? {
+            return Err(Error::not_found("courses.group_not_found"));
+        }
         let rows = sqlx::query(sql(format!(
             "select account_id, origin from {} where group_id = $1 order by added_at, account_id, origin",
             self.table("group_member")
@@ -566,17 +643,18 @@ impl Courses {
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    /// Since when a person takes part in a course without a break, when they do.
+    /// The people, among those given, who take part in a course now, each with since when without a break when it is
+    /// known; for modules that ask about a page of people at once.
     ///
     /// # Errors
     ///
     /// `unavailable` when the participants cannot be read.
-    pub async fn taking_part_since(
+    pub async fn taking_part_among(
         &self,
         course: CourseId,
-        account: PrincipalId,
-    ) -> Result<Option<kampus_common::Timestamp>> {
-        self.participants.since(course, account).await
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<kampus_common::Timestamp>>> {
+        self.participants.since_among(course, accounts).await
     }
 
     /// Whether a person takes part in a course now, by the enrolments the server knows; for modules that
@@ -589,12 +667,12 @@ impl Courses {
         self.participants.takes_part(course, account).await
     }
 
-    /// A group set with its groups, whoever asks; for modules that resolve what applies to a person.
+    /// A group set with its groups, whoever asks, read on a connection the caller holds.
     ///
     /// # Errors
     ///
     /// `not_found` (`courses.group_set_not_found`) for an unknown set.
-    pub async fn group_set(&self, id: GroupSetId) -> Result<GroupSet> {
+    pub async fn group_set_in(&self, conn: &mut PgConnection, id: GroupSetId) -> Result<GroupSet> {
         let row = sqlx::query(sql(format!(
             "select s.id, s.course_id, s.name, s.code, coalesce(array_agg(g.group_id order by g.group_id)
              filter (where g.group_id is not null), '{{}}') as groups
@@ -603,7 +681,7 @@ impl Courses {
             self.table("group_set_group")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("courses.group_set_not_found"))?;
@@ -621,10 +699,10 @@ impl Courses {
     }
 
     /// Inserts a membership of a participant; one who is a member with that origin already stays.
-    async fn insert_member(
+    async fn insert_member_in(
         &self,
-        group: &Group,
-        course: &Course,
+        conn: &mut PgConnection,
+        group: GroupId,
         account: PrincipalId,
         origin: &str,
     ) -> Result<()> {
@@ -634,12 +712,20 @@ impl Courses {
                 vec![FieldError::new("account", "participant")],
             )
         };
-        if !self.participants.takes_part(course.id, account).await? {
+        let group = self.read_group_in(&mut *conn, group, false).await?;
+        if !self
+            .participants
+            .takes_part_in(&mut *conn, group.course, account)
+            .await?
+        {
             return Err(not_participant());
         }
         if let Some(section) = group.section {
-            let section = self.section(section).await?;
-            if !self.sees(&Actor::Principal(account), section.scope).await? {
+            let section = self.read_section_in(&mut *conn, section, false).await?;
+            if !self
+                .sees_in(&mut *conn, &Actor::Principal(account), section.scope)
+                .await?
+            {
                 return Err(not_participant());
             }
         }
@@ -650,7 +736,7 @@ impl Courses {
         .bind(group.id.as_uuid())
         .bind(account.as_uuid())
         .bind(origin)
-        .execute(self.db.pool())
+        .execute(conn)
         .await
         .map_err(kampus_db::classify)
         .map_err(|e| {
@@ -720,6 +806,59 @@ impl Courses {
 }
 
 impl Courses {
+    /// Every group a person belongs to, by any origin, with its course; for modules that resolve what applies to a
+    /// person across their courses, which never show them to anyone.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn memberships_of(&self, account: PrincipalId) -> Result<Vec<(GroupId, CourseId)>> {
+        let rows = sqlx::query(sql(format!(
+            "select distinct g.id, g.course_id from {} m join {} g on g.id = m.group_id where m.account_id = $1",
+            self.table("group_member"),
+            self.table("group")
+        )))
+        .bind(account.as_uuid())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    GroupId::from_uuid(r.get("id")),
+                    CourseId::from_uuid(r.get("course_id")),
+                )
+            })
+            .collect())
+    }
+
+    /// The groups in some group sets, whoever asks.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn groups_of_sets(&self, sets: &[GroupSetId]) -> Result<Vec<(GroupSetId, GroupId)>> {
+        let ids: Vec<uuid::Uuid> = sets.iter().map(GroupSetId::as_uuid).collect();
+        let rows = sqlx::query(sql(format!(
+            "select set_id, group_id from {} where set_id = any($1)",
+            self.table("group_set_group")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                (
+                    GroupSetId::from_uuid(r.get("set_id")),
+                    GroupId::from_uuid(r.get("group_id")),
+                )
+            })
+            .collect())
+    }
+
     /// The groups of a course a person belongs to, by any origin; for modules that resolve what applies to a
     /// person, which never show them to anyone.
     ///

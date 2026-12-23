@@ -60,7 +60,7 @@ pub const OPERATIONS: &[&[Operation]] = &[RECORDS, GRADES, SCALES];
 const RECORDS: &[Operation] = &[
     Operation::get(
         "/courses/{id}/records",
-        "The tree of categories and grade records of a course",
+        "The categories and grade records of a course, with the scales and letters they use and how grades are shown",
     )
     .returns::<crate::Tree>(),
     Operation::post(
@@ -81,6 +81,12 @@ const RECORDS: &[Operation] = &[
         .body::<crate::RecordFields>()
         .returns::<crate::Record>(),
     Operation::delete("/records/{id}", "Delete a grade record").no_content(),
+    Operation::post(
+        "/records/{id}/move",
+        "Move a grade record to another category and/or place",
+    )
+    .body::<MoveRecord>()
+    .returns::<crate::Record>(),
     Operation::put("/records/{id}/lock", "Lock a grade record against changes").returns::<crate::Record>(),
     Operation::delete("/records/{id}/lock", "Unlock a grade record").returns::<crate::Record>(),
     Operation::get(
@@ -167,11 +173,21 @@ const SCALES: &[Operation] = &[
     Operation::post("/scopes/{id}/scales", "Define a scale in a scope")
         .body::<NewScale>()
         .creates::<crate::Scale>(),
+    Operation::delete(
+        "/scopes/{id}/scales/{code}",
+        "Stop offering a scale a scope defines; what is graded with it keeps it",
+    )
+    .no_content(),
     Operation::get("/scopes/{id}/letters", "The letters defined in a scope, if any")
         .returns::<Option<crate::LetterSet>>(),
     Operation::post("/scopes/{id}/letters", "Define the letters of a scope")
         .body::<NewLetters>()
         .creates::<crate::LetterSet>(),
+    Operation::delete(
+        "/scopes/{id}/letters",
+        "Remove the letters of a scope, so those of the scope above apply",
+    )
+    .no_content(),
     Operation::get("/courses/{id}/scales", "The scales a course may use").returns::<Vec<crate::Scale>>(),
     Operation::get(
         "/courses/{id}/letters",
@@ -201,6 +217,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/records/{id}",
             get(read_record).put(update_record).delete(delete_record),
         )
+        .route("/records/{id}/move", axum::routing::post(move_record))
         .route("/records/{id}/lock", put(lock_record).delete(unlock_record))
         .route(
             "/records/{id}/formula",
@@ -225,7 +242,14 @@ pub fn routes(context: &ServiceContext) -> Router {
             put(exclude_grade).delete(include_grade),
         )
         .route("/scopes/{id}/scales", get(scales_in).post(define_scale))
-        .route("/scopes/{id}/letters", get(letters_in).post(define_letters))
+        .route(
+            "/scopes/{id}/scales/{code}",
+            axum::routing::delete(withdraw_scale),
+        )
+        .route(
+            "/scopes/{id}/letters",
+            get(letters_in).post(define_letters).delete(remove_letters),
+        )
         .route("/courses/{id}/scales", get(course_scales))
         .route("/courses/{id}/letters", get(course_letters))
         .route("/courses/{id}/grader-report", get(report))
@@ -291,6 +315,17 @@ struct NewRecord {
     /// Its fields.
     #[serde(flatten)]
     fields: RecordFields,
+}
+
+/// Where a grade record goes.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct MoveRecord {
+    /// The category; the root of the course when left out.
+    #[serde(default)]
+    category: Option<CategoryId>,
+    /// Where among the records of the category.
+    #[serde(default)]
+    place: Place<RecordId>,
 }
 
 /// Grades to set.
@@ -448,6 +483,23 @@ async fn update_record(
     let updated = records.update_record(actor, record, fields, expected).await?;
     let version = updated.version;
     Ok(with_etag(Json(updated), version))
+}
+
+/// Moves a grade record to a category and a place.
+async fn move_record(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(record): Path<String>,
+    Body(to): Body<MoveRecord>,
+) -> ApiResult<Response> {
+    let record: RecordId = id(&record)?;
+    let records = shared.records()?;
+    let actor = shared
+        .acting(&caller, MANAGE, records.record_scope(record).await?)
+        .await?;
+    let moved = records.move_record(actor, record, to.category, to.place).await?;
+    let version = moved.version;
+    Ok(with_etag(Json(moved), version))
 }
 
 /// Deletes a manual grade record.
@@ -758,6 +810,30 @@ async fn define_scale(
         .define_scale(actor, scope, &body.code, body.items)
         .await?;
     Ok((StatusCode::CREATED, Json(created)).into_response())
+}
+
+/// Stops offering a scale a scope defines.
+async fn withdraw_scale(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path((scope, code)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
+    let scope: ScopeId = id(&scope)?;
+    let actor = shared.acting(&caller, MANAGE, scope).await?;
+    shared.records()?.withdraw_scale(actor, scope, &code).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Removes the letters of a scope.
+async fn remove_letters(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(scope): Path<String>,
+) -> ApiResult<StatusCode> {
+    let scope: ScopeId = id(&scope)?;
+    let actor = shared.acting(&caller, MANAGE, scope).await?;
+    shared.records()?.remove_letters(actor, scope).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The letter set that applies in a scope.

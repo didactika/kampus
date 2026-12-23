@@ -73,6 +73,7 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-enrol = { path = "../enrol" }
 bytes.workspace = true
 kampus-activities = { path = "../activities" }
 kampus-tasks = { path = "../tasks" }

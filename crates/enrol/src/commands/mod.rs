@@ -90,7 +90,6 @@ fn enrol(context: &CommandContext) -> Result<Enrol> {
         db,
         access,
         courses,
-        identity,
         users,
         clock,
         PasswordHasher::new(PasswordCost::default()),

@@ -40,6 +40,7 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod changes;
 mod formulas;
 mod grades;
 mod scales;

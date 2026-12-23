@@ -183,3 +183,39 @@ fn a_rule_without_an_end_stops_at_the_window_and_at_the_limit() {
     );
     assert_eq!(found.len(), 1000);
 }
+
+#[test]
+fn a_rule_that_began_long_ago_gives_the_same_as_when_it_is_followed_from_its_start() {
+    let start = "2020-01-31T07:30:00Z";
+    let (from, to) = ("2022-05-10T00:00:00Z", "2022-08-20T00:00:00Z");
+    for rule in [
+        "FREQ=DAILY;INTERVAL=3",
+        "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU",
+        "FREQ=WEEKLY",
+        "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15",
+        "FREQ=MONTHLY",
+        "FREQ=YEARLY;UNTIL=20220601",
+    ] {
+        let followed: Vec<String> = occurrences(rule, start, "Europe/Madrid", start, to)
+            .into_iter()
+            .filter(|at| at.as_str() >= from)
+            .collect();
+        assert_eq!(
+            occurrences(rule, start, "Europe/Madrid", from, to),
+            followed,
+            "{rule}"
+        );
+    }
+}
+
+#[test]
+fn a_rule_that_names_a_day_no_period_has_gives_only_its_start() {
+    let found = occurrences(
+        "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31",
+        "2030-02-10T09:00:00Z",
+        "UTC",
+        "2030-01-01T00:00:00Z",
+        "2030-12-31T00:00:00Z",
+    );
+    assert_eq!(found, ["2030-02-10T09:00:00Z"]);
+}

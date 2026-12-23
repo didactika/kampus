@@ -77,7 +77,7 @@ export async function courseData(id: string): Promise<CourseData> {
     listing,
     reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
     listing.then((all) => modulesOf(all)),
-    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
+    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [], scales: [], letters: null, display: { kind: "points", decimals: 2 } }),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),

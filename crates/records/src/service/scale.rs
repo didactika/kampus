@@ -126,6 +126,7 @@ impl Records {
             return Err(Error::validation("records.scale_invalid", problems));
         }
         let mut tx = self.db.begin().await?;
+        self.versioning_in(&mut tx, "scale", scope).await?;
         let row = sqlx::query(sql(format!(
             "insert into {t} (id, scope_id, code, version, items)
              select $1, $2, $3, coalesce(max(version), 0) + 1, $4 from {t} where scope_id = $2 and code = $3
@@ -141,6 +142,80 @@ impl Records {
         .map_err(kampus_db::classify)?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(scale(&row))
+    }
+
+    /// Makes the definitions of a scope come one after another, so two people who define one at once get two versions.
+    async fn versioning_in(&self, conn: &mut PgConnection, table: &str, scope: ScopeId) -> Result<()> {
+        sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("{}:{scope}", self.table(table)))
+            .execute(conn)
+            .await
+            .map(drop)
+            .map_err(kampus_db::classify)
+    }
+
+    /// Stops offering a scale a scope defines, so the one of the scope above with its code, if any, is offered again;
+    /// needs `records.manage` in the scope. The records that grade with one of its versions keep it, and defining the
+    /// code again adds the next version.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied`, `not_found` (`records.scale_not_found`) for a code the scope does not offer.
+    pub async fn withdraw_scale(&self, actor: &Actor, scope: ScopeId, code: &str) -> Result<()> {
+        self.access.require(actor, MANAGE, scope).await?;
+        let withdrawn = sqlx::query(sql(format!(
+            "update {} set withdrawn_at = now() where scope_id = $1 and code = $2 and withdrawn_at is null",
+            self.table("scale")
+        )))
+        .bind(scope.as_uuid())
+        .bind(code)
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        if withdrawn == 0 {
+            return Err(Error::not_found("records.scale_not_found"));
+        }
+        Ok(())
+    }
+
+    /// Removes the letters a scope defines, so those of the scope above, if any, apply again; needs `records.manage` in
+    /// the scope.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied`, `not_found` (`records.letters_not_found`) for a scope without letters of its own.
+    pub async fn remove_letters(&self, actor: &Actor, scope: ScopeId) -> Result<()> {
+        self.access.require(actor, MANAGE, scope).await?;
+        let removed = sqlx::query(sql(format!(
+            "delete from {} where scope_id = $1",
+            self.table("letter_set")
+        )))
+        .bind(scope.as_uuid())
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        if removed == 0 {
+            return Err(Error::not_found("records.letters_not_found"));
+        }
+        Ok(())
+    }
+
+    /// Some versions of scales, whoever asks.
+    pub(crate) async fn scales_by_id(&self, ids: &[uuid::Uuid]) -> Result<Vec<Scale>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = sqlx::query(sql(format!(
+            "select id, scope_id, code, version, items from {} where id = any($1) order by code, version, id",
+            self.table("scale")
+        )))
+        .bind(ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows.iter().map(scale).collect())
     }
 
     /// The scales available in a scope: the latest version of each code defined there or above, the nearest
@@ -159,7 +234,7 @@ impl Records {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let chain = self.chain_in(&mut conn, scope).await?;
         let rows = sqlx::query(sql(format!(
-            "select id, scope_id, code, version, items from {} where scope_id = any($1)
+            "select id, scope_id, code, version, items from {} where scope_id = any($1) and withdrawn_at is null
              order by version desc, code",
             self.table("scale")
         )))
@@ -193,35 +268,37 @@ impl Records {
     }
 
     /// The version of a scale a course may use: it is defined in the course or above.
-    async fn scale_for_course(&self, course: &Course, id: ScaleId) -> Result<Scale> {
-        let row = sqlx::query(sql(format!(
-            "select id, scope_id, code, version, items from {} where id = $1",
+    async fn scale_for_course_in(
+        &self,
+        conn: &mut PgConnection,
+        course: &Course,
+        id: ScaleId,
+    ) -> Result<Scale> {
+        let chain = self.chain_in(conn, course.scope).await?;
+        sqlx::query(sql(format!(
+            "select id, scope_id, code, version, items from {} where id = $1 and scope_id = any($2)",
             self.table("scale")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .bind(chain.iter().map(ScopeId::as_uuid).collect::<Vec<_>>())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
-        .ok_or_else(|| Error::not_found("records.scale_not_found"))?;
-        let found = scale(&row);
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        if self
-            .chain_in(&mut conn, course.scope)
-            .await?
-            .contains(&found.scope)
-        {
-            Ok(found)
-        } else {
-            Err(Error::not_found("records.scale_not_found"))
-        }
+        .map(|row| scale(&row))
+        .ok_or_else(|| Error::not_found("records.scale_not_found"))
     }
 
     /// The fields of a record with what its type decides: a scale record takes the range of its scale,
     /// from the first item to the last, and only a scale record has a scale.
-    pub(crate) async fn prepared(&self, course: &Course, mut fields: RecordFields) -> Result<RecordFields> {
+    pub(crate) async fn prepared_in(
+        &self,
+        conn: &mut PgConnection,
+        course: &Course,
+        mut fields: RecordFields,
+    ) -> Result<RecordFields> {
         match (fields.grade_type, fields.scale) {
             (GradeType::Scale, Some(id)) => {
-                let found = self.scale_for_course(course, id).await?;
+                let found = self.scale_for_course_in(conn, course, id).await?;
                 fields.min = Decimal::ONE;
                 fields.max = Decimal::from(found.items.len());
             }
@@ -250,6 +327,13 @@ impl Records {
     /// of them starting at 0, with different percentages and short letters.
     pub async fn define_letters(&self, actor: &Actor, scope: ScopeId, bands: Vec<Band>) -> Result<LetterSet> {
         self.access.require(actor, MANAGE, scope).await?;
+        let bands: Vec<Band> = bands
+            .into_iter()
+            .map(|b| Band {
+                min_percent: b.min_percent.round_dp(5),
+                letter: b.letter.trim().to_owned(),
+            })
+            .collect();
         let mut problems = Vec::new();
         let percentages: HashSet<Decimal> = bands.iter().map(|b| b.min_percent).collect();
         if bands.is_empty() || bands.len() > 20 || percentages.len() != bands.len() {
@@ -266,7 +350,7 @@ impl Records {
         }
         if bands
             .iter()
-            .any(|b| b.letter.trim().is_empty() || b.letter.chars().count() > TEXT_LIMIT)
+            .any(|b| b.letter.is_empty() || b.letter.chars().count() > TEXT_LIMIT)
         {
             problems.push(problem("letter", "length"));
         }
@@ -274,6 +358,7 @@ impl Records {
             return Err(Error::validation("records.letters_invalid", problems));
         }
         let mut tx = self.db.begin().await?;
+        self.versioning_in(&mut tx, "letter_set", scope).await?;
         let id: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "insert into {t} (id, scope_id, version)
              select $1, $2, coalesce(max(version), 0) + 1 from {t} where scope_id = $2 returning id",
@@ -291,64 +376,65 @@ impl Records {
             )))
             .bind(id)
             .bind(band.min_percent)
-            .bind(band.letter.trim())
+            .bind(&band.letter)
             .execute(&mut *tx)
             .await
             .map_err(kampus_db::classify)?;
         }
         tx.commit().await.map_err(kampus_db::classify)?;
-        self.letter_set_by_id(LetterSetId::from_uuid(id)).await
+        self.letter_set_by_id(id)
+            .await?
+            .ok_or_else(|| Error::not_found("records.letters_not_found"))
     }
 
     /// A letter set with its bands, from the highest percentage down.
-    async fn letter_set_by_id(&self, id: LetterSetId) -> Result<LetterSet> {
-        let row = sqlx::query(sql(format!(
-            "select id, scope_id, version from {} where id = $1",
-            self.table("letter_set")
-        )))
-        .bind(id.as_uuid())
-        .fetch_one(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let bands = sqlx::query(sql(format!(
-            "select min_percent, letter from {} where letter_set_id = $1 order by min_percent desc",
+    async fn letter_set_by_id(&self, id: uuid::Uuid) -> Result<Option<LetterSet>> {
+        let rows = sqlx::query(sql(format!(
+            "select s.id, s.scope_id, s.version, b.min_percent, b.letter from {} s join {} b on b.letter_set_id = s.id
+             where s.id = $1 order by b.min_percent desc",
+            self.table("letter_set"),
             self.table("letter_band")
         )))
-        .bind(id.as_uuid())
+        .bind(id)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(LetterSet {
-            id,
-            scope: ScopeId::from_uuid(row.get("scope_id")),
-            version: row.get("version"),
-            bands: bands
+        Ok(rows.first().map(|set| LetterSet {
+            id: LetterSetId::from_uuid(set.get("id")),
+            scope: ScopeId::from_uuid(set.get("scope_id")),
+            version: set.get("version"),
+            bands: rows
                 .iter()
                 .map(|b| Band {
                     min_percent: b.get::<Decimal, _>("min_percent").normalize(),
                     letter: b.get("letter"),
                 })
                 .collect(),
-        })
+        }))
     }
 
     /// The letter set that applies in a scope: the latest version of the nearest scope that has one.
-    async fn applicable_letters(&self, scope: ScopeId) -> Result<Option<LetterSet>> {
+    pub(crate) async fn applicable_letters(&self, scope: ScopeId) -> Result<Option<LetterSet>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        for at in self.chain_in(&mut conn, scope).await? {
-            let found: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                "select id from {} where scope_id = $1 order by version desc limit 1",
-                self.table("letter_set")
-            )))
-            .bind(at.as_uuid())
-            .fetch_optional(&mut *conn)
-            .await
-            .map_err(kampus_db::classify)?;
-            if let Some(id) = found {
-                return Ok(Some(self.letter_set_by_id(LetterSetId::from_uuid(id)).await?));
-            }
+        let chain: Vec<uuid::Uuid> = self
+            .chain_in(&mut conn, scope)
+            .await?
+            .iter()
+            .map(ScopeId::as_uuid)
+            .collect();
+        let nearest: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where scope_id = any($1) order by array_position($1, scope_id), version desc limit 1",
+            self.table("letter_set")
+        )))
+        .bind(&chain)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        drop(conn);
+        match nearest {
+            Some(id) => self.letter_set_by_id(id).await,
+            None => Ok(None),
         }
-        Ok(None)
     }
 
     /// The letter set that applies in a scope.

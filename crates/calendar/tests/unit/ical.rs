@@ -52,6 +52,7 @@ fn event(uid: &str, title: &str) -> Event {
         starts_at: at("2030-01-07T09:00:00Z"),
         ends_at: at("2030-01-07T10:00:00Z"),
         all_day: false,
+        time_zone: None,
         recurrence: Some("FREQ=WEEKLY;COUNT=3".to_owned()),
     }
 }
@@ -101,4 +102,33 @@ END:VCALENDAR\r\n";
         "an hour without an end"
     );
     assert_eq!(events[2].recurrence, None, "a rule it cannot follow is dropped");
+}
+
+#[test]
+fn an_alarm_or_a_changed_occurrence_does_not_replace_the_event_it_belongs_to() {
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Class\r\nDESCRIPTION:Room 2\r\n\
+DTSTART:20300107T090000Z\r\nDTEND:20300107T100000Z\r\nRRULE:FREQ=WEEKLY\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID:20300114T090000Z\r\nSUMMARY:Class (moved)\r\n\
+DTSTART:20300115T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let events = read(text);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].title, "Class");
+    assert_eq!(events[0].description.as_deref(), Some("Room 2"));
+    assert_eq!(events[0].recurrence.as_deref(), Some("FREQ=WEEKLY"));
+}
+
+#[test]
+fn a_whole_day_is_written_as_the_day_of_its_time_zone() {
+    let day = Event {
+        starts_at: at("2030-06-30T22:00:00Z"),
+        ends_at: at("2030-07-01T22:00:00Z"),
+        all_day: true,
+        time_zone: Some("Europe/Madrid".to_owned()),
+        recurrence: None,
+        ..event("1@kampus", "Holiday")
+    };
+    let text = write("My calendar", &[day], at("2030-01-01T00:00:00Z"));
+    assert!(text.contains("DTSTART;VALUE=DATE:20300701"), "{text}");
+    assert!(text.contains("DTEND;VALUE=DATE:20300702"));
 }

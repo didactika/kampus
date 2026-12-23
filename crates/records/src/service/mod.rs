@@ -35,13 +35,16 @@
 //! The service API of records, one file per area, and what they share: reading categories, records and
 //! grades from their rows, the numbers a record accepts, and the events.
 
+pub mod activity;
 pub mod category;
 pub mod export;
 pub mod formula;
 pub mod grade;
 pub mod recalc;
 pub mod record;
+pub mod report;
 pub mod scale;
+mod visibility;
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
@@ -198,18 +201,33 @@ pub(crate) fn problem(field: &str, rule: &str) -> FieldError {
     FieldError::new(field, rule)
 }
 
+/// How a change holds a record until its transaction ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Lock {
+    /// Only read.
+    None,
+    /// Kept as it is, while others may hold it the same way: to write grades on it.
+    Keep,
+    /// Held to change it. Its key stays free, so the recalculation may write grades on it meanwhile.
+    Change,
+}
+
 impl Records {
     /// A grade record in any state, whoever asks.
     pub(crate) async fn record_in(
         &self,
         conn: &mut PgConnection,
         id: RecordId,
-        lock: bool,
+        lock: Lock,
     ) -> Result<Record> {
         let row = sqlx::query(sql(format!(
             "select {RECORD_COLUMNS} from {} where id = $1 {}",
             self.table("record"),
-            if lock { "for update" } else { "" }
+            match lock {
+                Lock::None => "",
+                Lock::Keep => "for share",
+                Lock::Change => "for no key update",
+            }
         )))
         .bind(id.as_uuid())
         .fetch_optional(&mut *conn)
@@ -222,7 +240,7 @@ impl Records {
     /// A grade record, whoever asks.
     pub(crate) async fn stored_record(&self, id: RecordId) -> Result<Record> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        self.record_in(&mut conn, id, false).await
+        self.record_in(&mut conn, id, Lock::None).await
     }
 
     /// A category in any state, whoever asks.
@@ -235,7 +253,7 @@ impl Records {
         let row = sqlx::query(sql(format!(
             "select {CATEGORY_COLUMNS} from {} where id = $1 {}",
             self.table("category"),
-            if lock { "for update" } else { "" }
+            if lock { "for no key update" } else { "" }
         )))
         .bind(id.as_uuid())
         .fetch_optional(&mut *conn)
@@ -245,8 +263,7 @@ impl Records {
         Ok(category(&row))
     }
 
-    /// Publishes an event about a record, and about a person when there is one, in the transaction of the
-    /// change.
+    /// Publishes an event about a record in the transaction of the change.
     pub(crate) async fn publish_in(
         &self,
         conn: &mut PgConnection,
@@ -256,17 +273,47 @@ impl Records {
         account: Option<PrincipalId>,
         actor: Option<uuid::Uuid>,
     ) -> Result<()> {
-        let mut payload = json!({ "record": record, "course": course.id });
-        if let Some(account) = account {
-            payload["account"] = json!(account);
-        }
-        let mut event = kampus_events::Publish::new(code, Some(record.as_uuid()), payload);
-        event.scope = Some(course.scope.as_uuid());
-        event.actor = actor;
-        event.summary = Some(format!("{code} {record}"));
         kampus_events::Events::new(self.db.clone())
-            .publish_in(conn, event)
+            .publish_in(conn, about(code, course, record, account, actor))
             .await
             .map(drop)
     }
+
+    /// Publishes an event about the grade of each person on each record, in the transaction of the change.
+    pub(crate) async fn publish_grades_in(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        course: &Course,
+        grades: &[(RecordId, PrincipalId)],
+        actor: Option<uuid::Uuid>,
+    ) -> Result<()> {
+        let events = grades
+            .iter()
+            .map(|(record, account)| about(code, course, *record, Some(*account), actor))
+            .collect();
+        kampus_events::Events::new(self.db.clone())
+            .publish_many_in(conn, events)
+            .await
+            .map(drop)
+    }
+}
+
+/// An event about a record, and about a person when there is one.
+fn about<'a>(
+    code: &'a str,
+    course: &Course,
+    record: RecordId,
+    account: Option<PrincipalId>,
+    actor: Option<uuid::Uuid>,
+) -> kampus_events::Publish<'a> {
+    let mut payload = json!({ "record": record, "course": course.id });
+    if let Some(account) = account {
+        payload["account"] = json!(account);
+    }
+    let mut event = kampus_events::Publish::new(code, Some(record.as_uuid()), payload);
+    event.scope = Some(course.scope.as_uuid());
+    event.actor = actor;
+    event.summary = Some(format!("{code} {record}"));
+    event
 }

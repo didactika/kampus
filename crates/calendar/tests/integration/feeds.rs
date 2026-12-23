@@ -80,7 +80,7 @@ async fn a_feed_gives_what_its_owner_sees_until_it_is_revoked() {
         .unwrap();
     let (feed, secret) = w.calendar.create_feed(&w.lea, "Phone").await.unwrap();
     assert_eq!(secret.len(), 64);
-    let text = w.calendar.feed_calendar(&secret).await.unwrap();
+    let text = w.calendar.feed_calendar(&secret, &w.services).await.unwrap();
     assert!(text.contains("SUMMARY:Exam"), "{text}");
     assert!(text.contains("SUMMARY:Study"));
     assert!(!text.contains("Not hers"));
@@ -91,9 +91,30 @@ async fn a_feed_gives_what_its_owner_sees_until_it_is_revoked() {
     );
     w.calendar.revoke_feed(&w.lea, feed.id).await.unwrap();
     assert_eq!(
-        w.calendar.feed_calendar(&secret).await.unwrap_err().kind(),
+        w.calendar
+            .feed_calendar(&secret, &w.services)
+            .await
+            .unwrap_err()
+            .kind(),
         ErrorKind::NotFound
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_feed_has_the_dates_of_activities_and_only_the_calendars_its_owner_follows() {
+    let w = world().await;
+    let due = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc() + time::Duration::days(3));
+    w.quiz(&w.course, "Quiz 1", &due.to_string()).await;
+    let other = w.another_course("CHE101", &w.max).await;
+    w.calendar
+        .create_entry(&w.admin, Some(other.scope), soon("Lab"))
+        .await
+        .unwrap();
+    let (_, secret) = w.calendar.create_feed(&w.lea, "Phone").await.unwrap();
+    let text = w.calendar.feed_calendar(&secret, &w.services).await.unwrap();
+    assert!(text.contains("SUMMARY:Quiz 1"), "{text}");
+    assert!(!text.contains("SUMMARY:Lab"));
     w.drop().await;
 }
 

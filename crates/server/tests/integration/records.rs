@@ -350,6 +350,98 @@ async fn grades_survive_the_end_of_a_participation_and_come_back_with_it() {
 
 #[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one session read from top to bottom")]
+async fn a_course_is_graded_with_a_scale_and_shown_with_letters() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.course(&admin).await;
+    let (lea_id, _) = site.learner(&admin, "lea@example.org").await;
+    let read = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/courses/{course}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    let scope = read.body["scope"].as_str().unwrap().to_owned();
+    let base = format!("/api/v1/records/courses/{course}");
+    let scopes = format!("/api/v1/records/scopes/{scope}");
+    let send = async |method: Method, path: String, body: Option<serde_json::Value>| {
+        let version: &[(&str, &str)] = if method == Method::PUT {
+            &[("if-match", "\"0\"")]
+        } else {
+            &[]
+        };
+        let answer = site.call(method, &path, Some(&admin), version, body).await;
+        assert!(answer.status.is_success(), "{path}: {}", answer.body);
+        answer.body
+    };
+
+    let scale = json!({ "code": "quality", "items": ["Poor", "Good", "Excellent"] });
+    let scale = send(Method::POST, format!("{scopes}/scales"), Some(scale)).await;
+    let bands =
+        json!({ "bands": [{ "min_percent": 0, "letter": "F" }, { "min_percent": 60, "letter": "A" }] });
+    send(Method::POST, format!("{scopes}/letters"), Some(bands)).await;
+    let settings = format!("/api/v1/settings/scopes/{scope}/records.display");
+    send(Method::PUT, settings, Some(json!({ "value": "letter" }))).await;
+    let offered = send(Method::GET, format!("{base}/scales"), None).await;
+    assert_eq!(offered[0]["id"], scale["id"]);
+
+    let item = json!({ "title": "Talk", "grade_type": "scale", "scale": scale["id"] });
+    let record = send(Method::POST, format!("{base}/records/items"), Some(item)).await;
+    let record = record["id"].as_str().unwrap().to_owned();
+    let grades = json!({ "grades": [{ "account": lea_id, "raw": 2 }] });
+    send(
+        Method::PUT,
+        format!("/api/v1/records/records/{record}/grades"),
+        Some(grades),
+    )
+    .await;
+    let category = json!({ "name": "Orals", "method": "mean" });
+    let category = send(Method::POST, format!("{base}/records/categories"), Some(category)).await;
+    let to = json!({ "category": category["id"], "place": { "at": "last" } });
+    let moved = send(
+        Method::POST,
+        format!("/api/v1/records/records/{record}/move"),
+        Some(to),
+    )
+    .await;
+    assert_eq!(moved["category"], category["id"]);
+
+    send(Method::DELETE, format!("{scopes}/scales/quality"), None).await;
+    let tree = send(Method::GET, format!("{base}/records"), None).await;
+    assert_eq!(tree["scales"][0]["items"][1], "Good", "{tree}");
+    assert_eq!(tree["letters"]["bands"][0]["letter"], "A");
+    assert_eq!(tree["display"], json!({ "kind": "letter", "decimals": 2 }));
+
+    let asked = send(
+        Method::POST,
+        format!("{base}/exports"),
+        Some(json!({ "include_inactive": true })),
+    )
+    .await;
+    let records = site.context.service::<kampus_records::Records>().unwrap();
+    assert_eq!(records.run_exports(&site.context).await.unwrap(), 1);
+    let export = asked["id"].as_str().unwrap();
+    let done = send(Method::GET, format!("/api/v1/records/exports/{export}"), None).await;
+    let files = site.context.service::<kampus_files::Files>().unwrap();
+    let file = done["file"].as_str().unwrap().parse().unwrap();
+    let content = files
+        .read_content(kampus_files::FileId::from_uuid(file))
+        .await
+        .unwrap();
+    let csv = String::from_utf8(content.to_vec()).unwrap();
+    assert!(csv.contains(",Good"), "the item, not its number: {csv}");
+
+    send(Method::DELETE, format!("{scopes}/letters"), None).await;
+    let letters = send(Method::GET, format!("{base}/letters"), None).await;
+    assert!(letters.is_null());
+    site.drop().await;
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one session read from top to bottom")]
 async fn a_teacher_exports_the_grades_of_a_course_as_a_file_only_they_read() {
     let site = site().await;
     let admin = site.session("admin").await;
