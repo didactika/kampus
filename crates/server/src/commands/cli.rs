@@ -106,6 +106,8 @@ enum Command {
     /// Print what every module of the build declares (permissions, settings, features, terms, events,
     /// notification types, jobs) as JSON, without a configuration or a database.
     Reference,
+    /// Print the description of the API of the build (`OpenAPI`) as JSON, without a configuration or a database.
+    Openapi,
     /// A component and one of its commands: `kampus-server identity purge`.
     #[command(external_subcommand)]
     Component(Vec<String>),
@@ -154,6 +156,10 @@ pub async fn run() -> ExitCode {
             ))
             .unwrap_or_default(),
         );
+        return ExitCode::SUCCESS;
+    }
+    if let Some(Command::Openapi) = cli.command {
+        print(&serde_json::to_string_pretty(&crate::http::api_of_the_build()).unwrap_or_default());
         return ExitCode::SUCCESS;
     }
     let config = match Config::from_environment() {
@@ -221,7 +227,11 @@ async fn execute(command: Command, config: &Config) -> kampus_common::Result<()>
     match command {
         Command::Serve => super::serve(config).await,
         Command::Component(arguments) => component(config, &arguments).await,
-        Command::Install { .. } | Command::PushKey | Command::SecretKey | Command::Reference => Ok(()),
+        Command::Install { .. }
+        | Command::PushKey
+        | Command::SecretKey
+        | Command::Reference
+        | Command::Openapi => Ok(()),
         Command::Upgrade { new_installation } => {
             let applied = super::upgrade(config, new_installation).await?;
             report(&format!(

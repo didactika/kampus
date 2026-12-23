@@ -40,3 +40,11 @@ services:
     working_dir: /repo
     volumes:
       - ../..:/repo
+      - registry:/usr/local/cargo/registry
+      - target:/target
+    environment:
+      CARGO_TARGET_DIR: /target
+
+volumes:
+  registry:
+  target:

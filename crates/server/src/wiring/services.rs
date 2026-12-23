@@ -291,16 +291,21 @@ impl Services {
         })
     }
 
-    /// The routes every module of the build declares, each under the name of its module, so the routes of
-    /// two modules never meet whatever they add.
+    /// The routes of every module of the build.
     pub fn routes(&self) -> axum::Router {
-        MODULES
-            .iter()
-            .fold(axum::Router::new(), |router, module| match module.routes {
-                Some(routes) => router.nest(&format!("/{}", module.name), routes(&self.context)),
-                None => router,
-            })
+        routes(MODULES, &self.context)
     }
+}
+
+/// The routes some modules declare, each under the name of its module, so the routes of two modules never meet
+/// whatever they add. Without services in the context they can be described, and answer nothing.
+pub fn routes(modules: &[&Module], context: &ServiceContext) -> axum::Router {
+    modules
+        .iter()
+        .fold(axum::Router::new(), |router, module| match module.routes {
+            Some(routes) => router.nest(&format!("/{}", module.name), routes(context)),
+            None => router,
+        })
 }
 
 /// The services of a context with those the modules register themselves, in their order.

@@ -35,7 +35,8 @@
 /**
  * Adds, updates and removes the plugins of other repositories. A plugin is brought to the folder of its type, at the
  * commit written in `plugins.toml`, so everything that builds Kampus finds it where it finds its own: the workspace of
- * Rust, that of npm, the texts and the icons. Then the registries and the lock files are written again.
+ * Rust, that of npm, the texts and the icons. Then the registries, the lock files and the description of the API are
+ * written again, so a plugin that does not compile with this build is told here and not when the images are built.
  *
  * Usage: node tools/plugins/plugins.mjs <command>
  *   add <git address> [--tag <tag> | --branch <branch> | --commit <commit>] [--path <folder in the repository>]
@@ -47,7 +48,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILE, declare, declared, folderOf } from './registry.mjs';
-import { Refused, attempt, bring, run } from './source.mjs';
+import { DESCRIPTIONS, Refused, attempt, bring, run } from './source.mjs';
 
 /** Whether a program is there. */
 function has(program) {
@@ -82,6 +83,21 @@ function register(root) {
     } catch (error) {
       throw new Refused(`${program} cannot resolve what the plugin needs:\n${String(error.stderr).trim()}`);
     }
+  }
+  describe(root);
+}
+
+/** Compiles the server with the plugins that are here now, and writes what it says of itself. */
+function describe(root) {
+  if (!has('cargo')) return say('Run cargo test -p kampus-server with KAMPUS_UPDATE_OPENAPI=1 and KAMPUS_UPDATE_REFERENCE=1: cargo is not here.');
+  say('Compiling the server with its plugins, to describe its API. The first time it takes some minutes.');
+  try {
+    for (const [command, file] of Object.entries(DESCRIPTIONS)) {
+      const said = run('cargo', ['run', '--quiet', '--locked', '--package', 'kampus-server', '--', command], { cwd: root });
+      fs.writeFileSync(path.join(root, file), `${said}\n`);
+    }
+  } catch (error) {
+    throw new Refused(`the server does not compile with it:\n${String(error.stderr).trim()}`);
   }
 }
 

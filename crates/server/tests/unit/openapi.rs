@@ -40,6 +40,7 @@ use axum::routing::{get, post};
 use kampus_module::{Module, Operation, ServiceContext};
 use kampus_server::http::openapi::{coverage, document, routes_of};
 use kampus_server::wiring::registry::MODULES;
+use kampus_server::wiring::services::routes;
 use serde_json::Value;
 
 /// A handler that does nothing.
@@ -115,13 +116,14 @@ fn router() -> Router {
 
 /// Every module of the build, with the routes it mounts on services it does not have.
 fn every_route() -> Router {
-    let context = ServiceContext::default();
-    MODULES
-        .iter()
-        .fold(Router::new(), |router, module| match module.routes {
-            Some(routes) => router.nest(&format!("/{}", module.name), routes(&context)),
-            None => router,
-        })
+    routes(MODULES, &ServiceContext::default())
+}
+
+#[test]
+fn the_build_describes_its_api_without_an_installation() {
+    let snapshot = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/sdk/openapi.json");
+    let known: Value = serde_json::from_str(&std::fs::read_to_string(snapshot).unwrap()).unwrap();
+    assert_eq!(kampus_server::http::api_of_the_build(), known);
 }
 
 /// Whether every `schema` of a media type, and every schema of the components, is an object, as OpenAPI

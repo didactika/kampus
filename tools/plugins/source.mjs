@@ -42,12 +42,16 @@ import { FILE, declared, describe, folderOf, types } from './registry.mjs';
 /** What stops a command, told without a trace. */
 export class Refused extends Error {}
 
+/** What the server says of its build, by the command that says it: the API the client takes its types from, and what
+ *  every module declares. */
+export const DESCRIPTIONS = { openapi: 'web/sdk/openapi.json', reference: 'docs/03-design/reference.json' };
+
 /** What of a repository is not the plugin. */
 const LEFT_OUT = new Set(['.git', 'target', 'node_modules']);
 
 /** Runs a program and returns what it prints. */
 export function run(program, args, options = {}) {
-  return execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options }).trim();
+  return execFileSync(program, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], ...options }).trim();
 }
 
 /** Runs git, and tells what it said when it fails. */
@@ -114,7 +118,7 @@ export function bring(root, source, expected) {
 }
 
 /** What a change of the plugins writes besides their folders and what is written from them. */
-const FILES = [FILE, 'Cargo.lock', 'package-lock.json'];
+const FILES = [FILE, 'Cargo.lock', 'package-lock.json', ...Object.values(DESCRIPTIONS)];
 
 /**
  * Makes a change of the plugins whole or not at all: when it fails, their folders, their file and the lock files are
