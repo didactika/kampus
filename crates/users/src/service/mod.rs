@@ -40,3 +40,4 @@ pub mod picture;
 pub mod preference;
 pub mod profile;
 pub mod reference;
+pub mod role;

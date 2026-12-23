@@ -37,7 +37,7 @@
 //! group of the course; one occurrence of a repeating entry can be cancelled or moved without copying it.
 
 use jiff::tz::TimeZone;
-use kampus_access::{Actor, PrincipalId, ScopeId};
+use kampus_access::{Actor, PrincipalId, ScopeId, person_only};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
 use serde_json::json;
@@ -184,7 +184,7 @@ impl Calendar {
     }
 
     /// Whether an actor sees an entry: in a scope they see with `calendar.view` there, and for a group as one of its
-    /// members or with `calendar.manage`; a personal one only its owner.
+    /// members or with `calendar.manage`; a personal one only its owner, never through an API token.
     async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
         match (found.scope, found.owner) {
             (Some(scope), _) => {
@@ -205,7 +205,7 @@ impl Calendar {
                 let mine = self.courses.memberships_of(account).await?;
                 Ok(mine.iter().any(|(g, _)| *g == group))
             }
-            (None, Some(owner)) => Ok(person(actor) == Some(owner)),
+            (None, Some(owner)) => Ok(person(actor) == Some(owner) && person_only().is_ok()),
             (None, None) => Ok(false),
         }
     }
@@ -214,7 +214,7 @@ impl Calendar {
     async fn require_changing(&self, conn: &mut PgConnection, actor: &Actor, found: &Entry) -> Result<()> {
         match (found.scope, found.owner) {
             (Some(scope), _) => self.access.require_in(conn, actor, MANAGE, scope).await,
-            (None, Some(owner)) if person(actor) == Some(owner) => Ok(()),
+            (None, Some(owner)) if person(actor) == Some(owner) => person_only(),
             _ => Err(Error::not_found("calendar.entry_not_found")),
         }
     }
@@ -273,12 +273,12 @@ impl Calendar {
         scope: Option<ScopeId>,
         fields: EntryFields,
     ) -> Result<Entry> {
-        let owner = match scope {
-            Some(scope) => {
-                self.access.require(actor, MANAGE, scope).await?;
-                None
-            }
-            None => Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?),
+        let owner = if let Some(scope) = scope {
+            self.access.require(actor, MANAGE, scope).await?;
+            None
+        } else {
+            person_only()?;
+            Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?)
         };
         let ok = checked(&fields)?;
         let mut tx = self.db.begin().await?;
@@ -339,7 +339,6 @@ impl Calendar {
         fields: EntryFields,
         expected_version: Option<i32>,
     ) -> Result<Entry> {
-        let ok = checked(&fields)?;
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
         self.require_changing(&mut tx, actor, &stored).await?;
@@ -349,6 +348,7 @@ impl Calendar {
                     .with_param("version", stored.version.to_string()),
             );
         }
+        let ok = checked(&fields)?;
         if fields.group != stored.group {
             self.check_group(&mut tx, stored.scope, fields.group).await?;
         }

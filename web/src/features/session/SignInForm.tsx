@@ -37,7 +37,8 @@
 
 /**
  * The sign-in: the name and the password first, then, when the account has one, a second factor (a code of the
- * authenticator app, a code sent by email or a recovery code). One clear message when something is not right.
+ * authenticator app, a code sent by email or a recovery code). An account that must give one and has none sets up its
+ * authenticator app there. One clear message when something is not right.
  */
 
 import Alert from "@mui/material/Alert";
@@ -55,9 +56,14 @@ import { Button, Icon, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
-import { isAbsent } from "../../api/problem";
+import { ApiError, isAbsent } from "../../api/problem";
+import type { TotpSetup } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { takeFragment } from "../access/link-token";
+import { AppKey } from "../account/AppKey";
+import { RecoveryCodesDialog } from "../account/RecoveryCodesDialog";
+import { Failure } from "../shell/Failure";
+import { useRead } from "../shell/useRead";
 import { AuthHeading } from "./AuthHeading";
 import { PasswordField } from "./PasswordField";
 import { ProviderButtons, type SignInOptions } from "./ProviderButtons";
@@ -71,22 +77,22 @@ type Answer =
 /** A way of proving the second factor this form offers. */
 type Method = "totp" | "email" | "recovery_code";
 
-/** A pending sign-in that waits for its second factor. */
+/** A pending sign-in that waits for its second factor; without a way to prove one, the account has none yet. */
 interface Pending {
   readonly challenge: string;
   readonly methods: readonly Method[];
 }
 
-/** The ways of proving a second factor the account has, plus its recovery codes. */
+/** The ways of proving a second factor the account has that this form offers, plus its recovery codes. */
 function methodsOf(kinds: readonly string[]): Method[] {
   const offered = kinds.filter((kind): kind is Method => kind === "totp" || kind === "email");
-  return offered.length > 0 ? [...offered, "recovery_code"] : [];
+  return kinds.length > 0 ? [...offered, "recovery_code"] : [];
 }
 
 /** The props of `SignInForm`. */
 export interface SignInFormProps {
   /** Why the person is asked to sign in again. */
-  readonly notice?: string;
+  readonly notice?: { readonly text: string; readonly tone: "success" | "info" };
   /** Why the sign-in through a provider did not end well. */
   readonly refusal?: string;
   /** The other ways into the campus. */
@@ -111,7 +117,7 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
     if (taken.current) return;
     taken.current = true;
     const left = takeFragment();
-    if (left["challenge"]) setPending({ challenge: left["challenge"], methods: methodsOf((left["methods"] ?? "").split(",")) });
+    if (left["challenge"]) setPending({ challenge: left["challenge"], methods: methodsOf((left["methods"] ?? "").split(",").filter(Boolean)) });
     if (left["link"]) setLink(left["link"]);
   }, []);
 
@@ -145,15 +151,24 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
     }
   }
 
-  if (pending) return <SecondFactor pending={pending} onSignedIn={enter} onBack={() => setPending(null)} />;
+  /** Goes back to the name and the password, and says why when the second factor did not pass. */
+  function back(why = "") {
+    setPending(null);
+    setProblem(why);
+  }
+
+  if (pending) {
+    const Step = pending.methods.length ? SecondFactor : SetUpFactor;
+    return <Step pending={pending} onSignedIn={enter} onBack={back} />;
+  }
 
   return (
     <>
       <AuthHeading title={t("signin.welcome")} lead={t("signin.lead")} />
       <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void submit(event)} aria-label={t("signin.title")}>
         {notice ? (
-          <Alert severity="success" role="status">
-            {notice}
+          <Alert severity={notice.tone} role="status">
+            {notice.text}
           </Alert>
         ) : null}
         {link ? <Alert severity="info">{t("signin.link")}</Alert> : null}
@@ -196,8 +211,16 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
   );
 }
 
-/** The second step of a sign-in: the code of a second factor. */
-function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pending; readonly onSignedIn: () => void; readonly onBack: () => void }) {
+/** The props of the second step of a sign-in. */
+interface StepProps {
+  readonly pending: Pending;
+  readonly onSignedIn: () => void;
+  /** Goes back to the first step, with what the person reads there when this one ended badly. */
+  readonly onBack: (why?: string) => void;
+}
+
+/** The second step of a sign-in: the code of a second factor. A wrong one ends the sign-in, which starts again. */
+function SecondFactor({ pending, onSignedIn, onBack }: StepProps) {
   const { t } = useI18n();
   const [method, setMethod] = useState<Method | undefined>(pending.methods[0]);
   const [busy, setBusy] = useState(false);
@@ -228,14 +251,18 @@ function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pendi
       await browserApi("/identity/auth/second-factor", { method: "POST", body: { challenge: pending.challenge, proof: { kind: method, code } } });
       onSignedIn();
     } catch (failure) {
-      setProblem(isAbsent(failure) ? t("factor.failed") : (explain(t, failure) ?? ""));
+      if (isAbsent(failure)) {
+        onBack(t("factor.again"));
+        return;
+      }
+      setProblem(explain(t, failure) ?? "");
       setBusy(false);
     }
   }
 
   return (
     <>
-      <AuthHeading title={t("factor.title")} lead={method ? t("factor.lead") : t("factor.none")} />
+      <AuthHeading title={t("factor.title")} lead={t("factor.lead")} />
       {method ? (
         <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void verify(event)} aria-label={t("factor.title")}>
           {pending.methods.length > 1 ? (
@@ -289,9 +316,62 @@ function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pendi
           </Button>
         </Stack>
       ) : null}
-      <Button variant="text" icon="arrow_back" onClick={onBack} sx={{ mt: 2 }}>
+      <Button variant="text" icon="arrow_back" onClick={() => onBack()} sx={{ mt: 2 }}>
         {t("auth.back")}
       </Button>
+    </>
+  );
+}
+
+/**
+ * The second step for an account that must give a second factor and has none: it adds an authenticator app, whose code
+ * ends the sign-in, and keeps its recovery codes.
+ */
+function SetUpFactor({ pending, onSignedIn, onBack }: StepProps) {
+  const { t } = useI18n();
+  const { data: setup, failure, again } = useRead<TotpSetup>("/identity/auth/second-factor/setup", (address) => browserApi(address, { method: "POST", body: { challenge: pending.challenge } }));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [codes, setCodes] = useState<readonly string[] | null>(null);
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!setup) return;
+    const code = String(new FormData(event.currentTarget).get("code") ?? "").replace(/\s/g, "");
+    const proof = { kind: "enrol_totp", label: t("factor.method.totp"), secret: setup.secret, code };
+    setBusy(true);
+    setProblem("");
+    try {
+      const { recovery_codes } = await browserApi<{ readonly recovery_codes: readonly string[] | null }>("/identity/auth/second-factor", { method: "POST", body: { challenge: pending.challenge, proof } });
+      if (recovery_codes) setCodes(recovery_codes);
+      else onSignedIn();
+    } catch (failed) {
+      if (failed instanceof ApiError && failed.code === "identity.totp_code_wrong") setProblem(t("totp.failed"));
+      else if (isAbsent(failed)) onBack(t("factor.again"));
+      else setProblem(explain(t, failed) ?? "");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <AuthHeading title={t("factor.setup")} lead={t("factor.setup.lead")} />
+      {failure ? (
+        <Failure error={failure as Error} onRetry={again} />
+      ) : (
+        <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void add(event)} aria-label={t("factor.setup")}>
+          <Typography variant="body2">{t("totp.scan")}</Typography>
+          <AppKey setup={setup} />
+          <TextField name="code" label={t("totp.code")} autoComplete="one-time-code" inputMode="numeric" required error={problem || undefined} onChange={() => setProblem("")} />
+          <Button type="submit" variant="filled" size="large" busy={busy} disabled={!setup} fullWidth>
+            {t("factor.submit")}
+          </Button>
+        </Stack>
+      )}
+      <Button variant="text" icon="arrow_back" onClick={() => onBack()} sx={{ mt: 2 }}>
+        {t("auth.back")}
+      </Button>
+      <RecoveryCodesDialog codes={codes} onClose={onSignedIn} />
     </>
   );
 }

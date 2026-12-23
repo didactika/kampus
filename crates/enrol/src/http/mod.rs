@@ -170,6 +170,11 @@ pub fn routes(context: &ServiceContext) -> Router {
         courses: context.service::<Courses>().ok(),
         identity: context.service::<Identity>().ok(),
     };
+    let personal = Router::new()
+        .route("/courses/{id}/door", get(door))
+        .route("/me/requests", get(own_requests))
+        .route("/enrolment-requests/{id}", axum::routing::delete(withdraw))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route(
             "/courses/{id}/enrolment-instances",
@@ -190,10 +195,8 @@ pub fn routes(context: &ServiceContext) -> Router {
             get(enrolment).put(update_enrolment).delete(remove_enrolment),
         )
         .route("/courses/{id}/enrolment-requests", get(requests))
-        .route("/courses/{id}/door", get(door))
-        .route("/me/requests", get(own_requests))
         .route("/enrolment-requests/{id}/decision", put(decide))
-        .route("/enrolment-requests/{id}", axum::routing::delete(withdraw))
+        .merge(personal)
         .merge(references::routes())
         .with_state(shared)
 }

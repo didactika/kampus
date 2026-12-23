@@ -52,7 +52,7 @@ use sqlx::Row;
 
 use crate::permissions::PROVIDER_MANAGE;
 use crate::service::session::Client;
-use crate::service::sign_in::{SignInOutcome, Tried, name_hash};
+use crate::service::sign_in::{SignInOutcome, Step, Tried, name_hash};
 use crate::{AccountKind, AccountStatus, Identity, LinkingPolicy, ProviderId, Session, sql};
 
 /// How long a sign-in may stay at the provider, and how long a link waits for its confirmation.
@@ -387,6 +387,7 @@ impl Identity {
         let Some(account) =
             account.filter(|a| a.status == AccountStatus::Active && a.kind == AccountKind::Person)
         else {
+            self.tell_failed(&attempt, Step::Provider).await?;
             return Err(not_linked());
         };
         sqlx::query(sql(format!(

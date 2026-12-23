@@ -37,6 +37,7 @@
 //! files inside the transaction that links them to their records, and the count of the uses of the content
 //! moves in that same transaction.
 
+use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result};
 use kampus_module::{FileRead, ServiceContext};
 use serde_json::json;
@@ -78,10 +79,19 @@ impl Files {
         file: &File,
         services: &ServiceContext,
     ) -> Result<bool> {
+        let area = self.area_declaration(&file.area);
         if !file.attached {
-            return Ok(principal.is_some() && principal == file.uploader);
+            let (Some(uploader), Some(area)) = (principal.filter(|p| Some(*p) == file.uploader), area) else {
+                return Ok(false);
+            };
+            let actor = Actor::Principal(PrincipalId::from_uuid(uploader));
+            let held = self
+                .access
+                .check(&actor, area.upload_permission, file.scope)
+                .await?;
+            return Ok(held.allowed);
         }
-        match self.area_declaration(&file.area) {
+        match area {
             Some(area) => {
                 (area.readable)(FileRead {
                     file: file.id.as_uuid(),

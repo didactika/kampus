@@ -44,11 +44,14 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use kampus_access::ScopeId;
 use kampus_common::{Error, ErrorKind, Result};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Row};
 
+use crate::events::{SIGN_IN_FAILED, SIGNED_IN};
 use crate::service::one_time::Purpose;
 use crate::service::session::{Client, NewSession};
+use crate::service::tell::Told;
 use crate::{Account, AccountKind, AccountStatus, CampusPolicy, FactorKind, Identity, MfaLevel, sql};
 
 /// How long a sign-in waits for its second factor.
@@ -107,7 +110,30 @@ pub(crate) struct Tried<'a> {
 /// An attempt throttling let through: a failure until it is known otherwise.
 #[derive(Debug)]
 #[must_use = "an attempt that is not settled stays a failure"]
-pub(crate) struct Attempt(uuid::Uuid);
+pub(crate) struct Attempt {
+    /// The row it is recorded in.
+    id: uuid::Uuid,
+    /// The campus.
+    campus: ScopeId,
+    /// The account, when what was tried has one.
+    account: Option<crate::AccountId>,
+}
+
+/// Where someone failed to prove who they are, as the event of it says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Step {
+    /// The password of a sign-in.
+    Credential,
+    /// The account a provider vouches for.
+    Provider,
+    /// The second factor of a sign-in.
+    SecondFactor,
+    /// The second factor of a recovery.
+    Recovery,
+    /// The password asked again in an open session.
+    Confirmation,
+}
 
 /// The outcome of an attempt, as recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +203,7 @@ impl Identity {
         };
         let attempt = self.begin_attempt(&policy, tried).await?;
         let Some(account) = self.verify(account, &request.credential).await? else {
+            self.tell_failed(&attempt, Step::Credential).await?;
             return Err(failed());
         };
         self.conclude(&account, &policy, &request.client, &attempt).await
@@ -247,8 +274,40 @@ impl Identity {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: SIGNED_IN,
+            campus: account.campus,
+            account: Some(account.id),
+            actor: Some(account.id),
+            more: json!({ "second_factor": mfa_level == MfaLevel::SecondFactor }),
+        };
+        self.tell_in(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(session)
+    }
+
+    /// Tells that an attempt failed. It is told for a name without an account too, so that the answer takes as long.
+    pub(crate) async fn tell_failed(&self, attempt: &Attempt, step: Step) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        self.tell_failed_in(&mut tx, attempt, step).await?;
+        tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// As [`Identity::tell_failed`], in the caller's transaction.
+    pub(crate) async fn tell_failed_in(
+        &self,
+        conn: &mut PgConnection,
+        attempt: &Attempt,
+        step: Step,
+    ) -> Result<()> {
+        let told = Told {
+            code: SIGN_IN_FAILED,
+            campus: attempt.campus,
+            account: attempt.account,
+            actor: None,
+            more: json!({ "step": step }),
+        };
+        self.tell_in(conn, told).await
     }
 
     /// Starts an attempt to prove who someone is: refused while throttled, otherwise recorded as a failure until
@@ -360,7 +419,7 @@ impl Identity {
             "update {} set outcome = $2 where id = $1",
             self.table("sign_in_attempt")
         )))
-        .bind(attempt.0)
+        .bind(attempt.id)
         .bind(outcome.as_str())
         .execute(self.db.pool())
         .await
@@ -374,7 +433,7 @@ impl Identity {
             "delete from {} where id = $1",
             self.table("sign_in_attempt")
         )))
-        .bind(attempt.0)
+        .bind(attempt.id)
         .execute(self.db.pool())
         .await
         .map(drop)
@@ -403,6 +462,10 @@ impl Identity {
         .execute(conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(Attempt(id))
+        Ok(Attempt {
+            id,
+            campus: tried.campus,
+            account: tried.account,
+        })
     }
 }

@@ -211,7 +211,8 @@ pub(crate) async fn versions(conn: &mut PgConnection, ledger: &str) -> Result<BT
     Ok(rows.iter().map(|r| (r.get("name"), r.get("version"))).collect())
 }
 
-/// Records a finished run with what it did, and brings the components up to date.
+/// Records a finished run with what it did, and brings the components up to date. A run that ends before it began, since
+/// the clock of the database was set back meanwhile, ends the least time there is after it.
 pub(crate) async fn record(
     conn: &mut PgConnection,
     ledger: &str,
@@ -221,7 +222,7 @@ pub(crate) async fn record(
     let id = uuid::Uuid::now_v7();
     sqlx::query(audited(format!(
         "insert into {ledger}.upgrade_run (id, operation, release_from, release_to, started_at, finished_at, outcome, error)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)"
+         values ($1, $2, $3, $4, $5, greatest($6, $5 + interval '1 microsecond'), $7, $8)"
     )))
     .bind(id)
     .bind(&run.operation)

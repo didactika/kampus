@@ -130,12 +130,17 @@ pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         notify: context.service::<Notify>().ok(),
     };
-    Router::new()
+    let personal = Router::new()
         .route("/inbox", get(inbox))
         .route("/inbox/read-all", post(read_all))
         .route("/inbox/{id}/read", post(read))
         .route("/preferences", get(preferences))
         .route("/preferences/{type_code}/{channel}", put(set_preference))
+        .route("/push-key", get(push_key))
+        .route("/push-subscriptions", get(push_subscriptions).post(register_push))
+        .route("/push-subscriptions/{id}", axum::routing::delete(remove_push))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
+    Router::new()
         .route("/campuses/{id}/templates", get(templates).put(set_template))
         .route("/campuses/{id}/templates/preview", post(preview_template))
         .route(
@@ -143,9 +148,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             axum::routing::delete(remove_template),
         )
         .route("/campuses/{id}/defaults", get(defaults).put(set_default))
-        .route("/push-key", get(push_key))
-        .route("/push-subscriptions", get(push_subscriptions).post(register_push))
-        .route("/push-subscriptions/{id}", axum::routing::delete(remove_push))
+        .merge(personal)
         .merge(messaging::routes())
         .with_state(shared)
 }

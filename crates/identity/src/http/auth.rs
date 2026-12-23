@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 use super::{Caller, SESSION_COOKIE, Shared, cookie};
 use crate::service::account::SignUp;
 use crate::service::recovery::RecoveryNeeds;
-use crate::service::second_factor::Proof;
+use crate::service::second_factor::{Proof, TotpSetup};
 use crate::service::session::NewSession;
 use crate::service::sign_in::{Credential, SignIn, SignInOutcome};
 use crate::{FactorKind, Session};
@@ -92,6 +92,12 @@ pub(super) const OPERATIONS: &[Operation] = &[
     )
     .body::<ChallengeBody>()
     .accepted(),
+    Operation::post(
+        "/auth/second-factor/setup",
+        "A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp`",
+    )
+    .body::<ChallengeBody>()
+    .returns::<TotpSetup>(),
     Operation::post(
         "/auth/step-up",
         "Prove the password again to raise the session for sensitive changes",
@@ -164,6 +170,7 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/auth/options", get(options))
         .route("/auth/second-factor", post(second_factor))
         .route("/auth/second-factor/email-code", post(email_code))
+        .route("/auth/second-factor/setup", post(setup))
         .route("/auth/step-up", post(step_up))
         .route("/auth/sign-out", post(sign_out))
         .route("/auth/recovery", post(recovery))
@@ -383,6 +390,15 @@ async fn second_factor(
 async fn email_code(State(shared): State<Shared>, Body(body): Body<ChallengeBody>) -> ApiResult<StatusCode> {
     shared.identity()?.send_email_code(&body.challenge).await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// Gives the secret of a first authenticator app to a pending sign-in.
+async fn setup(State(shared): State<Shared>, Body(body): Body<ChallengeBody>) -> ApiResult<Json<TotpSetup>> {
+    let setup = shared
+        .identity()?
+        .totp_secret_for_sign_in(&body.challenge)
+        .await?;
+    Ok(Json(setup))
 }
 
 /// Proves the password again, for the operations that need a recent strong authentication.

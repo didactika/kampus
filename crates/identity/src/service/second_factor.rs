@@ -37,11 +37,14 @@
 //! A sign-in that needs a second factor ends here, with a session of the higher level.
 
 use kampus_common::{Error, FieldError, Result, Timestamp};
+use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{SECOND_FACTOR_ADDED, SECOND_FACTOR_REMOVED};
 use crate::service::one_time::Purpose;
 use crate::service::session::{Client, NewSession};
-use crate::service::sign_in::{Attempt, Outcome, Tried, name_hash};
+use crate::service::sign_in::{Attempt, Outcome, Step, Tried, name_hash};
+use crate::service::tell::Told;
 use crate::support::secret::{random_bytes, token_hash};
 use crate::support::totp;
 use crate::{
@@ -87,6 +90,10 @@ pub enum Proof {
         code: String,
     },
 }
+
+/// The problem of a session that has no second factor while a role or the campus demands one: it is not ended, so every
+/// request says why the person must sign in again, and it stops counting until then.
+pub const SECOND_FACTOR_DEMANDED: &str = "identity.second_factor_demanded";
 
 /// A new secret for an authenticator app, to show as a QR code.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
@@ -150,6 +157,16 @@ fn taken(error: Error) -> Error {
     }
 }
 
+/// A new secret for an account and the link an authenticator app reads.
+fn totp_setup(account: Account) -> Result<TotpSetup> {
+    let secret = totp::base32_encode(&random_bytes::<TOTP_SECRET_LENGTH>()?);
+    let name = account.email.or(account.username).unwrap_or_default();
+    Ok(TotpSetup {
+        uri: totp::uri(ISSUER, &name, &secret),
+        secret,
+    })
+}
+
 impl Identity {
     /// A new secret for an authenticator app; nothing is stored until a code confirms it.
     ///
@@ -159,13 +176,25 @@ impl Identity {
     pub async fn new_totp_secret(&self, session: &Session) -> Result<TotpSetup> {
         let policy = self.policies.policy(session.campus).await?;
         self.require_recent_strong_auth(session, &policy)?;
-        let account = self.read_account(session.account).await?;
-        let secret = totp::base32_encode(&random_bytes::<TOTP_SECRET_LENGTH>()?);
-        let name = account.email.or(account.username).unwrap_or_default();
-        Ok(TotpSetup {
-            uri: totp::uri(ISSUER, &name, &secret),
-            secret,
-        })
+        totp_setup(self.read_account(session.account).await?)
+    }
+
+    /// A new secret for the first authenticator app of an account whose sign-in waits for a second factor it does not
+    /// have; [`Proof::EnrolTotp`] confirms it and completes the sign-in.
+    ///
+    /// # Errors
+    ///
+    /// `validation` (`identity.token_invalid`) for an unknown or expired challenge, `conflict`
+    /// (`identity.second_factor_present`) when the account has a second factor, which is the one to give.
+    pub async fn totp_secret_for_sign_in(&self, challenge: &str) -> Result<TotpSetup> {
+        let id = self.peek(Purpose::SecondFactor, challenge).await?;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let present = !self.factor_kinds_in(&mut conn, id).await?.is_empty();
+        drop(conn);
+        if present {
+            return Err(Error::conflict("identity.second_factor_present"));
+        }
+        totp_setup(self.read_account(id).await?)
     }
 
     /// Adds an authenticator app once a current code proves it is set up.
@@ -227,6 +256,14 @@ impl Identity {
         } else {
             Some(self.new_recovery_codes_in(&mut tx, account.id).await?)
         };
+        self.tell_factor_in(
+            &mut tx,
+            SECOND_FACTOR_ADDED,
+            &account,
+            factor,
+            Some(FactorKind::Email),
+        )
+        .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.tell_owner(&account, Notice::SecondFactorAdded).await;
         Ok(FactorAdded {
@@ -304,6 +341,8 @@ impl Identity {
             .await
             .map_err(kampus_db::classify)?;
         }
+        self.tell_factor_in(&mut tx, SECOND_FACTOR_REMOVED, &account, id, None)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.tell_owner(&account, Notice::SecondFactorRemoved).await;
         Ok(())
@@ -363,11 +402,13 @@ impl Identity {
     }
 
     /// Completes a sign-in with its second factor. The challenge works once: a wrong
-    /// factor ends it, counts as a failed sign-in, and the person signs in again. While throttled the challenge stays.
+    /// factor ends it, counts as a failed sign-in, and the person signs in again. While throttled the challenge stays,
+    /// and so it does when the code of an app being set up is wrong: it proves nothing about the account, only that the
+    /// app was added well.
     ///
     /// # Errors
     ///
-    /// `validation` for an unknown or used challenge, `rate_limited` while throttled, `unauthenticated`
+    /// `validation` for an unknown or used challenge or the wrong code of an app being set up, `rate_limited` while throttled, `unauthenticated`
     /// (`identity.second_factor_failed`) for a wrong factor.
     pub async fn complete_sign_in(
         &self,
@@ -378,6 +419,9 @@ impl Identity {
         let account = self
             .read_account(self.peek(Purpose::SecondFactor, challenge).await?)
             .await?;
+        if let Proof::EnrolTotp { secret, code, .. } = &proof {
+            Self::proven_secret(secret, code, self.now())?;
+        }
         let policy = self.policies.policy(account.campus).await?;
         let attempt = self
             .begin_attempt_of(&account, &policy, client.address.as_deref())
@@ -386,10 +430,14 @@ impl Identity {
         let id = self.consume_in(&mut tx, Purpose::SecondFactor, challenge).await?;
         let account = self.lock_account_in(&mut tx, id).await?;
         if account.status != AccountStatus::Active || account.kind != AccountKind::Person {
+            self.tell_failed_in(&mut tx, &attempt, Step::SecondFactor).await?;
             tx.commit().await.map_err(kampus_db::classify)?;
             return Err(failed());
         }
         let outcome = self.check_proof_in(&mut tx, &account, &proof, true).await?;
+        if outcome.is_none() {
+            self.tell_failed_in(&mut tx, &attempt, Step::SecondFactor).await?;
+        }
         tx.commit().await.map_err(kampus_db::classify)?;
         let Some(recovery_codes) = outcome else {
             return Err(failed());
@@ -432,16 +480,19 @@ impl Identity {
         account: &Account,
         policy: &CampusPolicy,
     ) -> Result<bool> {
-        if policy.second_factor_required {
-            return Ok(true);
-        }
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let has_factors = !self.factor_kinds_in(&mut conn, account.id).await?.is_empty();
         drop(conn);
-        if has_factors {
-            return Ok(true);
-        }
-        self.access.second_factor_required(account.id).await
+        Ok(has_factors || self.second_factor_demanded(account.id, policy).await?)
+    }
+
+    /// Whether the campus or one of the roles an account holds now demands a second factor, whatever the account set up.
+    pub(crate) async fn second_factor_demanded(
+        &self,
+        account: AccountId,
+        policy: &CampusPolicy,
+    ) -> Result<bool> {
+        Ok(policy.second_factor_required || self.access.second_factor_required(account).await?)
     }
 
     /// The kinds of the account's factors, without repeats.
@@ -548,10 +599,34 @@ impl Identity {
         } else {
             Some(self.new_recovery_codes_in(conn, account.id).await?)
         };
+        self.tell_factor_in(conn, SECOND_FACTOR_ADDED, account, factor, Some(FactorKind::Totp))
+            .await?;
         Ok(FactorAdded {
             factor,
             recovery_codes,
         })
+    }
+
+    /// Tells that an account has a factor more or a factor less.
+    async fn tell_factor_in(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        account: &Account,
+        factor: FactorId,
+        kind: Option<FactorKind>,
+    ) -> Result<()> {
+        let told = Told {
+            code,
+            campus: account.campus,
+            account: Some(account.id),
+            actor: Some(account.id),
+            more: match kind {
+                Some(kind) => json!({ "factor": factor, "kind": kind }),
+                None => json!({ "factor": factor }),
+            },
+        };
+        self.tell_in(conn, told).await
     }
 
     /// Whether a code matches one of the account's apps, after the step of its last use.
