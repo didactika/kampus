@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { tAccount as t } from "./support";
+import { expectAccessible, tAccount as t } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -540,7 +540,7 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
   test.skip(!(await link.isVisible()), "the account does not manage the participants of this course");
   const course = page.url().split("/courses/")[1]!;
   const stamp = Date.now().toString(36);
-  type Instance = { readonly id: string; readonly name: string; readonly version: number };
+  type Instance = { readonly id: string; readonly name: string; readonly expiry_action: string; readonly version: number };
   const instances = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/enrolment-instances`)).json()) as Instance[]);
   const mine = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly id: string; readonly account: string; readonly instance: string; readonly status: string; readonly version: number }[]);
   const groups = async () => ((await (await page.request.get(`/api/v1/courses/courses/${course}/groups`)).json()) as { readonly id: string; readonly name: string; readonly version: number }[]);
@@ -563,10 +563,15 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
   await page.getByRole("button", { name: t("participants.method.add") }).click();
   const way = page.getByRole("dialog", { name: t("participants.method.add") });
   await way.getByRole("textbox", { name: t("participants.method.name") }).fill(`E2E way ${stamp}`);
+  await way.getByRole("combobox", { name: t("participants.method.expiry") }).click();
+  await page.getByRole("option", { name: t("participants.method.expiry.keep_without_role") }).click();
+  await expect(way.getByText(t("participants.method.expiry.keep_without_role.hint"))).toBeVisible();
+  await expectAccessible(page);
   await way.getByRole("button", { name: t("participants.method.create") }).click();
   await expect(way).toBeHidden();
   await expect.poll(async () => (await instances()).some((i) => i.name === `E2E way ${stamp}`)).toBe(true);
   const added = (await instances()).find((i) => i.name === `E2E way ${stamp}`)!;
+  expect(added.expiry_action, "what happens when an enrolment ends is kept").toBe("keep_without_role");
 
   await page.goto(`/courses/${course}/participants`);
   await page.waitForLoadState("networkidle");

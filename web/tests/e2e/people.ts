@@ -88,12 +88,17 @@ export async function freshPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-/** Writes the name and the password of the sign-in and sends them. */
-export async function enter(page: Page, email: string, password: string): Promise<void> {
-  await page.goto("/sign-in");
+/** Writes the name and the password in the form of the sign-in the page shows, and sends them. */
+export async function giveCredentials(page: Page, email: string, password: string): Promise<void> {
   await page.getByRole("textbox", { name: t("signin.name") }).fill(email);
   await page.getByLabel(t("signin.password")).first().fill(password);
   await page.getByRole("button", { name: t("signin.submit") }).click();
+}
+
+/** Opens the sign-in, writes the name and the password and sends them. */
+export async function enter(page: Page, email: string, password: string): Promise<void> {
+  await page.goto("/sign-in");
+  await giveCredentials(page, email, password);
 }
 
 /** Signs somebody in from the page of the sign-in. */

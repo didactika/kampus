@@ -32,12 +32,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** A course grades with a scale of its own: the scale is added, a record uses it and a grade is one of its items. */
+/**
+ * How a course grades: with a scale of its own, which a record uses and a grade is one of its items; and in categories,
+ * one of which is deleted without losing what it holds.
+ */
 
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, enrol, firstCourse, read, remove, self, SOON, stamp, tAccount as t, wayInto } from "./support";
+import { change, enrol, expectAccessible, firstCourse, read, remove, self, SOON, stamp, tAccount as t, wayInto } from "./support";
 
 test("a scale is added to a course, a record grades with it, and a grade is chosen, shown and taken away", async ({ page, undo }) => {
   test.setTimeout(120_000);
@@ -88,4 +91,57 @@ test("a scale is added to a course, a record grades with it, and a grade is chos
   await choice.selectOption({ index: 0 }, SOON);
   await choice.press("Enter");
   await expect(cell).toHaveText("–", SOON);
+});
+
+test("a category with records is deleted once they have moved to the one above, and never while something cannot move", async ({ page, undo }) => {
+  test.setTimeout(120_000);
+  const course = await firstCourse(page);
+  test.skip(!(await page.getByRole("link", { name: t("grades.open") }).isVisible()), "the account does not grade this course");
+  const made = stamp();
+  type Tree = { readonly categories: readonly { readonly id: string; readonly name: string; readonly parent: string | null }[]; readonly records: readonly { readonly id: string; readonly title: string; readonly category: string | null; readonly kind: string }[] };
+  const mine = async () => {
+    const { categories, records } = await read<Tree>(page, `/records/courses/${course}/records`);
+    return { categories: categories.filter((c) => c.name.endsWith(made)), records: records.filter((r) => r.title.endsWith(made) && r.kind === "manual") };
+  };
+  undo(async () => {
+    const left = await mine();
+    for (const { id } of left.records) {
+      await change(page, "DELETE", `/records/records/${id}/lock`);
+      await remove(page, `/records/records/${id}`);
+    }
+    const inside = left.categories.filter((c) => left.categories.some((other) => other.id === c.parent));
+    for (const { id } of [...inside, ...left.categories.filter((c) => !inside.includes(c))]) await change(page, "DELETE", `/records/record-categories/${id}`);
+    expect(await mine(), "what the test made is taken away").toEqual({ categories: [], records: [] });
+  });
+  const add = async (path: string, data: object) => (await change<{ readonly id: string }>(page, "POST", `/records/courses/${course}/records/${path}`, data)).id;
+  const category = (name: string, parent: string | null) => add("categories", { name: `${name} ${made}`, method: "natural", parent, drop_lowest: 0, keep_highest: 0, exclude_empty: true, place: { at: "last" } });
+  const record = (name: string, within: string) => add("items", { title: `${name} ${made}`, category: within, grade_type: "value", min: "0", max: "10" });
+  /** The dialog that asks before a category is deleted. */
+  const asking = async (name: string) => {
+    await page.goto(`/courses/${course}/grades?tab=setup`, SOON);
+    await page.getByRole("list", { name: t("grades.setup.categories") }).getByRole("listitem").filter({ hasText: `${name} ${made}` }).first().getByRole("button", { name: t("grades.setup.delete") }).click(SOON);
+    return page.getByRole("dialog", { name: t("grades.setup.delete.title", { name: `${name} ${made}` }) });
+  };
+  const outer = await category("Outer", null);
+  const inner = await category("Inner", outer);
+  const first = await record("First", inner);
+  await record("Second", inner);
+
+  const held = await asking("Outer");
+  await expect(held.getByText(t("grades.setup.delete.category.within", { names: `Inner ${made}` }))).toBeVisible();
+  await expect(held.getByRole("button", { name: t("grades.setup.delete") })).toBeDisabled();
+  await expectAccessible(page);
+
+  await change(page, "PUT", `/records/records/${first}/lock`);
+  const locked = await asking("Inner");
+  await expect(locked.getByText(t("grades.setup.delete.category.locked", { names: `First ${made}` }))).toBeVisible();
+  await change(page, "DELETE", `/records/records/${first}/lock`);
+
+  const moving = await asking("Inner");
+  await expect(moving.getByText(t("grades.setup.delete.category.moving", { n: 2, name: `Outer ${made}` }))).toBeVisible();
+  await moving.getByRole("button", { name: t("grades.setup.delete.category.move") }).click(SOON);
+  await expect(moving).toBeHidden(SOON);
+  const now = await mine();
+  expect(now.categories.map((c) => c.id), "only the category deleted goes").toEqual([outer]);
+  expect(now.records.map((r) => [r.title, r.category]), "its records keep their order in the category above").toEqual([[`First ${made}`, outer], [`Second ${made}`, outer]]);
 });

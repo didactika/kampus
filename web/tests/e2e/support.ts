@@ -128,8 +128,12 @@ export function account(): { readonly user: string; readonly password: string } 
   return { user, password };
 }
 
-/** Checks that the page has no WCAG 2.2 AA violations. */
+/** Checks that the page has no WCAG 2.2 AA violations, once what is appearing has its final colours. */
 export async function expectAccessible(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(ending.map((animation) => animation.finished));
+  });
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
