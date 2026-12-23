@@ -49,7 +49,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button, Icon, TextField } from "@kampus/ui";
 
@@ -57,8 +57,10 @@ import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
 import { isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { takeFragment } from "../access/link-token";
 import { AuthHeading } from "./AuthHeading";
 import { PasswordField } from "./PasswordField";
+import { ProviderButtons, type SignInOptions } from "./ProviderButtons";
 
 /** What a sign-in answers. */
 type Answer =
@@ -81,18 +83,43 @@ function methodsOf(kinds: readonly string[]): Method[] {
   return offered.length > 0 ? [...offered, "recovery_code"] : [];
 }
 
-/** The form that signs a person in; `notice` tells why they are asked to sign in again. */
-export function SignInForm({ notice }: { readonly notice?: string }) {
+/** The props of `SignInForm`. */
+export interface SignInFormProps {
+  /** Why the person is asked to sign in again. */
+  readonly notice?: string;
+  /** Why the sign-in through a provider did not end well. */
+  readonly refusal?: string;
+  /** The other ways into the campus. */
+  readonly options: SignInOptions;
+}
+
+/**
+ * The form that signs a person in. A provider sends the browser back here with what is left to do in the fragment: a
+ * second factor to prove, or a link between its identity and an account that whoever signs in now confirms.
+ */
+export function SignInForm({ notice, refusal, options }: SignInFormProps) {
   const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [link, setLink] = useState("");
+  const taken = useRef(false);
+
+  useEffect(() => {
+    // Development runs this twice, and the address carries it only the first time.
+    if (taken.current) return;
+    taken.current = true;
+    const left = takeFragment();
+    if (left["challenge"]) setPending({ challenge: left["challenge"], methods: methodsOf((left["methods"] ?? "").split(",")) });
+    if (left["link"]) setLink(left["link"]);
+  }, []);
 
   const failed = (failure: unknown) => setProblem(isAbsent(failure) ? t("signin.failed") : (explain(t, failure, { "identity.sign_in_throttled": t("signin.throttled") }) ?? ""));
 
   function enter() {
-    router.replace("/");
+    // The account takes the link from its own address, where the person confirms it.
+    router.replace(link ? `/account?tab=access#link=${encodeURIComponent(link)}` : "/");
     router.refresh();
   }
 
@@ -129,6 +156,12 @@ export function SignInForm({ notice }: { readonly notice?: string }) {
             {notice}
           </Alert>
         ) : null}
+        {link ? <Alert severity="info">{t("signin.link")}</Alert> : null}
+        {refusal && !problem ? (
+          <Alert severity="error" role="alert">
+            {refusal}
+          </Alert>
+        ) : null}
         <TextField
           name="name"
           label={t("signin.name")}
@@ -154,6 +187,7 @@ export function SignInForm({ notice }: { readonly notice?: string }) {
           {t("signin.submit")}
         </Button>
       </Stack>
+      <ProviderButtons options={options} />
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", mt: 4, color: "text.secondary" }}>
         <Icon name="shield_person" size="small" />
         <Typography variant="caption">{t("signin.secure")}</Typography>

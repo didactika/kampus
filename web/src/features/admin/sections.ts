@@ -145,6 +145,16 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       ],
     },
     {
+      id: "privacy",
+      label: "admin.category.privacy",
+      pages: [
+        { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox" },
+        { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description" },
+        { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule" },
+        { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel" },
+      ],
+    },
+    {
       id: "settings",
       label: "admin.category.settings",
       pages: modules.map((module) => ({ href: settingsHref(module), label: `admin.module.${module}`, icon: MODULE_ICONS[module] ?? "tune" })),

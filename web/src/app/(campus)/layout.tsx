@@ -40,13 +40,18 @@ import type { ReactNode } from "react";
 import { optional } from "../../api/server";
 import type { Brand, Menu, Profile } from "../../api/types";
 import { CampusFrame } from "../../features/navigation/CampusFrame";
+import { PolicyGate } from "../../features/privacy/PolicyGate";
+import type { Policy } from "../../features/privacy/types";
 import { currentAccount } from "../../features/session/current-account";
 
-/** Sends a person who is not signed in to sign in, and frames the page otherwise. */
+/**
+ * Sends a person who is not signed in to sign in, and frames the page otherwise; while a policy of the campus waits to
+ * be accepted, it takes the place of the page.
+ */
 export default async function CampusLayout({ children }: { readonly children: ReactNode }) {
   const account = await currentAccount();
   if (!account) redirect("/sign-in");
-  const [menu, footer, profile, inbox, settings, accounts, brand] = await Promise.all([
+  const [menu, footer, profile, inbox, settings, accounts, brand, policies] = await Promise.all([
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.main`, null),
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.footer`, null),
     optional<Profile | null>("/users/me/profile", null),
@@ -54,10 +59,11 @@ export default async function CampusLayout({ children }: { readonly children: Re
     optional<readonly unknown[]>(`/settings/scopes/${account.campus}`, []),
     optional<{ readonly items: readonly unknown[] } | null>(`/identity/campuses/${account.campus}/accounts?limit=1`, null),
     optional<Brand | null>(`/customise/scopes/${account.campus}/brand`, null),
+    optional<Policy[]>("/privacy/policies/pending", []),
   ]);
   return (
     <CampusFrame account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? null} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ name: brand?.name ?? null, logo: brand?.assets.find((b) => b.kind === "logo")?.url ?? null, mark: brand?.assets.find((b) => b.kind === "mark")?.url ?? null }}>
-      {children}
+      {policies.length ? <PolicyGate policies={policies} /> : children}
     </CampusFrame>
   );
 }
