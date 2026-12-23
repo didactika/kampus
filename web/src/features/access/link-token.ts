@@ -48,7 +48,8 @@ export function useLinkToken(): string | undefined {
   useEffect(() => {
     const found = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
     if (found) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setToken(found);
+    // Development runs this twice, and the second time the address has no token any more.
+    setToken((known) => known || found);
   }, []);
   return token;
 }

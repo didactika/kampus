@@ -53,11 +53,12 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Icon, TextField, useToast } from "@kampus/ui";
+import { Icon, ScrollRegion, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAction } from "../../shell/useAction";
 import { moduleName } from "../names";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
@@ -77,17 +78,16 @@ export interface PermissionMatrixProps {
 /** `<PermissionMatrix roles={roles} permissions={permissions} />` */
 export function PermissionMatrix({ roles: initial, permissions }: PermissionMatrixProps) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run } = useAction();
   const [roles, setRoles] = useState(initial);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const groups = useMemo(() => {
     const words = query.trim().toLowerCase();
     const byModule = new Map<string, PermissionInfo[]>();
     for (const permission of permissions) {
-      if (words && !`${permission.code} ${moduleName(t, permission.module)}`.toLowerCase().includes(words)) continue;
+      if (words && !`${permission.code} ${permissionName(t, permission.code)} ${moduleName(t, permission.module)}`.toLowerCase().includes(words)) continue;
       byModule.set(permission.module, [...(byModule.get(permission.module) ?? []), permission]);
     }
     return [...byModule.entries()];
@@ -95,36 +95,15 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
 
   const replace = (role: RoleView) => setRoles((current) => current.map((r) => (r.id === role.id ? role : r)));
 
-  async function choose(value: Choice) {
+  function choose(value: Choice) {
     if (!open) return;
     const { role, permission } = open;
     setOpen(null);
-    setBusy(true);
-    try {
-      replace(
-        await browserApi<RoleView>(`/access/roles/${role.id}/permissions/${encodeURIComponent(permission)}`, {
-          method: "PUT",
-          body: { value: value === "none" ? null : value },
-        }),
-      );
-      toast(t("admin.roles.saved"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
+    void run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/permissions/${encodeURIComponent(permission)}`, { method: "PUT", body: { value: value === "none" ? null : value } })), { done: t("admin.roles.saved") });
   }
 
-  async function factor(role: RoleView) {
-    setBusy(true);
-    try {
-      replace(await browserApi<RoleView>(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required: !role.second_factor_required } }));
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const factor = (role: RoleView) =>
+    run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required: !role.second_factor_required } })), { done: t("admin.roles.saved") });
 
   const sticky = { position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper" } as const;
   const current: Choice = open ? ((open.role.values[open.permission] as Choice | undefined) ?? "none") : "none";
@@ -142,7 +121,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
         }
         width="medium"
       />
-      <Box sx={{ overflow: "auto", maxBlockSize: "70vh", border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+      <ScrollRegion framed tall label={t("admin.page.roles")}>
         <Box component="table" sx={{ borderCollapse: "separate", borderSpacing: 0, minInlineSize: "100%", "& th, & td": { borderBottom: 1, borderColor: "divider" } }}>
           <Box component="thead" sx={{ position: "sticky", top: 0, zIndex: 2, bgcolor: "background.paper" }}>
             <tr>
@@ -234,10 +213,10 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
             ])}
           </tbody>
         </Box>
-      </Box>
+      </ScrollRegion>
       <Menu anchorEl={open?.anchor} open={Boolean(open)} onClose={() => setOpen(null)}>
         {CHOICES.map((choice) => (
-          <MenuItem key={choice} selected={choice === current} onClick={() => void choose(choice)}>
+          <MenuItem key={choice} selected={choice === current} onClick={() => choose(choice)}>
             <ListItemIcon sx={{ color: LOOK[choice].color }}>
               <Icon name={LOOK[choice].icon} size="small" />
             </ListItemIcon>

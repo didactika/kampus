@@ -48,7 +48,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Icon, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
 import { BackToSignIn, Outcome, StepHeading } from "./Outcome";
 
@@ -68,7 +68,7 @@ export function RecoveryRequest() {
       await browserApi("/identity/auth/recovery", { method: "POST", body: { email } });
       setSent(true);
     } catch (failure) {
-      setProblem(failure instanceof ApiError && failure.status === 429 ? t("recovery.throttled") : t("error.generic"));
+      setProblem(explain(t, failure, { "429": t("recovery.throttled") }) ?? "");
       setBusy(false);
     }
   }

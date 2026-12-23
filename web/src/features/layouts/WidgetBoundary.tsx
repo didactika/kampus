@@ -44,12 +44,12 @@ import Typography from "@mui/material/Typography";
 
 import { Button } from "@kampus/ui";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { Component, type ReactNode } from "react";
+import { Component, startTransition, type ReactNode } from "react";
 
 import { useI18n } from "../../i18n/I18nProvider";
 
-/** `<WidgetFailed />`: a widget that could not be loaded, with a way to ask for the page again. */
-export function WidgetFailed() {
+/** `<WidgetFailed onRetry={…} />`: a widget that could not be loaded, with a way to ask for the page again; `onRetry` goes with it. */
+export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
   const { t } = useI18n();
   const router = useRouter();
   return (
@@ -58,7 +58,17 @@ export function WidgetFailed() {
         <Typography variant="body2" color="text.secondary">
           {t("widget.failed")}
         </Typography>
-        <Button variant="text" size="small" icon="refresh" onClick={() => router.refresh()}>
+        <Button
+          variant="text"
+          size="small"
+          icon="refresh"
+          onClick={() =>
+            startTransition(() => {
+              router.refresh();
+              onRetry?.();
+            })
+          }
+        >
           {t("error.retry")}
         </Button>
       </CardContent>
@@ -66,7 +76,7 @@ export function WidgetFailed() {
   );
 }
 
-/** `<WidgetBoundary>{…}</WidgetBoundary>`: shows `WidgetFailed` when what it holds fails to render. */
+/** `<WidgetBoundary>{…}</WidgetBoundary>`: shows `WidgetFailed` when what it holds fails to render, until it is tried again. */
 export class WidgetBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
   override state = { failed: false };
 
@@ -77,6 +87,6 @@ export class WidgetBoundary extends Component<{ readonly children: ReactNode }, 
   }
 
   override render() {
-    return this.state.failed ? <WidgetFailed /> : this.props.children;
+    return this.state.failed ? <WidgetFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }

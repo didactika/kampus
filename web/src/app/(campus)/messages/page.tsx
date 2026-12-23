@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The messages of the person: their conversations, and the one the address asks for with `?c=`. */
+/** The messages of the person: their first conversations; the one the address asks for with `?c=` is read by the page. */
 
 import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
@@ -50,21 +50,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("nav.messages") };
 }
 
-/** The props of the page. */
-interface MessagesPageProps {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
 /** The messages of the person. */
-export default async function MessagesPage({ searchParams }: MessagesPageProps) {
-  const account = await signedInAccount();
-  const { t } = await requestI18n();
-  const asked = (await searchParams)["c"];
-  const [conversations, blocked] = await Promise.all([optional<Page<Conversation>>("/notify/conversations?limit=30", { items: [], next: null }), optional<string[]>("/notify/blocks", [])]);
+export default async function MessagesPage() {
+  const [account, { t }, conversations, blocked] = await Promise.all([signedInAccount(), requestI18n(), optional<Page<Conversation>>("/notify/conversations?limit=30", { items: [], next: null }), optional<string[]>("/notify/blocks", [])]);
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("nav.messages")} lead={t("messages.lead")} />
-      <Messages me={account.id} campus={account.campus} initial={conversations} blocked={blocked} open={typeof asked === "string" ? asked : undefined} />
+      <Messages me={account.id} campus={account.campus} initial={conversations} blocked={blocked} />
     </Stack>
   );
 }

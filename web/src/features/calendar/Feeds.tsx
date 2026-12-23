@@ -45,13 +45,15 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Row, RowList, SectionCard, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Row, RowList, SectionCard, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
+import { FormDialog } from "../shell/FormDialog";
+import { useAction } from "../shell/useAction";
+import { useCopy } from "../shell/useCopy";
 import type { Feed } from "./types";
 
 /** The props of `Feeds`. */
@@ -63,51 +65,27 @@ export interface FeedsProps {
 /** `<Feeds feeds={feeds} />` */
 export function Feeds({ feeds }: FeedsProps) {
   const { t, day, relative } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true });
+  const copy = useCopy();
   const [naming, setNaming] = useState<string | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Feed | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  async function make() {
-    if (!naming?.trim()) return;
-    setBusy(true);
-    try {
-      const made = await browserApi<{ readonly url: string }>("/calendar/feeds", { method: "POST", body: { name: naming.trim() } });
+  const make = () =>
+    run(async () => {
+      const made = await browserApi<{ readonly url: string }>("/calendar/feeds", { method: "POST", body: { name: naming?.trim() } });
       setNaming(null);
       setAddress(`${window.location.origin}${made.url}.ics`);
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  async function revoke(feed: Feed) {
-    setBusy(true);
-    try {
-      await browserApi(`/calendar/feeds/${feed.id}`, { method: "DELETE" });
-      toast(t("calendar.feeds.revoked"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-      setRevoking(null);
-    }
-  }
-
-  async function copy() {
-    if (!address) return;
-    try {
-      await navigator.clipboard.writeText(address);
-      toast(t("calendar.feeds.copied"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
+  const revoke = (feed: Feed) =>
+    run(
+      async () => {
+        await browserApi(`/calendar/feeds/${feed.id}`, { method: "DELETE" });
+        setRevoking(null);
+      },
+      { done: t("calendar.feeds.revoked") },
+    );
 
   return (
     <SectionCard
@@ -144,30 +122,9 @@ export function Feeds({ feeds }: FeedsProps) {
       ) : (
         <Typography color="text.secondary">{t("calendar.feeds.none")}</Typography>
       )}
-      <Dialog open={naming !== null} onClose={() => !busy && setNaming(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("calendar.feeds.add")}</DialogTitle>
-        <DialogContent>
-          <Stack
-            component="form"
-            id="calendar-feed"
-            sx={{ pt: 1 }}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void make();
-            }}
-          >
-            <TextField label={t("calendar.feeds.name")} hint={t("calendar.feeds.name.hint")} required autoFocus value={naming ?? ""} inputProps={{ maxLength: 100 }} onChange={(event) => setNaming(event.target.value)} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setNaming(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" type="submit" form="calendar-feed" icon="add" busy={busy} disabled={!naming?.trim()}>
-            {t("calendar.feeds.add")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog open={naming !== null} title={t("calendar.feeds.add")} submit={t("calendar.feeds.add")} icon="add" busy={busy} maxWidth="xs" ready={Boolean(naming?.trim())} onSubmit={() => void make()} onClose={() => setNaming(null)}>
+        <TextField label={t("calendar.feeds.name")} hint={t("calendar.feeds.name.hint")} required autoFocus value={naming ?? ""} inputProps={{ maxLength: 100 }} error={problems["name"]} onChange={(event) => (forget("name"), setNaming(event.target.value))} />
+      </FormDialog>
       <Dialog open={address !== null} onClose={() => setAddress(null)} fullWidth maxWidth="sm">
         <DialogTitle>{t("calendar.feeds.address")}</DialogTitle>
         <DialogContent>
@@ -177,7 +134,7 @@ export function Feeds({ feeds }: FeedsProps) {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button variant="text" icon="content_copy" onClick={() => void copy()}>
+          <Button variant="text" icon="content_copy" onClick={() => void copy(address ?? "", t("calendar.feeds.copied"))}>
             {t("calendar.feeds.copy")}
           </Button>
           <Button variant="filled" onClick={() => setAddress(null)}>
@@ -185,7 +142,7 @@ export function Feeds({ feeds }: FeedsProps) {
           </Button>
         </DialogActions>
       </Dialog>
-      <ConfirmDialog open={revoking !== null} title={t("calendar.feeds.revoke")} confirmLabel={t("calendar.feeds.revoke")} cancelLabel={t("changes.discard")} tone="danger" busy={busy} onClose={() => setRevoking(null)} onConfirm={() => revoking && void revoke(revoking)}>
+      <ConfirmDialog open={revoking !== null} title={t("calendar.feeds.revoke")} confirmLabel={t("calendar.feeds.revoke")} cancelLabel={t("action.cancel")} tone="danger" busy={busy} onClose={() => setRevoking(null)} onConfirm={() => revoking && void revoke(revoking)}>
         {revoking ? t("calendar.feeds.revoke.lead", { name: revoking.name }) : null}
       </ConfirmDialog>
     </SectionCard>

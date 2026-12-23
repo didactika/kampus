@@ -42,7 +42,7 @@ import { useState } from "react";
 import { Loading } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { NewPasswordForm } from "../session/NewPasswordForm";
 import { useLinkToken } from "./link-token";
@@ -85,7 +85,7 @@ export function Activation({ kind }: { readonly kind: ActivationKind }) {
         wide
         label={t("activate.title")}
         submit={t("password.store")}
-        describe={(failure) => (failure instanceof ApiError && failure.status < 500 ? t("link.invalid") : undefined)}
+        describe={(failure) => (isAbsent(failure) ? t("link.invalid") : undefined)}
         onSubmit={async (password) => {
           await browserApi(ROUTES[kind], { method: "POST", body: { token, password } });
           setDone(true);

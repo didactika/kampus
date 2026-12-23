@@ -45,6 +45,8 @@ describe("help of each screen", () => {
     expect(helpTopic("/courses")).toBe("learners/joining-a-course/");
     expect(helpTopic("/courses/0193")).toBe("learners/joining-a-course/");
     expect(helpTopic("/notifications/preferences")).toBe("learners/notifications/");
+    expect(helpTopic("/calendar")).toBe("learners/calendar/");
+    expect(helpTopic("/messages")).toBe("learners/messages/");
     expect(helpTopic("/account")).toBe("learners/your-account/");
     expect(helpTopic("/recovery/complete")).toBe("learners/your-account/");
   });

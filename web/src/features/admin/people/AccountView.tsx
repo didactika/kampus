@@ -45,20 +45,19 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, ConfirmDialog, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, ConfirmDialog, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
+import { browserApi, versioned } from "../../../api/browser";
 import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { formatDay, formatRelative } from "../../../i18n/translator";
 import { SessionList } from "../../account/SessionList";
 import { ReferencesEditor } from "../ReferencesEditor";
 import { type Quota, QuotaOf } from "../../files/QuotaOf";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 import { AccountPicture } from "./AccountPicture";
 import { TokensOf, type TokenView } from "./TokensOf";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
@@ -95,30 +94,19 @@ const FIELDS = ["given_name", "family_name", "display_name"] as const;
 
 /** `<AccountView campus={campus} account={a} profile={p} grants={g} roles={r} references={x} tab="profile" />` */
 export function AccountView({ campus, account, profile, grants, roles, references, sessions, tokens, permissions, quota, tab }: AccountViewProps) {
-  const { t, language } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { t, relative } = useI18n();
+  const { busy, run } = useAction({ refresh: true });
   const [confirm, setConfirm] = useState<Transition | null>(null);
   const due = Boolean(account.deletion_due_at);
 
-  async function change(to: Transition) {
-    setBusy(true);
-    try {
-      await browserApi(`/identity/accounts/${account.id}/transitions`, {
-        method: "POST",
-        headers: { "If-Match": `"${account.version}"` },
-        body: { to, reason: "" },
-      });
-      toast(t(`admin.people.done.${to}`), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 412 ? t("profile.conflict") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-      setConfirm(null);
-    }
-  }
+  const change = (to: Transition) =>
+    run(
+      async () => {
+        await browserApi(`/identity/accounts/${account.id}/transitions`, { method: "POST", headers: versioned(account.version), body: { to, reason: "" } });
+        setConfirm(null);
+      },
+      { done: t(`admin.people.done.${to}`) },
+    );
 
   const name = profile?.display_name || [profile?.given_name, profile?.family_name].filter(Boolean).join(" ") || accountName(account);
   return (
@@ -131,7 +119,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <StatusBadge label={due ? t("admin.people.status.deletion_scheduled") : statusName(t, account.status)} tone={due ? "danger" : statusTone(account.status)} />
             <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
-              {account.last_sign_in_at ? t("admin.people.last.at", { when: formatRelative(language, account.last_sign_in_at) }) : t("admin.people.never")}
+              {account.last_sign_in_at ? t("admin.people.last.at", { when: relative(account.last_sign_in_at) }) : t("admin.people.never")}
             </Typography>
           </Stack>
         }
@@ -179,7 +167,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
         open={confirm !== null}
         title={confirm ? t(`admin.people.confirm.${confirm}`, { name }) : ""}
         confirmLabel={confirm ? t(`admin.people.to.${confirm}`) : ""}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone={confirm === "deletion_scheduled" ? "danger" : "primary"}
         busy={busy}
         onConfirm={() => confirm && void change(confirm)}
@@ -193,57 +181,53 @@ export function AccountView({ campus, account, profile, grants, roles, reference
 
 /** The profile of the account, changed from the floating bar. */
 function ProfileEditor({ account, profile }: { readonly account: Me; readonly profile: Profile }) {
-  const { t, languages } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, languages, languageName } = useI18n();
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "412": t("profile.conflict") } });
   const start = useMemo(
     () => ({ given_name: profile.given_name ?? "", family_name: profile.family_name ?? "", display_name: profile.display_name ?? "", language_code: profile.language_code ?? "" }),
     [profile],
   );
-  const [values, setValues] = useState(start);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(values) !== JSON.stringify(start);
+  const { draft: values, change: setValues, dirty, discard, settle } = useDraft(start);
   const guard = useLeaveGuard(dirty);
-  const set = (field: keyof typeof start, value: string) => setValues((current) => ({ ...current, [field]: value }));
-  async function save() {
-    setBusy(true);
-    const text = (v: string) => (v.trim() === "" ? null : v.trim());
-    try {
-      await browserApi<Profile>(`/users/accounts/${account.id}/profile`, {
-        method: "PUT",
-        headers: { "If-Match": `"${profile.version}"` },
-        body: { given_name: text(values.given_name), family_name: text(values.family_name), display_name: text(values.display_name), language_code: text(values.language_code), time_zone: profile.time_zone },
-      });
-      toast(t("profile.saved"), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 412 ? t("profile.conflict") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const set = (field: keyof typeof start, value: string) => {
+    forget(field);
+    setValues((current) => ({ ...current, [field]: value }));
+  };
+  const text = (v: string) => (v.trim() === "" ? null : v.trim());
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/users/accounts/${account.id}/profile`, {
+          method: "PUT",
+          headers: versioned(profile.version),
+          body: { given_name: text(values.given_name), family_name: text(values.family_name), display_name: text(values.display_name), language_code: text(values.language_code), time_zone: profile.time_zone },
+        });
+        settle(values);
+      },
+      { done: t("profile.saved") },
+    );
   return (
     <SectionCard title={t("admin.people.tab.profile")}>
       <Stack spacing={2.5}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           {FIELDS.slice(0, 2).map((field) => (
-            <TextField key={field} label={t(`admin.people.field.${field}`)} width="medium" value={values[field]} onChange={(event) => set(field, event.target.value)} />
+            <TextField key={field} label={t(`admin.people.field.${field}`)} width="medium" value={values[field]} error={problems[field]} onChange={(event) => set(field, event.target.value)} />
           ))}
         </Stack>
-        <TextField label={t("admin.people.field.display_name")} hint={t("profile.display.hint")} width="medium" value={values.display_name} onChange={(event) => set("display_name", event.target.value)} />
+        <TextField label={t("admin.people.field.display_name")} hint={t("profile.display.hint")} width="medium" value={values.display_name} error={problems["display_name"]} onChange={(event) => set("display_name", event.target.value)} />
         <SelectField
           label={t("profile.language")}
           width="medium"
           value={values.language_code}
           onChange={(value) => set("language_code", value)}
-          options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
+          options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: languageName(l) }))]}
         />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField label={t("profile.username")} width="medium" value={account.username ?? ""} disabled />
           <TextField label={t("profile.email")} width="medium" value={account.email ?? ""} disabled />
         </Stack>
       </Stack>
-      <ChangesBar open={dirty} label={t("admin.people.tab.profile")} message={t("changes.unsaved")} saveLabel={t("profile.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues(start)} />
+      <ChangesBar open={dirty} label={t("admin.people.tab.profile")} message={t("changes.unsaved")} saveLabel={t("profile.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
       {guard}
     </SectionCard>
   );
@@ -251,28 +235,14 @@ function ProfileEditor({ account, profile }: { readonly account: Me; readonly pr
 
 /** The roles the account holds, a role assigned in the campus, and one taken back. */
 function RolesOf({ campus, account, grants, roles }: { readonly campus: string; readonly account: Me; readonly grants: readonly GrantView[] | null; readonly roles: readonly RoleView[] }) {
-  const { t, language } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, day } = useI18n();
+  const { busy, run } = useAction({ refresh: true });
   const assignable = roles.filter((r) => r.kinds.includes("campus"));
   const [role, setRole] = useState(assignable[0]?.id ?? "");
-  const [busy, setBusy] = useState(false);
   const named = (id: string) => {
     const found = roles.find((r) => r.id === id);
     return found ? roleName(t, found) : id;
   };
-  async function run(work: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await work();
-      toast(t(done), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
   if (!grants) return <Typography color="text.secondary">{t("admin.roles.empty")}</Typography>;
   return (
     <Stack spacing={2.5}>
@@ -284,10 +254,10 @@ function RolesOf({ campus, account, grants, roles }: { readonly campus: string; 
                 key={grant.id}
                 icon="shield"
                 title={named(grant.role)}
-                meta={[t(`admin.people.where.${grant.scope_kind}`), t("admin.grants.since", { date: formatDay(language, grant.valid_from) }), grant.origin_module ? t("admin.grants.module", { module: grant.origin_module }) : null].filter(Boolean).join(" · ")}
+                meta={[t(`admin.people.where.${grant.scope_kind}`), t("admin.grants.since", { date: day(grant.valid_from) }), grant.origin_module ? t("admin.grants.module", { module: grant.origin_module }) : null].filter(Boolean).join(" · ")}
                 actions={
                   grant.origin_module ? undefined : (
-                    <Button variant="text" tone="danger" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), "admin.grants.revoked")}>
+                    <Button variant="text" tone="danger" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), { done: t("admin.grants.revoked") })}>
                       {t("admin.grants.revoke")}
                     </Button>
                   )
@@ -307,7 +277,7 @@ function RolesOf({ campus, account, grants, roles }: { readonly campus: string; 
             icon="add"
             busy={busy}
             disabled={!role}
-            onClick={() => void run(() => browserApi(`/access/scopes/${campus}/grants`, { method: "POST", body: { role, principal: account.id } }), "admin.grants.added")}
+            onClick={() => void run(() => browserApi(`/access/scopes/${campus}/grants`, { method: "POST", body: { role, principal: account.id } }), { done: t("admin.grants.added") })}
           >
             {t("admin.grants.add")}
           </Button>

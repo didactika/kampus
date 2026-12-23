@@ -39,19 +39,18 @@
  * added, read again now and removed with its events.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button, ConfirmDialog, Row, RowList, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { Failure } from "../shell/Failure";
+import { FormDialog } from "../shell/FormDialog";
+import { useAction } from "../shell/useAction";
+import { useRead } from "../shell/useRead";
 import type { Followed, Subscription } from "./types";
 
 /** Every how many minutes a calendar may be read. */
@@ -81,47 +80,23 @@ const EMPTY: Draft = { title: "", url: "", every: "360" };
 export function Subscriptions({ calendars, nameOf, onRead }: SubscriptionsProps) {
   const { t, relative } = useI18n();
   const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ words: { "calendar.subscription_address_refused": t("calendar.subscriptions.refused"), "calendar.subscription_invalid": t("calendar.subscriptions.invalid") } });
   const [chosen, setChosen] = useState<string | null>(null);
-  const [read, setRead] = useState<{ readonly scope: string; readonly list: readonly Subscription[] } | null>(null);
-  const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Subscription | null>(null);
-  const [busy, setBusy] = useState(false);
   const scope = calendars.some((c) => c.scope === chosen) ? chosen : (calendars[0]?.scope ?? null);
 
-  useEffect(() => {
-    if (!scope) return undefined;
-    let stale = false;
-    browserApi<Subscription[]>(`/calendar/scopes/${scope}/subscriptions`)
-      .then((list) => {
-        if (!stale) setRead({ scope, list });
-      })
-      .catch(() => {
-        if (!stale) setRead({ scope, list: [] });
-      });
-    return () => {
-      stale = true;
-    };
-  }, [scope, version]);
+  const { data: list = [], failure, again } = useRead<readonly Subscription[]>(scope ? `/calendar/scopes/${scope}/subscriptions` : null);
 
   if (!scope) return null;
-  const list = read?.scope === scope ? read.list : [];
 
-  async function act(run: () => Promise<string>): Promise<boolean> {
-    setBusy(true);
-    try {
-      toast(await run(), "success");
-      setVersion((v) => v + 1);
+  /** Runs a change of what the calendar shows of others, which is then read again; what it says is told. */
+  const act = (change: () => Promise<string>) =>
+    run(async () => {
+      toast(await change(), "success");
+      again();
       onRead();
-      return true;
-    } catch (error) {
-      const code = error instanceof ApiError ? error.code : "";
-      toast(code === "calendar.subscription_address_refused" ? t("calendar.subscriptions.refused") : code === "calendar.subscription_invalid" ? t("calendar.subscriptions.invalid") : t("error.generic"), "danger");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   const every = (minutes: number) => (minutes % 1440 === 0 ? t("calendar.subscriptions.every.days", { n: minutes / 1440 }) : minutes % 60 === 0 ? t("calendar.subscriptions.every.hours", { n: minutes / 60 }) : t("calendar.subscriptions.every.minutes", { n: minutes }));
 
@@ -138,7 +113,9 @@ export function Subscriptions({ calendars, nameOf, onRead }: SubscriptionsProps)
     >
       <Stack spacing={2}>
         {calendars.length > 1 ? <SelectField label={t("calendar.subscriptions.of")} width="long" value={scope} onChange={setChosen} options={calendars.map((c) => ({ value: c.scope, label: nameOf(c.scope) }))} /> : null}
-        {list.length ? (
+        {failure ? (
+          <Failure error={failure as Error} onRetry={again} />
+        ) : list.length ? (
           <RowList label={t("calendar.subscriptions")}>
             {list.map((subscription) => (
               <Row
@@ -181,44 +158,37 @@ export function Subscriptions({ calendars, nameOf, onRead }: SubscriptionsProps)
           <Typography color="text.secondary">{t("calendar.subscriptions.none")}</Typography>
         )}
       </Stack>
-      <Dialog open={adding !== null} onClose={() => !busy && setAdding(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("calendar.subscriptions.add")}</DialogTitle>
-        <DialogContent>
-          {adding ? (
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              <Typography color="text.secondary">{t("calendar.subscriptions.add.lead", { name: nameOf(scope) })}</Typography>
-              <TextField label={t("calendar.subscriptions.title")} required value={adding.title} inputProps={{ maxLength: 255 }} onChange={(event) => setAdding({ ...adding, title: event.target.value })} />
-              <TextField label={t("calendar.subscriptions.url")} hint={t("calendar.subscriptions.url.hint")} required type="url" value={adding.url} onChange={(event) => setAdding({ ...adding, url: event.target.value })} />
-              <SelectField label={t("calendar.subscriptions.every")} width="medium" value={adding.every} onChange={(value) => setAdding({ ...adding, every: value })} options={EVERY.map((minutes) => ({ value: String(minutes), label: every(minutes) }))} />
-            </Stack>
-          ) : null}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setAdding(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="add"
-            busy={busy}
-            disabled={!adding?.title.trim() || !adding.url.trim()}
-            onClick={() =>
-              adding &&
-              void act(async () => {
-                await browserApi(`/calendar/scopes/${scope}/subscriptions`, { method: "POST", body: { title: adding.title.trim(), url: adding.url.trim(), refresh_minutes: Number(adding.every) } });
-                return t("calendar.subscriptions.added");
-              }).then((ok) => ok && setAdding(null))
-            }
-          >
-            {t("calendar.subscriptions.add")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={adding !== null}
+        title={t("calendar.subscriptions.add")}
+        lead={t("calendar.subscriptions.add.lead", { name: nameOf(scope) })}
+        submit={t("calendar.subscriptions.add")}
+        icon="add"
+        busy={busy}
+        ready={Boolean(adding?.title.trim() && adding.url.trim())}
+        onSubmit={() =>
+          adding &&
+          void act(async () => {
+            await browserApi(`/calendar/scopes/${scope}/subscriptions`, { method: "POST", body: { title: adding.title.trim(), url: adding.url.trim(), refresh_minutes: Number(adding.every) } });
+            setAdding(null);
+            return t("calendar.subscriptions.added");
+          })
+        }
+        onClose={() => setAdding(null)}
+      >
+        {adding ? (
+          <>
+            <TextField label={t("calendar.subscriptions.title")} required autoFocus value={adding.title} inputProps={{ maxLength: 255 }} error={problems["title"]} onChange={(event) => (forget("title"), setAdding({ ...adding, title: event.target.value }))} />
+            <TextField label={t("calendar.subscriptions.url")} hint={t("calendar.subscriptions.url.hint")} required type="url" value={adding.url} error={problems["url"]} onChange={(event) => (forget("url"), setAdding({ ...adding, url: event.target.value }))} />
+            <SelectField label={t("calendar.subscriptions.every")} width="medium" value={adding.every} onChange={(value) => setAdding({ ...adding, every: value })} options={EVERY.map((minutes) => ({ value: String(minutes), label: every(minutes) }))} />
+          </>
+        ) : null}
+      </FormDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("calendar.subscriptions.remove")}
         confirmLabel={t("calendar.subscriptions.remove")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onClose={() => setRemoving(null)}

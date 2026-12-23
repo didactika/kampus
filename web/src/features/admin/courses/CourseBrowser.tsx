@@ -44,10 +44,6 @@
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Checkbox from "@mui/material/Checkbox";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -60,15 +56,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Button, Icon, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, Icon, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
+import { each } from "../../../api/each";
 import type { Category, Course } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { formatDay } from "../../../i18n/translator";
+import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
 import { TOP } from "./CategoryPicker";
 import { MoveDialog, type Moving, move } from "./MoveDialog";
+import { useCategories } from "./useCategories";
 import { nextStates, stateTone } from "./words";
 
 /** The props of `CourseBrowser`. */
@@ -95,18 +94,16 @@ function draggedOf(data: DataTransfer): { readonly kind: "course" | "category"; 
 }
 
 /** A category of the tree and, once opened, the ones under it; a course or another category is dropped on it. */
-function Node({ campus, category, chosen, open: initial, depth, onDrop }: { readonly campus: string; readonly category: Category; readonly chosen: readonly string[]; readonly open: boolean; readonly depth: number; readonly onDrop: Dropping }) {
+function Node({ campus, category, chosen, open: initial, depth, revision, onDrop }: { readonly campus: string; readonly category: Category; readonly chosen: readonly string[]; readonly open: boolean; readonly depth: number; readonly revision: unknown; readonly onDrop: Dropping }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(initial);
   const [over, setOver] = useState(false);
-  const [children, setChildren] = useState<readonly Category[] | null>(null);
+  const { data: children } = useCategories(campus, category.id, open, revision);
   const here = chosen[chosen.length - 1] === category.id;
-  const load = async () => {
-    if (children === null) setChildren(await browserApi<Category[]>(`/courses/campuses/${campus}/categories?parent=${category.id}`).catch(() => []));
-  };
+  // The tree opens down to the category chosen, however it was reached.
   useEffect(() => {
-    if (open && children === null) void load();
-  }, [open]);
+    if (initial) setOpen(true);
+  }, [initial]);
   return (
     <li>
       <Box
@@ -149,7 +146,7 @@ function Node({ campus, category, chosen, open: initial, depth, onDrop }: { read
       {open && children?.length ? (
         <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
           {children.map((child) => (
-            <Node key={child.id} campus={campus} category={child} chosen={chosen} open={chosen.includes(child.id) && chosen[chosen.length - 1] !== child.id} depth={depth + 1} onDrop={onDrop} />
+            <Node key={child.id} campus={campus} category={child} chosen={chosen} open={chosen.includes(child.id) && chosen[chosen.length - 1] !== child.id} depth={depth + 1} revision={revision} onDrop={onDrop} />
           ))}
         </Box>
       ) : null}
@@ -159,18 +156,20 @@ function Node({ campus, category, chosen, open: initial, depth, onDrop }: { read
 
 /** `<CourseBrowser campus={campus} top={top} trail={trail} courses={courses} />` */
 export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProps) {
-  const { t, language } = useI18n();
+  const { t, calendarDay } = useI18n();
   const router = useRouter();
   const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true });
   const chosen = trail.map((c) => c.id);
   const current = trail[trail.length - 1] ?? null;
   const [creating, setCreating] = useState<"category" | "course" | null>(null);
   const [fields, setFields] = useState({ name: "", short: "", code: "" });
-  const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [moving, setMoving] = useState<Moving | null>(null);
   const list = courses ?? [];
-  const all = list.length > 0 && list.every((c) => picked.has(c.id));
+  // Only the courses of the category shown count as chosen: those of another one are never changed out of sight.
+  const here = list.filter((c) => picked.has(c.id));
+  const all = list.length > 0 && here.length === list.length;
 
   /** A drop on the tree: the course or the category dragged moves there, last among its new siblings. */
   const dropped: Dropping = (target, dragged) => {
@@ -182,51 +181,32 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
   };
 
   /** Publishes or archives the courses chosen that may go there; the others are left as they are. */
-  async function changeState(to: "published" | "archived") {
-    setBusy(true);
-    const able = list.filter((c) => picked.has(c.id) && nextStates(c.state).includes(to));
-    let failed = 0;
-    for (const course of able) {
-      try {
-        await browserApi(`/courses/courses/${course.id}/state`, { method: "PUT", headers: { "If-Match": `"${course.version}"` }, body: { to } });
-      } catch {
-        failed += 1;
-      }
-    }
-    const skipped = picked.size - able.length;
-    toast(failed ? t("admin.courses.bulk.partial", { n: failed }) : skipped ? t("admin.courses.bulk.skipped", { n: able.length, skipped }) : t(`admin.courses.state.done.${to}`), failed ? "danger" : "success");
-    setPicked(new Set());
-    setBusy(false);
-    router.refresh();
-  }
+  const changeState = (to: "published" | "archived") =>
+    run(async () => {
+      const able = here.filter((c) => nextStates(c.state).includes(to));
+      const failed = await each(able, (course) => browserApi(`/courses/courses/${course.id}/state`, { method: "PUT", headers: versioned(course.version), body: { to } }));
+      const skipped = here.length - able.length;
+      setPicked(new Set(failed.map(({ item }) => item.id)));
+      toast(failed.length ? t("admin.courses.bulk.partial", { n: failed.length }) : skipped ? t("admin.courses.bulk.skipped", { n: able.length, skipped }) : t(`admin.courses.state.done.${to}`), failed.length ? "danger" : "success");
+    });
 
-  async function create() {
-    setBusy(true);
-    try {
-      if (creating === "category") {
-        const made = await browserApi<Category>(`/courses/campuses/${campus}/categories`, {
-          method: "POST",
-          body: { parent: current?.id ?? null, name: fields.name.trim(), code: fields.code.trim() || null },
-        });
-        toast(t("admin.courses.category.made"), "success");
-        router.push(`/admin/courses?category=${made.id}`);
-      } else if (current) {
-        const made = await browserApi<Course>(`/courses/categories/${current.id}/courses`, {
-          method: "POST",
-          body: { full_name: fields.name.trim(), short_name: fields.short.trim() || fields.name.trim(), code: fields.code.trim() || null },
-        });
-        toast(t("admin.courses.course.made"), "success");
-        router.push(`/admin/courses/${made.id}`);
-      }
-      setCreating(null);
-      setFields({ name: "", short: "", code: "" });
-      router.refresh();
-    } catch {
-      toast(t("admin.courses.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const create = () =>
+    run(
+      async () => {
+        const name = fields.name.trim();
+        const code = fields.code.trim() || null;
+        if (creating === "category") {
+          const made = await browserApi<Category>(`/courses/campuses/${campus}/categories`, { method: "POST", body: { parent: current?.id ?? null, name, code } });
+          router.push(`/admin/courses?category=${made.id}`);
+        } else if (current) {
+          const made = await browserApi<Course>(`/courses/categories/${current.id}/courses`, { method: "POST", body: { full_name: name, short_name: fields.short.trim() || name, code } });
+          router.push(`/admin/courses/${made.id}`);
+        }
+        setCreating(null);
+        setFields({ name: "", short: "", code: "" });
+      },
+      { done: creating === "category" ? t("admin.courses.category.made") : t("admin.courses.course.made"), otherwise: t("admin.courses.failed") },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -271,7 +251,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
           {top.length ? (
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
               {top.map((category) => (
-                <Node key={category.id} campus={campus} category={category} chosen={chosen} open={chosen.includes(category.id) && chosen[chosen.length - 1] !== category.id} depth={0} onDrop={dropped} />
+                <Node key={category.id} campus={campus} category={category} chosen={chosen} open={chosen.includes(category.id) && chosen[chosen.length - 1] !== category.id} depth={0} revision={top} onDrop={dropped} />
               ))}
             </Box>
           ) : (
@@ -298,40 +278,25 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                 ) : null}
                 {current.visibility.mode === "hidden" ? <StatusBadge label={t("admin.courses.hidden")} tone="neutral" /> : null}
               </Stack>
-              {picked.size ? (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  role="toolbar"
-                  aria-label={t("admin.courses.bulk")}
-                  sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, px: 2, py: 1, borderRadius: 3, bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)" }}
-                >
-                  <Typography variant="body2" sx={{ fontWeight: 600, mr: 1 }}>
-                    {t("admin.courses.chosen", { n: picked.size })}
-                  </Typography>
-                  <Button variant="tonal" icon="publish" busy={busy} onClick={() => void changeState("published")}>
-                    {t("admin.courses.state.to.published")}
-                  </Button>
-                  <Button variant="tonal" icon="inventory_2" busy={busy} onClick={() => void changeState("archived")}>
-                    {t("admin.courses.state.to.archived")}
-                  </Button>
-                  <Button variant="tonal" icon="drive_file_move" busy={busy} onClick={() => setMoving({ kind: "course", ids: [...picked] })}>
-                    {t("admin.courses.move")}
-                  </Button>
-                  <Box sx={{ flex: 1 }} />
-                  <Button variant="text" onClick={() => setPicked(new Set())}>
-                    {t("admin.people.unchoose")}
-                  </Button>
-                </Stack>
-              ) : null}
-              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+              <SelectionBar count={here.length} label={t("admin.courses.bulk")} message={t("admin.courses.chosen", { n: here.length })} clearLabel={t("admin.people.unchoose")} onClear={() => setPicked(new Set())}>
+                <Button variant="tonal" icon="publish" busy={busy} onClick={() => void changeState("published")}>
+                  {t("admin.courses.state.to.published")}
+                </Button>
+                <Button variant="tonal" icon="inventory_2" busy={busy} onClick={() => void changeState("archived")}>
+                  {t("admin.courses.state.to.archived")}
+                </Button>
+                <Button variant="tonal" icon="drive_file_move" busy={busy} onClick={() => setMoving({ kind: "course", ids: here.map((c) => c.id) })}>
+                  {t("admin.courses.move")}
+                </Button>
+              </SelectionBar>
+              <ScrollRegion framed label={t("admin.courses.of", { name: current.name })}>
                 <Table size="small" aria-label={t("admin.courses.of", { name: current.name })}>
                   <TableHead>
                     <TableRow>
                       <TableCell padding="checkbox">
                         <Checkbox
                           checked={all}
-                          indeterminate={picked.size > 0 && !all}
+                          indeterminate={here.length > 0 && !all}
                           disabled={!list.length}
                           onChange={() => setPicked(all ? new Set() : new Set(list.map((c) => c.id)))}
                           slotProps={{ input: { "aria-label": t("admin.courses.choose.all") } }}
@@ -381,7 +346,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                         </TableCell>
                         <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
                           <Typography variant="body2" color="text.secondary">
-                            {course.starts_at ? `${formatDay(language, course.starts_at)}${course.ends_at ? ` – ${formatDay(language, course.ends_at)}` : ""}` : t("admin.courses.nodates")}
+                            {course.starts_at ? `${calendarDay(course.starts_at)}${course.ends_at ? ` – ${calendarDay(course.ends_at)}` : ""}` : t("admin.courses.nodates")}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -397,7 +362,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                     ) : null}
                   </TableBody>
                 </Table>
-              </Box>
+              </ScrollRegion>
             </Stack>
           )}
         </Box>
@@ -412,31 +377,24 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
           router.refresh();
         }}
       />
-      <Dialog open={creating !== null} onClose={() => setCreating(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{creating === "course" ? t("admin.courses.course.new") : current ? t("admin.courses.category.new.under") : t("admin.courses.category.new")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            {current ? (
-              <Typography variant="body2" color="text.secondary">
-                {t("admin.courses.in", { name: current.name })}
-              </Typography>
-            ) : null}
-            <TextField label={creating === "course" ? t("admin.courses.field.full_name") : t("admin.courses.field.name")} required autoFocus value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
-            {creating === "course" ? (
-              <TextField label={t("admin.courses.field.short_name")} hint={t("admin.courses.field.short_name.hint")} width="medium" value={fields.short} onChange={(event) => setFields({ ...fields, short: event.target.value })} />
-            ) : null}
-            <TextField label={t("admin.courses.field.code")} hint={t("admin.courses.field.code.hint")} width="short" value={fields.code} onChange={(event) => setFields({ ...fields, code: event.target.value })} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setCreating(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" icon="add" busy={busy} disabled={!fields.name.trim()} onClick={() => void create()}>
-            {t("admin.courses.create")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={creating !== null}
+        title={creating === "course" ? t("admin.courses.course.new") : current ? t("admin.courses.category.new.under") : t("admin.courses.category.new")}
+        lead={current ? t("admin.courses.in", { name: current.name }) : undefined}
+        submit={t("admin.courses.create")}
+        icon="add"
+        maxWidth="xs"
+        busy={busy}
+        ready={Boolean(fields.name.trim())}
+        onSubmit={() => void create()}
+        onClose={() => setCreating(null)}
+      >
+        <TextField label={creating === "course" ? t("admin.courses.field.full_name") : t("admin.courses.field.name")} required autoFocus value={fields.name} error={problems["name"] ?? problems["full_name"]} onChange={(event) => (forget(), setFields({ ...fields, name: event.target.value }))} />
+        {creating === "course" ? (
+          <TextField label={t("admin.courses.field.short_name")} hint={t("admin.courses.field.short_name.hint")} width="medium" value={fields.short} error={problems["short_name"]} onChange={(event) => (forget("short_name"), setFields({ ...fields, short: event.target.value }))} />
+        ) : null}
+        <TextField label={t("admin.courses.field.code")} hint={t("admin.courses.field.code.hint")} width="short" value={fields.code} error={problems["code"]} onChange={(event) => (forget("code"), setFields({ ...fields, code: event.target.value }))} />
+      </FormDialog>
     </Stack>
   );
 }

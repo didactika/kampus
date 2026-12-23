@@ -37,59 +37,34 @@
 
 /** Creates a service account, for an integration that signs in with API tokens only, and opens it to issue its first. */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, TextField, useToast } from "@kampus/ui";
+import { TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 
 /** `<ServiceAccountDialog campus={campus} open={open} onClose={close} onDone={(id) => go(id)} />` */
 export function ServiceAccountDialog({ campus, open, onClose, onDone }: { readonly campus: string; readonly open: boolean; readonly onClose: () => void; readonly onDone: (id: string) => void }) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ otherwise: t("admin.people.service.failed") });
   const [username, setUsername] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  async function create() {
-    setBusy(true);
-    try {
-      const made = await browserApi<{ readonly id: string }>(`/identity/campuses/${campus}/service-accounts`, { method: "POST", body: { username: username.trim() } });
-      toast(t("admin.people.service.created"), "success");
-      setUsername("");
-      onDone(made.id);
-    } catch {
-      toast(t("admin.people.service.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const create = () =>
+    run(
+      async () => {
+        const made = await browserApi<{ readonly id: string }>(`/identity/campuses/${campus}/service-accounts`, { method: "POST", body: { username: username.trim() } });
+        setUsername("");
+        onDone(made.id);
+      },
+      { done: t("admin.people.service.created") },
+    );
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t("admin.people.service")}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {t("admin.people.service.lead")}
-          </Typography>
-          <TextField label={t("admin.people.service.username")} hint={t("admin.people.service.username.hint")} required autoFocus width="medium" value={username} onChange={(event) => setUsername(event.target.value)} />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="text" onClick={onClose}>
-          {t("changes.discard")}
-        </Button>
-        <Button variant="filled" icon="smart_toy" busy={busy} disabled={!username.trim()} onClick={() => void create()}>
-          {t("admin.people.service.create")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <FormDialog open={open} title={t("admin.people.service")} lead={t("admin.people.service.lead")} submit={t("admin.people.service.create")} icon="smart_toy" busy={busy} maxWidth="xs" ready={Boolean(username.trim())} onSubmit={() => void create()} onClose={onClose}>
+      <TextField label={t("admin.people.service.username")} hint={t("admin.people.service.username.hint")} required autoFocus width="medium" value={username} error={problems["username"]} onChange={(event) => (forget("username"), setUsername(event.target.value))} />
+    </FormDialog>
   );
 }

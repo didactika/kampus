@@ -43,15 +43,18 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { Button, ChangesBar, SectionCard, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import { each } from "../../../api/each";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { LanguagePicker } from "../../editor/LanguagePicker";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 
 /** A term as the server answers it. */
 export interface TermView {
@@ -60,6 +63,12 @@ export interface TermView {
   readonly singular: string;
   readonly plural: string;
   readonly origin: { readonly from: string; readonly scope?: string };
+}
+
+/** A word, one and many. */
+interface Forms {
+  readonly singular: string;
+  readonly plural: string;
 }
 
 /** The props of `TermsEditor`. */
@@ -71,45 +80,38 @@ export interface TermsEditorProps {
 
 /** `<TermsEditor scope={campus} language="es" terms={terms} />` */
 export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
-  const { t, languages } = useI18n();
+  const { t, or, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useAction({ refresh: true });
   const start = useMemo(() => Object.fromEntries(terms.map((term) => [term.code, { singular: term.singular, plural: term.plural }])), [terms]);
-  const [values, setValues] = useState(start);
-  const [busy, setBusy] = useState(false);
-  const changed = terms.filter((term) => values[term.code]!.singular !== term.singular || values[term.code]!.plural !== term.plural);
-  const guard = useLeaveGuard(changed.length > 0);
-  const set = (code: string, form: "singular" | "plural", value: string) => setValues((current) => ({ ...current, [code]: { ...current[code]!, [form]: value } }));
-  const name = (code: string) => (t(`${code}.term`) === `${code}.term` ? code : t(`${code}.term`));
+  const { draft: values, change, dirty, discard, settle } = useDraft<Readonly<Record<string, Forms>>>(start);
+  const formsOf = (code: string): Forms => values[code] ?? { singular: "", plural: "" };
+  const changed = terms.filter((term) => formsOf(term.code).singular !== term.singular || formsOf(term.code).plural !== term.plural);
+  const guard = useLeaveGuard(dirty);
+  const set = (code: string, form: "singular" | "plural", value: string) => change((current) => ({ ...current, [code]: { ...formsOf(code), ...current[code], [form]: value } }));
+  const name = (code: string) => or(`${code}.term`, code);
 
-  async function save() {
-    setBusy(true);
-    let failed = 0;
-    for (const term of changed) {
-      await browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(term.code)}`, {
-        method: "PUT",
-        body: { language, singular: values[term.code]!.singular.trim(), plural: values[term.code]!.plural.trim(), locked: false },
-      }).catch(() => {
-        failed += 1;
-      });
-    }
-    setBusy(false);
-    toast(failed ? t("admin.failed", { n: failed }) : t("admin.terms.saved"), failed ? "danger" : "success");
-    router.refresh();
-  }
+  /** Saves each word changed on its own; those that could not be saved stay to save. */
+  const save = () =>
+    run(async () => {
+      const failed = await each(changed, ({ code }) =>
+        browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(code)}`, { method: "PUT", body: { language, singular: formsOf(code).singular.trim(), plural: formsOf(code).plural.trim(), locked: false } }),
+      );
+      const kept = new Set(failed.map(({ item }) => item.code));
+      settle(Object.fromEntries(Object.entries(values).map(([code, forms]) => [code, kept.has(code) ? (start[code] ?? forms) : forms])));
+      toast(failed.length ? t("admin.failed", { n: failed.length }) : t("admin.terms.saved"), failed.length ? "danger" : "success");
+    });
 
-  async function reset(code: string) {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(code)}?language=${language}`, { method: "DELETE" });
-      toast(t("admin.reset.done"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const reset = (code: string) =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(code)}?language=${language}`, { method: "DELETE" });
+        // What is written of the word is given up with it, so it follows the one above; the others stay to save.
+        change((current) => ({ ...current, [code]: start[code] ?? formsOf(code) }));
+      },
+      { done: t("admin.reset.done") },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -134,8 +136,8 @@ export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
                 ) : null}
               </Box>
               <Stack direction="row" spacing={1.5}>
-                <TextField label={t("admin.terms.singular")} width="short" value={values[term.code]!.singular} onChange={(event) => set(term.code, "singular", event.target.value)} />
-                <TextField label={t("admin.terms.plural")} width="short" value={values[term.code]!.plural} onChange={(event) => set(term.code, "plural", event.target.value)} />
+                <TextField label={t("admin.terms.singular")} width="short" value={formsOf(term.code).singular} onChange={(event) => set(term.code, "singular", event.target.value)} />
+                <TextField label={t("admin.terms.plural")} width="short" value={formsOf(term.code).plural} onChange={(event) => set(term.code, "plural", event.target.value)} />
               </Stack>
               <Box>
                 {here ? (
@@ -148,7 +150,7 @@ export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
           );
         })}
       </SectionCard>
-      <ChangesBar open={changed.length > 0} label={t("admin.page.terms")} message={t("admin.changes", { n: changed.length })} saveLabel={t("admin.terms.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues(start)} />
+      <ChangesBar open={dirty} label={t("admin.page.terms")} message={t("admin.changes", { n: changed.length })} saveLabel={t("admin.terms.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
       {guard}
     </Stack>
   );

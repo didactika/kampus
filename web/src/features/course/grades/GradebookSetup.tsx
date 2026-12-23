@@ -41,22 +41,19 @@
  * over other records.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, RowList, Row, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import { type CategoryView, METHODS, type RecordView } from "./types";
 
 /** What the dialog edits. */
@@ -65,50 +62,63 @@ type Editing = { readonly kind: "record"; readonly record: RecordView | null } |
 /** `<GradebookSetup course={id} records={ordered} categories={categories} />` */
 export function GradebookSetup({ course, records, categories }: { readonly course: string; readonly records: readonly RecordView[]; readonly categories: readonly CategoryView[] }) {
   const { t, number } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "422": t("grades.setup.invalid") } });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [draft, setDraft] = useState<Record<string, string | boolean>>({});
   const [removing, setRemoving] = useState<{ readonly kind: "record" | "category"; readonly id: string; readonly name: string; readonly version: number } | null>(null);
-  const [busy, setBusy] = useState(false);
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? t("grades.setup.top");
   const categoryOptions = [{ value: "", label: t("grades.setup.top") }, ...categories.map((c) => ({ value: c.id, label: c.name }))];
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      setEditing(null);
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 422 ? t("grades.setup.invalid") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  /** Keeps what the form holds, and closes it. */
+  const keep = (change: () => Promise<unknown>, done: string) =>
+    run(
+      async () => {
+        await change();
+        setEditing(null);
+      },
+      { done },
+    );
+
+  /** Opens the formula of a total once it is read: an empty form would take away one that could not be. */
+  const openFormula = (record: RecordView) =>
+    run(
+      async () => {
+        const found = await browserApi<{ readonly expression: string }>(`/records/records/${record.id}/formula`).catch((failure: unknown) => {
+          if (failure instanceof ApiError && failure.status === 404) return { expression: "" };
+          throw failure;
+        });
+        setDraft({ expression: found.expression });
+        setEditing({ kind: "formula", record });
+      },
+      { refresh: false },
+    );
 
   const text = (key: string) => String(draft[key] ?? "");
+  /** Writes a field, and forgets what the course said was wrong with it. */
+  const write = (key: string, name: string) => (event: { readonly target: { readonly value: string } }) => {
+    forget(name);
+    setDraft((now) => ({ ...now, [key]: event.target.value }));
+  };
   const decimal = (key: string) => (text(key).trim() === "" ? null : text(key).trim().replace(",", "."));
 
   function save() {
     if (!editing) return;
     if (editing.kind === "formula") {
       const expression = text("expression").trim();
-      void act(() => browserApi(`/records/records/${editing.record.id}/formula`, expression ? { method: "PUT", body: { expression } } : { method: "DELETE" }), t("grades.setup.formula.saved"));
+      void keep(() => browserApi(`/records/records/${editing.record.id}/formula`, expression ? { method: "PUT", body: { expression } } : { method: "DELETE" }), t("grades.setup.formula.saved"));
       return;
     }
     if (editing.kind === "category") {
-      const body = { name: text("name").trim(), method: text("method") || "mean", parent: text("parent") || null, drop_lowest: text("drop") ? Number(text("drop")) : null, keep_highest: null, exclude_empty: Boolean(draft["empty"]) };
-      void act(
-        () => (editing.category ? browserApi(`/records/record-categories/${editing.category.id}`, { method: "PUT", headers: { "If-Match": `"${editing.category.version}"` }, body: { ...body, parent: undefined } }) : browserApi(`/records/courses/${course}/records/categories`, { method: "POST", body: { ...body, place: { at: "last" } } })),
+      const body = { name: text("name").trim(), method: text("method") || "mean", parent: text("parent") || null, drop_lowest: text("drop") ? Number(text("drop")) : null, keep_highest: editing.category?.keep_highest ?? null, exclude_empty: Boolean(draft["empty"]) };
+      void keep(
+        () => (editing.category ? browserApi(`/records/record-categories/${editing.category.id}`, { method: "PUT", headers: versioned(editing.category.version), body: { ...body, parent: undefined } }) : browserApi(`/records/courses/${course}/records/categories`, { method: "POST", body: { ...body, place: { at: "last" } } })),
         t("grades.setup.saved"),
       );
       return;
     }
-    const body = { title: text("title").trim(), category: text("category") || null, grade_type: "value", min: decimal("min") ?? "0", max: decimal("max") ?? "100", pass_grade: decimal("pass"), extra_credit: Boolean(draft["extra"]), ...(decimal("weight") === null ? {} : { weight: decimal("weight") }) };
-    void act(
-      () => (editing.record ? browserApi(`/records/records/${editing.record.id}`, { method: "PUT", headers: { "If-Match": `"${editing.record.version}"` }, body: { ...body, category: undefined } }) : browserApi(`/records/courses/${course}/records/items`, { method: "POST", body })),
+    const body = { title: text("title").trim(), category: text("category") || null, grade_type: editing.record?.grade_type ?? "value", min: decimal("min") ?? "0", max: decimal("max") ?? "100", pass_grade: decimal("pass"), extra_credit: Boolean(draft["extra"]), ...(decimal("weight") === null ? {} : { weight: decimal("weight") }) };
+    void keep(
+      () => (editing.record ? browserApi(`/records/records/${editing.record.id}`, { method: "PUT", headers: versioned(editing.record.version), body: { ...body, category: undefined } }) : browserApi(`/records/courses/${course}/records/items`, { method: "POST", body })),
       t("grades.setup.saved"),
     );
   }
@@ -195,12 +205,8 @@ export function GradebookSetup({ course, records, categories }: { readonly cours
                           variant="text"
                           size="small"
                           icon="calculate"
-                          onClick={() => {
-                            void browserApi<{ readonly expression: string }>(`/records/records/${record.id}/formula`)
-                              .then((found) => setDraft({ expression: found.expression }))
-                              .catch(() => setDraft({ expression: "" }));
-                            setEditing({ kind: "formula", record });
-                          }}
+                          disabled={busy}
+                          onClick={() => void openFormula(record)}
                         >
                           {t("grades.setup.formula")}
                         </Button>
@@ -234,71 +240,64 @@ export function GradebookSetup({ course, records, categories }: { readonly cours
           <Typography color="text.secondary">{t("grades.setup.none")}</Typography>
         )}
       </SectionCard>
-      <Dialog open={editing !== null} onClose={() => !busy && setEditing(null)} fullWidth maxWidth="sm">
-        <DialogTitle>
-          {editing?.kind === "formula" ? t("grades.setup.formula.of", { name: editing.record.kind === "course_total" ? t("grades.course.total") : editing.record.title }) : editing?.kind === "category" ? (editing.category ? t("grades.setup.category.edit") : t("grades.setup.category.add")) : editing?.record ? t("grades.setup.record.edit") : t("grades.setup.record.add")}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            {editing?.kind === "formula" ? (
-              <>
-                <Typography variant="body2" color="text.secondary">
-                  {t("grades.setup.formula.lead")}
-                </Typography>
-                <TextField label={t("grades.setup.formula.expression")} multiline minRows={2} value={text("expression")} onChange={(event) => setDraft({ ...draft, expression: event.target.value })} />
-                <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
-                  {records
-                    .filter((r) => r.id !== editing.record.id)
-                    .map((r) => (
-                      <Button key={r.id} variant="outlined" size="small" onClick={() => setDraft({ ...draft, expression: `${text("expression")}[[${r.id}]]` })}>
-                        {r.kind === "course_total" ? t("grades.course.total") : r.title}
-                      </Button>
-                    ))}
-                </Stack>
-              </>
-            ) : editing?.kind === "category" ? (
-              <>
-                <TextField label={t("grades.setup.name")} required autoFocus width="long" value={text("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-                <SelectField label={t("grades.setup.method")} width="medium" value={text("method") || "mean"} onChange={(method) => setDraft({ ...draft, method })} options={METHODS.map((m) => ({ value: m, label: t(`grades.method.${m}`) }))} />
-                {editing.category ? null : <SelectField label={t("grades.setup.parent")} width="medium" value={text("parent")} onChange={(parent) => setDraft({ ...draft, parent })} options={categoryOptions} />}
-                <TextField label={t("grades.setup.drop")} hint={t("grades.setup.drop.hint")} type="number" width="number" value={text("drop")} onChange={(event) => setDraft({ ...draft, drop: event.target.value })} />
-                <FormControlLabel control={<Switch checked={Boolean(draft["empty"])} onChange={(event) => setDraft({ ...draft, empty: event.target.checked })} />} label={t("grades.setup.empty")} />
-              </>
-            ) : (
-              <>
-                <TextField label={t("grades.setup.title")} required autoFocus width="long" value={text("title")} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-                <SelectField label={t("grades.setup.category")} width="medium" value={text("category")} onChange={(category) => setDraft({ ...draft, category })} options={categoryOptions} />
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                  <TextField label={t("grades.setup.min")} width="number" value={text("min")} onChange={(event) => setDraft({ ...draft, min: event.target.value })} inputProps={{ inputMode: "decimal" }} />
-                  <TextField label={t("grades.setup.max")} width="number" value={text("max")} onChange={(event) => setDraft({ ...draft, max: event.target.value })} inputProps={{ inputMode: "decimal" }} />
-                  <TextField label={t("grades.setup.pass")} width="number" value={text("pass")} onChange={(event) => setDraft({ ...draft, pass: event.target.value })} inputProps={{ inputMode: "decimal" }} />
-                  <TextField label={t("grades.setup.weight")} width="number" value={text("weight")} onChange={(event) => setDraft({ ...draft, weight: event.target.value })} inputProps={{ inputMode: "decimal" }} />
-                </Stack>
-                <FormControlLabel control={<Switch checked={Boolean(draft["extra"])} onChange={(event) => setDraft({ ...draft, extra: event.target.checked })} />} label={t("grades.setup.extra")} />
-              </>
-            )}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setEditing(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" icon="check" busy={busy} disabled={editing?.kind === "record" ? !text("title").trim() : editing?.kind === "category" ? !text("name").trim() : false} onClick={save}>
-            {t("participants.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={editing !== null}
+        title={editing?.kind === "formula" ? t("grades.setup.formula.of", { name: editing.record.kind === "course_total" ? t("grades.course.total") : editing.record.title }) : editing?.kind === "category" ? (editing.category ? t("grades.setup.category.edit") : t("grades.setup.category.add")) : editing?.record ? t("grades.setup.record.edit") : t("grades.setup.record.add")}
+        submit={t("participants.save")}
+        busy={busy}
+        ready={editing?.kind === "record" ? Boolean(text("title").trim()) : editing?.kind === "category" ? Boolean(text("name").trim()) : true}
+        onSubmit={save}
+        onClose={() => setEditing(null)}
+      >
+        {editing?.kind === "formula" ? (
+          <>
+            <Typography variant="body2" color="text.secondary">
+              {t("grades.setup.formula.lead")}
+            </Typography>
+            <TextField label={t("grades.setup.formula.expression")} multiline minRows={2} value={text("expression")} error={problems["expression"]} onChange={write("expression", "expression")} />
+            <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+              {records
+                .filter((r) => r.id !== editing.record.id)
+                .map((r) => (
+                  <Button key={r.id} variant="outlined" size="small" onClick={() => setDraft({ ...draft, expression: `${text("expression")}[[${r.id}]]` })}>
+                    {r.kind === "course_total" ? t("grades.course.total") : r.title}
+                  </Button>
+                ))}
+            </Stack>
+          </>
+        ) : editing?.kind === "category" ? (
+          <>
+            <TextField label={t("grades.setup.name")} required autoFocus width="long" value={text("name")} error={problems["name"]} onChange={write("name", "name")} />
+            <SelectField label={t("grades.setup.method")} width="medium" value={text("method") || "mean"} onChange={(method) => setDraft({ ...draft, method })} options={METHODS.map((m) => ({ value: m, label: t(`grades.method.${m}`) }))} />
+            {editing.category ? null : <SelectField label={t("grades.setup.parent")} width="medium" value={text("parent")} onChange={(parent) => setDraft({ ...draft, parent })} options={categoryOptions} />}
+            <TextField label={t("grades.setup.drop")} hint={t("grades.setup.drop.hint")} type="number" width="number" value={text("drop")} error={problems["drop_lowest"]} onChange={write("drop", "drop_lowest")} />
+            <FormControlLabel control={<Switch checked={Boolean(draft["empty"])} onChange={(event) => setDraft({ ...draft, empty: event.target.checked })} />} label={t("grades.setup.empty")} />
+          </>
+        ) : (
+          <>
+            <TextField label={t("grades.setup.title")} required autoFocus width="long" value={text("title")} error={problems["title"]} onChange={write("title", "title")} />
+            <SelectField label={t("grades.setup.category")} width="medium" value={text("category")} onChange={(category) => setDraft({ ...draft, category })} options={categoryOptions} />
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <TextField label={t("grades.setup.min")} width="number" value={text("min")} error={problems["min"]} onChange={write("min", "min")} inputProps={{ inputMode: "decimal" }} />
+              <TextField label={t("grades.setup.max")} width="number" value={text("max")} error={problems["max"]} onChange={write("max", "max")} inputProps={{ inputMode: "decimal" }} />
+              <TextField label={t("grades.setup.pass")} width="number" value={text("pass")} error={problems["pass_grade"]} onChange={write("pass", "pass_grade")} inputProps={{ inputMode: "decimal" }} />
+              <TextField label={t("grades.setup.weight")} width="number" value={text("weight")} error={problems["weight"]} onChange={write("weight", "weight")} inputProps={{ inputMode: "decimal" }} />
+            </Stack>
+            <FormControlLabel control={<Switch checked={Boolean(draft["extra"])} onChange={(event) => setDraft({ ...draft, extra: event.target.checked })} />} label={t("grades.setup.extra")} />
+          </>
+        )}
+      </FormDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("grades.setup.delete.title", { name: removing?.name ?? "" })}
         confirmLabel={t("grades.setup.delete")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
           const item = removing;
           setRemoving(null);
-          if (item) void act(() => browserApi(item.kind === "record" ? `/records/records/${item.id}` : `/records/record-categories/${item.id}`, { method: "DELETE", headers: { "If-Match": `"${item.version}"` } }), t("grades.setup.deleted"));
+          if (item) void run(() => browserApi(item.kind === "record" ? `/records/records/${item.id}` : `/records/record-categories/${item.id}`, { method: "DELETE", headers: versioned(item.version) }), { done: t("grades.setup.deleted") });
         }}
         onClose={() => setRemoving(null)}
       >

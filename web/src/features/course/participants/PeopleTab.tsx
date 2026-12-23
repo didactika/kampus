@@ -42,10 +42,6 @@
 
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -58,23 +54,28 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ConfirmDialog, PillSelect, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
+import { each } from "../../../api/each";
+import { explain } from "../../../api/explain";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { dayEnd, dayInput, dayStart } from "../../../i18n/moments";
+import { usePages } from "../../lists/ListPager";
+import { useAddress } from "../../lists/useAddress";
+import { FormDialog } from "../../shell/FormDialog";
 import { EnrolDialog } from "./EnrolDialog";
 import type { InstanceView, ParticipantView } from "./types";
 
-/** A day as a field of a date takes it. */
-const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+/** What the list shows when nobody asks anything. */
+const EVERYONE = { q: "", status: "all" } as const;
 
 /** `<PeopleTab campus={campus} participants={list} instances={instances} />` */
 export function PeopleTab({ campus, participants, instances }: { readonly campus: string; readonly participants: readonly ParticipantView[]; readonly instances: readonly InstanceView[] }) {
-  const { t, day: when } = useI18n();
+  const { t, calendarDay: when } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
+  const [{ q: query, status }, ask] = useAddress(EVERYONE);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
   const [editing, setEditing] = useState<ParticipantView | null>(null);
@@ -86,65 +87,54 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
     const words = query.trim().toLowerCase();
     return participants.filter((p) => (status === "all" || p.status === status) && (!words || p.name.toLowerCase().includes(words)));
   }, [participants, query, status]);
-  const all = shown.length > 0 && shown.every((p) => chosen.has(p.id));
+  // Only who shows may be chosen, so nothing is changed out of sight.
+  const picked = shown.filter((p) => chosen.has(p.id));
+  const { shown: listed, pager } = usePages(shown);
+  const all = listed.length > 0 && listed.every((p) => chosen.has(p.id));
 
-  async function each(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
+  async function change(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
     setBusy(true);
-    let failed = 0;
-    for (const participant of list) {
-      try {
-        await run(participant);
-      } catch {
-        failed += 1;
-      }
-    }
+    const failed = await each(list, run);
     setBusy(false);
-    setChosen(new Set());
-    toast(failed ? t("participants.partial", { n: failed }) : done, failed ? "danger" : "success");
+    setChosen(new Set(failed.map(({ item }) => item.id)));
+    if (failed.length === 1 && list.length === 1) toast(explain(t, failed[0]!.failure) ?? t("participants.partial", { n: 1 }), "danger");
+    else if (failed.length) toast(t("participants.partial", { n: failed.length }), "danger");
+    else toast(done, "success");
     router.refresh();
+    return failed.length === 0;
   }
 
   const setStatusOf = (to: "active" | "suspended") => (p: ParticipantView) =>
-    browserApi(`/enrol/enrolments/${p.id}`, { method: "PUT", headers: { "If-Match": `"${p.version}"` }, body: { status: to, starts_at: p.starts_at, ends_at: p.ends_at, reason: null } });
-  const remove = (p: ParticipantView) => browserApi(`/enrol/enrolments/${p.id}`, { method: "DELETE", headers: { "If-Match": `"${p.version}"` } });
-  const picked = participants.filter((p) => chosen.has(p.id));
+    browserApi(`/enrol/enrolments/${p.id}`, { method: "PUT", headers: versioned(p.version), body: { status: to, starts_at: p.starts_at, ends_at: p.ends_at, reason: null } });
+  const remove = (p: ParticipantView) => browserApi(`/enrol/enrolments/${p.id}`, { method: "DELETE", headers: versioned(p.version) });
 
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
-        <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={setStatus} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
+        <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
+        <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
         <Box sx={{ flex: 1 }} />
         <Button variant="filled" icon="person_add" onClick={() => setEnrolling(true)}>
           {t("participants.enrol")}
         </Button>
       </Stack>
-      {chosen.size ? (
-        <Stack direction="row" spacing={1} role="toolbar" aria-label={t("participants.bulk")} sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, px: 2, py: 1, borderRadius: 3, bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)" }}>
-          <Typography variant="body2" sx={{ fontWeight: 600, mr: 1 }}>
-            {t("participants.chosen", { n: chosen.size })}
-          </Typography>
-          <Button variant="tonal" icon="pause_circle" busy={busy} onClick={() => void each(picked, setStatusOf("suspended"), t("participants.suspended", { n: picked.length }))}>
-            {t("participants.suspend")}
-          </Button>
-          <Button variant="tonal" icon="play_circle" busy={busy} onClick={() => void each(picked, setStatusOf("active"), t("participants.activated", { n: picked.length }))}>
-            {t("participants.activate")}
-          </Button>
-          <Button variant="tonal" tone="danger" icon="person_remove" busy={busy} onClick={() => setRemoving(picked)}>
-            {t("participants.remove")}
-          </Button>
-          <Box sx={{ flex: 1 }} />
-          <Button variant="text" onClick={() => setChosen(new Set())}>
-            {t("admin.people.unchoose")}
-          </Button>
-        </Stack>
-      ) : null}
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+      <SelectionBar count={picked.length} label={t("participants.bulk")} message={t("participants.chosen", { n: picked.length })} clearLabel={t("admin.people.unchoose")} onClear={() => setChosen(new Set())}>
+        <Button variant="tonal" icon="pause_circle" busy={busy} onClick={() => void change(picked, setStatusOf("suspended"), t("participants.suspended", { n: picked.length }))}>
+          {t("participants.suspend")}
+        </Button>
+        <Button variant="tonal" icon="play_circle" busy={busy} onClick={() => void change(picked, setStatusOf("active"), t("participants.activated", { n: picked.length }))}>
+          {t("participants.activate")}
+        </Button>
+        <Button variant="tonal" tone="danger" icon="person_remove" busy={busy} onClick={() => setRemoving(picked)}>
+          {t("participants.remove")}
+        </Button>
+      </SelectionBar>
+      <ScrollRegion framed label={t("participants.title")}>
         <Table size="small" aria-label={t("participants.title")}>
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
-                <Checkbox checked={all} indeterminate={chosen.size > 0 && !all} disabled={!shown.length} onChange={() => setChosen(all ? new Set() : new Set(shown.map((p) => p.id)))} slotProps={{ input: { "aria-label": t("participants.choose.all") } }} />
+                <Checkbox checked={all} indeterminate={picked.length > 0 && !all} disabled={!shown.length} onChange={() => setChosen(new Set(all ? [] : listed.map((p) => p.id)))} slotProps={{ input: { "aria-label": t("participants.choose.all") } }} />
               </TableCell>
               <TableCell>{t("participants.person")}</TableCell>
               <TableCell>{t("participants.through")}</TableCell>
@@ -154,7 +144,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
             </TableRow>
           </TableHead>
           <TableBody>
-            {shown.map((p) => (
+            {listed.map((p) => (
               <TableRow key={p.id} hover selected={chosen.has(p.id)}>
                 <TableCell padding="checkbox">
                   <Checkbox
@@ -180,7 +170,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
                   <StatusBadge label={t(`participants.status.${p.status}`)} tone={p.status === "active" ? "success" : "neutral"} />
                 </TableCell>
                 <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
-                  <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
+                  <Typography variant="body2" color="text.secondary">
                     {p.ends_at ? t("participants.period.until", { from: when(p.starts_at), to: when(p.ends_at) }) : t("participants.period.from", { from: when(p.starts_at) })}
                   </Typography>
                 </TableCell>
@@ -191,7 +181,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
                     icon="edit"
                     aria-label={t("participants.edit.of", { name: p.name })}
                     onClick={() => {
-                      setDraft({ active: p.status === "active", starts: day(p.starts_at), ends: day(p.ends_at) });
+                      setDraft({ active: p.status === "active", starts: dayInput(p.starts_at), ends: dayInput(p.ends_at) });
                       setEditing(p);
                     }}
                   >
@@ -211,66 +201,54 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
+      {pager}
       <EnrolDialog
         campus={campus}
         instances={instances.filter((i) => i.method === "manual")}
         open={enrolling}
         onClose={() => setEnrolling(false)}
-        onDone={() => {
-          setEnrolling(false);
+        onDone={(all) => {
+          if (all) setEnrolling(false);
           router.refresh();
         }}
       />
-      <Dialog open={editing !== null} onClose={() => !busy && setEditing(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{editing ? t("participants.edit.title", { name: editing.name }) : ""}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <FormControlLabel control={<Switch checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />} label={t("participants.edit.active")} />
-            <TextField label={t("participants.edit.starts")} type="date" width="short" value={draft.starts} onChange={(event) => setDraft({ ...draft, starts: event.target.value })} />
-            <TextField label={t("participants.edit.ends")} hint={t("participants.enrol.until.hint")} type="date" width="short" value={draft.ends} onChange={(event) => setDraft({ ...draft, ends: event.target.value })} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
+      <FormDialog
+        open={editing !== null}
+        title={editing ? t("participants.edit.title", { name: editing.name }) : ""}
+        submit={t("participants.save")}
+        busy={busy}
+        maxWidth="xs"
+        ready={Boolean(draft.starts) && (!draft.ends || draft.ends >= draft.starts)}
+        onSubmit={() => {
+          if (!editing) return;
+          const body = { status: draft.active ? "active" : "suspended", starts_at: dayStart(draft.starts), ends_at: dayEnd(draft.ends), reason: null };
+          void change([editing], (p) => browserApi(`/enrol/enrolments/${p.id}`, { method: "PUT", headers: versioned(p.version), body }), t("participants.saved")).then((done) => done && setEditing(null));
+        }}
+        onClose={() => setEditing(null)}
+        actions={
           <Button variant="text" tone="danger" icon="person_remove" disabled={busy} onClick={() => editing && setRemoving([editing])}>
             {t("participants.remove")}
           </Button>
-          <Box sx={{ flex: 1 }} />
-          <Button variant="text" disabled={busy} onClick={() => setEditing(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="check"
-            busy={busy}
-            disabled={!draft.starts}
-            onClick={() => {
-              const p = editing;
-              if (!p) return;
-              setEditing(null);
-              void each(
-                [p],
-                () => browserApi(`/enrol/enrolments/${p.id}`, { method: "PUT", headers: { "If-Match": `"${p.version}"` }, body: { status: draft.active ? "active" : "suspended", starts_at: new Date(`${draft.starts}T00:00:00Z`).toISOString(), ends_at: draft.ends ? new Date(`${draft.ends}T23:59:59Z`).toISOString() : null, reason: null } }),
-                t("participants.saved"),
-              );
-            }}
-          >
-            {t("participants.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        }
+      >
+        <FormControlLabel control={<Switch checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />} label={t("participants.edit.active")} />
+        <TextField label={t("participants.edit.starts")} type="date" required width="short" value={draft.starts} onChange={(event) => setDraft({ ...draft, starts: event.target.value })} />
+        <TextField label={t("participants.edit.ends")} hint={t("participants.enrol.until.hint")} type="date" width="short" value={draft.ends} error={draft.ends && draft.ends < draft.starts ? t("field.rule.after_starts_at") : undefined} onChange={(event) => setDraft({ ...draft, ends: event.target.value })} />
+      </FormDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("participants.remove.title", { n: removing?.length ?? 0 })}
         confirmLabel={t("participants.remove")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
           const list = removing ?? [];
-          setRemoving(null);
-          setEditing(null);
-          void each(list, remove, t("participants.removed", { n: list.length }));
+          void change(list, remove, t("participants.removed", { n: list.length })).then(() => {
+            setRemoving(null);
+            setEditing(null);
+          });
         }}
         onClose={() => setRemoving(null)}
       >

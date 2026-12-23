@@ -44,18 +44,24 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { Icon } from "@kampus/ui";
+import { Icon, VisuallyHidden } from "@kampus/ui";
 
-import { ApiError } from "../../api/problem";
+import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
-import { sizeText, uploadFile, type FileView } from "../files/upload";
+import { sizeText, uploadFile, uploadWords, type FileView } from "../files/upload";
 import { richOf } from "./types";
 
 /** The area of the files of messages, and the most one message carries. */
 const AREA = "notify.message";
 const MOST_FILES = 10;
+
+/** What is written and not sent yet. */
+export interface Written {
+  readonly text: string;
+  readonly files: readonly FileView[];
+}
 
 /** The props of `Composer`. */
 export interface ComposerProps {
@@ -63,45 +69,52 @@ export interface ComposerProps {
   readonly scope: string;
   /** Why nothing may be written here, when so. */
   readonly closed?: string | null;
+  /** What was written the last time it showed, and what is written now, for whoever keeps it. */
+  readonly written?: Written;
+  readonly onWrite?: (written: Written) => void;
   /** Sends a message; answers whether it was sent. */
   readonly onSend: (body: string, files: readonly string[]) => Promise<boolean>;
 }
 
 /** `<Composer scope={campus} onSend={send} />` */
-export function Composer({ scope, closed = null, onSend }: ComposerProps) {
+export function Composer({ scope, closed = null, written, onWrite, onSend }: ComposerProps) {
   const { t, language } = useI18n();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<readonly FileView[]>([]);
+  const [text, setText] = useState(written?.text ?? "");
+  const [files, setFiles] = useState<readonly FileView[]>(written?.files ?? []);
   const [uploading, setUploading] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const ready = (text.trim().length > 0 || files.length > 0) && uploading === null && !sending;
 
+  const keep = useRef(onWrite);
+  keep.current = onWrite;
+  useEffect(() => {
+    keep.current?.({ text, files });
+  }, [text, files]);
+  // Leaving the conversation stops the file being sent, which no message would carry.
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
   async function attach(chosen: FileList | null) {
-    setProblem(null);
-    for (const file of Array.from(chosen ?? []).slice(0, MOST_FILES - files.length)) {
-      setUploading(0);
+    const picked = Array.from(chosen ?? []);
+    if (picker.current) picker.current.value = "";
+    const room = MOST_FILES - files.length;
+    setProblem(picked.length > room ? t("messages.file.most", { n: MOST_FILES }) : null);
+    setUploading(0);
+    for (const file of picked.slice(0, room)) {
       try {
-        const sent = await uploadFile(file, { area: AREA, scope }, setUploading).done;
+        const sending = uploadFile(file, { area: AREA, scope }, setUploading);
+        stop.current = sending.abort;
+        const sent = await sending.done;
         setFiles((list) => [...list, sent]);
-      } catch (error) {
-        const code = error instanceof ApiError ? error.code : "";
-        setProblem(
-          code === "files.too_large" && error instanceof ApiError
-            ? t("files.too_large", { size: sizeText(Number(error.params["max_size"] ?? 0), language) })
-            : code === "files.type_not_allowed"
-              ? t("files.type_not_allowed")
-              : code === "files.quota_exceeded"
-                ? t("files.quota_exceeded")
-                : t("files.failed"),
-        );
-      } finally {
-        setUploading(null);
+      } catch (failure) {
+        setProblem(explain(t, failure, uploadWords(t, language, failure), t("files.failed")));
       }
     }
-    if (picker.current) picker.current.value = "";
+    stop.current = null;
+    setUploading(null);
   }
 
   async function send() {
@@ -154,9 +167,9 @@ export function Composer({ scope, closed = null, onSend }: ComposerProps) {
           </span>
         </Tooltip>
         <Box sx={{ flex: 1, minInlineSize: 0, border: 1, borderColor: "divider", borderRadius: 3, px: 1.5, py: 0.75, "&:focus-within": { borderColor: "primary.main", outline: 1, outlineColor: "primary.main" } }}>
-          <Typography component="label" htmlFor={id} sx={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+          <VisuallyHidden component="label" htmlFor={id}>
             {t("messages.write")}
-          </Typography>
+          </VisuallyHidden>
           <InputBase
             id={id}
             multiline

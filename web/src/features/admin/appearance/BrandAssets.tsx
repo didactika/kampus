@@ -43,19 +43,19 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 
-import { Button, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import type { Brand } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { uploadFile } from "../../files/upload";
+import { uploadFile, uploadWords } from "../../files/upload";
+import { Failure } from "../../shell/Failure";
+import { useAction } from "../../shell/useAction";
+import { useRead } from "../../shell/useRead";
 import { BrandName } from "./BrandName";
-
-/** An asset of the brand as the API answers it. */
-type BrandView = Brand["assets"][number];
 
 /** The kinds, in order, with the size they are shown at. */
 const KINDS = [
@@ -65,56 +65,34 @@ const KINDS = [
 
 /** `<BrandAssets scope={campus} />` */
 export function BrandAssets({ scope }: { readonly scope: string }) {
-  const { t } = useI18n();
-  const toast = useToast();
-  const [assets, setAssets] = useState<readonly BrandView[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const { t, language } = useI18n();
+  const router = useRouter();
+  const { busy, run } = useAction();
+  const [kindBusy, setKindBusy] = useState<string | null>(null);
+  const { data: brand, failure, again } = useRead<Brand>(`/customise/scopes/${scope}/brand`);
+  const assets = brand?.assets ?? [];
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  useEffect(() => {
-    let current = true;
-    browserApi<Brand>(`/customise/scopes/${scope}/brand`)
-      .then((brand) => current && setAssets(brand.assets))
-      .catch(() => current && setAssets([]));
-    return () => {
-      current = false;
-    };
-  }, [scope, version]);
-
-  async function put(kind: string, file: string | null, done: string) {
-    await browserApi(`/customise/scopes/${scope}/brand/${kind}`, { method: "PUT", body: { file } });
-    toast(done, "success");
-    setVersion((v) => v + 1);
-  }
-
-  async function send(kind: string, chosen: File) {
-    setBusy(kind);
-    try {
-      const file = await uploadFile(chosen, { area: "customise.brand", scope }, () => undefined).done;
-      await put(kind, file.id, t("admin.brand.saved"));
-    } catch (error) {
-      toast(error instanceof ApiError && error.code === "files.too_large" ? t("admin.brand.too_large") : error instanceof ApiError && error.code === "files.type_not_allowed" ? t("admin.brand.type") : t("error.generic"), "danger");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function remove(kind: string) {
-    setBusy(kind);
-    try {
-      await put(kind, null, t("admin.brand.removed"));
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(null);
-    }
+  /** Sets the asset of a kind, or takes it away; the bar of the campus then shows it. */
+  async function put(kind: string, chosen: File | null) {
+    setKindBusy(kind);
+    await run(
+      async () => {
+        const file = chosen ? (await uploadFile(chosen, { area: "customise.brand", scope }, () => undefined).done).id : null;
+        await browserApi(`/customise/scopes/${scope}/brand/${kind}`, { method: "PUT", body: { file } });
+        again();
+        router.refresh();
+      },
+      { done: chosen ? t("admin.brand.saved") : t("admin.brand.removed"), words: { ...uploadWords(t, language), "files.too_large": t("admin.brand.too_large"), "files.type_not_allowed": t("admin.brand.type") } },
+    );
+    setKindBusy(null);
   }
 
   return (
     <SectionCard title={t("admin.brand.title")} lead={t("admin.brand.lead")}>
       <Stack spacing={2.5}>
         <BrandName scope={scope} />
+        {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
         {KINDS.map(({ kind, width, height }) => {
           const asset = assets.find((a) => a.kind === kind);
           const own = asset?.scope === scope;
@@ -133,11 +111,11 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
                   {t(`admin.brand.${kind}.hint`)}
                 </Typography>
                 <Stack direction="row" spacing={1}>
-                  <Button variant="outlined" size="small" icon="upload" busy={busy === kind} onClick={() => inputs.current[kind]?.click()}>
+                  <Button variant="outlined" size="small" icon="upload" busy={kindBusy === kind} disabled={busy} onClick={() => inputs.current[kind]?.click()}>
                     {asset && own ? t("admin.brand.change") : t("admin.brand.add")}
                   </Button>
                   {asset && own ? (
-                    <Button variant="text" size="small" tone="danger" icon="delete" busy={busy === kind} onClick={() => void remove(kind)}>
+                    <Button variant="text" size="small" tone="danger" icon="delete" busy={kindBusy === kind} disabled={busy} onClick={() => void put(kind, null)}>
                       {t("admin.brand.remove")}
                     </Button>
                   ) : null}
@@ -153,7 +131,7 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
                   onChange={(event) => {
                     const chosen = event.target.files?.[0];
                     event.target.value = "";
-                    if (chosen) void send(kind, chosen);
+                    if (chosen) void put(kind, chosen);
                   }}
                 />
               </Stack>

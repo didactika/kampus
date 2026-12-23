@@ -44,41 +44,35 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAction } from "../../shell/useAction";
+import { usePolling } from "../../shell/usePolling";
 import type { ExportView } from "./types";
+
+/** Every how long the exports on their way are looked at again, in milliseconds. */
+const EVERY = 4_000;
 
 /** `<ExportsPanel course={id} exports={exports} />` */
 export function ExportsPanel({ course, exports }: { readonly course: string; readonly exports: readonly ExportView[] }) {
   const { t, relative } = useI18n();
   const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction();
   const [inactive, setInactive] = useState(false);
-  const [busy, setBusy] = useState(false);
 
-  async function ask() {
-    setBusy(true);
-    try {
-      await browserApi(`/records/courses/${course}/exports`, { method: "POST", body: { include_inactive: inactive } });
-      toast(t("grades.export.asked"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  // An export is made in the background: the page is read again until none is on its way.
+  const waiting = exports.some((item) => !item.file && item.state !== "failed");
+  usePolling(async () => router.refresh(), waiting ? EVERY : null);
 
-  async function download(file: string) {
-    try {
+  const ask = () => run(() => browserApi(`/records/courses/${course}/exports`, { method: "POST", body: { include_inactive: inactive } }), { done: t("grades.export.asked"), refresh: true });
+
+  const download = (file: string) =>
+    run(async () => {
       const signed = await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" });
       window.location.assign(signed.url);
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
+    });
 
   return (
     <SectionCard

@@ -57,7 +57,7 @@ import { useId, useState } from "react";
 
 import type { DeclaredSetting } from "../../api/types";
 import { LanguagePicker, filledIn } from "../editor/LanguagePicker";
-import { RichTextEditor } from "../editor/RichTextEditor";
+import { RichTextEditor } from "../editor/LazyRichTextEditor";
 import { textIn, translated, withText } from "../editor/translated";
 import { useI18n } from "../../i18n/I18nProvider";
 import { optionName, settingName } from "./setting-names";
@@ -227,7 +227,7 @@ export function WidgetSettings({ widget, title, icon = "tune", declared, values,
                         {label(setting.key)}
                         {setting.required ? " *" : ""}
                       </Typography>
-                                            <RichTextEditor label={label(setting.key)} value={text} onChange={write} />
+                      <RichTextEditor label={label(setting.key)} value={text} onChange={write} />
                       {shows(setting.key) ? (
                         <Typography variant="caption" color="error" role="alert">
                           {shows(setting.key)}
@@ -241,7 +241,7 @@ export function WidgetSettings({ widget, title, icon = "tune", declared, values,
                   const { text, write } = textOf(setting);
                   return (
                     <Box key={setting.key}>
-                                            <TextField
+                      <TextField
                         label={label(setting.key)}
                         required={Boolean(setting.required)}
                         value={text}

@@ -80,6 +80,19 @@ function withGroups(options: readonly SelectOption[]): ({ readonly heading: stri
   return out;
 }
 
+/**
+ * What a list needs when its options are searched elsewhere, such as by a server: it tells what is typed and shows the
+ * options it is given, but those chosen, which show only when they hold what is typed.
+ */
+export function searchedElsewhere(chosen: readonly string[], onSearch: (words: string) => void) {
+  return {
+    filterOptions: (options: SelectOption[], { inputValue }: { readonly inputValue: string }) =>
+      options.filter((option) => !chosen.includes(option.value) || option.label.toLowerCase().includes(inputValue.trim().toLowerCase())),
+    // Choosing or leaving empties what was typed, and so the search.
+    onInputChange: (_: unknown, words: string, reason: string) => onSearch(reason === "input" ? words : ""),
+  };
+}
+
 /** From how many options a list gets a search. */
 export const SEARCH_FROM = 11;
 
@@ -105,6 +118,9 @@ export interface SelectFieldProps {
   readonly hint?: string;
   /** An error to show. */
   readonly error?: string;
+  /** Told what is typed, for options that are searched elsewhere: those given are then shown as they are, but the ones
+   * chosen, which show only when they match. */
+  readonly onSearch?: (words: string) => void;
   /** What the search says while empty, in a long list. */
   readonly searchPlaceholder?: string;
   /** What a search that finds nothing says. */
@@ -123,9 +139,14 @@ function Mark({ chosen }: { readonly chosen: boolean }) {
   );
 }
 
+/** The arrow of the list, one component for every render, so it is never drawn again as the value changes. */
+function Arrow({ className }: { readonly className?: string }) {
+  return <Icon name="keyboard_arrow_down" className={className} sx={{ insetInlineEnd: 12, position: "absolute", pointerEvents: "none" }} />;
+}
+
 /** `<SelectField label="Language" name="language" options={[…]} />` */
 export function SelectField(props: SelectFieldProps) {
-  const { label, options, name, hint, error, id, required, disabled, onChange, searchPlaceholder, noMatch, width = "full", labelHidden = false } = props;
+  const { label, options, name, hint, error, id, required, disabled, onChange, searchPlaceholder, noMatch, onSearch, width = "full", labelHidden = false } = props;
   const own = useId();
   const field = id ?? own;
   const initial = props.defaultValue ?? options[0]?.value ?? "";
@@ -145,7 +166,7 @@ export function SelectField(props: SelectFieldProps) {
     onChange?.(next);
   };
   const described = [hint ? `${field}-hint` : "", error ? `${field}-error` : ""].filter(Boolean).join(" ") || undefined;
-  const searchable = options.length >= SEARCH_FROM;
+  const searchable = onSearch !== undefined || options.length >= SEARCH_FROM;
 
   return (
     <FormControl ref={root} fullWidth required={required} disabled={disabled} error={Boolean(error)} sx={{ maxInlineSize: FIELD_WIDTHS[width] }}>
@@ -172,6 +193,7 @@ export function SelectField(props: SelectFieldProps) {
             noOptionsText={noMatch}
             popupIcon={<Icon name="keyboard_arrow_down" />}
             autoHighlight
+            {...(onSearch ? searchedElsewhere([value], onSearch) : {})}
             renderOption={({ key, ...item }, option, { selected }) => (
               <li key={key} {...item}>
                 <Mark chosen={selected} />
@@ -204,9 +226,7 @@ export function SelectField(props: SelectFieldProps) {
           name={name}
           displayEmpty
           input={<OutlinedInput />}
-          IconComponent={(iconProps: { className?: string }) => (
-            <Icon name="keyboard_arrow_down" className={iconProps.className} sx={{ insetInlineEnd: 12, position: "absolute", pointerEvents: "none" }} />
-          )}
+          IconComponent={Arrow}
           inputProps={{ id: field, "aria-describedby": described, "aria-invalid": error ? true : undefined }}
           labelId={`${field}-label`}
           renderValue={(chosen) => options.find((o) => o.value === chosen)?.label ?? ""}

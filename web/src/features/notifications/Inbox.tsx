@@ -47,17 +47,18 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Button, StatusBadge, useToast } from "@kampus/ui";
+import { Button, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import type { Inbox as InboxPage, Notification } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 import { PageHeader } from "../shell/PageHeader";
+import { useAction } from "../shell/useAction";
 import { NotificationRow } from "./NotificationRow";
+import { useUnread } from "./Unread";
 
 /** The props of `Inbox`. */
 export interface InboxProps {
@@ -67,67 +68,51 @@ export interface InboxProps {
   readonly unreadOnly: boolean;
 }
 
-/** The start of the day of a moment, as text, for grouping. */
-function dayOf(iso: string): string {
-  const d = new Date(iso);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
-}
-
 /** `<Inbox inbox={…} unreadOnly={false} />` */
 export function Inbox({ inbox, unreadOnly }: InboxProps) {
   const { t, day } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction();
+  const { unread, setUnread } = useUnread();
   const [items, setItems] = useState<Notification[]>(inbox.notifications);
   const [next, setNext] = useState(inbox.next);
-  const [unread, setUnread] = useState(inbox.unread);
-  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setUnread(inbox.unread);
+  }, [inbox, setUnread]);
 
-  async function read(id: string) {
-    try {
+  const read = (id: string) =>
+    run(async () => {
       const updated = await browserApi<Notification>(`/notify/inbox/${id}/read`, { method: "POST" });
       setItems((list) => (unreadOnly ? list.filter((n) => n.id !== id) : list.map((n) => (n.id === id ? updated : n))));
-      setUnread((n) => Math.max(0, n - 1));
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
+      setUnread((n) => n - 1);
+    });
 
-  async function readAll() {
-    setBusy(true);
-    try {
-      await browserApi("/notify/inbox/read-all", { method: "POST" });
-      toast(t("notifications.allread"), "success");
-      router.refresh();
-      const stamp = new Date().toISOString();
-      setItems((list) => (unreadOnly ? [] : list.map((n) => ({ ...n, read_at: n.read_at ?? stamp }))));
-      setUnread(0);
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const readAll = () =>
+    run(
+      async () => {
+        await browserApi("/notify/inbox/read-all", { method: "POST" });
+        const stamp = new Date().toISOString();
+        setItems((list) => (unreadOnly ? [] : list.map((n) => ({ ...n, read_at: n.read_at ?? stamp }))));
+        setUnread(0);
+      },
+      { done: t("notifications.allread") },
+    );
 
-  async function more() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const page = await browserApi<InboxPage>(`/notify/inbox?limit=20&after=${next}${unreadOnly ? "&unread=true" : ""}`);
-      setItems((list) => [...list, ...page.notifications]);
+  const more = () =>
+    run(async () => {
+      const page = await browserApi<InboxPage>(`/notify/inbox?limit=20&after=${encodeURIComponent(next ?? "")}${unreadOnly ? "&unread=true" : ""}`);
+      setItems((list) => [...list, ...page.notifications.filter((n) => !list.some((known) => known.id === n.id))]);
       setNext(page.next);
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  const today = dayOf(new Date().toISOString());
-  const yesterday = dayOf(new Date(Date.now() - 864e5).toISOString());
+  // Days are told apart as the person reads them, in their time zone.
+  const today = day(new Date().toISOString());
+  const yesterday = day(new Date(Date.now() - 864e5).toISOString());
   const groups = new Map<string, Notification[]>();
-  for (const n of items) groups.set(dayOf(n.created_at), [...(groups.get(dayOf(n.created_at)) ?? []), n]);
-  const title = (key: string) => (key === today ? t("notifications.today") : key === yesterday ? t("notifications.yesterday") : day(key));
+  for (const n of items) {
+    const key = day(n.created_at);
+    groups.set(key, [...(groups.get(key) ?? []), n]);
+  }
+  const title = (key: string) => (key === today ? t("notifications.today") : key === yesterday ? t("notifications.yesterday") : key);
 
   return (
     <>

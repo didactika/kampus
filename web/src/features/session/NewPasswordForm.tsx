@@ -48,6 +48,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@kampus/ui";
 
+import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
 import { PasswordField } from "./PasswordField";
 import { hasBlank, rejectedPassword } from "./password-rules";
@@ -98,7 +99,7 @@ export function NewPasswordForm({ label, submit, onSubmit, describe, children, w
     } catch (failure) {
       const rule = rejectedPassword(failure, t);
       if (rule) setRejected(rule);
-      else setProblem(describe?.(failure) ?? t("error.generic"));
+      else setProblem(describe?.(failure) ?? explain(t, failure) ?? "");
     } finally {
       setBusy(false);
     }

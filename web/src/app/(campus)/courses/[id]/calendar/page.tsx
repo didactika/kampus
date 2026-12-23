@@ -49,7 +49,6 @@ import { requestI18n } from "../../../../../i18n/server";
 /** The props of the page. */
 interface CourseCalendarProps {
   readonly params: Promise<{ readonly id: string }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /** The title of the page, in the language of the request. */
@@ -59,23 +58,17 @@ export async function generateMetadata({ params }: CourseCalendarProps): Promise
   return { title: `${t("course.calendar")} · ${course?.full_name ?? ""}` };
 }
 
-/** One value of the address. */
-const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
-
 /** The calendar of a course. */
-export default async function CourseCalendarPage({ params, searchParams }: CourseCalendarProps) {
+export default async function CourseCalendarPage({ params }: CourseCalendarProps) {
   const { id } = await params;
-  await signedInAccount();
-  const { t } = await requestI18n();
-  const asked = await searchParams;
-  const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
+  const [, { t }, course] = await Promise.all([signedInAccount(), requestI18n(), optional<CourseWithOwners | null>(`/courses/courses/${id}`, null)]);
   if (!course) notFound();
   // Only whoever manages the calendar of the course reads what it subscribes to.
   const managed = await optional<Subscription[] | null>(`/calendar/scopes/${course.scope}/subscriptions`, null);
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("course.calendar")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Calendar initial={{ view: one(asked["view"]), day: one(asked["day"]) }} course={{ id: course.id, scope: course.scope, name: course.full_name, manages: managed !== null }} />
+      <Calendar course={{ id: course.id, scope: course.scope, name: course.full_name, manages: managed !== null }} />
     </Stack>
   );
 }

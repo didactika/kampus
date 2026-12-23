@@ -32,25 +32,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 /**
  * The API as the browser asks it: through the same origin, with the session cookie, and with the header that tells
  * the API a change comes from its own client.
  */
 
-import { answer } from "./problem";
+import { asking } from "./problem";
 
 /** Asks the API from the browser. */
-export async function browserApi<T>(path: string, init: { method?: string; body?: unknown; headers?: Readonly<Record<string, string>> } = {}): Promise<T> {
+export function browserApi<T>(path: string, init: { method?: string; body?: unknown; headers?: Readonly<Record<string, string>> } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json", ...init.headers };
   if (method !== "GET") headers["X-Kampus"] = "1";
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(`/api/v1${path}`, {
-    method,
-    headers,
-    credentials: "same-origin",
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  return answer<T>(response);
+  return asking<T>(() =>
+    fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      credentials: "same-origin",
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    }),
+  );
 }
+
+/** `versioned(3)`: the header that makes a change refused when what it changes is no longer the version read. */
+export const versioned = (version: number): Readonly<Record<string, string>> => ({ "If-Match": `"${version}"` });

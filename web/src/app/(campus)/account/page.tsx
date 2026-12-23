@@ -64,8 +64,13 @@ interface AccountProps {
 export default async function AccountPage({ searchParams }: AccountProps) {
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((t) => t === asked) ?? "profile";
-  const [account, profile] = [(await signedInAccount()), await serverApi<Profile>("/users/me/profile")];
-  const quota = tab === "profile" ? await optional<Quota | null>(`/files/people/${account.id}/quota`, null) : null;
+  const account = await signedInAccount();
+  const [profile, quota, sessions, factors] = await Promise.all([
+    serverApi<Profile>("/users/me/profile"),
+    tab === "profile" ? optional<Quota | null>(`/files/people/${account.id}/quota`, null) : null,
+    tab === "security" ? optional<SessionSummary[]>("/identity/me/sessions", []) : [],
+    tab === "security" ? optional<SecondFactor[]>("/identity/me/second-factors", []) : [],
+  ]);
   return (
     <AccountTabs account={account} profile={profile} tab={tab}>
       {tab === "profile" ? (
@@ -75,10 +80,7 @@ export default async function AccountPage({ searchParams }: AccountProps) {
           {quota ? <QuotaOf account={account.id} quota={quota} /> : null}
         </Stack>
       ) : (
-        <SecurityPanel
-          sessions={await optional<SessionSummary[]>("/identity/me/sessions", [])}
-          factors={await optional<SecondFactor[]>("/identity/me/second-factors", [])}
-        />
+        <SecurityPanel sessions={sessions} factors={factors} />
       )}
     </AccountTabs>
   );

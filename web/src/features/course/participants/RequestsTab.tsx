@@ -39,35 +39,21 @@
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-
-import { Button, RowList, Row, SectionCard, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAction } from "../../shell/useAction";
 import type { InstanceView, RequestView } from "./types";
 
 /** `<RequestsTab requests={requests} instances={instances} />` */
 export function RequestsTab({ requests, instances }: { readonly requests: readonly RequestView[]; readonly instances: readonly InstanceView[] }) {
   const { t, relative } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction({ refresh: true });
   const instanceName = new Map(instances.map((i) => [i.id, i.name]));
 
-  async function decide(request: RequestView, approve: boolean) {
-    setBusy(true);
-    try {
-      await browserApi(`/enrol/enrolment-requests/${request.id}/decision`, { method: "PUT", body: { approve, reason: null } });
-      toast(approve ? t("participants.request.approved") : t("participants.request.rejected"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const decide = (request: RequestView, approve: boolean) =>
+    run(() => browserApi(`/enrol/enrolment-requests/${request.id}/decision`, { method: "PUT", body: { approve, reason: null } }), { done: approve ? t("participants.request.approved") : t("participants.request.rejected") });
 
   return (
     <SectionCard title={t("participants.requests")} lead={t("participants.requests.lead")}>

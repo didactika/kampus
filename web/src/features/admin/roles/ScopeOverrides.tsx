@@ -40,20 +40,17 @@
  * the one of the role; one is added in a dialog (a role, a permission found by name, a value) and taken away again.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, useToast } from "@kampus/ui";
+import { Button, Icon, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import { moduleName } from "../names";
 import { type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
@@ -71,29 +68,22 @@ const VALUES: readonly Exclude<Choice, "none">[] = ["allow", "deny", "forbid"];
 /** `<ScopeOverrides scope={course} overrides={overrides} roles={roles} permissions={permissions} />` */
 export function ScopeOverrides({ scope, overrides, roles, permissions }: { readonly scope: string; readonly overrides: readonly OverrideView[]; readonly roles: readonly RoleView[]; readonly permissions: readonly PermissionInfo[] }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction({ refresh: true });
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState({ role: roles[0]?.id ?? "", permission: "", value: "allow" as Exclude<Choice, "none"> });
   const names = new Map(roles.map((r) => [r.id, roleName(t, r)]));
   const options = [...permissions]
     .sort((a, b) => moduleName(t, a.module).localeCompare(moduleName(t, b.module)) || permissionName(t, a.code).localeCompare(permissionName(t, b.code)))
     .map((p) => ({ value: p.code, label: permissionName(t, p.code), group: moduleName(t, p.module) }));
 
-  async function put(role: string, permission: string, value: string | null, done: string) {
-    setBusy(true);
-    try {
-      await browserApi(`/access/scopes/${scope}/overrides/${role}/${encodeURIComponent(permission)}`, { method: "PUT", body: { value } });
-      toast(done, "success");
-      setOpen(false);
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const put = (role: string, permission: string, value: string | null, done: string) =>
+    run(
+      async () => {
+        await browserApi(`/access/scopes/${scope}/overrides/${role}/${encodeURIComponent(permission)}`, { method: "PUT", body: { value } });
+        setOpen(false);
+      },
+      { done },
+    );
 
   return (
     <SectionCard
@@ -132,24 +122,11 @@ export function ScopeOverrides({ scope, overrides, roles, permissions }: { reado
       ) : (
         <Typography color="text.secondary">{t("admin.scope.overrides.none")}</Typography>
       )}
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("admin.scope.overrides.add")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <SelectField label={t("admin.scope.grants.role")} width="medium" value={draft.role} onChange={(role) => setDraft({ ...draft, role })} options={roles.map((r) => ({ value: r.id, label: roleName(t, r) }))} />
-            <SelectField label={t("admin.scope.overrides.permission")} value={draft.permission} onChange={(permission) => setDraft({ ...draft, permission })} options={[{ value: "", label: t("admin.scope.overrides.permission.choose"), disabled: true }, ...options]} searchPlaceholder={t("admin.tokens.permissions.search")} noMatch={t("admin.tokens.permissions.none")} />
-            <SelectField label={t("admin.scope.overrides.value")} width="short" value={draft.value} onChange={(value) => setDraft({ ...draft, value: value as Exclude<Choice, "none"> })} options={VALUES.map((v) => ({ value: v, label: valueName(t, v) }))} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setOpen(false)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" icon="check" busy={busy} disabled={!draft.role || !draft.permission} onClick={() => void put(draft.role, draft.permission, draft.value, t("admin.scope.overrides.added"))}>
-            {t("admin.scope.overrides.add")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog open={open} title={t("admin.scope.overrides.add")} submit={t("admin.scope.overrides.add")} busy={busy} ready={Boolean(draft.role && draft.permission)} onSubmit={() => void put(draft.role, draft.permission, draft.value, t("admin.scope.overrides.added"))} onClose={() => setOpen(false)}>
+        <SelectField label={t("admin.scope.grants.role")} width="medium" value={draft.role} onChange={(role) => setDraft({ ...draft, role })} options={roles.map((r) => ({ value: r.id, label: roleName(t, r) }))} />
+        <SelectField label={t("admin.scope.overrides.permission")} value={draft.permission} onChange={(permission) => setDraft({ ...draft, permission })} options={[{ value: "", label: t("admin.scope.overrides.permission.choose"), disabled: true }, ...options]} searchPlaceholder={t("admin.tokens.permissions.search")} noMatch={t("admin.tokens.permissions.none")} />
+        <SelectField label={t("admin.scope.overrides.value")} width="short" value={draft.value} onChange={(value) => setDraft({ ...draft, value: value as Exclude<Choice, "none"> })} options={VALUES.map((v) => ({ value: v, label: valueName(t, v) }))} />
+      </FormDialog>
     </SectionCard>
   );
 }

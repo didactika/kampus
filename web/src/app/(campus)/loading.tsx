@@ -34,20 +34,6 @@
 
 "use client";
 
-/** What a page of a campus shows while it is read: the loading indicator, announced. */
+/** What a page of a campus shows while it is read, inside the frame of the campus. */
 
-import Box from "@mui/material/Box";
-
-import { Loading } from "@kampus/ui";
-
-import { useI18n } from "../../i18n/I18nProvider";
-
-/** The page that waits. */
-export default function CampusLoading() {
-  const { t } = useI18n();
-  return (
-    <Box sx={{ display: "grid", placeItems: "center", minBlockSize: "40vh" }}>
-      <Loading label={t("loading")} />
-    </Box>
-  );
-}
+export { PageLoading as default } from "../../features/shell/PageStates";

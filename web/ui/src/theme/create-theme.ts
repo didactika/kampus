@@ -39,6 +39,7 @@
  */
 
 import { createTheme, type PaletteOptions, type Theme } from "@mui/material/styles";
+import type { ElementType } from "react";
 
 import "./augment";
 import { componentStyles } from "./components";
@@ -164,8 +165,8 @@ function typography(tokens: ThemeTokens) {
   };
 }
 
-/** The MUI theme of a scope; Didactika's when no theme is given. */
-export function createKampusTheme(scope: ScopeTheme = DIDACTIKA): Theme {
+/** The MUI theme of a scope, Didactika's when no theme is given; `link` opens the addresses of its buttons. */
+export function createKampusTheme(scope: ScopeTheme = DIDACTIKA, link?: ElementType): Theme {
   const tokens: ThemeTokens = { ...DIDACTIKA_TOKENS, ...scope.tokens };
   const radius = tokens.radius;
   const still = tokens.motion === "reduced";
@@ -183,7 +184,7 @@ export function createKampusTheme(scope: ScopeTheme = DIDACTIKA): Theme {
     typography: typography(tokens),
     shadows: shadows(),
     transitions: still ? { create: () => "none" } : {},
-    components: componentStyles({ compact: tokens.density === "compact", still, fontSize: tokens.font_size }),
+    components: componentStyles({ compact: tokens.density === "compact", still, fontSize: tokens.font_size, link }),
   });
   return theme;
 }

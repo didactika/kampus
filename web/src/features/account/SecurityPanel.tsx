@@ -38,10 +38,10 @@
 
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
-
-import { SectionCard } from "@kampus/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+import { SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { ApiError } from "../../api/problem";
@@ -80,22 +80,22 @@ function PasswordForm() {
 
   return (
     <SectionCard icon="lock" title={t("password.title")}>
-        <Box sx={{ maxInlineSize: 480 }}>
-          <NewPasswordForm
-            label={t("password.title")}
-            submit={t("password.save")}
-            onSubmit={change}
-            describe={(failure) => {
-              if (failure instanceof ApiError && (failure.code === "identity.password_wrong" || failure.status === 401)) {
-                setWrong(t("password.current.wrong"));
-                return t("password.current.wrong");
-              }
-              return undefined;
-            }}
-          >
-            <PasswordField name="current" label={t("password.current")} autoComplete="current-password" required error={wrong || undefined} onChange={() => setWrong("")} />
-          </NewPasswordForm>
-        </Box>
+      <Box sx={{ maxInlineSize: 480 }}>
+        <NewPasswordForm
+          label={t("password.title")}
+          submit={t("password.save")}
+          onSubmit={change}
+          describe={(failure) => {
+            if (failure instanceof ApiError && (failure.code === "identity.password_wrong" || failure.status === 401)) {
+              setWrong(t("password.current.wrong"));
+              return t("password.current.wrong");
+            }
+            return undefined;
+          }}
+        >
+          <PasswordField name="current" label={t("password.current")} autoComplete="current-password" required error={wrong || undefined} onChange={() => setWrong("")} />
+        </NewPasswordForm>
+      </Box>
     </SectionCard>
   );
 }

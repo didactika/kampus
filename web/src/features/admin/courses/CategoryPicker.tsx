@@ -43,13 +43,14 @@
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
 import type { Category } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { Failure } from "../../shell/Failure";
+import { useCategories } from "./useCategories";
 
 /** The value of the top of the tree. */
 export const TOP = "";
@@ -66,27 +67,11 @@ export interface CategoryPickerProps {
   readonly excluded?: readonly string[];
 }
 
-/** The categories under a parent, read once it is opened. */
-function useChildren(campus: string, parent: string | null, open: boolean) {
-  const [children, setChildren] = useState<readonly Category[] | null>(null);
-  useEffect(() => {
-    if (!open || children !== null) return undefined;
-    let current = true;
-    browserApi<Category[]>(`/courses/campuses/${campus}/categories${parent ? `?parent=${parent}` : ""}`)
-      .then((list) => current && setChildren(list))
-      .catch(() => current && setChildren([]));
-    return () => {
-      current = false;
-    };
-  }, [campus, parent, open, children]);
-  return children;
-}
-
 /** A category of the picker and the ones under it. */
 function Choice({ campus, category, depth, value, onChange, excluded }: { readonly campus: string; readonly category: Category; readonly depth: number } & Omit<CategoryPickerProps, "campus" | "top">) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const children = useChildren(campus, category.id, open);
+  const { data: children, failure, again } = useCategories(campus, category.id, open);
   if (excluded?.includes(category.id)) return null;
   const chosen = value === category.id;
   return (
@@ -104,6 +89,7 @@ function Choice({ campus, category, depth, value, onChange, excluded }: { readon
           {category.name}
         </ButtonBase>
       </Box>
+      {open && failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       {open && children?.length ? (
         <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
           {children.map((child) => (
@@ -118,7 +104,7 @@ function Choice({ campus, category, depth, value, onChange, excluded }: { readon
 /** `<CategoryPicker campus={campus} value={chosen} onChange={choose} top excluded={[moving]} />` */
 export function CategoryPicker({ campus, value, onChange, top = false, excluded = [] }: CategoryPickerProps) {
   const { t } = useI18n();
-  const roots = useChildren(campus, null, true);
+  const { data: roots, failure, again } = useCategories(campus, null, true);
   return (
     <Box component="ul" aria-label={t("admin.courses.tree")} sx={{ listStyle: "none", m: 0, p: 1, border: 1, borderColor: "divider", borderRadius: 3, maxBlockSize: 360, overflowY: "auto" }}>
       {top ? (
@@ -131,6 +117,11 @@ export function CategoryPicker({ campus, value, onChange, top = false, excluded 
             <Icon name={value === TOP ? "check_circle" : "account_tree"} size="small" />
             {t("admin.courses.top")}
           </ButtonBase>
+        </li>
+      ) : null}
+      {failure ? (
+        <li>
+          <Failure error={failure as Error} onRetry={again} />
         </li>
       ) : null}
       {(roots ?? []).map((category) => (

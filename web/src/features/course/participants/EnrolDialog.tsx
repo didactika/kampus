@@ -38,80 +38,60 @@
 /** Enrols people by hand through an instance of the course: they are found one by one, then enrolled together, each with its answer. */
 
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, SelectField, TextField, useToast } from "@kampus/ui";
+import { Icon, SelectField, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { dayEnd } from "../../../i18n/moments";
+import { accountName } from "../../admin/people/words";
 import { AccountPicker } from "../../admin/roles/AccountPicker";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import type { InstanceView } from "./types";
 
 /** `<EnrolDialog campus={campus} instances={manual} open={open} onClose={close} onDone={refresh} />` */
-export function EnrolDialog({ campus, instances, open, onClose, onDone }: { readonly campus: string; readonly instances: readonly InstanceView[]; readonly open: boolean; readonly onClose: () => void; readonly onDone: () => void }) {
+export function EnrolDialog({ campus, instances, open, onClose, onDone }: { readonly campus: string; readonly instances: readonly InstanceView[]; readonly open: boolean; readonly onClose: () => void; readonly onDone: (all: boolean) => void }) {
   const { t } = useI18n();
-  const toast = useToast();
   const [instance, setInstance] = useState(instances[0]?.id ?? "");
   const [people, setPeople] = useState<readonly Me[]>([]);
   const [ends, setEnds] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction();
+  const toast = useToast();
 
-  async function enrol() {
-    setBusy(true);
-    try {
-      const answers = await browserApi<{ readonly error: string | null }[]>(`/enrol/enrolment-instances/${instance}/enrolments`, {
-        method: "POST",
-        body: { accounts: people.map((p) => p.id), ends_at: ends ? new Date(`${ends}T23:59:59Z`).toISOString() : null },
-      });
-      const failed = answers.filter((a) => a.error).length;
-      toast(failed ? t("participants.enrol.partial", { n: failed }) : t("participants.enrol.done", { n: answers.length }), failed ? "danger" : "success");
-      setPeople([]);
-      onDone();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  /** Enrols those chosen; the ones that could not be stay chosen, so nobody is left out without being noticed. */
+  const enrol = () =>
+    run(async () => {
+      const answers = await browserApi<{ readonly account: string; readonly error: string | null }[]>(`/enrol/enrolment-instances/${instance}/enrolments`, { method: "POST", body: { accounts: people.map((p) => p.id), ends_at: dayEnd(ends) } });
+      const failed = new Set(answers.filter((a) => a.error).map((a) => a.account));
+      setPeople(people.filter((p) => failed.has(p.id)));
+      if (failed.size) toast(t("participants.enrol.partial", { n: failed.size }), "danger");
+      else toast(t("participants.enrol.done", { n: answers.length }), "success");
+      onDone(failed.size === 0);
+    });
 
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} fullWidth maxWidth="sm">
-      <DialogTitle>{t("participants.enrol")}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          {instances.length ? (
-            <>
-              <SelectField label={t("participants.enrol.through")} width="medium" value={instance} onChange={setInstance} options={instances.map((i) => ({ value: i.id, label: i.name }))} />
-              <AccountPicker campus={campus} value={null} onChange={(person) => person && !people.some((p) => p.id === person.id) && setPeople([...people, person])} label={t("participants.enrol.find")} />
-              {people.length ? (
-                <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} aria-label={t("participants.enrol.chosen")}>
-                  {people.map((person) => (
-                    <Chip key={person.id} label={person.username ?? person.email ?? person.id} onDelete={() => setPeople(people.filter((p) => p.id !== person.id))} />
-                  ))}
-                </Stack>
-              ) : null}
-              <TextField label={t("participants.enrol.until")} hint={t("participants.enrol.until.hint")} type="date" width="short" value={ends} onChange={(event) => setEnds(event.target.value)} />
-            </>
-          ) : (
-            <Typography color="text.secondary">{t("participants.enrol.no_manual")}</Typography>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="text" disabled={busy} onClick={onClose}>
-          {t("changes.discard")}
-        </Button>
-        <Button variant="filled" icon="person_add" busy={busy} disabled={!instance || !people.length} onClick={() => void enrol()}>
-          {t("participants.enrol.do", { n: people.length })}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <FormDialog open={open} title={t("participants.enrol")} submit={t("participants.enrol.do", { n: people.length })} icon="person_add" busy={busy} ready={Boolean(instance) && people.length > 0} onSubmit={() => void enrol()} onClose={onClose}>
+      {instances.length ? (
+        <>
+          <SelectField label={t("participants.enrol.through")} width="medium" value={instance} onChange={setInstance} options={instances.map((i) => ({ value: i.id, label: i.name }))} />
+          <AccountPicker campus={campus} value={null} onChange={(person) => person && !people.some((p) => p.id === person.id) && setPeople([...people, person])} label={t("participants.enrol.find")} />
+          {people.length ? (
+            <Stack direction="row" useFlexGap spacing={1} role="group" aria-label={t("participants.enrol.chosen")} sx={{ flexWrap: "wrap" }}>
+              {people.map((person) => (
+                <Chip key={person.id} label={accountName(person)} onDelete={() => setPeople(people.filter((p) => p.id !== person.id))} deleteIcon={<Icon name="close" size="small" label={t("list.remove.of", { name: accountName(person) })} />} />
+              ))}
+            </Stack>
+          ) : null}
+          <TextField label={t("participants.enrol.until")} hint={t("participants.enrol.until.hint")} type="date" width="short" value={ends} onChange={(event) => setEnds(event.target.value)} />
+        </>
+      ) : (
+        <Typography color="text.secondary">{t("participants.enrol.no_manual")}</Typography>
+      )}
+    </FormDialog>
   );
 }

@@ -47,18 +47,22 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { Button, ConfirmDialog, Icon, Loading, ViewToggle, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, Loading, ScrollRegion, ViewToggle } from "@kampus/ui";
 
-import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { browserApi, versioned } from "../../api/browser";
+import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
+import { fromWallClock, wallClock } from "../../i18n/moments";
 import { EmptyState } from "../shell/EmptyState";
+import { useAction } from "../shell/useAction";
+import { useRead } from "../shell/useRead";
 import { addDays, dayKey, dayOf, daysOf, daysWith, firstDayOf, LAYOUTS, step, type CalendarLayout } from "./dates";
 import { CalendarFilter } from "./CalendarFilter";
 import { DayList } from "./DayList";
-import { draftOfEntry, draftOfNew, draftOfOccurrence, fieldsOf, momentsOf, type Draft } from "./draft";
+import { draftOfEntry, draftOfNew, draftOfOccurrence, fieldsOf, instantsOf, type Draft } from "./draft";
 import { EntryDialog } from "./EntryDialog";
 import { ItemButton } from "./ItemButton";
 import { ItemDialog } from "./ItemDialog";
@@ -68,61 +72,47 @@ import { calendarOf, colourOf, keyOf, OWN, type Agenda, type CalendarEntry, type
 
 /** The props of `Calendar`. */
 export interface CalendarProps {
-  /** The layout and the day the address asks for. */
-  readonly initial: { readonly view?: string; readonly day?: string };
   /** One course whose calendar is shown alone, instead of everything the person follows. */
   readonly course?: CourseCalendar;
 }
 
+/** Where one occurrence of an entry that repeats is changed, by when its rule starts it. */
+const occurrenceOf = (entry: string, occurrence: string) => `/calendar/entries/${entry}/occurrences/${encodeURIComponent(occurrence)}`;
+
 /** Nothing to listen to: only whether the page runs in the browser, where the reader's time is known. */
 const never = () => () => undefined;
 
-/** `<Calendar initial={{ view: "month" }} />` */
-export function Calendar({ initial, course }: CalendarProps) {
-  const { t, language } = useI18n();
-  const toast = useToast();
+/** `<Calendar />`: the layout and the day shown are in the address, as `view` and `day`. */
+export function Calendar({ course }: CalendarProps) {
+  const { t, language, timeZone } = useI18n();
+  const { busy, run, problems, forget } = useAction({ words: { "412": t("calendar.changed"), "calendar.entry_invalid": t("calendar.invalid"), "calendar.occurrence_invalid": t("calendar.invalid") } });
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   const first = useMemo(() => firstDayOf(language), [language]);
-  const [layout, setLayout] = useState<CalendarLayout>(LAYOUTS.includes(initial.view as CalendarLayout) ? (initial.view as CalendarLayout) : "month");
-  const [anchorKey, setAnchorKey] = useState<string | null>(initial.day ?? null);
-  const [agenda, setAgenda] = useState<Agenda | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [version, setVersion] = useState(0);
+  const asked = useSearchParams();
+  const layout = LAYOUTS.find((one) => one === asked.get("view")) ?? "month";
+  const anchorKey = asked.get("day");
   const [hidden, setHidden] = useState<readonly string[]>([]);
   const [selected, setSelected] = useState<CalendarItem | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<CalendarItem | null>(null);
   const [left, setLeft] = useState<CalendarItem | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  const anchor = useMemo(() => dayOf(anchorKey), [anchorKey]);
+  const anchor = useMemo(() => dayOf(anchorKey, wallClock(Date.now(), timeZone)), [anchorKey, timeZone]);
   const days = useMemo(() => daysOf(layout, anchor, first), [layout, anchor, first]);
-  const today = inBrowser ? dayKey(new Date()) : "";
+  const today = inBrowser ? dayKey(wallClock(Date.now(), timeZone)) : "";
 
-  useEffect(() => {
-    if (!inBrowser) return undefined;
-    let stale = false;
-    const from = days[0] ?? anchor;
-    const to = addDays(days.at(-1) ?? anchor, 1);
-    const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-    const reading: Promise<Agenda> = course
-      ? browserApi<CalendarItem[]>(`/calendar/courses/${course.id}/calendar?${window}`).then((items) => ({ items, calendars: [{ scope: course.scope, kind: "course", course: course.id, name: course.name, manages: course.manages }] }))
-      : browserApi<Agenda>(`/calendar/agenda?${window}`);
-    reading
-      .then((read) => {
-        if (stale) return;
-        setAgenda(read);
-        setFailed(false);
-      })
-      .catch(() => {
-        if (!stale) setFailed(true);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [inBrowser, days, anchor, course, version]);
+  const span = `from=${encodeURIComponent(fromWallClock(days[0] ?? anchor, timeZone))}&to=${encodeURIComponent(fromWallClock(addDays(days.at(-1) ?? anchor, 1), timeZone))}`;
+  const { data, reading, failure, again } = useRead<Agenda>(inBrowser ? (course ? `/calendar/courses/${course.id}/calendar?${span}` : `/calendar/agenda?${span}`) : null, async (address) => {
+    if (!course) return browserApi<Agenda>(address);
+    const items = await browserApi<CalendarItem[]>(address);
+    return { items, calendars: [{ scope: course.scope, kind: "course", course: course.id, name: course.name, manages: course.manages }] };
+  });
+  // The calendars followed stay in sight while other days are read.
+  const last = useRef<Agenda | null>(null);
+  if (data) last.current = data;
+  const agenda = data ?? null;
 
-  const calendars: readonly Followed[] = useMemo(() => agenda?.calendars ?? [], [agenda]);
+  const calendars: readonly Followed[] = useMemo(() => (data ?? last.current)?.calendars ?? [], [data]);
   const nameOf = useCallback(
     (key: string) => {
       if (key === OWN) return t("calendar.own");
@@ -138,14 +128,14 @@ export function Calendar({ initial, course }: CalendarProps) {
     const map = new Map<string, CalendarItem[]>();
     for (const item of agenda?.items ?? []) {
       if (hidden.includes(calendarOf(item))) continue;
-      for (const key of daysWith(new Date(item.starts_at), item.ends_at ? new Date(item.ends_at) : null, days)) {
+      for (const key of daysWith(wallClock(item.starts_at, timeZone), item.ends_at ? wallClock(item.ends_at, timeZone) : null, days)) {
         const list = map.get(key);
         if (list) list.push(item);
         else map.set(key, [item]);
       }
     }
     return map;
-  }, [agenda, hidden, days]);
+  }, [agenda, hidden, days, timeZone]);
 
   const time = useMemo(() => new Intl.DateTimeFormat(language, { timeStyle: "short" }), [language]);
   const whole = useMemo(() => new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), [language]);
@@ -160,8 +150,8 @@ export function Calendar({ initial, course }: CalendarProps) {
 
   /** When an item happens, told whole. */
   function when(item: CalendarItem): string {
-    const starts = new Date(item.starts_at);
-    const ends = item.ends_at ? new Date(item.ends_at) : null;
+    const starts = wallClock(item.starts_at, timeZone);
+    const ends = item.ends_at ? wallClock(item.ends_at, timeZone) : null;
     if (item.all_day) {
       const last = ends ? new Date(Math.max(starts.getTime(), ends.getTime() - 1)) : starts;
       return dayKey(last) === dayKey(starts) ? whole.format(starts) : whole.formatRange(starts, last);
@@ -170,8 +160,6 @@ export function Calendar({ initial, course }: CalendarProps) {
   }
 
   function show(next: CalendarLayout, key: string | null) {
-    setLayout(next);
-    setAnchorKey(key);
     const query = new URLSearchParams();
     if (next !== "month") query.set("view", next);
     if (key) query.set("day", key);
@@ -179,68 +167,50 @@ export function Calendar({ initial, course }: CalendarProps) {
     window.history.replaceState(null, "", text ? `?${text}` : window.location.pathname);
   }
 
-  async function act(run: () => Promise<unknown>, done: string): Promise<boolean> {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      setVersion((v) => v + 1);
-      return true;
-    } catch (error) {
-      const code = error instanceof ApiError ? error.code : "";
-      toast(error instanceof ApiError && error.status === 412 ? t("calendar.changed") : code === "calendar.entry_invalid" || code === "calendar.occurrence_invalid" ? t("calendar.invalid") : t("error.generic"), "danger");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+  /** Runs a change of the calendar, which is then read again. */
+  const act = (change: () => Promise<unknown>, done: string) =>
+    run(
+      async () => {
+        await change();
+        again();
+      },
+      { done },
+    );
 
-  async function change(item: CalendarItem) {
-    if (!item.entry) return;
-    setBusy(true);
-    try {
-      setDraft(draftOfEntry(await browserApi<CalendarEntry>(`/calendar/entries/${item.entry}`)));
+  const change = (item: CalendarItem) =>
+    run(async () => {
+      if (!item.entry) return;
+      setDraft(draftOfEntry(await browserApi<CalendarEntry>(`/calendar/entries/${item.entry}`), timeZone));
       setSelected(null);
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   async function save(written: Draft) {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const fields = fieldsOf(written, zone);
-    const moments = momentsOf(written);
-    if (!fields || !moments) return;
-    let saved = false;
-    if (written.kind === "new") {
-      saved = await act(() => browserApi("/calendar/entries", { method: "POST", body: { ...fields, ...(written.calendar === OWN ? {} : { scope: written.calendar }) } }), t("calendar.entry.added"));
-    } else if (written.kind === "entry" && written.entry) {
-      saved = await act(() => browserApi(`/calendar/entries/${written.entry}`, { method: "PUT", body: fields, headers: { "If-Match": `"${written.version}"` } }), t("calendar.entry.saved"));
-    } else if (written.entry && written.occurrence) {
-      const body = { title: written.title.trim(), starts_at: moments.starts.toISOString(), ends_at: moments.ends.toISOString() };
-      saved = await act(() => browserApi(`/calendar/entries/${written.entry}/occurrences/${encodeURIComponent(written.occurrence ?? "")}`, { method: "PUT", body }), t("calendar.occurrence.saved"));
-    }
-    if (saved) setDraft(null);
+    const fields = fieldsOf(written, timeZone);
+    if (!fields) return;
+    const keep = (address: string, request: { readonly method: string; readonly body: unknown; readonly headers?: Readonly<Record<string, string>> }, done: string) =>
+      act(async () => {
+        await browserApi(address, request);
+        setDraft(null);
+      }, done);
+    if (written.kind === "new") await keep("/calendar/entries", { method: "POST", body: { ...fields, ...(written.calendar === OWN ? {} : { scope: written.calendar }) } }, t("calendar.entry.added"));
+    else if (written.kind === "entry" && written.entry) await keep(`/calendar/entries/${written.entry}`, { method: "PUT", body: fields, headers: versioned(written.version ?? 0) }, t("calendar.entry.saved"));
+    else if (written.entry && written.occurrence) await keep(occurrenceOf(written.entry, written.occurrence), { method: "PUT", body: { title: written.title.trim(), ...instantsOf(written, timeZone) } }, t("calendar.occurrence.saved"));
   }
 
   async function leaveOut(item: CalendarItem) {
     if (!item.entry || !item.occurrence) return;
-    const done = await act(() => browserApi(`/calendar/entries/${item.entry}/occurrences/${encodeURIComponent(item.occurrence ?? "")}`, { method: "PUT", body: { cancelled: true } }), t("calendar.occurrence.cancelled"));
-    if (done) {
-      setLeft(item);
-      setSelected(null);
-    }
+    const address = occurrenceOf(item.entry, item.occurrence);
+    if (!(await act(() => browserApi(address, { method: "PUT", body: { cancelled: true } }), t("calendar.occurrence.cancelled")))) return;
+    setLeft(item);
+    setSelected(null);
   }
 
   async function putBack(item: CalendarItem) {
     if (!item.entry || !item.occurrence) return;
-    const done = await act(() => browserApi(`/calendar/entries/${item.entry}/occurrences/${encodeURIComponent(item.occurrence ?? "")}`, { method: "DELETE" }), t("calendar.occurrence.restored"));
-    if (done) {
-      setLeft(null);
-      setSelected(null);
-    }
+    const address = occurrenceOf(item.entry, item.occurrence);
+    if (!(await act(() => browserApi(address, { method: "DELETE" }), t("calendar.occurrence.restored")))) return;
+    setLeft(null);
+    setSelected(null);
   }
 
   const changes = (item: CalendarItem) => item.kind === "entry" && (item.scope ? calendars.some((c) => c.scope === item.scope && c.manages) : !course);
@@ -250,18 +220,18 @@ export function Calendar({ initial, course }: CalendarProps) {
   };
   const render = (shape: "line" | "stacked" | "row") =>
     function Item(item: CalendarItem) {
-      const starts = new Date(item.starts_at);
+      const starts = wallClock(item.starts_at, timeZone);
       const clock = item.all_day ? null : time.format(starts);
       return <ItemButton key={keyOf(item)} item={item} shape={shape} colour={colourOf(calendarOf(item), calendars)} time={clock} label={`${clock ?? t("calendar.entry.allday")}, ${item.title}, ${item.kind === "entry" || item.kind === "imported" ? "" : `${t(`calendar.${item.kind}`)}, `}${nameOf(calendarOf(item))}`} onOpen={setSelected} />;
     };
   const add = adds.length
     ? (day: Date) => (
-        <Tooltip title={t("calendar.entry.add")}>
-          <IconButton size="small" aria-label={t("calendar.entry.add.on", { day: brief.format(day) })} onClick={() => setDraft(draftOfNew(day, adds[0]?.value ?? OWN))}>
-            <Icon name="add" size="small" />
-          </IconButton>
-        </Tooltip>
-      )
+      <Tooltip title={t("calendar.entry.add")}>
+        <IconButton size="small" aria-label={t("calendar.entry.add.on", { day: brief.format(day) })} onClick={() => setDraft(draftOfNew(day, adds[0]?.value ?? OWN, wallClock(Date.now(), timeZone)))}>
+          <Icon name="add" size="small" />
+        </IconButton>
+      </Tooltip>
+    )
     : undefined;
   const nothing = agenda !== null && byDay.size === 0;
 
@@ -299,7 +269,7 @@ export function Calendar({ initial, course }: CalendarProps) {
               ]}
             />
             {adds.length ? (
-              <Button variant="filled" icon="add" onClick={() => setDraft(draftOfNew(inBrowser && days.some((d) => dayKey(d) === today) ? new Date() : anchor, adds[0]?.value ?? OWN))}>
+              <Button variant="filled" icon="add" onClick={() => setDraft(draftOfNew(inBrowser && days.some((d) => dayKey(d) === today) ? wallClock(Date.now(), timeZone) : anchor, adds[0]?.value ?? OWN, wallClock(Date.now(), timeZone)))}>
                 {t("calendar.entry.add")}
               </Button>
             ) : null}
@@ -321,16 +291,28 @@ export function Calendar({ initial, course }: CalendarProps) {
               </Button>
             }
           >
-            {t("calendar.occurrence.left", { title: left.title, day: brief.format(new Date(left.starts_at)) })}
+            {t("calendar.occurrence.left", { title: left.title, day: brief.format(wallClock(left.starts_at, timeZone)) })}
           </Alert>
         ) : null}
-        {failed ? <Alert severity="error">{t("calendar.failed")}</Alert> : null}
-        {!inBrowser || (agenda === null && !failed) ? (
+        {failure ? (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={
+              <Button variant="text" size="small" onClick={again}>
+                {t("error.retry")}
+              </Button>
+            }
+          >
+            {explain(t, failure, {}, t("calendar.failed"))}
+          </Alert>
+        ) : null}
+        {!inBrowser || (agenda === null && reading) ? (
           <Box sx={{ display: "grid", placeItems: "center", minBlockSize: 320 }}>
             <Loading label={t("calendar.loading")} />
           </Box>
         ) : layout === "month" ? (
-          <Box sx={{ overflowX: "auto" }}>
+          <ScrollRegion label={t("calendar.layout.month")}>
             <Box sx={{ minInlineSize: { md: 560 } }}>
               <MonthGrid
                 days={days}
@@ -345,14 +327,14 @@ export function Calendar({ initial, course }: CalendarProps) {
                 onDay={(day) => show("week", dayKey(day))}
               />
             </Box>
-          </Box>
+          </ScrollRegion>
         ) : nothing && layout === "agenda" ? (
           <EmptyState icon="calendar_month" message={t("calendar.empty")} />
         ) : (
           <DayList days={days} columns={layout === "week"} today={today} items={byDay} dayLabel={(day) => (layout === "week" ? brief.format(day) : whole.format(day))} nothing={t("calendar.nothing")} render={render(layout === "week" ? "stacked" : "row")} add={add} />
         )}
       </Paper>
-      <Subscriptions calendars={calendars.filter((c) => c.manages)} nameOf={nameOf} onRead={() => setVersion((v) => v + 1)} />
+      <Subscriptions calendars={calendars.filter((c) => c.manages)} nameOf={nameOf} onRead={again} />
       <ItemDialog
         item={selected}
         when={selected ? when(selected) : ""}
@@ -362,7 +344,7 @@ export function Calendar({ initial, course }: CalendarProps) {
         busy={busy}
         onChange={(item) => void change(item)}
         onChangeOccurrence={(item) => {
-          setDraft(draftOfOccurrence(item));
+          setDraft(draftOfOccurrence(item, timeZone));
           setSelected(null);
         }}
         onCancelOccurrence={(item) => void leaveOut(item)}
@@ -373,12 +355,12 @@ export function Calendar({ initial, course }: CalendarProps) {
         }}
         onClose={() => setSelected(null)}
       />
-      <EntryDialog draft={draft} calendars={adds} busy={busy} onChange={setDraft} onSave={(written) => void save(written)} onClose={() => setDraft(null)} />
+      <EntryDialog draft={draft} calendars={adds} busy={busy} problems={problems} onForget={forget} onChange={setDraft} onSave={(written) => void save(written)} onClose={() => setDraft(null)} />
       <ConfirmDialog
         open={removing !== null}
         title={t("calendar.entry.delete")}
         confirmLabel={t("calendar.entry.delete")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onClose={() => setRemoving(null)}
