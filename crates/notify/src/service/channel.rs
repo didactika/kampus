@@ -52,6 +52,12 @@ const SUBJECT_LIMIT: usize = 200;
 /// The longest body of a template, in characters.
 const BODY_LIMIT: usize = 10_000;
 
+/// The most devices a person registers for push notifications; the oldest leaves its place to a new one.
+pub const MAX_DEVICES: i64 = 20;
+
+/// The longest key of a device: a P-256 point or 16 bytes in base64url, with room for padding.
+const KEY_LIMIT: usize = 128;
+
 /// A template of a campus for a type, a channel and a language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Template {
@@ -288,7 +294,7 @@ impl Notify {
     }
 
     /// Registers a browser or phone of the actor for push notifications; an endpoint registered before,
-    /// even by someone else, now belongs to the actor.
+    /// even by someone else, now belongs to the actor. Beyond [`MAX_DEVICES`] the oldest of the actor's is forgotten.
     ///
     /// # Errors
     ///
@@ -301,30 +307,42 @@ impl Notify {
     ) -> Result<PushSubscription> {
         let me = person(actor)?;
         let endpoint = subscription.endpoint.trim();
+        let keys = [subscription.p256dh.trim(), subscription.auth.trim()];
         if !endpoint.starts_with("https://")
             || endpoint.len() > 2000
-            || subscription.p256dh.trim().is_empty()
-            || subscription.auth.trim().is_empty()
+            || keys.iter().any(|k| k.is_empty() || k.len() > KEY_LIMIT)
         {
             return Err(Error::validation(
                 "notify.push_invalid",
                 vec![FieldError::new("endpoint", "format")],
             ));
         }
+        let mut tx = self.db.begin().await?;
         let id: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "insert into {} (id, account_id, endpoint, p256dh, auth) values ($1, $2, $3, $4, $5)
              on conflict (endpoint) do update set account_id = excluded.account_id, p256dh = excluded.p256dh,
-                 auth = excluded.auth returning id",
+                 auth = excluded.auth, created_at = now() returning id",
             self.table("push_subscription")
         )))
         .bind(uuid::Uuid::now_v7())
         .bind(me.as_uuid())
         .bind(endpoint)
-        .bind(subscription.p256dh.trim())
-        .bind(subscription.auth.trim())
-        .fetch_one(self.db.pool())
+        .bind(keys[0])
+        .bind(keys[1])
+        .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        sqlx::query(sql(format!(
+            "delete from {t} where id in (select id from {t} where account_id = $1
+                 order by created_at desc, id desc offset $2)",
+            t = self.table("push_subscription")
+        )))
+        .bind(me.as_uuid())
+        .bind(MAX_DEVICES)
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        tx.commit().await.map_err(kampus_db::classify)?;
         Ok(PushSubscription {
             id: Some(id),
             endpoint: endpoint.to_owned(),

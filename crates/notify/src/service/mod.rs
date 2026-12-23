@@ -35,6 +35,7 @@
 //! The service API of notify, one file per area: the types modules declare, the notifications of an inbox,
 //! the preferences of a person, and the conversations, messages and blocks between people.
 
+pub mod announce;
 pub mod block;
 pub mod channel;
 pub mod conversation;

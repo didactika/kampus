@@ -374,6 +374,16 @@ pub const STEPS: &[Step] = &[
             ..Table::EMPTY
         })],
     },
+    Step {
+        sequence: 5,
+        name: "what a person has not read",
+        revert: &[],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "create index \"notification_unread_index\" on {schema}.\"notification\" (\"recipient_id\") where \"read_at\" is null;",
+            reason: "the neutral schema has no partial index; every page of the client counts what is unread",
+        }],
+    },
 ];
 
 /// What a conversation is: between two people, of a group someone gathered, or of a group of a course.
