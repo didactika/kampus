@@ -232,6 +232,7 @@ impl Services {
             .with_letterhead(letterhead);
         let privacy = kampus_privacy::Privacy::new(parts.db.clone(), access.clone())
             .with_modules(MODULES)
+            .with_users(users.clone())
             .with_files(files.clone());
         let hasher = PasswordHasher::new(parts.password_cost.unwrap_or_default());
         let tasks = Tasks::new(parts.db.clone());

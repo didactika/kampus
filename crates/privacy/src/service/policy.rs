@@ -35,7 +35,7 @@
 //! Policies: a campus publishes them in versions, and each person accepts the version in force. What a person
 //! accepted is part of their personal data.
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_module::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 use serde_json::{Value, json};
@@ -122,7 +122,8 @@ impl Privacy {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `privacy.policy.manage`, `validation` for an empty code, title or body.
+    /// `permission_denied` without `privacy.policy.manage`, `validation` for an empty code, title or body. The body
+    /// is rich text, kept in the one format of user content.
     pub async fn publish_policy(&self, actor: &Actor, code: &str, title: &str, body: &str) -> Result<Policy> {
         let by = person(actor)?;
         let campus = self.access.principal_campus(by).await?;
@@ -130,6 +131,7 @@ impl Privacy {
             return Err(Error::permission_denied("access.denied").with_param("permission", POLICY_MANAGE));
         }
         let code = code.trim().to_lowercase();
+        let body = kampus_common::text::sanitise_rich(body);
         if code.is_empty() || title.trim().is_empty() || body.trim().is_empty() {
             return Err(Error::validation(
                 "privacy.policy_incomplete",
@@ -156,7 +158,7 @@ impl Privacy {
             v = self.table("policy_version")
         )))
         .bind(id)
-        .bind(body)
+        .bind(&body)
         .bind(by.as_uuid())
         .fetch_one(&mut *tx)
         .await
@@ -189,12 +191,16 @@ impl Privacy {
             .ok_or_else(|| Error::not_found("privacy.policy_not_found"))
     }
 
-    /// The policies of the campus of the person in their latest version, with when the person accepted each.
+    /// The policies of the campus of the person in their latest version, with when the person accepted each; a
+    /// visitor reads those of the campus they visit, before signing up.
     ///
     /// # Errors
     ///
-    /// `permission_denied` for a visitor.
+    /// `unavailable` when the database fails.
     pub async fn policies(&self, actor: &Actor) -> Result<Vec<Policy>> {
+        if let Actor::Visitor(campus) = actor {
+            return self.latest_of(*campus, uuid::Uuid::nil(), "").await;
+        }
         self.listed(actor, "").await
     }
 
@@ -211,9 +217,14 @@ impl Privacy {
     async fn listed(&self, actor: &Actor, extra: &str) -> Result<Vec<Policy>> {
         let me = person(actor)?;
         let campus = self.access.principal_campus(me).await?;
+        self.latest_of(campus, me.as_uuid(), extra).await
+    }
+
+    /// The latest versions of a campus with when an account accepted each, narrowed by a condition.
+    async fn latest_of(&self, campus: ScopeId, account: uuid::Uuid, extra: &str) -> Result<Vec<Policy>> {
         let rows = sqlx::query(sql(self.latest_sql(extra)))
             .bind(campus.as_uuid())
-            .bind(me.as_uuid())
+            .bind(account)
             .fetch_all(self.db.pool())
             .await
             .map_err(kampus_db::classify)?;

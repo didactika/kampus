@@ -59,6 +59,7 @@ mod jobs;
 mod mail;
 mod messaging;
 mod people;
+mod privacy;
 mod progress;
 mod records;
 mod settings;

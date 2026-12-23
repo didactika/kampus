@@ -41,7 +41,7 @@ use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use super::request::person;
-use crate::permissions::HOLD_MANAGE;
+use crate::permissions::{HOLD_MANAGE, REQUEST_APPROVE};
 use crate::{Hold, HoldId, Privacy, events, sql};
 
 /// A hold from its row.
@@ -156,6 +156,28 @@ impl Privacy {
         )))
         .bind(campus.as_uuid())
         .bind(id)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows.iter().map(hold).collect())
+    }
+
+    /// The holds that keep the data of an account now, for whoever decides about it.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `privacy.request.approve` in the campus of the account.
+    pub async fn holds_over(&self, actor: &Actor, account: PrincipalId) -> Result<Vec<Hold>> {
+        let campus = self.access.principal_campus(account).await?;
+        self.access.require(actor, REQUEST_APPROVE, campus).await?;
+        let rows = sqlx::query(sql(format!(
+            "select id, account_id, reason, until, created_at, released_at from {}
+             where (account_id = $1 or campus_id = $2) and released_at is null
+                 and (until is null or until > now()) order by created_at, id",
+            self.table("legal_hold")
+        )))
+        .bind(account.as_uuid())
+        .bind(campus.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

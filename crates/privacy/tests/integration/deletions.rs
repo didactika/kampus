@@ -88,19 +88,19 @@ async fn a_deletion_waits_for_approval_and_then_leaves_a_tombstone() {
     );
     assert_eq!(
         w.privacy
-            .decide(&w.max, request.id, true)
+            .decide(&w.max, request.id, true, None)
             .await
             .unwrap_err()
             .kind(),
         ErrorKind::PermissionDenied
     );
 
-    let approved = w.privacy.decide(&w.admin, request.id, true).await.unwrap();
+    let approved = w.privacy.decide(&w.admin, request.id, true, None).await.unwrap();
     assert_eq!(approved.state, "pending");
     assert_eq!(approved.approved_by, Some(who(&w.admin)));
     assert_eq!(
         w.privacy
-            .decide(&w.admin, request.id, true)
+            .decide(&w.admin, request.id, true, None)
             .await
             .unwrap_err()
             .code(),
@@ -126,7 +126,11 @@ async fn a_rejected_deletion_changes_nothing() {
         .request_deletion(&w.lea, who(&w.lea), "I am leaving")
         .await
         .unwrap();
-    let rejected = w.privacy.decide(&w.admin, request.id, false).await.unwrap();
+    let rejected = w
+        .privacy
+        .decide(&w.admin, request.id, false, Some("Active enrolment"))
+        .await
+        .unwrap();
     assert_eq!(rejected.state, "rejected");
     w.privacy.run(&services(&w)).await.unwrap();
     assert_eq!(status(&w, &w.lea).await, AccountStatus::Active);

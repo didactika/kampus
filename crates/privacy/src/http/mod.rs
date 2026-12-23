@@ -35,19 +35,20 @@
 //! The HTTP routes of privacy: asking for an export or a deletion, deciding on it, following the request and
 //! reading the package, the legal holds, the retention of each kind of data, and the policies of the campus.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::PrincipalId;
-use kampus_common::{Error, Result};
+use kampus_common::{Error, PageRequest, Result};
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
 use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 
 use crate::Privacy;
+use crate::service::officer::{About, RequestFilter};
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[Operation]] = &[PRIVACY];
@@ -56,7 +57,7 @@ pub const OPERATIONS: &[&[Operation]] = &[PRIVACY];
 const PRIVACY: &[Operation] = &[
     Operation::get(
         "/requests",
-        "The privacy requests of the caller, or of everyone for an officer",
+        "The privacy requests about the caller and those they made about others",
     )
     .returns::<Vec<crate::Request>>(),
     Operation::post(
@@ -66,14 +67,24 @@ const PRIVACY: &[Operation] = &[
     .body::<NewRequest>()
     .answers::<crate::Request>(202),
     Operation::get("/requests/{id}", "A privacy request").returns::<crate::Request>(),
-    Operation::get("/requests/awaiting", "The deletions that wait for an approval")
-        .returns::<Vec<crate::Request>>(),
+    Operation::get("/requests/awaiting", "The deletions that wait for an approval, with the names of the people")
+        .returns::<Vec<About<crate::Request>>>(),
+    Operation::get(
+        "/campuses/{id}/requests",
+        "The requests of a campus with the names of the people, a page at a time (query `kind`, `state`, `limit`, `after`)",
+    )
+    .returns::<kampus_common::Page<About<crate::Request>>>(),
+    Operation::get(
+        "/accounts/{id}/holds",
+        "The legal holds that keep the data of an account now, for whoever decides about it",
+    )
+    .returns::<Vec<crate::Hold>>(),
     Operation::get("/requests/{id}/package", "The package of a finished export")
         .returns::<serde_json::Value>(),
     Operation::post("/requests/{id}/decision", "Approve or reject a deletion")
         .body::<Decision>()
         .returns::<crate::Request>(),
-    Operation::get("/holds", "The legal holds").returns::<Vec<crate::Hold>>(),
+    Operation::get("/holds", "The legal holds, with the names of the people").returns::<Vec<About<crate::Hold>>>(),
     Operation::post("/holds", "Place a legal hold that keeps data from deletion")
         .body::<NewHold>()
         .creates::<crate::Hold>(),
@@ -109,6 +120,8 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/requests", get(list).post(create))
         .route("/requests/{id}", get(read))
         .route("/requests/awaiting", get(awaiting))
+        .route("/campuses/{id}/requests", get(campus_requests))
+        .route("/accounts/{id}/holds", get(holds_over))
         .route("/requests/{id}/package", get(package))
         .route("/requests/{id}/decision", post(decide))
         .route("/holds", get(holds).post(place))
@@ -268,6 +281,9 @@ async fn accept(
 struct Decision {
     /// Whether the deletion goes ahead.
     approve: bool,
+    /// Why it does not, told to the person.
+    #[serde(default)]
+    reason: Option<String>,
 }
 
 /// A hold to place.
@@ -285,7 +301,9 @@ struct NewHold {
 
 /// The deletions waiting for a decision.
 async fn awaiting(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.awaiting_approval(&caller.actor).await?).into_response())
+    let privacy = shared.privacy()?;
+    let waiting = privacy.awaiting_approval(&caller.actor).await?;
+    Ok(Json(privacy.named(waiting).await?).into_response())
 }
 
 /// Approves or rejects a deletion.
@@ -298,7 +316,7 @@ async fn decide(
     Ok(Json(
         shared
             .privacy()?
-            .decide(&caller.actor, id(&request)?, body.approve)
+            .decide(&caller.actor, id(&request)?, body.approve, body.reason.as_deref())
             .await?,
     )
     .into_response())
@@ -306,7 +324,9 @@ async fn decide(
 
 /// The holds of the campus.
 async fn holds(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.holds(&caller.actor).await?).into_response())
+    let privacy = shared.privacy()?;
+    let holds = privacy.holds(&caller.actor).await?;
+    Ok(Json(privacy.named_holds(holds).await?).into_response())
 }
 
 /// Places a hold.
@@ -361,4 +381,47 @@ async fn set_retention(
             .await?,
     )
     .into_response())
+}
+
+/// Which requests of a campus, and which page of them.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CampusListing {
+    /// `export` or `deletion`.
+    kind: Option<String>,
+    /// Their state.
+    state: Option<String>,
+    /// How many.
+    limit: Option<u32>,
+    /// Where the page starts.
+    after: Option<String>,
+}
+
+/// The requests of a campus.
+async fn campus_requests(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(campus): Path<String>,
+    Query(listing): Query<CampusListing>,
+) -> ApiResult<Response> {
+    let page = PageRequest::new(listing.limit, listing.after.as_deref())?;
+    let filter = RequestFilter {
+        kind: listing.kind,
+        state: listing.state,
+    };
+    Ok(Json(
+        shared
+            .privacy()?
+            .campus_requests(&caller.actor, id(&campus)?, &filter, &page)
+            .await?,
+    )
+    .into_response())
+}
+
+/// The legal holds over an account.
+async fn holds_over(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.privacy()?.holds_over(&caller.actor, id(&account)?).await?).into_response())
 }
