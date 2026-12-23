@@ -199,6 +199,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
                   describedBy={hint(setting.key) ? `${id}-${setting.key}-hint` : `${id}-${setting.key}`}
                   invalid={false}
                   installed={{}}
+                  lines
                 />
               </Stack>
             ))}

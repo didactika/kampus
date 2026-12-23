@@ -60,6 +60,9 @@ import { unitOf } from "./format";
 const SIDE_BY_SIDE = 3;
 const SHORT = 14;
 
+/** From how many characters a text that may have several lines is given room for them. */
+const LONG = 200;
+
 /** The props of `SettingControl`. */
 export interface SettingControlProps {
   readonly setting: Pick<ScopeSetting, "key" | "kind" | "summary">;
@@ -72,10 +75,12 @@ export interface SettingControlProps {
   readonly invalid: boolean;
   /** The codes of the installed plugins of each type, for a setting that chooses one. */
   readonly installed: Readonly<Record<string, readonly string[]>>;
+  /** Whether a long text may have several lines; the settings of a scope are of one, such as a list with commas. */
+  readonly lines?: boolean;
 }
 
 /** `<SettingControl setting={s} value={v} onChange={…} disabled={false} labelledBy="…" describedBy="…" invalid={false} />` */
-export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed }: SettingControlProps) {
+export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed, lines = false }: SettingControlProps) {
   const { t } = useI18n();
   const kind = setting.kind;
   const aria = { "aria-labelledby": labelledBy, "aria-describedby": describedBy };
@@ -146,15 +151,18 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
     );
   }
   if (kind.type === "rich_text") return <RichTextEditor value={typeof value === "string" ? value : ""} onChange={onChange} label={settingName(t, setting.key, setting.summary)} />;
+  const long = lines && kind.max > LONG;
   return (
     <OutlinedInput
       size="small"
+      multiline={long}
+      minRows={long ? 3 : undefined}
       value={typeof value === "string" ? value : ""}
       disabled={disabled}
       error={invalid}
       onChange={(event) => onChange(event.target.value)}
       inputProps={{ maxLength: kind.max, ...aria, "aria-invalid": invalid || undefined }}
-      sx={{ inlineSize: kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
+      sx={{ inlineSize: long ? "100%" : kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
     />
   );
 }
