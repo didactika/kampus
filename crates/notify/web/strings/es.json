@@ -1,6 +1,7 @@
 {
   "notify.defaults.manage.permission": "Fijar los valores de notificaciones y mensajería",
   "notify.group.messaging": "Mensajería",
+  "notify.group.notifications": "Notificaciones",
   "notify.message.anyone.permission": "Escribir a cualquier persona",
   "notify.message.attach.permission": "Adjuntar archivos a los mensajes",
   "notify.message_received.mail": "Ha recibido un mensaje nuevo. Abra el campus para leerlo y responder.",
@@ -12,5 +13,7 @@
   "notify.messaging.course": "Personas que comparten un curso",
   "notify.messaging.hint": "Limita quién puede iniciar una conversación con quién.",
   "notify.messaging.nobody": "Nadie",
+  "notify.notification_retention_days": "Días que se conservan las notificaciones",
+  "notify.notification_retention_days.hint": "Las notificaciones más antiguas se eliminan, se hayan leído o no. Con 0 se conservan.",
   "notify.template.manage.permission": "Redactar plantillas de notificación"
 }

@@ -56,6 +56,10 @@ Sending a message stores it and enqueues `notify.announce_message` in the same t
 
 So a password that expired delays the mail and never loses it, while an address that does not exist ends at once. A push notice that could not go out in a day is given up, since it says what no longer matters. A delivery that ends `dead` publishes `notify.delivery_dead` in the same transaction, except when the person has no address to write to.
 
+## How long notifications are kept
+
+`notify.notification_retention_days` (platform and campus, 365 by default, 0 keeps them for good) says after how many days a notification goes, read or not, with its deliveries. The job `notify.notification_purge` applies it every night in batches of a thousand, by the campus of each recipient. The pages of the inbox go on from the last notification a person read even when it has been removed since.
+
 ## The words of a notification
 
 A delivery takes its subject and its text from the first of these that has them:

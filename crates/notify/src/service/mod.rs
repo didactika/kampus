@@ -44,6 +44,7 @@ pub mod inbox;
 pub mod message;
 pub mod people;
 pub mod preference;
+pub mod retention;
 pub mod types;
 
 use kampus_access::{Actor, PrincipalId};

@@ -313,6 +313,17 @@ impl World {
             .unwrap()
     }
 
+    /// Sets a setting of the campus.
+    pub(crate) async fn set(&self, key: &str, value: serde_json::Value) {
+        kampus_settings::Settings::new(
+            self.db.clone(),
+            Access::new(self.db.clone(), Arc::new(SystemClock)),
+        )
+        .set(&self.admin, key, self.campus, value, false, None)
+        .await
+        .unwrap();
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in [
