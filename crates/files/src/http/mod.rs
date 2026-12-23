@@ -43,6 +43,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
+use futures_util::StreamExt;
 use kampus_access::ScopeId;
 use kampus_common::{Error, Result};
 use kampus_identity::http::Caller;
@@ -52,11 +53,11 @@ use kampus_module::http::{ApiResult, Body, id, problem_as};
 use serde::Deserialize;
 
 use crate::service::principal;
+use crate::service::receive::{Sent, content_range};
 use crate::service::serve::Part;
-use crate::service::upload::too_large;
 use crate::support::headers;
-use crate::{FileId, Files, UploadId};
 use crate::support::range::{Requested, requested};
+use crate::{FileId, Files, UploadId};
 
 /// The routes of files.
 pub fn routes(context: &ServiceContext) -> Router {
@@ -66,7 +67,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     };
     Router::new()
         .route("/uploads", post(open))
-        .route("/uploads/{id}", axum::routing::put(send).post(complete))
+        .route("/uploads/{id}", get(progress).put(send).post(complete))
         .route("/files/{id}", get(read))
         .route("/files/{id}/url", post(url))
         .route("/files/{id}/conversions/{kind}", get(conversion))
@@ -83,9 +84,17 @@ const FILES: &[Operation] = &[
     Operation::post("/uploads", "Open an upload into an area of a scope")
         .body::<OpenBody>()
         .creates::<crate::Upload>(),
-    Operation::put("/uploads/{id}", "Send the content of an open upload")
-        .body_media("application/octet-stream")
-        .returns::<crate::Upload>(),
+    Operation::get(
+        "/uploads/{id}",
+        "An upload of the caller, with how much of its content arrived",
+    )
+    .returns::<crate::Upload>(),
+    Operation::put(
+        "/uploads/{id}",
+        "Send the content of an open upload, or with Content-Range the part that goes on where the upload is",
+    )
+    .body_media("application/octet-stream")
+    .returns::<crate::Upload>(),
     Operation::post("/uploads/{id}", "Complete an upload into a file").creates::<crate::File>(),
     Operation::get("/files/{id}", "A file the caller may read").returns::<crate::File>(),
     Operation::post(
@@ -170,8 +179,19 @@ async fn open(
     Ok((StatusCode::CREATED, Json(upload)).into_response())
 }
 
-/// Receives the content of an upload, as the raw body: read only for the person who opened it, and no further than
-/// the size it was opened with.
+/// An upload of the caller, with how much of its content arrived.
+async fn progress(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(upload): Path<String>,
+) -> ApiResult<Response> {
+    let upload: UploadId = id(&upload)?;
+    let upload = shared.files()?.upload(&caller.actor, upload).await?;
+    Ok(Json(upload).into_response())
+}
+
+/// Receives the content of an upload, as the raw body, from its start or from where `Content-Range` says: read only
+/// for the person who opened it, and no further than the size it was opened with.
 async fn send(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
@@ -179,13 +199,23 @@ async fn send(
     request: Request,
 ) -> ApiResult<Response> {
     let upload: UploadId = id(&upload)?;
-    let files = shared.files()?;
-    let limit = files.upload_limit(&caller.actor, upload).await?;
-    let content = axum::body::to_bytes(request.into_body(), usize::try_from(limit).unwrap_or(0))
-        .await
-        .map_err(|_| too_large(limit))?;
-    let upload = files.send_upload(&caller.actor, upload, content).await?;
+    let sent = match text(request.headers(), &header::CONTENT_RANGE) {
+        Some(range) => content_range(range)?,
+        None => Sent::Whole(text(request.headers(), &header::CONTENT_LENGTH).and_then(|l| l.parse().ok())),
+    };
+    let content = request.into_body().into_data_stream().map(|bytes| {
+        bytes.map_err(|error| Error::unavailable("files.upload_interrupted").with_source(error))
+    });
+    let upload = shared
+        .files()?
+        .receive_upload(&caller.actor, upload, sent, content)
+        .await?;
     Ok(Json(upload).into_response())
+}
+
+/// A header of a request, when it is there and is text.
+fn text<'h>(headers: &'h HeaderMap, name: &header::HeaderName) -> Option<&'h str> {
+    headers.get(name).and_then(|value| value.to_str().ok())
 }
 
 /// Completes an upload into a file.
@@ -213,11 +243,6 @@ async fn read(
     Ok(Json(found).into_response())
 }
 
-/// A header of a request, when it is there and is text.
-fn text<'h>(headers: &'h HeaderMap, name: &header::HeaderName) -> Option<&'h str> {
-    headers.get(name).and_then(|value| value.to_str().ok())
-}
-
 /// A link that reads a file for a few minutes.
 async fn url(
     State(shared): State<Shared>,
@@ -239,6 +264,7 @@ async fn content(
     State(shared): State<Shared>,
     Path(file): Path<String>,
     Query(link): Query<Link>,
+    asked: HeaderMap,
 ) -> ApiResult<Response> {
     let file: FileId = id(&file)?;
     let part = link.kind.as_deref().map_or(Part::Original, Part::Conversion);
@@ -273,6 +299,7 @@ async fn content(
     let data = files.read(&found, range).await?;
     let disposition = headers::disposition(&found.file.name, &found.media_type);
     Ok((
+        status,
         [
             (header::CONTENT_TYPE, found.media_type),
             (header::CONTENT_LENGTH, length.to_string()),
@@ -293,7 +320,6 @@ async fn content(
 }
 
 /// A conversion of a file the caller may read: `202` while it is made, and a link to it once done.
-    asked: HeaderMap,
 async fn conversion(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
@@ -303,7 +329,6 @@ async fn conversion(
     let found = shared
         .files()?
         .conversion(principal(&caller.actor), file, &kind, &shared.services)
-        status,
         .await?;
     let status = if found.state == "queued" {
         StatusCode::ACCEPTED

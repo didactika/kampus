@@ -44,9 +44,20 @@ entity upload {
   name
   declared_type
   max_size
+  media_type
+  received_bytes
+  total_bytes
+  stored_bytes
   blob_id <<FK>>
   file_id <<FK>>
   expires_at
+  created_at
+}
+entity upload_part {
+  upload_id <<PK, FK>>
+  start <<PK>>
+  size
+  storage_key
 }
 entity quota {
   scope_id <<PK, FK>>
@@ -77,6 +88,7 @@ file }o--|| area
 upload }o--|| area
 upload }o--o| blob
 upload |o--o| file
+upload_part }o--|| upload
 trash |o--|| blob
 conversion }o--|| blob : source
 conversion }o--o| blob : result

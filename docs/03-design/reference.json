@@ -204,6 +204,12 @@
             "time_zone": "UTC"
           },
           "summary": "Remove expired one-time tokens and sessions, and sign-in attempts past their retention"
+        },
+        {
+          "code": "identity.deliver_notice",
+          "max_attempts": 6,
+          "schedule": null,
+          "summary": "Deliver a notice to the owner of an account, such as an invitation"
         }
       ],
       "name": "identity",
@@ -651,6 +657,15 @@
             "time_zone": "UTC"
           },
           "summary": "Remove expired uploads, files without an owner, and content past its time in the trash"
+        },
+        {
+          "code": "files.sweep",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "40 2 * * 0",
+            "time_zone": "UTC"
+          },
+          "summary": "Find the content of the store no record knows, and put it in the trash"
         }
       ],
       "name": "files",
@@ -883,6 +898,21 @@
         }
       ],
       "settings": [
+        {
+          "accepts": {
+            "default": "Kampus",
+            "max": 80,
+            "type": "text"
+          },
+          "key": "customise.name",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "customise.theme.manage",
+          "restart_required": false,
+          "summary": "The name of the campus, as its mail and its pages tell it"
+        },
         {
           "accepts": {
             "default": "12, 24, 48, 96",
@@ -2157,6 +2187,22 @@
           ],
           "summary": "A notification was delivered to the inbox of a person",
           "version": 1
+        },
+        {
+          "audited": false,
+          "code": "notify.delivery_dead",
+          "fields": [
+            "notification",
+            "type",
+            "recipient",
+            "channel",
+            "error"
+          ],
+          "personal_fields": [
+            "recipient"
+          ],
+          "summary": "The delivery of a notification by email or push was given up",
+          "version": 1
         }
       ],
       "flags": [],
@@ -2184,6 +2230,15 @@
             "time_zone": "UTC"
           },
           "summary": "Purge the messages every member deleted and those older than their campus keeps"
+        },
+        {
+          "code": "notify.notification_purge",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "10 4 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Remove the notifications older than their campus keeps, with their deliveries"
         }
       ],
       "name": "notify",
@@ -2283,6 +2338,22 @@
           "permission": "notify.defaults.manage",
           "restart_required": false,
           "summary": "How many days messages are kept before they are removed; 0 keeps them until every member deletes them"
+        },
+        {
+          "accepts": {
+            "default": 365,
+            "max": 3650,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "notify.notification_retention_days",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "notify.defaults.manage",
+          "restart_required": false,
+          "summary": "How many days notifications are kept before they are removed, read or not; 0 keeps them"
         }
       ],
       "summary": "Notifications: types declared by modules, the inbox of each person and their preferences, and messaging",
