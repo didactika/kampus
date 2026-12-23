@@ -2150,6 +2150,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tracing",
  "unicode-normalization",
  "uuid",
 ]
@@ -2217,6 +2218,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2355,6 +2357,7 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
@@ -2411,6 +2414,7 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
@@ -2421,6 +2425,7 @@ dependencies = [
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",
+ "kampus-users",
  "rust_decimal",
  "schemars 1.2.3",
  "serde",
@@ -2454,6 +2459,7 @@ dependencies = [
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",
+ "kampus-users",
  "rust_decimal",
  "schemars 1.2.3",
  "serde",

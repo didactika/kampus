@@ -379,6 +379,8 @@ pub struct Synced {
     pub added: usize,
     /// Enrolments removed.
     pub removed: usize,
+    /// Members the course cannot take, such as an account of another campus.
+    pub skipped: usize,
 }
 
 /// What an expiry run did.

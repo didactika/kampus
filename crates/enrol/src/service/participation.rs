@@ -93,6 +93,17 @@ impl Participation {
     ///
     /// `unavailable` when the database fails.
     pub async fn is_active(&self, course: CourseId, account: PrincipalId) -> Result<bool> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.is_active_in(&mut conn, course, account).await
+    }
+
+    /// As [`Participation::is_active`], on a connection the caller holds.
+    async fn is_active_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        course: CourseId,
+        account: PrincipalId,
+    ) -> Result<bool> {
         sqlx::query_scalar(sql(format!(
             "select exists (select 1 from {} e join {} i on i.id = e.instance_id
              where i.course_id = $1 and e.account_id = $2 and {})",
@@ -103,7 +114,7 @@ impl Participation {
         .bind(course.as_uuid())
         .bind(account.as_uuid())
         .bind(self.now())
-        .fetch_one(self.db.pool())
+        .fetch_one(conn)
         .await
         .map_err(kampus_db::classify)
     }
@@ -167,6 +178,15 @@ impl Participants for Participation {
 
     async fn takes_part(&self, course: CourseId, account: PrincipalId) -> Result<bool> {
         self.is_active(course, account).await
+    }
+
+    async fn takes_part_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        course: CourseId,
+        account: PrincipalId,
+    ) -> Result<bool> {
+        self.is_active_in(conn, course, account).await
     }
 
     async fn any(&self, course: CourseId) -> Result<bool> {

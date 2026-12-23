@@ -35,15 +35,15 @@
 //! Method instances: a method configured in a course, with the role its enrolments give, its period,
 //! capacity, approval, keys and expiry rule. Whoever configures one must be able to grant its role.
 
-use kampus_access::{Actor, RoleId};
+use kampus_access::{Actor, PrincipalId, RoleId, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
-use kampus_courses::{CourseId, GroupId};
+use kampus_courses::{Course, CourseId, GroupId};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use super::{check_version, instant};
 use crate::permissions::INSTANCE_MANAGE;
-use crate::{Enrol, ExpiryAction, Instance, InstanceFields, InstanceId, Method, sql};
+use crate::{Enrol, EnrolmentId, ExpiryAction, Instance, InstanceFields, InstanceId, Method, Status, sql};
 
 /// The longest name of an instance, in characters.
 const MAX_NAME: usize = 255;
@@ -164,7 +164,7 @@ impl Enrol {
             return Err(Error::validation("enrol.instance_invalid", problems));
         }
         if let Some(group) = source {
-            self.users.group(group).await?;
+            self.require_same_campus(group, scope).await?;
         }
         let hash = match key {
             Some(k) => Some(self.hasher.hash(k).await?),
@@ -213,6 +213,27 @@ impl Enrol {
         Ok(created)
     }
 
+    /// Fails unless a system group is of the campus of a course: its members could not be enrolled in it.
+    async fn require_same_campus(&self, group: kampus_users::GroupId, course: ScopeId) -> Result<()> {
+        let of = self.users.group(group).await?.scope;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let paths = self.access.paths_in(&mut conn, &[of, course]).await?;
+        let campus = |scope: ScopeId| {
+            paths
+                .get(&scope)
+                .and_then(|path| path.iter().find(|s| s.kind == ScopeKind::Campus))
+                .map(|s| s.id)
+        };
+        if campus(of).is_some() && campus(of) == campus(course) {
+            Ok(())
+        } else {
+            Err(Error::validation(
+                "enrol.instance_invalid",
+                vec![FieldError::new("source", "campus")],
+            ))
+        }
+    }
+
     /// An instance, as stored.
     ///
     /// # Errors
@@ -221,6 +242,18 @@ impl Enrol {
     pub async fn instance(&self, id: InstanceId) -> Result<Instance> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.read_instance_in(&mut conn, id, false).await
+    }
+
+    /// An instance, for whoever manages the instances of its course.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown instance, `permission_denied` without `enrol.instance.manage`.
+    pub async fn managed_instance(&self, actor: &Actor, id: InstanceId) -> Result<Instance> {
+        let stored = self.instance(id).await?;
+        let scope = self.courses.course(stored.course).await?.scope;
+        self.access.require(actor, INSTANCE_MANAGE, scope).await?;
+        Ok(stored)
     }
 
     /// The instances of a course, oldest first; needs `enrol.instance.manage` there.
@@ -259,9 +292,9 @@ impl Enrol {
     ) -> Result<Instance> {
         let fields = checked(&fields)?;
         let stored = self.instance(id).await?;
-        let scope = self.courses.course(stored.course).await?.scope;
+        let course = self.courses.course(stored.course).await?;
         self.access
-            .require_may_grant(actor, INSTANCE_MANAGE, scope, fields.role)
+            .require_may_grant(actor, INSTANCE_MANAGE, course.scope, fields.role)
             .await?;
         let mut tx = self.db.begin().await?;
         let locked = self.read_instance_in(&mut tx, id, true).await?;
@@ -286,12 +319,45 @@ impl Enrol {
         .await
         .map_err(kampus_db::classify)
         .map_err(taken)?;
-        if fields.role != locked.role {
-            self.regrant_instance_in(&mut tx, &locked, fields.role).await?;
+        if (fields.role, fields.enabled) != (locked.role, locked.enabled) {
+            self.regrant_in(&mut tx, &course, &locked, &fields).await?;
         }
         let updated = self.read_instance_in(&mut tx, id, false).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(updated)
+    }
+
+    /// Brings the grants of the people an instance enrolled in step with its new role, and with whether it is enabled: a
+    /// disabled one gives nobody its role, and everyone gets it back when it is enabled again.
+    async fn regrant_in(
+        &self,
+        conn: &mut PgConnection,
+        course: &Course,
+        before: &Instance,
+        now: &InstanceFields,
+    ) -> Result<()> {
+        let enrolments = self.giving_role_in(&mut *conn, before.id).await?;
+        let ids: Vec<EnrolmentId> = enrolments.iter().map(|(id, _)| *id).collect();
+        self.revoke_grants_in(&mut *conn, &ids).await?;
+        if now.enabled {
+            self.grant_in(&mut *conn, now.role, course.scope, &enrolments)
+                .await?;
+        }
+        if now.enabled == before.enabled {
+            return Ok(());
+        }
+        let people: Vec<(EnrolmentId, PrincipalId)> = enrolments
+            .iter()
+            .map(|(id, (person, _, _))| (*id, *person))
+            .collect();
+        self.publish_in(
+            conn,
+            crate::events::ENROLMENT_UPDATED,
+            course,
+            &people,
+            &serde_json::json!({ "status": Status::Active }),
+        )
+        .await
     }
 
     /// Sets or removes a self-enrolment key of an instance, for the whole course or for one of its
@@ -359,25 +425,33 @@ impl Enrol {
         id: InstanceId,
         expected_version: Option<i32>,
     ) -> Result<()> {
-        let stored = self.instance(id).await?;
-        let scope = self.courses.course(stored.course).await?.scope;
-        self.access.require(actor, INSTANCE_MANAGE, scope).await?;
-        check_version(expected_version, stored.version, "enrol.instance_changed")?;
-        let owned = self.owned_memberships(id, None).await?;
         let mut tx = self.db.begin().await?;
-        self.read_instance_in(&mut tx, id, true).await?;
-        let enrolments: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select id from {} where instance_id = $1",
+        let stored = self.read_instance_in(&mut tx, id, true).await?;
+        let course = self.courses.course_in(&mut tx, stored.course).await?;
+        self.access
+            .require_in(&mut tx, actor, INSTANCE_MANAGE, course.scope)
+            .await?;
+        check_version(expected_version, stored.version, "enrol.instance_changed")?;
+        let rows = sqlx::query(sql(format!(
+            "select id, account_id from {} where instance_id = $1 order by id for update",
             self.table("enrolment")
         )))
         .bind(id.as_uuid())
         .fetch_all(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        for enrolment in enrolments {
-            self.revoke_grants_in(&mut tx, crate::EnrolmentId::from_uuid(enrolment))
-                .await?;
-        }
+        let people: Vec<(EnrolmentId, PrincipalId)> = rows
+            .iter()
+            .map(|r| {
+                (
+                    EnrolmentId::from_uuid(r.get("id")),
+                    PrincipalId::from_uuid(r.get("account_id")),
+                )
+            })
+            .collect();
+        let enrolments: Vec<EnrolmentId> = people.iter().map(|(enrolment, _)| *enrolment).collect();
+        self.revoke_grants_in(&mut tx, &enrolments).await?;
+        self.release_memberships_in(&mut tx, id, None).await?;
         sqlx::query(sql(format!(
             "delete from {} where id = $1",
             self.table("instance")
@@ -386,8 +460,15 @@ impl Enrol {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        self.release_memberships(&owned).await
+        self.publish_in(
+            &mut tx,
+            crate::events::ENROLMENT_REMOVED,
+            &course,
+            &people,
+            &serde_json::json!({}),
+        )
+        .await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Reads an instance, locked for a change when `lock`.
@@ -397,7 +478,7 @@ impl Enrol {
         id: InstanceId,
         lock: bool,
     ) -> Result<Instance> {
-        let lock = if lock { " for update of i" } else { "" };
+        let lock = if lock { " for no key update of i" } else { "" };
         let row = sqlx::query(sql(format!(
             "select {} from {} i where i.id = $1{lock}",
             columns(self),

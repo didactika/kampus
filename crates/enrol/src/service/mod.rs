@@ -40,6 +40,7 @@ pub mod instance;
 pub mod participation;
 pub mod reference;
 pub mod request;
+pub mod roster;
 pub mod self_enrol;
 pub mod sync;
 

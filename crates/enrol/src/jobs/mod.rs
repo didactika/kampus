@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 //! The jobs of enrolment, run by the task runner: system group instances kept in step with their groups,
-//! and the expiry rule applied to ended enrolments.
+//! the expiry rule applied to ended enrolments, and the old attempts with keys deleted.
 
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
@@ -59,6 +59,15 @@ pub const JOBS: &[JobDeclaration] = &[
         concurrency: Some("all"),
         run: run_expiry,
     },
+    JobDeclaration {
+        code: "enrol.purge_attempts",
+        summary: "Delete the old attempts with self-enrolment keys",
+        max_attempts: 3,
+        backoff_seconds: 300,
+        timeout_seconds: 600,
+        concurrency: Some("all"),
+        run: purge_attempts,
+    },
 ];
 
 /// The schedules of enrolment.
@@ -71,6 +80,11 @@ pub const SCHEDULES: &[ScheduleDeclaration] = &[
     ScheduleDeclaration {
         job: "enrol.run_expiry",
         cron: "5 * * * *",
+        time_zone: "UTC",
+    },
+    ScheduleDeclaration {
+        job: "enrol.purge_attempts",
+        cron: "15 4 * * *",
         time_zone: "UTC",
     },
 ];
@@ -87,6 +101,14 @@ fn run_sync(run: JobRun<'_>) -> JobFuture<'_> {
 fn run_expiry(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         run.services.service::<Enrol>()?.run_expiry().await?;
+        Ok(())
+    })
+}
+
+/// Runs the purge of attempts.
+fn purge_attempts(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services.service::<Enrol>()?.purge_attempts().await?;
         Ok(())
     })
 }

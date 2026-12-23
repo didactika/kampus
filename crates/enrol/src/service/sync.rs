@@ -58,49 +58,52 @@ impl Enrol {
         self.sync(id).await
     }
 
-    /// Brings every system group instance in step with its group, for the scheduled run.
+    /// Brings every system group instance in step with its group, for the scheduled run. One that fails does not stop
+    /// the others.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails; an instance that fails stops the run.
+    /// `unavailable` when the database fails, or the error of the last instance that failed once the others are done.
     pub async fn sync_all(&self) -> Result<Synced> {
-        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select instance_id from {} order by instance_id",
-            self.table("linked_group")
-        )))
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let mut total = Synced::default();
-        for id in ids {
-            let synced = self.sync(InstanceId::from_uuid(id)).await?;
-            total.added += synced.added;
-            total.removed += synced.removed;
-        }
-        Ok(total)
+        self.sync_where("$1::uuid is null", None).await
     }
 
     /// Brings in step every instance that follows a system group, when its members changed.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails.
+    /// As [`Enrol::sync_all`].
     pub async fn sync_group(&self, group: kampus_users::GroupId) -> Result<Synced> {
+        self.sync_where("system_group_id = $1", Some(group.as_uuid()))
+            .await
+    }
+
+    /// Syncs the instances whose link meets a condition.
+    async fn sync_where(&self, condition: &str, group: Option<uuid::Uuid>) -> Result<Synced> {
         let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select instance_id from {} where system_group_id = $1 order by instance_id",
+            "select instance_id from {} where {condition} order by instance_id",
             self.table("linked_group")
         )))
-        .bind(group.as_uuid())
+        .bind(group)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
         let mut total = Synced::default();
+        let mut failed: Option<Error> = None;
         for id in ids {
-            let synced = self.sync(InstanceId::from_uuid(id)).await?;
-            total.added += synced.added;
-            total.removed += synced.removed;
+            match self.sync(InstanceId::from_uuid(id)).await {
+                Ok(synced) => {
+                    total.added += synced.added;
+                    total.removed += synced.removed;
+                    total.skipped += synced.skipped;
+                }
+                Err(error) => {
+                    tracing::error!(instance = %id, %error, "an instance could not be brought in step with its group");
+                    failed = Some(error);
+                }
+            }
         }
-        Ok(total)
+        failed.map_or(Ok(total), Err)
     }
 
     /// Syncs one instance.
@@ -127,10 +130,12 @@ impl Enrol {
             let account = PrincipalId::from_uuid(row.get("account_id"));
             enrolled.insert(account);
             if !members.contains(&account) {
-                let enrolment = self
-                    .enrolment(crate::EnrolmentId::from_uuid(row.get("id")))
-                    .await?;
-                self.delete_enrolment(&enrolment).await?;
+                let mut tx = self.db.begin().await?;
+                let left = crate::EnrolmentId::from_uuid(row.get("id"));
+                let enrolment = self.read_enrolment_in(&mut tx, left, true).await?;
+                let course = self.courses.course_in(&mut tx, enrolment.course).await?;
+                self.delete_enrolment_in(&mut tx, &course, &enrolment).await?;
+                tx.commit().await.map_err(kampus_db::classify)?;
                 synced.removed += 1;
             }
         }
@@ -140,6 +145,9 @@ impl Enrol {
                 .await
             {
                 Ok(_) => synced.added += 1,
+                Err(e) if e.code() == "enrol.account_invalid" || e.code() == "enrol.already_enrolled" => {
+                    synced.skipped += 1;
+                }
                 Err(e) if e.code() == "enrol.instance_full" || e.code() == "enrol.instance_closed" => break,
                 Err(e) => return Err(e),
             }
