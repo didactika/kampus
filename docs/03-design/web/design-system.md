@@ -181,4 +181,23 @@ The default theme and the one the server grows for the default tokens are the sa
 2. A component is a folder in `web/ui/src/components/<Component>/` with `<Component>.tsx` and `index.ts`. It wraps MUI, takes its look from the theme, and states its meaning in its documentation comment.
 3. Every text is a key of a strings file (see Texts and languages) and comes from the caller; every colour is a role; corners, sizes and motion come from the theme.
 4. Tests in `web/ui/tests/` run in Chromium: behaviour, keyboard, and axe in both schemes.
-5. This document and the changelog say what it is for.
+5. It is in a picture of `web/ui/tests/visual/pictures.test.tsx`, which fails while a component or a pattern is in none (see Pictures).
+6. This document and the changelog say what it is for.
+
+## Pictures
+
+Every component and pattern has a picture in light and in dark, kept in `web/ui/tests/visual/pictures/` and compared by `npm run visual -w @kampus/ui`. Each picture shows a few things that go together, with invented data, still animations, the fonts read and the pointer away, so a difference points at one place.
+
+| Question | Answer |
+| --- | --- |
+| Where they are made and compared | Only in the image `mcr.microsoft.com/playwright:v1.65.1-noble`, as the `web` job of the CI does: another system draws letters and corners its own way. Its version is that of `playwright` in `package.json`, and both change together |
+| How much may differ | 20 pixels of a picture, and 2% of the colour of each. The image draws the same every time, so this only leaves room for the rounding of another processor. A wider margin (10% of the colour) was tried and let a badge change from the blue of information to the colour of the brand |
+| What to do when one differs | Look at the picture, the reference and the difference in `web/ui/.vitest` (the CI keeps them with the run that failed). When the change is not wanted, mend the code; when it is, renew the pictures |
+| How they are renewed | With the command below, in the same change as the code; the reviewer sees each picture before and after |
+| What they weigh | About 600 kB, and less than 2 MB always: a picture shows a component and its states, never a page |
+
+```sh
+docker run --rm --ipc=host -v "$PWD:/work" -v /work/node_modules -w /work \
+  mcr.microsoft.com/playwright:v1.65.1-noble \
+  sh -c "npm ci && npm run visual -w @kampus/ui -- --update"
+```

@@ -32,6 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
+import path from "node:path";
+
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
@@ -78,12 +80,23 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ["tests/**/*.test.{ts,tsx}"],
+    attachmentsDir: ".vitest",
     browser: {
       enabled: true,
       headless: true,
       provider: playwright(),
-      instances: [{ browser: "chromium" }],
+      instances: [
+        { browser: "chromium", name: "behaviour", include: ["tests/*.test.{ts,tsx}"] },
+        { browser: "chromium", name: "visual", include: ["tests/visual/*.test.tsx"], viewport: { width: 1000, height: 700 } },
+      ],
+      expect: {
+        toMatchScreenshot: {
+          comparatorName: "pixelmatch",
+          comparatorOptions: { threshold: 0.02, allowedMismatchedPixels: 20 },
+          screenshotOptions: { animations: "disabled", caret: "hide", scale: "css" },
+          resolveScreenshotPath: ({ root, testFileDirectory, arg, ext }) => path.join(root, testFileDirectory, "pictures", `${arg}${ext}`),
+        },
+      },
     },
   },
 });
