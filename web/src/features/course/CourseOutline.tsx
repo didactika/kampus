@@ -57,6 +57,7 @@ import Link from "next/link";
 import { Icon, IconTile, StatusBadge } from "@kampus/ui";
 import type { ActivityState, CourseModule, Section } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { advanceOf } from "./advance";
 import { STATE_TONES, TYPE_ICONS, isDone } from "./activity-look";
 import { MarkDone } from "./MarkDone";
 
@@ -65,6 +66,8 @@ export interface CourseOutlineProps {
   readonly sections: readonly Section[];
   readonly modules: readonly (readonly CourseModule[])[];
   readonly progress: readonly ActivityState[];
+  /** The activities that count towards progress; only they tell a state. */
+  readonly tracked: readonly string[];
   /** The activities the person marks done themselves, each with whether they marked it, offered a button for it. */
   readonly marks?: readonly { readonly course_module: string; readonly marked: boolean }[];
   /** Whether every section starts folded. */
@@ -85,14 +88,15 @@ function Activity({ state, mark, module }: { readonly state: string | undefined;
 }
 
 /** `<CourseOutline sections={…} modules={…} progress={…} />` */
-export function CourseOutline({ sections, modules, progress, marks = [], collapsed = false }: CourseOutlineProps) {
+export function CourseOutline({ sections, modules, progress, tracked, marks = [], collapsed = false }: CourseOutlineProps) {
   const { t } = useI18n();
-  const stateOf = new Map(progress.map((p) => [p.course_module, p.state as string]));
+  const counts = new Set(tracked);
+  const stateOf = new Map(progress.filter((p) => counts.has(p.course_module)).map((p) => [p.course_module, p.state as string]));
   return (
     <Stack spacing={1.5} component="section" aria-label={t("course.tab.content")}>
       {sections.map((section, at) => {
         const list = (modules[at] ?? []).filter((m) => m.on_course_page);
-        const done = list.filter((m) => isDone(stateOf.get(m.id))).length;
+        const { done, total } = advanceOf(list, progress, tracked);
         return (
           <Accordion key={section.id} defaultExpanded={!collapsed && at < 2} disableGutters elevation={0}>
             <AccordionSummary expandIcon={<Icon name="keyboard_arrow_down" />} sx={{ px: 2.5, py: 0.5 }}>
@@ -106,9 +110,9 @@ export function CourseOutline({ sections, modules, progress, marks = [], collaps
                     {t("course.section.count", { n: list.length })}
                   </Typography>
                 </Box>
-                {list.length > 0 ? (
+                {total > 0 ? (
                   <Box sx={{ inlineSize: 120, display: { xs: "none", sm: "block" } }}>
-                    <LinearProgress variant="determinate" value={(done / list.length) * 100} aria-label={t("course.progress.done", { done, total: list.length })} sx={{ blockSize: 8 }} />
+                    <LinearProgress variant="determinate" value={(done / total) * 100} aria-label={t("course.progress.done", { done, total })} sx={{ blockSize: 8 }} />
                   </Box>
                 ) : null}
               </Stack>

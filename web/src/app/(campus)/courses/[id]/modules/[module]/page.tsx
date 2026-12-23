@@ -60,13 +60,14 @@ export async function generateMetadata({ params }: ModuleProps): Promise<Metadat
 /** An activity of a course. */
 export default async function CourseModulePage({ params }: ModuleProps) {
   const { id, module: asked } = await params;
-  const [, course, module, sections, progress, marks] = await Promise.all([
+  const [, course, module, sections, progress, marks, rules] = await Promise.all([
     signedInAccount(),
     optional<CourseWithOwners | null>(`/courses/courses/${id}`, null),
     optional<CourseModule | null>(`/activities/course-modules/${asked}`, null),
     optional<Section[]>(`/courses/courses/${id}/sections`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<{ readonly course_module: string; readonly marked: boolean }[]>(`/progress/courses/${id}/my-marks`, []),
+    optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
   ]);
   const section = sections.find((s) => s.id === module?.section);
   if (!course || !module || !section) notFound();
@@ -78,7 +79,7 @@ export default async function CourseModulePage({ params }: ModuleProps) {
       section={section.title}
       module={module}
       file={file}
-      state={progress.find((p) => p.course_module === module.id)?.state}
+      state={rules.some((r) => r.course_module === module.id) ? (progress.find((p) => p.course_module === module.id)?.state ?? "not_started") : undefined}
       mark={marks.find((m) => m.course_module === module.id)}
       {...neighbours(lists.flat(), module.id)}
     />

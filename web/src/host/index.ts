@@ -55,3 +55,4 @@ export { CourseOutline } from "../features/course/CourseOutline";
 export { CalendarCard, GradesCard, ProgressCard, SummaryCard } from "../features/course/CourseCards";
 export { DAYS_AHEAD } from "../features/course/course-data";
 export { isDone } from "../features/course/activity-look";
+export { advanceOf, type Advance } from "../features/course/advance";

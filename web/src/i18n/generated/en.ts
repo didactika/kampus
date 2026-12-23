@@ -1370,7 +1370,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "course.dates": "{from} – {to}",
   "course.empty.dates": "There are no dates in this period.",
   "course.empty.grades": "No grades have been published.",
-  "course.empty.progress": "The course has no activities yet.",
+  "course.empty.progress": "The course has no activities to complete.",
   "course.empty.section": "This section has no activities.",
   "course.ends": "End: {date}",
   "course.grades": "Grades",

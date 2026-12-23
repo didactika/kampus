@@ -1286,7 +1286,7 @@
   "course.dates": "{from} – {to}",
   "course.empty.dates": "No hay fechas en este periodo.",
   "course.empty.grades": "No hay calificaciones publicadas.",
-  "course.empty.progress": "El curso todavía no tiene actividades.",
+  "course.empty.progress": "El curso no tiene actividades que completar.",
   "course.empty.section": "Esta sección no tiene actividades.",
   "course.ends": "Fin: {date}",
   "course.grades": "Calificaciones",
