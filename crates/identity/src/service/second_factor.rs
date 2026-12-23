@@ -449,16 +449,19 @@ impl Identity {
         account: &Account,
         policy: &CampusPolicy,
     ) -> Result<bool> {
-        if policy.second_factor_required {
-            return Ok(true);
-        }
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let has_factors = !self.factor_kinds_in(&mut conn, account.id).await?.is_empty();
         drop(conn);
-        if has_factors {
-            return Ok(true);
-        }
-        self.access.second_factor_required(account.id).await
+        Ok(has_factors || self.second_factor_demanded(account.id, policy).await?)
+    }
+
+    /// Whether the campus or one of the roles an account holds now demands a second factor, whatever the account set up.
+    pub(crate) async fn second_factor_demanded(
+        &self,
+        account: AccountId,
+        policy: &CampusPolicy,
+    ) -> Result<bool> {
+        Ok(policy.second_factor_required || self.access.second_factor_required(account).await?)
     }
 
     /// The kinds of the account's factors, without repeats.

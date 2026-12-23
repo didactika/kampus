@@ -114,7 +114,7 @@ impl Identity {
     /// # Errors
     ///
     /// `unauthenticated` (`identity.session_invalid`) for an unknown, expired or revoked session, or one
-    /// whose account is not active.
+    /// whose account is not active or must give a second factor it did not give.
     pub async fn authenticate(&self, token: &str) -> Result<Session> {
         let row = sqlx::query(sql(format!(
             "select s.id, s.account_id, a.campus_id, s.mfa_level, s.strong_auth_at, s.expires_at, s.last_seen_at
@@ -141,6 +141,12 @@ impl Identity {
         let now = self.now();
         let policy = self.policies.policy(session.campus).await?;
         if now >= session.expires_at || now.as_offset_date_time() - last_seen >= policy.session_idle {
+            self.end_session(session.id).await?;
+            return Err(invalid_session());
+        }
+        if session.mfa_level == MfaLevel::None
+            && self.second_factor_demanded(session.account, &policy).await?
+        {
             self.end_session(session.id).await?;
             return Err(invalid_session());
         }

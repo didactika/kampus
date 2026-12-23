@@ -2104,3 +2104,52 @@ async fn second_factors_recoveries_and_deletions_are_told() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_role_that_asks_for_a_second_factor_reaches_the_sessions_already_open() {
+    let w = world().await;
+    let bea = w.person("bea@example.org").await;
+    w.person("leo@example.org").await;
+    let (_, before) = w.session("bea@example.org").await;
+    let (_, other) = w.session("leo@example.org").await;
+    w.access
+        .grant(&w.admin, w.roles["manager"], w.campus, bea, None)
+        .await
+        .unwrap();
+    assert!(w.identity.authenticate(&before).await.is_ok());
+    w.access
+        .set_role_second_factor(&w.admin, w.roles["manager"], true)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.authenticate(&before).await),
+        (ErrorKind::Unauthenticated, "identity.session_invalid".to_owned()),
+        "she signs in again, with a second factor"
+    );
+    assert_eq!(w.count("session", bea).await, 0, "the session ended");
+    assert!(
+        w.identity.authenticate(&other).await.is_ok(),
+        "nobody without the role signs in again"
+    );
+
+    let (challenge_token, _) = challenge(&w, "bea@example.org").await;
+    let secret = totp::base32_encode(&[7_u8; 20]);
+    let completed = w
+        .identity
+        .complete_sign_in(
+            &challenge_token,
+            Proof::EnrolTotp {
+                label: "phone".to_owned(),
+                secret: secret.clone(),
+                code: current_code(&w, &secret),
+            },
+            &Client::default(),
+        )
+        .await
+        .unwrap();
+    assert!(
+        w.identity.authenticate(&completed.session.token).await.is_ok(),
+        "a session with its second factor stays"
+    );
+    w.drop().await;
+}
