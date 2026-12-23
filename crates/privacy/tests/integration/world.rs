@@ -48,6 +48,7 @@ use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCo
 use kampus_privacy::Privacy;
 use kampus_progress::Progress;
 use kampus_records::Records;
+use kampus_users::Users;
 use serde_json::json;
 
 /// The password of every account of these tests.
@@ -164,20 +165,6 @@ async fn build() -> World {
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files.clone()).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
-    let records = Records::new(db.clone(), access.clone(), courses.clone(), activities.clone());
-    let progress = Progress::new(
-        db.clone(),
-        access.clone(),
-        courses.clone(),
-        activities.clone(),
-        records.clone(),
-    );
-    let privacy = Privacy::new(db.clone(), access.clone())
-        .with_modules(HANDLER_MODULES)
-        .with_files(files);
-    let platform = access.create_platform().await.unwrap();
-    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
-    access.install_campus_roles(campus).await.unwrap();
     let courier = Arc::new(MemoryCourier::default());
     let identity = Identity::new(
         db.clone(),
@@ -192,6 +179,28 @@ async fn build() -> World {
         iterations: 1,
         parallelism: 1,
     });
+    let users = Users::new(db.clone(), access.clone(), identity.clone(), Vec::new());
+    let records = Records::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        users.clone(),
+    );
+    let progress = Progress::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        records.clone(),
+        users.clone(),
+    );
+    let privacy = Privacy::new(db.clone(), access.clone())
+        .with_modules(HANDLER_MODULES)
+        .with_files(files);
+    let platform = access.create_platform().await.unwrap();
+    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
+    access.install_campus_roles(campus).await.unwrap();
     let admin = Actor::Principal(
         identity
             .install_administrator(campus, "admin@example.org", "admin", PASSWORD)

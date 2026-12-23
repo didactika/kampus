@@ -38,7 +38,7 @@
 use std::str::FromStr;
 
 use kampus_access::{PrincipalId, RoleId};
-use kampus_common::{Error, FieldError, Timestamp};
+use kampus_common::{Cursor, Error, FieldError, Timestamp};
 use kampus_courses::{CourseId, GroupId};
 use serde::{Deserialize, Serialize};
 
@@ -276,6 +276,17 @@ pub struct Participant {
     pub enrolment: Enrolment,
     /// The name the person shows.
     pub name: String,
+}
+
+/// A page of the people of a course.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct People {
+    /// The enrolments of the page, in the order of the names of their people.
+    pub items: Vec<Participant>,
+    /// The cursor of the next page, absent on the last page.
+    pub next: Option<Cursor>,
+    /// How many enrolments the search finds in all.
+    pub total: i64,
 }
 
 /// A pending request with the name its person shows, as the requests of a course list it.

@@ -35,6 +35,7 @@
 //! The database of users: the upgrade steps of its schema. Its queries live with the services that run
 //! them.
 
+pub mod names;
 pub mod steps;
 
 pub use steps::STEPS;

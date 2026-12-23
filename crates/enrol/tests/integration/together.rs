@@ -254,7 +254,11 @@ async fn enrolments_that_ended_are_removed_with_their_outcome_and_the_rest_stay(
         .unwrap();
     assert_eq!(w.enrol.run_expiry().await.unwrap().removed, 2);
     assert_eq!(w.enrol.run_expiry().await.unwrap().removed, 0);
-    let left = w.enrol.participants(&w.admin, w.course.id, false).await.unwrap();
+    let left = w
+        .enrol
+        .participants(&w.admin, w.course.id, false, 500, None)
+        .await
+        .unwrap();
     assert_eq!(left.len(), 1);
     let outcomes: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "select count(*) from {}.\"expiry_outcome\" where action = 'remove'",

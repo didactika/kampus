@@ -37,6 +37,7 @@
 //! needs `users.profile.update_any` in their campus.
 
 use kampus_access::{Actor, ScopeId};
+use kampus_common::text::fold::{fold, folded};
 use kampus_common::{Error, ErrorKind, FieldError, Result};
 use kampus_identity::AccountId;
 use kampus_identity::permissions::ACCOUNT_READ;
@@ -96,6 +97,17 @@ pub fn validate(fields: ProfileFields) -> Result<ProfileFields> {
         Ok(fields)
     } else {
         Err(Error::validation("users.profile_invalid", problems))
+    }
+}
+
+/// The name a profile shows, folded for searches and for the order of lists; empty when it has none.
+#[must_use]
+pub fn search_name(display: Option<&str>, given: Option<&str>, family: Option<&str>) -> String {
+    let shown = display.unwrap_or_default().trim();
+    if shown.is_empty() {
+        folded([given, family]).trim().to_owned()
+    } else {
+        fold(shown)
     }
 }
 
@@ -166,11 +178,12 @@ impl Users {
         let fields = validate(fields)?;
         let table = self.table("profile");
         let saved = sqlx::query(sql(format!(
-            "insert into {table} as p (account_id, campus_id, given_name, family_name, display_name, language_code, time_zone)
-             values ($1, $2, $3, $4, $5, $6, $7)
+            "insert into {table} as p (account_id, campus_id, given_name, family_name, display_name, language_code, time_zone,
+                 search_name)
+             values ($1, $2, $3, $4, $5, $6, $7, $9)
              on conflict (account_id) do update set given_name = excluded.given_name, family_name = excluded.family_name,
              display_name = excluded.display_name, language_code = excluded.language_code, time_zone = excluded.time_zone,
-             version = p.version + 1, updated_at = now()
+             search_name = excluded.search_name, version = p.version + 1, updated_at = now()
              where $8::integer is null or p.version = $8
              returning version"
         )))
@@ -182,6 +195,11 @@ impl Users {
         .bind(&fields.language_code)
         .bind(&fields.time_zone)
         .bind(expected_version)
+        .bind(search_name(
+            fields.display_name.as_deref(),
+            fields.given_name.as_deref(),
+            fields.family_name.as_deref(),
+        ))
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

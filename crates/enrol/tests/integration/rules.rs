@@ -645,7 +645,7 @@ async fn suspending_or_disabling_stops_participation_without_deleting_anything()
     );
     assert_eq!(
         w.enrol
-            .participants(&w.admin, w.course.id, false)
+            .participants(&w.admin, w.course.id, false, 500, None)
             .await
             .unwrap()
             .len(),
@@ -680,7 +680,12 @@ async fn a_system_group_instance_follows_its_group() {
         .unwrap();
     let synced = w.enrol.sync_instance(&w.admin, linked.id).await.unwrap();
     assert_eq!((synced.added, synced.removed), (2, 0));
-    let enrolment = w.enrol.participants(&w.admin, w.course.id, true).await.unwrap()[0].clone();
+    let enrolment = w
+        .enrol
+        .participants(&w.admin, w.course.id, true, 500, None)
+        .await
+        .unwrap()[0]
+        .clone();
     assert_eq!(
         error(w.enrol.remove_enrolment(&w.admin, enrolment.id, None).await).1,
         "enrol.enrolment_linked",
@@ -745,7 +750,11 @@ async fn an_ended_enrolment_follows_its_expiry_rule_once() {
         0,
         "it is handled once"
     );
-    let enrolment = &w.enrol.participants(&w.admin, w.course.id, false).await.unwrap()[0];
+    let enrolment = &w
+        .enrol
+        .participants(&w.admin, w.course.id, false, 500, None)
+        .await
+        .unwrap()[0];
     assert_eq!(enrolment.status, Status::Suspended);
     w.drop().await;
 }

@@ -41,7 +41,7 @@ use kampus_courses::support::sort_key;
 use kampus_courses::{Course, CourseId, Place};
 use sqlx::{PgConnection, Row};
 
-use super::{CATEGORY_COLUMNS, RECORD_COLUMNS, category, changed, principal, problem, record};
+use super::{CATEGORY_COLUMNS, Lock, RECORD_COLUMNS, category, changed, principal, problem, record};
 use crate::permissions::{MANAGE, VIEW_ALL, VIEW_HIDDEN, VIEW_OWN};
 use crate::{Category, CategoryFields, CategoryId, Record, RecordId, Records, Tree, events, sql};
 
@@ -209,18 +209,7 @@ impl Records {
         if above.course != course.id {
             return Err(Error::not_found("records.category_not_found"));
         }
-        let rows = sqlx::query(sql(format!(
-            "select id, sort_key from {} where parent_id = $1 order by sort_key",
-            self.table("category")
-        )))
-        .bind(above.id.as_uuid())
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        let siblings: Vec<(CategoryId, String)> = rows
-            .iter()
-            .map(|r| (CategoryId::from_uuid(r.get("id")), r.get("sort_key")))
-            .collect();
+        let siblings = self.category_siblings_in(&mut tx, above.id).await?;
         let key = sort_key::place(&siblings, place)?;
         let row = sqlx::query(sql(format!(
             "insert into {} (id, course_id, parent_id, name, method, drop_lowest, keep_highest, exclude_empty,
@@ -305,6 +294,128 @@ impl Records {
             .map_err(kampus_db::classify)?;
         }
         let total = self.total_of_in(&mut tx, id).await?;
+        self.publish_in(
+            &mut tx,
+            events::RECORD_UPDATED,
+            &course,
+            total,
+            None,
+            principal(actor),
+        )
+        .await?;
+        self.queue_course_in(&mut tx, course.id).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(category(&row))
+    }
+
+    /// The categories directly under one, in their order with their places.
+    async fn category_siblings_in(
+        &self,
+        conn: &mut PgConnection,
+        parent: CategoryId,
+    ) -> Result<Vec<(CategoryId, String)>> {
+        let rows = sqlx::query(sql(format!(
+            "select id, sort_key from {} where parent_id = $1 order by sort_key",
+            self.table("category")
+        )))
+        .bind(parent.as_uuid())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| (CategoryId::from_uuid(r.get("id")), r.get("sort_key")))
+            .collect())
+    }
+
+    /// Whether a category is another one or is somewhere under it.
+    async fn within_in(&self, conn: &mut PgConnection, inner: CategoryId, outer: CategoryId) -> Result<bool> {
+        sqlx::query_scalar(sql(format!(
+            "with recursive above as (
+                 select id, parent_id from {c} where id = $1
+                 union all select c.id, c.parent_id from {c} c join above a on a.parent_id = c.id
+             ) select exists (select 1 from above where id = $2)",
+            c = self.table("category")
+        )))
+        .bind(inner.as_uuid())
+        .bind(outer.as_uuid())
+        .fetch_one(conn)
+        .await
+        .map_err(kampus_db::classify)
+    }
+
+    /// Moves a category, with everything in it, to a place under another category of its course, or under the root; its
+    /// total goes with it, to the end of the records of its new parent. Needs `records.manage`. The totals it leaves and
+    /// enters are computed again.
+    ///
+    /// # Errors
+    ///
+    /// `not_found`, `permission_denied`, `conflict` (`records.category_is_root`) for the root of the course,
+    /// (`records.category_in_itself`) for a parent that is the category or is under it, (`records.locked`) when its total
+    /// is locked, `validation` (`records.formula_cycle`) when a total would read a formula that reads that total, and
+    /// (`courses.sibling_unknown`) for a sibling that is not there.
+    pub async fn move_category(
+        &self,
+        actor: &Actor,
+        id: CategoryId,
+        parent: Option<CategoryId>,
+        place: Place<CategoryId>,
+    ) -> Result<Category> {
+        let mut tx = self.db.begin().await?;
+        let course = self.category_in(&mut tx, id, false).await?.course;
+        let course = self.courses.course_in(&mut tx, course).await?;
+        self.access
+            .require_in(&mut tx, actor, MANAGE, course.scope)
+            .await?;
+        let root = self.locked_root_in(&mut tx, &course).await?;
+        let stored = self.category_in(&mut tx, id, true).await?;
+        let Some(before) = stored.parent else {
+            return Err(Error::conflict("records.category_is_root"));
+        };
+        let holder = self.category_in(&mut tx, parent.unwrap_or(root.id), true).await?;
+        if holder.course != course.id {
+            return Err(Error::not_found("records.category_not_found"));
+        }
+        if self.within_in(&mut tx, holder.id, id).await? {
+            return Err(Error::conflict("records.category_in_itself"));
+        }
+        let mut siblings = self.category_siblings_in(&mut tx, holder.id).await?;
+        siblings.retain(|(sibling, _)| *sibling != id);
+        let key = sort_key::place(&siblings, place)?;
+        let row = sqlx::query(sql(format!(
+            "update {} set parent_id = $2, sort_key = $3, version = version + 1 where id = $1
+             returning {CATEGORY_COLUMNS}",
+            self.table("category")
+        )))
+        .bind(id.as_uuid())
+        .bind(holder.id.as_uuid())
+        .bind(key)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        let total = self.total_of_in(&mut tx, id).await?;
+        if before != holder.id {
+            if self
+                .record_in(&mut tx, total, Lock::Change)
+                .await?
+                .locked_at
+                .is_some()
+            {
+                return Err(Error::conflict("records.locked"));
+            }
+            let records = self.record_siblings_in(&mut tx, holder.id).await?;
+            sqlx::query(sql(format!(
+                "update {} set category_id = $2, sort_key = $3, version = version + 1 where id = $1",
+                self.table("record")
+            )))
+            .bind(total.as_uuid())
+            .bind(holder.id.as_uuid())
+            .bind(sort_key::place(&records, Place::Last)?)
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            self.require_no_cycle_in(&mut tx, course.id, total).await?;
+        }
         self.publish_in(
             &mut tx,
             events::RECORD_UPDATED,

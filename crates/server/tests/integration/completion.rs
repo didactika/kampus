@@ -45,7 +45,7 @@ use serde_json::{Value, json};
 use crate::site::{Site, site};
 
 /// Delivers the events to their listeners, then runs the queue of course progress until both are empty.
-async fn run_queue(site: &Site) {
+pub(crate) async fn run_queue(site: &Site) {
     let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
     let progress = site.context.service::<Progress>().unwrap();
     loop {

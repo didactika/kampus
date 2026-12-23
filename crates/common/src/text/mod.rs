@@ -35,6 +35,8 @@
 //! The one rich-text format of user content: a small subset of HTML, sanitised on write and again on render,
 //! and its plain text for previews, email and push.
 
+pub mod fold;
+
 use std::collections::HashSet;
 use std::sync::LazyLock;
 

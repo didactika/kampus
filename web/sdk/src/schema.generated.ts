@@ -518,6 +518,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/courses/{id}/course-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course modules of a course, section by section, as the caller may see them */
+        get: operations["get_activities_courses_id_course_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/exceptions/{id}": {
         parameters: {
             query?: never;
@@ -1986,7 +2003,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The enrolments of a course (query `active`) */
+        /** The enrolments of a course in the order they were made (query `active`, `limit` up to 500, `after`); the `Link` header leads to the next ones */
         get: operations["get_enrol_courses_id_participants"];
         put?: never;
         post?: never;
@@ -4022,7 +4039,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A page of the progress report of a course (query `limit`, `after`) */
+        /** A page of the progress report of a course, by name (query `search`, `active`, `completed`, `limit`, `after`) */
         get: operations["get_progress_courses_id_progress_report"];
         put?: never;
         post?: never;
@@ -4108,7 +4125,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A page of the grader report of a course (query `limit`, `after`) */
+        /** A page of the grader report of a course, by name (query `search`, `active`, `limit`, `after`) */
         get: operations["get_records_courses_id_grader_report"];
         put?: never;
         post?: never;
@@ -4267,6 +4284,23 @@ export type paths = {
         post?: never;
         /** Delete a category of records */
         delete: operations["delete_records_record_categories_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/records/record-categories/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a category of records, with everything in it, under another and/or to another place */
+        post: operations["post_records_record_categories_id_move"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5714,6 +5748,8 @@ export type components = {
         Door: {
             /** @description Whether they take part in it now. */
             enrolled: boolean;
+            /** @description The way in for guests, when the course has one the caller may use; none for someone who takes part. */
+            guest: components["schemas"]["GuestWay"] | null;
             /** @description The courses they must complete first. */
             missing: components["schemas"]["Missing"][];
             /**
@@ -6431,6 +6467,25 @@ export type components = {
         };
         /** @description Who sees a group and its members. */
         GroupVisibility: "everyone" | "members" | "own_only" | "nobody";
+        /** @description The way into a course for guests, who read its content without enrolling. */
+        GuestWay: {
+            /**
+             * Format: date-time
+             * @description When it closes.
+             */
+            closes_at: string | null;
+            /** @description Its name. */
+            name: string;
+            /** @description Whether the caller has to sign in first: the campus lets in as guests only people with an account. */
+            needs_account: boolean;
+            /**
+             * Format: date-time
+             * @description When it opens, when that is still to come.
+             */
+            opens_at: string | null;
+            /** @description Whether it can be taken now. */
+            state: components["schemas"]["WayState"];
+        };
         /** @description A suspension of deletion for an account, or for a whole campus. */
         Hold: {
             /**
@@ -6866,7 +6921,7 @@ export type components = {
             sent_at: string;
         };
         /** @description The methods this module provides. */
-        Method: "manual" | "self" | "system_group";
+        Method: "manual" | "self" | "system_group" | "guest";
         /** @description How a category aggregates its children. */
         Method2: "mean" | "weighted_mean" | "simple_weighted_mean" | "natural" | "median" | "lowest" | "highest" | "mode";
         /** @description How strongly a session was authenticated. */
@@ -7290,33 +7345,26 @@ export type components = {
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page: {
             /** @description The items of the page. */
-            items: components["schemas"]["Participant"][];
+            items: components["schemas"]["Account"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page2: {
             /** @description The items of the page. */
-            items: components["schemas"]["Account"][];
+            items: components["schemas"]["Conversation"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page3: {
             /** @description The items of the page. */
-            items: components["schemas"]["Conversation"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page4: {
-            /** @description The items of the page. */
             items: components["schemas"]["Message"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page5: {
+        Page4: {
             /** @description The items of the page. */
             items: components["schemas"]["About"][];
             /** @description The cursor of the next page, absent on the last page. */
@@ -7402,6 +7450,18 @@ export type components = {
             id: string;
             /** @description Its kind. */
             kind: components["schemas"]["ScopeKind"];
+        };
+        /** @description A page of the people of a course. */
+        People: {
+            /** @description The enrolments of the page, in the order of the names of their people. */
+            items: components["schemas"]["Participant"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many enrolments the search finds in all.
+             */
+            total: number;
         };
         /** @description A declared permission, as the matrix of roles lists it. */
         PermissionInfo: {
@@ -7606,13 +7666,15 @@ export type components = {
         };
         /** @description A page of the progress report of a course. */
         ProgressReport: {
-            /**
-             * Format: uuid
-             * @description The last person of the page when more follow.
-             */
+            /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
-            /** @description The people of the page, ordered by person. */
+            /** @description The people of the page, in the order of their names. */
             rows: components["schemas"]["ProgressRow"][];
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
         };
         /** @description A person in the progress report of a course: where they stand in the course and in each course module. */
         ProgressRow: {
@@ -7621,6 +7683,8 @@ export type components = {
              * @description The person.
              */
             account: string;
+            /** @description Whether they take part in the course now; the progress of those who left stays. */
+            active: boolean;
             /**
              * Format: date-time
              * @description When they completed it.
@@ -7633,6 +7697,8 @@ export type components = {
             course: string;
             /** @description Each criterion with whether they meet it. */
             criteria: components["schemas"]["CriterionState"][];
+            /** @description The name they show. */
+            name: string;
             /** @description `in_progress` or `completed`; `not_tracked` for someone progress does not follow there. */
             state: string;
             /** @description Their states on the course modules where they started, in the order of the course. */
@@ -7828,13 +7894,15 @@ export type components = {
         };
         /** @description A page of the grader report. */
         Report: {
-            /**
-             * Format: uuid
-             * @description Where the next page starts, when there is one.
-             */
+            /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
-            /** @description The people of the page, in the order of their ids. */
+            /** @description The people of the page, in the order of their names. */
             rows: components["schemas"]["ReportRow"][];
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
         };
         /** @description The grades of one person in a report. */
         ReportRow: {
@@ -7843,13 +7911,12 @@ export type components = {
              * @description The person.
              */
             account: string;
-            /**
-             * @description Whether they take part in the course now; the grades of those who left stay, out of the report
-             *     unless asked for.
-             */
+            /** @description Whether they take part in the course now; the grades of those who left stay. */
             active: boolean;
             /** @description Their grades, those the viewer may see. */
             grades: components["schemas"]["Grade"][];
+            /** @description The name they show. */
+            name: string;
         };
         /** @description A request to join a course through an instance. */
         Request: {
@@ -8953,8 +9020,15 @@ export type components = {
              * @description When it ends.
              */
             ends_at: string | null;
+            /**
+             * @description Whether the caller is let in; when they are not, they see this card and the door of the course, and nothing
+             *     inside it.
+             */
+            enters: boolean;
             /** @description Its full name. */
             full_name: string;
+            /** @description Whether they are let in as a guest, only to read. */
+            guest: boolean;
             /**
              * Format: uuid
              * @description The course.
@@ -10421,6 +10495,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BinItem"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_courses_id_course_modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16745,7 +16850,7 @@ export interface operations {
                      */
                     key?: string | null;
                     /** @description Its method. */
-                    method: "manual" | "self" | "system_group";
+                    method: "manual" | "self" | "system_group" | "guest";
                     /** @description Its name. */
                     name: string;
                     /**
@@ -16767,9 +16872,10 @@ export interface operations {
                     requires_approval?: boolean;
                     /**
                      * Format: uuid
-                     * @description The role its enrolments give.
+                     * @description The role its enrolments give; required except for guests, who read with the guest role of the campus.
+                     * @default null
                      */
-                    role: string;
+                    role?: string | null;
                     /**
                      * Format: uuid
                      * @description The system group a system group instance follows.
@@ -16879,7 +16985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["People"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16982,9 +17088,10 @@ export interface operations {
                     requires_approval?: boolean;
                     /**
                      * Format: uuid
-                     * @description The role its enrolments give.
+                     * @description The role its enrolments give; required except for guests, who read with the guest role of the campus.
+                     * @default null
                      */
-                    role: string;
+                    role?: string | null;
                 };
             };
         };
@@ -19035,7 +19142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page2"];
+                    "application/json": components["schemas"]["Page"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20270,7 +20377,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page3"];
+                    "application/json": components["schemas"]["Page2"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20423,7 +20530,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page4"];
+                    "application/json": components["schemas"]["Page3"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21000,7 +21107,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page5"];
+                    "application/json": components["schemas"]["Page4"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -23034,6 +23141,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_records_record_categories_id_move: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The category it goes under; the root of the course when left out.
+                     * @default null
+                     */
+                    parent?: string | null;
+                    /** @description Where among the categories under it. */
+                    place?: {
+                        /** @constant */
+                        at: "first";
+                    } | {
+                        /** @constant */
+                        at: "last";
+                    } | {
+                        /** @constant */
+                        at: "after";
+                        /** Format: uuid */
+                        sibling: string;
+                    } | {
+                        /** @constant */
+                        at: "before";
+                        /** Format: uuid */
+                        sibling: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category2"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

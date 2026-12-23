@@ -36,6 +36,7 @@
 
 pub mod audience;
 pub mod group;
+pub mod listing;
 pub mod picture;
 pub mod preference;
 pub mod profile;

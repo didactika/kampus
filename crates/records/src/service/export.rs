@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, PageRequest, Result, Timestamp};
 use kampus_courses::CourseId;
 use kampus_module::ServiceContext;
 use rust_decimal::prelude::ToPrimitive;
@@ -209,13 +209,7 @@ impl Records {
     }
 
     /// The CSV of the grades of a course as an actor sees them: one line per person, one column per record.
-    async fn grades_csv(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        include_inactive: bool,
-        services: &ServiceContext,
-    ) -> Result<String> {
+    async fn grades_csv(&self, actor: &Actor, course: CourseId, include_inactive: bool) -> Result<String> {
         let tree = self.tree(actor, course).await?;
         let mut lines = vec![
             ["account", "name"]
@@ -231,25 +225,14 @@ impl Records {
             .iter()
             .map(|r| (r, tree.scales.iter().find(|s| Some(s.id) == r.scale)))
             .collect();
-        let users = services.service::<kampus_users::Users>()?;
-        let mut after = None;
+        let active = (!include_inactive).then_some(true);
+        let mut after: Option<String> = None;
         loop {
-            let page = self
-                .grader_report(actor, course, 200, after, include_inactive)
-                .await?;
-            let accounts: Vec<kampus_identity::AccountId> = page
-                .rows
-                .iter()
-                .map(|r| kampus_identity::AccountId::from_uuid(r.account.as_uuid()))
-                .collect();
-            let names = users.names_of(&accounts).await?;
+            let wanted = PageRequest::new(Some(kampus_common::page::MAX_LIMIT), after.as_deref())?;
+            let page = self.grader_report(actor, course, None, active, &wanted).await?;
             for row in &page.rows {
-                let name = names
-                    .get(&kampus_identity::AccountId::from_uuid(row.account.as_uuid()))
-                    .cloned()
-                    .unwrap_or_default();
                 let grades: HashMap<RecordId, &Grade> = row.grades.iter().map(|g| (g.record, g)).collect();
-                let mut fields = vec![row.account.to_string(), csv_field(&name)];
+                let mut fields = vec![row.account.to_string(), csv_field(&row.name)];
                 fields.extend(columns.iter().map(|(record, scale)| {
                     grades
                         .get(&record.id)
@@ -258,7 +241,7 @@ impl Records {
                 lines.push(fields.join(","));
             }
             match page.next {
-                Some(next) => after = Some(next),
+                Some(next) => after = Some(next.encode()),
                 None => break,
             }
         }
@@ -338,7 +321,7 @@ impl Records {
         id: uuid::Uuid,
         services: &ServiceContext,
     ) -> Result<uuid::Uuid> {
-        let csv = self.grades_csv(actor, course, include_inactive, services).await?;
+        let csv = self.grades_csv(actor, course, include_inactive).await?;
         let scope = self.courses.course(course).await?.scope;
         let owner = match actor {
             Actor::Principal(p) | Actor::ViewAs(p, _) => *p,

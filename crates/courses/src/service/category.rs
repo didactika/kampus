@@ -36,13 +36,13 @@
 //! category is deleted only when it is empty.
 
 use kampus_access::{Actor, ScopeId, ScopeKind};
+use kampus_common::text::fold::folded;
 use kampus_common::{Error, FieldError, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use super::{arrange_in, check_version, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::CATEGORY_MANAGE;
-use crate::support::fold::folded;
 use crate::support::sort_key;
 use crate::{Category, CategoryFields, CategoryId, Courses, Place, RecordKind, sql};
 use kampus_db::references::ExternalReference;

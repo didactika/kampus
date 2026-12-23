@@ -63,6 +63,7 @@ mod people;
 mod privacy;
 mod progress;
 mod records;
+mod reports;
 mod settings;
 mod site;
 mod templates;

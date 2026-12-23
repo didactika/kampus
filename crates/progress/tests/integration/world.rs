@@ -47,6 +47,7 @@ use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_progress::Progress;
 use kampus_records::Records;
+use kampus_users::Users;
 use serde_json::json;
 
 /// The password of every account of these tests.
@@ -101,9 +102,14 @@ pub(crate) fn who(actor: &Actor) -> kampus_access::PrincipalId {
     }
 }
 
-/// Builds the world.
-#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
+/// Builds the world, out of the stack of the test that asks for it.
 pub(crate) async fn world() -> World {
+    Box::pin(build()).await
+}
+
+/// The installation of a world.
+#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
+async fn build() -> World {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("v{}_", &simple[simple.len() - 6..]).parse().unwrap();
@@ -159,18 +165,6 @@ pub(crate) async fn world() -> World {
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
-    let records = Records::new(db.clone(), access.clone(), courses.clone(), activities.clone());
-    let progress = Progress::new(
-        db.clone(),
-        access.clone(),
-        courses.clone(),
-        activities.clone(),
-        records.clone(),
-    )
-    .with_modules(RULE_MODULES);
-    let platform = access.create_platform().await.unwrap();
-    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
-    access.install_campus_roles(campus).await.unwrap();
     let courier = Arc::new(MemoryCourier::default());
     let identity = Identity::new(
         db.clone(),
@@ -185,6 +179,26 @@ pub(crate) async fn world() -> World {
         iterations: 1,
         parallelism: 1,
     });
+    let users = Users::new(db.clone(), access.clone(), identity.clone(), Vec::new());
+    let records = Records::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        users.clone(),
+    );
+    let progress = Progress::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        records.clone(),
+        users,
+    )
+    .with_modules(RULE_MODULES);
+    let platform = access.create_platform().await.unwrap();
+    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
+    access.install_campus_roles(campus).await.unwrap();
     let admin = Actor::Principal(
         identity
             .install_administrator(campus, "admin@example.org", "admin", PASSWORD)

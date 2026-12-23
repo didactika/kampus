@@ -1446,7 +1446,17 @@
         }
       ],
       "name": "enrol",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "enrol.request_decided",
+          "required": false,
+          "summary": "Your request to join a course was approved or rejected"
+        }
+      ],
       "permissions": [
         {
           "code": "enrol.instance.manage",

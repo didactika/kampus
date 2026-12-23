@@ -38,7 +38,7 @@
 use std::collections::{HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result};
+use kampus_common::{Cursor, Error, PageRequest, Result};
 use kampus_courses::CourseId;
 use serde::Serialize;
 
@@ -56,9 +56,6 @@ pub struct HiddenGrades {
     pub modules: HashSet<kampus_activities::ModuleId>,
 }
 
-/// The most people in a page of a report.
-const PAGE_LIMIT: i64 = 200;
-
 /// A grade with the entries that made it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Detail {
@@ -73,8 +70,9 @@ pub struct Detail {
 pub struct ReportRow {
     /// The person.
     pub account: PrincipalId,
-    /// Whether they take part in the course now; the grades of those who left stay, out of the report
-    /// unless asked for.
+    /// The name they show.
+    pub name: String,
+    /// Whether they take part in the course now; the grades of those who left stay.
     pub active: bool,
     /// Their grades, those the viewer may see.
     pub grades: Vec<Grade>,
@@ -83,10 +81,12 @@ pub struct ReportRow {
 /// A page of the grader report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Report {
-    /// The people of the page, in the order of their ids.
+    /// The people of the page, in the order of their names.
     pub rows: Vec<ReportRow>,
-    /// Where the next page starts, when there is one.
-    pub next: Option<PrincipalId>,
+    /// The cursor of the next page, absent on the last page.
+    pub next: Option<Cursor>,
+    /// How many people the search finds in all.
+    pub total: i64,
 }
 
 impl Records {
@@ -211,45 +211,34 @@ impl Records {
         self.visible_grades(&viewer, course.id, all).await
     }
 
-    /// People with a grade in a course, in the order of their ids after a cursor. Each record gives its first people from
-    /// its own index, so a page costs the same in a course of ten people and in one of thousands.
-    async fn graded_after(
-        &self,
-        course: CourseId,
-        after: Option<uuid::Uuid>,
-        limit: i64,
-    ) -> Result<Vec<PrincipalId>> {
+    /// The people with a grade in a course.
+    async fn graded(&self, course: CourseId) -> Result<Vec<PrincipalId>> {
         let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select distinct g.account_id from {} r cross join lateral (
-                 select g.account_id from {} g where g.record_id = r.id and ($2::uuid is null or g.account_id > $2)
-                 order by g.account_id limit $3
-             ) g where r.course_id = $1 order by g.account_id limit $3",
-            self.table("record"),
-            self.table("grade")
+            "select distinct g.account_id from {} g join {} r on r.id = g.record_id where r.course_id = $1",
+            self.table("grade"),
+            self.table("record")
         )))
         .bind(course.as_uuid())
-        .bind(after)
-        .bind(limit)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    /// A page of the grader report: the people with grades in a course, each with the grades the actor may
-    /// see, ordered by person; needs `records.view_all`. The grades of people who no longer take part stay,
-    /// and they are left out unless `include_inactive` asks for them, marked as not active.
+    /// A page of the grader report in the order of the names of the people, found by words of those names: everyone who
+    /// takes part in the course, graded or not, and those who no longer do and keep their grades, each with the grades
+    /// the actor may see. `active` keeps only the first or only the second. Needs `records.view_all`.
     ///
     /// # Errors
     ///
-    /// `not_found`, `permission_denied`.
+    /// `not_found`, `permission_denied`, `validation` (`common.page_invalid`) for a cursor of another list.
     pub async fn grader_report(
         &self,
         actor: &Actor,
         course: CourseId,
-        limit: i64,
-        after: Option<PrincipalId>,
-        include_inactive: bool,
+        search: Option<&str>,
+        active: Option<bool>,
+        page: &PageRequest,
     ) -> Result<Report> {
         let course = self.courses.course(course).await?;
         if !self.courses.enters(actor, course.scope).await? {
@@ -257,40 +246,44 @@ impl Records {
         }
         self.access.require(actor, VIEW_ALL, course.scope).await?;
         let viewer = self.viewer(actor, &course).await?;
-        let limit = limit.clamp(1, PAGE_LIMIT);
-        let size = usize::try_from(limit).unwrap_or(1);
-        let mut rows: Vec<ReportRow> = Vec::new();
-        let mut cursor = after.map(|a| a.as_uuid());
-        while rows.len() <= size {
-            let candidates = self.graded_after(course.id, cursor, limit + 1).await?;
-            cursor = candidates.last().map(PrincipalId::as_uuid);
-            let taking_part = self.courses.taking_part_among(course.id, &candidates).await?;
-            rows.extend(
-                candidates
-                    .iter()
-                    .map(|account| ReportRow {
-                        account: *account,
-                        active: taking_part.contains_key(account),
-                        grades: Vec::new(),
-                    })
-                    .filter(|row| row.active || include_inactive),
-            );
-            if candidates.len() <= size {
-                break;
-            }
+        let taking_part: HashSet<PrincipalId> = self
+            .courses
+            .participants_of(course.id)
+            .await?
+            .into_iter()
+            .collect();
+        let mut people: Vec<PrincipalId> = Vec::new();
+        if active != Some(false) {
+            people.extend(&taking_part);
         }
-        let more = rows.len() > size;
-        rows.truncate(size);
-        let page: Vec<uuid::Uuid> = rows.iter().map(|r| r.account.as_uuid()).collect();
-        let all = self.grades_in_course(course.id, &page).await?;
+        if active != Some(true) {
+            let graded = self.graded(course.id).await?;
+            people.extend(graded.into_iter().filter(|p| !taking_part.contains(p)));
+        }
+        let lines: Vec<_> = people.iter().map(|p| (p.as_uuid(), *p)).collect();
+        let found = self.users.page_by_name(&lines, search, page).await?;
+        let accounts: Vec<uuid::Uuid> = found.lines.iter().map(|line| line.key).collect();
+        let all = self.grades_in_course(course.id, &accounts).await?;
         let mut grades: HashMap<PrincipalId, Vec<Grade>> = HashMap::new();
-        for found in self.visible_grades(&viewer, course.id, all).await? {
-            grades.entry(found.account).or_default().push(found);
+        for grade in self.visible_grades(&viewer, course.id, all).await? {
+            grades.entry(grade.account).or_default().push(grade);
         }
-        for row in &mut rows {
-            row.grades = grades.remove(&row.account).unwrap_or_default();
-        }
-        let next = rows.last().map(|r| r.account).filter(|_| more);
-        Ok(Report { rows, next })
+        Ok(Report {
+            rows: found
+                .lines
+                .into_iter()
+                .map(|line| {
+                    let account = PrincipalId::from_uuid(line.key);
+                    ReportRow {
+                        account,
+                        name: line.name,
+                        active: taking_part.contains(&account),
+                        grades: grades.remove(&account).unwrap_or_default(),
+                    }
+                })
+                .collect(),
+            next: found.next,
+            total: found.total,
+        })
     }
 }

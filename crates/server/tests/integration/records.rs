@@ -166,8 +166,10 @@ async fn a_teacher_grades_and_a_learner_reads_only_their_own() {
         )
         .await;
     assert_eq!(report.status, StatusCode::OK, "{}", report.body);
+    let rows = report.body["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{}", report.body);
     assert_eq!(
-        report.body["rows"].as_array().unwrap().len(),
+        rows.iter().filter(|row| row["active"] == false).count(),
         1,
         "max has a grade but does not take part"
     );
@@ -304,21 +306,17 @@ async fn grades_survive_the_end_of_a_participation_and_come_back_with_it() {
     let report = site
         .call(
             Method::GET,
-            &format!("{base}/grader-report"),
+            &format!("{base}/grader-report?active=true"),
             Some(&admin),
             &[],
             None,
         )
         .await;
-    assert_eq!(
-        rows(&report).len(),
-        0,
-        "out of the report while they do not take part"
-    );
+    assert_eq!(rows(&report).len(), 0, "not among those who take part");
     let all = site
         .call(
             Method::GET,
-            &format!("{base}/grader-report?include_inactive=true"),
+            &format!("{base}/grader-report?active=false"),
             Some(&admin),
             &[],
             None,

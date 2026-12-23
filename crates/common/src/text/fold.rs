@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   kampus-courses
+// @package   kampus-common
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,8 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Texts folded for search: without case and without accents, so "Física" and "fisica" match. Every course and
-//! category keeps its own texts folded, written with each change, and a search folds its words the same way.
+//! Texts folded for search: without case and without accents, so "Física" and "fisica" match. A record found
+//! by words keeps its own texts folded, written with each change, and a search folds its words the same way.
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;

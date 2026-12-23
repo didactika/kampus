@@ -38,8 +38,8 @@
 use std::collections::HashSet;
 
 use kampus_access::{Actor, ScopeId};
+use kampus_common::text::fold::fold;
 use kampus_common::{Error, Result};
-use kampus_courses::support::fold::fold;
 use kampus_courses::{Course, CourseId};
 use rust_decimal::Decimal;
 use sqlx::{PgConnection, Row};
