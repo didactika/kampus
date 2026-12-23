@@ -64,6 +64,8 @@ export interface ConfirmDialogProps {
   readonly tone?: ButtonTone;
   /** Whether the action is running. */
   readonly busy?: boolean;
+  /** Whether the action can be done now; when not, the body says why. */
+  readonly ready?: boolean;
   /** Acts. */
   readonly onConfirm: () => void;
   /** Closes it without acting. */
@@ -71,7 +73,7 @@ export interface ConfirmDialogProps {
 }
 
 /** `<ConfirmDialog open title="Delete the course?" …>Its activities and grades are deleted too.</ConfirmDialog>` */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel, tone = "danger", busy, onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel, tone = "danger", busy, ready = true, onConfirm, onClose }: ConfirmDialogProps) {
   const heading = useId();
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby={heading} maxWidth="xs" fullWidth>
@@ -81,7 +83,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
         <Button variant="text" onClick={onClose} disabled={busy}>
           {cancelLabel}
         </Button>
-        <Button variant="filled" tone={tone} onClick={onConfirm} busy={busy}>
+        <Button variant="filled" tone={tone} onClick={onConfirm} busy={busy} disabled={!ready}>
           {confirmLabel}
         </Button>
       </DialogActions>

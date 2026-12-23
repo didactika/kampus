@@ -55,6 +55,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import type { Scale } from "../../../api/types";
+import { CategoryRemovalDialog } from "./CategoryRemovalDialog";
 import { type CategoryView, METHODS, type RecordView } from "./types";
 
 /** The types a grade written by hand may be of. */
@@ -81,7 +82,8 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
   const { busy, run, problems, forget } = useAction({ refresh: true, words: { "422": t("grades.setup.invalid"), "records.record_graded": t("grades.setup.graded"), "records.locked": t("grades.setup.locked") } });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [draft, setDraft] = useState<Record<string, string | boolean>>({});
-  const [removing, setRemoving] = useState<{ readonly kind: "record" | "category"; readonly id: string; readonly name: string; readonly version: number } | null>(null);
+  const [removing, setRemoving] = useState<RecordView | null>(null);
+  const [closing, setClosing] = useState<CategoryView | null>(null);
   /** The category of the course itself, which holds the others and what is in none. */
   const root = categories.find((c) => !c.parent);
   const within = categories.filter((c) => c !== root);
@@ -224,7 +226,7 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
                     >
                       {t("participants.edit")}
                     </Button>
-                    <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving({ kind: "category", id: category.id, name: category.name, version: category.version })}>
+                    <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setClosing(category)}>
                       {t("grades.setup.delete")}
                     </Button>
                   </Stack>
@@ -284,7 +286,7 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
                             {t(record.locked_at ? "grades.unlock" : "grades.lock")}
                           </Button>
                           {record.kind === "manual" ? (
-                            <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving({ kind: "record", id: record.id, name: record.title, version: record.version })}>
+                            <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving(record)}>
                               {t("grades.setup.delete")}
                             </Button>
                           ) : null}
@@ -365,20 +367,21 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
       </FormDialog>
       <ConfirmDialog
         open={removing !== null}
-        title={t("grades.setup.delete.title", { name: removing?.name ?? "" })}
+        title={t("grades.setup.delete.title", { name: removing?.title ?? "" })}
         confirmLabel={t("grades.setup.delete")}
         cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
-          const item = removing;
+          const record = removing;
           setRemoving(null);
-          if (item) void run(() => browserApi(item.kind === "record" ? `/records/records/${item.id}` : `/records/record-categories/${item.id}`, { method: "DELETE", headers: versioned(item.version) }), { done: t("grades.setup.deleted") });
+          if (record) void run(() => browserApi(`/records/records/${record.id}`, { method: "DELETE", headers: versioned(record.version) }), { done: t("grades.setup.deleted") });
         }}
         onClose={() => setRemoving(null)}
       >
-        {removing?.kind === "category" ? t("grades.setup.delete.category.lead") : t("grades.setup.delete.record.lead")}
+        {t("grades.setup.delete.record.lead")}
       </ConfirmDialog>
+      <CategoryRemovalDialog category={closing} above={categoryName(closing?.parent ?? null)} records={records} categories={categories} onClose={() => setClosing(null)} />
     </Stack>
   );
 }
