@@ -220,7 +220,8 @@ pub async fn serve(config: &Config) -> Result<()> {
 ///
 /// # Errors
 ///
-/// `validation` when such a role has no secret key, or serves the API without a site address.
+/// `validation` when such a role has no secret key, or serves the API without a site address; the error of a module
+/// that cannot build its services.
 fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports) -> Result<Option<Services>> {
     if !config.role.serves_api() && !config.role.runs_jobs() {
         return Ok(None);
@@ -240,14 +241,11 @@ fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports)
         .secret_key
         .clone()
         .ok_or_else(|| missing("KAMPUS_SECURITY_SECRET_KEY"))?;
-    Ok(Some(Services::build(Parts {
-        storage: ports.storage.clone(),
-        scanner: ports.scanner.clone(),
-        mailer: ports.mailer.clone(),
-        pusher: ports.pusher.clone(),
+    Services::build(Parts {
         client_url: config.client_url.clone(),
-        ..Parts::new(db.clone(), site_url, secret_key, Arc::new(LogCourier))
-    })))
+        ..Parts::new(db.clone(), ports, site_url, secret_key, Arc::new(LogCourier))
+    })
+    .map(Some)
 }
 
 /// Applies every pending upgrade step, from whichever release the installation is on.

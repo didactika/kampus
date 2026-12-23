@@ -40,6 +40,10 @@ pub mod read;
 pub mod subscription;
 
 use kampus_access::{Actor, PrincipalId};
+use kampus_common::Result;
+use kampus_module::ServiceContext;
+
+use crate::Calendar;
 
 /// The person behind an actor.
 pub(crate) const fn person(actor: &Actor) -> Option<PrincipalId> {
@@ -47,4 +51,19 @@ pub(crate) const fn person(actor: &Actor) -> Option<PrincipalId> {
         Actor::Principal(p) | Actor::ViewAs(p, _) => Some(*p),
         Actor::Visitor(_) => None,
     }
+}
+
+/// Adds the calendar to the services of the process.
+///
+/// # Errors
+///
+/// `internal` (`module.service_missing`) when a service it needs is not there.
+pub fn register(context: ServiceContext) -> Result<ServiceContext> {
+    let calendar = Calendar::new(
+        context.service()?,
+        context.service()?,
+        context.service()?,
+        context.service()?,
+    );
+    Ok(context.with(calendar))
 }

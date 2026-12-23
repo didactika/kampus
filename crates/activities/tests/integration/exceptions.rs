@@ -52,17 +52,6 @@ const QUIZ: &str = "quiz.quiz";
 /// A module that provides one activity type with exceptions.
 pub(crate) static QUIZ_MODULE: Module = Module {
     name: "quiz",
-    steps: &[],
-    permissions: &[],
-    templates: &[],
-    terms: &[],
-    file_areas: &[],
-    events: &[],
-    jobs: &[],
-    schedules: &[],
-    routes: None,
-    operations: &[],
-    plugin_types: &[],
     activity_types: &[ActivityTypeDeclaration {
         code: QUIZ,
         kind: ActivityKind::Activity,

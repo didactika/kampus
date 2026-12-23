@@ -39,3 +39,18 @@ pub mod declarations;
 pub mod delivery;
 pub mod publish;
 pub mod runtime;
+
+use kampus_common::Result;
+use kampus_module::ServiceContext;
+
+use crate::Events;
+
+/// Adds events to the services of the process.
+///
+/// # Errors
+///
+/// `internal` (`module.service_missing`) when a service it needs is not there.
+pub fn register(context: ServiceContext) -> Result<ServiceContext> {
+    let events = Events::new(context.service()?);
+    Ok(context.with(events))
+}

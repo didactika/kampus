@@ -238,17 +238,6 @@ async fn personal_entries_are_seen_and_changed_only_by_their_owner() {
 /// A module that provides an activity with dates and exceptions.
 pub(crate) static QUIZ_MODULE: Module = Module {
     name: "quiz",
-    steps: &[],
-    permissions: &[],
-    templates: &[],
-    terms: &[],
-    file_areas: &[],
-    events: &[],
-    jobs: &[],
-    schedules: &[],
-    routes: None,
-    operations: &[],
-    plugin_types: &[],
     activity_types: &[ActivityTypeDeclaration {
         code: "quiz.quiz",
         kind: ActivityKind::Activity,
