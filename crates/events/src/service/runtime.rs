@@ -38,16 +38,24 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use kampus_common::Result;
+use kampus_common::{ErrorKind, Result};
+use kampus_module::run::{Outcome, settle, stopped_for};
 use kampus_module::{EventRun, ListenerDeclaration, Module, ServiceContext};
 use sqlx::Row;
 use tokio::sync::watch;
+use tokio::task::JoinSet;
 
-use crate::service::delivery::TIMEOUT_SECONDS;
+use crate::service::delivery::{Claimed, Ended, MAX_ATTEMPTS, TIMEOUT_SECONDS};
 use crate::{Events, sql};
 
 /// How long an idle dispatcher waits before it looks for events again.
 const IDLE: Duration = Duration::from_millis(500);
+
+/// How long the delivery in hand may go on once the process was told to stop, before it is given back.
+const GRACE: Duration = Duration::from_secs(20);
+
+/// The listeners of this build by their id.
+type Known = HashMap<uuid::Uuid, ListenerDeclaration>;
 
 /// The key of a declared listener: its module, its name and its event.
 type Key = (String, String, String);
@@ -61,6 +69,8 @@ pub struct Dispatcher {
     declared: HashMap<Key, ListenerDeclaration>,
     /// The services the listeners use.
     services: ServiceContext,
+    /// How many deliveries run at once.
+    runners: u32,
 }
 
 impl std::fmt::Debug for Dispatcher {
@@ -87,11 +97,20 @@ impl Dispatcher {
             events,
             declared,
             services,
+            runners: 1,
         }
     }
 
+    /// Runs this many deliveries at once, so that a slow listener does not hold the others; those of one listener about
+    /// one object still go one after the other.
+    #[must_use]
+    pub const fn with_runners(mut self, runners: u32) -> Self {
+        self.runners = if runners == 0 { 1 } else { runners };
+        self
+    }
+
     /// The listeners of this build, by their id.
-    async fn listener_ids(&self) -> Result<HashMap<uuid::Uuid, ListenerDeclaration>> {
+    async fn listeners(&self) -> Result<Known> {
         let rows = sqlx::query(sql(format!(
             "select id, module, name, type_code from {} where retired_at is null",
             self.events.table("listener")
@@ -115,33 +134,86 @@ impl Dispatcher {
     /// `unavailable` when the database fails; a listener's failure is recorded, not returned.
     pub async fn run_once(&self) -> Result<bool> {
         let dispatched = self.events.dispatch().await?;
-        let listeners = self.listener_ids().await?;
+        let listeners = self.listeners().await?;
+        Ok(self.deliver_one(&listeners, std::future::pending()).await? || dispatched > 0)
+    }
+
+    /// Claims a delivery and runs it, unless `stopped` ends first, which gives it back; whether there was one.
+    async fn deliver_one(&self, listeners: &Known, stopped: impl Future<Output = ()>) -> Result<bool> {
         let ids: Vec<uuid::Uuid> = listeners.keys().copied().collect();
         let Some(delivery) = self.events.claim(&ids).await? else {
-            return Ok(dispatched > 0);
+            return Ok(false);
         };
         let Some(listener) = listeners.get(&delivery.listener) else {
             return Ok(true);
         };
+        let started = std::time::Instant::now();
+        let ended = if delivery.attempt > MAX_ATTEMPTS {
+            Ended::Failed("the process stopped each time the listener ran".to_owned())
+        } else {
+            tokio::select! {
+                ended = self.run_listener(listener, &delivery) => ended,
+                () = stopped => Ended::Interrupted,
+            }
+        };
+        let outcome = match &ended {
+            Ended::Done => "done",
+            Ended::Obsolete(_) => "obsolete",
+            Ended::Failed(_) => "failed",
+            Ended::Interrupted => "interrupted",
+        };
+        let name = format!("{}.{}", delivery.module, delivery.name);
+        metrics::counter!("kampus_deliveries_total", "listener" => name.clone(), "outcome" => outcome)
+            .increment(1);
+        metrics::histogram!("kampus_delivery_duration_seconds", "listener" => name)
+            .record(started.elapsed().as_secs_f64());
+        self.events.finish(&delivery, &ended).await?;
+        Ok(true)
+    }
+
+    /// Runs the listener of a delivery and answers how it ended.
+    async fn run_listener(&self, listener: &ListenerDeclaration, delivery: &Claimed) -> Ended {
         let run = EventRun {
             event: &delivery.event,
             services: &self.services,
         };
-        let timeout = Duration::from_secs(u64::try_from(TIMEOUT_SECONDS).unwrap_or(60));
-        let error = match tokio::time::timeout(timeout, (listener.run)(run)).await {
-            Ok(Ok(())) => None,
-            Ok(Err(error)) => Some(error.to_string()),
-            Err(_) => Some("the listener went past its timeout".to_owned()),
-        };
-        self.events.finish(&delivery, error).await?;
-        Ok(true)
+        let limit = Duration::from_secs(u64::from(TIMEOUT_SECONDS));
+        match settle(limit, async move { (listener.run)(run).await }).await {
+            Outcome::Done => Ended::Done,
+            Outcome::Failed(error) if error.kind() == ErrorKind::NotFound => {
+                Ended::Obsolete(error.to_string())
+            }
+            Outcome::Failed(error) => Ended::Failed(error.to_string()),
+            Outcome::Panicked(message) => Ended::Failed(format!("the listener panicked: {message}")),
+            Outcome::TimedOut => Ended::Failed("the listener went past its timeout".to_owned()),
+        }
     }
 
-    /// Delivers events until `stop` turns true.
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
-        tracing::info!(listeners = self.declared.len(), "event dispatcher started");
+    /// Delivers events until `stop` turns true; the deliveries in hand then have a while to end.
+    pub async fn run(self, stop: watch::Receiver<bool>) {
+        tracing::info!(
+            listeners = self.declared.len(),
+            runners = self.runners,
+            "event dispatcher started"
+        );
+        let mut runners = JoinSet::new();
+        for _ in 0..self.runners {
+            runners.spawn(self.clone().serve(stop.clone()));
+        }
+        while let Some(ended) = runners.join_next().await {
+            if let Err(error) = ended {
+                tracing::error!(%error, "a runner of deliveries ended unexpectedly");
+            }
+        }
+        tracing::info!("event dispatcher stopped");
+    }
+
+    /// One runner: it turns committed events into deliveries as they come and runs deliveries one at a time.
+    async fn serve(self, mut stop: watch::Receiver<bool>) {
+        let mut listeners = Known::new();
+        let mut looked = None;
         while !*stop.borrow() {
-            let busy = match self.run_once().await {
+            let busy = match self.turn(&mut listeners, &mut looked, &stop).await {
                 Ok(busy) => busy,
                 Err(error) => {
                     tracing::error!(%error, "event dispatcher could not reach the database");
@@ -155,6 +227,25 @@ impl Dispatcher {
                 }
             }
         }
-        tracing::info!("event dispatcher stopped");
+    }
+
+    /// Dispatches the outbox and reads the listeners when it last did a while ago, then runs one delivery; whether
+    /// there was anything to do.
+    async fn turn(
+        &self,
+        listeners: &mut Known,
+        looked: &mut Option<std::time::Instant>,
+        stop: &watch::Receiver<bool>,
+    ) -> Result<bool> {
+        let mut dispatched = 0;
+        if looked.is_none_or(|at| at.elapsed() >= IDLE) {
+            dispatched = self.events.dispatch().await?;
+            *listeners = self.listeners().await?;
+            *looked = Some(std::time::Instant::now());
+        }
+        let delivered = self
+            .deliver_one(listeners, stopped_for(stop.clone(), GRACE))
+            .await?;
+        Ok(delivered || dispatched > 0)
     }
 }

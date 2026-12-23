@@ -41,6 +41,7 @@ pub mod context;
 pub mod descriptor;
 pub mod http;
 pub mod permission;
+pub mod run;
 
 pub use context::ServiceContext;
 pub use descriptor::{

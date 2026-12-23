@@ -35,7 +35,7 @@
 //! One test per behaviour of the task queue, against PostgreSQL: enqueueing in a transaction, retries
 //! and failure, timeouts, concurrency keys, lost leases, cancelling, and schedules that fire once.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use kampus_common::{Clock, Error, SystemClock};
@@ -78,6 +78,25 @@ fn keyed(_run: JobRun<'_>) -> JobFuture<'_> {
     })
 }
 
+/// A job with a defect.
+fn panicking(_run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async { panic!("a job with a defect") })
+}
+
+/// Whether the job of [`outlived`] ran already.
+static OUTLIVED_ONCE: AtomicBool = AtomicBool::new(false);
+
+/// A job whose first run takes a while and then fails, and whose next ones work.
+fn outlived(_run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async {
+        if OUTLIVED_ONCE.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        Err(Error::unavailable("testing.too_late"))
+    })
+}
+
 /// A job declaration of these tests.
 const fn job(
     code: &'static str,
@@ -101,6 +120,8 @@ const JOBS: &[JobDeclaration] = &[
     job("testing.succeed", 3, 30, succeed),
     job("testing.fail", 2, 30, fail),
     job("testing.slow", 2, 1, slow),
+    job("testing.panicking", 1, 30, panicking),
+    job("testing.outlived", 3, 30, outlived),
     JobDeclaration {
         concurrency: Some("course"),
         ..job("testing.keyed", 3, 30, keyed)
@@ -166,6 +187,16 @@ impl World {
     /// Runs jobs until none is left that may run now.
     async fn drain(&self) {
         while self.worker.run_once().await.unwrap() {}
+    }
+
+    /// Runs SQL in the schema of tasks.
+    async fn sql(&self, text: &str) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            text.replace("{schema}", &self.db.prefix().schema("tasks")),
+        ))
+        .execute(self.db.pool())
+        .await
+        .unwrap();
     }
 
     /// Drops the installation.
@@ -353,6 +384,118 @@ async fn a_schedule_fires_once_per_instant_even_with_several_schedulers() {
             .unwrap_err()
             .code(),
         "tasks.cron_invalid"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_job_whose_worker_stops_every_time_fails_and_a_cancelled_one_does_not_run_again() {
+    let w = world().await;
+    let deadly = w
+        .tasks
+        .enqueue("testing.succeed", &json!({}), None)
+        .await
+        .unwrap();
+    let cancelled = w
+        .tasks
+        .enqueue("testing.succeed", &json!({}), None)
+        .await
+        .unwrap();
+    w.sql(
+        "update {schema}.\"job\" set state = 'running', attempts = 3, lease_until = now() - interval '1 minute'",
+    )
+    .await;
+    assert_eq!(w.tasks.cancel(cancelled).await.unwrap(), JobState::Running);
+    w.drain().await;
+    let (job, _) = w.tasks.job(deadly).await.unwrap();
+    assert_eq!(job.state, JobState::Failed, "it is not tried for ever");
+    assert!(job.last_error.unwrap().contains("the worker stopped"));
+    assert_eq!(w.state(cancelled).await.0, JobState::Cancelled);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_job_that_panics_fails_and_the_worker_goes_on() {
+    let w = world().await;
+    let broken = w
+        .tasks
+        .enqueue("testing.panicking", &json!({}), None)
+        .await
+        .unwrap();
+    let next = w
+        .tasks
+        .enqueue("testing.succeed", &json!({}), None)
+        .await
+        .unwrap();
+    w.drain().await;
+    let (job, _) = w.tasks.job(broken).await.unwrap();
+    assert_eq!(job.state, JobState::Failed);
+    assert!(job.last_error.unwrap().contains("a job with a defect"));
+    assert_eq!(w.state(next).await.0, JobState::Succeeded);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_attempt_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
+    let w = world().await;
+    let id = w
+        .tasks
+        .enqueue("testing.outlived", &json!({}), None)
+        .await
+        .unwrap();
+    let first = w.worker.clone();
+    let first = tokio::spawn(async move { first.run_once().await.unwrap() });
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    w.sql("update {schema}.\"job\" set lease_until = now() - interval '1 second'")
+        .await;
+    assert!(w.worker.run_once().await.unwrap());
+    first.await.unwrap();
+    assert_eq!(w.state(id).await, (JobState::Succeeded, 2));
+    let (_, attempts) = w.tasks.job(id).await.unwrap();
+    let outcomes: Vec<_> = attempts.iter().filter_map(|a| a.outcome.as_deref()).collect();
+    assert_eq!(outcomes, ["lost", "succeeded"]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_long_job_does_not_hold_the_others() {
+    let w = world().await;
+    let long = w.tasks.enqueue("testing.slow", &json!({}), None).await.unwrap();
+    let (stop, stopped) = tokio::sync::watch::channel(false);
+    let running = tokio::spawn(w.worker.clone().with_runners(2).run(stopped));
+    let quick = w
+        .tasks
+        .enqueue("testing.succeed", &json!({}), None)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(w.state(quick).await.0, JobState::Succeeded);
+    assert_eq!(w.state(long).await.0, JobState::Running);
+    stop.send_replace(true);
+    running.await.unwrap();
+    assert_ne!(
+        w.state(long).await.0,
+        JobState::Running,
+        "the job in hand ends before the process"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_schedule_of_a_job_no_module_declares_any_more_does_not_stop_the_others() {
+    let w = world().await;
+    w.tasks
+        .sync_declarations(&[&TESTING], SystemClock.now())
+        .await
+        .unwrap();
+    w.sql(
+        "update {schema}.\"schedule\" set next_run_at = now() - case type_code when 'testing.succeed' then interval '1 minute' else interval '1 hour' end",
+    )
+    .await;
+    assert_eq!(
+        w.tasks.tick().await.unwrap(),
+        1,
+        "the schedule still declared fires"
     );
     w.drop().await;
 }
