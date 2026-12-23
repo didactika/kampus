@@ -998,7 +998,8 @@ test("an entry is added to the calendar, changed and deleted, and a calendar add
     await changing.getByRole("button", { name: t("calendar.entry.save") }).click(soon);
     await expect(changing).toBeHidden(soon);
 
-    await page.getByRole("button", { name: new RegExp(`${title} changed`) }).click(soon);
+    // Added late in the evening it ends the next day, so as a whole day it shows on both.
+    await page.getByRole("button", { name: new RegExp(`${title} changed`) }).first().click(soon);
     await page.getByRole("dialog", { name: `${title} changed` }).getByRole("button", { name: t("calendar.entry.delete") }).click(soon);
     await page.getByRole("dialog", { name: t("calendar.entry.delete") }).getByRole("button", { name: t("calendar.entry.delete") }).click(soon);
     await expect.poll(async () => (await entries()).length, soon).toBe(0);
