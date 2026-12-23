@@ -41,7 +41,17 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use kampus_common::{Error, Result};
 use kampus_storage::{Capabilities, ObjectInfo, ReadHeaders, Storage, StorageKey, verify};
+use opendal::layers::{RetryLayer, TimeoutLayer};
 use opendal::{ErrorKind as DalKind, Operator, services};
+
+/// How long a store on the network may take to answer about a blob: whether it exists, or that it is gone.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long one transfer to or from a store on the network may take, the largest file on a slow network included.
+const TRANSFER_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How many times an operation that failed for a passing reason is tried again.
+const RETRIES: usize = 2;
 
 /// The settings of an S3-compatible store.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,7 +100,9 @@ impl OpendalStorage {
         })
     }
 
-    /// A store in an S3-compatible bucket, which signs links at its public address when it has one.
+    /// A store in an S3-compatible bucket, which signs links at its public address when it has one. An operation that
+    /// takes too long fails, so a store that stops answering never holds the requests that wait for it, and one that
+    /// fails for a passing reason is tried again.
     ///
     /// # Errors
     ///
@@ -107,7 +119,17 @@ impl OpendalStorage {
             if let Some(endpoint) = endpoint {
                 builder = builder.endpoint(endpoint);
             }
-            Operator::new(builder).map_err(unavailable)
+            Operator::new(builder)
+                .map(|operator| {
+                    operator
+                        .layer(
+                            TimeoutLayer::new()
+                                .with_timeout(ANSWER_TIMEOUT)
+                                .with_io_timeout(TRANSFER_TIMEOUT),
+                        )
+                        .layer(RetryLayer::new().with_max_times(RETRIES))
+                })
+                .map_err(unavailable)
         };
         Ok(Self {
             operator: at(config.endpoint.as_deref())?,

@@ -56,7 +56,7 @@ opendal = { workspace = true, features = ["services-fs", "services-s3"] }
 kampus-storage = { workspace = true, features = ["conformance"] }
 reqwest.workspace = true
 tempfile.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 uuid.workspace = true
 
 [lints]
