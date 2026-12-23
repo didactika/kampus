@@ -30,20 +30,13 @@
 // @since     0.1.0
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
 
-/**
- * How a widget names its settings: in the strings of its plugin, under `<plugin>.setting.<key>`, and the options of a
- * choice under `<plugin>.choice.<key>.<option>`; a text its plugin lacks shows its key.
- */
+"use client";
 
-/** Gives the text of a key, or the key itself when there is none. */
-type Translate = (key: string) => string;
+/** The icons the plugins of this build bring, by name. Written by `scripts/collect-plugins.ts`; do not edit. */
 
-/** The text of a key, or something else when there is none. */
-const textOr = (t: Translate, key: string, otherwise: string) => (t(key) === key ? otherwise : t(key));
+import { defineIcons } from "@kampus/ui";
 
-/** The name of a setting of a widget. */
-export const settingName = (t: Translate, widget: string, setting: string) => textOr(t, `${widget}.setting.${setting}`, setting);
-
-/** The name of an option of a setting of a widget. */
-export const optionName = (t: Translate, widget: string, setting: string, option: string) => textOr(t, `${widget}.choice.${setting}.${option}`, option);
+defineIcons({
+});

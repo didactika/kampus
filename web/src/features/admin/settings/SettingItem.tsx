@@ -54,7 +54,7 @@ import { Icon, StatusBadge } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { settingHint, settingName } from "../names";
+import { settingHint, settingName } from "../../../i18n/names";
 import { formatValue, problemOf, same } from "./format";
 import { SettingControl } from "./SettingControl";
 
@@ -101,9 +101,9 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
   const held = setting.locked_above;
   const changed = !same(value, setting.default_value);
   const problem = draft ? problemOf(setting, value) : null;
-  const name = settingName(t, setting);
+  const name = settingName(t, setting.key, setting.summary);
   const rich = setting.kind.type === "rich_text";
-  const hint = settingHint(t, setting);
+  const hint = settingHint(t, setting.key);
   const origin = setting.origin.from === "default" ? null : { inherited: setting.origin.scope !== scope };
   const ids = { name: `${own}-name`, help: `${own}-help` };
   return (

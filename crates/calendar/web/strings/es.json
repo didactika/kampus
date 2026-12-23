@@ -1,4 +1,5 @@
 {
   "calendar.manage.permission": "Gestionar eventos del calendario",
+  "calendar.name": "Calendario",
   "calendar.view.permission": "Ver el calendario"
 }

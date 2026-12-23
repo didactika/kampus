@@ -90,7 +90,7 @@ test("the sizes of page of the campus are set in its settings and offered by its
   const before = await sizes();
   try {
     await page.goto("/admin/settings/customise");
-    await expect(page.getByRole("heading", { level: 1, name: t("admin.module.customise") })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: t("customise.name") })).toBeVisible();
     await page.getByRole("textbox", { name: t("customise.page_sizes"), exact: true }).fill("1, 2");
     await page.getByRole("button", { name: t("admin.save") }).click();
     await expect.poll(sizes).toEqual([1, 2]);

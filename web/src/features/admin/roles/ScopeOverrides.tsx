@@ -49,9 +49,9 @@ import { Button, Icon, RowList, Row, SectionCard, SelectField, StatusBadge } fro
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentName } from "../../../i18n/names";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import { moduleName } from "../names";
 import { type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
 /** An override as the server lists it. */
@@ -73,8 +73,8 @@ export function ScopeOverrides({ scope, overrides, roles, permissions }: { reado
   const [draft, setDraft] = useState({ role: roles[0]?.id ?? "", permission: "", value: "allow" as Exclude<Choice, "none"> });
   const names = new Map(roles.map((r) => [r.id, roleName(t, r)]));
   const options = [...permissions]
-    .sort((a, b) => moduleName(t, a.module).localeCompare(moduleName(t, b.module)) || permissionName(t, a.code).localeCompare(permissionName(t, b.code)))
-    .map((p) => ({ value: p.code, label: permissionName(t, p.code), group: moduleName(t, p.module) }));
+    .sort((a, b) => componentName(t, a.module).localeCompare(componentName(t, b.module)) || permissionName(t, a.code).localeCompare(permissionName(t, b.code)))
+    .map((p) => ({ value: p.code, label: permissionName(t, p.code), group: componentName(t, p.module) }));
 
   const put = (role: string, permission: string, value: string | null, done: string) =>
     run(

@@ -6,6 +6,7 @@
   "records.hide.permission": "Hide grades",
   "records.lock.permission": "Lock grades",
   "records.manage.permission": "Set up the gradebook",
+  "records.name": "Grades",
   "records.override.permission": "Override grades",
   "records.view_all.permission": "See everyone's grades",
   "records.view_hidden.permission": "See hidden grades",

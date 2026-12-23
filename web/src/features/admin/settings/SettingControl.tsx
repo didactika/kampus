@@ -52,8 +52,8 @@ import { SelectField } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { optionName, settingName } from "../names";
-import { pluginName, unitOf } from "./format";
+import { componentName, optionName, settingName } from "../../../i18n/names";
+import { unitOf } from "./format";
 
 /** The most options shown side by side, and the longest name each may have; others are a list. */
 const SIDE_BY_SIDE = 3;
@@ -91,14 +91,14 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
   if (kind.type === "plugin") {
     const codes = installed[kind.of] ?? [];
     const current = String(value ?? "");
-    const options = (codes.includes(current) || !current ? codes : [current, ...codes]).map((code) => ({ value: code, label: pluginName(t, code) }));
-    return <SelectField label={settingName(t, setting)} width="medium" labelHidden value={current} disabled={disabled} onChange={onChange} options={options} />;
+    const options = (codes.includes(current) || !current ? codes : [current, ...codes]).map((code) => ({ value: code, label: componentName(t, code) }));
+    return <SelectField label={settingName(t, setting.key, setting.summary)} width="medium" labelHidden value={current} disabled={disabled} onChange={onChange} options={options} />;
   }
   if (kind.type === "choice") {
     if (kind.options.length > SIDE_BY_SIDE || kind.options.some((option) => optionName(t, setting.key, option).length > SHORT)) {
       return (
         <SelectField
-          label={settingName(t, setting)}
+          label={settingName(t, setting.key, setting.summary)}
           width="medium"
           labelHidden
           value={String(value ?? "")}

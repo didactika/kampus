@@ -48,7 +48,7 @@ import { ChangesBar, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { moduleName } from "../names";
+import { componentName } from "../../../i18n/names";
 import { HistoryDialog } from "./HistoryDialog";
 import { SettingItem } from "./SettingItem";
 import { useSettingDrafts } from "./useSettingDrafts";
@@ -61,14 +61,14 @@ export function ScopeSettings({ scope, name, settings, installed }: { readonly s
   const modules = useMemo(() => {
     const byModule = new Map<string, ScopeSetting[]>();
     for (const setting of settings) byModule.set(setting.module, [...(byModule.get(setting.module) ?? []), setting]);
-    return [...byModule.entries()].sort(([a], [b]) => moduleName(t, a).localeCompare(moduleName(t, b)));
+    return [...byModule.entries()].sort(([a], [b]) => componentName(t, a).localeCompare(componentName(t, b)));
   }, [settings, t]);
 
   return (
     <Stack spacing={2.5}>
       {modules.length ? (
         modules.map(([module, items]) => (
-          <SectionCard key={module} title={moduleName(t, module)}>
+          <SectionCard key={module} title={componentName(t, module)}>
             {items.map((setting) => (
               <SettingItem
                 key={setting.key}

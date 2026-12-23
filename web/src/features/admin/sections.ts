@@ -37,6 +37,8 @@
  * one page per module that declares any, so a module or a plugin that adds settings adds its page.
  */
 
+import { iconOf } from "@kampus/ui";
+
 /** A page of the administration. */
 export interface AdminPage {
   readonly href: string;
@@ -53,8 +55,8 @@ export interface AdminCategory {
   readonly pages: readonly AdminPage[];
 }
 
-/** The icon of the settings of each module; others take the one of settings. */
-export const MODULE_ICONS: Readonly<Record<string, string>> = {
+/** The icons of the settings of the modules of the core. */
+const MODULE_ICONS: Readonly<Record<string, string>> = {
   identity: "shield_person",
   courses: "school",
   notify: "notifications",
@@ -63,6 +65,12 @@ export const MODULE_ICONS: Readonly<Record<string, string>> = {
   privacy: "verified",
   customise: "dashboard_customize",
 };
+
+/** The icon of the settings of a module: for a plugin, the one it brings as `icon`; otherwise, the one of settings. */
+export function moduleIcon(module: string): string {
+  const own = `${module}.icon`;
+  return MODULE_ICONS[module] ?? (iconOf(own) ? own : "tune");
+}
 
 /** The start of the groups that hold the settings of an access method. */
 export const METHOD = "method.";
@@ -147,7 +155,7 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
     {
       id: "settings",
       label: "admin.category.settings",
-      pages: modules.map((module) => ({ href: settingsHref(module), label: `admin.module.${module}`, icon: MODULE_ICONS[module] ?? "tune" })),
+      pages: modules.map((module) => ({ href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) })),
     },
   ];
 }

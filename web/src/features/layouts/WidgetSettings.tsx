@@ -60,7 +60,7 @@ import { LanguagePicker, filledIn } from "../editor/LanguagePicker";
 import { RichTextEditor } from "../editor/LazyRichTextEditor";
 import { textIn, translated, withText } from "../editor/translated";
 import { useI18n } from "../../i18n/I18nProvider";
-import { optionName, settingName } from "./setting-names";
+import { optionName, settingName } from "../../i18n/names";
 
 /** The props of `WidgetSettings`. */
 export interface WidgetSettingsProps {
@@ -128,7 +128,7 @@ export function WidgetSettings({ widget, title, icon = "tune", declared, values,
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
   const shows = (key: string) => (tried || touched.has(key) ? problems[key] : undefined);
-  const label = (key: string) => settingName(t, widget, key);
+  const label = (key: string) => settingName(t, `${widget}.${key}`, key);
   const set = (key: string, value: unknown) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setTouched((t) => new Set([...t, key]));
@@ -201,7 +201,7 @@ export function WidgetSettings({ widget, title, icon = "tune", declared, values,
                       label={label(setting.key)}
                       value={String(value)}
                       onChange={(next) => set(setting.key, next)}
-                      options={setting.kind.options.map((o) => ({ value: o, label: optionName(t, widget, setting.key, o) }))}
+                      options={setting.kind.options.map((o) => ({ value: o, label: optionName(t, `${widget}.${setting.key}`, o) }))}
                     />
                   );
                 case "integer": {

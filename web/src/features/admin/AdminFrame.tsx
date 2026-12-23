@@ -60,7 +60,7 @@ import { Button, Icon } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { settingHint, settingName } from "./names";
+import { componentName, settingHint, settingName } from "../../i18n/names";
 import { adminMap, settingModules, pageOf, settingHref, type AdminCategory } from "./sections";
 
 /** How many settings a search lists. */
@@ -119,7 +119,7 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
   const words = query.trim().toLowerCase();
   const pages = map.flatMap((c) => c.pages).filter((p) => t(p.label).toLowerCase().includes(words));
   const found = settings
-    .filter((s) => [settingName(t, s), settingHint(t, s) ?? "", s.key].some((text) => text.toLowerCase().includes(words)))
+    .filter((s) => [settingName(t, s.key, s.summary), settingHint(t, s.key) ?? "", s.key].some((text) => text.toLowerCase().includes(words)))
     .slice(0, SHOWN);
   if (!pages.length && !found.length) {
     return (
@@ -147,8 +147,8 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
               <Icon name="tune" size="small" />
             </ListItemIcon>
             <ListItemText
-              primary={settingName(t, setting)}
-              secondary={t(`admin.module.${setting.module}`)}
+              primary={settingName(t, setting.key, setting.summary)}
+              secondary={componentName(t, setting.module)}
               slotProps={{ primary: { variant: "body2", sx: { fontWeight: 600 } } }}
             />
           </ListItemButton>
@@ -164,7 +164,7 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   const path = usePathname();
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState(false);
-  const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => t(`admin.module.${a}`).localeCompare(t(`admin.module.${b}`)))), [settings, t]);
+  const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b)))), [settings, t]);
   const here = pageOf(map, path);
   const go = () => {
     setDrawer(false);

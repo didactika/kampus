@@ -1,6 +1,7 @@
 {
   "access.grant.create.permission": "Asignar roles",
   "access.grant.delete.permission": "Retirar roles",
+  "access.name": "Acceso",
   "access.override.risky.permission": "Modificar permisos de riesgo",
   "access.override.update.permission": "Modificar permisos en un lugar",
   "access.review.permission": "Revisar quién puede hacer qué",

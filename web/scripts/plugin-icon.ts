@@ -32,32 +32,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
+/** The drawing of an icon a plugin brings, as the design system takes it. */
+
+/** What a drawing may hold: shapes, and nothing that runs, loads or styles. */
+const DRAWING = /^<svg(?: (?:xmlns|viewBox|width|height)="[^"<>]*")+>(?:<(?:path|circle|ellipse|rect|polygon|g)(?: [a-z][a-zA-Z-]*="[^"<>]*")*\/?>|<\/(?:path|circle|ellipse|rect|polygon|g)>)+<\/svg>$/;
+
+/** What an attribute of a shape may not be: the component gives the colour, and nothing else is taken from outside. */
+const FORBIDDEN = / (?:on[a-z]+|style|href|fill|class)="/i;
+
 /**
- * The words of the administration for what the server declares: the name of a setting, of one of its options and of
- * the module that declares it, from the texts of that module, or what the server says when a language has none.
+ * `drawingOf("web/icons/compass.svg", text)`: the drawing without comments or room between its shapes.
+ *
+ * @throws When the file is not named as an icon, or holds more than shapes in the colour of the text.
  */
-
-import type { ScopeSetting } from "../../api/types";
-import { textOr, type Translate } from "../../i18n/translator";
-
-/** `settingName(t, setting)`: its name in the language of the reader, or its summary. */
-export function settingName(t: Translate, setting: Pick<ScopeSetting, "key" | "summary">): string {
-  return textOr(t, setting.key, setting.summary);
-}
-
-/** `settingHint(t, setting)`: what helps fill it, when its module says. */
-export function settingHint(t: Translate, setting: Pick<ScopeSetting, "key">): string | undefined {
-  const key = `${setting.key}.hint`;
-  const text = t(key);
-  return text === key ? undefined : text;
-}
-
-/** `optionName(t, "notify.messaging", "campus")`: the name of an option, or the option itself. */
-export function optionName(t: Translate, key: string, option: string): string {
-  return textOr(t, `${key}.${option}`, option);
-}
-
-/** `moduleName(t, "identity")`: the name of a module in the administration, or its code. */
-export function moduleName(t: Translate, module: string): string {
-  return textOr(t, `admin.module.${module}`, module);
+export function drawingOf(file: string, text: string): { readonly name: string; readonly svg: string } {
+  const name = /(?:^|[\\/])([a-z0-9_]+)\.svg$/.exec(file)?.[1];
+  if (!name) throw new Error(`${file}: an icon is <name>.svg, in lower-case letters, digits and _`);
+  const svg = text
+    .replace(/<\?xml[^>]*\?>|<!--[\s\S]*?-->/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/> </g, "><")
+    .replace(/ (?=\/?>)/g, "")
+    .trim();
+  if (!DRAWING.test(svg) || FORBIDDEN.test(svg)) throw new Error(`${file}: an icon is shapes in the colour of the text, without fill, styles, links or scripts`);
+  return { name, svg };
 }
