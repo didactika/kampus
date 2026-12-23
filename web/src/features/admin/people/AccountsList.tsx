@@ -206,7 +206,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
           </Stack>
         }
       />
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
         <TextField
           label={t("admin.people.search")}
           type="search"

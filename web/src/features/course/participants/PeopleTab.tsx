@@ -110,7 +110,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
         <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
         <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
         <Box sx={{ flex: 1 }} />

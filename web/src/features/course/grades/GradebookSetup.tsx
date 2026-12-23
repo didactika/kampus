@@ -180,7 +180,7 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
 
   return (
     <Stack spacing={2.5}>
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
         <Button
           variant="filled"
           icon="add"
