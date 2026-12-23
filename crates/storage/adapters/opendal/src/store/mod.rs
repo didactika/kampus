@@ -35,12 +35,12 @@
 //! The store on OpenDAL: its configuration, its operations and how its errors map to the port.
 
 use std::ops::Range;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use kampus_common::{Error, Result};
-use kampus_storage::{Capabilities, ObjectInfo, ReadHeaders, Storage, StorageKey, verify};
+use kampus_storage::{Capabilities, Listed, ObjectInfo, ReadHeaders, Storage, StorageKey, verify};
 use opendal::layers::{RetryLayer, TimeoutLayer};
 use opendal::{ErrorKind as DalKind, Operator, services};
 
@@ -187,6 +187,26 @@ impl Storage for OpendalStorage {
             Err(error) if error.kind() == DalKind::NotFound => Ok(None),
             Err(error) => Err(unavailable(error)),
         }
+    }
+
+    async fn list(&self, under: &StorageKey) -> Result<Vec<Listed>> {
+        let entries = self
+            .operator
+            .list_with(&format!("{under}/"))
+            .recursive(true)
+            .await
+            .map_err(unavailable)?;
+        Ok(entries
+            .iter()
+            .filter(|entry| entry.metadata().is_file())
+            .filter_map(|entry| {
+                Some(Listed {
+                    key: StorageKey::new(entry.path()).ok()?,
+                    size: entry.metadata().content_length(),
+                    modified: entry.metadata().last_modified().map(SystemTime::from),
+                })
+            })
+            .collect())
     }
 
     async fn delete(&self, key: &StorageKey) -> Result<()> {
