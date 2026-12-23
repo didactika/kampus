@@ -359,7 +359,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ],
     )
     .await;
-    let role = site.roles["learner"].to_string();
+    let learner = site.roles["learner"].to_string();
     BTreeMap::from([
         ("campuses", campus.clone()),
         ("campus", campus.clone()),
@@ -405,6 +405,6 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("people", account.clone()),
         ("account", account.clone()),
         ("principal", account),
-        ("role", role),
+        ("role", learner),
     ])
 }

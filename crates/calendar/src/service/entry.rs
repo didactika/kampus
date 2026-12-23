@@ -266,15 +266,12 @@ impl Calendar {
         scope: Option<ScopeId>,
         fields: EntryFields,
     ) -> Result<Entry> {
-        let owner = match scope {
-            Some(scope) => {
-                self.access.require(actor, MANAGE, scope).await?;
-                None
-            }
-            None => {
-                person_only()?;
-                Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?)
-            }
+        let owner = if let Some(scope) = scope {
+            self.access.require(actor, MANAGE, scope).await?;
+            None
+        } else {
+            person_only()?;
+            Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?)
         };
         let ok = checked(&fields)?;
         self.check_group(scope, fields.group).await?;

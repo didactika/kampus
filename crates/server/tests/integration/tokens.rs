@@ -153,7 +153,7 @@ fn operations() -> Vec<(Method, String, Value)> {
             Some(routes) => router.nest(&format!("/{}", module.name), routes(&context)),
             None => router,
         });
-    let described = document(&router, "/api/v1", &MODULES, "0.1.0");
+    let described = document(&router, "/api/v1", MODULES, "0.1.0");
     let mut found = Vec::new();
     for (path, methods) in described["paths"].as_object().unwrap() {
         for (method, operation) in methods.as_object().unwrap() {
