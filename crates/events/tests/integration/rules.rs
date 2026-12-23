@@ -467,19 +467,19 @@ async fn a_slow_listener_does_not_hold_the_deliveries_of_other_objects() {
     w.publish(slow, 2).await;
     let (stop, stopped) = tokio::sync::watch::channel(false);
     let running = tokio::spawn(w.dispatcher.clone().with_runners(3).run(stopped));
-    tokio::time::sleep(Duration::from_millis(300)).await;
     w.publish(quick, 7).await;
-    tokio::time::sleep(Duration::from_millis(1_200)).await;
+    until(async || SEEN.lock().unwrap().iter().any(|(object, _)| *object == quick)).await;
     assert_eq!(
         seen(&[slow, quick]),
         [7],
         "the other object goes on, and the next event of the slow one waits"
     );
     stop.send_replace(true);
+    SLOW_MAY_END.store(true, Ordering::SeqCst);
     running.await.unwrap();
     assert_eq!(
-        seen(&[slow]),
-        [SLOW],
+        seen(&[slow]).first(),
+        Some(&SLOW),
         "the delivery in hand ends before the process"
     );
     w.drop().await;

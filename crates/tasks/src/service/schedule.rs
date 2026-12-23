@@ -148,15 +148,17 @@ impl Tasks {
         tx.commit().await.map_err(kampus_db::classify)
     }
 
-    /// Every schedule, by job type.
+    /// Every schedule of a job the modules of the build declare, by job type.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn schedules(&self) -> Result<Vec<Schedule>> {
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} order by type_code",
-            self.table("schedule")
+            "select {COLUMNS} from {} s where exists
+                 (select 1 from {} t where t.code = s.type_code and t.retired_at is null) order by type_code",
+            self.table("schedule"),
+            self.table("job_type")
         )))
         .fetch_all(self.db.pool())
         .await
