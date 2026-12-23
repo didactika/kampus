@@ -101,6 +101,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Identity: a new password could be one of the most used ones, such as `password2026`. They are refused (rule `common`) with a list that comes with the build, so nothing is sent anywhere; an installation may give another collection (`Identity::with_leaked_passwords`). Passwords already set go on working.
 - Identity: a second factor asked for by a role or by the campus was only asked at the next sign-in, so a session already open went on without it for up to a week. Such a session now ends at its next request.
 - Events: what identity and access do was described and never published, so nothing listened to it and the audit log missed it. Sign-ins and those that fail, the life of an account, second factors, recoveries and API tokens (`identity.*`), and grants, roles, overrides, frozen scopes and seeing as a role (`access.*`) are now told and audited in the transaction of the change, with ids and no personal data.
 - Access: an API token that carried nothing could still read and change what its account has as a person: the inbox, the conversations, the preferences and devices of notify, the personal calendar and its feeds, and the approval of a completion criterion by role. All of it is now refused to every token (`access.token_personal`), as the routes that manage credentials are, and a file uploaded and not attached yet asks again for the permission of its area.

@@ -32,8 +32,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The ports identity defines and other modules implement: where campus policies come from, and how
-//! notices reach account owners.
+//! The ports identity defines and other modules implement: where campus policies come from, how notices reach account
+//! owners, and which passwords are known.
 
 pub mod courier;
+pub mod leaks;
 pub mod policy;

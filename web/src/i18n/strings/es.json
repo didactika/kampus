@@ -1660,6 +1660,7 @@
   "password.hint": "No se admiten espacios, y la contraseña no puede contener su nombre de usuario ni su correo.",
   "password.mismatch": "Las contraseñas no coinciden.",
   "password.new": "Nueva contraseña",
+  "password.rule.common": "La contraseña es una de las más usadas y fácil de adivinar. Elija otra.",
   "password.rule.contains_name": "La contraseña no puede contener su nombre de usuario ni su correo.",
   "password.rule.max_length": "La contraseña es demasiado larga.",
   "password.rule.min_length": "La contraseña debe tener al menos {n} caracteres.",

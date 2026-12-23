@@ -65,6 +65,7 @@ pub use model::{
 };
 pub use module::MODULE;
 pub use ports::courier::{Courier, LogCourier, MemoryCourier, Message, Notice};
+pub use ports::leaks::{CommonPasswords, LeakedPasswords};
 pub use ports::policy::{CampusPolicy, FixedPolicies, Policies, Throttle};
 pub use service::directory::AccountFilter;
 pub use settings::SettingsPolicies;
@@ -85,6 +86,8 @@ pub struct Identity {
     courier: Arc<dyn Courier>,
     /// The queue notices wait in until they are delivered; without one they are delivered at once.
     queue: Option<kampus_tasks::Tasks>,
+    /// Tells the passwords that are known, which nobody may choose.
+    leaked: Arc<dyn LeakedPasswords>,
     /// Hashes passwords.
     hasher: PasswordHasher,
     /// Seals the secrets identity reads back.
@@ -117,6 +120,7 @@ impl Identity {
             policies,
             courier,
             queue: None,
+            leaked: Arc::new(CommonPasswords),
             hasher: PasswordHasher::new(PasswordCost::default()),
             key,
         }
@@ -126,6 +130,13 @@ impl Identity {
     #[must_use]
     pub fn with_password_cost(mut self, cost: PasswordCost) -> Self {
         self.hasher = PasswordHasher::new(cost);
+        self
+    }
+
+    /// Refuses the passwords another collection knows, instead of the most used ones.
+    #[must_use]
+    pub fn with_leaked_passwords(mut self, leaked: Arc<dyn LeakedPasswords>) -> Self {
+        self.leaked = leaked;
         self
     }
 

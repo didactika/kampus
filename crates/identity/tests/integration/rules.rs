@@ -2153,3 +2153,55 @@ async fn a_role_that_asks_for_a_second_factor_reaches_the_sessions_already_open(
     );
     w.drop().await;
 }
+
+/// A collection that knows one password.
+struct OneKnown;
+
+#[async_trait::async_trait]
+impl kampus_identity::LeakedPasswords for OneKnown {
+    async fn is_leaked(&self, password: &str) -> Result<bool> {
+        Ok(password == "a-password-of-ours")
+    }
+}
+
+#[tokio::test]
+async fn nobody_chooses_a_password_that_is_known() {
+    let mut w = world().await;
+    let create = async |identity: &Identity, name: &str, password: &str| {
+        identity
+            .create_person(&w.admin, w.campus, &format!("{name}@example.org"), None, password)
+            .await
+    };
+    for (name, common) in [
+        ("one", "qwertyuiop123"),
+        ("two", "Password2026"),
+        ("three", "!!liverpool!!"),
+    ] {
+        let rejected = create(&w.identity, name, common).await.unwrap_err();
+        assert_eq!(rejected.code(), "identity.password_rejected", "{common}");
+        assert_eq!(rejected.fields()[0].rule, "common", "{common}");
+    }
+    create(&w.identity, "four", "liverpool-by-the-river")
+        .await
+        .unwrap();
+    create(&w.identity, "five", "a-password-of-ours").await.unwrap();
+
+    w.identity
+        .start_recovery(w.campus, "four@example.org")
+        .await
+        .unwrap();
+    let Some(Notice::Recovery { token }) = w.courier.last_to("four@example.org").map(|m| m.notice) else {
+        panic!("a link was sent")
+    };
+    let refused = w.identity.complete_recovery(&token, None, "Password2026").await;
+    assert_eq!(refused.unwrap_err().fields()[0].rule, "common");
+    w.identity
+        .complete_recovery(&token, None, "another-long-and-quiet-river")
+        .await
+        .expect("the link still works after a password that is refused");
+
+    let ours = w.identity.clone().with_leaked_passwords(Arc::new(OneKnown));
+    assert!(create(&ours, "six", "a-password-of-ours").await.is_err());
+    w.identity = ours;
+    w.drop().await;
+}

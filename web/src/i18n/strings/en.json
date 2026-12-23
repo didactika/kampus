@@ -1660,6 +1660,7 @@
   "password.hint": "Spaces are not allowed, and the password may not contain your username or email.",
   "password.mismatch": "The passwords do not match.",
   "password.new": "New password",
+  "password.rule.common": "The password is one of the most used ones and easy to guess. Please choose another one.",
   "password.rule.contains_name": "The password may not contain your username or email.",
   "password.rule.max_length": "The password is too long.",
   "password.rule.min_length": "The password must contain at least {n} characters.",

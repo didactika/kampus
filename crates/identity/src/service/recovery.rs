@@ -131,7 +131,7 @@ impl Identity {
             .read_account(self.peek(Purpose::Recovery, token).await?)
             .await?;
         let policy = self.policies.policy(account.campus).await?;
-        super::password::validate(&policy, &account, password)?;
+        self.check_password(&policy, &account, password).await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let guarded = !self.factor_kinds_in(&mut conn, account.id).await?.is_empty();
         drop(conn);
