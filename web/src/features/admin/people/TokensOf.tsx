@@ -191,7 +191,7 @@ export function TokensOf({ campus, account, tokens, permissions }: TokensOfProps
         <DialogContent>
           <Stack spacing={2}>
             <Alert severity="warning">{t("admin.tokens.secret.lead")}</Alert>
-            <Typography component="code" sx={{ fontFamily: "monospace", wordBreak: "break-all", p: 1.5, borderRadius: 2, bgcolor: "action.hover" }}>
+            <Typography component="code" sx={{ fontFamily: "monospace", wordBreak: "break-all", p: 1.5, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "action.hover" }}>
               {secret}
             </Typography>
           </Stack>

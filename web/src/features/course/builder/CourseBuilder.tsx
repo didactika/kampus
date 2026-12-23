@@ -273,7 +273,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
                     ))}
                   </Box>
                 ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 2, textAlign: "center" }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", textAlign: "center" }}>
                     {t("builder.section.empty")}
                   </Typography>
                 )}

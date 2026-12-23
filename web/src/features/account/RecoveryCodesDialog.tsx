@@ -71,7 +71,7 @@ export function RecoveryCodesDialog({ codes, onClose }: { readonly codes: readon
         <Box
           component="ul"
           aria-label={t("codes.title")}
-          sx={{ m: 0, p: 2, listStyle: "none", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 1, borderRadius: 3, bgcolor: "action.hover", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "0.95rem", textAlign: "center" }}
+          sx={{ m: 0, p: 2, listStyle: "none", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 1, borderRadius: "var(--k-shape-large)", bgcolor: "action.hover", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "0.95rem", textAlign: "center" }}
         >
           {(codes ?? []).map((code) => (
             <li key={code}>{code}</li>

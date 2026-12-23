@@ -79,7 +79,7 @@ export function AccessMethods({ methods }: { readonly methods: readonly AccessMe
               p: 2.25,
               border: 1,
               borderColor: "divider",
-              borderRadius: 3,
+              borderRadius: "var(--k-shape-large)",
               bgcolor: "background.paper",
               textAlign: "start",
               "&:hover, &:focus-visible": { borderColor: "primary.main" },

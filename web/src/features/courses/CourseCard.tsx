@@ -166,8 +166,8 @@ export function CourseCard({ course, card }: CourseCardProps) {
 export function CourseRow({ course, card }: CourseCardProps) {
   const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
   return (
-    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: 2 }}>
-      <Box sx={{ inlineSize: 72, flex: "none", borderRadius: 2, overflow: "hidden" }}>
+    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: "var(--k-shape-borderRadius)" }}>
+      <Box sx={{ inlineSize: 72, flex: "none", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
         <CoverArt seed={course.id} height={56} />
       </Box>
       <Box sx={{ flex: 1, minInlineSize: 0 }}>

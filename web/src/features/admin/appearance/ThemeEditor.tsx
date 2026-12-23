@@ -160,14 +160,14 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
           <SectionCard title={t("admin.theme.colours")} lead={t("admin.theme.colours.lead")}>
             <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
               {COLOURS.map((name) => (
-                <Stack key={name} direction="row" spacing={1.25} sx={{ alignItems: "center", p: 1, border: 1, borderColor: "divider", borderRadius: 2 }}>
+                <Stack key={name} direction="row" spacing={1.25} sx={{ alignItems: "center", p: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
                   <Box
                     component="input"
                     type="color"
                     value={values[name] ?? "#000000"}
                     aria-label={t(`admin.theme.token.${name}`)}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => set(name, event.target.value)}
-                    sx={{ inlineSize: 36, blockSize: 36, p: 0, border: 0, borderRadius: 1.5, cursor: "pointer", bgcolor: "transparent" }}
+                    sx={{ inlineSize: 36, blockSize: 36, p: 0, border: 0, borderRadius: "var(--k-shape-borderRadius)", cursor: "pointer", bgcolor: "transparent" }}
                   />
                   <Box sx={{ minInlineSize: 0 }}>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>

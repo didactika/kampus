@@ -157,7 +157,7 @@ export function CalendarCard({ items, days, href }: { readonly items: readonly C
           {shown.map((item) => (
             <ListItem key={`${item.kind}-${item.starts_at}-${item.title}`} disableGutters>
               <ListItemIcon sx={{ minInlineSize: 48 }}>
-                <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: 2, bgcolor: "accent.container", color: "accent.onContainer" }}>
+                <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "accent.container", color: "accent.onContainer" }}>
                   <Icon name={DATE_ICONS[item.kind] ?? "event"} size="small" />
                 </Box>
               </ListItemIcon>

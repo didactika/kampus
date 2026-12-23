@@ -96,7 +96,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
                   event.dataTransfer.setData(DRAGGED, p.account);
                   event.dataTransfer.effectAllowed = "copy";
                 }}
-                sx={{ px: 1.25, py: 0.75, border: 1, borderColor: "divider", borderRadius: 2, cursor: "grab", typography: "body2" }}
+                sx={{ px: 1.25, py: 0.75, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", cursor: "grab", typography: "body2" }}
               >
                 {p.name}
               </Box>
@@ -120,7 +120,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
                 const account = event.dataTransfer.getData(DRAGGED);
                 if (account) void join(group, account);
               }}
-              sx={{ borderRadius: 3, outline: over === group.id ? 2 : 0, outlineStyle: "dashed", outlineColor: "primary.main" }}
+              sx={{ borderRadius: "var(--k-shape-large)", outline: over === group.id ? 2 : 0, outlineStyle: "dashed", outlineColor: "primary.main" }}
             >
               <SectionCard title={group.name} lead={t("participants.groups.members", { n: new Set(group.members.map((m) => m.account)).size })}>
                 <Stack spacing={1.5}>

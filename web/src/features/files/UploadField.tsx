@@ -131,7 +131,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
           setOver(false);
           add(event.dataTransfer.files);
         }}
-        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: 3, p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
+        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
       >
         <Stack spacing={1} sx={{ alignItems: "center" }}>
           <Icon name="cloud_upload" />
@@ -150,7 +150,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
       {items.length ? (
         <Box component="ul" aria-label={t("files.list")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
           {items.map((item) => (
-            <Box component="li" key={item.key} sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, border: 1, borderColor: "divider", borderRadius: 2 }}>
+            <Box component="li" key={item.key} sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
               <Icon name={item.state === "done" ? "check_circle" : item.state === "failed" ? "error" : "description"} size="small" />
               <Box sx={{ flex: 1, minInlineSize: 0 }}>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>

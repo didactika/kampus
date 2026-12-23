@@ -86,7 +86,7 @@ export function AdminOverview({ settings }: { readonly settings: readonly ScopeS
                       p: 1.75,
                       border: 1,
                       borderColor: "divider",
-                      borderRadius: 3,
+                      borderRadius: "var(--k-shape-large)",
                       textAlign: "start",
                       transition: "border-color .15s, background-color .15s",
                       "&:hover, &:focus-visible": { borderColor: "primary.main", bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 5%, transparent)" },

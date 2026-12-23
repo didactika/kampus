@@ -154,7 +154,7 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst }: Messa
   const other = current?.kind === "direct" ? current.members.find((member) => member !== me) : undefined;
   return (
     <>
-      <Paper variant="outlined" sx={{ borderRadius: 3, overflow: "hidden", display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(260px, 340px) 1fr" }, blockSize: { xs: "calc(100dvh - 220px)", md: "calc(100dvh - 260px)" }, minBlockSize: 420 }}>
+      <Paper variant="outlined" sx={{ borderRadius: "var(--k-shape-large)", overflow: "hidden", display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(260px, 340px) 1fr" }, blockSize: { xs: "calc(100dvh - 220px)", md: "calc(100dvh - 260px)" }, minBlockSize: 420 }}>
         <Stack sx={{ display: { xs: current ? "none" : "flex", md: "flex" }, minBlockSize: 0, borderInlineEnd: { md: 1 }, borderColor: { md: "divider" } }}>
           <Stack direction="row" spacing={1} sx={{ p: 1.5, alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
             <Button variant="filled" icon="add" onClick={() => setAdding(true)}>

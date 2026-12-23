@@ -73,7 +73,7 @@ export function ScrollRegion({ label, tall = false, framed = false, children }: 
       {...(scrolls ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
       sx={{
         ...(tall ? { overflow: "auto", maxBlockSize: "70vh" } : { overflowX: "auto" }),
-        ...(framed ? { border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" } : {}),
+        ...(framed ? { border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" } : {}),
         "&:focus-visible": { outline: "2px solid var(--k-palette-primary-main)", outlineOffset: -2 },
       }}
     >

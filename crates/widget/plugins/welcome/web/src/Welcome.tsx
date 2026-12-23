@@ -137,7 +137,7 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
                   px: { xs: 1.5, sm: 2 },
                   py: 1.5,
                   blockSize: "100%",
-                  borderRadius: 3,
+                  borderRadius: "var(--k-shape-large)",
                   bgcolor: "color-mix(in srgb, currentColor 12%, transparent)",
                   border: "1px solid color-mix(in srgb, currentColor 18%, transparent)",
                   backdropFilter: "blur(6px)",
@@ -157,7 +157,7 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
               </Stack>
             );
             return figure.href ? (
-              <Box key={figure.label} component={Link} href={figure.href} sx={{ color: "inherit", textDecoration: "none", borderRadius: 3 }}>
+              <Box key={figure.label} component={Link} href={figure.href} sx={{ color: "inherit", textDecoration: "none", borderRadius: "var(--k-shape-large)" }}>
                 {tile}
               </Box>
             ) : (

@@ -111,7 +111,7 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
           if (event.key === "Escape") leave(true);
         }}
         onBlur={() => void keep(false)}
-        sx={{ inlineSize: 72, px: 0.75, border: 1, borderColor: "primary.main", borderRadius: 1, typography: "body2" }}
+        sx={{ inlineSize: 72, px: 0.75, border: 1, borderColor: "primary.main", borderRadius: "var(--k-shape-small)", typography: "body2" }}
       />
     );
   }
@@ -132,7 +132,7 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
                 setEditing(true);
               }
         }
-        sx={{ all: "unset", cursor: computed || locked ? "default" : "text", px: 0.75, py: 0.25, borderRadius: 1, fontWeight: computed ? 700 : 400, color: grade?.excluded ? "text.disabled" : "inherit", textDecoration: grade?.excluded ? "line-through" : "none", "&:hover": computed || locked ? undefined : { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" } }}
+        sx={{ all: "unset", cursor: computed || locked ? "default" : "text", px: 0.75, py: 0.25, borderRadius: "var(--k-shape-small)", fontWeight: computed ? 700 : 400, color: grade?.excluded ? "text.disabled" : "inherit", textDecoration: grade?.excluded ? "line-through" : "none", "&:hover": computed || locked ? undefined : { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" } }}
       >
         {shown}
       </Box>

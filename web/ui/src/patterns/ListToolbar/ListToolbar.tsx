@@ -142,7 +142,7 @@ export function ListToolbar(props: ListToolbarProps) {
               anchorEl={anchor}
               onClose={() => setAnchor(null)}
               anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-              slotProps={{ paper: { role: "dialog", "aria-label": filtersLabel, sx: { p: 2.5, mt: 1, inlineSize: 360, maxInlineSize: "calc(100vw - 32px)", borderRadius: 3 } } }}
+              slotProps={{ paper: { role: "dialog", "aria-label": filtersLabel, sx: { p: 2.5, mt: 1, inlineSize: 360, maxInlineSize: "calc(100vw - 32px)", borderRadius: "var(--k-shape-large)" } } }}
             >
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
                 <Typography variant="subtitle1">{filtersLabel}</Typography>

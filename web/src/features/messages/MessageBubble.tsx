@@ -99,7 +99,7 @@ export const MessageBubble = memo(function MessageBubble({ message, mine, author
   const { t, date } = useI18n();
   return (
     <Stack component="li" direction="row" spacing={0.5} sx={{ listStyle: "none", justifyContent: mine ? "flex-end" : "flex-start", alignItems: "flex-end", "&:hover .message-delete, &:focus-within .message-delete": { opacity: 1 } }}>
-      <Box sx={{ order: mine ? 1 : 0, maxInlineSize: { xs: "86%", md: "70%" }, minInlineSize: 0, px: 1.5, py: 1, borderRadius: 3, bgcolor: mine ? "primary.container" : "action.hover", color: mine ? "primary.onContainer" : "text.primary" }}>
+      <Box sx={{ order: mine ? 1 : 0, maxInlineSize: { xs: "86%", md: "70%" }, minInlineSize: 0, px: 1.5, py: 1, borderRadius: "var(--k-shape-large)", bgcolor: mine ? "primary.container" : "action.hover", color: mine ? "primary.onContainer" : "text.primary" }}>
         {author ? (
           <Typography variant="caption" component="p" sx={{ fontWeight: 700 }}>
             {author}

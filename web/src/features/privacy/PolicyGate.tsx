@@ -77,14 +77,14 @@ export function PolicyGate({ policies }: { readonly policies: readonly Policy[] 
     });
 
   return (
-    <Paper component="section" variant="outlined" aria-labelledby="policy-title" sx={{ maxInlineSize: 820, mx: "auto", p: { xs: 2.5, md: 4 }, borderRadius: 3 }}>
+    <Paper component="section" variant="outlined" aria-labelledby="policy-title" sx={{ maxInlineSize: 820, mx: "auto", p: { xs: 2.5, md: 4 }, borderRadius: "var(--k-shape-large)" }}>
       <Typography variant="body2" color="text.secondary">
         {t("privacy.gate.lead", { n: left.length })}
       </Typography>
       <Typography ref={heading} id="policy-title" component="h1" variant="h2" tabIndex={-1} sx={{ my: 1.5, outline: "none" }}>
         {policy.title}
       </Typography>
-      <Box tabIndex={0} role="region" aria-labelledby="policy-title" sx={{ maxBlockSize: "52dvh", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: 2, p: 2, mb: 2.5 }}>
+      <Box tabIndex={0} role="region" aria-labelledby="policy-title" sx={{ maxBlockSize: "52dvh", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", p: 2, mb: 2.5 }}>
         <RichText html={policy.body} />
       </Box>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between" }}>

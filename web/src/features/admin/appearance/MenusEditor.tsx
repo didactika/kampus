@@ -152,7 +152,7 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         if (from >= 0 && from !== index) setSiblings(moved(siblings, from, index - from));
         setDragged(null);
       }}
-      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: 3, p: 2, ml: depth * 4, bgcolor: "background.paper" }}
+      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2, ml: depth * 4, bgcolor: "background.paper" }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
         <Box sx={{ color: "text.secondary", cursor: "grab", pt: 3.5 }} aria-hidden>

@@ -156,7 +156,7 @@ export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps)
                   bgcolor: drafts.has(permission.code) ? "color-mix(in srgb, var(--k-palette-warning-main) 8%, transparent)" : "transparent",
                   mx: -1,
                   px: 1,
-                  borderRadius: 1,
+                  borderRadius: "var(--k-shape-small)",
                 }}
               >
                 <Stack direction="row" spacing={1} sx={{ flex: 1, minInlineSize: 220, alignItems: "center" }}>

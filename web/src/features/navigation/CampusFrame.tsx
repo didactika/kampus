@@ -202,7 +202,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               zIndex: "tooltip",
               px: 2,
               py: 1,
-              borderRadius: 1,
+              borderRadius: "var(--k-shape-small)",
               bgcolor: "background.paper",
               color: "text.primary",
               "&:focus": { top: 8 },
@@ -226,7 +226,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               <Box component="img" src={brand.logo} alt={brand.name ?? t("app.name")} sx={{ blockSize: 36, maxInlineSize: 200, objectFit: "contain" }} />
                 ) : (
                   <>
-                    <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: 1 }} />
+                    <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: "var(--k-shape-small)" }} />
                     <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
                   {brand?.name ?? t("app.name")}
                     </Typography>
@@ -238,7 +238,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                   const here = holds(place.href, path) || place.children.some((c) => holds(c.href, path));
                   const look = {
                     color: "inherit",
-                    borderRadius: 999,
+                    borderRadius: "var(--k-shape-full)",
                     px: 1.75,
                     bgcolor: here ? "color-mix(in srgb, currentColor 18%, transparent)" : "transparent",
                     "&:hover:not(.Mui-disabled)": { bgcolor: "color-mix(in srgb, currentColor 12%, transparent)" },
@@ -358,7 +358,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                     selected={holds(place.href, path)}
                     aria-current={holds(place.href, path) ? "page" : undefined}
                     onClick={() => setDrawer(false)}
-                    sx={{ mx: 1, borderRadius: 999 }}
+                    sx={{ mx: 1, borderRadius: "var(--k-shape-full)" }}
                   >
                     <ListItemIcon>
                       <Icon name={place.icon} />
