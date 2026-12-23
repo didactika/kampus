@@ -78,6 +78,19 @@ fn a_page_carries_the_brand_the_subject_the_text_and_the_button() {
 }
 
 #[test]
+fn an_address_that_ends_the_text_goes_under_the_button() {
+    let url = "https://campus.example/invitation#token=abc".to_owned();
+    let action = Action {
+        label: "Open".to_owned(),
+        url: url.clone(),
+    };
+    let html = page(&brand(), "en", "Hi", &format!("Hello.\n\n{url}"), Some(&action));
+    let button = html.find(">Open</a>").unwrap();
+    assert!(html[button..].contains(&format!(">{url}</a>")));
+    assert!(!html[..button].contains(&format!(">{url}</a>")));
+}
+
+#[test]
 fn a_logo_stands_for_the_name_and_a_light_colour_takes_dark_text() {
     let light = Brand {
         colour: "#ffe08a".to_owned(),

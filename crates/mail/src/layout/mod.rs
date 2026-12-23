@@ -141,7 +141,8 @@ pub fn paragraphs(text: &str) -> String {
     out
 }
 
-/// The page of a message of a brand: its subject as the heading, its text, and its button when it has one.
+/// The page of a message of a brand: its subject as the heading, its text, and its button when it has one. An address
+/// of the button that ends the text goes under the button, in small letters.
 #[must_use]
 pub fn page(brand: &Brand, language: &str, subject: &str, text: &str, action: Option<&Action>) -> String {
     let colour = colour(&brand.colour);
@@ -156,10 +157,19 @@ pub fn page(brand: &Brand, language: &str, subject: &str, text: &str, action: Op
             )
         },
     );
+    let address = action.and_then(|action| {
+        text.trim_end()
+            .strip_suffix(action.url.as_str())
+            .map(|rest| (rest, &action.url))
+    });
+    let (text, spelled) = address.map_or((text, String::new()), |(rest, url)| {
+        let small = "margin:0 0 20px;font-size:13px;color:#5b6675;";
+        (rest, format!("<p style=\"{small}\">{}</p>", linked(url)))
+    });
     let button = action.map_or_else(String::new, |action| {
         format!(
-            "<p style=\"margin:8px 0 20px;\"><a href=\"{}\" style=\"display:inline-block;background:{colour};color:{on};\
-             text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px;\">{}</a></p>",
+            "<p style=\"margin:8px 0 16px;\"><a href=\"{}\" style=\"display:inline-block;background:{colour};color:{on};\
+             text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px;\">{}</a></p>{spelled}",
             escape(&action.url),
             escape(&action.label)
         )

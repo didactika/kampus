@@ -25,7 +25,7 @@
   "admin.brand.remove": "Quitar",
   "admin.brand.removed": "Quitado; vuelve a aplicarse el de arriba.",
   "admin.brand.saved": "Marca guardada.",
-  "admin.brand.title": "Logotipo y símbolo",
+  "admin.brand.title": "Nombre, logotipo y símbolo",
   "admin.brand.too_large": "La imagen supera 1 MB.",
   "admin.brand.type": "Use una imagen PNG, JPEG o WebP.",
   "admin.catalogue.attribute.category": "Categoría",
