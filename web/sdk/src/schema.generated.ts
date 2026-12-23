@@ -8183,6 +8183,8 @@ export type components = {
             id: string;
             /** @description Its items, from the lowest to the highest. */
             items: string[];
+            /** @description The name people read. */
+            name: string;
             /**
              * Format: uuid
              * @description The scope it is defined in; it is available there and below.
@@ -23369,7 +23371,8 @@ export interface operations {
                          */
                         feedback?: string | null;
                         /**
-                         * @description The grade, for a numeric record.
+                         * @description The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken
+                         *     away.
                          * @default null
                          */
                         raw?: string | number | null;
@@ -24028,10 +24031,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Its code. */
-                    code: string;
+                    /**
+                     * @description The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.
+                     * @default null
+                     */
+                    code?: string | null;
                     /** @description Its items, from the lowest to the highest. */
                     items: string[];
+                    /**
+                     * @description The name people read, of 1 to 60 characters.
+                     * @default
+                     */
+                    name?: string;
                 };
             };
         };

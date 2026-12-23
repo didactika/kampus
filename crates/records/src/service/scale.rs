@@ -39,6 +39,7 @@ use std::collections::HashSet;
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, Result};
+use kampus_courses::support::fold::fold;
 use kampus_courses::{Course, CourseId};
 use rust_decimal::Decimal;
 use sqlx::{PgConnection, Row};
@@ -46,7 +47,9 @@ use sqlx::{PgConnection, Row};
 use super::problem;
 use crate::permissions::{MANAGE, VIEW_OWN};
 use crate::support::letters::letter_for;
-use crate::{Band, GradeType, LetterSet, LetterSetId, RecordFields, Records, Scale, ScaleId, sql};
+use crate::{
+    Band, GradeType, LetterSet, LetterSetId, RecordFields, Records, Scale, ScaleFields, ScaleId, sql,
+};
 
 /// The most items of a scale.
 const ITEMS_LIMIT: usize = 50;
@@ -54,12 +57,52 @@ const ITEMS_LIMIT: usize = 50;
 /// The most characters of an item or a letter.
 const TEXT_LIMIT: usize = 60;
 
+/// The most characters of the name of a scale.
+const NAME_LIMIT: usize = 60;
+
+/// The most characters of the code of a scale.
+const CODE_LIMIT: usize = 40;
+
+/// Whether a text may be the code of a scale.
+fn is_code(code: &str) -> bool {
+    !code.is_empty()
+        && code.len() <= CODE_LIMIT
+        && code
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// The code a name gives among those taken: its letters and digits without accents, its words joined with underscores,
+/// and a number when another scale has it. A name without a letter of the Latin alphabet or a digit gives `scale`.
+fn code_from(name: &str, taken: &HashSet<String>) -> String {
+    let folded = fold(name);
+    let words: Vec<&str> = folded
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut code = words.join("_");
+    if code.is_empty() {
+        "scale".clone_into(&mut code);
+    }
+    code.truncate(CODE_LIMIT);
+    let free = |candidate: &String| !taken.contains(candidate);
+    std::iter::once(code.clone())
+        .chain((2..=taken.len() + 2).map(|n| {
+            let number = format!("_{n}");
+            let stem = &code[..code.len().min(CODE_LIMIT - number.len())];
+            format!("{stem}{number}")
+        }))
+        .find(free)
+        .unwrap_or(code)
+}
+
 /// A scale from its row.
 fn scale(row: &sqlx::postgres::PgRow) -> Scale {
     Scale {
         id: ScaleId::from_uuid(row.get("id")),
         scope: ScopeId::from_uuid(row.get("scope_id")),
         code: row.get("code"),
+        name: row.get("name"),
         version: row.get("version"),
         items: row.get("items"),
     }
@@ -86,29 +129,23 @@ impl Records {
         self.access.require(actor, MANAGE, scope).await
     }
 
-    /// Defines a scale in a scope, as the next version when the code exists there; needs `records.manage`
-    /// in the scope.
+    /// Defines a scale in a scope; needs `records.manage` in the scope. With a code, it is the next version of the
+    /// scale the scope has with it, or its own definition of one from above; without one it is a new scale, whose code
+    /// comes from its name and is not that of any scale of the scope or above, so it hides none.
     ///
     /// # Errors
     ///
-    /// `permission_denied`, `validation` (`records.scale_invalid`): a code of lowercase letters, digits and
-    /// underscores, and two to fifty different items.
-    pub async fn define_scale(
-        &self,
-        actor: &Actor,
-        scope: ScopeId,
-        code: &str,
-        items: Vec<String>,
-    ) -> Result<Scale> {
+    /// `permission_denied`, `validation` (`records.scale_invalid`): a name of 1 to 60 characters, a code of lowercase
+    /// letters, digits and underscores, and two to fifty different items.
+    pub async fn define_scale(&self, actor: &Actor, scope: ScopeId, fields: ScaleFields) -> Result<Scale> {
         self.access.require(actor, MANAGE, scope).await?;
-        let items: Vec<String> = items.iter().map(|i| i.trim().to_owned()).collect();
+        let items: Vec<String> = fields.items.iter().map(|i| i.trim().to_owned()).collect();
+        let name = fields.name.trim();
         let mut problems = Vec::new();
-        if code.is_empty()
-            || code.len() > 40
-            || !code
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-        {
+        if name.is_empty() || name.chars().count() > NAME_LIMIT {
+            problems.push(problem("name", "length"));
+        }
+        if fields.code.as_deref().is_some_and(|c| !is_code(c)) {
             problems.push(problem("code", "format"));
         }
         let different: HashSet<&String> = items.iter().collect();
@@ -127,21 +164,40 @@ impl Records {
         }
         let mut tx = self.db.begin().await?;
         self.versioning_in(&mut tx, "scale", scope).await?;
+        let code = match fields.code {
+            Some(code) => code,
+            None => self.new_code_in(&mut tx, scope, name).await?,
+        };
         let row = sqlx::query(sql(format!(
-            "insert into {t} (id, scope_id, code, version, items)
-             select $1, $2, $3, coalesce(max(version), 0) + 1, $4 from {t} where scope_id = $2 and code = $3
-             returning id, scope_id, code, version, items",
+            "insert into {t} (id, scope_id, code, name, version, items)
+             select $1, $2, $3, $5, coalesce(max(version), 0) + 1, $4 from {t} where scope_id = $2 and code = $3
+             returning id, scope_id, code, name, version, items",
             t = self.table("scale")
         )))
         .bind(ScaleId::generate().as_uuid())
         .bind(scope.as_uuid())
-        .bind(code)
+        .bind(&code)
         .bind(&items)
+        .bind(name)
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(scale(&row))
+    }
+
+    /// The code of a new scale of a scope, from its name: no scale of the scope or above has it, nor had it.
+    async fn new_code_in(&self, conn: &mut PgConnection, scope: ScopeId, name: &str) -> Result<String> {
+        let chain = self.chain_in(conn, scope).await?;
+        let taken: Vec<String> = sqlx::query_scalar(sql(format!(
+            "select distinct code from {} where scope_id = any($1)",
+            self.table("scale")
+        )))
+        .bind(chain.iter().map(ScopeId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(code_from(name, &taken.into_iter().collect()))
     }
 
     /// Makes the definitions of a scope come one after another, so two people who define one at once get two versions.
@@ -208,7 +264,7 @@ impl Records {
             return Ok(Vec::new());
         }
         let rows = sqlx::query(sql(format!(
-            "select id, scope_id, code, version, items from {} where id = any($1) order by code, version, id",
+            "select id, scope_id, code, name, version, items from {} where id = any($1) order by code, version, id",
             self.table("scale")
         )))
         .bind(ids)
@@ -218,7 +274,7 @@ impl Records {
         Ok(rows.iter().map(scale).collect())
     }
 
-    /// The scales available in a scope: the latest version of each code defined there or above, the nearest
+    /// The scales available in a scope, by name: the latest version of each code defined there or above, the nearest
     /// definition winning.
     ///
     /// # Errors
@@ -234,7 +290,7 @@ impl Records {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let chain = self.chain_in(&mut conn, scope).await?;
         let rows = sqlx::query(sql(format!(
-            "select id, scope_id, code, version, items from {} where scope_id = any($1) and withdrawn_at is null
+            "select id, scope_id, code, name, version, items from {} where scope_id = any($1) and withdrawn_at is null
              order by version desc, code",
             self.table("scale")
         )))
@@ -252,7 +308,7 @@ impl Records {
                 }
             }
         }
-        found.sort_by(|a, b| a.code.cmp(&b.code));
+        found.sort_by_cached_key(|s| (fold(&s.name), s.code.clone()));
         Ok(found)
     }
 
@@ -276,7 +332,7 @@ impl Records {
     ) -> Result<Scale> {
         let chain = self.chain_in(conn, course.scope).await?;
         sqlx::query(sql(format!(
-            "select id, scope_id, code, version, items from {} where id = $1 and scope_id = any($2)",
+            "select id, scope_id, code, name, version, items from {} where id = $1 and scope_id = any($2)",
             self.table("scale")
         )))
         .bind(id.as_uuid())

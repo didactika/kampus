@@ -378,8 +378,21 @@ async fn a_course_is_graded_with_a_scale_and_shown_with_letters() {
         answer.body
     };
 
-    let scale = json!({ "code": "quality", "items": ["Poor", "Good", "Excellent"] });
+    let items = json!(["Poor", "Good", "Excellent"]);
+    let nameless = site
+        .call(
+            Method::POST,
+            &format!("{scopes}/scales"),
+            Some(&admin),
+            &[],
+            Some(json!({ "items": items })),
+        )
+        .await;
+    assert_eq!(nameless.status, 422);
+    assert_eq!(nameless.body["fields"][0]["field"], "name", "{}", nameless.body);
+    let scale = json!({ "name": "Quality", "items": items });
     let scale = send(Method::POST, format!("{scopes}/scales"), Some(scale)).await;
+    assert_eq!(scale["code"], "quality");
     let bands =
         json!({ "bands": [{ "min_percent": 0, "letter": "F" }, { "min_percent": 60, "letter": "A" }] });
     send(Method::POST, format!("{scopes}/letters"), Some(bands)).await;
@@ -398,6 +411,15 @@ async fn a_course_is_graded_with_a_scale_and_shown_with_letters() {
         Some(grades),
     )
     .await;
+    let grades = format!("/api/v1/records/records/{record}/grades");
+    let empty = json!({ "grades": [{ "account": lea_id, "raw": null }] });
+    let taken = send(Method::PUT, grades.clone(), Some(empty.clone())).await;
+    assert_eq!(taken[0]["changed"], true);
+    assert!(taken[0]["grade"]["final"].is_null(), "{taken}");
+    let again = send(Method::PUT, grades.clone(), Some(empty)).await;
+    assert_eq!(again[0]["changed"], false);
+    let anew = json!({ "grades": [{ "account": lea_id, "raw": 2 }] });
+    send(Method::PUT, grades, Some(anew)).await;
     let category = json!({ "name": "Orals", "method": "mean" });
     let category = send(Method::POST, format!("{base}/records/categories"), Some(category)).await;
     let to = json!({ "category": category["id"], "place": { "at": "last" } });

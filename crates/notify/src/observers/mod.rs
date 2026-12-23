@@ -101,7 +101,7 @@ fn payload<T: serde::de::DeserializeOwned>(run: &EventRun<'_>, field: &str) -> R
         .map_err(|_| Error::validation("notify.event_invalid", vec![]))
 }
 
-/// Tells a person about a new grade when they may see it: a grade that is hidden is not announced.
+/// Tells a person about a new grade when they may see it: a grade that is hidden, or was taken away, is not announced.
 fn notify_grade_posted(run: EventRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let record: RecordId = payload(&run, "record")?;
@@ -111,7 +111,11 @@ fn notify_grade_posted(run: EventRun<'_>) -> JobFuture<'_> {
         let shown = records
             .grades_for(&Actor::Principal(account), course, account)
             .await
-            .is_ok_and(|grades| grades.iter().any(|g| g.record == record));
+            .is_ok_and(|grades| {
+                grades
+                    .iter()
+                    .any(|g| g.record == record && (g.final_value.is_some() || g.text.is_some()))
+            });
         if !shown {
             return Ok(());
         }

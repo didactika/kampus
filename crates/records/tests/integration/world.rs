@@ -43,7 +43,7 @@ use kampus_courses::{CampusMembers, CategoryFields, Course, CourseFields, Course
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
-use kampus_records::Records;
+use kampus_records::{Records, ScaleFields};
 use serde_json::json;
 
 /// The password of every account of these tests.
@@ -82,25 +82,56 @@ pub(crate) fn who(actor: &Actor) -> kampus_access::PrincipalId {
     }
 }
 
-/// Builds the world.
-#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
-pub(crate) async fn world() -> World {
+/// The modules of the installation, in the order they are upgraded.
+pub(crate) const INSTALLED: [&kampus_module::Module; 10] = [
+    &kampus_events::MODULE,
+    &kampus_tasks::MODULE,
+    &kampus_access::MODULE,
+    &kampus_identity::MODULE,
+    &kampus_settings::MODULE,
+    &kampus_files::MODULE,
+    &kampus_customise::MODULE,
+    &kampus_courses::MODULE,
+    &kampus_activities::MODULE,
+    &kampus_records::MODULE,
+];
+
+/// A database of its own, still empty.
+pub(crate) async fn database() -> Database {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("v{}_", &simple[simple.len() - 6..]).parse().unwrap();
-    let db = Database::connect(&url, prefix, 4).await.unwrap();
-    let modules = [
-        &kampus_events::MODULE,
-        &kampus_tasks::MODULE,
-        &kampus_access::MODULE,
-        &kampus_identity::MODULE,
-        &kampus_settings::MODULE,
-        &kampus_files::MODULE,
-        &kampus_customise::MODULE,
-        &kampus_courses::MODULE,
-        &kampus_activities::MODULE,
-        &kampus_records::MODULE,
-    ];
+    Database::connect(&url, prefix, 4).await.unwrap()
+}
+
+/// Drops the installation of a database.
+pub(crate) async fn discard(db: Database) {
+    for module in INSTALLED.iter().map(|m| m.schema().module).chain(["db"]) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "drop schema if exists {} cascade",
+            db.prefix().schema(module)
+        )))
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    db.close().await;
+}
+
+/// A scale with a code, read by a name of its own.
+pub(crate) fn scale_of(code: &str, items: &[&str]) -> ScaleFields {
+    ScaleFields {
+        code: Some(code.to_owned()),
+        name: format!("The {code} scale"),
+        items: items.iter().map(|i| (*i).to_owned()).collect(),
+    }
+}
+
+/// Builds the world.
+#[allow(clippy::too_many_lines, reason = "one installation written top to bottom")]
+pub(crate) async fn world() -> World {
+    let db = database().await;
+    let modules = INSTALLED;
     let schemas: Vec<_> = modules.iter().map(|m| m.schema()).collect();
     Upgrader::new(&db, &schemas, "0.1.0").apply(true).await.unwrap();
     let clock = Arc::new(SystemClock);
@@ -257,27 +288,6 @@ impl World {
 
     /// Drops the installation.
     pub(crate) async fn drop(self) {
-        for module in [
-            "records",
-            "activities",
-            "files",
-            "courses",
-            "customise",
-            "settings",
-            "identity",
-            "access",
-            "tasks",
-            "events",
-            "db",
-        ] {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                "drop schema if exists {} cascade",
-                self.db.prefix().schema(module)
-            )))
-            .execute(self.db.pool())
-            .await
-            .unwrap();
-        }
-        self.db.close().await;
+        discard(self.db).await;
     }
 }

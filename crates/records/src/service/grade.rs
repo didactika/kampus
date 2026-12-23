@@ -70,12 +70,35 @@ fn feedback_of(feedback: Option<&str>, problems: &mut Vec<kampus_common::FieldEr
     feedback.map(str::to_owned)
 }
 
-/// A grade the record accepts: a number inside its range or a text, and the feedback cleaned up.
+/// Whether a write takes the grade away: it gives neither a number nor a text.
+fn takes_away(write: &GradeWrite) -> bool {
+    write.raw.is_none() && write.text.as_deref().is_none_or(|t| t.trim().is_empty())
+}
+
+/// The grade of a person who has none.
+fn ungraded(record: RecordId, account: PrincipalId) -> Grade {
+    Grade {
+        record,
+        account,
+        raw: None,
+        final_value: None,
+        text: None,
+        overridden: false,
+        excluded: false,
+        hidden_until: None,
+        locked_at: None,
+        version: 0,
+    }
+}
+
+/// A grade the record accepts: a number inside its range, a text, or nothing to take the grade away, and the feedback
+/// cleaned up.
 fn checked(record: &Record, write: &GradeWrite) -> Result<(Option<Decimal>, Option<String>, Option<String>)> {
     let mut problems = Vec::new();
     let mut raw = None;
     let mut text = None;
     match record.grade_type {
+        _ if takes_away(write) => {}
         GradeType::Value => match write.raw {
             Some(value) if fits_grade(value) && value >= record.min && value <= record.max => {
                 raw = Some(value.round_dp(5));
@@ -194,7 +217,7 @@ impl Records {
 
     /// Writes grades on a record that takes them, each an upsert on the record and the person that changes nothing when
     /// the same grade arrives again, and otherwise keeps an entry and publishes one event. New feedback on the same
-    /// grade is a change of its own.
+    /// grade is a change of its own. A write without a grade takes away the one there is, never an override.
     async fn write_in(
         &self,
         conn: &mut PgConnection,
@@ -208,6 +231,19 @@ impl Records {
         let mut changes = Vec::with_capacity(writes.len());
         for write in writes {
             let (raw, text, feedback) = checked(stored, write)?;
+            if takes_away(write)
+                && feedback.is_none()
+                && self
+                    .grade_in(conn, stored.id, write.account, true)
+                    .await?
+                    .is_none()
+            {
+                changes.push(GradeChange {
+                    grade: ungraded(stored.id, write.account),
+                    changed: false,
+                });
+                continue;
+            }
             let counts = raw.map(|r| counted(stored, r));
             let row = sqlx::query(sql(format!(
                 "insert into {t} (record_id, account_id, raw, \"final\", \"text\") values ($1, $2, $3, $4, $5)
@@ -277,7 +313,7 @@ impl Records {
     }
 
     /// Sets the grades of people on a record, all or none; needs `records.grade` in the course. The same
-    /// grade sent twice changes nothing.
+    /// grade sent twice changes nothing, and one without a number nor a text takes away the grade given.
     ///
     /// # Errors
     ///
