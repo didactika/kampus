@@ -49,7 +49,7 @@ import { Button, Row, RowList, SectionCard, SelectField, StatusBadge, TextField 
 import { browserApi } from "../../../api/browser";
 import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { type Named, type PrivacyRequest, stateTone } from "../../privacy/types";
+import { type Named, type PrivacyRequest, REQUEST_KINDS, REQUEST_STATES, stateTone } from "../../privacy/types";
 import { EmptyState } from "../../shell/EmptyState";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
@@ -61,10 +61,6 @@ export interface RequestsPage {
   readonly items: readonly Named<PrivacyRequest>[];
   readonly next: string | null;
 }
-
-/** The kinds and the states a request is kept by. */
-export const KINDS = ["export", "deletion"] as const;
-export const STATES = ["awaiting_approval", "pending", "held", "completed", "rejected", "failed", "expired"] as const;
 
 /** The props of `RequestsDesk`. */
 export interface RequestsDeskProps {
@@ -124,8 +120,8 @@ export function RequestsDesk({ campus, first, kind, state, decides }: RequestsDe
     >
       <Stack spacing={2}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <SelectField label={t("admin.privacy.kind")} width="short" value={kind} onChange={(value) => keep({ kind: value })} options={[{ value: "", label: t("admin.privacy.any") }, ...KINDS.map((k) => ({ value: k, label: t(`privacy.kind.${k}`) }))]} />
-          <SelectField label={t("admin.privacy.state")} width="short" value={state} onChange={(value) => keep({ state: value })} options={[{ value: "", label: t("admin.privacy.any") }, ...STATES.map((s) => ({ value: s, label: t(`privacy.state.${s}`) }))]} />
+          <SelectField label={t("admin.privacy.kind")} width="short" value={kind} onChange={(value) => keep({ kind: value })} options={[{ value: "", label: t("admin.privacy.any") }, ...REQUEST_KINDS.map((k) => ({ value: k, label: t(`privacy.kind.${k}`) }))]} />
+          <SelectField label={t("admin.privacy.state")} width="short" value={state} onChange={(value) => keep({ state: value })} options={[{ value: "", label: t("admin.privacy.any") }, ...REQUEST_STATES.map((s) => ({ value: s, label: t(`privacy.state.${s}`) }))]} />
         </Stack>
         {requests.length ? (
           <RowList label={t("admin.privacy.requests")}>
@@ -169,7 +165,7 @@ export function RequestsDesk({ campus, first, kind, state, decides }: RequestsDe
       <DecisionDialog request={deciding} onClose={() => setDeciding(null)} />
       <FormDialog open={asking} title={t("admin.privacy.ask")} lead={t("admin.privacy.ask.lead")} submit={t("admin.privacy.ask.send")} icon="send" busy={busy} ready={draft.account !== null && (draft.kind === "export" || draft.reason.trim().length > 0)} onSubmit={() => void ask()} onClose={() => setAsking(false)}>
         <AccountPicker campus={campus} value={draft.account} onChange={(account) => setDraft({ ...draft, account })} />
-        <SelectField label={t("admin.privacy.kind")} width="medium" value={draft.kind} onChange={(value) => setDraft({ ...draft, kind: value })} options={KINDS.map((k) => ({ value: k, label: t(`privacy.kind.${k}`) }))} />
+        <SelectField label={t("admin.privacy.kind")} width="medium" value={draft.kind} onChange={(value) => setDraft({ ...draft, kind: value })} options={REQUEST_KINDS.map((k) => ({ value: k, label: t(`privacy.kind.${k}`) }))} />
         {draft.kind === "deletion" ? <TextField label={t("privacy.deletion.reason")} required multiline minRows={2} value={draft.reason} inputProps={{ maxLength: 2000 }} onChange={(event) => setDraft({ ...draft, reason: event.target.value })} /> : null}
       </FormDialog>
     </SectionCard>

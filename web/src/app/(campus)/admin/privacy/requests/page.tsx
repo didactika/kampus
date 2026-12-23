@@ -39,7 +39,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import { KINDS, RequestsDesk, type RequestsPage, STATES } from "../../../../../features/admin/privacy/RequestsDesk";
+import { RequestsDesk, type RequestsPage } from "../../../../../features/admin/privacy/RequestsDesk";
+import { REQUEST_KINDS, REQUEST_STATES } from "../../../../../features/privacy/types";
+import { abilitiesIn } from "../../../../../features/session/abilities";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
 import { requestI18n } from "../../../../../i18n/server";
@@ -53,15 +55,15 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The requests, kept by `?kind=` and `?state=`. */
 export default async function PrivacyRequestsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ campus }, { t }, asked] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
-  const kind = KINDS.find((k) => k === asked["kind"]) ?? "";
-  const state = STATES.find((s) => s === asked["state"]) ?? "";
+  const kind = REQUEST_KINDS.find((k) => k === asked["kind"]) ?? "";
+  const state = REQUEST_STATES.find((s) => s === asked["state"]) ?? "";
   const query = new URLSearchParams({ limit: "50", ...(kind ? { kind } : {}), ...(state ? { state } : {}) });
-  const [first, waiting] = await Promise.all([optional<RequestsPage | null>(`/privacy/campuses/${campus}/requests?${query.toString()}`, null), optional<readonly unknown[] | null>("/privacy/requests/awaiting", null)]);
+  const [first, can] = await Promise.all([optional<RequestsPage | null>(`/privacy/campuses/${campus}/requests?${query.toString()}`, null), abilitiesIn(campus)]);
   if (!first) notFound();
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("admin.page.privacy.requests")} lead={t("admin.privacy.requests.page")} />
-      <RequestsDesk key={`${kind}/${state}`} campus={campus} first={first} kind={kind} state={state} decides={waiting !== null} />
+      <RequestsDesk key={`${kind}/${state}`} campus={campus} first={first} kind={kind} state={state} decides={can.has("privacy.request.approve")} />
     </Stack>
   );
 }

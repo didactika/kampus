@@ -91,7 +91,7 @@ export function FormDialog({ open, title, lead, submit, icon = "check", busy = f
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth={maxWidth}>
-      <Box component="form" noValidate onSubmit={send} sx={{ display: "contents" }}>
+      <Box component="form" method="post" noValidate onSubmit={send} sx={{ display: "contents" }}>
         <DialogTitle sx={{ overflowWrap: "anywhere" }}>{shown.title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>

@@ -84,7 +84,7 @@ export function RecoveryRequest() {
   return (
     <>
       <StepHeading title={t("recovery.title")} lead={t("recovery.lead")} />
-      <Stack component="form" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={t("recovery.title")}>
+      <Stack component="form" method="post" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={t("recovery.title")}>
         <TextField
           name="email"
           type="email"

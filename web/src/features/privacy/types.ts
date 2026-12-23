@@ -60,6 +60,12 @@ export interface PrivacyRequest {
   readonly items: readonly { readonly category: string; readonly state: string; readonly error: string | null }[];
 }
 
+/** What a person may ask about their data. */
+export const REQUEST_KINDS = ["export", "deletion"] as const;
+
+/** The states a request goes through. */
+export const REQUEST_STATES = ["awaiting_approval", "pending", "held", "completed", "rejected", "failed", "expired"] as const;
+
 /** Something about a person, with their name. */
 export type Named<T> = T & { readonly name: string };
 

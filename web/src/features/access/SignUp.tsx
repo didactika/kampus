@@ -94,7 +94,7 @@ export function SignUp({ policies }: { readonly policies: readonly Policy[] }) {
   return (
     <>
       <StepHeading title={t("signup.title")} lead={t("signup.lead")} />
-      <Stack component="form" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={t("signup.title")}>
+      <Stack component="form" method="post" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={t("signup.title")}>
         <TextField
           name="email"
           type="email"

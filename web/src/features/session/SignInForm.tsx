@@ -150,7 +150,7 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
   return (
     <>
       <AuthHeading title={t("signin.welcome")} lead={t("signin.lead")} />
-      <Stack spacing={2.5} component="form" onSubmit={(event) => void submit(event)} aria-label={t("signin.title")}>
+      <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void submit(event)} aria-label={t("signin.title")}>
         {notice ? (
           <Alert severity="success" role="status">
             {notice}
@@ -237,7 +237,7 @@ function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pendi
     <>
       <AuthHeading title={t("factor.title")} lead={method ? t("factor.lead") : t("factor.none")} />
       {method ? (
-        <Stack spacing={2.5} component="form" onSubmit={(event) => void verify(event)} aria-label={t("factor.title")}>
+        <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void verify(event)} aria-label={t("factor.title")}>
           {pending.methods.length > 1 ? (
             <ToggleButtonGroup
               exclusive
