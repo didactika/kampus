@@ -98,6 +98,16 @@ pub(super) const OPERATIONS: &[Operation] = &[
     )
     .body::<LinkBody>()
     .no_content(),
+    Operation::get(
+        "/me/identity-links",
+        "The identities of providers linked to the account",
+    )
+    .returns::<Vec<crate::service::link::IdentityLink>>(),
+    Operation::delete(
+        "/me/identity-links/{id}",
+        "Take an identity of a provider away from the account",
+    )
+    .no_content(),
 ];
 
 /// An added second factor.
@@ -132,7 +142,8 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/me/second-factors/email", post(add_email))
         .route("/me/second-factors/{id}", delete(remove_factor))
         .route("/me/recovery-codes", post(recovery_codes))
-        .route("/me/identity-links", post(confirm_link))
+        .route("/me/identity-links", get(links).post(confirm_link))
+        .route("/me/identity-links/{id}", delete(unlink))
 }
 
 /// A change of password.
@@ -402,6 +413,24 @@ async fn confirm_link(
     shared
         .identity()?
         .confirm_link(caller.session()?, &body.link)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The identities linked to the caller's account.
+async fn links(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
+    Ok(Json(shared.identity()?.identity_links(caller.session()?).await?).into_response())
+}
+
+/// Takes an identity away from the caller's account.
+async fn unlink(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(link): Path<String>,
+) -> ApiResult<StatusCode> {
+    shared
+        .identity()?
+        .remove_identity_link(caller.session()?, id(&link)?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

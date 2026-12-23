@@ -1853,6 +1853,44 @@
         ],
         "type": "object"
       },
+      "Door": {
+        "description": "What a person finds at the door of a course.",
+        "properties": {
+          "enrolled": {
+            "description": "Whether they take part in it now.",
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "The courses they must complete first.",
+            "items": {
+              "$ref": "#/components/schemas/Missing"
+            },
+            "type": "array"
+          },
+          "request": {
+            "description": "Their request that waits for a decision, if any.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ways": {
+            "description": "The ways in they may take by themselves; none for someone who takes part or may not enrol themselves.",
+            "items": {
+              "$ref": "#/components/schemas/WayIn"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enrolled",
+          "request",
+          "missing",
+          "ways"
+        ],
+        "type": "object"
+      },
       "Ended": {
         "description": "How many sessions ended.",
         "properties": {
@@ -3515,6 +3553,54 @@
         ],
         "type": "object"
       },
+      "IdentityLink": {
+        "description": "An identity of a provider linked to an account.",
+        "properties": {
+          "email": {
+            "description": "The email the provider gave when it was linked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The link.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_used_at": {
+            "description": "When it was last used to sign in.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linked_at": {
+            "description": "When it was linked.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of the provider, as the sign-in page shows it.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The provider.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "name",
+          "email",
+          "linked_at",
+          "last_used_at"
+        ],
+        "type": "object"
+      },
       "Import": {
         "description": "An import of a package into a scope.",
         "properties": {
@@ -4360,6 +4446,25 @@
           }
         ]
       },
+      "Missing": {
+        "description": "A course a person must complete before joining another.",
+        "properties": {
+          "course": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its full name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course",
+          "name"
+        ],
+        "type": "object"
+      },
       "Module": {
         "description": "A course module: one activity or material placed in a section, with a scope of its own under it.",
         "properties": {
@@ -4901,6 +5006,48 @@
         "required": [
           "course_module",
           "marked"
+        ],
+        "type": "object"
+      },
+      "OwnRequest": {
+        "description": "A request of a person that waits for a decision.",
+        "properties": {
+          "course": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "course_name": {
+            "description": "The full name of the course.",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When they asked.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The request.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "What the person wrote.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "course",
+          "course_name",
+          "message",
+          "created_at"
         ],
         "type": "object"
       },
@@ -5937,12 +6084,36 @@
           "linking_policy": {
             "$ref": "#/components/schemas/LinkingPolicy",
             "description": "Its linking policy."
+          },
+          "name": {
+            "description": "The name people know it by.",
+            "type": "string"
           }
         },
         "required": [
           "id",
+          "name",
           "issuer",
           "linking_policy"
+        ],
+        "type": "object"
+      },
+      "ProviderOption": {
+        "description": "A provider people sign in through.",
+        "properties": {
+          "id": {
+            "description": "The provider, whose sign-in starts at `/auth/oidc/{id}/start`.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name people know it by.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -7660,6 +7831,27 @@
           }
         ]
       },
+      "SignInOptions": {
+        "description": "How people come into a campus.",
+        "properties": {
+          "providers": {
+            "description": "The providers people sign in through.",
+            "items": {
+              "$ref": "#/components/schemas/ProviderOption"
+            },
+            "type": "array"
+          },
+          "self_sign_up": {
+            "description": "Whether visitors may sign up by themselves.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "self_sign_up",
+          "providers"
+        ],
+        "type": "object"
+      },
       "SignedUrl": {
         "description": "A link that reads one file for a few minutes, without signing in.",
         "properties": {
@@ -8749,6 +8941,87 @@
               "until"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "WayIn": {
+        "description": "A way into a course a person may take by themselves.",
+        "properties": {
+          "closes_at": {
+            "description": "When it closes.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "description": "How many days the enrolment lasts, when it ends.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "instance": {
+            "description": "The enrolment instance to enrol through.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "needs_approval": {
+            "description": "Whether someone decides before the person is in.",
+            "type": "boolean"
+          },
+          "needs_key": {
+            "description": "Whether it asks for a key.",
+            "type": "boolean"
+          },
+          "opens_at": {
+            "description": "When it opens, when that is still to come.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/WayState",
+            "description": "Whether it can be taken now."
+          }
+        },
+        "required": [
+          "instance",
+          "name",
+          "needs_key",
+          "needs_approval",
+          "state",
+          "opens_at",
+          "closes_at",
+          "days"
+        ],
+        "type": "object"
+      },
+      "WayState": {
+        "description": "Whether a way in can be taken now.",
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "It can.",
+            "type": "string"
+          },
+          {
+            "const": "not_yet",
+            "description": "It opens later.",
+            "type": "string"
+          },
+          {
+            "const": "full",
+            "description": "It has no places left.",
+            "type": "string"
           }
         ]
       },
@@ -23240,6 +23513,55 @@
         ]
       }
     },
+    "/enrol/courses/{id}/door": {
+      "get": {
+        "operationId": "get_enrol_courses_id_door",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Door"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller finds at the door of a course: whether they are in, what they must do first and the ways in they may take",
+        "tags": [
+          "enrol"
+        ]
+      }
+    },
     "/enrol/courses/{id}/enrolment-instances": {
       "get": {
         "operationId": "get_enrol_courses_id_enrolment_instances",
@@ -24818,6 +25140,49 @@
         ]
       }
     },
+    "/enrol/me/requests": {
+      "get": {
+        "operationId": "get_enrol_me_requests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnRequest"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The requests of the caller that wait for a decision",
+        "tags": [
+          "enrol"
+        ]
+      }
+    },
     "/files/content/{id}": {
       "get": {
         "operationId": "get_files_content_id",
@@ -25548,6 +25913,57 @@
           }
         ],
         "summary": "An account, with its version as ETag",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/identity/accounts/{id}/invitation": {
+      "post": {
+        "operationId": "post_identity_accounts_id_invitation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Send the invitation of an account again, with a new link",
         "tags": [
           "identity"
         ]
@@ -26445,6 +26861,46 @@
           }
         ],
         "summary": "Send the browser to the provider to sign in",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/identity/auth/options": {
+      "get": {
+        "operationId": "get_identity_auth_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "How people come into the campus: whether they may sign up, and the providers they sign in through",
         "tags": [
           "identity"
         ]
@@ -27616,6 +28072,14 @@
                   "linking_policy": {
                     "description": "`subject_only`, `verified_email` or `confirm`.",
                     "type": "string"
+                  },
+                  "name": {
+                    "default": null,
+                    "description": "The name people know it by; the host of its issuer when left out.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -27848,6 +28312,47 @@
       }
     },
     "/identity/me/identity-links": {
+      "get": {
+        "operationId": "get_identity_me_identity_links",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IdentityLink"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The identities of providers linked to the account",
+        "tags": [
+          "identity"
+        ]
+      },
       "post": {
         "operationId": "post_identity_me_identity_links",
         "parameters": [
@@ -27905,6 +28410,57 @@
           }
         ],
         "summary": "Link an identity a provider vouched for to the account",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/identity/me/identity-links/{id}": {
+      "delete": {
+        "operationId": "delete_identity_me_identity_links_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take an identity of a provider away from the account",
         "tags": [
           "identity"
         ]

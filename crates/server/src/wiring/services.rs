@@ -268,6 +268,7 @@ impl Services {
             .with(HttpSettings {
                 api_url,
                 site_url: parts.site_url,
+                client_url: parts.client_url,
             });
         Self {
             access,

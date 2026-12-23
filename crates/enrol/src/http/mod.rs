@@ -131,6 +131,13 @@ const ENROL: &[Operation] = &[
     )
     .body::<Decision>()
     .returns::<crate::Request>(),
+    Operation::get(
+        "/courses/{id}/door",
+        "What the caller finds at the door of a course: whether they are in, what they must do first and the ways in they may take",
+    )
+    .returns::<crate::service::way_in::Door>(),
+    Operation::get("/me/requests", "The requests of the caller that wait for a decision")
+        .returns::<Vec<crate::service::way_in::OwnRequest>>(),
     Operation::delete(
         "/enrolment-requests/{id}",
         "Withdraw the caller's own enrolment request",
@@ -177,6 +184,8 @@ pub fn routes(context: &ServiceContext) -> Router {
             get(enrolment).put(update_enrolment).delete(remove_enrolment),
         )
         .route("/courses/{id}/enrolment-requests", get(requests))
+        .route("/courses/{id}/door", get(door))
+        .route("/me/requests", get(own_requests))
         .route("/enrolment-requests/{id}/decision", put(decide))
         .route("/enrolment-requests/{id}", axum::routing::delete(withdraw))
         .merge(references::routes())
@@ -580,4 +589,21 @@ async fn withdraw(
         .withdraw_request(&caller.actor, id(&request)?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// What the caller finds at the door of a course.
+async fn door(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.enrol()?.door(&caller.actor, id(&course)?).await?).into_response())
+}
+
+/// The requests of the caller that wait for a decision.
+async fn own_requests(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.enrol()?.own_requests(&caller.actor).await?).into_response())
 }

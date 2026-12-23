@@ -50,6 +50,7 @@ mod completion;
 mod conditions;
 mod courses;
 mod customise;
+mod doors;
 mod enrol;
 mod files;
 mod http;

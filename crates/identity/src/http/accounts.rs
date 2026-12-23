@@ -79,6 +79,11 @@ pub(super) const OPERATIONS: &[Operation] = &[
     .creates::<Identified<AccountId>>(),
     Operation::get("/accounts/{id}", "An account, with its version as ETag").returns::<crate::Account>(),
     Operation::post(
+        "/accounts/{id}/invitation",
+        "Send the invitation of an account again, with a new link",
+    )
+    .accepted(),
+    Operation::post(
         "/accounts/{id}/transitions",
         "Suspend, reactivate or delete an account",
     )
@@ -131,6 +136,7 @@ pub(super) fn routes() -> Router<Shared> {
         )
         .route("/accounts/{id}", get(account))
         .route("/accounts/{id}/transitions", post(transition))
+        .route("/accounts/{id}/invitation", post(invite_again))
         .route("/accounts/{id}/tokens", get(tokens).post(create_token))
         .route("/accounts/{id}/sessions", get(sessions).delete(end_sessions))
         .route("/accounts/{id}/sessions/{session}", delete(end_session))
@@ -568,4 +574,18 @@ async fn by_reference(
     let actor = caller.acting(identity, ACCOUNT_READ, campus).await?;
     let account = identity.account_by_reference(actor, campus, &reference).await?;
     Ok(Json(account).into_response())
+}
+
+/// Sends the invitation of an account again.
+async fn invite_again(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<StatusCode> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller.acting(identity, ACCOUNT_INVITE, campus).await?;
+    identity.invite_again(actor, account).await?;
+    Ok(StatusCode::ACCEPTED)
 }

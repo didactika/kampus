@@ -1222,6 +1222,7 @@ async fn provider(w: &World, issuer: &str, linking_policy: LinkingPolicy) -> Pro
             &w.admin,
             w.campus,
             ProviderConfig {
+                name: None,
                 issuer,
                 client: "kampus".to_owned(),
                 client_secret: "provider secret".to_owned(),
@@ -1234,7 +1235,7 @@ async fn provider(w: &World, issuer: &str, linking_policy: LinkingPolicy) -> Pro
 
 /// Signs in at the provider as its browser would, and returns the flow, the code and the state.
 async fn at_provider(w: &World, provider: ProviderId) -> (String, String, String) {
-    let start = w.identity.oidc_start(provider, REDIRECT).await.unwrap();
+    let start = w.identity.oidc_start(provider, REDIRECT, false).await.unwrap();
     let url = Url::parse(&start.authorize_url).unwrap();
     let query: BTreeMap<String, String> = url.query_pairs().into_owned().collect();
     assert_eq!(query["code_challenge_method"], "S256");
@@ -1348,6 +1349,7 @@ async fn provider_again(w: &World) -> Result<ProviderId> {
             &w.admin,
             w.campus,
             ProviderConfig {
+                name: None,
                 issuer: format!("{}/verified", std::env::var("KAMPUS_TEST_OIDC_URL").unwrap()),
                 client: "kampus".to_owned(),
                 client_secret: "provider secret".to_owned(),
@@ -1389,6 +1391,7 @@ async fn an_unverified_or_unknown_email_never_links() {
                     &manager,
                     w.campus,
                     ProviderConfig {
+                        name: None,
                         issuer: "https://accounts.example.org".to_owned(),
                         client: "kampus".to_owned(),
                         client_secret: "secret".to_owned(),
@@ -1409,7 +1412,7 @@ async fn the_owner_can_confirm_a_link() {
     let w = world().await;
     let ana = w.person("ana@example.org").await;
     let provider = provider(&w, "verified", LinkingPolicy::Confirm).await;
-    let OidcOutcome::ConfirmLink { link } = through_provider(&w, provider).await.unwrap() else {
+    let OidcOutcome::ConfirmLink { link, .. } = through_provider(&w, provider).await.unwrap() else {
         panic!("the campus asks the owner to confirm");
     };
     assert_eq!(

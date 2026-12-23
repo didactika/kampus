@@ -82,6 +82,8 @@ pub enum Notice {
     SecondFactorRemoved,
     /// An identity provider account was linked, a new way to sign in.
     IdentityLinked,
+    /// An identity provider account was taken away.
+    IdentityUnlinked,
     /// Sent to a new email: the link that confirms it.
     ConfirmNewEmail {
         /// The one-time token of the link.
@@ -107,6 +109,7 @@ impl Notice {
             Self::SecondFactorAdded => "second_factor_added",
             Self::SecondFactorRemoved => "second_factor_removed",
             Self::IdentityLinked => "identity_linked",
+            Self::IdentityUnlinked => "identity_unlinked",
             Self::ConfirmNewEmail { .. } => "confirm_new_email",
             Self::EmailChangeRequested => "email_change_requested",
         }

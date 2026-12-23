@@ -53,6 +53,7 @@ fn notices() -> Vec<Notice> {
         Notice::SecondFactorAdded,
         Notice::SecondFactorRemoved,
         Notice::IdentityLinked,
+        Notice::IdentityUnlinked,
         Notice::ConfirmNewEmail { token: "T-4".into() },
         Notice::EmailChangeRequested,
     ]
@@ -93,6 +94,7 @@ fn a_notice_with_a_link_leads_to_the_page_of_the_client_that_takes_its_token() {
             None,
             None,
             Some("https://campus.example/recovery/complete#token=T-3".to_owned()),
+            None,
             None,
             None,
             None,
