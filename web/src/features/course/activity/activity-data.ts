@@ -81,7 +81,7 @@ export async function activityData(course: string, id: string, account: string, 
     frame: {
       course: found,
       module,
-      type: { name: type ? typeName(t, type) : module.type, icon: typeIcon(type) },
+      type: { name: typeName(t, type), icon: typeIcon(type) },
       section: sections[at]?.title ?? t("course.untitled", { n: at + 1 }),
       state,
       marked: module.available ? (marks.find((m) => m.course_module === id)?.marked ?? null) : null,

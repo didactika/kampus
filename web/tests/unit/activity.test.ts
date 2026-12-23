@@ -109,6 +109,7 @@ describe("a type of activity", () => {
     expect(typeName(texts, { code: "activity_poll", summary: "One question" })).toBe("Poll");
     expect(typeName(texts, { code: "activities.page", summary: "A page of text" })).toBe("Page");
     expect(typeName(texts, { code: "activity_quiz", summary: "A quiz" })).toBe("A quiz");
+    expect(typeName(texts, undefined)).toBe("activity.type.gone");
     expect(typeIcon({ icon: "ballot" })).toBe("ballot");
     expect(typeIcon(undefined)).toBe("extension");
   });

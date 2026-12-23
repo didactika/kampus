@@ -63,7 +63,8 @@ export function typeIcon(type: Pick<ModuleType, "icon"> | undefined): string {
   return type?.icon ?? "extension";
 }
 
-/** `typeName(t, type)`: the name of a type, `<type>.type`, or that of the plugin that is the type; otherwise what it is. */
-export function typeName(t: Translate, type: Pick<ModuleType, "code" | "summary">): string {
+/** `typeName(t, type)`: the name of a type, `<type>.type`, or that of the plugin that is the type; otherwise what it is. One the site no longer has says so. */
+export function typeName(t: Translate, type: Pick<ModuleType, "code" | "summary"> | undefined): string {
+  if (!type) return t("activity.type.gone");
   return textOr(t, `${type.code}.type`, textOr(t, `${type.code}.name`, type.summary));
 }

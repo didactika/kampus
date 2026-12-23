@@ -173,7 +173,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
         {tab === "general" ? (
           <>
             <Typography variant="body2" color="text.secondary">
-              {type ? typeName(t, type) : module?.type}
+              {typeName(t, type)}
             </Typography>
             <TextField label={t("builder.module.title")} required width="long" value={draft.title} error={problems["title"]} onChange={(event) => (forget("title"), setDraft({ ...draft, title: event.target.value }))} />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

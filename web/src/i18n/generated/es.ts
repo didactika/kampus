@@ -163,6 +163,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "activity.restricted.lead": "Esta actividad se abre cuando se cumple lo siguiente:",
   "activity.time.one": "Tiempo límite: {n} minuto",
   "activity.time.other": "Tiempo límite: {n} minutos",
+  "activity.type.gone": "Tipo no disponible",
   "activity.unmet": "Pendiente",
   "admin.account.change": "Elegir otra persona",
   "admin.account.none": "No hay coincidencias.",
