@@ -217,17 +217,17 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               color: "brand.contrastText",
             }}
           >
-            <Toolbar sx={{ gap: 1 }}>
+            <Toolbar sx={{ gap: { xs: 0.5, sm: 1 } }}>
               <IconButton color="inherit" aria-label={t("nav.primary")} onClick={() => setDrawer(true)} sx={{ display: { md: "none" } }}>
                 <Icon name="menu" />
               </IconButton>
-              <Box component={Link} href="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", mr: 3 }}>
+              <Box component={Link} href="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", minInlineSize: 0, mr: { md: 3 } }}>
                 {brand?.logo ? (
-              <Box component="img" src={brand.logo} alt={brand.name ?? t("app.name")} sx={{ blockSize: 36, maxInlineSize: 200, objectFit: "contain" }} />
+              <Box component="img" src={brand.logo} alt={brand.name ?? t("app.name")} sx={{ blockSize: 36, maxInlineSize: "min(200px, 100%)", minInlineSize: 0, objectFit: "contain" }} />
                 ) : (
                   <>
                     <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: "var(--k-shape-small)" }} />
-                    <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
+                    <Typography component="span" variant="h4" noWrap sx={{ fontWeight: 600 }}>
                   {brand?.name ?? t("app.name")}
                     </Typography>
                   </>

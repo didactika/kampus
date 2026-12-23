@@ -158,7 +158,7 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         <Box sx={{ color: "text.secondary", cursor: "grab", pt: 3.5 }} aria-hidden>
           <Icon name="drag_indicator" size="small" />
         </Box>
-        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
+        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
           {languages.map((language) => (
             <TextField
               key={language}

@@ -154,11 +154,11 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
           ) : undefined
         }
       />
-      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) 320px" }, alignItems: "start" }}>
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 320px" }, alignItems: "start" }}>
         <Stack spacing={2.5}>
           <BrandAssets scope={scope} />
           <SectionCard title={t("admin.theme.colours")} lead={t("admin.theme.colours.lead")}>
-            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
+            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" } }}>
               {COLOURS.map((name) => (
                 <Stack key={name} direction="row" spacing={1.25} sx={{ alignItems: "center", p: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
                   <Box

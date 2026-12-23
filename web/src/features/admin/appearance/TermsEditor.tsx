@@ -124,7 +124,7 @@ export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
         {terms.map((term) => {
           const here = term.origin.from === "scope" && term.origin.scope === scope;
           return (
-            <Box key={term.code} role="group" aria-label={name(term.code)} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "12rem auto minmax(0, 1fr)" }, gap: 2, alignItems: "end", py: 2, "& + &": { borderTop: 1, borderColor: "divider" } }}>
+            <Box key={term.code} role="group" aria-label={name(term.code)} sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "12rem auto minmax(0, 1fr)" }, gap: 2, alignItems: "end", py: 2, "& + &": { borderTop: 1, borderColor: "divider" } }}>
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {name(term.code)}

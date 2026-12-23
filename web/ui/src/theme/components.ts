@@ -104,6 +104,7 @@ export function componentStyles({ compact, still, fontSize, link }: ComponentOpt
         },
       }),
     },
+    MuiStack: { defaultProps: { useFlexGap: true } },
     MuiButtonBase: {
       defaultProps: { disableRipple: true, ...(link ? { LinkComponent: link } : {}) },
       styleOverrides: {
