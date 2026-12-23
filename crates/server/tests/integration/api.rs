@@ -264,6 +264,18 @@ async fn an_invited_person_chooses_a_password_and_signs_in() {
     site.drop().await;
 }
 
+/// The code an authenticator app with this secret shows now.
+fn code_now(secret: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    totp::code(
+        &totp::base32_decode(secret).unwrap(),
+        totp::step_of(i64::try_from(now.as_secs()).unwrap()),
+        totp::DIGITS,
+    )
+}
+
 #[tokio::test]
 async fn an_authenticator_app_is_asked_at_the_next_sign_in() {
     let site = site().await;
@@ -279,18 +291,7 @@ async fn an_authenticator_app_is_asked_at_the_next_sign_in() {
         .await;
     assert_eq!(setup.status, StatusCode::OK, "{}", setup.body);
     let secret = setup.body["secret"].as_str().unwrap().to_owned();
-    let now = i64::try_from(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs(),
-    )
-    .unwrap();
-    let code = totp::code(
-        &totp::base32_decode(&secret).unwrap(),
-        totp::step_of(now),
-        totp::DIGITS,
-    );
+    let code = code_now(&secret);
     let added = site
         .call(
             Method::POST,
@@ -402,18 +403,7 @@ async fn a_second_factor_demanded_is_told_to_the_session_that_lacks_it_until_it_
     assert_eq!(setup.status, StatusCode::OK, "{}", setup.body);
     assert!(setup.body["uri"].as_str().unwrap().starts_with("otpauth://"));
     let secret = setup.body["secret"].as_str().unwrap();
-    let now = i64::try_from(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs(),
-    )
-    .unwrap();
-    let code = totp::code(
-        &totp::base32_decode(secret).unwrap(),
-        totp::step_of(now),
-        totp::DIGITS,
-    );
+    let code = code_now(secret);
     let completed = site
         .call(
             Method::POST,
