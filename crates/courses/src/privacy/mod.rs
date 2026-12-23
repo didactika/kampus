@@ -70,16 +70,18 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 }
 
 impl Courses {
-    /// Ends the ownership of courses of an account; its groups are kept with the academic record until `purge`, which
-    /// deletes them and who saved each search. Returns how many rows of each table.
+    /// Takes an account out of its groups and ends its ownership of courses; `purge` forgets who saved each search.
+    /// Returns how many rows of each table.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn erase_personal_data(&self, account: PrincipalId, purge: bool) -> Result<Value> {
-        let mut statements = vec![("course_owner", "delete from {t} where account_id = $1")];
+        let mut statements = vec![
+            ("course_owner", "delete from {t} where account_id = $1"),
+            ("group_member", "delete from {t} where account_id = $1"),
+        ];
         if purge {
-            statements.push(("group_member", "delete from {t} where account_id = $1"));
             statements.push((
                 "saved_search",
                 "update {t} set created_by = null where created_by = $1",

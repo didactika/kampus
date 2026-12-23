@@ -56,7 +56,7 @@ use crate::{AccountFilter, AccountId, AccountKind, AccountStatus, Identity, Toke
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/campuses/{campus}/accounts",
-        "The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `limit`, `after`)",
+        "The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted`",
     )
     .returns::<kampus_common::Page<crate::Account>>(),
     Operation::post(
@@ -222,7 +222,7 @@ struct ListQuery {
     /// Words found in the username or the email.
     #[serde(default)]
     q: Option<String>,
-    /// Only the accounts in this status.
+    /// Only the accounts in this status; without it, every account but the deleted ones.
     #[serde(default)]
     status: Option<AccountStatus>,
     /// Only the accounts of this kind.

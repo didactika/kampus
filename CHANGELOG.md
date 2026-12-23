@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
 - The people who hold a role in a scope, with their names and a page at a time (`GET /api/v1/users/scopes/{scope}/roles/{role}/members`): the grant, the account, its name, username and status, and from when and until when.
 - Readiness (`/health/ready`): a cache that does not answer is told as `degraded` and no longer takes every instance out of service at once.
 - What a person may do in a scope, asked at once (`GET /api/v1/access/scopes/{scope}/abilities`): the permissions a check there would allow, read in two queries however many there are, so a client offers only what the person may do.
