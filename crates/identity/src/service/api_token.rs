@@ -36,8 +36,10 @@
 //! token is `kmp_<prefix>_<secret>`; its prefix names it in lists and logs. A request with a token may do
 //! only what both the token's scopes and the account's roles allow.
 
+use std::collections::BTreeMap;
+
 use kampus_access::{Acting, Actor, Carried, ScopeId};
-use kampus_common::{Error, FieldError, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use serde::Serialize;
 use sqlx::{PgConnection, Row};
 
@@ -152,11 +154,13 @@ impl Identity {
                 session.campus,
             )
             .await?;
-        self.insert_token(session.account, request).await
+        self.insert_token(&Actor::Principal(session.account), session.account, request)
+            .await
     }
 
     /// Creates a token for another account, such as a service account: needs
-    /// `identity.token.manage_any` in its campus.
+    /// `identity.token.manage_any` in its campus. The token carries only what whoever creates it holds as well, since
+    /// they are the one who receives it.
     ///
     /// # Errors
     ///
@@ -169,7 +173,7 @@ impl Identity {
     ) -> Result<NewToken> {
         let campus = self.campus_of(owner).await?;
         self.access.require(actor, TOKEN_MANAGE_ANY, campus).await?;
-        self.insert_token(owner, request).await
+        self.insert_token(actor, owner, request).await
     }
 
     /// The campus of an account, for modules that keep data per account.
@@ -191,7 +195,7 @@ impl Identity {
     }
 
     /// Checks a request and stores the token.
-    async fn insert_token(&self, owner: AccountId, request: TokenRequest) -> Result<NewToken> {
+    async fn insert_token(&self, by: &Actor, owner: AccountId, request: TokenRequest) -> Result<NewToken> {
         let mut tx = self.db.begin().await?;
         let account = self.lock_account_in(&mut tx, owner).await?;
         if account.status != AccountStatus::Active {
@@ -214,13 +218,20 @@ impl Identity {
             fields.push(FieldError::new("scopes", "required"));
         }
         for (index, scope) in request.scopes.iter().enumerate() {
-            let held = self
-                .access
-                .check_in(&mut tx, &Actor::Principal(owner), &scope.permission, scope.scope)
-                .await
-                .is_ok_and(|decision| decision.allowed);
-            if !held {
-                fields.push(FieldError::new(format!("scopes[{index}]"), "not_held"));
+            for holder in [&Actor::Principal(owner), by] {
+                let held = match self
+                    .access
+                    .check_in(&mut tx, holder, &scope.permission, scope.scope)
+                    .await
+                {
+                    Ok(decision) => decision.allowed,
+                    Err(error) if error.kind() == ErrorKind::NotFound => false,
+                    Err(error) => return Err(error),
+                };
+                if !held {
+                    fields.push(FieldError::new(format!("scopes[{index}]"), "not_held"));
+                    break;
+                }
             }
         }
         if !fields.is_empty() {
@@ -311,7 +322,11 @@ impl Identity {
             id,
             account: AccountId::from_uuid(row.get("account_id")),
             campus: ScopeId::from_uuid(row.get("campus_id")),
-            scopes: self.token_scopes(&mut conn, id).await?,
+            scopes: self
+                .token_scopes(&mut conn, &[id])
+                .await?
+                .remove(&id)
+                .unwrap_or_default(),
         })
     }
 
@@ -333,23 +348,31 @@ impl Identity {
         Ok(self.access.check(&actor, permission, scope).await?.allowed)
     }
 
-    /// The scopes of a token.
-    async fn token_scopes(&self, conn: &mut PgConnection, id: TokenId) -> Result<Vec<TokenScope>> {
+    /// The scopes of some tokens, in one query.
+    async fn token_scopes(
+        &self,
+        conn: &mut PgConnection,
+        ids: &[TokenId],
+    ) -> Result<BTreeMap<TokenId, Vec<TokenScope>>> {
         let rows = sqlx::query(sql(format!(
-            "select permission_code, scope_id from {} where token_id = $1 order by permission_code, scope_id",
+            "select token_id, permission_code, scope_id from {} where token_id = any($1) order by permission_code, scope_id",
             self.table("api_token_scope")
         )))
-        .bind(id.as_uuid())
+        .bind(ids.iter().map(TokenId::as_uuid).collect::<Vec<_>>())
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|row| TokenScope {
-                permission: row.get("permission_code"),
-                scope: ScopeId::from_uuid(row.get("scope_id")),
-            })
-            .collect())
+        let mut scopes: BTreeMap<TokenId, Vec<TokenScope>> = BTreeMap::new();
+        for row in &rows {
+            scopes
+                .entry(TokenId::from_uuid(row.get("token_id")))
+                .or_default()
+                .push(TokenScope {
+                    permission: row.get("permission_code"),
+                    scope: ScopeId::from_uuid(row.get("scope_id")),
+                });
+        }
+        Ok(scopes)
     }
 
     /// The tokens of the session's account, newest first.
@@ -386,9 +409,10 @@ impl Identity {
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
+        let ids: Vec<TokenId> = rows.iter().map(|row| TokenId::from_uuid(row.get("id"))).collect();
+        let mut scopes = self.token_scopes(&mut conn, &ids).await?;
         let mut tokens = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let id = TokenId::from_uuid(row.get("id"));
+        for (row, id) in rows.iter().zip(ids) {
             let instant = |name: &str| {
                 row.get::<Option<time::OffsetDateTime>, _>(name)
                     .map(Timestamp::from_offset_date_time)
@@ -401,7 +425,7 @@ impl Identity {
                 expires_at: Timestamp::from_offset_date_time(row.get("expires_at")),
                 last_used_at: instant("last_used_at"),
                 revoked_at: instant("revoked_at"),
-                scopes: self.token_scopes(&mut conn, id).await?,
+                scopes: scopes.remove(&id).unwrap_or_default(),
             });
         }
         Ok(tokens)

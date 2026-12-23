@@ -136,16 +136,14 @@ impl Identity {
     /// # Errors
     ///
     /// `permission_denied` (`identity.step_up_required`) without a recent strong authentication,
-    /// `unauthenticated` for a wrong current password, `validation` for a rejected new one.
+    /// `unauthenticated` for a wrong current password, which is throttled as at sign-in, `validation` for a rejected
+    /// new one.
     pub async fn change_password(&self, session: &Session, current: &str, new: &str) -> Result<()> {
         let policy = self.policies.policy(session.campus).await?;
         self.require_recent_strong_auth(session, &policy)?;
+        self.prove_password(session, current).await?;
         let mut tx = self.db.begin().await?;
         let account = self.lock_account_in(&mut tx, session.account).await?;
-        let stored = self.password_hash_in(&mut tx, account.id).await?;
-        if !self.hasher.verify(current, stored.as_deref()).await? {
-            return Err(Error::unauthenticated("identity.password_wrong"));
-        }
         self.set_password_in(&mut tx, &account, &policy, new).await?;
         self.revoke_everything_in(&mut tx, account.id).await?;
         tx.commit().await.map_err(kampus_db::classify)?;

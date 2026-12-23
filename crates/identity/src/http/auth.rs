@@ -309,8 +309,11 @@ async fn sign_up(
     Extension(caller): Extension<Caller>,
     Body(body): Body<SignUpBody>,
 ) -> ApiResult<StatusCode> {
-    shared
-        .identity()?
+    let identity = shared.identity()?;
+    identity
+        .count_message_request(caller.campus, caller.client.address.as_deref())
+        .await?;
+    identity
         .sign_up(
             caller.campus,
             SignUp {
@@ -407,10 +410,11 @@ async fn recovery(
     Extension(caller): Extension<Caller>,
     Body(body): Body<EmailBody>,
 ) -> ApiResult<StatusCode> {
-    shared
-        .identity()?
-        .start_recovery(caller.campus, &body.email)
+    let identity = shared.identity()?;
+    identity
+        .count_message_request(caller.campus, caller.client.address.as_deref())
         .await?;
+    identity.start_recovery(caller.campus, &body.email).await?;
     Ok(StatusCode::ACCEPTED)
 }
 

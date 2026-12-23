@@ -115,7 +115,9 @@ impl Identity {
         expected_version: Option<i32>,
     ) -> Result<Account> {
         let account = self.lock_account_in(conn, id).await?;
-        self.access.require(actor, permission, account.campus).await?;
+        self.access
+            .require_in(conn, actor, permission, account.campus)
+            .await?;
         if principal(actor) == Some(id) {
             return Err(Error::conflict("identity.own_account"));
         }
@@ -329,7 +331,8 @@ impl Identity {
     /// # Errors
     ///
     /// `permission_denied` without `identity.account.suspend`, `precondition_failed` for a stale version,
-    /// `conflict` for a transition the lifecycle does not allow or for one's own account.
+    /// `conflict` for a transition the lifecycle does not allow, for one's own account, or for the last one able to
+    /// manage access in the campus (`access.campus_unmanaged`).
     pub async fn suspend(
         &self,
         actor: &Actor,

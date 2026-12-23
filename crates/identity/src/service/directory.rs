@@ -69,7 +69,7 @@ pub fn containing(words: &str) -> String {
 }
 
 impl Identity {
-    /// The usernames of accounts, or their email when they have none, in one read: for a module that already
+    /// The usernames of accounts, or their email when they have none, or the pseudonym of a deleted one, in one read: for a module that already
     /// decided the caller sees these people, such as the participants of a course.
     ///
     /// # Errors
@@ -77,7 +77,7 @@ impl Identity {
     /// `unavailable` when the database fails.
     pub async fn usernames(&self, ids: &[AccountId]) -> Result<std::collections::HashMap<AccountId, String>> {
         let rows = sqlx::query(sql(format!(
-            "select id, coalesce(username, email, '') as name from {} where id = any($1)",
+            "select id, coalesce(username, email, pseudonym, '') as name from {} where id = any($1)",
             self.table("account")
         )))
         .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())

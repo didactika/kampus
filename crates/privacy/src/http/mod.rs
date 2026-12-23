@@ -104,6 +104,7 @@ const PRIVACY: &[Operation] = &[
 pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         privacy: context.service::<Privacy>().ok(),
+        identity: context.service::<kampus_identity::Identity>().ok(),
     };
     Router::new()
         .route("/requests", get(list).post(create))
@@ -126,6 +127,8 @@ pub fn routes(context: &ServiceContext) -> Router {
 struct Shared {
     /// The service.
     privacy: Option<Privacy>,
+    /// Identity, for the scopes API tokens carry.
+    identity: Option<kampus_identity::Identity>,
 }
 
 impl Shared {
@@ -135,6 +138,18 @@ impl Shared {
             .as_ref()
             .ok_or_else(|| Error::internal("privacy.service_missing"))
     }
+}
+
+/// The caller of a route about the requests they made, which are theirs whatever roles they hold: with an API token it
+/// needs to carry `privacy.request.manage` in the campus, as no permission stands for one's own data.
+async fn asking<'c>(shared: &Shared, caller: &'c Caller) -> Result<&'c kampus_access::Actor> {
+    let identity = shared
+        .identity
+        .as_ref()
+        .ok_or_else(|| Error::internal("privacy.identity_missing"))?;
+    caller
+        .acting(identity, crate::permissions::REQUEST_MANAGE, caller.campus)
+        .await
 }
 
 /// A request to make.
@@ -153,7 +168,8 @@ struct NewRequest {
 
 /// The requests the caller made.
 async fn list(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.requests(&caller.actor).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.requests(actor).await?).into_response())
 }
 
 /// Asks for an export.
@@ -162,7 +178,8 @@ async fn create(
     Extension(caller): Extension<Caller>,
     Body(body): Body<NewRequest>,
 ) -> ApiResult<Response> {
-    let account = match (body.account, &caller.actor) {
+    let actor = asking(&shared, &caller).await?;
+    let account = match (body.account, actor) {
         (Some(account), _) => account,
         (None, kampus_access::Actor::Principal(p) | kampus_access::Actor::ViewAs(p, _)) => *p,
         (None, kampus_access::Actor::Visitor(_)) => {
@@ -171,10 +188,10 @@ async fn create(
     };
     let privacy = shared.privacy()?;
     let created = match body.kind.as_deref().unwrap_or("export") {
-        "export" => privacy.request_export(&caller.actor, account).await?,
+        "export" => privacy.request_export(actor, account).await?,
         "deletion" => {
             privacy
-                .request_deletion(&caller.actor, account, body.reason.as_deref().unwrap_or_default())
+                .request_deletion(actor, account, body.reason.as_deref().unwrap_or_default())
                 .await?
         }
         _ => {
@@ -194,7 +211,8 @@ async fn read(
     Extension(caller): Extension<Caller>,
     Path(request): Path<String>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.request(&caller.actor, id(&request)?).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.request(actor, id(&request)?).await?).into_response())
 }
 
 /// The exported data.
@@ -203,7 +221,8 @@ async fn package(
     Extension(caller): Extension<Caller>,
     Path(request): Path<String>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.package(&caller.actor, id(&request)?).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.package(actor, id(&request)?).await?).into_response())
 }
 
 /// A version to publish.
@@ -254,6 +273,7 @@ async fn accept(
     Path(code): Path<String>,
     Body(body): Body<Acceptance>,
 ) -> ApiResult<Response> {
+    caller.session()?;
     Ok(Json(
         shared
             .privacy()?

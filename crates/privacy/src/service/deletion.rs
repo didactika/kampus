@@ -79,18 +79,6 @@ impl Privacy {
                 vec![FieldError::new("reason", "required")],
             ));
         }
-        let open: bool = sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where account_id = $1 and kind = 'deletion'
-                 and state in ('pending', 'awaiting_approval', 'held'))",
-            self.table("request")
-        )))
-        .bind(account.as_uuid())
-        .fetch_one(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        if open {
-            return Err(Error::conflict("privacy.deletion_open"));
-        }
         let approved = self.may_approve(actor, account).await?;
         self.open_request(
             actor,

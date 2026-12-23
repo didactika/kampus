@@ -67,21 +67,21 @@ impl Identity {
             return Ok(());
         };
         let policy = self.policies.policy(campus).await?;
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let account = self.find_in(&mut conn, campus, &email).await?;
-        drop(conn);
+        let mut tx = self.db.begin().await?;
+        let allowed = self
+            .may_write_in(&mut tx, campus, &format!("recovery:{email}"), LINKS_PER_HOUR)
+            .await?;
+        let account = self.find_in(&mut tx, campus, &email).await?;
         let Some(account) = account.filter(|a| {
             a.status == AccountStatus::Active
                 && a.kind == AccountKind::Person
                 && a.email.as_deref() == Some(&email)
         }) else {
-            return Ok(());
+            return tx.commit().await.map_err(kampus_db::classify);
         };
-        let hour_ago = self.now().as_offset_date_time() - time::Duration::hours(1);
-        if self.issued_since(account.id, Purpose::Recovery, hour_ago).await? >= LINKS_PER_HOUR {
+        if !allowed {
             return Ok(());
         }
-        let mut tx = self.db.begin().await?;
         let token = self
             .issue_alongside_in(&mut tx, account.id, Purpose::Recovery, policy.recovery_lifetime)
             .await?;
@@ -120,15 +120,28 @@ impl Identity {
     ///
     /// `validation` for an invalid link or a rejected password, `unauthenticated`
     /// (`identity.second_factor_failed`) when the account has a second factor and the proof is missing or
-    /// wrong; the link is then used up.
+    /// wrong; the link is then used up, and the guess counts as a failed sign-in. `rate_limited` while
+    /// an account with a second factor is throttled.
     pub async fn complete_recovery(&self, token: &str, proof: Option<Proof>, password: &str) -> Result<()> {
+        let account = self
+            .read_account(self.peek(Purpose::Recovery, token).await?)
+            .await?;
+        let policy = self.policies.policy(account.campus).await?;
+        super::password::validate(&policy, &account, password)?;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let guarded = !self.factor_kinds_in(&mut conn, account.id).await?.is_empty();
+        drop(conn);
+        let attempt = if guarded {
+            Some(self.begin_attempt_of(&account, &policy, None).await?)
+        } else {
+            None
+        };
         let mut tx = self.db.begin().await?;
         let id = self.consume_in(&mut tx, Purpose::Recovery, token).await?;
         let account = self.lock_account_in(&mut tx, id).await?;
         if account.status != AccountStatus::Active {
             return Err(crate::service::one_time::invalid_token());
         }
-        let policy = self.policies.policy_in(&mut tx, account.campus).await?;
         if !self.factor_kinds_in(&mut tx, id).await?.is_empty() {
             let passed = match &proof {
                 Some(proof @ (Proof::Totp(_) | Proof::RecoveryCode(_))) => self
@@ -139,13 +152,15 @@ impl Identity {
             };
             if !passed {
                 tx.commit().await.map_err(kampus_db::classify)?;
-                self.record_failure(&account, None).await?;
                 return Err(Error::unauthenticated("identity.second_factor_failed"));
             }
         }
         self.set_password_in(&mut tx, &account, &policy, password).await?;
         self.revoke_everything_in(&mut tx, id).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
+        if let Some(attempt) = &attempt {
+            self.forget(attempt).await?;
+        }
         self.tell_owner(&account, Notice::RecoveryUsed).await;
         Ok(())
     }

@@ -204,15 +204,6 @@
             "time_zone": "UTC"
           },
           "summary": "Remove expired one-time tokens and sessions, and sign-in attempts past their retention"
-        },
-        {
-          "code": "identity.run_deletions",
-          "max_attempts": 5,
-          "schedule": {
-            "cron": "15 * * * *",
-            "time_zone": "UTC"
-          },
-          "summary": "Delete the accounts whose grace period ended, leaving their tombstones"
         }
       ],
       "name": "identity",

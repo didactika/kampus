@@ -52,7 +52,7 @@ use sqlx::Row;
 
 use crate::permissions::PROVIDER_MANAGE;
 use crate::service::session::Client;
-use crate::service::sign_in::{Outcome, SignInOutcome, name_hash};
+use crate::service::sign_in::{SignInOutcome, Tried, name_hash};
 use crate::{AccountKind, AccountStatus, Identity, LinkingPolicy, ProviderId, Session, sql};
 
 /// How long a sign-in may stay at the provider, and how long a link waits for its confirmation.
@@ -319,17 +319,14 @@ impl Identity {
         let asserted = self.exchange(&stored, &flow, code).await?;
         let policy = self.policies.policy(stored.campus).await?;
         let hash = name_hash(stored.campus, &format!("oidc:{provider}:{}", asserted.subject));
-        let address = client.address.as_deref();
-
         let linked = self.linked_account(provider, &asserted.subject).await?;
-        if let Some(retry_after) = self
-            .throttled(stored.campus, &policy, linked, &hash, address)
-            .await?
-        {
-            self.record_attempt(stored.campus, linked, &hash, address, Outcome::Throttled)
-                .await?;
-            return Err(crate::service::sign_in::throttled_error(retry_after));
-        }
+        let tried = Tried {
+            campus: stored.campus,
+            account: linked,
+            hash: &hash,
+            address: client.address.as_deref(),
+        };
+        let attempt = self.begin_attempt(&policy, tried).await?;
         let asserted_subject = asserted.subject.clone();
         let account = match linked {
             Some(id) => Some(self.read_account(id).await?),
@@ -343,6 +340,7 @@ impl Identity {
                         email: asserted.email,
                         expires: self.expiry(),
                     };
+                    self.forget(&attempt).await?;
                     return Ok(OidcOutcome::ConfirmLink {
                         link: self.seal_json(&link)?,
                     });
@@ -352,8 +350,6 @@ impl Identity {
         let Some(account) =
             account.filter(|a| a.status == AccountStatus::Active && a.kind == AccountKind::Person)
         else {
-            self.record_attempt(stored.campus, linked, &hash, address, Outcome::Failure)
-                .await?;
             return Err(not_linked());
         };
         sqlx::query(sql(format!(
@@ -366,7 +362,7 @@ impl Identity {
         .execute(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        self.conclude(&account, &policy, client, &hash)
+        self.conclude(&account, &policy, client, &attempt)
             .await
             .map(OidcOutcome::SignedIn)
     }

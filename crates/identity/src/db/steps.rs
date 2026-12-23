@@ -423,4 +423,19 @@ alter table {schema}.\"one_time_token\" add constraint \"one_time_token_purpose_
     revert: &[],
     action: None,
     changes: &[kampus_db::reference_table!("account_reference", "account")],
+}, Step {
+    sequence: 4,
+    name: "messages asked for, counted with the attempts to sign in",
+    revert: &[Change::Postgres {
+        sql: "delete from {schema}.\"sign_in_attempt\" where \"outcome\" = 'message';
+alter table {schema}.\"sign_in_attempt\" drop constraint \"sign_in_attempt_outcome_check\";
+alter table {schema}.\"sign_in_attempt\" add constraint \"sign_in_attempt_outcome_check\" check (\"outcome\" in ('success', 'failure', 'throttled', 'second_factor_required'));",
+        reason: "the neutral schema has no change of a check",
+    }],
+    action: None,
+    changes: &[Change::Postgres {
+        sql: "alter table {schema}.\"sign_in_attempt\" drop constraint \"sign_in_attempt_outcome_check\";
+alter table {schema}.\"sign_in_attempt\" add constraint \"sign_in_attempt_outcome_check\" check (\"outcome\" in ('success', 'failure', 'throttled', 'second_factor_required', 'message'));",
+        reason: "the neutral schema has no change of a check",
+    }],
 }];
