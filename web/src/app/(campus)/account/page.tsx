@@ -41,6 +41,7 @@ import type { Metadata } from "next";
 import { optional, serverApi } from "../../../api/server";
 import type { Me, Profile, SecondFactor, SessionSummary } from "../../../api/types";
 import { AccountTabs } from "../../../features/account/AccountTabs";
+import { initialsOf } from "../../../features/account/names";
 import { PictureEditor } from "../../../features/account/PictureEditor";
 import { ProfileForm } from "../../../features/account/ProfileForm";
 import { type Quota, QuotaOf } from "../../../features/files/QuotaOf";
@@ -91,7 +92,7 @@ async function panelOf(tab: AccountTab, account: Me, profile: Profile) {
       const quota = await optional<Quota | null>(`/files/people/${account.id}/quota`, null);
       return (
         <Stack spacing={3}>
-          <PictureEditor account={account.id} campus={account.campus} initials={(account.username ?? account.email ?? "?").slice(0, 1).toUpperCase()} />
+          <PictureEditor account={account.id} campus={account.campus} initials={initialsOf(profile, account)} />
           <ProfileForm account={account} profile={profile} />
           {quota ? <QuotaOf account={account.id} quota={quota} /> : null}
         </Stack>

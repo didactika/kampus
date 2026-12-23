@@ -46,7 +46,7 @@ export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { optional } from "../api/server";
 export type { Inbox } from "../api/types";
 export { requestI18n } from "../i18n/server";
-export { currentAccount } from "../features/session/current-account";
+export { currentAccount, currentName } from "../features/session/current-account";
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
 export { listSizes } from "../features/lists/list-sizes";
