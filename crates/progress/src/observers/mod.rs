@@ -34,7 +34,8 @@
 
 //! What progress does when other modules change things: a grade that changed, or was overridden, re-evaluates
 //! the person on the course module it belongs to; a grade record that changed, such as its pass grade, re-evaluates
-//! everyone on its course module and in the courses that ask for a share of it; a change of activity progress, of a grade or of a total
+//! everyone on its course module and in the courses that ask for a share of it; a change of activity progress, of a grade, of a total or of
+//! an enrolment
 //! queues the person in their course, and a course completed or revoked queues them in the courses that
 //! require it.
 
@@ -78,6 +79,16 @@ pub const LISTENERS: &[ListenerDeclaration] = &[
     ListenerDeclaration {
         event: kampus_records::events::TOTAL_CHANGED,
         name: "queue_course_after_total",
+        run: queue_course,
+    },
+    ListenerDeclaration {
+        event: kampus_enrol::events::ENROLMENT_CREATED,
+        name: "queue_course_after_enrolling",
+        run: queue_course,
+    },
+    ListenerDeclaration {
+        event: kampus_enrol::events::ENROLMENT_UPDATED,
+        name: "queue_course_after_enrolment_change",
         run: queue_course,
     },
     ListenerDeclaration {

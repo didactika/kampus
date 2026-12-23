@@ -466,8 +466,21 @@ async fn erasing_the_data_of_a_person_deletes_their_personal_entries_only() {
             .await
             .unwrap();
     }
+    let (_, secret) = w.calendar.create_feed(&w.lea, "Phone").await.unwrap();
+    let kept = w.calendar.personal_data(who(&w.lea)).await.unwrap();
+    assert_eq!(kept["feed_token"][0]["name"], "Phone");
+    assert!(kept["feed_token"][0].get("hash").is_none());
     let report = w.calendar.erase_personal_data(who(&w.lea)).await.unwrap();
     assert_eq!(report["deleted"]["entry"], 1);
+    assert_eq!(
+        w.calendar
+            .feed_calendar(&secret, &w.services)
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::NotFound,
+        "nor is there an address to read them from"
+    );
     assert_eq!(
         w.calendar.entry(&w.admin, course.id).await.unwrap().title,
         "Midterm"

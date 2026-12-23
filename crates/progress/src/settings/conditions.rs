@@ -86,7 +86,7 @@ fn store(write: ConditionWrite<'_>) -> ConditionFuture<'_, ()> {
             .ok_or_else(|| wrong("state", "one_of"))?;
         let course = progress
             .activities
-            .course_of_module(ModuleId::from_uuid(module))
+            .course_of_module_in(&mut *write.conn, ModuleId::from_uuid(module))
             .await
             .map_err(|_| wrong("module", "exists"))?;
         if course.as_uuid() != write.course {

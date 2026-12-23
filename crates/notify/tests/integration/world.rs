@@ -120,7 +120,9 @@ async fn build() -> World {
         &kampus_settings::MODULE,
         &kampus_files::MODULE,
         &kampus_customise::MODULE,
+        &kampus_users::MODULE,
         &kampus_courses::MODULE,
+        &kampus_enrol::MODULE,
         &kampus_activities::MODULE,
         &kampus_records::MODULE,
         &kampus_progress::MODULE,
@@ -178,6 +180,8 @@ async fn build() -> World {
         .with_files(files.clone());
     notify
         .sync_declarations(&[
+            &kampus_users::MODULE,
+            &kampus_enrol::MODULE,
             &kampus_records::MODULE,
             &kampus_progress::MODULE,
             &kampus_notify::MODULE,
@@ -322,6 +326,8 @@ impl World {
             "activities",
             "files",
             "courses",
+            "enrol",
+            "users",
             "customise",
             "settings",
             "identity",

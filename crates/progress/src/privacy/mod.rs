@@ -49,6 +49,18 @@ pub const HANDLERS: &[PrivacyHandlerDeclaration] = &[PrivacyHandlerDeclaration {
     erase,
 }];
 
+/// The tables that keep something about a person.
+const TABLES: &[&str] = &[
+    "activity_history",
+    "activity_exception",
+    "activity_state",
+    "signal",
+    "type_signal",
+    "course_history",
+    "course_state",
+    "approval",
+];
+
 /// Keeps the data, which is part of the academic record and survives pointing to the tombstone of the
 /// account, until its retention period ends and it is purged.
 fn erase(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
@@ -84,12 +96,7 @@ impl Progress {
     pub async fn purge_personal_data(&self, account: PrincipalId) -> Result<Value> {
         let mut tx = self.db.begin().await?;
         let mut report = serde_json::Map::new();
-        for table in [
-            "activity_history",
-            "activity_exception",
-            "activity_state",
-            "signal",
-        ] {
+        for table in TABLES {
             let deleted = sqlx::query(sql(format!(
                 "delete from {} where account_id = $1",
                 self.table(table)
@@ -99,7 +106,7 @@ impl Progress {
             .await
             .map_err(kampus_db::classify)?
             .rows_affected();
-            report.insert(table.to_owned(), json!(deleted));
+            report.insert((*table).to_owned(), json!(deleted));
         }
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(json!({ "purged": report }))
@@ -112,22 +119,12 @@ impl Progress {
     /// `unavailable` when the database fails.
     pub async fn personal_data(&self, account: PrincipalId) -> Result<Value> {
         let mut data = serde_json::Map::new();
-        data.insert(
-            "activity_state".to_owned(),
-            self.rows_of("activity_state", "account_id", account).await?,
-        );
-        data.insert(
-            "signal".to_owned(),
-            self.rows_of("signal", "account_id", account).await?,
-        );
-        data.insert(
-            "activity_exception".to_owned(),
-            self.rows_of("activity_exception", "account_id", account).await?,
-        );
-        data.insert(
-            "activity_history".to_owned(),
-            self.rows_of("activity_history", "account_id", account).await?,
-        );
+        for table in TABLES {
+            data.insert(
+                (*table).to_owned(),
+                self.rows_of(table, "account_id", account).await?,
+            );
+        }
         Ok(json!(data))
     }
 
