@@ -43,7 +43,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
-import { useState, type ReactNode } from "react";
+import { useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 
 import {
   Button,
@@ -190,6 +190,55 @@ describe("lists to choose several from", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(submitted[0]!.getAll("subjects")).toEqual(["a", "m"]);
     expect(await violations()).toEqual([]);
+  });
+});
+
+describe("lists searched somewhere else", () => {
+  it("keep what was chosen although it is not among the options now offered", async () => {
+    const chosen: string[][] = [];
+    function Field() {
+      const [value, setValue] = useState(["a", "z"]);
+      return <MultiSelectField label="Subjects" options={[{ value: "a", label: "Art" }, { value: "m", label: "Maths" }]} value={value} onChange={(next) => (chosen.push([...next]), setValue([...next]))} placeholder="Search" noMatch="None" />;
+    }
+    const screen = await themed(<Field />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Subjects" }));
+    await userEvent.click(screen.getByRole("option", { name: "Maths" }));
+    expect(chosen.at(-1)!.slice().sort()).toEqual(["a", "m", "z"]);
+  });
+
+  it("offer every option they are given, whatever is typed, and say what is", async () => {
+    const asked: string[] = [];
+    const screen = await themed(<SelectField label="Course" options={[{ value: "1", label: "Organic chemistry" }]} value="" onChange={() => {}} onSearch={(words) => asked.push(words)} searchPlaceholder="Search" noMatch="None" />);
+    const field = screen.getByRole("combobox", { name: "Course" });
+    await userEvent.click(field);
+    const search = document.querySelector<HTMLInputElement>("input[type=search], input[role=combobox], input[placeholder=Search]")!;
+    await userEvent.fill(search, "QUI-132");
+    await expect.element(screen.getByRole("option", { name: "Organic chemistry" })).toBeVisible();
+    expect(asked).toContain("QUI-132");
+  });
+});
+
+describe("a button with an address", () => {
+  it("is opened with the link the page gives, the one of the browser otherwise", async () => {
+    const RouterLink = ({ children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
+      <a data-router="" {...rest}>
+        {children}
+      </a>
+    );
+    const screen = await render(
+      <KampusThemeProvider link={RouterLink}>
+        <Button href="/courses">Courses</Button>
+      </KampusThemeProvider>,
+    );
+    const link = screen.getByRole("link", { name: "Courses" });
+    await expect.element(link).toHaveAttribute("href", "/courses");
+    await expect.element(link).toHaveAttribute("data-router");
+    const plain = await render(
+      <KampusThemeProvider>
+        <Button href="/account">Account</Button>
+      </KampusThemeProvider>,
+    );
+    await expect.element(plain.getByRole("link", { name: "Account" })).not.toHaveAttribute("data-router");
   });
 });
 

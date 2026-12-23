@@ -42,6 +42,7 @@
  */
 
 import type { Components, Theme } from "@mui/material/styles";
+import type { ElementType } from "react";
 
 /** What changes the components of a theme. */
 export interface ComponentOptions {
@@ -51,6 +52,8 @@ export interface ComponentOptions {
   readonly still: boolean;
   /** The size of normal text, in pixels. */
   readonly fontSize: number;
+  /** What opens the address of a button, a tab or a card; the link of the browser when not given. */
+  readonly link?: ElementType;
 }
 
 /** The palette of a theme as CSS variables. */
@@ -77,7 +80,7 @@ const ring = (theme: Theme) => `0 0 0 3px ${mix(vars(theme).primary.main, "trans
 const EASE = "140ms cubic-bezier(0.2, 0, 0, 1)";
 
 /** The style of the components of a theme. */
-export function componentStyles({ compact, still, fontSize }: ComponentOptions): Components<Omit<Theme, "components">> {
+export function componentStyles({ compact, still, fontSize, link }: ComponentOptions): Components<Omit<Theme, "components">> {
   const size = compact ? "small" : "medium";
   const control = compact ? 32 : 36;
   return {
@@ -99,7 +102,7 @@ export function componentStyles({ compact, still, fontSize }: ComponentOptions):
       }),
     },
     MuiButtonBase: {
-      defaultProps: { disableRipple: true },
+      defaultProps: { disableRipple: true, ...(link ? { LinkComponent: link } : {}) },
       styleOverrides: {
         root: ({ theme }) => ({
           "&.Mui-focusVisible": { boxShadow: ring(theme), outline: "none" },

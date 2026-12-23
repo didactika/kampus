@@ -67,6 +67,16 @@ export interface PillSelectProps {
   readonly opens?: "below" | "above";
 }
 
+/** The arrow of the list, one component for every render, so it is never drawn again as the value changes. */
+function Arrow({ className }: { readonly className?: string }) {
+  return <Icon name="keyboard_arrow_down" size="small" className={className} sx={{ position: "absolute", insetInlineEnd: 10, pointerEvents: "none" }} />;
+}
+
+/** The arrow of a smaller list. */
+function CompactArrow({ className }: { readonly className?: string }) {
+  return <Icon name="keyboard_arrow_down" size="small" className={className} sx={{ position: "absolute", insetInlineEnd: 6, pointerEvents: "none" }} />;
+}
+
 /** `<PillSelect label="Order" icon="sort" options={…} value="name" onChange={…} />` */
 export function PillSelect({ label, options, value, onChange, icon, compact = false, opens = "below" }: PillSelectProps) {
   const id = useId();
@@ -77,9 +87,7 @@ export function PillSelect({ label, options, value, onChange, icon, compact = fa
       value={value}
       onChange={(event) => onChange(String(event.target.value))}
       inputProps={{ id, "aria-label": label, title: label }}
-      IconComponent={(iconProps: { className?: string }) => (
-        <Icon name="keyboard_arrow_down" size="small" className={iconProps.className} sx={{ position: "absolute", insetInlineEnd: compact ? 6 : 10, pointerEvents: "none" }} />
-      )}
+      IconComponent={compact ? CompactArrow : Arrow}
       renderValue={(chosen) => options.find((o) => o.value === chosen)?.label ?? ""}
       MenuProps={{
         anchorOrigin: { vertical: opens === "above" ? "top" : "bottom", horizontal: "left" },
