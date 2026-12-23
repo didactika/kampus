@@ -1982,8 +1982,8 @@
             {
               "accepts": {
                 "default": "",
-                "max": 20000,
-                "type": "text"
+                "max": 100000,
+                "type": "rich_text"
               },
               "key": "content"
             }

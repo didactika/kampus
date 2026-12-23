@@ -390,25 +390,6 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         json!(""),
         "defaults fill what is left out"
     );
-    let unsafe_page = w
-        .activities
-        .create_module(
-            &w.admin,
-            w.second.id,
-            "activities.page",
-            page(
-                "Unsafe",
-                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
-            ),
-            Place::Last,
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        unsafe_page.settings["content"],
-        json!("<p>Read <strong>this</strong></p>"),
-        "rich text is sanitised as it is stored"
-    );
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));
     wrong.settings.insert("colour".to_owned(), json!("red"));
@@ -459,6 +440,30 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         w.activities.types().await.unwrap().len(),
         3,
         "the two of activities and the quiz"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn rich_text_of_a_course_module_is_sanitised_as_it_is_stored() {
+    let w = world().await;
+    let unsafe_page = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.second.id,
+            "activities.page",
+            page(
+                "Unsafe",
+                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
+            ),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        unsafe_page.settings["content"],
+        json!("<p>Read <strong>this</strong></p>")
     );
     w.drop().await;
 }
