@@ -32,35 +32,58 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 /**
  * The API through the origin of the web client: the browser asks `/api/…` here and the request goes on to the API
  * the server is configured with at run time, with its body, its session cookie and the headers the API reads, and
- * the answer comes back as it was, cookies included.
+ * the answer comes back as it was, cookies included. Bodies pass through as they arrive, whatever their size, so an
+ * upload is never held in the memory of this server.
  */
 
 import type { NextRequest } from "next/server";
 
 /** The headers of a request the API reads. */
-const FORWARDED = ["accept", "accept-language", "content-type", "cookie", "if-match", "if-none-match", "idempotency-key", "x-kampus", "origin", "user-agent"];
+const FORWARDED = ["accept", "accept-language", "content-type", "content-length", "cookie", "if-match", "if-none-match", "if-modified-since", "idempotency-key", "range", "x-kampus", "origin", "user-agent", "x-forwarded-for"];
 
 /** The headers of an answer that must not be copied, since this server sets them itself. */
 const HOP = new Set(["connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length"]);
+
+/** What the browser reads when the API cannot be reached, as the API tells its own problems. */
+const UNREACHABLE = { title: "unreachable", status: 502, code: "client.api_unreachable", params: {}, fields: [] };
+
+/** What the browser reads for a path that is not one of the API. */
+const MISSING = { title: "not found", status: 404, code: "client.not_found", params: {}, fields: [] };
+
+/** The headers of a problem told by this server. */
+const PROBLEM = { "Content-Type": "application/problem+json", "Cache-Control": "no-store" };
 
 /** Passes a request on to the API. */
 async function forward(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const base = process.env["KAMPUS_API_URL"] ?? "http://localhost:8100";
   const { path } = await params;
+  // A path that climbs would leave the API for something else its server answers.
+  if (path.some((part) => part === "." || part === "..")) return Response.json(MISSING, { status: MISSING.status, headers: PROBLEM });
   const target = `${base}/api/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
   const headers = new Headers();
   for (const name of FORWARDED) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) headers.set("x-forwarded-for", forwardedFor);
-  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
-  const answer = await fetch(target, { method: request.method, headers, body, redirect: "manual", cache: "no-store" });
+  const bodied = request.method !== "GET" && request.method !== "HEAD" && request.body !== null;
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers,
+    redirect: "manual",
+    cache: "no-store",
+    // A person who leaves, or takes back an upload, stops it at the API too.
+    signal: request.signal,
+    ...(bodied ? { body: request.body, duplex: "half" } : {}),
+  };
+  let answer: Response;
+  try {
+    answer = await fetch(target, init);
+  } catch {
+    return Response.json(UNREACHABLE, { status: UNREACHABLE.status, headers: PROBLEM });
+  }
   const out = new Headers();
   answer.headers.forEach((value, name) => {
     if (!HOP.has(name) && name !== "set-cookie") out.set(name, value);

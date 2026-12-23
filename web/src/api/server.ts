@@ -32,31 +32,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 /**
  * The API as the server of the web client asks it, on behalf of the person whose request it renders: their session
- * cookie goes with every call, and nothing is cached between people.
+ * cookie goes with every call, and nothing is kept between requests. Within one, what several parts of a page ask for
+ * (its title, its frame, its widgets) is asked once.
  */
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cache } from "react";
 
-import { ApiError, answer } from "./problem";
+import { asking, isAbsent } from "./problem";
 
 /** Where the server reaches the API. */
 const base = process.env["KAMPUS_API_URL"] ?? "http://localhost:8100";
 
-/** Asks the API for a resource, as the person of the request. */
-export async function serverApi<T>(path: string): Promise<T> {
-  const jar = await cookies();
+/** Asks the API for a resource, once per request and address. */
+const read = cache(async (path: string): Promise<unknown> => {
+  const [jar, asked] = await Promise.all([cookies(), headers()]);
   const cookie = jar
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join("; ");
-  const response = await fetch(`${base}/api/v1${path}`, {
-    headers: { Accept: "application/json", ...(cookie ? { Cookie: cookie } : {}) },
-    cache: "no-store",
-  });
-  return answer<T>(response);
+  const from = asked.get("x-forwarded-for");
+  return asking<unknown>(() =>
+    fetch(`${base}/api/v1${path}`, {
+      headers: { Accept: "application/json", ...(cookie ? { Cookie: cookie } : {}), ...(from ? { "X-Forwarded-For": from } : {}) },
+      cache: "no-store",
+    }),
+  );
+});
+
+/** Asks the API for a resource, as the person of the request. */
+export async function serverApi<T>(path: string): Promise<T> {
+  return (await read(path)) as T;
 }
 
 /** Asks for a part the person may not see, or that this installation does not offer: missing, it is the fallback. */
@@ -64,7 +72,7 @@ export async function optional<T>(path: string, fallback: T): Promise<T> {
   try {
     return await serverApi<T>(path);
   } catch (failure) {
-    if (failure instanceof ApiError && failure.status < 500) return fallback;
+    if (isAbsent(failure)) return fallback;
     throw failure;
   }
 }
