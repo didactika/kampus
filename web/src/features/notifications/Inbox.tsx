@@ -75,7 +75,9 @@ export function Inbox({ inbox, unreadOnly }: InboxProps) {
   const { unread, setUnread } = useUnread();
   const [items, setItems] = useState<Notification[]>(inbox.notifications);
   const [next, setNext] = useState(inbox.next);
-  useEffect(() => setUnread(inbox.unread), [inbox, setUnread]);
+  useEffect(() => {
+    setUnread(inbox.unread);
+  }, [inbox, setUnread]);
 
   const read = (id: string) =>
     run(async () => {
