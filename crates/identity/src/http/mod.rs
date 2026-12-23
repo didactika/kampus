@@ -54,6 +54,7 @@ use kampus_module::ServiceContext;
 use kampus_module::http::ApiError;
 
 use crate::service::api_token::TokenAuth;
+use crate::service::second_factor::SECOND_FACTOR_DEMANDED;
 use crate::service::session::Client;
 use crate::{Identity, Session};
 
@@ -113,9 +114,16 @@ pub struct Caller {
     pub token: Option<TokenAuth>,
     /// Where the request comes from.
     pub client: Client,
+    /// Why the session the request carries does not count, when it is there and the person can do something about it.
+    pub refused: Option<&'static str>,
 }
 
 impl Caller {
+    /// The answer to whoever is not signed in and must be: why their session does not count, or that they have none.
+    fn not_signed_in(&self) -> Error {
+        Error::unauthenticated(self.refused.unwrap_or("identity.sign_in_required"))
+    }
+
     /// The session of a signed-in person; API tokens do not manage credentials.
     ///
     /// # Errors
@@ -126,9 +134,7 @@ impl Caller {
         if self.token.is_some() {
             kampus_access::person_only()?;
         }
-        self.session
-            .as_ref()
-            .ok_or_else(|| Error::unauthenticated("identity.sign_in_required"))
+        self.session.as_ref().ok_or_else(|| self.not_signed_in())
     }
 
     /// The actor, when the request is authenticated by a session or a token.
@@ -138,7 +144,7 @@ impl Caller {
     /// `unauthenticated` (`identity.sign_in_required`) for a visitor.
     pub fn signed_in(&self) -> Result<&Actor> {
         if matches!(self.actor, Actor::Visitor(_)) {
-            Err(Error::unauthenticated("identity.sign_in_required"))
+            Err(self.not_signed_in())
         } else {
             Ok(&self.actor)
         }
@@ -152,7 +158,7 @@ impl Caller {
     pub fn account(&self) -> Result<crate::AccountId> {
         match self.actor {
             Actor::Principal(account) => Ok(account),
-            _ => Err(Error::unauthenticated("identity.sign_in_required")),
+            _ => Err(self.not_signed_in()),
         }
     }
 
@@ -207,13 +213,24 @@ fn set_cookie(settings: &HttpSettings, name: &str, value: &str, max_age: i64) ->
 
 /// Authenticates a request: the session cookie or a `Bearer` API token becomes its [`Caller`]; without
 /// either, the caller is a visitor of the campus. An invalid token is refused; an expired cookie is a
-/// visitor. Changes made with the cookie need the `X-Kampus` header. A request with a token is served under the
+/// visitor, and so is the session of someone who must give a second factor and did not, whose changes are refused
+/// saying so until they sign in again. Changes made with the cookie need the `X-Kampus` header. A request with a token is served under the
 /// limit of what the token carries, whatever the route checks.
 pub async fn authenticate(State(identity): State<Identity>, mut request: Request, next: Next) -> Response {
     let campus = request.extensions().get::<CurrentCampus>().map(|c| c.0);
     let client = client_of(&request);
     let changes = !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    match caller(&identity, campus, client, request.headers().clone(), changes).await {
+    let signing_in = request.uri().path().contains("/identity/auth/");
+    match caller(
+        &identity,
+        campus,
+        client,
+        request.headers().clone(),
+        changes,
+        signing_in,
+    )
+    .await
+    {
         Ok(caller) => {
             let acting = caller.as_acting();
             request.extensions_mut().insert(acting.clone());
@@ -253,6 +270,7 @@ async fn caller(
     client: Client,
     headers: HeaderMap,
     changes: bool,
+    signing_in: bool,
 ) -> Result<Caller> {
     let campus = campus.ok_or_else(|| Error::not_found("identity.campus_unknown"))?;
     if let Some(bearer) = headers
@@ -267,11 +285,20 @@ async fn caller(
             session: None,
             token: Some(token),
             client,
+            refused: None,
         });
     }
+    let mut refused = None;
     let session = match cookie(&headers, SESSION_COOKIE) {
         Some(value) => match identity.authenticate(value).await {
             Ok(session) => Some(session),
+            Err(error) if error.code() == SECOND_FACTOR_DEMANDED => {
+                if changes && !signing_in {
+                    return Err(error);
+                }
+                refused = Some(SECOND_FACTOR_DEMANDED);
+                None
+            }
             Err(error) if error.kind() == ErrorKind::Unauthenticated => None,
             Err(error) => return Err(error),
         },
@@ -287,6 +314,7 @@ async fn caller(
             session: Some(session),
             token: None,
             client,
+            refused: None,
         });
     }
     Ok(Caller {
@@ -295,6 +323,7 @@ async fn caller(
         session: None,
         token: None,
         client,
+        refused,
     })
 }
 

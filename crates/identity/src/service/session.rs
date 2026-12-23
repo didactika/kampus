@@ -39,6 +39,7 @@ use kampus_access::ScopeId;
 use kampus_common::{Error, Result, Timestamp};
 use sqlx::{PgConnection, Row};
 
+use crate::service::second_factor::SECOND_FACTOR_DEMANDED;
 use crate::service::sign_in::Step;
 use crate::support::secret::{new_token, token_hash};
 use crate::{AccountId, CampusPolicy, Identity, MfaLevel, Session, SessionId, SessionSummary, later, sql};
@@ -114,7 +115,8 @@ impl Identity {
     /// # Errors
     ///
     /// `unauthenticated` (`identity.session_invalid`) for an unknown, expired or revoked session, or one
-    /// whose account is not active or must give a second factor it did not give.
+    /// whose account is not active; `unauthenticated` ([`SECOND_FACTOR_DEMANDED`]) while the account must give a
+    /// second factor the session did not.
     pub async fn authenticate(&self, token: &str) -> Result<Session> {
         let row = sqlx::query(sql(format!(
             "select s.id, s.account_id, a.campus_id, s.mfa_level, s.strong_auth_at, s.expires_at, s.last_seen_at
@@ -147,8 +149,7 @@ impl Identity {
         if session.mfa_level == MfaLevel::None
             && self.second_factor_demanded(session.account, &policy).await?
         {
-            self.end_session(session.id).await?;
-            return Err(invalid_session());
+            return Err(Error::unauthenticated(SECOND_FACTOR_DEMANDED));
         }
         if now.as_offset_date_time() - last_seen >= SEEN_EVERY {
             sqlx::query(sql(format!(

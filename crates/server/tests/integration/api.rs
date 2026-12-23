@@ -337,6 +337,112 @@ async fn an_authenticator_app_is_asked_at_the_next_sign_in() {
 }
 
 #[tokio::test]
+async fn a_second_factor_demanded_is_told_to_the_session_that_lacks_it_until_it_is_set_up() {
+    let site = site().await;
+    let session = site.session("admin").await;
+    let role = site.roles["campus_administrator"];
+    let demanded = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/access/roles/{role}/second-factor"),
+            Some(&session),
+            &[],
+            Some(json!({ "required": true })),
+        )
+        .await;
+    assert_eq!(demanded.status, StatusCode::OK, "{}", demanded.body);
+    for _ in 0..2 {
+        let me = site
+            .call(Method::GET, "/api/v1/identity/me", Some(&session), &[], None)
+            .await;
+        assert_eq!(me.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            me.code(),
+            "identity.second_factor_demanded",
+            "every request says why"
+        );
+    }
+    let change = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/access/roles/{role}/second-factor"),
+            Some(&session),
+            &[],
+            Some(json!({ "required": false })),
+        )
+        .await;
+    assert_eq!(change.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(change.code(), "identity.second_factor_demanded");
+
+    let asked = site
+        .call(
+            Method::POST,
+            "/api/v1/identity/auth/sign-in",
+            Some(&session),
+            &[],
+            Some(json!({ "name": "admin", "password": crate::site::PASSWORD })),
+        )
+        .await;
+    assert_eq!(
+        asked.body["status"], "second_factor_required",
+        "the cookie does not stop them from signing in: {}",
+        asked.body
+    );
+    assert_eq!(asked.body["methods"], json!([]));
+    let challenge = asked.body["challenge"].as_str().unwrap().to_owned();
+    let setup = site
+        .call(
+            Method::POST,
+            "/api/v1/identity/auth/second-factor/setup",
+            None,
+            &[],
+            Some(json!({ "challenge": challenge })),
+        )
+        .await;
+    assert_eq!(setup.status, StatusCode::OK, "{}", setup.body);
+    assert!(setup.body["uri"].as_str().unwrap().starts_with("otpauth://"));
+    let secret = setup.body["secret"].as_str().unwrap();
+    let now = i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs(),
+    )
+    .unwrap();
+    let code = totp::code(
+        &totp::base32_decode(secret).unwrap(),
+        totp::step_of(now),
+        totp::DIGITS,
+    );
+    let completed = site
+        .call(
+            Method::POST,
+            "/api/v1/identity/auth/second-factor",
+            None,
+            &[],
+            Some(json!({ "challenge": challenge, "proof": { "kind": "enrol_totp", "label": "phone", "secret": secret, "code": code } })),
+        )
+        .await;
+    assert_eq!(completed.status, StatusCode::OK, "{}", completed.body);
+    assert!(
+        completed.body["recovery_codes"]
+            .as_array()
+            .is_some_and(|c| !c.is_empty())
+    );
+    let me = site
+        .call(
+            Method::GET,
+            "/api/v1/identity/me",
+            Some(&completed.session()),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(me.status, StatusCode::OK);
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn an_api_token_acts_only_within_what_it_carries() {
     let site = site().await;
     let session = site.session("admin").await;

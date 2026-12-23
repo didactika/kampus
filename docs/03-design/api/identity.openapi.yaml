@@ -14,6 +14,8 @@ paths:
     post: { summary: 'Complete sign-in with an app code, a recovery code, an email code, or a first authenticator app', responses: { '200': { description: 'Signed in; recovery codes when a first factor was set up' }, '401': { description: Wrong factor; the challenge ends } } }
   /api/v1/identity/auth/second-factor/email-code:
     post: { summary: Send the email code of a pending sign-in, responses: { '202': { description: Sent when the account has codes by email } } }
+  /api/v1/identity/auth/second-factor/setup:
+    post: { summary: 'A new secret for the first authenticator app of a pending sign-in that needs one', responses: { '200': { description: Secret and otpauth link }, '409': { description: The account has a second factor to give } } }
   /api/v1/identity/auth/oidc/{provider_id}/start:
     get: { summary: 'Start sign-in with an identity provider; the state waits in the flow cookie', responses: { '303': { description: Redirect to the provider } } }
   /api/v1/identity/auth/oidc/{provider_id}/callback:

@@ -2123,30 +2123,53 @@ async fn a_role_that_asks_for_a_second_factor_reaches_the_sessions_already_open(
         .unwrap();
     assert_eq!(
         error(w.identity.authenticate(&before).await),
-        (ErrorKind::Unauthenticated, "identity.session_invalid".to_owned()),
+        (
+            ErrorKind::Unauthenticated,
+            "identity.second_factor_demanded".to_owned()
+        ),
         "she signs in again, with a second factor"
     );
-    assert_eq!(w.count("session", bea).await, 0, "the session ended");
     assert!(
         w.identity.authenticate(&other).await.is_ok(),
         "nobody without the role signs in again"
     );
 
     let (challenge_token, _) = challenge(&w, "bea@example.org").await;
-    let secret = totp::base32_encode(&[7_u8; 20]);
+    let secret = w
+        .identity
+        .totp_secret_for_sign_in(&challenge_token)
+        .await
+        .unwrap()
+        .secret;
+    let with = |code: String| Proof::EnrolTotp {
+        label: "phone".to_owned(),
+        secret: secret.clone(),
+        code,
+    };
+    assert_eq!(
+        error(
+            w.identity
+                .complete_sign_in(&challenge_token, with("000".to_owned()), &Client::default())
+                .await
+        ),
+        (ErrorKind::Validation, "identity.totp_code_wrong".to_owned()),
+        "a code typed wrong while the app is set up does not start the sign-in again"
+    );
     let completed = w
         .identity
         .complete_sign_in(
             &challenge_token,
-            Proof::EnrolTotp {
-                label: "phone".to_owned(),
-                secret: secret.clone(),
-                code: current_code(&w, &secret),
-            },
+            with(current_code(&w, &secret)),
             &Client::default(),
         )
         .await
         .unwrap();
+    let (again, _) = challenge(&w, "bea@example.org").await;
+    assert_eq!(
+        error(w.identity.totp_secret_for_sign_in(&again).await).1,
+        "identity.second_factor_present",
+        "the factor she has is the one to give"
+    );
     assert!(
         w.identity.authenticate(&completed.session.token).await.is_ok(),
         "a session with its second factor stays"

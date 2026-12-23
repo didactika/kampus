@@ -91,6 +91,10 @@ pub enum Proof {
     },
 }
 
+/// The problem of a session that has no second factor while a role or the campus demands one: it is not ended, so every
+/// request says why the person must sign in again, and it stops counting until then.
+pub const SECOND_FACTOR_DEMANDED: &str = "identity.second_factor_demanded";
+
 /// A new secret for an authenticator app, to show as a QR code.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct TotpSetup {
@@ -153,6 +157,16 @@ fn taken(error: Error) -> Error {
     }
 }
 
+/// A new secret for an account and the link an authenticator app reads.
+fn totp_setup(account: Account) -> Result<TotpSetup> {
+    let secret = totp::base32_encode(&random_bytes::<TOTP_SECRET_LENGTH>()?);
+    let name = account.email.or(account.username).unwrap_or_default();
+    Ok(TotpSetup {
+        uri: totp::uri(ISSUER, &name, &secret),
+        secret,
+    })
+}
+
 impl Identity {
     /// A new secret for an authenticator app; nothing is stored until a code confirms it.
     ///
@@ -162,13 +176,25 @@ impl Identity {
     pub async fn new_totp_secret(&self, session: &Session) -> Result<TotpSetup> {
         let policy = self.policies.policy(session.campus).await?;
         self.require_recent_strong_auth(session, &policy)?;
-        let account = self.read_account(session.account).await?;
-        let secret = totp::base32_encode(&random_bytes::<TOTP_SECRET_LENGTH>()?);
-        let name = account.email.or(account.username).unwrap_or_default();
-        Ok(TotpSetup {
-            uri: totp::uri(ISSUER, &name, &secret),
-            secret,
-        })
+        totp_setup(self.read_account(session.account).await?)
+    }
+
+    /// A new secret for the first authenticator app of an account whose sign-in waits for a second factor it does not
+    /// have; [`Proof::EnrolTotp`] confirms it and completes the sign-in.
+    ///
+    /// # Errors
+    ///
+    /// `validation` (`identity.token_invalid`) for an unknown or expired challenge, `conflict`
+    /// (`identity.second_factor_present`) when the account has a second factor, which is the one to give.
+    pub async fn totp_secret_for_sign_in(&self, challenge: &str) -> Result<TotpSetup> {
+        let id = self.peek(Purpose::SecondFactor, challenge).await?;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let present = !self.factor_kinds_in(&mut conn, id).await?.is_empty();
+        drop(conn);
+        if present {
+            return Err(Error::conflict("identity.second_factor_present"));
+        }
+        totp_setup(self.read_account(id).await?)
     }
 
     /// Adds an authenticator app once a current code proves it is set up.
@@ -376,11 +402,13 @@ impl Identity {
     }
 
     /// Completes a sign-in with its second factor. The challenge works once: a wrong
-    /// factor ends it, counts as a failed sign-in, and the person signs in again. While throttled the challenge stays.
+    /// factor ends it, counts as a failed sign-in, and the person signs in again. While throttled the challenge stays,
+    /// and so it does when the code of an app being set up is wrong: it proves nothing about the account, only that the
+    /// app was added well.
     ///
     /// # Errors
     ///
-    /// `validation` for an unknown or used challenge, `rate_limited` while throttled, `unauthenticated`
+    /// `validation` for an unknown or used challenge or the wrong code of an app being set up, `rate_limited` while throttled, `unauthenticated`
     /// (`identity.second_factor_failed`) for a wrong factor.
     pub async fn complete_sign_in(
         &self,
@@ -391,6 +419,9 @@ impl Identity {
         let account = self
             .read_account(self.peek(Purpose::SecondFactor, challenge).await?)
             .await?;
+        if let Proof::EnrolTotp { secret, code, .. } = &proof {
+            Self::proven_secret(secret, code, self.now())?;
+        }
         let policy = self.policies.policy(account.campus).await?;
         let attempt = self
             .begin_attempt_of(&account, &policy, client.address.as_deref())
