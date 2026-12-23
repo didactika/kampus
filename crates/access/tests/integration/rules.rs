@@ -42,8 +42,8 @@ use std::sync::Arc;
 
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
-    Access, Actor, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk, RoleId,
-    RoleTemplateDeclaration, ScopeId, ScopeKind, Value,
+    Access, Acting, Actor, Carried, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk,
+    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, within_token,
 };
 use kampus_common::{ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
@@ -1113,5 +1113,186 @@ async fn a_permission_of_a_module_installed_later_reaches_the_existing_roles() {
         !w.can(&w.teacher, UPDATE, w.course).await.0,
         "a value the administrator changed stays as it is"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_forbid_cannot_be_allowed_again_below_where_it_is_set() {
+    let w = world().await;
+    let teacher = w.roles["teacher"];
+    w.access
+        .set_override(&w.admin, w.category, teacher, EDIT, Some(Value::Forbid))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.course, teacher, EDIT, Some(Value::Allow))
+        .await
+        .unwrap();
+    let decision = w.access.check(&w.teacher, EDIT, w.activity).await.unwrap();
+    assert_eq!((decision.allowed, decision.rule), (false, "forbidden"));
+    assert_eq!(
+        decision.grants[0].set_at,
+        Some(w.category),
+        "the explanation names the scope that forbids"
+    );
+
+    w.access
+        .set_override(&w.admin, w.category, teacher, EDIT, Some(Value::Deny))
+        .await
+        .unwrap();
+    assert_eq!(
+        w.can(&w.teacher, EDIT, w.activity).await,
+        (true, "allowed"),
+        "a deny can be allowed again"
+    );
+
+    w.access
+        .set_role_value(&w.admin, teacher, EDIT, Some(Value::Forbid))
+        .await
+        .unwrap();
+    assert_eq!(
+        w.can(&w.teacher, EDIT, w.activity).await,
+        (false, "forbidden"),
+        "nor can the forbid of the role itself"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_account_that_alone_manages_a_campus_stays_active() {
+    let w = world().await;
+    w.access.set_principal_active(id(w.manager), false).await.unwrap();
+    let error = w
+        .access
+        .set_principal_active(id(w.admin), false)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (error.kind(), error.code()),
+        (ErrorKind::Conflict, "access.campus_unmanaged")
+    );
+    assert!(
+        w.can(&w.admin, GRANT_CREATE, w.campus).await.0,
+        "the change is undone"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn two_managers_removed_at_the_same_time_never_leave_a_campus_unmanaged() {
+    let w = world().await;
+    let mut first = w.db.begin().await.unwrap();
+    w.access
+        .set_principal_active_in(&mut first, id(w.manager), false)
+        .await
+        .unwrap();
+    let (access, admin) = (w.access.clone(), id(w.admin));
+    let second = tokio::spawn(async move { access.set_principal_active(admin, false).await });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!second.is_finished(), "the second change waits for the first");
+    first.commit().await.unwrap();
+    assert_eq!(
+        second.await.unwrap().unwrap_err().code(),
+        "access.campus_unmanaged",
+        "and sees what it left"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_scope_created_while_its_branch_moves_gets_the_ancestors_of_the_new_place() {
+    let w = world().await;
+    let target = w
+        .access
+        .create_scope(w.campus, ScopeKind::Category)
+        .await
+        .unwrap();
+    let mut moving = w.db.begin().await.unwrap();
+    w.access
+        .move_scope_in(&mut moving, w.category, target)
+        .await
+        .unwrap();
+    let (access, section) = (w.access.clone(), w.section);
+    let created = tokio::spawn(async move { access.create_scope(section, ScopeKind::Activity).await });
+    let (access, db, category) = (w.access.clone(), w.db.clone(), w.category);
+    let crossed = tokio::spawn(async move {
+        let mut tx = db.begin().await.unwrap();
+        let moved = access.move_scope_in(&mut tx, target, category).await;
+        tx.commit().await.unwrap();
+        moved
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    moving.commit().await.unwrap();
+    let activity = created.await.unwrap().unwrap();
+    let path = w.access.path_of(activity).await.unwrap();
+    assert!(
+        path.iter().any(|s| s.id == target),
+        "the new scope hangs from where its branch went: {path:?}"
+    );
+    assert_eq!(
+        crossed.await.unwrap().unwrap_err().code(),
+        "access.scope_parent_invalid",
+        "a move that crosses the first would make a cycle"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_request_with_a_token_does_only_what_the_token_carries() {
+    let w = world().await;
+    let acting = Acting {
+        actor: w.teacher,
+        carried: Some(vec![Carried {
+            permission: EDIT.to_owned(),
+            scope: w.section,
+        }]),
+    };
+    within_token(acting, async {
+        assert_eq!(w.can(&w.teacher, EDIT, w.activity).await, (true, "allowed"));
+        assert_eq!(
+            w.can(&w.teacher, EDIT, w.course).await,
+            (false, "token_scope"),
+            "nothing above where the token carries it"
+        );
+        let error = w.access.require(&w.teacher, UPDATE, w.course).await.unwrap_err();
+        assert_eq!(error.code(), "access.token_scope", "nor another permission");
+        let scopes = w.access.allowed_scopes(&w.teacher, EDIT).await.unwrap();
+        assert!(scopes.contains(&w.section) && !scopes.contains(&w.course));
+        assert_eq!(w.access.allowed_scopes(&w.teacher, VIEW).await.unwrap(), []);
+        let mut conn = w.db.pool().acquire().await.unwrap();
+        let granting = w
+            .access
+            .granting_in(&mut conn, &w.teacher, EDIT, w.campus, &[ScopeKind::Section])
+            .await
+            .unwrap();
+        assert_eq!(granting.allowed, BTreeSet::from([w.section]));
+        assert!(
+            w.can(&w.learner, VIEW, w.course).await.0,
+            "a question about someone else is not limited"
+        );
+    })
+    .await;
+    assert!(w.can(&w.teacher, EDIT, w.course).await.0);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_check_of_a_scope_that_does_not_exist_is_not_found() {
+    let w = world().await;
+    let gone = ScopeId::generate();
+    assert_eq!(
+        w.access.check(&w.admin, VIEW, gone).await.unwrap_err().code(),
+        "access.scope_not_found"
+    );
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    assert_eq!(
+        w.access
+            .granting_in(&mut conn, &w.admin, VIEW, gone, &[ScopeKind::Course])
+            .await
+            .unwrap_err()
+            .code(),
+        "access.scope_not_found"
+    );
+    drop(conn);
     w.drop().await;
 }
