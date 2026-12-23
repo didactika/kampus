@@ -61,14 +61,12 @@ import { Button, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { usePages } from "../../lists/ListPager";
+import { useAddress } from "../../lists/useAddress";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import { describe, KIND_ICONS } from "./criteria";
 import { LOOKS, StateCell } from "./StateCell";
 import type { ModuleView, Names, ProgressRow, StateCode } from "./types";
-
-/** Which people the report shows. */
-type Filter = "all" | "completed" | "in_progress";
 
 /** The props of `ProgressReport`. */
 export interface ProgressReportProps {
@@ -86,12 +84,14 @@ export interface ProgressReportProps {
   readonly truncated: boolean;
 }
 
+/** What the report shows when nobody asks anything. */
+const EVERYONE = { q: "", state: "all" } as const;
+
 /** `<ProgressReport rows={rows} modules={modules} people={people} names={names} decides approves={[]} truncated={false} />` */
 export function ProgressReport({ rows, modules, people, names, decides, approves, truncated }: ProgressReportProps) {
   const { t, day, calendarDay, number } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "progress.role_required": t("tracking.approve.role"), "403": t("tracking.denied") } });
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [{ q: query, state: filter }, ask] = useAddress(EVERYONE);
   const [deciding, setDeciding] = useState<{ readonly account: string; readonly module: ModuleView; readonly state: StateCode } | null>(null);
   const [reason, setReason] = useState("");
   const [person, setPerson] = useState<string | null>(null);
@@ -107,12 +107,12 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-        <TextField label={t("tracking.search")} type="search" width="medium" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <TextField label={t("tracking.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
         <SelectField
           label={t("tracking.filter")}
           width="medium"
           value={filter}
-          onChange={(value) => setFilter(value as Filter)}
+          onChange={(value) => ask({ state: value })}
           options={[
             { value: "all", label: t("tracking.filter.all") },
             { value: "completed", label: t("tracking.filter.completed") },

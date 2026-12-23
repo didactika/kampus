@@ -59,6 +59,7 @@ import { Button, Row, RowList, ScrollRegion, TextField } from "@kampus/ui";
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { usePages } from "../../lists/ListPager";
+import { useAddress } from "../../lists/useAddress";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import { GradeCell } from "./GradeCell";
@@ -73,11 +74,14 @@ interface History {
   readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly source: string; readonly feedback: string | null }[];
 }
 
+/** What the report shows when nobody asks anything. */
+const EVERYONE = { q: "" } as const;
+
 /** `<GraderReport records={ordered} rows={rows} names={names} />` */
 export function GraderReport({ records, rows, names }: { readonly records: readonly RecordView[]; readonly rows: readonly ReportRow[]; readonly names: Readonly<Record<string, string>> }) {
   const { t, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "422": t("grades.invalid"), "records.locked": t("grades.locked") } });
-  const [query, setQuery] = useState("");
+  const [{ q: query }, ask] = useAddress(EVERYONE);
   const [overriding, setOverriding] = useState<{ readonly record: RecordView; readonly grade: GradeView } | null>(null);
   const [override, setOverride] = useState({ value: "", feedback: "" });
   const [history, setHistory] = useState<History | null>(null);
@@ -104,7 +108,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-        <TextField label={t("grades.search")} type="search" width="medium" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <TextField label={t("grades.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
         <Typography variant="body2" color="text.secondary">
           {t("grades.hint")}
         </Typography>
