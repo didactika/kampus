@@ -55,6 +55,7 @@ const ICONS: Readonly<Record<ProgressTab, string>> = { report: "trending_up", cr
 
 /** The props of `ProgressView`. */
 export interface ProgressViewProps {
+  readonly campus: string;
   readonly course: { readonly id: string; readonly full_name: string };
   readonly tab: ProgressTab;
   readonly rows: readonly ProgressRow[];
@@ -66,6 +67,7 @@ export interface ProgressViewProps {
   readonly prerequisites: PrerequisitesView;
   readonly records: readonly { readonly id: string; readonly title: string }[];
   readonly roles: readonly { readonly id: string; readonly name: string }[];
+  /** The other courses what completes this one names. */
   readonly courses: readonly SelectOption[];
   /** What the reader may do with progress in the course. */
   readonly abilities: Abilities;
@@ -74,19 +76,19 @@ export interface ProgressViewProps {
 }
 
 /** `<ProgressView course={course} tab="report" … />` */
-export function ProgressView({ course, tab, rows, modules, people, names, criteria, prerequisites, records, roles, courses, abilities, truncated }: ProgressViewProps) {
+export function ProgressView({ campus, course, tab, rows, modules, people, names, criteria, prerequisites, records, roles, courses, abilities, truncated }: ProgressViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/progress`;
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("tracking.title")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Tabs value={tab} aria-label={t("tracking.title")}>
+      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("tracking.title")}>
         {PROGRESS_TABS.filter((value) => value !== "report" || abilities.view_all).map((value) => (
           <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`tracking.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
         ))}
       </Tabs>
       {tab === "report" ? <ProgressReport rows={rows} modules={modules} people={people} names={names} decides={abilities.decide} approves={abilities.approves} truncated={truncated} /> : null}
-      {tab === "criteria" ? <CriteriaEditor course={course.id} criteria={criteria} prerequisites={prerequisites} modules={modules} records={records} roles={roles} courses={courses} names={names} editable={abilities.manage} /> : null}
+      {tab === "criteria" ? <CriteriaEditor campus={campus} course={course.id} criteria={criteria} prerequisites={prerequisites} modules={modules} records={records} roles={roles} courses={courses} names={names} editable={abilities.manage} /> : null}
     </Stack>
   );
 }

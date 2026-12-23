@@ -36,7 +36,7 @@
 /** The types of activity and material as the editor of a course reads them, and their names. */
 
 import type { StoredKind } from "../../../api/types";
-import type { Translate } from "../../../i18n/translator";
+import { textOr, type Translate } from "../../../i18n/translator";
 
 /** A type of activity or material. */
 export interface ModuleType {
@@ -66,7 +66,5 @@ export function typeIcon(type: ModuleType | undefined): string {
 
 /** `typeName(t, type)`: the name of a type in the language of the reader, or what it is. */
 export function typeName(t: Translate, type: Pick<ModuleType, "code" | "summary">): string {
-  const key = `${type.code}.type`;
-  const text = t(key);
-  return text === key ? type.summary : text;
+  return textOr(t, `${type.code}.type`, type.summary);
 }

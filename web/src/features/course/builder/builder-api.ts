@@ -35,14 +35,11 @@
 
 /** What the editor of a course asks the API: its sections and course modules added, changed, moved, copied, deleted and restored. */
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import type { CourseModule, Section } from "../../../api/types";
 
 /** Where something goes among its siblings. */
 export type Place = { readonly at: "first" | "last" } | { readonly at: "before" | "after"; readonly sibling: string };
-
-/** The version of a record, for the changes that are refused on an old one. */
-const versioned = (version: number) => ({ "If-Match": `"${version}"` });
 
 /** A section added in a course, under another or at its top. */
 export const addSection = (course: string, title: string, parent: string | null) =>

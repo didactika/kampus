@@ -36,7 +36,8 @@
 "use client";
 
 /**
- * One grade of the grader report: shown as it counts, written in place (Enter keeps it, Escape leaves it), and with a
+ * One grade of the grader report: shown as it counts, written in place (Enter or leaving the field keeps it, Escape
+ * gives it up), and with a
  * menu to override it, lock it, hide it, leave it out of the totals or read its history.
  */
 
@@ -47,7 +48,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
@@ -68,14 +69,34 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const shownAt = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  /** Whether what is written is already being kept or was given up, so leaving the field does not keep it again. */
+  const settled = useRef(false);
+  useEffect(() => {
+    if (editing || !back.current) return;
+    back.current = false;
+    shownAt.current?.focus();
+  }, [editing]);
   const computed = record.kind === "category_total" || record.kind === "course_total";
   const locked = Boolean(grade?.locked_at) || Boolean(record.locked_at);
   const shown = grade?.text ?? (grade?.final !== null && grade?.final !== undefined ? number(grade.final) : "–");
   const label = t("grades.cell", { name, record: record.title });
 
-  async function keep() {
+  /** Keeps the value written; it stays in its field until the course keeps it. */
+  async function keep(refocus: boolean) {
+    if (settled.current) return;
+    settled.current = true;
     const raw = value.trim() === "" ? null : value.trim().replace(",", ".");
-    if (await onSet(raw)) setEditing(false);
+    if (raw === (grade?.raw ?? null) || (await onSet(raw))) leave(refocus);
+    else settled.current = false;
+  }
+
+  /** Closes the field and gives the focus back to the grade, for whoever writes them with the keyboard. */
+  function leave(refocus: boolean) {
+    settled.current = true;
+    back.current = refocus;
+    setEditing(false);
   }
 
   if (editing) {
@@ -86,10 +107,10 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
         inputProps={{ "aria-label": label, inputMode: "decimal" }}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") void keep();
-          if (event.key === "Escape") setEditing(false);
+          if (event.key === "Enter") void keep(true);
+          if (event.key === "Escape") leave(true);
         }}
-        onBlur={() => setEditing(false)}
+        onBlur={() => void keep(false)}
         sx={{ inlineSize: 72, px: 0.75, border: 1, borderColor: "primary.main", borderRadius: 1, typography: "body2" }}
       />
     );
@@ -98,6 +119,7 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
   return (
     <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.25 }}>
       <Box
+        ref={shownAt}
         component={computed || locked ? "span" : "button"}
         type={computed || locked ? undefined : "button"}
         aria-label={computed || locked ? undefined : t("grades.cell.edit", { name, record: record.title })}
@@ -105,6 +127,7 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
           computed || locked
             ? undefined
             : () => {
+                settled.current = false;
                 setValue(grade?.raw ?? "");
                 setEditing(true);
               }
@@ -127,65 +150,67 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
           <Icon name="more_vert" size="small" />
         </IconButton>
       ) : null}
-      <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
-        {computed ? null : (
+      {menu ? (
+        <Menu anchorEl={menu} open onClose={() => setMenu(null)}>
+          {computed ? null : (
+            <MenuItem
+              onClick={() => {
+                setMenu(null);
+                onOverride();
+              }}
+            >
+              <ListItemIcon>
+                <Icon name="edit_note" size="small" />
+              </ListItemIcon>
+              {grade?.overridden ? t("grades.override.change") : t("grades.override")}
+            </MenuItem>
+          )}
           <MenuItem
             onClick={() => {
               setMenu(null);
-              onOverride();
+              onToggle("lock", !grade?.locked_at);
             }}
           >
             <ListItemIcon>
-              <Icon name="edit_note" size="small" />
+              <Icon name={grade?.locked_at ? "lock_open" : "lock"} size="small" />
             </ListItemIcon>
-            {grade?.overridden ? t("grades.override.change") : t("grades.override")}
+            {grade?.locked_at ? t("grades.unlock") : t("grades.lock")}
           </MenuItem>
-        )}
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            onToggle("lock", !grade?.locked_at);
-          }}
-        >
-          <ListItemIcon>
-            <Icon name={grade?.locked_at ? "lock_open" : "lock"} size="small" />
-          </ListItemIcon>
-          {grade?.locked_at ? t("grades.unlock") : t("grades.lock")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            onToggle("hidden", !grade?.hidden_until);
-          }}
-        >
-          <ListItemIcon>
-            <Icon name={grade?.hidden_until ? "visibility" : "visibility_off"} size="small" />
-          </ListItemIcon>
-          {grade?.hidden_until ? t("grades.show") : t("grades.hide")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            onToggle("excluded", !grade?.excluded);
-          }}
-        >
-          <ListItemIcon>
-            <Icon name={grade?.excluded ? "add_circle" : "do_not_disturb_on"} size="small" />
-          </ListItemIcon>
-          {grade?.excluded ? t("grades.include") : t("grades.exclude")}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            onHistory();
-          }}
-        >
-          <ListItemIcon>
-            <Icon name="history" size="small" />
-          </ListItemIcon>
-          {t("grades.history")}
-        </MenuItem>
-      </Menu>
+          <MenuItem
+            onClick={() => {
+              setMenu(null);
+              onToggle("hidden", !grade?.hidden_until);
+            }}
+          >
+            <ListItemIcon>
+              <Icon name={grade?.hidden_until ? "visibility" : "visibility_off"} size="small" />
+            </ListItemIcon>
+            {grade?.hidden_until ? t("grades.show") : t("grades.hide")}
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              setMenu(null);
+              onToggle("excluded", !grade?.excluded);
+            }}
+          >
+            <ListItemIcon>
+              <Icon name={grade?.excluded ? "add_circle" : "do_not_disturb_on"} size="small" />
+            </ListItemIcon>
+            {grade?.excluded ? t("grades.include") : t("grades.exclude")}
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              setMenu(null);
+              onHistory();
+            }}
+          >
+            <ListItemIcon>
+              <Icon name="history" size="small" />
+            </ListItemIcon>
+            {t("grades.history")}
+          </MenuItem>
+        </Menu>
+      ) : null}
     </Box>
   );
 }

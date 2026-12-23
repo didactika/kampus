@@ -55,20 +55,18 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { usePages } from "../../lists/ListPager";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import { describe, KIND_ICONS } from "./criteria";
 import { LOOKS, StateCell } from "./StateCell";
 import type { ModuleView, Names, ProgressRow, StateCode } from "./types";
-
-/** Text read out but not shown. */
-const UNSEEN = { position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" } as const;
 
 /** Which people the report shows. */
 type Filter = "all" | "completed" | "in_progress";
@@ -92,36 +90,20 @@ export interface ProgressReportProps {
 /** `<ProgressReport rows={rows} modules={modules} people={people} names={names} decides approves={[]} truncated={false} />` */
 export function ProgressReport({ rows, modules, people, names, decides, approves, truncated }: ProgressReportProps) {
   const { t, day, calendarDay, number } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction({ refresh: true, words: { "progress.role_required": t("tracking.approve.role"), "403": t("tracking.denied") } });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [deciding, setDeciding] = useState<{ readonly account: string; readonly module: ModuleView; readonly state: StateCode } | null>(null);
   const [reason, setReason] = useState("");
   const [person, setPerson] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const nameOf = (account: string) => people[account] ?? t("tracking.unknown");
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase();
     return rows.filter((r) => (filter === "all" || r.state === filter) && (!words || (people[r.account] ?? "").toLowerCase().includes(words)));
   }, [rows, query, filter, people]);
+  const { shown: listed, pager } = usePages(shown);
   const completed = rows.filter((r) => r.state === "completed").length;
   const open = rows.find((r) => r.account === person) ?? null;
-
-  async function act(run: () => Promise<unknown>, done: string): Promise<boolean> {
-    setBusy(true);
-    try {
-      await run();
-      router.refresh();
-      toast(done, "success");
-      return true;
-    } catch (error) {
-      toast(error instanceof ApiError && error.code === "progress.role_required" ? t("tracking.approve.role") : error instanceof ApiError && error.status === 403 ? t("tracking.denied") : t("error.generic"), "danger");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <Stack spacing={2}>
@@ -166,9 +148,10 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
             </TableRow>
           </TableHead>
           <TableBody>
-            {shown.map((row) => {
+            {listed.map((row) => {
               const name = nameOf(row.account);
               const met = row.criteria.filter((c) => c.met).length;
+              const states = new Map(row.states.map((s) => [s.course_module, s]));
               return (
                 <TableRow key={row.account} hover>
                   <TableCell component="th" scope="row" sx={{ position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper", fontWeight: 600 }}>
@@ -182,15 +165,15 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                           {t("tracking.met", { n: row.criteria.length, met, total: row.criteria.length })}
                         </Typography>
                       ) : null}
-                      <Box component="span" sx={UNSEEN}>
+                      <VisuallyHidden>
                         {t("tracking.open", { name })}
-                      </Box>
+                      </VisuallyHidden>
                     </ButtonBase>
                   </TableCell>
                   {modules.map((module) => (
                     <TableCell key={module.id} align="center">
                       <StateCell
-                        state={row.states.find((s) => s.course_module === module.id)}
+                        state={states.get(module.id)}
                         name={name}
                         module={module.title}
                         decides={decides}
@@ -198,7 +181,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                           setReason("");
                           setDeciding({ account: row.account, module, state });
                         }}
-                        onClear={() => void act(() => browserApi(`/progress/course-modules/${module.id}/exceptions/${row.account}`, { method: "DELETE" }), t("tracking.decide.cleared"))}
+                        onClear={() => void run(() => browserApi(`/progress/course-modules/${module.id}/exceptions/${row.account}`, { method: "DELETE" }), { done: t("tracking.decide.cleared") })}
                       />
                     </TableCell>
                   ))}
@@ -217,45 +200,40 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
           </TableBody>
         </Table>
       </Box>
+      {pager}
       {modules.length === 0 && rows.length ? (
         <Typography variant="body2" color="text.secondary">
           {t("tracking.no.modules")}
         </Typography>
       ) : null}
-      <Dialog open={deciding !== null} onClose={() => !busy && setDeciding(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("tracking.decide.title")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              {deciding ? t("tracking.decide.lead", { name: nameOf(deciding.account), module: deciding.module.title }) : null}
-            </Typography>
-            <SelectField
-              label={t("tracking.decide.state")}
-              value={deciding?.state ?? "done"}
-              onChange={(value) => deciding && setDeciding({ ...deciding, state: value as StateCode })}
-              options={(Object.keys(LOOKS) as StateCode[]).map((value) => ({ value, label: t(`state.${value}`) }))}
-            />
-            <TextField label={t("tracking.decide.reason")} hint={t("tracking.decide.reason.hint")} multiline minRows={2} required value={reason} onChange={(event) => setReason(event.target.value)} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setDeciding(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="check"
-            busy={busy}
-            disabled={!reason.trim()}
-            onClick={() =>
-              deciding &&
-              void act(() => browserApi(`/progress/course-modules/${deciding.module.id}/exceptions/${deciding.account}`, { method: "PUT", body: { state: deciding.state, reason: reason.trim() } }), t("tracking.decide.saved")).then((ok) => ok && setDeciding(null))
-            }
-          >
-            {t("tracking.decide.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={deciding !== null}
+        title={t("tracking.decide.title")}
+        lead={deciding ? t("tracking.decide.lead", { name: nameOf(deciding.account), module: deciding.module.title }) : null}
+        submit={t("tracking.decide.save")}
+        busy={busy}
+        maxWidth="xs"
+        ready={Boolean(reason.trim())}
+        onSubmit={() =>
+          deciding &&
+          void run(
+            async () => {
+              await browserApi(`/progress/course-modules/${deciding.module.id}/exceptions/${deciding.account}`, { method: "PUT", body: { state: deciding.state, reason: reason.trim() } });
+              setDeciding(null);
+            },
+            { done: t("tracking.decide.saved") },
+          )
+        }
+        onClose={() => setDeciding(null)}
+      >
+        <SelectField
+          label={t("tracking.decide.state")}
+          value={deciding?.state ?? "done"}
+          onChange={(value) => deciding && setDeciding({ ...deciding, state: value as StateCode })}
+          options={(Object.keys(LOOKS) as StateCode[]).map((value) => ({ value, label: t(`state.${value}`) }))}
+        />
+        <TextField label={t("tracking.decide.reason")} hint={t("tracking.decide.reason.hint")} multiline minRows={2} required value={reason} onChange={(event) => setReason(event.target.value)} />
+      </FormDialog>
       <Dialog open={open !== null} onClose={() => setPerson(null)} fullWidth maxWidth="sm">
         <DialogTitle>{open ? nameOf(open.account) : null}</DialogTitle>
         <DialogContent>
@@ -280,7 +258,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                       meta={criterion.hidden ? t("tracking.criterion.hidden") : criterion.met ? t("tracking.criterion.met") : t("tracking.criterion.unmet")}
                       actions={
                         criterion.kind === "role_approval" && !criterion.met && approves.includes(criterion.id) ? (
-                          <Button variant="outlined" icon="how_to_reg" busy={busy} onClick={() => void act(() => browserApi(`/progress/criteria/${criterion.id}/approvals/${open.account}`, { method: "PUT" }), t("tracking.approve.done"))}>
+                          <Button variant="outlined" icon="how_to_reg" busy={busy} onClick={() => void run(() => browserApi(`/progress/criteria/${criterion.id}/approvals/${open.account}`, { method: "PUT" }), { done: t("tracking.approve.done") })}>
                             {t("tracking.approve")}
                           </Button>
                         ) : null
@@ -296,7 +274,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
         </DialogContent>
         <DialogActions>
           <Button variant="filled" onClick={() => setPerson(null)}>
-            {t("grades.close")}
+            {t("action.close")}
           </Button>
         </DialogActions>
       </Dialog>

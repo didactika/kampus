@@ -106,37 +106,39 @@ export function StateCell({ state, name, module, decides, onDecide, onClear }: S
           {mark}
         </ButtonBase>
       </Tooltip>
-      <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
-        {STATES.map((value) => (
-          <MenuItem
-            key={value}
-            selected={decided && value === code}
-            onClick={() => {
-              setMenu(null);
-              onDecide(value);
-            }}
-          >
-            <ListItemIcon sx={{ color: LOOKS[value].color }}>
-              <Icon name={LOOKS[value].icon} size="small" />
-            </ListItemIcon>
-            {t("tracking.decide.as", { state: t(`state.${value}`) })}
-          </MenuItem>
-        ))}
-        {decided ? <Divider /> : null}
-        {decided ? (
-          <MenuItem
-            onClick={() => {
-              setMenu(null);
-              onClear();
-            }}
-          >
-            <ListItemIcon>
-              <Icon name="undo" size="small" />
-            </ListItemIcon>
-            {t("tracking.decide.clear")}
-          </MenuItem>
-        ) : null}
-      </Menu>
+      {menu ? (
+        <Menu anchorEl={menu} open onClose={() => setMenu(null)}>
+          {STATES.map((value) => (
+            <MenuItem
+              key={value}
+              selected={decided && value === code}
+              onClick={() => {
+                setMenu(null);
+                onDecide(value);
+              }}
+            >
+              <ListItemIcon sx={{ color: LOOKS[value].color }}>
+                <Icon name={LOOKS[value].icon} size="small" />
+              </ListItemIcon>
+              {t("tracking.decide.as", { state: t(`state.${value}`) })}
+            </MenuItem>
+          ))}
+          {decided ? <Divider /> : null}
+          {decided ? (
+            <MenuItem
+              onClick={() => {
+                setMenu(null);
+                onClear();
+              }}
+            >
+              <ListItemIcon>
+                <Icon name="undo" size="small" />
+              </ListItemIcon>
+              {t("tracking.decide.clear")}
+            </MenuItem>
+          ) : null}
+        </Menu>
+      ) : null}
     </>
   );
 }

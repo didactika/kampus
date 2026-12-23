@@ -146,7 +146,7 @@ export function ItemDialog({ item, when, calendar, href, changes, busy, onChange
           </DialogContent>
           <DialogActions>
             <Button variant="text" onClick={onClose}>
-              {t("calendar.close")}
+              {t("action.close")}
             </Button>
           </DialogActions>
         </>

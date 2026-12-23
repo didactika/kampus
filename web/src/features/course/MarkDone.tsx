@@ -36,34 +36,17 @@
 
 /** Marks an activity done by the person themselves, where the activity asks for that, or takes the mark back. */
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-
-import { Button, useToast } from "@kampus/ui";
+import { Button } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useAction } from "../shell/useAction";
 
 /** `<MarkDone module={id} title="Read me" marked={false} />` */
 export function MarkDone({ module, title, marked }: { readonly module: string; readonly title: string; readonly marked: boolean }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-
-  async function toggle() {
-    setBusy(true);
-    try {
-      await browserApi(`/progress/course-modules/${module}/mark`, { method: marked ? "DELETE" : "PUT" });
-      toast(marked ? t("course.mark.undone") : t("course.mark.done"), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 403 ? t("tracking.denied") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, run } = useAction({ refresh: true, words: { "403": t("tracking.denied") } });
+  const toggle = () => run(() => browserApi(`/progress/course-modules/${module}/mark`, { method: marked ? "DELETE" : "PUT" }), { done: marked ? t("course.mark.undone") : t("course.mark.done") });
 
   return (
     <Button variant={marked ? "tonal" : "outlined"} icon={marked ? "undo" : "check"} busy={busy} aria-label={marked ? t("course.mark.undo", { name: title }) : t("course.mark.for", { name: title })} onClick={() => void toggle()}>
