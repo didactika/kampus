@@ -41,6 +41,7 @@ pub mod grant;
 pub mod granting;
 pub(crate) mod history;
 pub(crate) mod managed;
+pub mod many;
 pub mod overrides;
 pub mod review;
 pub mod role;

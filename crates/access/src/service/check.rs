@@ -110,7 +110,7 @@ pub(super) struct Declared {
 }
 
 /// A role the actor holds on the path of a scope, with the values the permission has for it there.
-struct Held {
+pub(super) struct Held {
     /// The grant, if it is one.
     grant: Option<GrantId>,
     /// The role.
@@ -139,13 +139,13 @@ impl Held {
 }
 
 /// What a check reads of one scope.
-struct Facts {
+pub(super) struct Facts {
     /// Whether the scope or one above it is frozen.
-    frozen: bool,
+    pub(super) frozen: bool,
     /// Whether the API token of the request carries the permission there; always without one.
-    carried: bool,
+    pub(super) carried: bool,
     /// The roles the actor holds on its path, nearest first.
-    held: Vec<Held>,
+    pub(super) held: Vec<Held>,
 }
 
 /// `Ok` when the decision allows; otherwise `permission_denied` naming the permission and the deciding rule, or
@@ -445,7 +445,7 @@ impl Access {
 }
 
 /// A role held, from a row of what a check reads.
-fn held(row: &PgRow, role: RoleId) -> Result<Held> {
+pub(super) fn held(row: &PgRow, role: RoleId) -> Result<Held> {
     let value = |column: &str| {
         row.get::<Option<String>, _>(column)
             .map(|v| v.parse::<Value>())
@@ -463,7 +463,7 @@ fn held(row: &PgRow, role: RoleId) -> Result<Held> {
 }
 
 /// Decides a check from what was read of its permission and its scope.
-fn decide(
+pub(super) fn decide(
     actor: &Actor,
     permission: &str,
     declared: &Declared,
