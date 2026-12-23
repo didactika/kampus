@@ -19,7 +19,7 @@ PostgreSQL schema `notify`, owned by `kampus-notify`, following DEC-014, DEC-021
 | `preference` | `account_id` FK → `identity.account` (`CASCADE`), `type_code` FK → `notification_type`, `channel_code` FK → `channel`, `enabled`, `digest` (`none`, `daily`, `weekly`) | PK (`account_id`, `type_code`, `channel_code`) |
 | `campus_default` | `campus_id` FK → `access.scope` (`CASCADE`), `type_code` FK (`CASCADE`), `channel`, `enabled`, `locked` | PK (`campus_id`, `type_code`, `channel`); a locked default wins over the person (step 2) |
 | `template` | `id`, `campus_id` FK → `access.scope` (`CASCADE`), `type_code` FK (`CASCADE`), `channel` (`email`, `push`), `locale`, `subject`, `body` | `UNIQUE` (`campus_id`, `type_code`, `channel`, `locale`); placeholders `{{name}}` from the payload and `{{summary}}` |
-| `delivery` | `notification_id` FK (`CASCADE`), `channel` (`email`, `push`), `state` (`pending`, `sent`, `dead`), `attempts`, `next_attempt_at`, `last_error`, `sent_at` | PK (`notification_id`, `channel`); index (`state`, `next_attempt_at`); taken by the job `notify.deliver` with `FOR UPDATE SKIP LOCKED`, tried again with a growing wait and given up after 5 attempts |
+| `delivery` | `notification_id` FK (`CASCADE`), `channel` (`email`, `push`), `state` (`pending`, `sent`, `dead`), `attempts`, `next_attempt_at`, `last_error`, `sent_at` | PK (`notification_id`, `channel`); index (`state`, `next_attempt_at`); taken by the job `notify.deliver` in small batches with `FOR UPDATE SKIP LOCKED`; see [What happens to a delivery](#what-happens-to-a-delivery) |
 | `push_subscription` | `id`, `account_id` FK → `identity.account` (`CASCADE`), `endpoint` `UNIQUE`, `p256dh`, `auth`, `created_at` | The browsers and phones of a person, at most 20: a new one takes the place of the oldest |
 | `notification` | `id`, `type_code` FK, `recipient_id` FK → `identity.account` (`CASCADE`), `object_id`, `payload` jsonb (validated), `created_at`, `read_at` | Index (`recipient_id`, `created_at`); partial index on `recipient_id` of those not read (step 5), which every page of the client counts |
 | `conversation` | `id`, `campus_id` FK → `access.scope` (`CASCADE`), `kind` (`direct`, `group`, `course_group`), `title` (groups), `direct_key` text, `course_group_id` FK → `courses.group` (`CASCADE`, nullable), `created_by` FK → `identity.account` (`SET NULL`), `created_at` | `UNIQUE` (`direct_key`) for direct ones (ordered pair of account ids, so opening it twice or from both sides finds the same one); `UNIQUE` (`course_group_id`) |
@@ -41,6 +41,20 @@ Sending a message stores it and enqueues `notify.announce_message` in the same t
 | Mail sent inside the sender's request | One delivery job per recipient and channel |
 | One-to-one conversations de-duplicated by read-then-insert on a non-unique hash | Unique key on the ordered pair |
 | Messages kept forever after every member deleted them | Purge job and retention policy |
+
+## What happens to a delivery
+
+`notify.deliver` leases ten deliveries at a time, so a worker that stops loses nothing: what it leased is due again ten minutes later. An attempt is counted only when a message is about to be handed over, and its result decides what follows:
+
+| Result | What follows |
+| --- | --- |
+| Handed over | `sent` |
+| The recipient or the message is refused for good (`mail.rejected`, `push.gone`) | `dead` at once |
+| The attempt failed (`mail.failed`, `push.failed`) | Tried again with a growing wait; `dead` after five attempts |
+| The server refuses what the platform is configured with (`mail.misconfigured`, `push.misconfigured`) | Tried again in half an hour, and the attempt is not counted |
+| The server does not answer or refuses the credentials (`mail.unusable`) | The channel waits a minute and the rest of its deliveries are left as they were, uncounted |
+
+So a password that expired delays the mail and never loses it, while an address that does not exist ends at once. A push notice that could not go out in a day is given up, since it says what no longer matters. A delivery that ends `dead` publishes `notify.delivery_dead` in the same transaction, except when the person has no address to write to.
 
 ## The words of a notification
 

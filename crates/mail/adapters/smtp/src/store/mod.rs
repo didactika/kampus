@@ -35,12 +35,13 @@
 //! A client of an SMTP server: each message is built as plain text in UTF-8, dated and with an id, and
 //! handed to the server through a pool of connections.
 
+use std::error::Error as _;
 use std::fmt;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use kampus_common::{AdapterSettings, Error, FieldError, Result};
-use kampus_mail::{Mail, Mailer};
+use kampus_mail::{FAILED, MISCONFIGURED, Mail, Mailer, REJECTED, UNUSABLE};
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
@@ -65,9 +66,43 @@ impl fmt::Debug for Smtp {
     }
 }
 
-/// The error of a server that cannot be reached or does not take a message now.
-fn failed(what: &str) -> Error {
-    Error::unavailable("mail.failed").with_param("cause", what.to_owned())
+/// The error of a message that may go later.
+fn later(code: &'static str, cause: &str) -> Error {
+    Error::unavailable(code).with_param("cause", cause.to_owned())
+}
+
+/// The class, subject and detail of the enhanced status code (RFC 3463) of a reply, when it has one: `5.1.1`.
+fn enhanced(reply: &str) -> Option<(u16, u16, u16)> {
+    reply.split_whitespace().find_map(|word| {
+        let mut parts = word.trim_matches(|c: char| !c.is_ascii_digit()).split('.');
+        let mut next = || parts.next()?.parse::<u16>().ok();
+        let found = (next()?, next()?, next()?);
+        (parts.next().is_none() && matches!(found.0, 2 | 4 | 5)).then_some(found)
+    })
+}
+
+/// What a reply that refuses a message means for it: gone for good only when it says so of the recipient or of the
+/// message itself. A refusal of the credentials, of the sender or by a policy is told as what it is, since the message
+/// goes once an operator puts it right.
+fn refusal(code: u16, reply: &str) -> Error {
+    match code {
+        421 => return later(UNUSABLE, "closed"),
+        454 | 530 | 534 | 535 | 538 => return later(UNUSABLE, "authentication"),
+        400..=499 => return later(FAILED, "refused_for_now"),
+        _ => {}
+    }
+    let for_good = match enhanced(reply) {
+        // The sender does not exist or is not valid; everything else about addresses and mailboxes is the recipient.
+        Some((_, 1, 7 | 8)) => false,
+        Some((_, 1 | 2 | 4 | 6, _) | (_, 3, 4)) => true,
+        Some(_) => false,
+        None => matches!(code, 550..=553 | 556),
+    };
+    if for_good {
+        Error::validation(REJECTED, vec![FieldError::new("to", "rejected")])
+    } else {
+        later(MISCONFIGURED, "refused")
+    }
 }
 
 /// The error of settings that cannot open the adapter.
@@ -152,22 +187,30 @@ impl Smtp {
 impl Mailer for Smtp {
     async fn send(&self, mail: &Mail) -> Result<()> {
         let message = self.message(mail)?;
-        match self.transport.send(message).await {
-            Ok(_) => Ok(()),
-            Err(e) if e.is_permanent() => Err(Error::validation(
-                "mail.rejected",
-                vec![FieldError::new("to", "rejected")],
-            )),
-            Err(e) if e.is_timeout() => Err(failed("timeout")),
-            Err(e) if e.is_transient() => Err(failed("refused_for_now")),
-            Err(_) => Err(failed("connect")),
+        let Err(error) = self.transport.send(message).await else {
+            return Ok(());
+        };
+        if let Some(code) = error.status() {
+            let reply = error.source().map_or_default(ToString::to_string);
+            return Err(refusal(code.into(), &reply));
         }
+        // Without an answer to read, a server that still takes connections failed with this message alone.
+        self.check().await?;
+        let cause = if error.is_timeout() {
+            "timeout"
+        } else {
+            "connection"
+        };
+        Err(later(FAILED, cause))
     }
 
     async fn check(&self) -> Result<()> {
         match self.transport.test_connection().await {
             Ok(true) => Ok(()),
-            _ => Err(failed("connect")),
+            Err(error) if error.status().is_some_and(|c| u16::from(c) >= 530) => {
+                Err(later(UNUSABLE, "authentication"))
+            }
+            _ => Err(later(UNUSABLE, "connect")),
         }
     }
 }

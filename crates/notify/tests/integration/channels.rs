@@ -286,17 +286,27 @@ async fn a_locked_default_of_the_campus_wins_over_the_person() {
     w.drop().await;
 }
 
-/// A mail server that refuses every message for good.
+/// A mail server that answers every message with an error of a code, and counts them; those of a refusal for good are
+/// of validation.
 #[derive(Debug)]
-struct Refusing;
+struct Refusing(&'static str, std::sync::atomic::AtomicU32);
+
+impl Refusing {
+    /// The server that answers with a code.
+    fn with(code: &'static str) -> Arc<Self> {
+        Arc::new(Self(code, std::sync::atomic::AtomicU32::new(0)))
+    }
+}
 
 #[async_trait::async_trait]
 impl Mailer for Refusing {
     async fn send(&self, _: &Mail) -> kampus_common::Result<()> {
-        Err(kampus_common::Error::validation(
-            "mail.rejected",
-            vec![kampus_common::FieldError::new("to", "rejected")],
-        ))
+        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(if self.0 == "mail.rejected" {
+            kampus_common::Error::validation(self.0, vec![kampus_common::FieldError::new("to", "rejected")])
+        } else {
+            kampus_common::Error::unavailable(self.0)
+        })
     }
 
     async fn check(&self) -> kampus_common::Result<()> {
@@ -307,10 +317,10 @@ impl Mailer for Refusing {
 #[tokio::test]
 async fn email_goes_through_the_mail_port_and_a_refusal_for_good_is_not_tried_again() {
     let w = world().await;
-    let notify = w
-        .notify
-        .clone()
-        .with_transports(Arc::new(MailTransport::new(Arc::new(Refusing))), w.push.clone());
+    let notify = w.notify.clone().with_transports(
+        Arc::new(MailTransport::new(Refusing::with("mail.rejected"))),
+        w.push.clone(),
+    );
     notify.set_preference(&w.lea, GRADE, "email", true).await.unwrap();
     notify
         .notify(GRADE, who(&w.lea), json!({}), Some("e1"))
@@ -327,6 +337,106 @@ async fn email_goes_through_the_mail_port_and_a_refusal_for_good_is_not_tried_ag
     assert_eq!(
         (state.as_str(), error.as_deref()),
         ("dead", Some("mail.rejected"))
+    );
+    let told: serde_json::Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select payload from {}.\"event\" where type_code = 'notify.delivery_dead'",
+        w.db.prefix().schema("events")
+    )))
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(told["channel"], "email");
+    assert_eq!(told["error"], "mail.rejected");
+    assert_eq!(told["recipient"], json!(who(&w.lea).as_uuid()));
+    w.drop().await;
+}
+
+/// The states, attempts and errors of the deliveries by email.
+async fn mails(w: &World) -> Vec<(String, i32, Option<String>)> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select state, attempts, last_error from {}.\"delivery\" where channel = 'email' order by notification_id",
+        w.db.prefix().schema("notify")
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn mail_waits_while_the_server_or_the_configuration_fails_and_ends_only_by_its_own_attempts() {
+    let w = world().await;
+    w.notify
+        .set_preference(&w.lea, GRADE, "email", true)
+        .await
+        .unwrap();
+    for cause in ["e1", "e2", "e3"] {
+        w.notify
+            .notify(GRADE, who(&w.lea), json!({}), Some(cause))
+            .await
+            .unwrap();
+    }
+    let due = async || {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "update {}.\"delivery\" set next_attempt_at = now() - interval '1 second' where state = 'pending'",
+            w.db.prefix().schema("notify")
+        )))
+        .execute(w.db.pool())
+        .await
+        .unwrap();
+    };
+    let through = |server: &Arc<Refusing>| {
+        w.notify
+            .clone()
+            .with_transports(Arc::new(MailTransport::new(server.clone())), w.push.clone())
+    };
+    let asked = |server: &Arc<Refusing>| server.1.load(std::sync::atomic::Ordering::SeqCst);
+    let run = std::time::Duration::from_secs(60);
+
+    let unusable = Refusing::with("mail.unusable");
+    for _ in 0..7 {
+        due().await;
+        through(&unusable).deliver_due(&services(&w), run).await.unwrap();
+    }
+    assert_eq!(
+        asked(&unusable),
+        7,
+        "one try a run tells that the server sends nothing"
+    );
+    assert!(
+        mails(&w)
+            .await
+            .iter()
+            .all(|(state, attempts, _)| state == "pending" && *attempts == 0)
+    );
+
+    let misconfigured = Refusing::with("mail.misconfigured");
+    for _ in 0..7 {
+        due().await;
+        through(&misconfigured)
+            .deliver_due(&services(&w), run)
+            .await
+            .unwrap();
+    }
+    assert_eq!(asked(&misconfigured), 21, "each message on its own");
+    assert!(
+        mails(&w)
+            .await
+            .iter()
+            .all(|(state, attempts, error)| state == "pending"
+                && *attempts == 0
+                && error.as_deref() == Some("mail.misconfigured"))
+    );
+
+    let failing = Refusing::with("mail.failed");
+    for _ in 0..5 {
+        due().await;
+        through(&failing).deliver_due(&services(&w), run).await.unwrap();
+    }
+    assert!(
+        mails(&w)
+            .await
+            .iter()
+            .all(|(state, attempts, _)| state == "dead" && *attempts == 5)
     );
     w.drop().await;
 }

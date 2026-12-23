@@ -34,22 +34,35 @@
 
 //! Deliveries: one per notification and channel that is not the inbox, sent by a job after the change that
 //! caused it is committed. The text comes from the template of the campus of the person in their language,
-//! from the texts of the module of the type, or from the summary of the type; a failed delivery is tried again later, and given up after its attempts or
-//! when the transport refuses it for good.
+//! from the texts of the module of the type, or from the summary of the type. A failed delivery is tried again later,
+//! and given up after its attempts or when the transport refuses it for good; a failure of the configuration or of the
+//! whole channel is no attempt, so nothing is lost while an operator puts it right.
+
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
 
 use kampus_access::{PrincipalId, ScopeId};
-use kampus_common::{ErrorKind, Result};
+use kampus_common::{Error, ErrorKind, Result};
 use kampus_module::ServiceContext;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::Row;
 
 use kampus_push::Device;
 
 use crate::ports::transport::Envelope;
-use crate::{EMAIL, Notify, sql};
+use crate::{EMAIL, Notify, PUSH, events, sql};
 
-/// How many deliveries one run sends.
-const BATCH: i64 = 100;
+/// How many deliveries are taken at a time: few, so the ones taken are sent well within their lease.
+const BATCH: i64 = 10;
+
+/// The error of a delivery without any address or device to go to.
+const NO_ADDRESS: &str = "notify.no_address";
+
+/// The minutes until a delivery refused for the configuration of its channel is tried again.
+const MISCONFIGURED_WAIT: i32 = 30;
+
+/// The hours after which a push notification nobody could send is old news and is given up.
+const PUSH_HOURS: i32 = 24;
 
 /// How many times a delivery is tried before it is given up.
 pub const MAX_ATTEMPTS: i32 = 5;
@@ -85,6 +98,42 @@ pub fn render(template: &str, summary: &str, payload: &Value) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// What becomes of a delivery once it was tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fate {
+    /// It was sent.
+    Sent,
+    /// It is given up.
+    Dead,
+    /// It is tried again after some minutes; whether this try counts as an attempt.
+    Later(i32, bool),
+    /// Its channel sends nothing now: it waits for it, and this try does not count.
+    Waits,
+}
+
+/// What becomes of a delivery after its attempt of a number.
+fn fate(outcome: &Result<()>, attempts: i32) -> Fate {
+    match outcome {
+        Ok(()) => Fate::Sent,
+        Err(e) if e.code() == kampus_mail::UNUSABLE => Fate::Waits,
+        Err(e) if matches!(e.code(), kampus_mail::MISCONFIGURED | kampus_push::MISCONFIGURED) => {
+            Fate::Later(MISCONFIGURED_WAIT, false)
+        }
+        Err(e) if e.code() == NO_ADDRESS || e.kind() == ErrorKind::Validation || attempts >= MAX_ATTEMPTS => {
+            Fate::Dead
+        }
+        Err(_) => Fate::Later(5 * 2_i32.pow(u32::try_from(attempts).unwrap_or(0)), true),
+    }
+}
+
+/// A delivery taken by a run.
+struct Taken {
+    /// Its notification.
+    notification: uuid::Uuid,
+    /// Its channel.
+    channel: String,
 }
 
 impl Notify {
@@ -197,62 +246,147 @@ impl Notify {
         Ok(())
     }
 
-    /// Sends the deliveries whose time came, at most a batch per run, and returns how many it tried. Each one
-    /// is taken by one run only.
+    /// Sends the deliveries whose time came, a few at a time, until none is left or the time given ends; returns how
+    /// many it tried. A channel that sends nothing now is left alone for the rest of the run.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn deliver_due(&self, services: &ServiceContext, within: Duration) -> Result<u64> {
+        let started = Instant::now();
+        let (mut waiting, mut tried) = (BTreeSet::new(), 0);
+        loop {
+            let batch = self.deliver_batch(services, &mut waiting).await?;
+            tried += batch;
+            if batch == 0 || started.elapsed() >= within {
+                return Ok(tried);
+            }
+        }
+    }
+
+    /// Sends a few of the deliveries whose time came, and returns how many it tried. Each one is taken by one run only.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn deliver(&self, services: &ServiceContext) -> Result<u64> {
-        let rows = sqlx::query(sql(format!(
-            "update {d} set attempts = attempts + 1, next_attempt_at = now() + interval '10 minutes'
+        self.deliver_batch(services, &mut BTreeSet::new()).await
+    }
+
+    /// Takes a few deliveries due of the channels that send now and tries each, adding to `waiting` the channels found
+    /// to send nothing.
+    async fn deliver_batch(&self, services: &ServiceContext, waiting: &mut BTreeSet<String>) -> Result<u64> {
+        let skipped: Vec<String> = waiting.iter().cloned().collect();
+        // Those taken are leased, and another run takes them again only when this one stopped before trying them.
+        let taken: Vec<Taken> = sqlx::query(sql(format!(
+            "update {d} set next_attempt_at = now() + interval '10 minutes'
              from (select notification_id, channel from {d} where state = 'pending' and next_attempt_at <= now()
+                       and not (channel = any($2))
                    order by next_attempt_at limit $1 for update skip locked) due
              where {d}.notification_id = due.notification_id and {d}.channel = due.channel
-             returning {d}.notification_id, {d}.channel, {d}.attempts",
+             returning {d}.notification_id, {d}.channel",
             d = self.table("delivery")
         )))
         .bind(BATCH)
+        .bind(&skipped)
         .fetch_all(self.db.pool())
         .await
-        .map_err(kampus_db::classify)?;
-        for row in &rows {
-            let notification: uuid::Uuid = row.get("notification_id");
-            let channel: String = row.get("channel");
-            let attempts: i32 = row.get("attempts");
-            let outcome = self.send_one(notification, &channel, services).await;
-            let (state, error, retry_minutes) = match &outcome {
-                Ok(()) => ("sent", None, 0),
-                Err(e)
-                    if e.code() == "notify.no_address"
-                        || e.kind() == ErrorKind::Validation
-                        || attempts >= MAX_ATTEMPTS =>
-                {
-                    ("dead", Some(e.code().to_owned()), 0)
-                }
-                Err(e) => (
-                    "pending",
-                    Some(e.code().to_owned()),
-                    5 * 2_i32.pow(u32::try_from(attempts).unwrap_or(0)),
-                ),
-            };
-            sqlx::query(sql(format!(
-                "update {} set state = $3, last_error = $4,
-                     sent_at = case when $3 = 'sent' then now() else sent_at end,
-                     next_attempt_at = now() + make_interval(mins => $5)
-                 where notification_id = $1 and channel = $2",
+        .map_err(kampus_db::classify)?
+        .iter()
+        .map(|r| Taken {
+            notification: r.get("notification_id"),
+            channel: r.get("channel"),
+        })
+        .collect();
+        let mut tried = 0;
+        for delivery in &taken {
+            if waiting.contains(&delivery.channel) {
+                self.settle(delivery, Fate::Waits, None, false).await?;
+                continue;
+            }
+            // Counted before it is sent, so one that stops the process does not come back for ever.
+            let attempts: i32 = sqlx::query_scalar(sql(format!(
+                "update {} set attempts = attempts + 1 where notification_id = $1 and channel = $2 returning attempts",
                 self.table("delivery")
             )))
-            .bind(notification)
-            .bind(&channel)
-            .bind(state)
-            .bind(error)
-            .bind(retry_minutes)
-            .execute(self.db.pool())
+            .bind(delivery.notification)
+            .bind(&delivery.channel)
+            .fetch_one(self.db.pool())
             .await
             .map_err(kampus_db::classify)?;
+            tried += 1;
+            let outcome = self
+                .send_one(delivery.notification, &delivery.channel, services)
+                .await;
+            let fate = fate(&outcome, attempts);
+            if fate == Fate::Waits {
+                tracing::error!(channel = %delivery.channel, error = ?outcome, "a channel sends nothing now; its deliveries wait");
+                waiting.insert(delivery.channel.clone());
+            } else if matches!(fate, Fate::Later(_, false)) {
+                tracing::error!(channel = %delivery.channel, error = ?outcome, "a channel refuses the configuration of the installation");
+            }
+            self.settle(delivery, fate, outcome.err().as_ref(), true).await?;
         }
-        Ok(u64::try_from(rows.len()).unwrap_or(0))
+        Ok(tried)
+    }
+
+    /// Records what became of a delivery, and publishes that one was given up when it had somewhere to go. `counted`
+    /// tells whether its attempt was counted already.
+    async fn settle(&self, delivery: &Taken, fate: Fate, error: Option<&Error>, counted: bool) -> Result<()> {
+        let (state, minutes, uncount) = match fate {
+            Fate::Sent => ("sent", 0, false),
+            Fate::Dead => ("dead", 0, false),
+            Fate::Later(minutes, counts) => ("pending", minutes, counted && !counts),
+            Fate::Waits => ("pending", 1, counted),
+        };
+        let mut tx = self.db.begin().await?;
+        let row = sqlx::query(sql(format!(
+            "update {d} d set state = case when $3 = 'pending' and d.channel = '{PUSH}'
+                     and n.created_at < now() - make_interval(hours => $7) then 'dead' else $3 end,
+                 last_error = coalesce($4, d.last_error), attempts = greatest(d.attempts - $6, 0),
+                 sent_at = case when $3 = 'sent' then now() else d.sent_at end,
+                 next_attempt_at = now() + make_interval(mins => $5)
+             from {n} n where n.id = d.notification_id and d.notification_id = $1 and d.channel = $2
+             returning d.state, n.type_code, n.recipient_id",
+            d = self.table("delivery"),
+            n = self.table("notification")
+        )))
+        .bind(delivery.notification)
+        .bind(&delivery.channel)
+        .bind(state)
+        .bind(error.map(Error::code))
+        .bind(minutes)
+        .bind(i32::from(uncount))
+        .bind(PUSH_HOURS)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        if let Some(row) = row
+            && row.get::<String, _>("state") == "dead"
+            && let Some(error) = error.filter(|e| e.code() != NO_ADDRESS)
+        {
+            let mut event = kampus_events::Publish::new(
+                events::DELIVERY_DEAD,
+                Some(delivery.notification),
+                json!({
+                    "notification": delivery.notification,
+                    "type": row.get::<String, _>("type_code"),
+                    "recipient": row.get::<uuid::Uuid, _>("recipient_id"),
+                    "channel": delivery.channel,
+                    "error": error.code(),
+                }),
+            );
+            event.summary = Some(format!(
+                "{} by {}: {}",
+                events::DELIVERY_DEAD,
+                delivery.channel,
+                error.code()
+            ));
+            kampus_events::Events::new(self.db.clone())
+                .publish_in(&mut tx, event)
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Renders and sends one delivery.
@@ -278,7 +412,7 @@ impl Notify {
         let summary: String = row.get("summary");
         let (to, devices) = self.addresses(account, channel, services).await?;
         if to.is_empty() {
-            return Err(kampus_common::Error::conflict("notify.no_address"));
+            return Err(Error::conflict(NO_ADDRESS));
         }
         let campus = self.campus_of(account).await?;
         let language = self.language_for(account, campus, services).await?;
@@ -300,7 +434,7 @@ impl Notify {
         if !sent.gone.is_empty() {
             self.forget_devices(account, &sent.gone).await?;
             if sent.gone.len() == envelope.to.len() {
-                return Err(kampus_common::Error::conflict("notify.no_address"));
+                return Err(Error::conflict(NO_ADDRESS));
             }
         }
         Ok(())

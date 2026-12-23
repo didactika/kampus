@@ -42,6 +42,9 @@ use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 use crate::service::announce::ANNOUNCE_JOB;
 use crate::{MessageId, Notify};
 
+/// How long one run sends deliveries before it leaves the rest to the next minute's: well below the time it may take.
+const DELIVER_FOR: std::time::Duration = std::time::Duration::from_mins(4);
+
 /// The jobs of this module.
 pub const JOBS: &[JobDeclaration] = &[
     JobDeclaration {
@@ -91,7 +94,7 @@ pub const SCHEDULES: &[ScheduleDeclaration] = &[
 fn deliver(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let notify = run.services.service::<Notify>()?;
-        while notify.deliver(run.services).await? > 0 {}
+        notify.deliver_due(run.services, DELIVER_FOR).await?;
         Ok(())
     })
 }

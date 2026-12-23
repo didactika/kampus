@@ -39,6 +39,10 @@ use std::fmt;
 use async_trait::async_trait;
 use kampus_common::{Error, FieldError, Result};
 
+/// The code of a message a push service refuses for who signs it: the key or the contact of the installation. It goes
+/// once an operator puts it right.
+pub const MISCONFIGURED: &str = "push.misconfigured";
+
 /// The largest message, in bytes, that every push service takes once encrypted.
 pub const MAX_PAYLOAD: usize = 3000;
 
@@ -86,7 +90,8 @@ pub trait Pusher: Send + Sync + fmt::Debug {
     ///
     /// `validation` (`push.invalid`) for a device whose keys or address cannot be used, or a message the
     /// push service refuses for good, and (`push.too_large`) above [`MAX_PAYLOAD`]; `unavailable`
-    /// (`push.failed`) when it cannot be sent now.
+    /// (`push.failed`) when it cannot be sent now, and ([`MISCONFIGURED`]) when the service refuses the signature of
+    /// the installation.
     async fn push(&self, device: &Device, payload: &[u8]) -> Result<Outcome>;
 
     /// The public key browsers subscribe with (`applicationServerKey`), P-256 in base64url.

@@ -43,5 +43,8 @@ pub mod layout;
 mod port;
 mod registry;
 
-pub use port::{Action, Letterhead, MAX_RECIPIENTS, MAX_SUBJECT, Mail, Mailer, Picture};
+pub use port::{
+    Action, FAILED, Letterhead, MAX_RECIPIENTS, MAX_SUBJECT, MISCONFIGURED, Mail, Mailer, Picture, REJECTED,
+    UNUSABLE,
+};
 pub use registry::{Adapter, Opening, open};

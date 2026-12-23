@@ -100,6 +100,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- A mail is given up only when its recipient or the mail itself is refused, or after five attempts of its own: a server that does not answer, refuses the credentials or refuses the sender delays the mail and loses none. A delivery given up publishes `notify.delivery_dead`. Adapters of the mail port tell these cases apart with `mail.rejected`, `mail.failed`, `mail.misconfigured` and `mail.unusable`
 - Dependencies updated within their ranges: `serde_json` 1.0.157, whose reading of hostile JSON could exhaust the stack (RUSTSEC-2026-0649, 0650 and 0659), and `lettre` with its corrections (RUSTSEC-2026-0665 and 0666).
 - Access: a `forbid` could be allowed again by an override in a lower scope, so whoever may override a role in a course could give it back what the campus forbids; it now stays, as the rules of access say.
 - Access: a request with an API token could do whatever its account may on every route that did not ask what the token carries. Every permission check now applies the limit of the token (rule `token_scope`, error `access.token_scope`), and a token created for another account carries only what whoever creates it holds.

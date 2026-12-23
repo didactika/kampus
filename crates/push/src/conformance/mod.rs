@@ -57,6 +57,8 @@ pub trait PushService: Send + Sync {
     fn refusing(&self) -> Device;
     /// A device whose messages the service cannot take now.
     fn busy(&self) -> Device;
+    /// A device whose service refuses the signature of the installation.
+    fn distrusting(&self) -> Device;
     /// The messages delivered so far, decrypted, oldest first.
     async fn received(&self) -> Vec<Vec<u8>>;
 }
@@ -118,6 +120,15 @@ pub async fn run(pusher: &dyn Pusher, service: &dyn PushService) {
     assert_eq!(
         pusher.push(&service.busy(), message).await.unwrap_err().code(),
         "push.failed"
+    );
+    assert_eq!(
+        pusher
+            .push(&service.distrusting(), message)
+            .await
+            .unwrap_err()
+            .code(),
+        crate::MISCONFIGURED,
+        "a key the service refuses is for the operator to put right, not a fault of the device"
     );
     let broken = Device {
         p256dh: "not a key".to_owned(),
