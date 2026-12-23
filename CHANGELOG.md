@@ -93,6 +93,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Dependencies updated within their ranges: `serde_json` 1.0.157, whose reading of hostile JSON could exhaust the stack (RUSTSEC-2026-0649, 0650 and 0659), and `lettre` with its corrections (RUSTSEC-2026-0665 and 0666).
 - The header of a section card wraps where there is no room: its actions go under its title on a narrow screen instead of over it.
 - `curve25519-dalek` 5.1.0, which corrects scalar multiplication in its AVX-512 backend (RUSTSEC-2026-0620); it reaches the server through the OpenID Connect client.
 - Pictures and brand images signed by a store whose public address is not secure, as a local installation has it, were refused by the content security policy of the web client: images and media may come from the public address of the store, which the web image now reads too (`KAMPUS_STORAGE_PUBLIC_URL`).
