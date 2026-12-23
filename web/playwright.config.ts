@@ -52,6 +52,7 @@ export default defineConfig({
     locale: "en-GB",
     extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" },
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   projects: [
     { name: "session", testMatch: /session\.setup\.ts/ },

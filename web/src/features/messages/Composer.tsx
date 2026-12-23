@@ -90,7 +90,9 @@ export function Composer({ scope, closed = null, written, onWrite, onSend }: Com
 
   const keep = useRef(onWrite);
   keep.current = onWrite;
-  useEffect(() => keep.current?.({ text, files }), [text, files]);
+  useEffect(() => {
+    keep.current?.({ text, files });
+  }, [text, files]);
   // Leaving the conversation stops the file being sent, which no message would carry.
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);

@@ -90,6 +90,7 @@ async function somebody(admin: Page, browser: Browser, campus: string, name: str
   expect(invited.status(), "the campus invites").toBe(201);
   const { id } = (await invited.json()) as { readonly id: string };
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: test.info().project.use.baseURL, locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" } });
+  context.setDefaultTimeout(SOON.timeout);
   const page = await context.newPage();
   await page.goto(`/invitation#token=${await tokenFor(admin.request, email)}`);
   await page.getByRole("textbox", { name: t("password.new"), exact: true }).fill(password);
@@ -113,6 +114,7 @@ async function takeAway(admin: Page, id: string): Promise<void> {
 test("two people accept their invitations, come into a course by its door, talk, and one leaves with a copy of their data", async ({ page, browser }) => {
   test.skip(!MAILBOX, "the mailbox of the installation is not given");
   test.setTimeout(180_000);
+  page.setDefaultTimeout(SOON.timeout);
   const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string };
   const stamp = Date.now().toString(36);
   const made: string[] = [];
@@ -156,7 +158,7 @@ test("two people accept their invitations, come into a course by its door, talk,
       await ana.page.getByRole("button", { name: t("messages.new"), exact: true }).click();
       const dialog = ana.page.getByRole("dialog", { name: t("messages.new") });
       await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(luis.name);
-      await dialog.getByRole("list", { name: t("messages.new.people") }).getByRole("button").first().click(SOON);
+      await dialog.getByRole("list", { name: t("messages.new.people") }).getByRole("button", { name: luis.name }).click(SOON);
       await dialog.getByRole("button", { name: t("messages.new.open") }).click();
       await expect(dialog).toBeHidden(SOON);
       await ana.page.getByPlaceholder(t("messages.write")).fill("Shall we do the exercise together?");
@@ -164,7 +166,7 @@ test("two people accept their invitations, come into a course by its door, talk,
       await expect(ana.page.getByText("Shall we do the exercise together?").first()).toBeVisible(SOON);
 
       await luis.page.goto("/messages");
-      await luis.page.getByRole("list", { name: t("messages.conversations") }).getByText(ana.name).click(SOON);
+      await luis.page.getByRole("list", { name: t("messages.conversations") }).getByText(ana.name).click();
       await expect(luis.page.getByText("Shall we do the exercise together?").last()).toBeVisible(SOON);
       await luis.page.getByPlaceholder(t("messages.write")).fill("Yes, tomorrow at ten.");
       await luis.page.getByRole("button", { name: t("messages.send") }).click();
