@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Whoever must give a second factor and has none sets up an authenticator app while they sign in, in the web client too (`POST /api/v1/identity/auth/second-factor/setup`); until now the client sent them to the administration. A page of a role lists who holds it with their names, a page at a time.
+- A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
 - The people who hold a role in a scope, with their names and a page at a time (`GET /api/v1/users/scopes/{scope}/roles/{role}/members`): the grant, the account, its name, username and status, and from when and until when.
 - Readiness (`/health/ready`): a cache that does not answer is told as `degraded` and no longer takes every instance out of service at once.
@@ -126,8 +128,10 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a wrong second factor ended the sign-in while the form kept asking for the code, so the right one failed too. The sign-in now starts again and says so.
+- Access: grants given or taken in bulk, as enrolling many people does, were neither told nor audited.
 - Identity: a new password could be one of the most used ones, such as `password2026`. They are refused (rule `common`) with a list that comes with the build, so nothing is sent anywhere; an installation may give another collection (`Identity::with_leaked_passwords`). Passwords already set go on working.
-- Identity: a second factor asked for by a role or by the campus was only asked at the next sign-in, so a session already open went on without it for up to a week. Such a session now ends at its next request.
+- Identity: a second factor asked for by a role or by the campus was only asked at the next sign-in, so a session already open went on without it for up to a week. Such a session now stops counting at its next request, which answers `identity.second_factor_demanded`, and the web client says why the person signs in again.
 - Events: what identity and access do was described and never published, so nothing listened to it and the audit log missed it. Sign-ins and those that fail, the life of an account, second factors, recoveries and API tokens (`identity.*`), and grants, roles, overrides, frozen scopes and seeing as a role (`access.*`) are now told and audited in the transaction of the change, with ids and no personal data.
 - Access: an API token that carried nothing could still read and change what its account has as a person: the inbox, the conversations, the preferences and devices of notify, the personal calendar and its feeds, and the approval of a completion criterion by role. All of it is now refused to every token (`access.token_personal`), as the routes that manage credentials are, and a file uploaded and not attached yet asks again for the permission of its area.
 - Privacy: an export and a deletion left out the uploads, the exceptions of activities, the groups, the roles, the own pages, the settings changed and the audited actions of a person. Every module that keeps the id of an account now answers for it, and the build fails when one does not.

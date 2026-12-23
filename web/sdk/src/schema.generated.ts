@@ -2688,6 +2688,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/identity/auth/second-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp` */
+        post: operations["post_identity_auth_second_factor_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/auth/sign-in": {
         parameters: {
             query?: never;
@@ -7337,6 +7354,13 @@ export type components = {
         Page5: {
             /** @description The items of the page. */
             items: components["schemas"]["About"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        Page6: {
+            /** @description The items of the page. */
+            items: components["schemas"]["RoleMember"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -18951,6 +18975,45 @@ export interface operations {
             };
         };
     };
+    post_identity_auth_second_factor_setup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The challenge of the sign-in. */
+                    challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetup"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_auth_sign_in: {
         parameters: {
             query?: never;
@@ -24732,7 +24795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page5"];
+                    "application/json": components["schemas"]["Page6"];
                 };
             };
             /** @description A problem (RFC 9457) */

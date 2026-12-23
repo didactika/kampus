@@ -34,7 +34,6 @@
 
 /** The pages of a campus: only for a signed-in person, inside the frame of the campus with the main menu it set. */
 
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { optional } from "../../api/server";
@@ -42,15 +41,14 @@ import type { Brand, Menu, Profile } from "../../api/types";
 import { CampusFrame } from "../../features/navigation/CampusFrame";
 import { PolicyGate } from "../../features/privacy/PolicyGate";
 import type { Policy } from "../../features/privacy/types";
-import { currentAccount } from "../../features/session/current-account";
+import { signedInAccount } from "../../features/session/current-account";
 
 /**
  * Sends a person who is not signed in to sign in, and frames the page otherwise; while a policy of the campus waits to
  * be accepted, it takes the place of the page.
  */
 export default async function CampusLayout({ children }: { readonly children: ReactNode }) {
-  const account = await currentAccount();
-  if (!account) redirect("/sign-in");
+  const account = await signedInAccount();
   const [menu, footer, profile, inbox, settings, accounts, brand, policies] = await Promise.all([
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.main`, null),
     optional<Menu | null>(`/customise/scopes/${account.campus}/menus/customise.footer`, null),

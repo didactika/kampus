@@ -1339,6 +1339,19 @@
           "personal_fields": [],
           "summary": "The members of a system group changed",
           "version": 1
+        },
+        {
+          "audited": true,
+          "code": "users.profile_updated",
+          "fields": [
+            "account",
+            "fields"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "The profile of a person changed: which fields, `picture` among them, without their values",
+          "version": 1
         }
       ],
       "flags": [],

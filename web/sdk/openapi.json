@@ -5687,7 +5687,7 @@
         ],
         "type": "object"
       },
-      "Page5": {
+      "Page6": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
           "items": {
@@ -27957,6 +27957,76 @@
         ]
       }
     },
+    "/identity/auth/second-factor/setup": {
+      "post": {
+        "operationId": "post_identity_auth_second_factor_setup",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The challenge a code by email is sent for.",
+                "properties": {
+                  "challenge": {
+                    "description": "The challenge of the sign-in.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "challenge"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetup"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp`",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/identity/auth/sign-in": {
       "post": {
         "operationId": "post_identity_auth_sign_in",
@@ -38187,7 +38257,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page5"
+                  "$ref": "#/components/schemas/Page6"
                 }
               }
             },
