@@ -43,7 +43,7 @@ use openidconnect::reqwest;
 use openidconnect::url::Url;
 use serde_json::json;
 
-use crate::site::{PASSWORD, SITE, site, site_with_pool};
+use crate::site::{CLIENT, PASSWORD, site, site_with_pool};
 
 #[tokio::test]
 async fn a_session_cookie_reads_the_account_and_needs_the_csrf_header_to_change_things() {
@@ -487,7 +487,7 @@ async fn a_provider_signs_a_person_in_through_the_browser_flow() {
     let back = Url::parse(at_provider.headers()["location"].to_str().unwrap()).unwrap();
     assert!(
         back.as_str()
-            .starts_with(&format!("{SITE}/api/v1/identity/auth/oidc/{provider}/callback"))
+            .starts_with(&format!("{CLIENT}/api/v1/identity/auth/oidc/{provider}/callback"))
     );
     let query: BTreeMap<String, String> = back.query_pairs().into_owned().collect();
 

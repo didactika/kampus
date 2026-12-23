@@ -61,9 +61,14 @@ const FLOW_LIFETIME: time::Duration = time::Duration::minutes(10);
 /// How long a request to a provider may take.
 const PROVIDER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// The longest name of a provider, in characters.
+const LONGEST_NAME: usize = 60;
+
 /// A provider to configure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderConfig {
+    /// The name people know it by; the host of its issuer when left out.
+    pub name: Option<String>,
     /// The issuer URL; its discovery document gives the endpoints and keys.
     pub issuer: String,
     /// The client id Kampus has at the provider.
@@ -79,10 +84,25 @@ pub struct ProviderConfig {
 pub struct Provider {
     /// The provider.
     pub id: ProviderId,
+    /// The name people know it by.
+    pub name: String,
     /// Its issuer.
     pub issuer: String,
     /// Its linking policy.
     pub linking_policy: LinkingPolicy,
+}
+
+/// The name a provider is shown by: the one it was given, or the host of its issuer.
+pub(super) fn provider_name(name: Option<String>, issuer: &str) -> String {
+    name.unwrap_or_else(|| {
+        issuer
+            .split_once("://")
+            .map_or(issuer, |(_, rest)| rest)
+            .split(['/', ':'])
+            .next()
+            .unwrap_or(issuer)
+            .to_owned()
+    })
 }
 
 /// The start of a sign-in at a provider.
@@ -104,6 +124,8 @@ pub enum OidcOutcome {
     ConfirmLink {
         /// The sealed identity to link.
         link: String,
+        /// Whether the owner asked for it from their account.
+        asked: bool,
     },
 }
 
@@ -120,6 +142,9 @@ struct Flow {
     verifier: String,
     /// Where the provider sends the browser back.
     redirect: String,
+    /// Whether it was started to link an identity, not to sign in.
+    #[serde(default)]
+    link: bool,
     /// When the flow expires, in Unix seconds.
     expires: i64,
 }
@@ -206,10 +231,17 @@ impl Identity {
                 vec![FieldError::new("issuer", "url")],
             )
         })?;
+        let name = config.name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
+        if name.as_ref().is_some_and(|n| n.chars().count() > LONGEST_NAME) {
+            return Err(Error::validation(
+                "identity.provider_invalid",
+                vec![FieldError::new("name", "length")],
+            ));
+        }
         let id = ProviderId::generate();
         sqlx::query(sql(format!(
-            "insert into {} (id, campus_id, kind, issuer, client, client_secret_encrypted, claim_mapping, linking_policy, created_at)
-             values ($1, $2, 'oidc', $3, $4, $5, '{{}}'::jsonb, $6, $7)",
+            "insert into {} (id, campus_id, kind, issuer, client, client_secret_encrypted, claim_mapping, linking_policy, created_at, name)
+             values ($1, $2, 'oidc', $3, $4, $5, '{{}}'::jsonb, $6, $7, $8)",
             self.table("identity_provider")
         )))
         .bind(id.as_uuid())
@@ -219,6 +251,7 @@ impl Identity {
         .bind(self.key.seal(config.client_secret.as_bytes())?)
         .bind(config.linking_policy.as_str())
         .bind(self.now().as_offset_date_time())
+        .bind(name)
         .execute(self.db.pool())
         .await
         .map_err(kampus_db::classify)
@@ -239,7 +272,7 @@ impl Identity {
     /// `unavailable` when the database fails.
     pub async fn providers(&self, campus: ScopeId) -> Result<Vec<Provider>> {
         let rows = sqlx::query(sql(format!(
-            "select id, issuer, linking_policy from {} where campus_id = $1 order by created_at, id",
+            "select id, name, issuer, linking_policy from {} where campus_id = $1 order by created_at, id",
             self.table("identity_provider")
         )))
         .bind(campus.as_uuid())
@@ -250,6 +283,7 @@ impl Identity {
             .map(|row| {
                 Ok(Provider {
                     id: ProviderId::from_uuid(row.get("id")),
+                    name: provider_name(row.get("name"), row.get("issuer")),
                     issuer: row.get("issuer"),
                     linking_policy: row.get::<String, _>("linking_policy").parse()?,
                 })
@@ -257,14 +291,14 @@ impl Identity {
             .collect()
     }
 
-    /// Starts a sign-in at a provider: the browser goes to the returned URL and comes back to `redirect`
-    /// with a code and the state.
+    /// Starts a sign-in at a provider, or linking an identity of it (`link`): the browser goes to the returned URL
+    /// and comes back to `redirect` with a code and the state.
     ///
     /// # Errors
     ///
     /// `not_found` for an unknown provider, `validation` for a redirect that is not a URL, `unavailable`
     /// when the provider cannot be discovered.
-    pub async fn oidc_start(&self, provider: ProviderId, redirect: &str) -> Result<OidcStart> {
+    pub async fn oidc_start(&self, provider: ProviderId, redirect: &str, link: bool) -> Result<OidcStart> {
         let stored = self.stored_provider(provider).await?;
         let client = self.oidc_client(&stored, redirect).await?;
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
@@ -284,6 +318,7 @@ impl Identity {
             nonce: nonce.secret().clone(),
             verifier: verifier.secret().clone(),
             redirect: redirect.to_owned(),
+            link,
             expires: self.expiry(),
         };
         Ok(OidcStart {
@@ -317,6 +352,12 @@ impl Identity {
         let provider = ProviderId::from_uuid(flow.provider);
         let stored = self.stored_provider(provider).await?;
         let asserted = self.exchange(&stored, &flow, code).await?;
+        if flow.link {
+            return Ok(OidcOutcome::ConfirmLink {
+                link: self.seal_link(flow.provider, asserted)?,
+                asked: true,
+            });
+        }
         let policy = self.policies.policy(stored.campus).await?;
         let hash = name_hash(stored.campus, &format!("oidc:{provider}:{}", asserted.subject));
         let address = client.address.as_deref();
@@ -337,14 +378,9 @@ impl Identity {
                 LinkingPolicy::SubjectOnly => None,
                 LinkingPolicy::VerifiedEmail => self.link_by_email(provider, &stored, &asserted).await?,
                 LinkingPolicy::Confirm => {
-                    let link = Link {
-                        provider: flow.provider,
-                        subject: asserted.subject,
-                        email: asserted.email,
-                        expires: self.expiry(),
-                    };
                     return Ok(OidcOutcome::ConfirmLink {
-                        link: self.seal_json(&link)?,
+                        link: self.seal_link(flow.provider, asserted)?,
+                        asked: false,
                     });
                 }
             },
@@ -563,6 +599,16 @@ impl Identity {
     /// When a flow or link made now expires, in Unix seconds.
     fn expiry(&self) -> i64 {
         (self.now().as_offset_date_time() + FLOW_LIFETIME).unix_timestamp()
+    }
+
+    /// Seals an identity a provider asserted until its owner confirms it.
+    fn seal_link(&self, provider: uuid::Uuid, asserted: Asserted) -> Result<String> {
+        self.seal_json(&Link {
+            provider,
+            subject: asserted.subject,
+            email: asserted.email,
+            expires: self.expiry(),
+        })
     }
 
     /// Seals a value as JSON, in URL-safe base64.

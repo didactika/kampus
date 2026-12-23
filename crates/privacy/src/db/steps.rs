@@ -299,4 +299,18 @@ alter table {schema}.\"request\" add constraint \"request_state_check\" check (\
             },
         ],
     },
+    Step {
+        sequence: 6,
+        name: "why a request was rejected",
+        revert: &[Change::DropColumn {
+            table: "request",
+            column: "decision_reason",
+            unused_since: "0.1.0",
+        }],
+        action: None,
+        changes: &[Change::AddColumn {
+            table: "request",
+            column: Column::new("decision_reason", Type::Text).nullable(),
+        }],
+    },
 ];

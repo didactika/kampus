@@ -55,6 +55,7 @@ kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
 kampus-tasks = { path = "../tasks" }
 kampus-files = { path = "../files" }
+kampus-users = { path = "../users" }
 bytes.workspace = true
 axum.workspace = true
 schemars.workspace = true

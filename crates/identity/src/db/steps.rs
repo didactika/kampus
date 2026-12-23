@@ -423,4 +423,17 @@ alter table {schema}.\"one_time_token\" add constraint \"one_time_token_purpose_
     revert: &[],
     action: None,
     changes: &[kampus_db::reference_table!("account_reference", "account")],
+}, Step {
+    sequence: 4,
+    name: "the name of an identity provider",
+    revert: &[Change::DropColumn {
+        table: "identity_provider",
+        column: "name",
+        unused_since: "0.1.0",
+    }],
+    action: None,
+    changes: &[Change::AddColumn {
+        table: "identity_provider",
+        column: Column::new("name", Type::Text).nullable(),
+    }],
 }];

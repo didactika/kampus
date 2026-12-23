@@ -53,7 +53,7 @@ pub(crate) fn person(actor: &Actor) -> Result<PrincipalId> {
 }
 
 /// A request from its row, without its parts.
-fn request(row: &PgRow) -> Request {
+pub(super) fn read(row: &PgRow) -> Request {
     let stamp = |column: &str| {
         row.get::<Option<time::OffsetDateTime>, _>(column)
             .map(Timestamp::from_offset_date_time)
@@ -71,6 +71,7 @@ fn request(row: &PgRow) -> Request {
         approved_by: row
             .get::<Option<uuid::Uuid>, _>("approved_by")
             .map(PrincipalId::from_uuid),
+        decision_reason: row.get("decision_reason"),
         items: Vec::new(),
     }
 }
@@ -101,7 +102,7 @@ impl Opening<'_> {
 }
 
 /// The columns of a request.
-const COLUMNS: &str = "id, account_id, requester, kind, state, created_at, due_at, completed_at, expires_at, reason, approved_by";
+pub(super) const COLUMNS: &str = "id, account_id, requester, kind, state, created_at, due_at, completed_at, expires_at, reason, approved_by, decision_reason";
 
 impl Privacy {
     /// Whether the actor may act on the requests about an account: it is their own, or the actor holds
@@ -201,7 +202,7 @@ impl Privacy {
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("privacy.request_not_found"))?;
-        let mut found = request(&row);
+        let mut found = read(&row);
         let requester: Option<uuid::Uuid> = row.get("requester");
         let own = person(actor).is_ok_and(|p| Some(p.as_uuid()) == requester);
         if !own && !self.may_handle(actor, found.account).await.unwrap_or(false) {
@@ -226,7 +227,7 @@ impl Privacy {
         Ok(found)
     }
 
-    /// The requests the actor made, newest first.
+    /// The requests about the actor and those they made about others, newest first.
     ///
     /// # Errors
     ///
@@ -234,14 +235,14 @@ impl Privacy {
     pub async fn requests(&self, actor: &Actor) -> Result<Vec<Request>> {
         let me = person(actor)?;
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where requester = $1 order by created_at desc, id desc limit 100",
+            "select {COLUMNS} from {} where requester = $1 or account_id = $1 order by created_at desc, id desc limit 100",
             self.table("request")
         )))
         .bind(me.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows.iter().map(request).collect())
+        Ok(rows.iter().map(read).collect())
     }
 
     /// The exported data, by category, for the person who asked, while it is available.

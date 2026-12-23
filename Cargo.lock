@@ -2438,6 +2438,7 @@ dependencies = [
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",
+ "kampus-users",
  "rust_decimal",
  "schemars 1.2.3",
  "serde",

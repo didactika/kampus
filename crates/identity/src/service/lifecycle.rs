@@ -225,6 +225,37 @@ impl Identity {
         Ok(account.id)
     }
 
+    /// Sends the invitation of an account again, with a new link that replaces the one sent before; needs
+    /// `identity.account.invite` in its campus.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission, `not_found` for an unknown account, `conflict`
+    /// (`identity.not_invited`) for one that is not waiting for its invitation.
+    pub async fn invite_again(&self, actor: &Actor, id: AccountId) -> Result<()> {
+        let account = self.read_account(id).await?;
+        self.access.require(actor, ACCOUNT_INVITE, account.campus).await?;
+        let policy = self.policies.policy(account.campus).await?;
+        let mut tx = self.db.begin().await?;
+        let waiting: bool = sqlx::query_scalar(sql(format!(
+            "select status = 'invited' from {} where id = $1 for update",
+            self.table("account")
+        )))
+        .bind(id.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        if !waiting {
+            return Err(Error::conflict("identity.not_invited"));
+        }
+        let token = self
+            .issue_in(&mut tx, id, Purpose::Invitation, policy.invitation_lifetime)
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        self.tell(&account, Notice::Invitation { token }).await;
+        Ok(())
+    }
+
     /// Accepts an invitation with the link's token and the password the person chooses.
     ///
     /// # Errors
