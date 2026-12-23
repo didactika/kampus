@@ -95,4 +95,29 @@ impl Access {
             .await
             .map(drop)
     }
+
+    /// Tells the same change of many objects of a scope, made by a module, in a number of queries that does not grow
+    /// with how many there are.
+    pub(crate) async fn tell_many(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        scope: ScopeId,
+        changes: Vec<(uuid::Uuid, Json)>,
+    ) -> Result<()> {
+        let campus = self.campus_of(&mut *conn, scope).await?.map(|c| c.as_uuid());
+        let events = changes
+            .into_iter()
+            .map(|(object, payload)| {
+                let mut event = kampus_events::Publish::new(code, Some(object), payload);
+                event.scope = Some(scope.as_uuid());
+                event.campus = campus;
+                event
+            })
+            .collect();
+        kampus_events::Events::new(self.db.clone())
+            .publish_many_in(conn, events)
+            .await
+            .map(drop)
+    }
 }
