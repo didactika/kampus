@@ -37,11 +37,13 @@
 
 use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result, Timestamp};
+use serde_json::json;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use crate::permissions::{ACCOUNT_READ, MEMBER_TEMPLATE};
 use crate::service::one_time::{Purpose, invalid_token};
+use crate::service::tell::{Told, of_transition};
 use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, Message, Notice, module, sql};
 
 /// The columns of an account, in the order [`from_row`] reads them.
@@ -185,7 +187,7 @@ impl Identity {
         .await
         .map_err(kampus_db::classify)?;
         let account = from_row(&row)?;
-        self.record_transition_in(conn, id, None, new.status, None, new.actor)
+        self.record_transition_in(conn, &account, None, new.status, None, new.actor)
             .await?;
         if active && new.kind == AccountKind::Person {
             self.grant_membership_in(conn, &account).await?;
@@ -205,11 +207,11 @@ impl Identity {
             .map(drop)
     }
 
-    /// Records one step of the lifecycle.
+    /// Records one step of the lifecycle and tells it.
     pub(crate) async fn record_transition_in(
         &self,
         conn: &mut PgConnection,
-        account: AccountId,
+        account: &Account,
         from: Option<AccountStatus>,
         to: AccountStatus,
         reason: Option<&str>,
@@ -220,16 +222,23 @@ impl Identity {
             self.table("account_transition")
         )))
         .bind(uuid::Uuid::now_v7())
-        .bind(account.as_uuid())
+        .bind(account.id.as_uuid())
         .bind(from.map(AccountStatus::as_str))
         .bind(to.as_str())
         .bind(reason)
         .bind(actor.map(|a| a.as_uuid()))
         .bind(self.now().as_offset_date_time())
-        .execute(conn)
+        .execute(&mut *conn)
         .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: of_transition(from, to),
+            campus: account.campus,
+            account: Some(account.id),
+            actor,
+            more: json!({ "kind": account.kind, "status": to }),
+        };
+        self.tell_in(conn, told).await
     }
 
     /// Reads an account and locks it until the transaction ends.

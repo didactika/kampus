@@ -131,7 +131,7 @@ async fn world() -> World {
         .await
         .unwrap();
     kampus_events::Events::new(db.clone())
-        .sync_declarations(&[&kampus_settings::MODULE])
+        .sync_declarations(&[&kampus_access::MODULE, &kampus_settings::MODULE])
         .await
         .unwrap();
     let settings = Settings::new(db.clone(), access.clone());

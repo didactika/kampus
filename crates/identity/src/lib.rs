@@ -41,6 +41,7 @@
 
 pub mod commands;
 pub mod db;
+pub mod events;
 pub mod http;
 pub mod jobs;
 pub mod model;

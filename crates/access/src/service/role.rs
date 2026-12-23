@@ -42,7 +42,9 @@ use serde::Serialize;
 use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{ROLE_CREATED, ROLE_UPDATED};
 use crate::permissions::ROLE_MANAGE;
+use crate::service::history::Told;
 use crate::{Access, Actor, AllowanceKind, PrincipalId, RoleId, ScopeId, ScopeKind, Value, sql};
 
 /// A permission whose value differs between a role and its template.
@@ -146,7 +148,10 @@ impl Access {
         let mut tx = self.db.begin().await?;
         let mut roles = BTreeMap::new();
         for (code, kinds, _, _, _) in DEFAULT_ROLES {
-            roles.insert(*code, self.insert_role(&mut tx, campus, code, code, kinds).await?);
+            roles.insert(
+                *code,
+                self.insert_role(&mut tx, None, campus, code, code, kinds).await?,
+            );
         }
         for (code, _, grant, overrides, view_as) in DEFAULT_ROLES {
             for (kind, targets) in [
@@ -181,7 +186,14 @@ impl Access {
         self.require(actor, ROLE_MANAGE, campus).await?;
         let mut tx = self.db.begin().await?;
         let role = self
-            .insert_role(&mut tx, campus, &short_name.to_lowercase(), template, kinds)
+            .insert_role(
+                &mut tx,
+                principal(actor),
+                campus,
+                &short_name.to_lowercase(),
+                template,
+                kinds,
+            )
             .await?;
         self.record(
             &mut tx,
@@ -196,10 +208,11 @@ impl Access {
         Ok(role)
     }
 
-    /// Inserts a role with the values of the latest version of its template.
+    /// Inserts a role with the values of the latest version of its template, and tells it.
     async fn insert_role(
         &self,
         conn: &mut PgConnection,
+        by: Option<PrincipalId>,
         campus: ScopeId,
         short_name: &str,
         template: &str,
@@ -247,6 +260,14 @@ impl Access {
             .await
             .map_err(kampus_db::classify)?;
         }
+        let told = Told {
+            code: ROLE_CREATED,
+            scope: campus,
+            actor: by,
+            object: id.as_uuid(),
+            payload: json!({ "role": id, "template": template }),
+        };
+        self.tell(conn, told).await?;
         Ok(id)
     }
 
@@ -328,6 +349,9 @@ impl Access {
             value.map(|v| json!(v)),
         )
         .await?;
+        let changed = json!({ "permission": permission, "before": before, "value": value });
+        self.tell_role(&mut tx, actor, campus, role, "permission", changed)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 
@@ -376,6 +400,9 @@ impl Access {
             Some(json!(allowed)),
         )
         .await?;
+        let changed = json!({ "target": target, "kind": kind.as_str(), "value": allowed });
+        self.tell_role(&mut tx, actor, campus, role, "allowance", changed)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 
@@ -425,6 +452,9 @@ impl Access {
             Some(json!({ "required": required })),
         )
         .await?;
+        let changed = json!({ "before": before, "value": required });
+        self.tell_role(&mut tx, actor, campus, role, "second_factor", changed)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 
@@ -518,8 +548,33 @@ impl Access {
             Some(json!("reset to template")),
         )
         .await?;
+        let changed = json!({ "permissions": differences });
+        self.tell_role(&mut tx, actor, campus, role, "template", changed)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(differences)
+    }
+
+    /// Tells that a role changed: what of it, and how it was and is.
+    async fn tell_role(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        campus: ScopeId,
+        role: RoleId,
+        what: &str,
+        mut payload: serde_json::Value,
+    ) -> Result<()> {
+        payload["role"] = json!(role);
+        payload["what"] = json!(what);
+        let told = Told {
+            code: ROLE_UPDATED,
+            scope: campus,
+            actor: principal(actor),
+            object: role.as_uuid(),
+            payload,
+        };
+        self.tell(conn, told).await
     }
 
     /// The differences between a role and its template, on a connection.

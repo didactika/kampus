@@ -160,7 +160,7 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
         .await
         .unwrap();
     kampus_events::Events::new(db.clone())
-        .sync_declarations(&[&kampus_files::MODULE])
+        .sync_declarations(&[&kampus_access::MODULE, &kampus_files::MODULE])
         .await
         .unwrap();
     kampus_tasks::Tasks::new(db.clone())

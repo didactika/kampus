@@ -38,6 +38,7 @@
 //! There is no bypass: administrators are principals with roles, checked like everyone else.
 
 pub mod db;
+pub mod events;
 pub mod http;
 pub mod model;
 pub mod module;

@@ -84,7 +84,7 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 | Kind | Items |
 | --- | --- |
 | Service API | `can`, `explain`, `require`, `filter_query` (list filtering), `grant`, `revoke`, `override`, `define_role`, `reset_role`, `view_as` |
-| Events | `access.scope_created`, `access.scope_moved`, `access.scope_frozen`, `access.scope_deleted`, `access.grant_created`, `access.grant_removed`, `access.grant_expired`, `access.override_changed`, `access.role_created`, `access.role_updated`, `access.role_deleted`, `access.view_as_started`, `access.view_as_ended` |
+| Events | `access.scope_created`, `access.scope_moved`, `access.scope_frozen`, `access.scope_deleted`, `access.grant_created`, `access.grant_removed`, `access.override_changed`, `access.role_created`, `access.role_updated`, `access.view_as_started`, `access.view_as_ended`, each in the transaction of its change; all are audited but the first two and `access.scope_deleted`. A grant ends by itself at the `valid_until` its event says, and those of a deleted scope go with it: no other event tells either |
 | API | [access.openapi.yaml](../03-design/api/access.openapi.yaml): scopes, roles, templates, grants, overrides, allowances, checks with explanation, view as |
 | Permissions | `access.grant.create`, `access.grant.delete`, `access.override.update`, `access.override.risky`, `access.role.manage`, `access.review`, `access.view_as`, `access.scope.freeze` |
 | Data | [access data model](../03-design/data-model/access.md) |

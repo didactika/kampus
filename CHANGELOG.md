@@ -101,6 +101,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Events: what identity and access do was described and never published, so nothing listened to it and the audit log missed it. Sign-ins and those that fail, the life of an account, second factors, recoveries and API tokens (`identity.*`), and grants, roles, overrides, frozen scopes and seeing as a role (`access.*`) are now told and audited in the transaction of the change, with ids and no personal data.
 - Access: an API token that carried nothing could still read and change what its account has as a person: the inbox, the conversations, the preferences and devices of notify, the personal calendar and its feeds, and the approval of a completion criterion by role. All of it is now refused to every token (`access.token_personal`), as the routes that manage credentials are, and a file uploaded and not attached yet asks again for the permission of its area.
 - Privacy: an export and a deletion left out the uploads, the exceptions of activities, the groups, the roles, the own pages, the settings changed and the audited actions of a person. Every module that keeps the id of an account now answers for it, and the build fails when one does not.
 - Dependencies updated within their ranges: `serde_json` 1.0.157, whose reading of hostile JSON could exhaust the stack (RUSTSEC-2026-0649, 0650 and 0659), and `lettre` with its corrections (RUSTSEC-2026-0665 and 0666).
@@ -135,6 +136,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Upgrade
 
+- For modules: a test that builds its own database applies the schema of `kampus_events` and synchronises the events of `kampus_access` and `kampus_identity`, which publish theirs in every change.
 - Modules and plugins: a module that keeps the id of an account declares a privacy handler (`Module::privacy_handlers`) and the text of its category (`<code>.data` in `web/strings`). A route on what a person has as themselves takes the layer `kampus_access::http::person_only`; `Caller::session()` with an API token answers 403 `access.token_personal` instead of 401.
 - The first start, or `kampus-server upgrade`, applies `identity` step 4 (messages asked for, counted with the attempts to sign in) and `events` step 2 (an index of the deliveries that wait). The job `identity.run_deletions` and the command `kampus-server identity run-deletions` are gone: `privacy.run`, every five minutes, deletes the accounts whose grace period ended. A worker runs a quarter of `database.pool_size` jobs at once, and as many deliveries.
 - For modules: a listener that answers `not_found` closes its delivery; `kampus_module::run` runs work so that a panic is an outcome; `Worker::with_runners` and `Dispatcher::with_runners` say how many run at once; `kampus_access::within_token` serves work under the limit of a token.

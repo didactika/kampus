@@ -38,10 +38,14 @@
 
 use kampus_access::ScopeId;
 use kampus_common::{Error, Result};
+use serde_json::json;
 
+use crate::events::RECOVERY_USED;
 use crate::service::account::normalise_email;
 use crate::service::one_time::Purpose;
 use crate::service::second_factor::Proof;
+use crate::service::sign_in::Step;
+use crate::service::tell::Told;
 use crate::{AccountKind, AccountStatus, FactorKind, Identity, Message, Notice};
 
 /// How many recovery links an account receives per hour at most.
@@ -151,12 +155,23 @@ impl Identity {
                 _ => false,
             };
             if !passed {
+                if let Some(attempt) = &attempt {
+                    self.tell_failed_in(&mut tx, attempt, Step::Recovery).await?;
+                }
                 tx.commit().await.map_err(kampus_db::classify)?;
                 return Err(Error::unauthenticated("identity.second_factor_failed"));
             }
         }
         self.set_password_in(&mut tx, &account, &policy, password).await?;
         self.revoke_everything_in(&mut tx, id).await?;
+        let told = Told {
+            code: RECOVERY_USED,
+            campus: account.campus,
+            account: Some(id),
+            actor: Some(id),
+            more: json!({}),
+        };
+        self.tell_in(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         if let Some(attempt) = &attempt {
             self.forget(attempt).await?;

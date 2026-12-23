@@ -42,7 +42,7 @@ use crate::{Events, sql};
 /// The handlers of this module.
 pub const HANDLERS: &[PrivacyHandlerDeclaration] = &[PrivacyHandlerDeclaration {
     code: "events.actions",
-    purpose: "What the person did that the audit log records",
+    purpose: "What the person did and what was done to their account that the audit log records",
     export,
     erase,
 }];
@@ -59,15 +59,16 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 }
 
 impl Events {
-    /// Everything this module keeps about an account, as JSON by table.
+    /// What the audit log keeps about an account: what it did, and what happened to it, without who did that.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn personal_data(&self, account: uuid::Uuid) -> Result<Value> {
         sqlx::query_scalar(sql(format!(
-            "select coalesce(jsonb_agg(jsonb_build_object('what', e.summary, 'at', e.at) order by e.at), '[]'::jsonb)
-             from {entry} e where e.actor = $1",
+            "select coalesce(jsonb_agg(jsonb_build_object(
+                 'what', e.summary, 'at', e.at, 'own', e.actor is not distinct from $1) order by e.at), '[]'::jsonb)
+             from {entry} e where e.actor = $1 or e.object = $1",
             entry = self.table("audit_entry"),
         )))
         .bind(account)

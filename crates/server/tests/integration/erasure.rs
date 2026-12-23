@@ -45,11 +45,13 @@ use crate::furnished::{done, furnished};
 use crate::site::{Site, site};
 
 /// The columns that name a person for good: the tombstone of their account, the requests about its data, what the audit
-/// log says they did, and the queue of progress until it is worked through.
+/// log says they did and was done to their account, and the queue of progress until it is worked through.
 const FOR_GOOD: &[&str] = &[
     "access.principal.id",
     "events.audit_entry.actor",
+    "events.audit_entry.object",
     "events.event.actor",
+    "events.event.object",
     "identity.account.id",
     "identity.account_transition.account_id",
     "privacy.legal_hold.account_id",

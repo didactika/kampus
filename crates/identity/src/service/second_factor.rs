@@ -37,11 +37,14 @@
 //! A sign-in that needs a second factor ends here, with a session of the higher level.
 
 use kampus_common::{Error, FieldError, Result, Timestamp};
+use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{SECOND_FACTOR_ADDED, SECOND_FACTOR_REMOVED};
 use crate::service::one_time::Purpose;
 use crate::service::session::{Client, NewSession};
-use crate::service::sign_in::{Attempt, Outcome, Tried, name_hash};
+use crate::service::sign_in::{Attempt, Outcome, Step, Tried, name_hash};
+use crate::service::tell::Told;
 use crate::support::secret::{random_bytes, token_hash};
 use crate::support::totp;
 use crate::{
@@ -227,6 +230,14 @@ impl Identity {
         } else {
             Some(self.new_recovery_codes_in(&mut tx, account.id).await?)
         };
+        self.tell_factor_in(
+            &mut tx,
+            SECOND_FACTOR_ADDED,
+            &account,
+            factor,
+            Some(FactorKind::Email),
+        )
+        .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.tell_owner(&account, Notice::SecondFactorAdded).await;
         Ok(FactorAdded {
@@ -304,6 +315,8 @@ impl Identity {
             .await
             .map_err(kampus_db::classify)?;
         }
+        self.tell_factor_in(&mut tx, SECOND_FACTOR_REMOVED, &account, id, None)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.tell_owner(&account, Notice::SecondFactorRemoved).await;
         Ok(())
@@ -386,10 +399,14 @@ impl Identity {
         let id = self.consume_in(&mut tx, Purpose::SecondFactor, challenge).await?;
         let account = self.lock_account_in(&mut tx, id).await?;
         if account.status != AccountStatus::Active || account.kind != AccountKind::Person {
+            self.tell_failed_in(&mut tx, &attempt, Step::SecondFactor).await?;
             tx.commit().await.map_err(kampus_db::classify)?;
             return Err(failed());
         }
         let outcome = self.check_proof_in(&mut tx, &account, &proof, true).await?;
+        if outcome.is_none() {
+            self.tell_failed_in(&mut tx, &attempt, Step::SecondFactor).await?;
+        }
         tx.commit().await.map_err(kampus_db::classify)?;
         let Some(recovery_codes) = outcome else {
             return Err(failed());
@@ -548,10 +565,34 @@ impl Identity {
         } else {
             Some(self.new_recovery_codes_in(conn, account.id).await?)
         };
+        self.tell_factor_in(conn, SECOND_FACTOR_ADDED, account, factor, Some(FactorKind::Totp))
+            .await?;
         Ok(FactorAdded {
             factor,
             recovery_codes,
         })
+    }
+
+    /// Tells that an account has a factor more or a factor less.
+    async fn tell_factor_in(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        account: &Account,
+        factor: FactorId,
+        kind: Option<FactorKind>,
+    ) -> Result<()> {
+        let told = Told {
+            code,
+            campus: account.campus,
+            account: Some(account.id),
+            actor: Some(account.id),
+            more: match kind {
+                Some(kind) => json!({ "factor": factor, "kind": kind }),
+                None => json!({ "factor": factor }),
+            },
+        };
+        self.tell_in(conn, told).await
     }
 
     /// Whether a code matches one of the account's apps, after the step of its last use.

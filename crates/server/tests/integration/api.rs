@@ -391,7 +391,7 @@ async fn an_api_token_acts_only_within_what_it_carries() {
         .await;
     assert_eq!(
         credentials.status,
-        StatusCode::UNAUTHORIZED,
+        StatusCode::FORBIDDEN,
         "tokens do not manage credentials"
     );
     let invalid = site

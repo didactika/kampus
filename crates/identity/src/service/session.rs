@@ -39,6 +39,7 @@ use kampus_access::ScopeId;
 use kampus_common::{Error, Result, Timestamp};
 use sqlx::{PgConnection, Row};
 
+use crate::service::sign_in::Step;
 use crate::support::secret::{new_token, token_hash};
 use crate::{AccountId, CampusPolicy, Identity, MfaLevel, Session, SessionId, SessionSummary, later, sql};
 
@@ -356,6 +357,7 @@ impl Identity {
         let stored = self.password_hash_in(&mut conn, session.account).await?;
         drop(conn);
         if !self.hasher.verify(password, stored.as_deref()).await? {
+            self.tell_failed(&attempt, Step::Confirmation).await?;
             return Err(Error::unauthenticated("identity.password_wrong"));
         }
         self.forget(&attempt).await

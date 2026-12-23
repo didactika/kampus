@@ -52,7 +52,148 @@
       "terms": []
     },
     {
-      "events": [],
+      "events": [
+        {
+          "audited": false,
+          "code": "access.scope_created",
+          "fields": [
+            "scope",
+            "kind",
+            "parent"
+          ],
+          "personal_fields": [],
+          "summary": "A scope was made",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "access.scope_moved",
+          "fields": [
+            "scope",
+            "from",
+            "parent"
+          ],
+          "personal_fields": [],
+          "summary": "A scope moved under another one, with everything below it",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.scope_frozen",
+          "fields": [
+            "scope",
+            "frozen"
+          ],
+          "personal_fields": [],
+          "summary": "A scope was frozen or open again",
+          "version": 1
+        },
+        {
+          "audited": false,
+          "code": "access.scope_deleted",
+          "fields": [
+            "scope",
+            "kind"
+          ],
+          "personal_fields": [],
+          "summary": "A scope was deleted with the grants and overrides in it and below it",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.grant_created",
+          "fields": [
+            "grant",
+            "role",
+            "scope",
+            "principal",
+            "module",
+            "valid_from",
+            "valid_until"
+          ],
+          "personal_fields": [
+            "principal"
+          ],
+          "summary": "A role was granted to someone in a scope, until the moment it says if it ends",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.grant_removed",
+          "fields": [
+            "grant",
+            "role",
+            "scope",
+            "principal",
+            "module"
+          ],
+          "personal_fields": [
+            "principal"
+          ],
+          "summary": "A role was taken from someone in a scope",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.override_changed",
+          "fields": [
+            "scope",
+            "role",
+            "permission",
+            "before",
+            "value"
+          ],
+          "personal_fields": [],
+          "summary": "The value of a permission for a role changed in a scope",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.role_created",
+          "fields": [
+            "role",
+            "template"
+          ],
+          "personal_fields": [],
+          "summary": "A role was made from a template",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.role_updated",
+          "fields": [
+            "role",
+            "what"
+          ],
+          "personal_fields": [],
+          "summary": "A role changed: its permissions, whom it may act on or the second factor it asks for",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.view_as_started",
+          "fields": [
+            "session",
+            "scope",
+            "role"
+          ],
+          "personal_fields": [],
+          "summary": "Someone began to see a scope as a role",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.view_as_ended",
+          "fields": [
+            "session",
+            "scope",
+            "role"
+          ],
+          "personal_fields": [],
+          "summary": "Someone stopped seeing a scope as a role",
+          "version": 1
+        }
+      ],
       "flags": [],
       "jobs": [],
       "name": "access",
@@ -193,7 +334,199 @@
       "terms": []
     },
     {
-      "events": [],
+      "events": [
+        {
+          "audited": true,
+          "code": "identity.account_created",
+          "fields": [
+            "account",
+            "kind",
+            "status"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An account was made without an invitation, in the status it says",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_invited",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A person was invited to the campus",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_confirmed",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An account became active for the first time",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_suspended",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An account was suspended and its sessions and tokens ended",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_reactivated",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A suspended account is active again",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_deletion_scheduled",
+          "fields": [
+            "account",
+            "due_at"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An account will be deleted when its grace period ends",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_deletion_cancelled",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "The scheduled deletion of an account was cancelled",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.account_deleted",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An account was deleted and only its tombstone stays",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.signed_in",
+          "fields": [
+            "account",
+            "second_factor"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A person signed in, with a second factor or without it",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.sign_in_failed",
+          "fields": [
+            "account",
+            "step"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Someone did not prove who they are, at the step it says",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.second_factor_added",
+          "fields": [
+            "account",
+            "factor",
+            "kind"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A person added a second factor",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.second_factor_removed",
+          "fields": [
+            "account",
+            "factor"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A person removed a second factor",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.recovery_used",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A person set a new password with a recovery link",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.token_created",
+          "fields": [
+            "account",
+            "token",
+            "expires_at"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An API token was made for an account",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "identity.token_revoked",
+          "fields": [
+            "account",
+            "token"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "An API token was revoked",
+          "version": 1
+        }
+      ],
       "flags": [],
       "jobs": [
         {
