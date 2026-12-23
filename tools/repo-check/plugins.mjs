@@ -33,9 +33,9 @@
 // ------------------------------------------------------------------------------
 
 /**
- * The plugins of the repository keep to their contract: each plugin of a type lives in crates/<type>/plugins/<name>
- * with the folders its type asks for, and the web part of a widget imports only what a plugin may use, so removing a
- * plugin is removing its folder and nothing inside the client depends on it.
+ * The plugins of the build keep to their contract: each plugin of a type lives in crates/<type>/plugins/<name> with the
+ * folders its type asks for, names itself and its settings in its own texts, and its web part imports only what a
+ * plugin may use, so removing a plugin is removing its folder and nothing inside the client depends on it.
  */
 
 import fs from 'node:fs';
@@ -44,13 +44,18 @@ import path from 'node:path';
 /** What the web part of a plugin may import: itself, React, the design system, the API types and the host API. */
 const ALLOWED = [/^\.\.?\//, /^react$/, /^react-dom$/, /^@mui\/material(\/|$)/, /^next\/link$/, /^next\/image$/, /^@kampus\/ui$/, /^@kampus\/sdk$/, /^@kampus\/web\/host(\/client)?$/];
 
-/** The files the web part of a plugin must have. */
-const WEB = ['package.json', 'src/index.ts', 'strings/en.json'];
+/** What a plugin may not bring as a dependency of its own: two copies of these on one page do not know each other. */
+const SHARED = /^(react|react-dom|next|@mui\/.*|@emotion\/.*|@kampus\/.*)$/;
 
-/** The plugin types with a web part, and where each plugin declares what it offers. */
+/**
+ * The plugin types, by what the client asks of their plugins: whether they have a web package, where each declares what
+ * it offers, and the texts it is told to people with.
+ */
 const TYPES = {
-  widget: { file: 'src/settings/customise.rs', declares: /pub const WIDGETS: &\[WidgetDeclaration\]/, what: 'the widget in WIDGETS' },
-  outline: { file: 'src/settings/courses.rs', declares: /pub const OUTLINES: &\[OutlineDeclaration\]/, what: 'the outline in OUTLINES' },
+  widget: { package: true, file: 'src/settings/customise.rs', declares: /pub const WIDGETS: &\[WidgetDeclaration\]/, what: 'the widget in WIDGETS', texts: ['name', 'about'] },
+  outline: { package: true, file: 'src/settings/courses.rs', declares: /pub const OUTLINES: &\[OutlineDeclaration\]/, what: 'the outline in OUTLINES', texts: ['name', 'about'] },
+  activity: { package: true, file: 'src/settings/activities.rs', declares: /pub const ACTIVITY_TYPES: &\[ActivityTypeDeclaration\]/, what: 'the type of activity in ACTIVITY_TYPES', texts: ['name', 'about'] },
+  local: { package: false, texts: ['name'] },
 };
 
 /** Every file under a directory. */
@@ -58,8 +63,27 @@ function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
+/** The keys of the settings a plugin declares: those of a scope carry its name, those of what it offers do not. */
+function settingsOf(plugin, code) {
+  const folder = path.join(plugin, 'src', 'settings');
+  if (!fs.existsSync(folder)) return [];
+  return walk(folder).filter((f) => f.endsWith('.rs'))
+    .flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/\b(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{[\s\S]*?\bkey: "([a-z0-9_.]+)"/g)])
+    .map(([, key]) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
+}
+
+/** The packages of its own the web part of a plugin brings, and what is wrong with them. */
+function broughtBy(manifest, where) {
+  const { dependencies = {} } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  const names = Object.keys(dependencies);
+  return {
+    names: names.filter((name) => !SHARED.test(name)),
+    problems: names.filter((name) => SHARED.test(name)).map((name) => `${where}/web/package.json: ${name} is the one of the client; ask for it in peerDependencies`),
+  };
+}
+
 /**
- * Checks the plugins of the repository.
+ * Checks the plugins of the build.
  *
  * @param {string} root Repository root.
  * @returns {{problems: string[], summary: string}} Problems found and a one-line summary.
@@ -72,28 +96,33 @@ export function checkPlugins(root) {
     const folder = path.join(crates, type, 'plugins');
     const kind = TYPES[type];
     if (!kind || !fs.existsSync(folder)) continue;
+    const needed = [...(kind.package ? ['package.json', 'src/index.ts'] : []), 'strings/en.json'];
     for (const name of fs.readdirSync(folder)) {
       count += 1;
       const plugin = path.join(folder, name);
       const where = path.relative(root, plugin).split(path.sep).join('/');
-      for (const file of WEB) {
+      const code = `${type}_${name}`;
+      for (const file of needed) {
         if (!fs.existsSync(path.join(plugin, 'web', file))) problems.push(`${where}/web/${file}: a ${type} plugin needs it`);
       }
       const expected = `@kampus/${type}-${name.replace(/_/g, '-')}`;
       const manifest = path.join(plugin, 'web', 'package.json');
-      if (fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).name !== expected) {
-        problems.push(`${where}/web/package.json: the package of this plugin is ${expected}`);
+      let brought = [];
+      if (fs.existsSync(manifest)) {
+        if (JSON.parse(fs.readFileSync(manifest, 'utf8')).name !== expected) problems.push(`${where}/web/package.json: the package of this plugin is ${expected}`);
+        const own = broughtBy(manifest, where);
+        brought = own.names;
+        problems.push(...own.problems);
       }
-      const declaration = path.join(plugin, kind.file);
-      if (!fs.existsSync(declaration) || !kind.declares.test(fs.readFileSync(declaration, 'utf8'))) {
-        problems.push(`${where}/${kind.file}: declares ${kind.what}`);
+      if (kind.file) {
+        const declaration = path.join(plugin, kind.file);
+        if (!fs.existsSync(declaration) || !kind.declares.test(fs.readFileSync(declaration, 'utf8'))) problems.push(`${where}/${kind.file}: declares ${kind.what}`);
       }
       const english = path.join(plugin, 'web', 'strings', 'en.json');
-      if (type === 'widget' && fs.existsSync(declaration) && fs.existsSync(english)) {
+      if (fs.existsSync(english)) {
         const texts = JSON.parse(fs.readFileSync(english, 'utf8'));
-        const settings = [...fs.readFileSync(declaration, 'utf8').matchAll(/^\s*key: "([a-z0-9_]+)"/gm)].map(([, key]) => `setting.${key}`);
-        for (const key of ['name', 'about', ...settings]) {
-          if (!(`widget_${name}.${key}` in texts)) problems.push(`${where}/web/strings/en.json: lacks widget_${name}.${key}`);
+        for (const key of [...kind.texts, ...settingsOf(plugin, code)]) {
+          if (!(`${code}.${key}` in texts)) problems.push(`${where}/web/strings/en.json: lacks ${code}.${key}`);
         }
       }
       const src = path.join(plugin, 'web', 'src');
@@ -102,13 +131,16 @@ export function checkPlugins(root) {
         const text = fs.readFileSync(file, 'utf8');
         const rel = path.relative(root, file).split(path.sep).join('/');
         const client = /^\s*["']use client["'];/m.test(text);
-        for (const [statement, source] of text.matchAll(/^\s*(?:import|export)[^'"]*?from\s+["']([^"']+)["']/gm)) {
-          if (!ALLOWED.some((rule) => rule.test(source))) problems.push(`${rel}: a plugin imports ${source}; it may use only @kampus/ui, @kampus/sdk and @kampus/web/host`);
+        const imports = [...text.matchAll(/^\s*(?:import|export)[^'"]*?from\s+["']([^"']+)["']/gm), ...text.matchAll(/\bimport\s*\(?\s*["']([^"']+)["']/g)];
+        for (const [statement, source] of imports) {
+          if (!ALLOWED.some((rule) => rule.test(source)) && !brought.some((name) => source === name || source.startsWith(`${name}/`))) {
+            problems.push(`${rel}: a plugin imports ${source}; it may use only @kampus/ui, @kampus/sdk, @kampus/web/host and what it lists in the dependencies of its package`);
+          }
           // A type is erased when it compiles, so a client component may read the types of the server host.
           if (client && source === '@kampus/web/host' && !/^\s*import type /.test(statement)) problems.push(`${rel}: a client component imports @kampus/web/host/client, never the server host`);
         }
       }
     }
   }
-  return { problems, summary: `${count} plugin(s) with a web part keep to their contract` };
+  return { problems, summary: `${count} plugin(s) keep to their contract` };
 }

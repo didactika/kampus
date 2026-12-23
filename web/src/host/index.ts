@@ -43,9 +43,12 @@ export { fitting, heightOf, number, text } from "./widget";
 export { translated } from "../features/editor/translated";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 
-export { optional } from "../api/server";
+export { optional, serverApi } from "../api/server";
+export { ApiError } from "../api/problem";
 export type { Inbox } from "../api/types";
 export { requestI18n } from "../i18n/server";
+export { requestTerms } from "../features/terms/server";
+export type { TermForms, Terms } from "../features/terms/terms";
 export { currentAccount } from "../features/session/current-account";
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";

@@ -36,6 +36,11 @@
  * The host API of the web client for plugins, in the browser: what a client component of a plugin may use. It never
  * reaches the server-only parts of the client, so a plugin's client component imports this and never
  * `@kampus/web/host`.
+ *
+ * - The API: `browserApi` asks it with the session of the person and answers a failure as an `ApiError`, whose words
+ *   `explain` gives; `useRead` reads what shows after the page is drawn and `useAction` runs what a button does.
+ * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it.
+ * - The words of the campus for what its modules name: `useTerms`.
  */
 
 export { useI18n } from "../i18n/I18nProvider";
@@ -49,6 +54,13 @@ export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
 export { useAction, type Action, type Ending } from "../features/shell/useAction";
 export { useRead, type Read } from "../features/shell/useRead";
 export { usePolling } from "../features/shell/usePolling";
-export { browserApi } from "../api/browser";
+export { browserApi, versioned } from "../api/browser";
+export { Cancelled, explain, fieldProblems, type Words } from "../api/explain";
+export { ApiError, type ProblemField } from "../api/problem";
+export { UploadField, type UploadFieldProps } from "../features/files/UploadField";
+export { FileThumbnail } from "../features/files/FileThumbnail";
+export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
+export { useTerms } from "../features/terms/useTerms";
+export type { TermForms, Terms } from "../features/terms/terms";
 export { NotificationRow } from "../features/notifications/NotificationRow";
 export { useUnread } from "../features/notifications/Unread";
