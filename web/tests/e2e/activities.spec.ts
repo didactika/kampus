@@ -85,7 +85,10 @@ test("a page and a file of a course are opened from its content, and being seen 
     await page.getByRole("button", { name: t("activity.file.open") }).click();
     await (await opened).close();
 
+    // Only the first sections of a course come open.
     await page.goto(`/courses/${course}`);
+    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) });
+    if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
     await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/modules/${text.id}`);
 
     // The section is given its own access in its editor, and it is taken away with its last condition.
