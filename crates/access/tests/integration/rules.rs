@@ -1596,6 +1596,52 @@ async fn every_change_of_who_may_do_what_is_told_and_audited_with_it() {
 }
 
 #[tokio::test]
+async fn grants_given_and_taken_together_are_told_one_by_one() {
+    let w = world().await;
+    let (before, audited) = (how_many(&w, "event").await, how_many(&w, "audit_entry").await);
+    let learner = w.roles["learner"];
+    let from = kampus_common::Timestamp::parse_rfc3339("2027-01-10T09:00:00Z").unwrap();
+    let people = [(id(w.outsider), from, None), (id(w.manager), from, None)];
+    let mut tx = w.db.begin().await.unwrap();
+    let grants = w
+        .access
+        .grant_many_for_module_in(&mut tx, "enrol", learner, w.course, &people)
+        .await
+        .unwrap();
+    w.access
+        .revoke_many_for_module_in(&mut tx, "enrol", &grants)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    let events = told(&w, before).await;
+    assert_eq!(events.len(), 4);
+    assert_eq!(
+        how_many(&w, "audit_entry").await - audited,
+        4,
+        "all of them audited"
+    );
+    for (code, moment) in [
+        ("access.grant_created", &events[..2]),
+        ("access.grant_removed", &events[2..]),
+    ] {
+        assert!(moment.iter().all(|e| e.0 == code));
+        for (grant, (person, _, _)) in grants.iter().zip(&people) {
+            let of = moment.iter().find(|e| e.2["grant"] == grant.to_string()).unwrap();
+            assert_eq!(of.2["principal"], person.to_string());
+            assert_eq!(of.2["scope"], w.course.to_string());
+            assert_eq!(of.2["role"], learner.to_string());
+            assert_eq!(of.2["module"], "enrol");
+        }
+    }
+    assert_eq!(
+        events[0].2["valid_from"].as_str().unwrap()[..19],
+        *"2027-01-10T09:00:00"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_change_that_does_not_happen_tells_nothing() {
     let w = world().await;
     let before = how_many(&w, "event").await;
