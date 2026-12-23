@@ -38,9 +38,10 @@
 
 use std::collections::BTreeMap;
 
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, FieldError, Result, Timestamp};
 use serde::Serialize;
 use sqlx::Row;
+use sqlx::postgres::PgRow;
 
 use crate::permissions::REVIEW;
 use crate::{
@@ -107,6 +108,23 @@ pub struct GrantView {
     pub valid_until: Option<Timestamp>,
 }
 
+/// The most grants one answer lists.
+const MOST_GRANTS: u32 = 1_000;
+
+/// Which grants of a scope to list: a campus has one for each of its members.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+pub struct GrantFilter {
+    /// Only those of this role.
+    #[serde(default)]
+    pub role: Option<RoleId>,
+    /// How many, a thousand at most and when absent.
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// Only those older than this grant, the last one of the answer before.
+    #[serde(default)]
+    pub after: Option<GrantId>,
+}
+
 /// The value a scope gives a permission for a role, in place of the value of the role.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct OverrideView {
@@ -124,6 +142,21 @@ pub struct OverrideView {
 fn word<T: serde::de::DeserializeOwned>(text: String) -> Result<T> {
     serde_json::from_value(serde_json::Value::String(text))
         .map_err(|_| Error::internal("access.stored_value_invalid"))
+}
+
+/// A permission from its row.
+pub(super) fn permission_info(row: &PgRow) -> Result<PermissionInfo> {
+    Ok(PermissionInfo {
+        code: row.get("code"),
+        module: row.get("module"),
+        kind: word(row.get("kind"))?,
+        risks: row
+            .get::<Vec<String>, _>("risks")
+            .into_iter()
+            .map(word)
+            .collect::<Result<_>>()?,
+        lowest_kind: word(row.get("lowest_kind"))?,
+    })
 }
 
 impl Access {
@@ -151,21 +184,7 @@ impl Access {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        rows.into_iter()
-            .map(|r| {
-                Ok(PermissionInfo {
-                    code: r.get("code"),
-                    module: r.get("module"),
-                    kind: word(r.get("kind"))?,
-                    risks: r
-                        .get::<Vec<String>, _>("risks")
-                        .into_iter()
-                        .map(word)
-                        .collect::<Result<_>>()?,
-                    lowest_kind: word(r.get("lowest_kind"))?,
-                })
-            })
-            .collect()
+        rows.iter().map(permission_info).collect()
     }
 
     /// The roles of the campus of a scope, by short name, with their values.
@@ -313,14 +332,30 @@ impl Access {
             .collect()
     }
 
-    /// The grants held in a scope itself, newest first.
+    /// The grants held in a scope itself, newest first, that a filter keeps.
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `access.review` in the scope.
-    pub async fn grants_in(&self, acting: &Acting, scope: ScopeId) -> Result<Vec<GrantView>> {
+    /// `permission_denied` without `access.review` in the scope, `validation` (`common.page_invalid`) for a limit
+    /// out of range.
+    pub async fn grants_in(
+        &self,
+        acting: &Acting,
+        scope: ScopeId,
+        filter: &GrantFilter,
+    ) -> Result<Vec<GrantView>> {
         self.require_review(acting, scope).await?;
-        self.grants_where("g.scope_id = $1", scope.as_uuid()).await
+        if filter
+            .limit
+            .is_some_and(|limit| !(1..=MOST_GRANTS).contains(&limit))
+        {
+            return Err(
+                Error::validation("common.page_invalid", vec![FieldError::new("limit", "range")])
+                    .with_param("max", MOST_GRANTS.to_string()),
+            );
+        }
+        self.grants_where("g.scope_id = $1", scope.as_uuid(), filter)
+            .await
     }
 
     /// The grants a principal holds, in every scope, newest first.
@@ -331,20 +366,34 @@ impl Access {
     pub async fn grants_of(&self, acting: &Acting, principal: PrincipalId) -> Result<Vec<GrantView>> {
         self.require_review(acting, self.principal_campus(principal).await?)
             .await?;
-        self.grants_where("g.principal_id = $1", principal.as_uuid())
-            .await
+        self.grants_where(
+            "g.principal_id = $1",
+            principal.as_uuid(),
+            &GrantFilter::default(),
+        )
+        .await
     }
 
-    /// The grants a condition selects, with the kind of their scope.
-    async fn grants_where(&self, condition: &str, argument: uuid::Uuid) -> Result<Vec<GrantView>> {
+    /// The grants a condition selects and a filter keeps, with the kind of their scope.
+    async fn grants_where(
+        &self,
+        condition: &str,
+        argument: uuid::Uuid,
+        filter: &GrantFilter,
+    ) -> Result<Vec<GrantView>> {
         let rows = sqlx::query(sql(format!(
             "select g.id, g.role_id, g.scope_id, s.kind as scope_kind, g.principal_id, g.origin, g.origin_module,
                     g.valid_from, g.valid_until
-             from {} g join {} s on s.id = g.scope_id where {condition} order by g.created_at desc, g.id desc",
+             from {} g join {} s on s.id = g.scope_id
+             where {condition} and ($2::uuid is null or g.role_id = $2) and ($3::uuid is null or g.id < $3)
+             order by g.id desc limit $4",
             self.table("grant"),
             self.table("scope")
         )))
         .bind(argument)
+        .bind(filter.role.map(|r| r.as_uuid()))
+        .bind(filter.after.map(|a| a.as_uuid()))
+        .bind(i64::from(filter.limit.unwrap_or(MOST_GRANTS)))
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

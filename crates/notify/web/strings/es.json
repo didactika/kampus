@@ -15,5 +15,6 @@
   "notify.messaging.nobody": "Nadie",
   "notify.notification_retention_days": "Días que se conservan las notificaciones",
   "notify.notification_retention_days.hint": "Las notificaciones más antiguas se eliminan, se hayan leído o no. Con 0 se conservan.",
+  "notify.notifications.data": "Notificaciones, dispositivos, conversaciones, mensajes y bloqueos",
   "notify.template.manage.permission": "Redactar plantillas de notificación"
 }

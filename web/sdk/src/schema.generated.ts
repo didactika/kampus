@@ -120,6 +120,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/access/scopes/{scope}/abilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do in a scope: the permissions a check there would allow */
+        get: operations["get_access_scopes_scope_abilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/access/scopes/{scope}/explain": {
         parameters: {
             query?: never;
@@ -144,7 +161,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The roles granted in a scope itself, newest first */
+        /** The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`) */
         get: operations["get_access_scopes_scope_grants"];
         put?: never;
         /** Grant a role to a principal in a scope */
@@ -9073,6 +9090,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_scopes_scope_abilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionInfo"][];
                 };
             };
             /** @description A problem (RFC 9457) */

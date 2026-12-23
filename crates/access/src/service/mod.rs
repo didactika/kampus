@@ -34,6 +34,7 @@
 
 //! The service API of access, one file per area.
 
+pub mod abilities;
 pub mod acting;
 pub mod audience;
 pub mod check;
