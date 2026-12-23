@@ -53,36 +53,32 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Icon, useToast } from "@kampus/ui";
+import { Icon } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import type { Preference } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 import { PageHeader } from "../shell/PageHeader";
+import { useAction } from "../shell/useAction";
 import { BrowserPush } from "./BrowserPush";
 import { describe } from "./describe";
 import { lookOf } from "./look";
 
 /** `<Preferences preferences={…} />` */
 export function Preferences({ preferences }: { readonly preferences: readonly Preference[] }) {
-  const { t } = useI18n();
-  const toast = useToast();
+  const { t, or } = useI18n();
+  const { run } = useAction();
   const [items, setItems] = useState(preferences);
   const types = [...new Set(items.map((p) => p.type))];
   const channels = [...new Set(items.map((p) => p.channel))];
-  const label = (channel: string) => (t(`channel.${channel}`) === `channel.${channel}` ? channel : t(`channel.${channel}`));
+  const label = (channel: string) => or(`channel.${channel}`, channel);
 
   async function toggle(preference: Preference, enabled: boolean) {
     setItems((list) => list.map((p) => (p === preference ? { ...p, enabled } : p)));
-    try {
-      const saved = await browserApi<Preference>(`/notify/preferences/${preference.type}/${preference.channel}`, { method: "PUT", body: { enabled } });
-      setItems((list) => list.map((p) => (p.type === saved.type && p.channel === saved.channel ? saved : p)));
-      toast(t("prefs.saved"), "success");
-    } catch {
-      setItems((list) => list.map((p) => (p.type === preference.type && p.channel === preference.channel ? preference : p)));
-      toast(t("error.generic"), "danger");
-    }
+    const put = (kept: Preference) => setItems((list) => list.map((p) => (p.type === kept.type && p.channel === kept.channel ? kept : p)));
+    const done = await run(async () => put(await browserApi<Preference>(`/notify/preferences/${preference.type}/${preference.channel}`, { method: "PUT", body: { enabled } })), { done: t("prefs.saved") });
+    if (!done) put(preference);
   }
 
   return (

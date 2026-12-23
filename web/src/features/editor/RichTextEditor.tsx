@@ -90,7 +90,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
       ...extensions.flatMap((e) => e.extensions ?? []),
     ],
     content: value,
-    editorProps: { attributes: { "aria-label": label, "aria-multiline": "true", role: "textbox" } },
+    editorProps: { attributes: { "aria-label": label, "aria-multiline": "true", role: "textbox", ...(placeholder ? { "aria-placeholder": placeholder } : {}) } },
     onUpdate: ({ editor: e }) => onChange(e.isEmpty ? "" : e.getHTML()),
   });
   // A value given from outside, such as another language, replaces what the editor shows.
@@ -101,6 +101,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
     editor,
     selector: ({ editor: e }) => Object.fromEntries(buttons.map((b) => [b.name, e ? b.active(e) : false])),
   });
+  const empty = useEditorState({ editor, selector: ({ editor: e }) => (e ? e.isEmpty : value === "") });
   const toolbar = useRef<HTMLDivElement>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const ask: Ask = (key, initial = "") => new Promise((done) => setQuestion({ label: t(key), text: initial, done }));
@@ -110,6 +111,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
   };
   return (
     <Box
+      data-empty={empty ?? true}
       sx={{
         position: "relative",
         borderRadius: 3,
@@ -118,8 +120,9 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
         bgcolor: bare ? "transparent" : "background.paper",
         "&:focus-within": bare ? {} : { borderColor: "primary.main" },
         "& .tiptap": { outline: "none", minBlockSize: bare ? 24 : 120, px: bare ? 0 : 1.5, py: bare ? 0 : 1, ...RICH_TEXT_LOOK },
-        "& .tiptap p.is-editor-empty:first-of-type::before": {
-          content: "attr(data-placeholder)",
+        // What it says while empty is drawn over its first line, which the text then takes.
+        "&[data-empty=true] .tiptap > p:only-child::before": {
+          content: JSON.stringify(placeholder ?? ""),
           color: "text.disabled",
           float: "inline-start",
           blockSize: 0,
@@ -160,7 +163,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
           </Tooltip>
         ))}
       </Stack>
-      <EditorContent editor={editor} data-placeholder={placeholder} />
+      <EditorContent editor={editor} />
       <Popover open={question !== null} anchorEl={toolbar.current} onClose={() => answer(null)} anchorOrigin={{ vertical: "bottom", horizontal: "left" }}>
         <Box
           component="form"

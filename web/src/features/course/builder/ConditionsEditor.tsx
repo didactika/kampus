@@ -54,6 +54,7 @@ import Alert from "@mui/material/Alert";
 import { Button, Icon, SelectField, TextField } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
+import { momentInput, momentOf } from "../../../i18n/moments";
 import { type Condition, KINDS, type Kind, type Listed, PROFILE_FIELDS, PROFILE_OPERATORS, STATES, blank } from "./conditions";
 
 /** What a condition may refer to, in the course. */
@@ -63,23 +64,17 @@ export interface Referable {
   readonly records: readonly { readonly id: string; readonly title: string }[];
 }
 
-/** The value of a moment as a field of a date and a time takes it. */
-const local = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 16) : "");
-
-/** A moment of a field of a date and a time, as the API takes it. */
-const instant = (value: string) => (value ? new Date(value).toISOString() : null);
-
 /** The fields of the parameters of one condition. */
 function Params({ condition, refer, onChange }: { readonly condition: Condition; readonly refer: Referable; readonly onChange: (params: Record<string, unknown>) => void }) {
-  const { t } = useI18n();
+  const { t, timeZone } = useI18n();
   const p = condition.params;
   const set = (key: string, value: unknown) => onChange({ ...p, [key]: value });
   switch (condition.kind) {
     case "activities.date":
       return (
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-          <TextField label={t("conditions.date.from")} type="datetime-local" width="medium" value={local(p["opens_at"])} onChange={(e) => set("opens_at", instant(e.target.value))} />
-          <TextField label={t("conditions.date.until")} type="datetime-local" width="medium" value={local(p["closes_at"])} onChange={(e) => set("closes_at", instant(e.target.value))} />
+          <TextField label={t("conditions.date.from")} type="datetime-local" width="medium" value={momentInput(p["opens_at"] as string | null, timeZone)} onChange={(e) => set("opens_at", momentOf(e.target.value, timeZone))} />
+          <TextField label={t("conditions.date.until")} type="datetime-local" width="medium" value={momentInput(p["closes_at"] as string | null, timeZone)} onChange={(e) => set("closes_at", momentOf(e.target.value, timeZone))} />
         </Stack>
       );
     case "activities.group":

@@ -44,9 +44,11 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
 
-import { Button, useToast } from "@kampus/ui";
+import { Button } from "@kampus/ui";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import { downloadText } from "../files/download";
+import { useCopy } from "../shell/useCopy";
 
 /** The name of the file the codes download as. */
 const FILE = "kampus-recovery-codes.txt";
@@ -54,26 +56,10 @@ const FILE = "kampus-recovery-codes.txt";
 /** `<RecoveryCodesDialog codes={codes} onClose={() => setCodes(null)} />`; closed without codes. */
 export function RecoveryCodesDialog({ codes, onClose }: { readonly codes: readonly string[] | null; readonly onClose: () => void }) {
   const { t } = useI18n();
-  const toast = useToast();
+  const copy = useCopy();
   const text = (codes ?? []).join("\n");
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(t("codes.copied"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([`${text}\n`], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = FILE;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
+  const download = () => downloadText(FILE, `${text}\n`);
 
   return (
     <Dialog open={codes !== null} aria-labelledby="codes-title" aria-describedby="codes-lead" fullWidth maxWidth="xs">
@@ -93,7 +79,7 @@ export function RecoveryCodesDialog({ codes, onClose }: { readonly codes: readon
         </Box>
       </DialogContent>
       <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
-        <Button variant="text" icon="content_copy" onClick={() => void copy()}>
+        <Button variant="text" icon="content_copy" onClick={() => void copy(text, t("codes.copied"))}>
           {t("codes.copy")}
         </Button>
         <Button variant="text" icon="download" onClick={download}>

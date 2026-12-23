@@ -36,7 +36,8 @@
 
 /**
  * The messages of a person: their conversations at one side and the one that is open at the other, or one at a time
- * where both do not fit; a new conversation is opened from here, and the people they blocked are listed.
+ * where both do not fit; a new conversation is opened from here, and the people they blocked are listed. The
+ * conversation open is in the address, so going back leaves it before leaving the page.
  */
 
 import Box from "@mui/material/Box";
@@ -47,21 +48,32 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Button, Row, RowList, useToast } from "@kampus/ui";
+import { Button, Row, RowList } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
+import { useAction } from "../shell/useAction";
+import { usePolling } from "../shell/usePolling";
+import type { Written } from "./Composer";
 import { ConversationList } from "./ConversationList";
 import { NewConversation } from "./NewConversation";
+import { useNames } from "./people";
 import { Thread } from "./Thread";
-import { nameOf, namesOf, type Conversation, type Names, type Page } from "./types";
+import { nameOf, type Conversation, type Page } from "./types";
 
-/** How many conversations a page reads, and every how long the list is read again. */
+/**
+ * How many conversations a page reads, and every how long the list is read again, in milliseconds. The list says which
+ * conversations hold something new, so the messages of the one open are read only then.
+ */
 const PAGE = 30;
-const EVERY = 20_000;
+const EVERY = 10_000;
+
+/** The parameter of the address that holds the conversation open. */
+const OPEN = "c";
 
 /** The props of `Messages`. */
 export interface MessagesProps {
@@ -72,92 +84,71 @@ export interface MessagesProps {
   readonly initial: Page<Conversation>;
   /** The people the reader blocked. */
   readonly blocked: readonly string[];
-  /** The conversation the address asks for. */
-  readonly open?: string;
 }
 
 /** `<Messages me={account.id} campus={account.campus} initial={page} blocked={blocks} />` */
-export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: asked }: MessagesProps) {
+export function Messages({ me, campus, initial, blocked: blockedAtFirst }: MessagesProps) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run } = useAction();
+  const open = useSearchParams().get(OPEN);
   const [conversations, setConversations] = useState<readonly Conversation[]>(initial.items);
   const [next, setNext] = useState<string | null>(initial.next);
-  const [names, setNames] = useState<Names>(new Map());
   const [blocked, setBlocked] = useState<readonly string[]>(blockedAtFirst);
-  const [open, setOpen] = useState<string | null>(asked ?? null);
   const [adding, setAdding] = useState(false);
   const [listing, setListing] = useState(false);
+  /** What is being written in each conversation, kept while the page is open. */
+  const written = useRef(new Map<string, Written>());
 
-  const reload = useCallback(() => {
-    browserApi<Page<Conversation>>(`/notify/conversations?limit=${PAGE}`)
-      .then((page) => {
-        setConversations((known) => {
-          const fresh = new Set(page.items.map((c) => c.id));
-          return [...page.items, ...known.filter((c) => !fresh.has(c.id))];
-        });
-      })
-      .catch(() => undefined);
+  const reload = useCallback(async () => {
+    const page = await browserApi<Page<Conversation>>(`/notify/conversations?limit=${PAGE}`);
+    const fresh = new Set(page.items.map((c) => c.id));
+    setConversations((known) => [...page.items, ...known.filter((c) => !fresh.has(c.id))]);
   }, []);
+  usePolling(reload, EVERY);
+  const changed = useCallback(() => void reload().catch(() => undefined), [reload]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") reload();
-    }, EVERY);
-    return () => window.clearInterval(timer);
-  }, [reload]);
-
-  // The conversation the address asks for may be older than the first ones read.
-  useEffect(() => {
-    if (!asked || initial.items.some((c) => c.id === asked)) return undefined;
-    let stale = false;
-    browserApi<Conversation>(`/notify/conversations/${asked}`)
-      .then((found) => {
-        if (!stale) setConversations((known) => (known.some((c) => c.id === found.id) ? known : [...known, found]));
-      })
-      .catch(() => {
-        if (!stale) setOpen(null);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [asked, initial]);
-
-  const unnamed = useMemo(() => [...new Set([...conversations.flatMap((c) => c.members), ...blocked])].filter((account) => !names.has(account)), [conversations, blocked, names]);
-  useEffect(() => {
-    if (unnamed.length === 0) return undefined;
-    let stale = false;
-    namesOf(unnamed)
-      .then((found) => {
-        if (stale) return;
-        setNames((known) => {
-          const merged = new Map(known);
-          for (const account of unnamed) merged.set(account, found.get(account) ?? "");
-          return merged;
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      stale = true;
-    };
-  }, [unnamed]);
-
-  function show(id: string | null) {
-    setOpen(id);
-    window.history.replaceState(null, "", id ? `?c=${id}` : window.location.pathname);
-  }
-
-  const block = useCallback(
-    async (account: string, on: boolean) => {
-      try {
-        await browserApi(`/notify/blocks/${account}`, { method: on ? "PUT" : "DELETE" });
-        setBlocked((list) => (on ? [...list.filter((a) => a !== account), account] : list.filter((a) => a !== account)));
-        toast(on ? t("messages.blocked.done") : t("messages.unblocked"), "success");
-      } catch {
-        toast(t("error.generic"), "danger");
-      }
+  const show = useCallback(
+    (id: string | null) => {
+      const address = id ? `?${OPEN}=${id}` : window.location.pathname;
+      // Opening one from the list is a step the person goes back from; changing from one to another is not.
+      if (id && !open) window.history.pushState(null, "", address);
+      else window.history.replaceState(null, "", address);
     },
-    [t, toast],
+    [open],
   );
+
+  // The conversation the address asks for may be older than those read.
+  const missing = open !== null && !conversations.some((c) => c.id === open) ? open : null;
+  useEffect(() => {
+    if (!missing) return undefined;
+    let current = true;
+    browserApi<Conversation>(`/notify/conversations/${missing}`).then(
+      (found) => current && setConversations((known) => (known.some((c) => c.id === found.id) ? known : [...known, found])),
+      () => current && show(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [missing, show]);
+
+  const accounts = useMemo(() => [...conversations.flatMap((c) => c.members), ...blocked], [conversations, blocked]);
+  const { names, add } = useNames(accounts);
+
+  const block = (account: string, on: boolean) =>
+    void run(
+      async () => {
+        await browserApi(`/notify/blocks/${account}`, { method: on ? "PUT" : "DELETE" });
+        setBlocked((list) => [...list.filter((a) => a !== account), ...(on ? [account] : [])]);
+      },
+      { done: on ? t("messages.blocked.done") : t("messages.unblocked") },
+    );
+
+  const more = () =>
+    run(async () => {
+      const page = await browserApi<Page<Conversation>>(`/notify/conversations?limit=${PAGE}&after=${encodeURIComponent(next ?? "")}`);
+      setConversations((known) => [...known, ...page.items.filter((c) => !known.some((k) => k.id === c.id))]);
+      setNext(page.next);
+    });
 
   const current = conversations.find((c) => c.id === open) ?? null;
   const other = current?.kind === "direct" ? current.members.find((member) => member !== me) : undefined;
@@ -181,18 +172,7 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: a
                 <ConversationList conversations={conversations} me={me} names={names} open={open} onOpen={(conversation) => show(conversation.id)} />
                 {next ? (
                   <Box sx={{ textAlign: "center", py: 1 }}>
-                    <Button
-                      variant="text"
-                      size="small"
-                      onClick={() =>
-                        void browserApi<Page<Conversation>>(`/notify/conversations?limit=${PAGE}&after=${encodeURIComponent(next)}`)
-                          .then((page) => {
-                            setConversations((known) => [...known, ...page.items.filter((c) => !known.some((k) => k.id === c.id))]);
-                            setNext(page.next);
-                          })
-                          .catch(() => toast(t("error.generic"), "danger"))
-                      }
-                    >
+                    <Button variant="text" size="small" busy={busy} onClick={() => void more()}>
                       {t("messages.more")}
                     </Button>
                   </Box>
@@ -214,7 +194,9 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: a
               names={names}
               campus={campus}
               blocked={other ? blocked.includes(other) : false}
-              onChanged={reload}
+              written={written.current.get(current.id)}
+              onWrite={(draft) => written.current.set(current.id, draft)}
+              onChanged={changed}
               onLeft={() => {
                 setConversations((known) => known.filter((c) => c.id !== current.id));
                 show(null);
@@ -233,11 +215,7 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: a
         open={adding}
         onClose={() => setAdding(false)}
         onOpened={(conversation, people) => {
-          setNames((known) => {
-            const merged = new Map(known);
-            for (const person of people) merged.set(person.account, person.name);
-            return merged;
-          });
+          add(new Map(people.map((person) => [person.account, person.name])));
           setConversations((known) => [conversation, ...known.filter((c) => c.id !== conversation.id)]);
           setAdding(false);
           show(conversation.id);
@@ -256,7 +234,7 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: a
                 icon="person_off"
                 title={nameOf(account, names, t)}
                 actions={
-                  <Button variant="text" size="small" aria-label={t("messages.unblock.of", { name: nameOf(account, names, t) })} onClick={() => void block(account, false)}>
+                  <Button variant="text" size="small" disabled={busy} aria-label={t("messages.unblock.of", { name: nameOf(account, names, t) })} onClick={() => block(account, false)}>
                     {t("messages.unblock")}
                   </Button>
                 }
@@ -266,7 +244,7 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst, open: a
         </DialogContent>
         <DialogActions>
           <Button variant="text" onClick={() => setListing(false)}>
-            {t("calendar.close")}
+            {t("action.close")}
           </Button>
         </DialogActions>
       </Dialog>

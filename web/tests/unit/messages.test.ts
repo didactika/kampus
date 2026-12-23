@@ -37,7 +37,7 @@
 import { describe, expect, it } from "vitest";
 
 import { initialsOf, nameOf, richOf, titleOf, type Conversation } from "../../src/features/messages/types";
-import { translator } from "../../src/i18n/translator";
+import { translator } from "../../src/i18n/bundles";
 
 const t = translator("en");
 const names = new Map([

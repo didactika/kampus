@@ -33,13 +33,15 @@
 // ------------------------------------------------------------------------------
 
 
-/** The unit tests of the shell: plain functions, run in Node. */
+/** The unit tests of the shell: plain functions (`*.test.ts`) in Node, and hooks and components (`*.test.tsx`) in a DOM. */
 
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["tests/unit/**/*.test.ts"],
-    environment: "node",
+    projects: [
+      { test: { name: "functions", include: ["tests/unit/**/*.test.ts"], environment: "node" } },
+      { test: { name: "hooks", include: ["tests/unit/**/*.test.tsx"], environment: "jsdom" } },
+    ],
   },
 });

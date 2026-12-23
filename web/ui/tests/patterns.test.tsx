@@ -44,7 +44,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, Pager, ProgressRing, ViewToggle, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, ProgressRing, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -97,7 +97,74 @@ describe("the pager", () => {
   });
 });
 
+describe("the order of a list", () => {
+  it("changes one place at a time, with the arrow that leads nowhere disabled", async () => {
+    function List() {
+      const [items, setItems] = useState(["Algebra", "Botany", "Chemistry"]);
+      return (
+        <ol>
+          {items.map((item, index) => (
+            <li key={item}>
+              <span data-item="">{item}</span>
+              <OrderButtons index={index} count={items.length} onMove={(by) => setItems(moved(items, index, by))} labels={{ up: "Up", down: "Down" }} names={{ up: `Move ${item} up`, down: `Move ${item} down` }} />
+            </li>
+          ))}
+        </ol>
+      );
+    }
+    const screen = await render(
+      <KampusThemeProvider>
+        <List />
+      </KampusThemeProvider>,
+    );
+    const order = () => [...screen.container.querySelectorAll("[data-item]")].map((item) => item.textContent);
+    await expect.element(screen.getByRole("button", { name: "Move Algebra up" })).toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Move Chemistry down" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Move Algebra down" }));
+    expect(order()).toEqual(["Botany", "Algebra", "Chemistry"]);
+    expect(moved(["a", "b"], 0, -1), "nothing leaves the list").toEqual(["a", "b"]);
+  });
+});
+
+describe("what may be done with the rows chosen", () => {
+  it("shows only while some are, with a way to let them go", async () => {
+    function List() {
+      const [count, setCount] = useState(2);
+      return (
+        <SelectionBar count={count} label="Actions on the rows" message={`${count} chosen`} clearLabel="Clear the selection" onClear={() => setCount(0)}>
+          <button type="button">Archive</button>
+        </SelectionBar>
+      );
+    }
+    const screen = await render(
+      <KampusThemeProvider>
+        <List />
+      </KampusThemeProvider>,
+    );
+    await expect.element(screen.getByRole("toolbar", { name: "Actions on the rows" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Clear the selection" }));
+    expect(screen.container.querySelector('[role="toolbar"]')).toBeNull();
+  });
+});
+
 describe("the list toolbar", () => {
+  it("keeps the space a person types between two words", async () => {
+    function List() {
+      const [search, setSearch] = useState("");
+      return <ListToolbar search={search} onSearch={(text) => setSearch(text.trim())} searchLabel="Search courses" filtersLabel="Filters" resetLabel="Reset" />;
+    }
+    const screen = await render(
+      <KampusThemeProvider>
+        <List />
+      </KampusThemeProvider>,
+    );
+    const field = screen.getByRole("searchbox", { name: "Search courses" });
+    await userEvent.type(field, "organic ");
+    await new Promise((done) => setTimeout(done, 600));
+    await userEvent.type(field, "chemistry");
+    await expect.element(field).toHaveValue("organic chemistry");
+  });
+
   it("searches after the person stops typing and shows how many filters are on", async () => {
     const searched: string[] = [];
     const screen = await render(

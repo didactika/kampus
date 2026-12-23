@@ -40,27 +40,14 @@
  * the password once, raises the session and runs the change again; closing it gives the change up.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Typography from "@mui/material/Typography";
-import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
-
-import { Button } from "@kampus/ui";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { Cancelled, explain } from "../../api/explain";
+import { ApiError, isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { PasswordField } from "../session/PasswordField";
-
-/** Thrown when the person closes the dialog instead of confirming. */
-export class StepUpCancelled extends Error {
-  constructor() {
-    super("step-up cancelled");
-    this.name = "StepUpCancelled";
-  }
-}
+import { FormDialog } from "../shell/FormDialog";
 
 /** Runs a sensitive change, raising the session first when the API asks for it. */
 type Guard = <T>(change: () => Promise<T>) => Promise<T>;
@@ -96,13 +83,12 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
 
   function cancel() {
     setOpen(false);
-    waiting.current?.reject(new StepUpCancelled());
+    waiting.current?.reject(new Cancelled());
     waiting.current = null;
   }
 
-  async function confirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+  async function confirm(form: HTMLFormElement) {
+    const password = String(new FormData(form).get("password") ?? "");
     setBusy(true);
     try {
       await browserApi("/identity/auth/step-up", { method: "POST", body: { password } });
@@ -110,7 +96,7 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
       waiting.current?.resolve();
       waiting.current = null;
     } catch (failure) {
-      setWrong(failure instanceof ApiError && failure.status < 500 ? t("stepup.failed") : t("error.generic"));
+      setWrong(isAbsent(failure) ? t("stepup.failed") : (explain(t, failure) ?? ""));
     } finally {
       setBusy(false);
     }
@@ -119,25 +105,9 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
   return (
     <StepUpContext.Provider value={guard}>
       {children}
-      <Dialog open={open} onClose={cancel} aria-labelledby="stepup-title" fullWidth maxWidth="xs">
-        <form onSubmit={(event) => void confirm(event)}>
-          <DialogTitle id="stepup-title">{t("stepup.title")}</DialogTitle>
-          <DialogContent>
-            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
-              {t("stepup.lead")}
-            </Typography>
-            <PasswordField name="password" label={t("signin.password")} autoComplete="current-password" required autoFocus error={wrong || undefined} />
-          </DialogContent>
-          <DialogActions>
-            <Button variant="text" onClick={cancel}>
-              {t("action.cancel")}
-            </Button>
-            <Button type="submit" variant="filled" busy={busy}>
-              {t("stepup.submit")}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <FormDialog open={open} title={t("stepup.title")} lead={t("stepup.lead")} submit={t("stepup.submit")} icon="lock" busy={busy} maxWidth="xs" onSubmit={(form) => void confirm(form)} onClose={cancel}>
+        <PasswordField name="password" label={t("signin.password")} autoComplete="current-password" required autoFocus error={wrong || undefined} onChange={() => setWrong("")} />
+      </FormDialog>
     </StepUpContext.Provider>
   );
 }

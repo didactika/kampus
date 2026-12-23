@@ -32,6 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
+/** What the API answers when it refuses a request, and how an answer is read. */
 
 /** One failing field of a validation problem: the field and the rule it breaks. */
 export interface ProblemField {
@@ -39,8 +40,17 @@ export interface ProblemField {
   readonly rule: string;
 }
 
-/** A problem the API answered with: its status, the code of its problem details, its values and failing fields. */
+/** The start of the digest of a failure of the API, the only thing of it a page rendered on the server gives the browser. */
+const DIGEST = "api:";
+
+/**
+ * A problem the API answered with: its status, the code of its problem details, its values and failing fields. The
+ * status is 0 when the API could not be reached.
+ */
 export class ApiError extends Error {
+  /** What an error boundary of the browser reads of a failure of the server: its status and its code. */
+  readonly digest: string;
+
   constructor(
     readonly status: number,
     readonly code: string,
@@ -49,6 +59,7 @@ export class ApiError extends Error {
   ) {
     super(code);
     this.name = "ApiError";
+    this.digest = `${DIGEST}${status}:${code}`;
   }
 
   /** The rules a field breaks. */
@@ -57,11 +68,33 @@ export class ApiError extends Error {
   }
 }
 
+/** The status of the failure an error boundary was given, whether it happened in the browser or on the server; none for one that is not of the API. */
+export function statusOf(failure: { readonly digest?: string }): number | null {
+  const found = failure.digest?.startsWith(DIGEST) ? Number(failure.digest.split(":")[1]) : Number.NaN;
+  return Number.isInteger(found) ? found : null;
+}
+
+/** The answers that say something is not there, or is not for this person: any other is a failure that may pass. */
+const ABSENT = new Set([400, 401, 403, 404, 405, 409, 410, 422]);
+
+/** Whether a failure says that what was asked for is of no use to the person, rather than that it could not be told. */
+export function isAbsent(failure: unknown): boolean {
+  return failure instanceof ApiError && ABSENT.has(failure.status);
+}
+
+/** The JSON of a text, or nothing for one that is not JSON, such as the page a proxy answers with. */
+function parsed(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads an answer of the API: its JSON, or an `ApiError` with the code, values and fields of the problem. */
 export async function answer<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
-  const text = await response.text();
-  const data: unknown = text ? JSON.parse(text) : undefined;
+  const data = parsed(await response.text());
   if (!response.ok) {
     const problem = (typeof data === "object" && data !== null ? data : {}) as { code?: unknown; params?: unknown; fields?: unknown };
     const params = typeof problem.params === "object" && problem.params !== null ? (problem.params as Record<string, string>) : {};
@@ -69,4 +102,15 @@ export async function answer<T>(response: Response): Promise<T> {
     throw new ApiError(response.status, problem.code === undefined ? "unknown" : String(problem.code), params, fields);
   }
   return data as T;
+}
+
+/** Asks and reads the answer; an API that cannot be reached is an `ApiError` of status 0. */
+export async function asking<T>(ask: () => Promise<Response>): Promise<T> {
+  let response: Response;
+  try {
+    response = await ask();
+  } catch {
+    throw new ApiError(0, "unreachable");
+  }
+  return answer<T>(response);
 }

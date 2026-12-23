@@ -39,7 +39,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { translator } from "../../src/i18n/translator";
+import { translator } from "../../src/i18n/bundles";
 import { tAccount as t } from "./support";
 
 // Each test changes the whole site, so they run one after another.

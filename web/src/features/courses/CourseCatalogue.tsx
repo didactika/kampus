@@ -40,20 +40,24 @@
  * what the person asks stays in the address of the page.
  */
 
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { Button, FilterGroup, ListToolbar, Pager, PillSelect, ViewToggle } from "@kampus/ui";
+import { Button, FilterGroup, ListToolbar, PillSelect, ViewToggle } from "@kampus/ui";
 
-import { browserApi } from "../../api/browser";
+import { explain } from "../../api/explain";
 import { EditableText } from "../editor/EditInPlace";
 import { useI18n } from "../../i18n/I18nProvider";
+import { ListPager } from "../lists/ListPager";
 import { EmptyState } from "../shell/EmptyState";
+import { useRead } from "../shell/useRead";
 import type { CatalogueAnswer, CatalogueFacetValue } from "./catalogue";
 import { CourseCard, CourseRow } from "./CourseCard";
 import { FRESH, narrowing, readQuery, searchParams, writeQuery, type CatalogueQuery, type CatalogueView } from "./query";
@@ -94,42 +98,43 @@ function flat(values: readonly CatalogueFacetValue[], above = ""): { readonly va
 
 /** `<CourseCatalogue campus={campus} first={found} initial="q=phys" />` */
 export function CourseCatalogue({ campus, first, initial = "", heading, titleless = false, inAddress = true, view, contained = false, more }: CourseCatalogueProps) {
-  const { t, language } = useI18n();
-  const [query, setQuery] = useState<CatalogueQuery>(() => readQuery(new URLSearchParams(initial)));
-  const [found, setFound] = useState<CatalogueAnswer>(first);
-  const [searching, setSearching] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const asked = useRef(0);
-  const started = useRef(false);
+  const { t, or, language } = useI18n();
+  const address = useSearchParams().toString();
+  const [query, setQuery] = useState<CatalogueQuery>(() => readQuery(new URLSearchParams(inAddress ? address : initial)));
   const headingId = useId();
+  const latest = useRef(query);
+  latest.current = query;
 
-  const change = useCallback((next: Partial<CatalogueQuery>) => {
-    setQuery((current) => ({ ...current, page: 0, ...next }));
-  }, []);
-
-  // The server searches each time the query changes; an answer that arrives after a newer question is dropped.
+  /** Asks something else of the catalogue, kept in the address when it is the catalogue of a page. */
+  const written = useRef(address);
+  const ask = useCallback(
+    (next: CatalogueQuery) => {
+      latest.current = next;
+      setQuery(next);
+      if (!inAddress) return;
+      written.current = writeQuery(next).toString();
+      window.history.replaceState(null, "", written.current ? `?${written.current}` : window.location.pathname);
+    },
+    [inAddress],
+  );
+  /** Changes part of what is asked, from the first page. */
+  const change = useCallback((next: Partial<CatalogueQuery>) => ask({ ...latest.current, page: 0, ...next }), [ask]);
+  // An address reached another way, such as the link to the catalogue or going back to it, is what is asked.
   useEffect(() => {
-    if (!started.current) {
-      started.current = true;
-      return;
-    }
-    const turn = ++asked.current;
-    setSearching(true);
-    browserApi<CatalogueAnswer>(`/courses/campuses/${campus}/catalogue?${searchParams(query, language).toString()}`)
-      .then((answer) => {
-        if (turn !== asked.current) return;
-        setFound(answer);
-        setFailed(false);
-      })
-      .catch(() => turn === asked.current && setFailed(true))
-      .finally(() => turn === asked.current && setSearching(false));
-  }, [query, campus, language]);
+    if (!inAddress || address === written.current) return;
+    written.current = address;
+    setQuery(readQuery(new URLSearchParams(address)));
+  }, [address, inAddress]);
 
-  useEffect(() => {
-    if (!inAddress) return;
-    const params = writeQuery(query).toString();
-    window.history.replaceState(null, "", params ? `?${params}` : window.location.pathname);
-  }, [query, inAddress]);
+  // The server answered the first query with the page; it is asked again for any other, and what shows stays until it
+  // answers.
+  const wanted = searchParams(query, language).toString();
+  const answered = useMemo(() => searchParams(readQuery(new URLSearchParams(initial)), language).toString(), [initial, language]);
+  const { data, reading: searching, failure, again } = useRead<CatalogueAnswer>(wanted === answered ? null : `/courses/campuses/${campus}/catalogue?${wanted}`);
+  const answer = wanted === answered ? first : data;
+  const last = useRef(first);
+  if (answer) last.current = answer;
+  const found = last.current;
 
   const layout: CatalogueView = query.view || view || (found.view === "list" ? "list" : "grid");
   const active = narrowing(query);
@@ -137,7 +142,7 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
   const untouched = !query.q && !active && !query.search;
   const title = (kind: string, label: string) => (kind === "category" ? t("catalogue.category") : kind === "state" ? t("catalogue.state") : kind === "language" ? t("catalogue.language") : label);
   const said = (kind: string, value: { readonly value: string; readonly label: string }) => (kind === "state" ? t(`coursestate.${value.value}`) : kind === "language" ? value.value.toUpperCase() : value.label);
-  const order = (code: string, label: string) => (t(`sort.${code}`) === `sort.${code}` ? label : t(`sort.${code}`));
+  const order = (code: string, label: string) => or(`sort.${code}`, label);
 
   /** What a facet has chosen in the query, and how to choose in it. */
   function chosen(kind: string, code: string): { readonly selected: readonly string[]; readonly choose: (values: string[]) => void } {
@@ -175,7 +180,7 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
         <Stack direction="row" useFlexGap role="group" aria-label={t("catalogue.searches")} sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}>
           {found.searches.map((search) => {
             const on = query.search === search.code;
-            return <Chip key={search.code} label={search.label} color={on ? "primary" : "default"} variant={on ? "filled" : "outlined"} aria-pressed={on} onClick={() => setQuery(on ? FRESH : { ...FRESH, search: search.code, view: query.view })} />;
+            return <Chip key={search.code} label={search.label} color={on ? "primary" : "default"} variant={on ? "filled" : "outlined"} aria-pressed={on} onClick={() => ask(on ? FRESH : { ...FRESH, search: search.code, view: query.view })} />;
           })}
         </Stack>
       ) : null}
@@ -203,7 +208,7 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
             <ViewToggle
               label={t("catalogue.view")}
               value={layout}
-              onChange={(next) => setQuery((current) => ({ ...current, view: next as CatalogueView }))}
+              onChange={(next) => ask({ ...query, view: next as CatalogueView })}
               options={[
                 { value: "grid", label: t("view.grid"), icon: "grid_view" },
                 { value: "list", label: t("view.list"), icon: "view_list" },
@@ -213,10 +218,18 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
         }
       />
       <Box sx={{ blockSize: 4, mb: 1 }}>{searching ? <LinearProgress aria-label={t("catalogue.searching")} /> : null}</Box>
-      {failed ? (
-        <Typography role="alert" variant="body2" sx={{ color: "error.main", mb: 1 }}>
-          {t("catalogue.failed")}
-        </Typography>
+      {failure ? (
+        <Alert
+          severity="error"
+          sx={{ mb: 1 }}
+          action={
+            <Button variant="text" size="small" onClick={again}>
+              {t("error.retry")}
+            </Button>
+          }
+        >
+          {explain(t, failure, {}, t("catalogue.failed"))}
+        </Alert>
       ) : null}
       {found.truncated ? (
         <Typography role="status" variant="body2" sx={{ color: "warning.main", mb: 1 }}>
@@ -231,7 +244,7 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
               message={untouched ? t("courses.empty") : t("catalogue.nomatch")}
               action={
                 untouched ? null : (
-                  <Button variant="tonal" icon="filter_alt_off" onClick={() => setQuery({ ...FRESH, view: query.view })}>
+                  <Button variant="tonal" icon="filter_alt_off" onClick={() => ask({ ...FRESH, view: query.view })}>
                     {t("catalogue.reset")}
                   </Button>
                 )
@@ -256,21 +269,14 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
         )}
       </Box>
       {empty ? null : (
-        <Pager
+        <ListPager
           sizes={found.sizes}
           preferred={first.size}
           total={found.total}
           page={Math.max(0, found.page - 1)}
           size={found.size}
-          onPage={(next) => setQuery((current) => ({ ...current, page: next }))}
+          onPage={(next) => ask({ ...query, page: next })}
           onSize={(next) => change({ size: next })}
-          labels={{
-            perPage: t("pager.perpage"),
-            all: t("pager.all"),
-            previous: t("pager.previous"),
-            next: t("pager.next"),
-            range: (from, to, total) => t("pager.range", { from, to, total }),
-          }}
         />
       )}
     </Box>

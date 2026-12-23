@@ -119,7 +119,8 @@ export function ordered(records: readonly RecordView[], categories: readonly Cat
   };
   walk(null);
   // Categories at the top level of the tree may hang from the category of the course itself.
-  for (const record of records) if (!out.includes(record) && record.kind !== "course_total") out.push(record);
+  const walked = new Set(out);
+  for (const record of records) if (!walked.has(record) && record.kind !== "course_total") out.push(record);
   const course = records.find((r) => r.kind === "course_total");
   if (course) out.push(course);
   return out;

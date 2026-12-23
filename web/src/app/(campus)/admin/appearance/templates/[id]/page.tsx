@@ -46,7 +46,7 @@ import { AudienceEditor } from "../../../../../../features/admin/templates/Audie
 import { TemplateTabs } from "../../../../../../features/admin/templates/TemplateTabs";
 import { labelOf, type Reach, TEMPLATE_TABS, type TemplateView } from "../../../../../../features/admin/templates/types";
 import { WidgetPlaceholder } from "../../../../../../features/admin/templates/WidgetPlaceholder";
-import { catalogueOf } from "../../../../../../features/courses/catalogue";
+import { categoriesOf } from "../../../../../../features/courses/catalogue";
 import { ArrangedPage } from "../../../../../../features/layouts/ArrangedPage";
 import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
@@ -69,19 +69,16 @@ export default async function TemplatePage({ params, searchParams }: TemplatePro
   const { id } = await params;
   const asked = (await searchParams)["tab"];
   const tab = TEMPLATE_TABS.find((value) => value === asked) ?? "arrangement";
-  const campus = (await signedInAccount()).campus;
-  const { t } = await requestI18n();
-  const template = await optional<TemplateView | null>(`/customise/templates/${id}`, null);
+  const [{ campus }, { t, or }, template] = await Promise.all([signedInAccount(), requestI18n(), optional<TemplateView | null>(`/customise/templates/${id}`, null)]);
   if (!template || template.inherited) notFound();
   const personal = template.page_kind === "customise.dashboard";
 
   if (tab === "arrangement") {
     const layout = await optional<Layout | null>(`/customise/templates/${id}/layout`, null);
     if (!layout) notFound();
-    const named = (code: string) => (t(`${code}.name`) === `${code}.name` ? code : t(`${code}.name`));
     const widgets = layout.placements.map((placement) => {
       const declared = layout.widgets.find((w) => w.code === placement.widget);
-      return { placement, node: <WidgetPlaceholder icon={declared?.icon || "widgets"} name={named(placement.widget)} about={declared ? (t(`${declared.code}.about`) === `${declared.code}.about` ? declared.summary : t(`${declared.code}.about`)) : ""} /> };
+      return { placement, node: <WidgetPlaceholder icon={declared?.icon || "widgets"} name={or(`${placement.widget}.name`, placement.widget)} about={declared ? or(`${declared.code}.about`, declared.summary) : ""} /> };
     });
     return (
       <TemplateTabs template={template} tab={tab}>
@@ -94,14 +91,12 @@ export default async function TemplatePage({ params, searchParams }: TemplatePro
   }
 
   if (tab === "audience") {
-    const [catalogue, roles, groups] = await Promise.all([
-      catalogueOf(campus),
+    const [tree, roles, groups] = await Promise.all([
+      categoriesOf(campus),
       personal ? optional<RoleView[]>(`/access/scopes/${campus}/roles`, []) : Promise.resolve([] as RoleView[]),
       personal ? optional<{ readonly id: string; readonly name: string }[]>(`/users/scopes/${campus}/system-groups`, []) : Promise.resolve([]),
     ]);
-    const categories = catalogue.categories.map((c) => ({ value: c.scope, label: c.path, group: t("admin.templates.audience.group.categories") }));
-    const courses = catalogue.courses.map((c) => ({ value: c.id, label: c.full_name, group: c.categoryPath }));
-    const places = [...categories, ...catalogue.courses.map((c) => ({ value: c.scope, label: c.full_name, group: c.categoryPath }))];
+    const categories = tree.map((c) => ({ value: c.scope, label: c.path, group: t("admin.templates.audience.group.categories") }));
     return (
       <TemplateTabs template={template} tab={tab}>
         <AudienceEditor
@@ -109,9 +104,7 @@ export default async function TemplatePage({ params, searchParams }: TemplatePro
           template={template}
           personal={personal}
           roles={roles.filter((r) => r.kinds.includes("course") || r.kinds.includes("category") || r.kinds.includes("campus")).map((r) => ({ id: r.id, name: roleName(t, r) }))}
-          places={places}
           categories={categories}
-          courses={courses}
           systemGroups={groups.map((g) => ({ value: g.id, label: g.name }))}
         />
       </TemplateTabs>

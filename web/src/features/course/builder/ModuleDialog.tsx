@@ -32,19 +32,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
  * A course module edited in a dialog: its title, whether it is shown and listed on the course page, the settings its
- * type keeps (each with the field of its kind), the file of a material, and what makes it complete for a person.
+ * type keeps (each with the field of its kind), the file of a material, and what makes it complete for a person. Only
+ * what the person changed is saved, and what could not be read is never written over.
  */
 
 import Checkbox from "@mui/material/Checkbox";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
 import Stack from "@mui/material/Stack";
@@ -52,20 +48,24 @@ import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
-import { Button, TextField, useToast } from "@kampus/ui";
+import { Loading, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
+import { isAbsent } from "../../../api/problem";
 import type { CourseModule } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { SettingControl } from "../../admin/settings/SettingControl";
-import { ConditionsEditor, type Referable } from "./ConditionsEditor";
-import { type Listed, type Node, listOf, treeOf } from "./conditions";
 import { UploadField } from "../../files/UploadField";
+import { Failure } from "../../shell/Failure";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
+import { useRead, type Read } from "../../shell/useRead";
 import { saveModule } from "./builder-api";
-import { type ModuleType, typeName } from "./types";
+import { ConditionsEditor, type Referable } from "./ConditionsEditor";
+import { listOf, treeOf, type Listed, type Node } from "./conditions";
+import { typeName, type ModuleType } from "./types";
 
 /** What a course module may require of a person, in order. */
 const RULES = ["manual", "view", "submit", "grade", "pass"] as const;
@@ -73,81 +73,114 @@ const RULES = ["manual", "view", "submit", "grade", "pass"] as const;
 /** The rules that mean something for a material: it is only seen. */
 const MATERIAL_RULES: readonly string[] = ["manual", "view"];
 
-/** `<ModuleDialog module={module} type={type} onClose={close} onSaved={refresh} />` */
-export function ModuleDialog({ module, type, refer, onClose, onSaved }: { readonly module: CourseModule | null; readonly type: ModuleType | undefined; readonly refer: Referable; readonly onClose: () => void; readonly onSaved: () => void }) {
+/** The tabs of the dialog. */
+const TABS = ["general", "access", "completion"] as const;
+
+/** Who may open a course module, as the dialog writes it. */
+interface Access {
+  /** The conditions as a list, or null for a tree too deep to show as one. */
+  readonly listed: Listed | null;
+  readonly shown: boolean;
+}
+
+/** The file of a material, or null when it has none. */
+async function fileOf(address: string): Promise<{ readonly name: string } | null> {
+  try {
+    const attached = await browserApi<{ readonly file: string }>(address);
+    return await browserApi<{ readonly name: string }>(`/files/files/${attached.file}`);
+  } catch (failure) {
+    if (isAbsent(failure)) return null;
+    throw failure;
+  }
+}
+
+/** What a tab shows until what it changes is read, or when it could not be. */
+function Unread({ read }: { readonly read: Read<unknown> }) {
   const { t } = useI18n();
-  const toast = useToast();
+  return read.failure ? <Failure error={read.failure as Error} onRetry={read.again} /> : <Loading label={t("loading")} />;
+}
+
+/** The props of `ModuleDialog`. */
+export interface ModuleDialogProps {
+  /** The course module; closed without one. */
+  readonly module: CourseModule | null;
+  readonly type: ModuleType | undefined;
+  readonly refer: Referable;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}
+
+/** `<ModuleDialog module={module} type={type} refer={…} onClose={close} onSaved={refresh} />` */
+export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDialogProps) {
+  const { t, or } = useI18n();
+  const { busy, run, problems, forget } = useAction({ otherwise: t("builder.failed") });
   const id = useId();
-  const [tab, setTab] = useState<"general" | "access" | "completion">("general");
-  const [access, setAccess] = useState<{ readonly listed: Listed | null; readonly shown: boolean; readonly changed: boolean } | null>(null);
-  const [draft, setDraft] = useState({ title: "", shown: true, listed: true, settings: {} as Record<string, unknown> });
+  const [tab, setTab] = useState<(typeof TABS)[number]>("general");
+  const [draft, setDraft] = useState({ title: "", shown: true, listed: true, settings: {} as Readonly<Record<string, unknown>> });
+  const [version, setVersion] = useState(0);
+  /** What the person changed of the access and of the rules; nothing while they are as the course has them. */
+  const [access, setAccess] = useState<Access | null>(null);
   const [rules, setRules] = useState<readonly string[] | null>(null);
-  const [file, setFile] = useState<{ readonly name: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+
+  const own = module ? `/activities/course-modules/${module.id}` : null;
+  const material = Boolean(type?.features.includes("files"));
+  const conditions = useRead<{ readonly show_when_unmet: boolean; readonly tree: Node }>(own && `${own}/conditions`);
+  const required = useRead<readonly string[]>(module && `/progress/course-modules/${module.id}/rules`);
+  const file = useRead(own && material ? `${own}/file` : null, fileOf);
+  const kept = useMemo<Access | null>(() => (conditions.data ? { listed: listOf(conditions.data.tree), shown: conditions.data.show_when_unmet } : null), [conditions.data]);
 
   // Only another course module starts the draft again: a refresh of the page while it is open keeps what is typed.
   useEffect(() => {
-    if (!module) return undefined;
+    if (!module) return;
     setTab("general");
     setDraft({ title: module.title, shown: module.visibility.mode !== "hidden", listed: module.on_course_page, settings: { ...(module.settings as Record<string, unknown>) } });
-    let current = true;
-    setRules(null);
+    setVersion(module.version);
     setAccess(null);
-    browserApi<{ readonly show_when_unmet: boolean; readonly tree: Node }>(`/activities/course-modules/${module.id}/conditions`)
-      .then((found) => current && setAccess({ listed: listOf(found.tree), shown: found.show_when_unmet, changed: false }))
-      .catch(() => current && setAccess({ listed: { combine: "all", conditions: [] }, shown: true, changed: false }));
-    browserApi<string[]>(`/progress/course-modules/${module.id}/rules`)
-      .then((kinds) => current && setRules(kinds))
-      .catch(() => current && setRules([]));
-    setFile(null);
-    if (type?.features.includes("files")) {
-      browserApi<{ readonly file: string }>(`/activities/course-modules/${module.id}/file`)
-        .then((attached) => browserApi<{ readonly name: string }>(`/files/files/${attached.file}`))
-        .then((found) => current && setFile(found))
-        .catch(() => undefined);
-    }
-    return () => {
-      current = false;
-    };
+    setRules(null);
+    forget();
   }, [module?.id]);
 
-  async function save() {
-    if (!module) return;
-    setBusy(true);
-    try {
-      await saveModule(module, draft);
-      if (rules !== null) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
-      if (access?.changed && access.listed) await browserApi(`/activities/course-modules/${module.id}/conditions`, { method: "PUT", body: { show_when_unmet: access.shown, tree: treeOf(access.listed) } });
-      toast(t("builder.module.saved"), "success");
-      onSaved();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 412 ? t("profile.conflict") : t("builder.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    module &&
+    run(
+      async () => {
+        // What is saved first has a new version, for another try when what follows fails.
+        setVersion((await saveModule({ ...module, version }, draft)).version);
+        if (rules) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
+        if (access?.listed) await browserApi(`${own}/conditions`, { method: "PUT", body: { show_when_unmet: access.shown, tree: treeOf(access.listed) } });
+        onSaved();
+      },
+      { done: t("builder.module.saved") },
+    );
 
+  const attach = (uploaded: { readonly id: string }) =>
+    void run(
+      async () => {
+        await browserApi(`${own}/file`, { method: "PUT", body: { file: uploaded.id } });
+        file.again();
+      },
+      { done: t("builder.module.file.saved") },
+    );
+
+  const shownAccess = access ?? kept;
+  const shownRules = rules ?? required.data ?? null;
   const offered = type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
-  const label = (key: string) => {
-    const text = t(`${module?.type}.${key}`);
-    return text === `${module?.type}.${key}` ? key : text;
-  };
+  const label = (key: string) => or(`${module?.type}.${key}`, key);
 
   return (
-    <Dialog open={module !== null} onClose={() => !busy && onClose()} fullWidth maxWidth="md">
-      <DialogTitle>{module ? t("builder.module.edit", { name: module.title }) : ""}</DialogTitle>
-      <Tabs value={tab} onChange={(_, next: "general" | "access" | "completion") => setTab(next)} sx={{ px: 3 }} aria-label={t("builder.module.tabs")}>
-        <Tab value="general" label={t("builder.module.general")} />
-        <Tab value="access" label={t("builder.module.access")} />
-        <Tab value="completion" label={t("builder.module.completion")} />
+    <FormDialog open={module !== null} title={module ? t("builder.module.edit", { name: module.title }) : ""} submit={t("builder.module.save")} busy={busy} ready={Boolean(draft.title.trim())} maxWidth="md" onSubmit={() => void save()} onClose={onClose}>
+      <Tabs value={tab} onChange={(_, next: (typeof TABS)[number]) => setTab(next)} aria-label={t("builder.module.tabs")} sx={{ position: "sticky", top: 0, zIndex: 1, bgcolor: "background.paper" }}>
+        {TABS.map((value) => (
+          <Tab key={value} value={value} id={`${id}-${value}`} aria-controls={`${id}-panel`} label={t(`builder.module.${value}`)} />
+        ))}
       </Tabs>
-      <DialogContent>
+      <Stack role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} spacing={tab === "general" ? 2.5 : 1.5}>
         {tab === "general" ? (
-          <Stack spacing={2.5} sx={{ pt: 1 }}>
+          <>
             <Typography variant="body2" color="text.secondary">
               {type ? typeName(t, type) : module?.type}
             </Typography>
-            <TextField label={t("builder.module.title")} required width="long" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+            <TextField label={t("builder.module.title")} required width="long" value={draft.title} error={problems["title"]} onChange={(event) => (forget("title"), setDraft({ ...draft, title: event.target.value }))} />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <FormControlLabel control={<Switch checked={draft.shown} onChange={(event) => setDraft({ ...draft, shown: event.target.checked })} />} label={t("builder.module.shown")} />
               <FormControlLabel control={<Switch checked={draft.listed} onChange={(event) => setDraft({ ...draft, listed: event.target.checked })} />} label={t("builder.module.listed")} />
@@ -169,76 +202,59 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: { readon
                 />
               </Stack>
             ))}
-            {module && type?.features.includes("files") ? (
+            {module && material ? (
               <Stack spacing={1}>
                 <Typography variant="subtitle2">{t("builder.module.file")}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {file ? t("builder.module.file.now", { name: file.name }) : t("builder.module.file.none")}
+                  {file.data ? t("builder.module.file.now", { name: file.data.name }) : t("builder.module.file.none")}
                 </Typography>
-                <UploadField
-                  area="activities.material"
-                  scope={module.scope}
-                  label={file ? t("builder.module.file.replace") : t("builder.module.file.add")}
-                  onUploaded={(uploaded) => {
-                    void browserApi(`/activities/course-modules/${module.id}/file`, { method: "PUT", body: { file: uploaded.id } }).then(
-                      () => {
-                        setFile({ name: uploaded.name });
-                        toast(t("builder.module.file.saved"), "success");
-                      },
-                      () => toast(t("builder.failed"), "danger"),
-                    );
-                  }}
-                />
+                <UploadField area="activities.material" scope={module.scope} label={file.data ? t("builder.module.file.replace") : t("builder.module.file.add")} onUploaded={attach} />
               </Stack>
             ) : null}
-          </Stack>
+          </>
         ) : tab === "access" ? (
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
+          <>
             <Typography variant="body2" color="text.secondary">
               {t("builder.module.access.lead")}
             </Typography>
-            {access ? (
+            {shownAccess ? (
               <ConditionsEditor
-                listed={access.listed}
-                shown={access.shown}
+                listed={shownAccess.listed}
+                shown={shownAccess.shown}
                 refer={{ ...refer, modules: refer.modules.filter((m) => m.id !== module?.id) }}
-                onChange={(listed) => setAccess({ ...access, listed, changed: true })}
-                onShown={(shown) => setAccess({ ...access, shown, changed: true })}
+                onChange={(listed) => setAccess({ ...shownAccess, listed })}
+                onShown={(shown) => setAccess({ ...shownAccess, shown })}
               />
-            ) : null}
-          </Stack>
+            ) : (
+              <Unread read={conditions} />
+            )}
+          </>
         ) : (
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
+          <>
             <Typography variant="body2" color="text.secondary">
               {t("builder.module.completion.lead")}
             </Typography>
-            {rules === null ? null : (
+            {shownRules ? (
               <FormGroup>
                 {offered.map((rule) => (
                   <FormControlLabel
                     key={rule}
-                    control={<Checkbox checked={rules.includes(rule)} onChange={(event) => setRules(event.target.checked ? [...rules, rule] : rules.filter((r) => r !== rule))} />}
+                    control={<Checkbox checked={shownRules.includes(rule)} onChange={(event) => setRules(event.target.checked ? [...shownRules, rule] : shownRules.filter((r) => r !== rule))} />}
                     label={t(`builder.rule.${rule}`)}
                   />
                 ))}
               </FormGroup>
+            ) : (
+              <Unread read={required} />
             )}
-            {rules !== null && rules.length === 0 ? (
+            {shownRules?.length === 0 ? (
               <Typography variant="caption" color="text.secondary">
                 {t("builder.module.completion.none")}
               </Typography>
             ) : null}
-          </Stack>
+          </>
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button variant="text" disabled={busy} onClick={onClose}>
-          {t("changes.discard")}
-        </Button>
-        <Button variant="filled" icon="check" busy={busy} disabled={!draft.title.trim()} onClick={() => void save()}>
-          {t("builder.module.save")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </FormDialog>
   );
 }

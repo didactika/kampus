@@ -42,7 +42,7 @@ import { optional } from "../../../../../api/server";
 import { CatalogueSettings } from "../../../../../features/admin/catalogue/CatalogueSettings";
 import { SavedSearches } from "../../../../../features/admin/catalogue/SavedSearches";
 import type { CatalogueConfigView, PublicField, SavedSearchView } from "../../../../../features/admin/catalogue/types";
-import { catalogueOf } from "../../../../../features/courses/catalogue";
+import { categoriesOf } from "../../../../../features/courses/catalogue";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
 import { requestI18n } from "../../../../../i18n/server";
@@ -60,20 +60,19 @@ interface FieldRow extends PublicField {
 
 /** The catalogue of the campus, for whoever manages its categories. */
 export default async function CataloguePage() {
-  const campus = (await signedInAccount()).campus;
-  const { t } = await requestI18n();
-  const [config, searches, fields, catalogue] = await Promise.all([
+  const [{ campus }, { t }] = await Promise.all([signedInAccount(), requestI18n()]);
+  const [config, searches, fields, categories] = await Promise.all([
     optional<CatalogueConfigView | null>(`/courses/campuses/${campus}/catalogue/config`, null),
     optional<SavedSearchView[]>(`/courses/campuses/${campus}/saved-searches`, []),
     optional<FieldRow[]>(`/customise/scopes/${campus}/fields?kind=courses.course`, []),
-    catalogueOf(campus),
+    categoriesOf(campus),
   ]);
   if (!config) notFound();
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("admin.page.catalogue")} lead={t("admin.catalogue.lead")} />
       <CatalogueSettings campus={campus} config={config} fields={fields.filter((f) => f.visibility === "public").map((f) => ({ id: f.id, code: f.code, name: f.name, type: f.type }))} />
-      <SavedSearches campus={campus} searches={searches} categories={catalogue.categories.map((c) => ({ value: c.id, label: c.path }))} sorts={config.sorts.entries.map((e) => ({ value: e.code, label: e.label }))} />
+      <SavedSearches campus={campus} searches={searches} categories={categories.map((c) => ({ value: c.id, label: c.path }))} sorts={config.sorts.entries.map((e) => ({ value: e.code, label: e.label }))} />
     </Stack>
   );
 }

@@ -54,12 +54,10 @@ import { useMemo, useState } from "react";
 import { Button, RowList, Row, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import { each } from "../../../api/each";
 import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { MOST_INVITED, inviteesOf } from "./invitees";
-
-/** How many invitations are sent at the same time. */
-const AT_ONCE = 4;
 
 /** What happened to the invitation of one email. */
 interface Outcome {
@@ -98,25 +96,11 @@ export function InviteManyDialog({ campus, open, onClose, onDone }: { readonly c
   async function send() {
     setBusy(true);
     setSent(0);
-    const emails = [...list.emails];
-    const done: Outcome[] = [];
-    const next = async (): Promise<void> => {
-      const email = emails.shift();
-      if (email === undefined) return;
-      try {
-        await browserApi(`/identity/campuses/${campus}/accounts`, { method: "POST", body: { email } });
-        done.push({ email, problem: null });
-      } catch (error) {
-        done.push({ email, problem: error instanceof ApiError && error.status === 409 ? "exists" : "failed" });
-      }
-      setSent((n) => n + 1);
-      return next();
-    };
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, emails.length) }, () => next()));
+    const failed = new Map((await each(list.emails, (email) => browserApi(`/identity/campuses/${campus}/accounts`, { method: "POST", body: { email } }), { onDone: setSent })).map(({ item, failure }) => [item, failure instanceof ApiError && failure.status === 409 ? "exists" : "failed"]));
+    const done: Outcome[] = list.emails.map((email) => ({ email, problem: failed.get(email) ?? null }));
     setBusy(false);
     setOutcomes(done);
-    const failed = done.filter((o) => o.problem).length;
-    toast(failed ? t("admin.people.many.partial", { n: failed }) : t("admin.people.many.done", { n: done.length }), failed ? "danger" : "success");
+    toast(failed.size ? t("admin.people.many.partial", { n: failed.size }) : t("admin.people.many.done", { n: done.length }), failed.size ? "danger" : "success");
     onDone();
   }
 
@@ -147,7 +131,12 @@ export function InviteManyDialog({ campus, open, onClose, onDone }: { readonly c
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
               <Button variant="outlined" icon="upload_file" component="label" disabled={busy}>
                 {t("admin.people.many.file")}
-                <input hidden type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(event) => event.target.files?.[0] && void read(event.target.files[0])} />
+                <input hidden type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(event) => {
+                  const [file] = event.target.files ?? [];
+                  // Emptied, so the same file corrected may be chosen again.
+                  event.target.value = "";
+                  if (file) void read(file);
+                }} />
               </Button>
               <Typography variant="body2" color="text.secondary">
                 {t("admin.people.many.count", { n: list.emails.length })}
@@ -174,7 +163,7 @@ export function InviteManyDialog({ campus, open, onClose, onDone }: { readonly c
         ) : (
           <>
             <Button variant="text" disabled={busy} onClick={close}>
-              {t("changes.discard")}
+              {t("action.cancel")}
             </Button>
             <Button variant="filled" icon="send" busy={busy} disabled={!list.emails.length || tooMany} onClick={() => void send()}>
               {t("admin.people.many.send", { n: list.emails.length })}

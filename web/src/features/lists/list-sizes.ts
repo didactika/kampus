@@ -33,13 +33,11 @@
 // ------------------------------------------------------------------------------
 
 
-/** The sizes of page the lists of the campus of the request offer when they set none of their own, once per request. */
-
-import { cache } from "react";
+/** The sizes of page the lists of the campus of the request offer when they set none of their own. */
 
 import { PAGE_SIZES } from "@kampus/ui";
 
 import { optional } from "../../api/server";
 
 /** `await listSizes()`: the sizes of the campus, smallest first; the usual ones when it cannot be read. */
-export const listSizes = cache(async (): Promise<readonly number[]> => (await optional<{ readonly sizes: readonly number[] }>("/customise/lists", { sizes: PAGE_SIZES })).sizes);
+export const listSizes = async (): Promise<readonly number[]> => (await optional<{ readonly sizes: readonly number[] }>("/customise/lists", { sizes: PAGE_SIZES })).sizes;

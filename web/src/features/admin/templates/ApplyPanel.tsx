@@ -47,11 +47,13 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, SectionCard, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { Layout, Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { saved } from "../../layouts/arrangement";
+import { useAction } from "../../shell/useAction";
 import { AccountPicker } from "../roles/AccountPicker";
 import type { Reach, TemplateView } from "./types";
 
@@ -68,45 +70,29 @@ export interface ApplyPanelProps {
 export function ApplyPanel({ campus, template, reach, personal }: ApplyPanelProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction({ refresh: true });
   const [applying, setApplying] = useState(false);
   const [person, setPerson] = useState<Me | null>(null);
 
   /** Imposes the template over own arrangements, or lets them win again. */
-  async function impose(locked: boolean) {
-    setBusy(true);
-    try {
-      const layout = await browserApi<Layout>(`/customise/templates/${template.id}/layout`);
-      await browserApi(`/customise/templates/${template.id}/layout`, {
-        method: "PUT",
-        body: {
-          locked,
-          placements: layout.placements.filter((p) => !p.held).map(({ widget, x, y, w, h, pinned, locked: fixed, settings }) => ({ widget, x, y, w, h, pinned, locked: fixed, settings })),
-        },
-      });
-      toast(locked ? t("admin.templates.imposed") : t("admin.templates.freed"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const impose = (locked: boolean) =>
+    run(
+      async () => {
+        const address = `/customise/templates/${template.id}/layout`;
+        const layout = await browserApi<Layout>(address);
+        await browserApi(address, { method: "PUT", body: { locked, placements: layout.placements.filter((p) => !p.held).map(saved) } });
+      },
+      { done: locked ? t("admin.templates.imposed") : t("admin.templates.freed") },
+    );
 
-  async function apply() {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/templates/${template.id}/apply`, { method: "POST" });
-      toast(t("admin.templates.applying"), "success");
-      setApplying(false);
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const apply = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/templates/${template.id}/apply`, { method: "POST" });
+        setApplying(false);
+      },
+      { done: t("admin.templates.applying") },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -137,7 +123,7 @@ export function ApplyPanel({ campus, template, reach, personal }: ApplyPanelProp
           </Stack>
         </SectionCard>
       ) : null}
-      <ConfirmDialog open={applying} title={t("admin.templates.apply")} confirmLabel={t("admin.templates.apply")} cancelLabel={t("changes.discard")} tone="danger" busy={busy} onClose={() => setApplying(false)} onConfirm={() => void apply()}>
+      <ConfirmDialog open={applying} title={t("admin.templates.apply")} confirmLabel={t("admin.templates.apply")} cancelLabel={t("action.cancel")} tone="danger" busy={busy} onClose={() => setApplying(false)} onConfirm={() => void apply()}>
         {t(personal ? "admin.templates.apply.lead.people" : "admin.templates.apply.lead.pages", { n: reach.own })}
       </ConfirmDialog>
     </Stack>

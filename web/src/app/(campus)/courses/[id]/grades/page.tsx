@@ -66,7 +66,7 @@ async function everyGraded(course: string, first: { readonly rows: readonly Repo
   const rows = [...first.rows];
   let next = first.next;
   while (next && rows.length < MOST) {
-    const page = await optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null }>(`/records/courses/${course}/grader-report?limit=${PAGE}&after=${next}`, { rows: [], next: null });
+    const page = await optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null }>(`/records/courses/${course}/grader-report?limit=${PAGE}&after=${encodeURIComponent(next)}`, { rows: [], next: null });
     rows.push(...page.rows);
     next = page.next;
   }
@@ -91,10 +91,11 @@ export default async function GradesPage({ params, searchParams }: GradesProps) 
   ]);
   const names = Object.fromEntries(participants.map((p) => [p.account, p.name]));
   // A row for every participant, graded or not yet, then the people who have grades but no longer take part.
-  const people = [...new Set(participants.map((p) => p.account))];
+  const people = new Set(participants.map((p) => p.account));
+  const known = new Map(graded.map((r) => [r.account, r]));
   const rows: ReportRow[] = [
-    ...people.map((account) => graded.find((r) => r.account === account) ?? { account, active: true, grades: [] }),
-    ...graded.filter((r) => !people.includes(r.account)).map((r) => ({ ...r, active: false })),
+    ...[...people].map((account) => known.get(account) ?? { account, active: true, grades: [] }),
+    ...graded.filter((r) => !people.has(r.account)).map((r) => ({ ...r, active: false })),
   ].sort((a, b) => Number(b.active) - Number(a.active) || (names[a.account] ?? a.account).localeCompare(names[b.account] ?? b.account));
   return <GradesView course={{ id, full_name: course.full_name }} tab={tab} records={ordered(tree.records, tree.categories)} categories={tree.categories} rows={rows} names={names} exports={exports} />;
 }

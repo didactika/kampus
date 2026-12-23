@@ -37,7 +37,7 @@
  * What the page of a course reads once, on the server, for the person of the request: the course and its category,
  * its sections with their activities, and the progress, grades and dates of the person. Every widget of the page
  * takes what it shows from here, so none asks the API again. A part the person may not see, or that the installation
- * does not offer, is empty.
+ * does not offer, is empty; without the course itself there is nothing to show and it fails.
  */
 
 import { optional, serverApi } from "../../api/server";
@@ -60,15 +60,23 @@ export interface CourseData {
   readonly items: readonly CalendarItem[];
 }
 
+/** The course modules of some sections, section by section, as the person may see them. */
+export function modulesOf(sections: readonly Section[]): Promise<CourseModule[][]> {
+  return Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
+}
+
 /** Reads what the page of a course shows. */
 export async function courseData(id: string): Promise<CourseData> {
-  const [course, sections] = await Promise.all([serverApi<CourseWithOwners>(`/courses/courses/${id}`), serverApi<Section[]>(`/courses/courses/${id}/sections`)]);
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 3600 * 1000);
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-  const [category, modules, tree, grades, progress, items, marks] = await Promise.all([
-    optional<Category | null>(`/courses/categories/${course.category}`, null),
-    Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, []))),
+  const reading = serverApi<CourseWithOwners>(`/courses/courses/${id}`);
+  const listing = serverApi<Section[]>(`/courses/courses/${id}/sections`);
+  const [course, sections, category, modules, tree, grades, progress, items, marks] = await Promise.all([
+    reading,
+    listing,
+    reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
+    listing.then((all) => modulesOf(all)),
     optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),

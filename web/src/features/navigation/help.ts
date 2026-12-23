@@ -42,6 +42,8 @@
 const TOPICS: readonly (readonly [RegExp, string])[] = [
   [/^\/notifications\/preferences/, "learners/notifications/"],
   [/^\/notifications/, "learners/notifications/"],
+  [/^\/calendar/, "learners/calendar/"],
+  [/^\/messages/, "learners/messages/"],
   [/^\/account/, "learners/your-account/"],
   [/^\/courses\/[^/]+/, "learners/joining-a-course/"],
   [/^\/courses/, "learners/joining-a-course/"],
