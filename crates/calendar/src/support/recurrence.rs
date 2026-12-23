@@ -213,58 +213,63 @@ impl Rule {
         })
     }
 
-    /// The dates of the period `index` after the first, in order, before the time of day is added.
-    fn dates_of(&self, first: Date, index: i64) -> Vec<Date> {
-        let step = index * self.interval;
+    /// The first day of the period `index` after the first: the day, the week, the month or the year; none past the end
+    /// of the calendar.
+    fn period(&self, first: Date, index: i64) -> Option<Date> {
+        let step = index.checked_mul(self.interval)?;
+        let span = jiff::Span::new();
         match self.frequency {
-            Frequency::Daily => first
-                .checked_add(jiff::Span::new().days(step))
-                .into_iter()
-                .collect(),
-            Frequency::Weekly => {
-                let monday = first
-                    .checked_sub(jiff::Span::new().days(i64::from(first.weekday().to_monday_zero_offset())))
-                    .ok();
-                let Some(week) = monday.and_then(|m| m.checked_add(jiff::Span::new().weeks(step)).ok())
-                else {
-                    return Vec::new();
-                };
-                if self.by_day.is_empty() {
-                    return first
-                        .checked_add(jiff::Span::new().weeks(step))
-                        .into_iter()
-                        .collect();
-                }
-                self.by_day
-                    .iter()
-                    .filter_map(|d| {
-                        week.checked_add(jiff::Span::new().days(i64::from(d.to_monday_zero_offset())))
-                            .ok()
-                    })
-                    .filter(|d| *d >= first)
-                    .collect()
-            }
-            Frequency::Monthly => {
-                let day = self.by_month_day.unwrap_or_else(|| first.day());
-                let Ok(month) = first.first_of_month().checked_add(jiff::Span::new().months(step)) else {
-                    return Vec::new();
-                };
-                Date::new(month.year(), month.month(), day)
-                    .ok()
-                    .filter(|d| *d >= first)
-                    .into_iter()
-                    .collect()
-            }
-            Frequency::Yearly => i16::try_from(i64::from(first.year()) + step)
-                .ok()
-                .and_then(|year| Date::new(year, first.month(), first.day()).ok())
-                .into_iter()
-                .collect(),
+            Frequency::Daily => first.checked_add(span.try_days(step).ok()?).ok(),
+            Frequency::Weekly => first
+                .checked_sub(span.days(i64::from(first.weekday().to_monday_zero_offset())))
+                .and_then(|monday| monday.checked_add(span.try_weeks(step)?))
+                .ok(),
+            Frequency::Monthly => first
+                .first_of_month()
+                .checked_add(span.try_months(step).ok()?)
+                .ok(),
+            Frequency::Yearly => first.first_of_year().checked_add(span.try_years(step).ok()?).ok(),
         }
     }
 
+    /// The dates of a period, in order, before the time of day is added.
+    fn dates_in(&self, first: Date, period: Date) -> Vec<Date> {
+        let day = |offset: i8| period.checked_add(jiff::Span::new().days(i64::from(offset))).ok();
+        let dates: Vec<Option<Date>> = match self.frequency {
+            Frequency::Daily => vec![Some(period)],
+            Frequency::Weekly if self.by_day.is_empty() => {
+                vec![day(first.weekday().to_monday_zero_offset())]
+            }
+            Frequency::Weekly => self
+                .by_day
+                .iter()
+                .map(|d| day(d.to_monday_zero_offset()))
+                .collect(),
+            Frequency::Monthly => {
+                let day = self.by_month_day.unwrap_or_else(|| first.day());
+                vec![Date::new(period.year(), period.month(), day).ok()]
+            }
+            Frequency::Yearly => vec![Date::new(period.year(), first.month(), first.day()).ok()],
+        };
+        dates.into_iter().flatten().filter(|d| *d >= first).collect()
+    }
+
+    /// How many periods after the first a day is, less one so none before it is missed.
+    fn periods_before(&self, first: Date, day: Date) -> i64 {
+        let days = i64::from((day - first).get_days());
+        let months = i64::from(day.year() - first.year()) * 12 + i64::from(day.month() - first.month());
+        let periods = match self.frequency {
+            Frequency::Daily => days,
+            Frequency::Weekly => days / 7,
+            Frequency::Monthly => months,
+            Frequency::Yearly => months / 12,
+        };
+        (periods / self.interval - 1).max(0)
+    }
+
     /// The starts of the occurrences of an entry that begins at `start` in `zone`, within `[from, to)`, at
-    /// most [`MAX_OCCURRENCES`]. The first occurrence is the start itself.
+    /// most [`MAX_OCCURRENCES`]. The first occurrence is the start itself. A rule that ends after a number of
+    /// occurrences is counted from the start; any other is read from the window on, however long ago it began.
     #[must_use]
     pub fn occurrences(
         &self,
@@ -273,8 +278,9 @@ impl Rule {
         from: Timestamp,
         to: Timestamp,
     ) -> Vec<Timestamp> {
-        let local = start.to_zoned_datetime(zone.clone());
-        let (first, time) = (local.date(), local.time());
+        let day_of = |at: Timestamp| at.to_zoned_datetime(zone.clone()).date();
+        let time = start.to_zoned_datetime(zone.clone()).time();
+        let (first, last) = (day_of(start), day_of(to));
         let mut found = Vec::new();
         if start >= to {
             return found;
@@ -282,10 +288,14 @@ impl Rule {
         if start >= from {
             found.push(start);
         }
+        let mut index = match self.end {
+            End::Count(_) => 0,
+            End::Never | End::Until(_) => self.periods_before(first, day_of(from)),
+        };
         let mut counted = 1;
-        for index in 0..100_000 {
-            let mut ended = false;
-            for date in self.dates_of(first, index) {
+        while let Some(period) = self.period(first, index).filter(|p| *p <= last) {
+            index += 1;
+            for date in self.dates_in(first, period) {
                 let Ok(at) = date.to_datetime(time).to_zoned_datetime(zone.clone()) else {
                     continue;
                 };
@@ -300,8 +310,7 @@ impl Rule {
                     End::Never => false,
                 };
                 if over || at >= to {
-                    ended = true;
-                    break;
+                    return found;
                 }
                 if at >= from {
                     found.push(at);
@@ -309,9 +318,6 @@ impl Rule {
                         return found;
                     }
                 }
-            }
-            if ended {
-                break;
             }
         }
         found

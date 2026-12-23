@@ -363,6 +363,7 @@ impl Calendar {
                         starts_at: at("starts_at"),
                         ends_at: at("ends_at"),
                         all_day: r.get("all_day"),
+                        time_zone: None,
                         recurrence: r.get("recurrence"),
                     },
                 )

@@ -43,5 +43,6 @@
 mod agenda;
 mod entries;
 mod feeds;
+mod queries;
 mod recurrence;
 mod world;

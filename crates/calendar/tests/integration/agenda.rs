@@ -38,12 +38,13 @@
 use std::collections::BTreeMap;
 
 use kampus_access::ScopeKind;
-use kampus_activities::ModuleFields;
+use kampus_activities::{ConditionNode, Conditions, ModuleFields, Operator, Restricted};
 use kampus_calendar::{EntryFields, ItemKind};
 use kampus_common::{ErrorKind, Timestamp};
 use kampus_courses::{CourseFields, Place, Visibility};
 use serde_json::json;
 
+use crate::queries::counted;
 use crate::world::world;
 
 /// A moment from its text.
@@ -130,7 +131,7 @@ async fn a_person_sees_their_entries_and_those_of_the_calendars_they_follow_and_
         .await
         .unwrap();
 
-    let agenda = w.calendar.agenda(&w.lea, from, to).await.unwrap();
+    let agenda = w.calendar.agenda(&w.lea, from, to, &w.services).await.unwrap();
     let told: Vec<(ItemKind, &str)> = agenda.items.iter().map(|i| (i.kind, i.title.as_str())).collect();
     assert_eq!(
         told,
@@ -158,7 +159,7 @@ async fn a_person_sees_their_entries_and_those_of_the_calendars_they_follow_and_
     assert_eq!(calendars, [(ScopeKind::Course, Some("Physics I"), false),]);
     assert_eq!(agenda.calendars[0].course, Some(w.course.id));
 
-    let teaching = w.calendar.agenda(&w.admin, from, to).await.unwrap();
+    let teaching = w.calendar.agenda(&w.admin, from, to, &w.services).await.unwrap();
     assert!(
         teaching.items.iter().any(|i| i.title == "Lab")
             && teaching.items.iter().all(|i| i.title != "Dentist"),
@@ -184,9 +185,64 @@ async fn a_person_sees_their_entries_and_those_of_the_calendars_they_follow_and_
 
     let wide = w
         .calendar
-        .agenda(&w.lea, from, at("2032-01-01T00:00:00Z"))
+        .agenda(&w.lea, from, at("2032-01-01T00:00:00Z"), &w.services)
         .await
         .unwrap_err();
     assert_eq!(wide.kind(), ErrorKind::Validation);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn someone_in_many_courses_is_answered_with_the_queries_of_someone_in_one() {
+    let w = world().await;
+    let (from, to) = (at("2030-06-01T00:00:00Z"), at("2030-07-01T00:00:00Z"));
+    w.quiz(&w.course, "Quiz", "2030-06-10T20:00:00Z").await;
+    let restricted = |module| {
+        w.activities.set_conditions(
+            &w.admin,
+            Restricted::Module(module),
+            Some(Conditions {
+                show_when_unmet: true,
+                tree: ConditionNode {
+                    operator: Operator::Leaf,
+                    children: Vec::new(),
+                    kind: Some("activities.date".to_owned()),
+                    params: Some(json!({ "opens_at": "2020-06-09T00:00:00Z" })),
+                    broken: false,
+                },
+            }),
+            &w.services,
+        )
+    };
+    let first = w.quiz(&w.course, "First", "2030-06-11T20:00:00Z").await;
+    restricted(first.id).await.unwrap();
+    w.calendar
+        .create_entry(&w.admin, Some(w.course.scope), on("Exam", 5))
+        .await
+        .unwrap();
+    let (one, for_one) = counted(w.calendar.agenda(&w.lea, from, to, &w.services)).await;
+    assert_eq!(one.unwrap().items.len(), 3);
+
+    for n in 0..8 {
+        let course = w.another_course(&format!("C{n}"), &w.lea).await;
+        for m in 0..3 {
+            let quiz = w
+                .quiz(&course, &format!("Quiz {n}.{m}"), "2030-06-12T20:00:00Z")
+                .await;
+            restricted(quiz.id).await.unwrap();
+        }
+        w.calendar
+            .create_entry(&w.admin, Some(course.scope), on("Exam", 6))
+            .await
+            .unwrap();
+    }
+    let (many, for_many) = counted(w.calendar.agenda(&w.lea, from, to, &w.services)).await;
+    let many = many.unwrap();
+    assert_eq!((many.calendars.len(), many.items.len()), (9, 3 + 8 * 4));
+    assert!(for_one > 0, "the queries are counted");
+    assert_eq!(
+        for_many, for_one,
+        "the number of courses does not change the work"
+    );
     w.drop().await;
 }

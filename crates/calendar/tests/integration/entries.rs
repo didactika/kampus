@@ -37,10 +37,10 @@
 
 use std::collections::BTreeMap;
 
-use kampus_activities::{ModuleFields, Target, Values};
+use kampus_activities::{ConditionNode, Conditions, ModuleFields, Operator, Restricted, Target, Values};
 use kampus_calendar::{EntryFields, ItemKind};
 use kampus_common::{ErrorKind, Timestamp};
-use kampus_courses::{Place, Visibility};
+use kampus_courses::{CourseFields, Place, Visibility};
 use kampus_module::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, Module, ValueKind};
 use serde_json::json;
 
@@ -295,7 +295,7 @@ async fn the_calendar_of_a_course_shows_the_dates_of_its_activities_as_they_appl
     let to = at("2030-07-01T00:00:00Z");
     let shown = w
         .calendar
-        .course_calendar(&w.lea, w.course.id, from, to)
+        .course_calendar(&w.lea, w.course.id, from, to, &w.services)
         .await
         .unwrap();
     let kinds: Vec<_> = shown.iter().map(|i| (i.kind, i.starts_at)).collect();
@@ -327,7 +327,7 @@ async fn the_calendar_of_a_course_shows_the_dates_of_its_activities_as_they_appl
         .unwrap();
     let lea = w
         .calendar
-        .course_calendar(&w.lea, w.course.id, from, to)
+        .course_calendar(&w.lea, w.course.id, from, to, &w.services)
         .await
         .unwrap();
     assert_eq!(
@@ -337,16 +337,110 @@ async fn the_calendar_of_a_course_shows_the_dates_of_its_activities_as_they_appl
     );
     let max = w
         .calendar
-        .course_calendar(&w.max, w.course.id, from, to)
+        .course_calendar(&w.max, w.course.id, from, to, &w.services)
         .await
         .unwrap();
     assert_eq!(max[1].starts_at, at("2030-06-10T20:00:00Z"), "and only to them");
     let june_first_week = w
         .calendar
-        .course_calendar(&w.max, w.course.id, from, at("2030-06-05T00:00:00Z"))
+        .course_calendar(&w.max, w.course.id, from, at("2030-06-05T00:00:00Z"), &w.services)
         .await
         .unwrap();
     assert_eq!(june_first_week.len(), 1, "only what falls in the window");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_does_not_tell_the_dates_of_what_its_conditions_keep_from_a_person() {
+    let w = world().await;
+    let (from, to) = (at("2030-06-01T00:00:00Z"), at("2030-07-01T00:00:00Z"));
+    let quiz = w.quiz(&w.course, "Surprise", "2030-06-10T20:00:00Z").await;
+    let after = |show_when_unmet| Conditions {
+        show_when_unmet,
+        tree: ConditionNode {
+            operator: Operator::Leaf,
+            children: Vec::new(),
+            kind: Some("activities.date".to_owned()),
+            params: Some(json!({ "opens_at": "2030-06-09T00:00:00Z" })),
+            broken: false,
+        },
+    };
+    for shown in [false, true] {
+        w.activities
+            .set_conditions(
+                &w.admin,
+                Restricted::Module(quiz.id),
+                Some(after(shown)),
+                &w.services,
+            )
+            .await
+            .unwrap();
+        let hers = w
+            .calendar
+            .course_calendar(&w.lea, w.course.id, from, to, &w.services)
+            .await
+            .unwrap();
+        assert!(hers.is_empty(), "neither hidden nor listed as closed: {hers:?}");
+        let teaching = w
+            .calendar
+            .course_calendar(&w.admin, w.course.id, from, to, &w.services)
+            .await
+            .unwrap();
+        assert_eq!(
+            teaching.len(),
+            1,
+            "who may open it whatever its conditions sees it"
+        );
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_entries_of_a_hidden_course_are_only_for_who_sees_it() {
+    let w = world().await;
+    let exam = w
+        .calendar
+        .create_entry(
+            &w.admin,
+            Some(w.course.scope),
+            fields("Midterm", "2030-03-01T09:00:00Z", "2030-03-01T11:00:00Z"),
+        )
+        .await
+        .unwrap();
+    let hidden = CourseFields {
+        short_name: "PHY101".to_owned(),
+        full_name: "Physics I".to_owned(),
+        code: None,
+        summary: None,
+        layout: None,
+        language_code: None,
+        starts_at: None,
+        ends_at: None,
+        visibility: Visibility::Hidden,
+    };
+    w.courses
+        .update_course(&w.admin, w.course.id, hidden, None)
+        .await
+        .unwrap();
+    let (from, to) = (at("2030-03-01T00:00:00Z"), at("2030-03-31T00:00:00Z"));
+    let refused = w
+        .calendar
+        .entries_for(&w.lea, Some(w.course.scope), from, to)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::NotFound);
+    assert_eq!(
+        w.calendar.entry(&w.lea, exam.id).await.unwrap_err().kind(),
+        ErrorKind::NotFound
+    );
+    assert_eq!(
+        w.calendar
+            .entries_for(&w.admin, Some(w.course.scope), from, to)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     w.drop().await;
 }
 
