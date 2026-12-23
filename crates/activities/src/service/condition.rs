@@ -573,6 +573,22 @@ impl Activities {
         self.as_available(actor, modules, services).await
     }
 
+    /// The course modules of a course the actor sees, section by section in the order of the course, each as
+    /// [`Activities::available_modules`] gives it, in a number of queries that does not grow with its sections.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for a course the actor does not enter.
+    pub async fn available_course_modules(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        services: &ServiceContext,
+    ) -> Result<Vec<Module>> {
+        let modules = self.course_modules(actor, course).await?;
+        self.as_available(actor, modules, services).await
+    }
+
     /// A course module the actor sees with whether they may open it: without its settings when they may not,
     /// and not found when its conditions hide it.
     ///

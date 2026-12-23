@@ -891,6 +891,55 @@ async fn a_section_is_listed_with_the_same_queries_however_many_course_modules_i
 }
 
 #[tokio::test]
+async fn the_course_modules_of_a_course_are_read_at_once_in_its_order() {
+    let w = world().await;
+    let list = async || {
+        let listed = w
+            .activities
+            .available_course_modules(&w.learner, w.course.id, &w.services);
+        let (listed, queries) = counted(listed).await;
+        (listed.unwrap(), queries)
+    };
+    let closed = json!({ "opens_at": "2090-01-01T00:00:00Z" });
+    let page = w.add_page(&w.first, "Closed").await;
+    w.activities
+        .set_conditions(
+            &w.admin,
+            Restricted::Module(page.id),
+            Some(when("activities.date", closed)),
+            &w.services,
+        )
+        .await
+        .unwrap();
+    let (_, few) = list().await;
+    let mut expected = vec!["Closed".to_owned()];
+    for n in 0..3 {
+        let fields = kampus_courses::SectionFields {
+            title: Some(format!("Week {n}")),
+            summary: None,
+            visibility: Visibility::Shown,
+        };
+        let section = w
+            .courses
+            .add_section(&w.admin, w.course.id, None, fields, Place::Last)
+            .await
+            .unwrap();
+        for name in ["Reading", "Exercise"] {
+            let title = format!("{name} {n}");
+            w.add_page(&section, &title).await;
+            expected.push(title);
+        }
+    }
+    let (listed, many) = list().await;
+    let titles: Vec<&str> = listed.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, expected);
+    assert!(!listed[0].available && listed[0].settings.is_empty());
+    assert!(listed[1].available && !listed[1].settings.is_empty());
+    assert_eq!(few, many, "more sections ask nothing more");
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_condition_that_lost_its_group_opens_nothing_even_where_it_is_denied() {
     let w = world().await;
     let page = w.add_page(&w.first, "For the others").await;

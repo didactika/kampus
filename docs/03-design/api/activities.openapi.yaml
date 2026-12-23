@@ -9,6 +9,8 @@ info:
 paths:
   /api/v1/activities/types:
     get: { summary: 'The types of activity and material modules provide, with their features', responses: { '200': { description: Types } } }
+  /api/v1/activities/courses/{course_id}/course-modules:
+    get: { summary: 'The course modules of a course the caller enters, section by section in its order, each as its section gives it', responses: { '200': { description: Course modules }, '404': { description: 'The caller does not enter the course' } } }
   /api/v1/activities/sections/{section_id}/course-modules:
     get: { summary: 'The course modules of a section the caller sees, in order (RN-092)', responses: { '200': { description: Course modules } } }
     post: { summary: 'Add a course module of a type with its title, visibility, listing, settings and place, in one transaction (RN-076, RN-077)', responses: { '201': { description: 'Added, with its version as ETag' }, '403': { description: Without activities.module.manage }, '409': { description: Type turned off }, '422': { description: 'Title or settings that do not fit, or an unknown type' } } }
