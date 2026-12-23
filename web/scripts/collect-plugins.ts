@@ -72,9 +72,11 @@ function pluginsOf(type: string): { readonly name: string; readonly pkg: string 
 
 const header = readFileSync(path.join(web, "src/host/widget.ts"), "utf8").split("\n").slice(0, 33).join("\n");
 const packages: string[] = [];
+const installed: Record<string, string[]> = {};
 for (const kind of KINDS) {
   const plugins = pluginsOf(kind.type);
   packages.push(...plugins.map((p) => p.pkg));
+  installed[kind.type] = plugins.map((p) => p.name);
   writeFileSync(
     path.join(web, `src/plugins/${kind.type}s.generated.ts`),
     `${header}
@@ -93,3 +95,5 @@ ${plugins.map((p) => `  [${p.name}.code]: ${p.name},`).join("\n")}
 }
 // The packages alone, for the configuration of the build, which must not load the plugins themselves.
 writeFileSync(path.join(web, "src/plugins/packages.generated.json"), `${JSON.stringify(packages, null, 2)}\n`);
+// Their codes alone, for the pages that only name the plugins, which must not load them either.
+writeFileSync(path.join(web, "src/plugins/installed.generated.json"), `${JSON.stringify(installed, null, 2)}\n`);

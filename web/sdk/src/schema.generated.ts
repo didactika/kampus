@@ -120,6 +120,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/access/scopes/{scope}/abilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do in a scope: the permissions a check there would allow */
+        get: operations["get_access_scopes_scope_abilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/access/scopes/{scope}/explain": {
         parameters: {
             query?: never;
@@ -1910,6 +1927,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/enrol/courses/{id}/door": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller finds at the door of a course: whether they are in, what they must do first and the ways in they may take */
+        get: operations["get_enrol_courses_id_door"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/enrol/courses/{id}/enrolment-instances": {
         parameters: {
             query?: never;
@@ -1954,6 +1988,23 @@ export type paths = {
         };
         /** The enrolments of a course (query `active`) */
         get: operations["get_enrol_courses_id_participants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enrol/courses/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the enrolments of a course by name (query `search`, `active`, `limit`, `after`) */
+        get: operations["get_enrol_courses_id_people"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2154,6 +2205,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/enrol/me/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests of the caller that wait for a decision */
+        get: operations["get_enrol_me_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/content/{id}": {
         parameters: {
             query?: never;
@@ -2161,7 +2229,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The content behind a signed link */
+        /** The content behind a signed link; with Range, 206 and the part asked for */
         get: operations["get_files_content_id"];
         put?: never;
         post?: never;
@@ -2282,8 +2350,9 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** Send the content of an open upload */
+        /** An upload of the caller, with how much of its content arrived */
+        get: operations["get_files_uploads_id"];
+        /** Send the content of an open upload, or with Content-Range the part that goes on where the upload is */
         put: operations["put_files_uploads_id"];
         /** Complete an upload into a file */
         post: operations["post_files_uploads_id"];
@@ -2304,6 +2373,23 @@ export type paths = {
         get: operations["get_identity_accounts_id"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/accounts/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the invitation of an account again, with a new link */
+        post: operations["post_identity_accounts_id_invitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2492,6 +2578,23 @@ export type paths = {
         };
         /** Send the browser to the provider to sign in */
         get: operations["get_identity_auth_oidc_provider_start"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How people come into the campus: whether they may sign up, and the providers they sign in through */
+        get: operations["get_identity_auth_options"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2781,11 +2884,29 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The identities of providers linked to the account */
+        get: operations["get_identity_me_identity_links"];
         put?: never;
         /** Link an identity a provider vouched for to the account */
         post: operations["post_identity_me_identity_links"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/me/identity-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an identity of a provider away from the account */
+        delete: operations["delete_identity_me_identity_links_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3393,6 +3514,40 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/privacy/accounts/{id}/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The legal holds that keep the data of an account now, for whoever decides about it */
+        get: operations["get_privacy_accounts_id_holds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/campuses/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requests of a campus with the names of the people, a page at a time (query `kind`, `state`, `limit`, `after`) */
+        get: operations["get_privacy_campuses_id_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/privacy/holds": {
         parameters: {
             query?: never;
@@ -3400,7 +3555,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The legal holds */
+        /** The legal holds, with the names of the people */
         get: operations["get_privacy_holds"];
         put?: never;
         /** Place a legal hold that keeps data from deletion */
@@ -3487,7 +3642,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The privacy requests of the caller, or of everyone for an officer */
+        /** The privacy requests about the caller and those they made about others */
         get: operations["get_privacy_requests"];
         put?: never;
         /** Ask for an export or the deletion of personal data; it runs in the background */
@@ -3556,7 +3711,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The deletions that wait for an approval */
+        /** The deletions that wait for an approval, with the names of the people */
         get: operations["get_privacy_requests_awaiting"];
         put?: never;
         post?: never;
@@ -4022,7 +4177,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The tree of categories and grade records of a course */
+        /** The categories and grade records of a course, with the scales and letters they use and how grades are shown */
         get: operations["get_records_courses_id_records"];
         put?: never;
         post?: never;
@@ -4280,6 +4435,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/records/records/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a grade record to another category and/or place */
+        post: operations["post_records_records_id_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/records/scopes/{id}/letters": {
         parameters: {
             query?: never;
@@ -4292,7 +4464,8 @@ export type paths = {
         put?: never;
         /** Define the letters of a scope */
         post: operations["post_records_scopes_id_letters"];
-        delete?: never;
+        /** Remove the letters of a scope, so those of the scope above apply */
+        delete: operations["delete_records_scopes_id_letters"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4311,6 +4484,23 @@ export type paths = {
         /** Define a scale in a scope */
         post: operations["post_records_scopes_id_scales"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/records/scopes/{id}/scales/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop offering a scale a scope defines; what is graded with it keeps it */
+        delete: operations["delete_records_scopes_id_scales_code"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4634,6 +4824,88 @@ export type components = {
             mark: boolean;
             /** @description Follow the progress of everyone in it. */
             view_all: boolean;
+        };
+        /** @description Something about a person, with the name they show. */
+        About: {
+            /**
+             * Format: uuid
+             * @description Whose data.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description Who approved a deletion.
+             */
+            approved_by: string | null;
+            /**
+             * Format: date-time
+             * @description When it was answered.
+             */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            created_at: string;
+            /** @description Why it was rejected. */
+            decision_reason: string | null;
+            /**
+             * Format: date-time
+             * @description When it must be answered by.
+             */
+            due_at: string;
+            /**
+             * Format: date-time
+             * @description When the data stops being available.
+             */
+            expires_at: string | null;
+            /**
+             * Format: uuid
+             * @description The request.
+             */
+            id: string;
+            /** @description Its parts. */
+            items: components["schemas"]["Item2"][];
+            /** @description What it asks for. */
+            kind: string;
+            /** @description The name of the person; empty for someone who is gone or for the whole campus. */
+            name: string;
+            /** @description Why a deletion was asked for. */
+            reason: string | null;
+            /** @description `pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`. */
+            state: string;
+        };
+        /** @description Something about a person, with the name they show. */
+        About2: {
+            /**
+             * Format: uuid
+             * @description The account it protects; none for a hold on the whole campus.
+             */
+            account: string | null;
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The hold.
+             */
+            id: string;
+            /** @description The name of the person; empty for someone who is gone or for the whole campus. */
+            name: string;
+            /** @description Why deletion waits. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When it was released by hand.
+             */
+            released_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it ends by itself, when it does.
+             */
+            until: string | null;
         };
         /** @description An account as read. */
         Account: {
@@ -5427,6 +5699,32 @@ export type components = {
             /** @description The kind of customisation. */
             kind: components["schemas"]["PackageKind"];
         };
+        /** @description How the grades of a course are shown, as its settings say. */
+        Display: {
+            /**
+             * Format: uint32
+             * @description The most decimals a number shows; it is rounded only to be shown.
+             */
+            decimals: number;
+            /** @description As points, percentages or letters. */
+            kind: components["schemas"]["DisplayKind"];
+        };
+        /** @description How a grade is shown: the number kept is always the same. */
+        DisplayKind: "points" | "percentage" | "letter";
+        /** @description What a person finds at the door of a course. */
+        Door: {
+            /** @description Whether they take part in it now. */
+            enrolled: boolean;
+            /** @description The courses they must complete first. */
+            missing: components["schemas"]["Missing"][];
+            /**
+             * Format: uuid
+             * @description Their request that waits for a decision, if any.
+             */
+            request: string | null;
+            /** @description The ways in they may take by themselves; none for someone who takes part or may not enrol themselves. */
+            ways: components["schemas"]["WayIn"][];
+        };
         /** @description How many sessions ended. */
         Ended: {
             /**
@@ -6196,6 +6494,33 @@ export type components = {
              */
             id: string;
         };
+        /** @description An identity of a provider linked to an account. */
+        IdentityLink: {
+            /** @description The email the provider gave when it was linked. */
+            email: string | null;
+            /**
+             * Format: uuid
+             * @description The link.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it was last used to sign in.
+             */
+            last_used_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was linked.
+             */
+            linked_at: string;
+            /** @description The name of the provider, as the sign-in page shows it. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The provider.
+             */
+            provider: string;
+        };
         /** @description An import of a package into a scope. */
         Import: {
             /**
@@ -6329,6 +6654,8 @@ export type components = {
              * @description When it starts, or happens.
              */
             starts_at: string;
+            /** @description The time zone whose days it lasts, for whole days. */
+            time_zone?: string | null;
             /** @description Its title: the title of the entry or of the activity. */
             title: string;
         };
@@ -6545,6 +6872,16 @@ export type components = {
         Method2: "mean" | "weighted_mean" | "simple_weighted_mean" | "natural" | "median" | "lowest" | "highest" | "mode";
         /** @description How strongly a session was authenticated. */
         MfaLevel: "none" | "second_factor";
+        /** @description A course a person must complete before joining another. */
+        Missing: {
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /** @description Its full name. */
+            name: string;
+        };
         /** @description A course module: one activity or material placed in a section, with a scope of its own under it. */
         Module: {
             /**
@@ -6788,6 +7125,28 @@ export type components = {
             /** @description Whether they marked it done. */
             marked: boolean;
         };
+        /** @description A request of a person that waits for a decision. */
+        OwnRequest: {
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /** @description The full name of the course. */
+            course_name: string;
+            /**
+             * Format: date-time
+             * @description When they asked.
+             */
+            created_at: string | null;
+            /**
+             * Format: uuid
+             * @description The request.
+             */
+            id: string;
+            /** @description What the person wrote. */
+            message: string | null;
+        };
         /** @description A package of customisations. */
         Package: {
             /**
@@ -6932,21 +7291,35 @@ export type components = {
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page: {
             /** @description The items of the page. */
-            items: components["schemas"]["Account"][];
+            items: components["schemas"]["Participant"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page2: {
             /** @description The items of the page. */
-            items: components["schemas"]["Conversation"][];
+            items: components["schemas"]["Account"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page3: {
             /** @description The items of the page. */
+            items: components["schemas"]["Conversation"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        Page4: {
+            /** @description The items of the page. */
             items: components["schemas"]["Message"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        Page5: {
+            /** @description The items of the page. */
+            items: components["schemas"]["About"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -7277,6 +7650,18 @@ export type components = {
             issuer: string;
             /** @description Its linking policy. */
             linking_policy: components["schemas"]["LinkingPolicy"];
+            /** @description The name people know it by. */
+            name: string;
+        };
+        /** @description A provider people sign in through. */
+        ProviderOption: {
+            /**
+             * Format: uuid
+             * @description The provider, whose sign-in starts at `/auth/oidc/{id}/start`.
+             */
+            id: string;
+            /** @description The name people know it by. */
+            name: string;
         };
         /** @description The public key of web push. */
         PushKey: {
@@ -7521,6 +7906,8 @@ export type components = {
              * @description When it was made.
              */
             created_at: string;
+            /** @description Why it was rejected. */
+            decision_reason: string | null;
             /**
              * Format: date-time
              * @description When it must be answered by.
@@ -7796,6 +8183,8 @@ export type components = {
             id: string;
             /** @description Its items, from the lowest to the highest. */
             items: string[];
+            /** @description The name people read. */
+            name: string;
             /**
              * Format: uuid
              * @description The scope it is defined in; it is available there and below.
@@ -8018,6 +8407,13 @@ export type components = {
             /** @constant */
             status: "confirm_link";
         };
+        /** @description How people come into a campus. */
+        SignInOptions: {
+            /** @description The providers people sign in through. */
+            providers: components["schemas"]["ProviderOption"][];
+            /** @description Whether visitors may sign up by themselves. */
+            self_sign_up: boolean;
+        };
         /** @description A size on a grid, in cells. */
         Size: {
             /**
@@ -8139,6 +8535,11 @@ export type components = {
              * @description Enrolments removed.
              */
             removed: number;
+            /**
+             * Format: uint
+             * @description Members the course cannot take, such as an account of another campus.
+             */
+            skipped: number;
         };
         /** @description A system group. */
         SystemGroup: {
@@ -8353,8 +8754,14 @@ export type components = {
         Tree: {
             /** @description The categories, the root first. */
             categories: components["schemas"]["Category2"][];
+            /** @description How the grades of the course are shown. */
+            display: components["schemas"]["Display"];
+            /** @description The letters that apply in the course, if any scope sets them. */
+            letters: components["schemas"]["LetterSet"] | null;
             /** @description The grade records. */
             records: components["schemas"]["Record"][];
+            /** @description The versions of the scales those records grade with, which may no longer be the ones offered to new records. */
+            scales: components["schemas"]["Scale"][];
         };
         /** @description The rules of its type a course module requires, and those its type offers. */
         TypeRulesAnswer: {
@@ -8396,8 +8803,13 @@ export type components = {
             max_size: number;
             /** @description The name of the file. */
             name: string;
-            /** @description Whether the content arrived. */
+            /** @description Whether the content arrived whole and was accepted. */
             received: boolean;
+            /**
+             * Format: int64
+             * @description How much of the content arrived, in bytes: where the rest goes on from.
+             */
+            received_bytes: number;
             /**
              * Format: uuid
              * @description The scope it is for.
@@ -8469,6 +8881,39 @@ export type components = {
              */
             until: string | null;
         };
+        /** @description A way into a course a person may take by themselves. */
+        WayIn: {
+            /**
+             * Format: date-time
+             * @description When it closes.
+             */
+            closes_at: string | null;
+            /**
+             * Format: int32
+             * @description How many days the enrolment lasts, when it ends.
+             */
+            days: number | null;
+            /**
+             * Format: uuid
+             * @description The enrolment instance to enrol through.
+             */
+            instance: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Whether someone decides before the person is in. */
+            needs_approval: boolean;
+            /** @description Whether it asks for a key. */
+            needs_key: boolean;
+            /**
+             * Format: date-time
+             * @description When it opens, when that is still to come.
+             */
+            opens_at: string | null;
+            /** @description Whether it can be taken now. */
+            state: components["schemas"]["WayState"];
+        };
+        /** @description Whether a way in can be taken now. */
+        WayState: "open" | "not_yet" | "full";
         /** @description The sizes a widget takes on a page kind. */
         WidgetSizes: {
             /**
@@ -8731,6 +9176,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_scopes_scope_abilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionInfo"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16170,6 +16646,37 @@ export interface operations {
             };
         };
     };
+    get_enrol_courses_id_door: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Door"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_enrol_courses_id_enrolment_instances: {
         parameters: {
             query?: never;
@@ -16348,6 +16855,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Participant"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_enrol_courses_id_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -17056,6 +17594,35 @@ export interface operations {
             };
         };
     };
+    get_enrol_me_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnRequest"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_files_content_id: {
         parameters: {
             query?: never;
@@ -17390,6 +17957,37 @@ export interface operations {
             };
         };
     };
+    get_files_uploads_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     put_files_uploads_id: {
         parameters: {
             query?: never;
@@ -17481,6 +18079,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Account"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_identity_accounts_id_invitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
@@ -18001,6 +18631,35 @@ export interface operations {
             };
         };
     };
+    get_identity_auth_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_auth_recovery: {
         parameters: {
             query?: never;
@@ -18413,7 +19072,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["Page2"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -18610,6 +19269,11 @@ export interface operations {
                     issuer: string;
                     /** @description `subject_only`, `verified_email` or `confirm`. */
                     linking_policy: string;
+                    /**
+                     * @description The name people know it by; the host of its issuer when left out.
+                     * @default null
+                     */
+                    name?: string | null;
                 };
             };
         };
@@ -18741,6 +19405,35 @@ export interface operations {
             };
         };
     };
+    get_identity_me_identity_links: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityLink"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_me_identity_links: {
         parameters: {
             query?: never;
@@ -18759,6 +19452,38 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_identity_me_identity_links_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done, with nothing to answer */
             204: {
@@ -19582,7 +20307,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page2"];
+                    "application/json": components["schemas"]["Page3"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19735,7 +20460,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page3"];
+                    "application/json": components["schemas"]["Page4"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20264,6 +20989,68 @@ export interface operations {
             };
         };
     };
+    get_privacy_accounts_id_holds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hold"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_privacy_campuses_id_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page5"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_privacy_holds: {
         parameters: {
             query?: never;
@@ -20279,7 +21066,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Hold"][];
+                    "application/json": components["schemas"]["About2"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20653,6 +21440,11 @@ export interface operations {
                 "application/json": {
                     /** @description Whether the deletion goes ahead. */
                     approve: boolean;
+                    /**
+                     * @description Why it does not, told to the person.
+                     * @default null
+                     */
+                    reason?: string | null;
                 };
             };
         };
@@ -20723,7 +21515,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request2"][];
+                    "application/json": components["schemas"]["About"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -22579,7 +23371,8 @@ export interface operations {
                          */
                         feedback?: string | null;
                         /**
-                         * @description The grade, for a numeric record.
+                         * @description The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken
+                         *     away.
                          * @default null
                          */
                         raw?: string | number | null;
@@ -23020,6 +23813,69 @@ export interface operations {
             };
         };
     };
+    post_records_records_id_move: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The category; the root of the course when left out.
+                     * @default null
+                     */
+                    category?: string | null;
+                    /** @description Where among the records of the category. */
+                    place?: {
+                        /** @constant */
+                        at: "first";
+                    } | {
+                        /** @constant */
+                        at: "last";
+                    } | {
+                        /** @constant */
+                        at: "after";
+                        /** Format: uuid */
+                        sibling: string;
+                    } | {
+                        /** @constant */
+                        at: "before";
+                        /** Format: uuid */
+                        sibling: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_scopes_id_letters: {
         parameters: {
             query?: never;
@@ -23097,6 +23953,38 @@ export interface operations {
             };
         };
     };
+    delete_records_scopes_id_letters: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_scopes_id_scales: {
         parameters: {
             query?: never;
@@ -23143,10 +24031,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Its code. */
-                    code: string;
+                    /**
+                     * @description The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.
+                     * @default null
+                     */
+                    code?: string | null;
                     /** @description Its items, from the lowest to the highest. */
                     items: string[];
+                    /**
+                     * @description The name people read, of 1 to 60 characters.
+                     * @default
+                     */
+                    name?: string;
                 };
             };
         };
@@ -23159,6 +24055,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Scale"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_records_scopes_id_scales_code: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

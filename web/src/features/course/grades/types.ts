@@ -35,69 +35,25 @@
 
 /** The grades of a course as their pages read them: the tree of records, the grades of the report and the exports. */
 
+import type { Schema } from "@kampus/sdk";
+
 /** A grade record of a course. */
-export interface RecordView {
-  readonly id: string;
-  readonly title: string;
-  readonly kind: "activity" | "manual" | "category_total" | "course_total";
-  readonly category: string | null;
-  readonly total_of: string | null;
-  readonly grade_type: "value" | "scale" | "text";
-  readonly min: string;
-  readonly max: string;
-  readonly pass_grade: string | null;
-  readonly weight: string | null;
-  readonly extra_credit: boolean;
-  readonly locked_at: string | null;
-  readonly sort_key: string;
-  readonly version: number;
-}
+export type RecordView = Schema<"Record">;
 
 /** A category of the records of a course. */
-export interface CategoryView {
-  readonly id: string;
-  readonly name: string;
-  readonly parent: string | null;
-  readonly method: string;
-  readonly drop_lowest: number | null;
-  readonly keep_highest: number | null;
-  readonly exclude_empty: boolean;
-  readonly sort_key: string;
-  readonly version: number;
-}
+export type CategoryView = Schema<"Category2">;
 
 /** A grade of a person in a record. */
-export interface GradeView {
-  readonly account: string;
-  readonly record: string;
-  readonly raw: string | null;
-  readonly final: string | null;
-  readonly text: string | null;
-  readonly overridden: boolean;
-  readonly excluded: boolean;
-  readonly locked_at: string | null;
-  readonly hidden_until: string | null;
-  readonly version: number;
-}
+export type GradeView = Schema<"Grade">;
 
 /** A row of the grader report. */
-export interface ReportRow {
-  readonly account: string;
-  readonly active: boolean;
-  readonly grades: readonly GradeView[];
-}
+export type ReportRow = Schema<"ReportRow">;
 
 /** An export of the grades of a course. */
-export interface ExportView {
-  readonly id: string;
-  readonly state: string;
-  readonly created_at: string;
-  readonly file: string | null;
-  readonly error: string | null;
-}
+export type ExportView = Schema<"Export">;
 
 /** The tabs of the page of grades. */
-export const GRADE_TABS = ["report", "setup", "exports"] as const;
+export const GRADE_TABS = ["report", "setup", "scales", "exports"] as const;
 
 /** A tab of the page of grades. */
 export type GradeTab = (typeof GRADE_TABS)[number];
@@ -119,7 +75,8 @@ export function ordered(records: readonly RecordView[], categories: readonly Cat
   };
   walk(null);
   // Categories at the top level of the tree may hang from the category of the course itself.
-  for (const record of records) if (!out.includes(record) && record.kind !== "course_total") out.push(record);
+  const walked = new Set(out);
+  for (const record of records) if (!walked.has(record) && record.kind !== "course_total") out.push(record);
   const course = records.find((r) => r.kind === "course_total");
   if (course) out.push(course);
   return out;

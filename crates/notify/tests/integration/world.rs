@@ -120,7 +120,9 @@ async fn build() -> World {
         &kampus_settings::MODULE,
         &kampus_files::MODULE,
         &kampus_customise::MODULE,
+        &kampus_users::MODULE,
         &kampus_courses::MODULE,
+        &kampus_enrol::MODULE,
         &kampus_activities::MODULE,
         &kampus_records::MODULE,
         &kampus_progress::MODULE,
@@ -178,6 +180,8 @@ async fn build() -> World {
         .with_files(files.clone());
     notify
         .sync_declarations(&[
+            &kampus_users::MODULE,
+            &kampus_enrol::MODULE,
             &kampus_records::MODULE,
             &kampus_progress::MODULE,
             &kampus_notify::MODULE,
@@ -313,6 +317,17 @@ impl World {
             .unwrap()
     }
 
+    /// Sets a setting of the campus.
+    pub(crate) async fn set(&self, key: &str, value: serde_json::Value) {
+        kampus_settings::Settings::new(
+            self.db.clone(),
+            Access::new(self.db.clone(), Arc::new(SystemClock)),
+        )
+        .set(&self.admin, key, self.campus, value, false, None)
+        .await
+        .unwrap();
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in [
@@ -322,6 +337,8 @@ impl World {
             "activities",
             "files",
             "courses",
+            "enrol",
+            "users",
             "customise",
             "settings",
             "identity",

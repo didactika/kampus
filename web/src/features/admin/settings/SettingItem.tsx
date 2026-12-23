@@ -122,7 +122,7 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
         py: 2,
         px: 2,
         mx: -2,
-        borderRadius: 3,
+        borderRadius: "var(--k-shape-large)",
         scrollMarginTop: 96,
         transition: "background-color .6s",
         bgcolor: pointed ? "color-mix(in srgb, var(--k-palette-primary-main) 10%, transparent)" : draft ? "color-mix(in srgb, var(--k-palette-primary-main) 4%, transparent)" : "transparent",
@@ -133,7 +133,7 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
           top: 18,
           bottom: 18,
           inlineSize: 3,
-          borderRadius: 3,
+          borderRadius: "var(--k-shape-large)",
           bgcolor: draft ? "warning.main" : changed ? "primary.main" : "transparent",
         },
         "& + &": { borderTop: 1, borderTopColor: "divider", borderRadius: 0 },
@@ -181,7 +181,7 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
           </Typography>
         ) : failed ? (
           <Typography variant="caption" color="error" role="alert" sx={{ display: "block", mt: 0.5 }}>
-            {t("admin.failed.one")}
+            {failed}
           </Typography>
         ) : null}
       </Box>

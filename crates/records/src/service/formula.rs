@@ -209,7 +209,7 @@ impl Records {
     ///
     /// # Errors
     ///
-    /// `not_found`, `permission_denied`, `conflict` (`records.formula_not_allowed`) for the record of an
+    /// `not_found`, `permission_denied`, `conflict` (`records.locked`), (`records.formula_not_allowed`) for the record of an
     /// activity, `validation` (`records.formula_invalid`) for an expression that does not parse, with the
     /// rule and the position, (`records.formula_reference_unknown`) for a record of another course or none,
     /// and (`records.formula_cycle`) for a formula that would read itself.
@@ -220,10 +220,14 @@ impl Records {
         if stored.kind == RecordKind::Activity {
             return Err(Error::conflict("records.formula_not_allowed"));
         }
+        if stored.locked_at.is_some() {
+            return Err(Error::conflict("records.locked"));
+        }
         let expression = expression.trim();
         let parsed = parse(expression)
             .map_err(|e| invalid("records.formula_invalid", e.rule).with_param("at", e.at.to_string()))?;
         let mut tx = self.db.begin().await?;
+        self.locked_root_in(&mut tx, &course).await?;
         let layout = self.layout_in(&mut tx, course.id).await?;
         let known: BTreeSet<RecordId> = layout.records.iter().map(|r| r.id).collect();
         let reads_now: Vec<RecordId> = parsed.references().into_iter().map(RecordId::from_uuid).collect();
@@ -318,6 +322,24 @@ impl Records {
             self.queue_course_in(&mut tx, course.id).await?;
         }
         tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// Fails when a record of a course, as it is now in the transaction, would be computed from itself.
+    pub(crate) async fn require_no_cycle_in(
+        &self,
+        conn: &mut PgConnection,
+        course: kampus_courses::CourseId,
+        record: RecordId,
+    ) -> Result<()> {
+        let layout = self.layout_in(&mut *conn, course).await?;
+        let formulas = self.formulas_in(&mut *conn, course).await?;
+        let cycle = reads(&layout.records, &formulas, record)
+            .into_iter()
+            .any(|read| reaches(&layout.records, &formulas, read, record));
+        if cycle {
+            return Err(invalid("records.formula_cycle", "cycle"));
+        }
+        Ok(())
     }
 
     /// The formulas that read a record.

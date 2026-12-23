@@ -47,7 +47,7 @@ import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import Popover from "@mui/material/Popover";
 import Typography from "@mui/material/Typography";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
@@ -75,40 +75,31 @@ export interface LanguagePickerProps {
 
 /** `<LanguagePicker languages={languages} value="es" onChange={setLanguage} filled={new Set(["en"])} />` */
 export function LanguagePicker({ languages, value, onChange, filled = new Set(), compact = false, onOpen, label }: LanguagePickerProps) {
-  const { t, language } = useI18n();
+  const { t, languageName } = useI18n();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const names = useMemo(() => {
-    const display = new Intl.DisplayNames([language], { type: "language" });
-    // Names as a list shows them, with a capital, whatever the casing of the language that names them.
-    const named = (code: string) => {
-      const name = display.of(code) ?? code;
-      return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
-    };
-    return new Map(languages.map((code) => [code, named(code)]));
-  }, [languages, language]);
   const toggle = (next: boolean) => {
     setOpen(next);
     onOpen?.(next);
     if (!next) setQuery("");
   };
   const wanted = query.trim().toLowerCase();
-  const shown = languages.filter((code) => !wanted || code.toLowerCase().includes(wanted) || (names.get(code) ?? "").toLowerCase().includes(wanted));
+  const shown = languages.filter((code) => !wanted || code.toLowerCase().includes(wanted) || languageName(code).toLowerCase().includes(wanted));
   return (
     <>
       <ButtonBase
         ref={anchor}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={label ? label(names.get(value) ?? value) : t("editor.language", { language: names.get(value) ?? value })}
+        aria-label={label ? label(languageName(value)) : t("editor.language", { language: languageName(value) })}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle(true)}
         sx={{
           gap: 0.5,
           px: compact ? 1 : 1.5,
           py: compact ? 0.25 : 0.75,
-          borderRadius: 999,
+          borderRadius: "var(--k-shape-full)",
           border: 1,
           borderColor: "divider",
           bgcolor: "background.paper",
@@ -119,7 +110,7 @@ export function LanguagePicker({ languages, value, onChange, filled = new Set(),
         }}
       >
         <Icon name="translate" size="small" />
-        {compact ? value.toUpperCase() : (names.get(value) ?? value)}
+        {compact ? value.toUpperCase() : languageName(value)}
         <Icon name="keyboard_arrow_down" size="small" />
       </ButtonBase>
       <Popover
@@ -153,7 +144,7 @@ export function LanguagePicker({ languages, value, onChange, filled = new Set(),
                 {code}
               </Typography>
               <Typography variant="body2" sx={{ flex: 1 }}>
-                {names.get(code)}
+                {languageName(code)}
               </Typography>
               {filled.has(code) ? (
                 <Box sx={{ color: "success.main", display: "flex" }} role="img" aria-label={t("editor.language.written")}>

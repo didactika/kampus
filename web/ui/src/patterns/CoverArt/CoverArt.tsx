@@ -105,7 +105,7 @@ export function CoverArt({ seed, icon, height = 120, children }: CoverArtProps) 
             placeItems: "center",
             inlineSize: 48,
             blockSize: 48,
-            borderRadius: 3,
+            borderRadius: "var(--k-shape-large)",
             bgcolor: "background.paper",
             boxShadow: 2,
           }}

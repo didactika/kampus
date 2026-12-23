@@ -8,7 +8,7 @@ info:
     strings (DEC-023).
 paths:
   /api/v1/records/courses/{course_id}/records:
-    get: { summary: The records tree of a course (categories and records the caller may see), responses: { '200': { description: Tree } } }
+    get: { summary: 'The records tree of a course (categories and records the caller may see), with the scales they use, the letters that apply and how grades are shown', responses: { '200': { description: Tree } } }
   /api/v1/records/courses/{course_id}/records/categories:
     post: { summary: Add a category with its aggregation method, responses: { '201': { description: Added } } }
   /api/v1/records/record-categories/{category_id}:
@@ -20,8 +20,10 @@ paths:
     get: { summary: A grade record the caller may see, responses: { '200': { description: The record } } }
     put: { summary: 'Change settings; hiding needs records.hide (RN-108); a locked record is not changed', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated }, '409': { description: Locked } } }
     delete: { summary: Delete a manual record, responses: { '204': { description: Deleted }, '409': { description: Not a manual record } } }
+  /api/v1/records/records/{record_id}/move:
+    post: { summary: 'Move a record to a place of a category (records.manage)', responses: { '200': { description: 'Moved, with its version as ETag' } } }
   /api/v1/records/records/{record_id}/grades:
-    put: { summary: 'Set up to 500 grades, all or none (idempotent upserts on record and person, RN-096); each answer says whether it changed anything', responses: { '200': { description: Set }, '409': { description: Locked } } }
+    put: { summary: 'Set up to 500 grades, all or none (idempotent upserts on record and person, RN-096); one without a number nor a text takes the grade away; each answer says whether it changed anything', responses: { '200': { description: Set }, '409': { description: Locked } } }
   /api/v1/records/records/{record_id}/grades/{account_id}:
     get: { summary: One grade with its entries (history), responses: { '200': { description: Grade and entries } } }
   /api/v1/records/records/{record_id}/grades/{account_id}/override:
@@ -56,10 +58,13 @@ paths:
     delete: { summary: 'Remove the formula of a record', responses: { '204': { description: Removed } } }
   /api/v1/records/scopes/{scope_id}/scales:
     get: { summary: Scales available in a scope (the latest version of each code defined there or above), responses: { '200': { description: Scales } } }
-    post: { summary: Add a scale or the next version of one (records.manage), responses: { '201': { description: Added } } }
+    post: { summary: 'Add a scale by its name, or the next version of the one of a code (records.manage)', responses: { '201': { description: Added } } }
+  /api/v1/records/scopes/{scope_id}/scales/{code}:
+    delete: { summary: 'Withdraw a scale the scope defines; the records that use it keep it (records.manage)', responses: { '204': { description: Withdrawn } } }
   /api/v1/records/scopes/{scope_id}/letters:
     get: { summary: The letter set that applies in a scope, responses: { '200': { description: The set or null } } }
     post: { summary: Define the next version of the letter set of a scope (records.manage), responses: { '201': { description: Defined } } }
+    delete: { summary: 'Take away the letter set of a scope, so the one above applies (records.manage)', responses: { '204': { description: Taken away } } }
   /api/v1/records/courses/{course_id}/scales:
     get: { summary: Scales available in a course, responses: { '200': { description: Scales } } }
   /api/v1/records/courses/{course_id}/letters:

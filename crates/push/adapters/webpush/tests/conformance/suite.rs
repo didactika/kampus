@@ -141,6 +141,7 @@ async fn take(
         "gone" => return StatusCode::GONE,
         "refusing" => return StatusCode::BAD_REQUEST,
         "busy" => return StatusCode::TOO_MANY_REQUESTS,
+        "distrusting" => return StatusCode::FORBIDDEN,
         _ => {}
     }
     let header = |name: &str| {
@@ -209,6 +210,10 @@ impl PushService for Service {
 
     fn busy(&self) -> Device {
         self.at("busy")
+    }
+
+    fn distrusting(&self) -> Device {
+        self.at("distrusting")
     }
 
     async fn received(&self) -> Vec<Vec<u8>> {

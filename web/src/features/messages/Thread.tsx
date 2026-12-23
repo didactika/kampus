@@ -36,7 +36,8 @@
 
 /**
  * One conversation: its messages in the order they were sent, the earlier ones read when asked for and the new ones
- * as they arrive; what the reader may do with it (silence it, leave it, block the other person); and where they write.
+ * when the conversation says it has any; what the reader may do with it (silence it, leave it, block the other
+ * person); and where they write.
  */
 
 import Box from "@mui/material/Box";
@@ -47,20 +48,30 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { Button, Icon, Loading, useToast } from "@kampus/ui";
+import { Button, Icon, Loading } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
-import { Composer } from "./Composer";
+import { Failure } from "../shell/Failure";
+import { useAction } from "../shell/useAction";
+import { Composer, type Written } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
-import { nameOf, namesOf, titleOf, type Conversation, type Message, type Names, type Page } from "./types";
+import { useNames } from "./people";
+import { hasNewer, inOrder, withEarlier, withNewest, type ThreadState } from "./thread-state";
+import { nameOf, titleOf, type Conversation, type Message, type Names, type Page } from "./types";
 
-/** How many messages a page reads, and every how long new ones are looked for. */
+/** How many messages a page reads. */
 const PAGE = 30;
-const EVERY = 10_000;
+
+/** How near the end, in pixels, the reader is when new messages keep the end in sight. */
+const NEAR = 120;
+
+/** Where the thread and the list of conversations do not fit side by side. */
+const NARROW = "(max-width: 899.95px)";
 
 /** The props of `Thread`. */
 export interface ThreadProps {
@@ -72,141 +83,136 @@ export interface ThreadProps {
   readonly campus: string;
   /** Whether the reader blocked the other person of a direct conversation. */
   readonly blocked: boolean;
+  /** What was being written in it when it was last open. */
+  readonly written: Written | undefined;
+  readonly onWrite: (written: Written) => void;
   /** Tells the list that something of the conversation changed. */
   readonly onChanged: () => void;
   /** The reader left the conversation. */
   readonly onLeft: () => void;
   /** Blocks or unblocks the other person of a direct conversation. */
-  readonly onBlock: (account: string, block: boolean) => Promise<void>;
+  readonly onBlock: (account: string, block: boolean) => void;
   /** Goes back to the list, where the list and the conversation do not fit side by side. */
   readonly onBack: () => void;
 }
 
 /** `<Thread conversation={conversation} me={me} names={names} campus={campus} blocked={false} … />` */
-export function Thread({ conversation, me, names, campus, blocked, onChanged, onLeft, onBlock, onBack }: ThreadProps) {
+export function Thread({ conversation, me, names, campus, blocked, written, onWrite, onChanged, onLeft, onBlock, onBack }: ThreadProps) {
   const { t } = useI18n();
-  const toast = useToast();
-  const [messages, setMessages] = useState<ReadonlyMap<string, Message> | null>(null);
-  const [earlier, setEarlier] = useState<string | null>(null);
-  const [extra, setExtra] = useState<Names>(new Map());
+  const { busy, run } = useAction();
+  const [state, setState] = useState<ThreadState | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [reading, setReading] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
-  const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  const id = conversation.id;
+  const log = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  /** Whether the end stays in sight as messages arrive, and how far from it the reader is when earlier ones come. */
+  const follow = useRef(true);
+  const fromEnd = useRef<number | null>(null);
+  const narrow = useMediaQuery(NARROW, { noSsr: true });
+  const { id, last_message_at: lastAt, unread } = conversation;
   const other = conversation.kind === "direct" ? (conversation.members.find((member) => member !== me) ?? null) : null;
   const title = titleOf(conversation, me, names, t);
+  const page = useCallback((after: string | null) => browserApi<Page<Message>>(`/notify/conversations/${id}/messages?limit=${PAGE}${after ? `&after=${encodeURIComponent(after)}` : ""}`), [id]);
 
-  const read = useCallback(
-    async (after: string | null) => {
-      const page = await browserApi<Page<Message>>(`/notify/conversations/${id}/messages?limit=${PAGE}${after ? `&after=${encodeURIComponent(after)}` : ""}`);
-      let fresh = false;
-      setMessages((known) => {
-        const merged = new Map(known ?? []);
-        for (const message of page.items) {
-          if (!merged.has(message.id) && message.author !== me) fresh = true;
-          merged.set(message.id, message);
+  const known = useRef<ThreadState | null>(null);
+  known.current = state;
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+
+  // The messages are read when the conversation opens and each time the list says it holds a newer one.
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      try {
+        if (hasNewer(known.current, lastAt)) {
+          const newest = await page(null);
+          if (!current) return;
+          setState((before) => withNewest(before, newest));
+          setFailure(null);
         }
-        return merged;
-      });
-      return { page, fresh };
-    },
-    [id, me],
-  );
-
-  useEffect(() => {
-    let stale = false;
-    const first = () =>
-      read(null)
-        .then(({ page }) => {
-          if (stale) return;
-          setEarlier(page.next);
-          return browserApi(`/notify/conversations/${id}/read`, { method: "POST" }).then(onChanged);
-        })
-        .catch(() => {
-          if (!stale) setMessages((known) => known ?? new Map());
-        });
-    void first();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      read(null)
-        .then(({ fresh }) => (fresh && !stale ? browserApi(`/notify/conversations/${id}/read`, { method: "POST" }).then(onChanged) : undefined))
-        .catch(() => undefined);
-    }, EVERY);
+        if (unread > 0) {
+          await browserApi(`/notify/conversations/${id}/read`, { method: "POST" });
+          if (current) changed.current();
+        }
+      } catch (error) {
+        if (current && !known.current) setFailure(error as Error);
+      }
+    })();
     return () => {
-      stale = true;
-      window.clearInterval(timer);
+      current = false;
     };
-  }, [id, read, onChanged]);
+  }, [id, lastAt, unread, page, turn]);
 
-  const ordered = useMemo(() => [...(messages?.values() ?? [])].sort((a, b) => (a.sent_at < b.sent_at ? -1 : a.sent_at > b.sent_at ? 1 : a.id < b.id ? -1 : 1)), [messages]);
-  const last = ordered.at(-1)?.id;
+  // Where the list is no longer in sight, the focus goes on to the conversation that took its place.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [last]);
+    if (narrow) heading.current?.focus();
+  }, [narrow]);
 
-  const unknown = useMemo(() => [...new Set(ordered.map((message) => message.author))].filter((author) => !names.has(author) && !extra.has(author)), [ordered, names, extra]);
-  useEffect(() => {
-    if (unknown.length === 0) return undefined;
-    let stale = false;
-    namesOf(unknown)
-      .then((found) => {
-        if (stale) return;
-        setExtra((known) => {
-          const merged = new Map(known);
-          for (const author of unknown) merged.set(author, found.get(author) ?? "");
-          return merged;
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      stale = true;
-    };
-  }, [unknown]);
+  const ordered = useMemo(() => inOrder(state?.messages.values() ?? []), [state]);
+  useLayoutEffect(() => {
+    const box = log.current;
+    if (!box) return;
+    if (fromEnd.current !== null) box.scrollTop = box.scrollHeight - fromEnd.current;
+    else if (follow.current) box.scrollTop = box.scrollHeight;
+    fromEnd.current = null;
+  }, [ordered]);
+
+  const authors = useMemo(() => ordered.map((message) => message.author).filter((author) => !names.has(author)), [ordered, names]);
+  const { names: extra } = useNames(authors);
   const all: Names = useMemo(() => new Map([...extra, ...names]), [extra, names]);
 
-  async function send(body: string, files: readonly string[]): Promise<boolean> {
-    try {
-      const sent = await browserApi<Message>(`/notify/conversations/${id}/messages`, { method: "POST", body: { body, files } });
-      setMessages((known) => new Map(known ?? []).set(sent.id, sent));
-      onChanged();
-      return true;
-    } catch (error) {
-      const code = error instanceof ApiError ? error.code : "";
-      if (code === "notify.message_not_allowed") setClosed(true);
-      toast(code === "notify.message_not_allowed" ? t("messages.not.allowed") : code === "notify.message_invalid" ? t("messages.invalid") : t("error.generic"), "danger");
-      return false;
-    }
+  async function readEarlier() {
+    if (!state?.earlier) return;
+    setReading(true);
+    await run(async () => {
+      const older = await page(state.earlier);
+      const box = log.current;
+      fromEnd.current = box ? box.scrollHeight - box.scrollTop : null;
+      setState((before) => (before ? withEarlier(before, older) : before));
+    });
+    setReading(false);
   }
 
-  async function act(run: () => Promise<unknown>, done: string, then?: () => void) {
+  const send = (body: string, files: readonly string[]) =>
+    run(
+      async () => {
+        try {
+          const sent = await browserApi<Message>(`/notify/conversations/${id}/messages`, { method: "POST", body: { body, files } });
+          follow.current = true;
+          setState((before) => ({ messages: new Map([...(before?.messages ?? []), [sent.id, sent]]), earlier: before?.earlier ?? null }));
+          onChanged();
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "notify.message_not_allowed") setClosed(true);
+          throw error;
+        }
+      },
+      { words: { "notify.message_not_allowed": t("messages.not.allowed"), "notify.message_invalid": t("messages.invalid") } },
+    );
+
+  /** Runs what the menu of the conversation offers. */
+  const act = (change: () => Promise<unknown>, done: string) => {
     setMenu(null);
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      onChanged();
-      then?.();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    void run(
+      async () => {
+        await change();
+        onChanged();
+      },
+      { done },
+    );
+  };
 
-  async function remove(message: Message) {
-    try {
-      await browserApi(`/notify/messages/${message.id}`, { method: "DELETE" });
-      setMessages((known) => {
-        const kept = new Map(known ?? []);
-        kept.delete(message.id);
-        return kept;
-      });
-      onChanged();
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
+  const remove = useCallback(
+    (message: Message) =>
+      void run(async () => {
+        await browserApi(`/notify/messages/${message.id}`, { method: "DELETE" });
+        setState((before) => (before ? { ...before, messages: new Map([...before.messages].filter(([one]) => one !== message.id)) } : before));
+        changed.current();
+      }),
+    [run],
+  );
 
   return (
     <Stack sx={{ blockSize: "100%", minBlockSize: 0 }}>
@@ -217,7 +223,7 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
           </IconButton>
         </Tooltip>
         <Box sx={{ flex: 1, minInlineSize: 0 }}>
-          <Typography component="h2" variant="h6" noWrap>
+          <Typography ref={heading} tabIndex={-1} component="h2" variant="h6" noWrap sx={{ outline: "none" }}>
             {title}
           </Typography>
           {conversation.kind === "direct" ? null : (
@@ -227,12 +233,12 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
           )}
         </Box>
         <Tooltip title={t("messages.options")}>
-          <IconButton aria-label={t("messages.options")} aria-haspopup="menu" disabled={busy} onClick={(event) => setMenu(event.currentTarget)}>
+          <IconButton aria-label={t("messages.options")} aria-haspopup="menu" aria-expanded={menu ? true : undefined} disabled={busy} onClick={(event) => setMenu(event.currentTarget)}>
             <Icon name="more_vert" />
           </IconButton>
         </Tooltip>
         <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
-          <MenuItem onClick={() => void act(() => browserApi(`/notify/conversations/${id}/mute`, { method: "PUT", body: { muted: !conversation.muted } }), conversation.muted ? t("messages.unmuted") : t("messages.muted.done"))}>
+          <MenuItem onClick={() => act(() => browserApi(`/notify/conversations/${id}/mute`, { method: "PUT", body: { muted: !conversation.muted } }), conversation.muted ? t("messages.unmuted") : t("messages.muted.done"))}>
             <ListItemIcon>
               <Icon name={conversation.muted ? "notifications_active" : "notifications_off"} size="small" />
             </ListItemIcon>
@@ -242,7 +248,7 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
             <MenuItem
               onClick={() => {
                 setMenu(null);
-                void onBlock(other, !blocked);
+                onBlock(other, !blocked);
               }}
             >
               <ListItemIcon>
@@ -252,7 +258,14 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
             </MenuItem>
           ) : null}
           {conversation.kind === "group" ? (
-            <MenuItem onClick={() => void act(() => browserApi(`/notify/conversations/${id}/membership`, { method: "DELETE" }), t("messages.left"), onLeft)}>
+            <MenuItem
+              onClick={() =>
+                act(async () => {
+                  await browserApi(`/notify/conversations/${id}/membership`, { method: "DELETE" });
+                  onLeft();
+                }, t("messages.left"))
+              }
+            >
               <ListItemIcon>
                 <Icon name="logout" size="small" />
               </ListItemIcon>
@@ -261,24 +274,24 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
           ) : null}
         </Menu>
       </Stack>
-      <Box sx={{ flex: 1, minBlockSize: 0, overflowY: "auto", p: 2 }} tabIndex={0} role="log" aria-label={t("messages.of", { title })}>
-        {messages === null ? (
-          <Box sx={{ display: "grid", placeItems: "center", blockSize: "100%" }}>
-            <Loading label={t("messages.loading")} />
-          </Box>
+      <Box
+        ref={log}
+        sx={{ flex: 1, minBlockSize: 0, overflowY: "auto", p: 2 }}
+        tabIndex={0}
+        role="log"
+        aria-label={t("messages.of", { title })}
+        aria-busy={state === null || reading}
+        onScroll={({ currentTarget: box }) => {
+          follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR;
+        }}
+      >
+        {state === null ? (
+          <Box sx={{ display: "grid", placeItems: "center", blockSize: "100%" }}>{failure ? <Failure error={failure} onRetry={() => (setFailure(null), setTurn((n) => n + 1))} /> : <Loading label={t("messages.loading")} />}</Box>
         ) : (
           <>
-            {earlier ? (
+            {state.earlier ? (
               <Box sx={{ textAlign: "center", mb: 1.5 }}>
-                <Button
-                  variant="text"
-                  size="small"
-                  onClick={() =>
-                    void read(earlier)
-                      .then(({ page }) => setEarlier(page.next))
-                      .catch(() => toast(t("error.generic"), "danger"))
-                  }
-                >
+                <Button variant="text" size="small" busy={reading} onClick={() => void readEarlier()}>
                   {t("messages.earlier")}
                 </Button>
               </Box>
@@ -290,15 +303,14 @@ export function Thread({ conversation, me, names, campus, blocked, onChanged, on
             ) : (
               <Stack component="ol" spacing={1} sx={{ m: 0, p: 0 }}>
                 {ordered.map((message) => (
-                  <MessageBubble key={message.id} message={message} mine={message.author === me} author={conversation.kind !== "direct" && message.author !== me ? nameOf(message.author, all, t) : null} onDelete={(found) => void remove(found)} />
+                  <MessageBubble key={message.id} message={message} mine={message.author === me} author={conversation.kind !== "direct" && message.author !== me ? nameOf(message.author, all, t) : null} onDelete={remove} />
                 ))}
               </Stack>
             )}
-            <div ref={end} />
           </>
         )}
       </Box>
-      <Composer scope={campus} closed={blocked ? t("messages.blocked.closed") : closed ? t("messages.not.allowed") : null} onSend={send} />
+      <Composer scope={campus} closed={blocked ? t("messages.blocked.closed") : closed ? t("messages.not.allowed") : null} written={written} onWrite={onWrite} onSend={send} />
     </Stack>
   );
 }

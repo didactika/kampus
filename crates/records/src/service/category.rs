@@ -43,7 +43,7 @@ use sqlx::{PgConnection, Row};
 
 use super::{CATEGORY_COLUMNS, RECORD_COLUMNS, category, changed, principal, problem, record};
 use crate::permissions::{MANAGE, VIEW_ALL, VIEW_HIDDEN, VIEW_OWN};
-use crate::{Category, CategoryFields, CategoryId, RecordId, Records, Tree, events, sql};
+use crate::{Category, CategoryFields, CategoryId, Record, RecordId, Records, Tree, events, sql};
 
 /// The most characters of a name.
 const NAME_LIMIT: usize = 200;
@@ -107,6 +107,13 @@ impl Records {
         let root = category(&row);
         self.ensure_total_in(conn, &root, None).await?;
         Ok(root)
+    }
+
+    /// The root category of a course, held until the transaction ends, so that changes to the structure of its records
+    /// and to its formulas come one after another.
+    pub(crate) async fn locked_root_in(&self, conn: &mut PgConnection, course: &Course) -> Result<Category> {
+        let root = self.ensure_root_in(conn, course).await?;
+        self.category_in(conn, root.id, true).await
     }
 
     /// The total record of a category, created when missing; `parent` is the category it sits in, none for
@@ -407,9 +414,18 @@ impl Records {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
+        let records: Vec<Record> = records.iter().map(record).collect();
+        let used: Vec<uuid::Uuid> = records
+            .iter()
+            .filter_map(|r| r.scale)
+            .map(|s| s.as_uuid())
+            .collect();
         Ok(Tree {
             categories: categories.iter().map(category).collect(),
-            records: records.iter().map(record).collect(),
+            scales: self.scales_by_id(&used).await?,
+            letters: self.applicable_letters(course.scope).await?,
+            display: self.display(course.scope).await?,
+            records,
         })
     }
 }

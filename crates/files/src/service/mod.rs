@@ -38,10 +38,13 @@
 pub mod convert;
 pub mod copy;
 pub mod file;
+pub mod pending;
 pub mod purge;
 pub mod quota;
+pub mod receive;
 pub mod reclaim;
 pub mod serve;
+pub mod sweep;
 pub mod system;
 pub mod upload;
 

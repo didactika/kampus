@@ -98,6 +98,25 @@ export function listOf(tree: Node): Listed | null {
   return { combine, conditions };
 }
 
+/** The conditions of a course module as the API gives them. */
+export interface Conditions {
+  readonly show_when_unmet: boolean;
+  readonly tree: Node;
+}
+
+/** Who may open a course module, as its editor writes it. */
+export interface Access {
+  /** The conditions as a list, or null for a tree too deep to show as one. */
+  readonly listed: Listed | null;
+  /** Whether those who may not open it yet see it listed. */
+  readonly shown: boolean;
+}
+
+/** The access of a course module; one without conditions is always open. */
+export function accessOf(conditions: Conditions | null): Access {
+  return conditions ? { listed: listOf(conditions.tree), shown: conditions.show_when_unmet } : { listed: { combine: "all", conditions: [] }, shown: true };
+}
+
 /** The tree of a list. */
 export function treeOf(listed: Listed): Node {
   return {

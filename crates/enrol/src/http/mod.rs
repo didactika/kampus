@@ -43,7 +43,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Error, Result};
+use kampus_common::{Error, PageRequest, Result};
 use kampus_courses::{CourseId, Courses, GroupId};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
@@ -114,6 +114,11 @@ const ENROL: &[Operation] = &[
         "The enrolments of a course (query `active`)",
     )
     .returns::<Vec<crate::Participant>>(),
+    Operation::get(
+        "/courses/{id}/people",
+        "A page of the enrolments of a course by name (query `search`, `active`, `limit`, `after`)",
+    )
+    .returns::<kampus_common::Page<crate::Participant>>(),
     Operation::get("/enrolments/{id}", "An enrolment, with its version as ETag")
         .returns::<crate::Enrolment>(),
     Operation::put("/enrolments/{id}", "Change the period or status of an enrolment")
@@ -179,6 +184,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/enrolment-instances/{id}/enrolments", post(enrol))
         .route("/enrolment-instances/{id}/self", post(self_enrol))
         .route("/courses/{id}/participants", get(participants))
+        .route("/courses/{id}/people", get(people))
         .route(
             "/enrolments/{id}",
             get(enrolment).put(update_enrolment).delete(remove_enrolment),
@@ -297,6 +303,23 @@ struct Filter {
     active: bool,
 }
 
+/// Which page of the people of a course to read.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PeopleQuery {
+    /// Only those who take part now.
+    #[serde(default)]
+    active: bool,
+    /// The words their names have.
+    #[serde(default)]
+    search: Option<String>,
+    /// How many a page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
+}
+
 /// The instances of a course.
 async fn instances(
     State(shared): State<Shared>,
@@ -341,13 +364,7 @@ async fn instance(
     let instance: InstanceId = id(&instance)?;
     let course = shared.course_of(instance).await?;
     let actor = shared.acting(&caller, INSTANCE_MANAGE, course).await?;
-    let stored = shared
-        .enrol()?
-        .instances(actor, course)
-        .await?
-        .into_iter()
-        .find(|i| i.id == instance)
-        .ok_or_else(|| Error::not_found("enrol.instance_not_found"))?;
+    let stored = shared.enrol()?.managed_instance(actor, instance).await?;
     let version = stored.version;
     Ok(with_etag(Json(stored), version))
 }
@@ -499,6 +516,23 @@ async fn participants(
     .into_response())
 }
 
+/// A page of the people of a course.
+async fn people(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+    Query(query): Query<PeopleQuery>,
+) -> ApiResult<Response> {
+    let course: CourseId = id(&course)?;
+    let actor = shared.acting(&caller, ENROLMENT_READ, course).await?;
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
+    let found = shared
+        .enrol()?
+        .participants_page(actor, course, query.active, query.search.as_deref(), &page)
+        .await?;
+    Ok(Json(found).into_response())
+}
+
 /// An enrolment, for its owner or who reads the participants of its course.
 async fn enrolment(
     State(shared): State<Shared>,
@@ -508,7 +542,7 @@ async fn enrolment(
     let stored = shared.enrol()?.enrolment(id(&enrolment)?).await?;
     if caller.account().ok() != Some(stored.account) {
         let actor = shared.acting(&caller, ENROLMENT_READ, stored.course).await?;
-        shared.enrol()?.participants(actor, stored.course, false).await?;
+        shared.enrol()?.require_reading(actor, stored.course).await?;
     }
     let version = stored.version;
     Ok(with_etag(Json(stored), version))

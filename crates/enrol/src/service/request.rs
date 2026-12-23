@@ -38,13 +38,13 @@
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, Result};
 use kampus_courses::{CourseId, GroupId};
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{PgConnection, Row};
 
 use super::enrolment::principal;
 use super::instant;
 use crate::permissions::REQUEST_DECIDE;
-use crate::{Enrol, InstanceId, Period, Request, RequestId, RequestState, sql};
+use crate::{Enrol, Instance, InstanceId, Period, Request, RequestId, RequestState, sql};
 
 /// A request from its row.
 fn request(row: &PgRow) -> Request {
@@ -118,38 +118,76 @@ impl Enrol {
         approve: bool,
         reason: Option<&str>,
     ) -> Result<Request> {
-        let stored = self.request(id).await?;
-        let instance = self.instance(stored.instance).await?;
-        let scope = self.courses.course(instance.course).await?.scope;
-        self.access.require(actor, REQUEST_DECIDE, scope).await?;
+        let mut tx = self.db.begin().await?;
+        let stored = self.request_in(&mut tx, id, true).await?;
+        let instance = self.read_instance_in(&mut tx, stored.instance, false).await?;
+        let scope = self.courses.course_in(&mut tx, instance.course).await?.scope;
+        self.access
+            .require_in(&mut tx, actor, REQUEST_DECIDE, scope)
+            .await?;
         if stored.state != RequestState::Pending {
             return Err(Error::conflict("enrol.request_decided"));
         }
         if approve {
-            self.create_enrolment(&instance, stored.account, Period::default(), principal(actor))
-                .await?;
+            self.create_enrolment_in(
+                &mut tx,
+                instance.id,
+                stored.account,
+                Period::default(),
+                principal(actor),
+            )
+            .await?;
             if let Some(group) = stored.group {
-                self.join_group(instance.id, group, stored.account).await?;
+                self.join_group_in(&mut tx, instance.id, group, stored.account)
+                    .await?;
             }
         }
-        let state = if approve { "approved" } else { "rejected" };
-        let changed = sqlx::query(sql(format!(
-            "update {} set state = $2, decided_by = $3, decided_at = now(), reason = $4
-             where id = $1 and state = 'pending'",
+        sqlx::query(sql(format!(
+            "update {} set state = $2, decided_by = $3, decided_at = now(), reason = $4 where id = $1",
             self.table("request")
         )))
         .bind(id.as_uuid())
-        .bind(state)
+        .bind(if approve { "approved" } else { "rejected" })
         .bind(principal(actor).map(|p| p.as_uuid()))
         .bind(reason.map(str::trim).filter(|r| !r.is_empty()))
-        .execute(self.db.pool())
+        .execute(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?
-        .rows_affected();
-        if changed == 0 {
-            return Err(Error::conflict("enrol.request_decided"));
+        .map_err(kampus_db::classify)?;
+        self.publish_request_in(
+            &mut tx,
+            crate::events::REQUEST_DECIDED,
+            &instance,
+            (id, stored.account),
+            Some(approve),
+        )
+        .await?;
+        let decided = self.request_in(&mut tx, id, false).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(decided)
+    }
+
+    /// Publishes an event about a request to join in the transaction of its change, with the decision when there is one.
+    pub(super) async fn publish_request_in(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        instance: &Instance,
+        (request, account): (RequestId, PrincipalId),
+        approved: Option<bool>,
+    ) -> Result<()> {
+        let course = self.courses.course_in(&mut *conn, instance.course).await?;
+        let mut payload = serde_json::json!({ "request": request, "course": course.id, "account": account });
+        if let Some(approved) = approved {
+            payload["approved"] = approved.into();
         }
-        self.request(id).await
+        let mut event = kampus_events::Publish::new(code, Some(request.as_uuid()), payload);
+        event.scope = Some(course.scope.as_uuid());
+        event.campus = Some(course.campus.as_uuid());
+        event.summary = Some(format!("{code} {request}"));
+        kampus_events::Events::new(self.db.clone())
+            .publish_in(conn, event)
+            .await
+            .map(drop)
     }
 
     /// Withdraws the actor's own request while it waits.
@@ -183,12 +221,19 @@ impl Enrol {
     ///
     /// `not_found` for an unknown request.
     pub async fn request(&self, id: RequestId) -> Result<Request> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.request_in(&mut conn, id, false).await
+    }
+
+    /// Reads a request, held for a change when `lock`.
+    async fn request_in(&self, conn: &mut PgConnection, id: RequestId, lock: bool) -> Result<Request> {
+        let lock = if lock { " for update" } else { "" };
         sqlx::query(sql(format!(
-            "select id, instance_id, account_id, message, group_id, state, created_at from {} where id = $1",
+            "select id, instance_id, account_id, message, group_id, state, created_at from {} where id = $1{lock}",
             self.table("request")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .map(|row| request(&row))

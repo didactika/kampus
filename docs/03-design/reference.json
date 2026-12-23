@@ -657,6 +657,15 @@
             "time_zone": "UTC"
           },
           "summary": "Remove expired uploads, files without an owner, and content past its time in the trash"
+        },
+        {
+          "code": "files.sweep",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "40 2 * * 0",
+            "time_zone": "UTC"
+          },
+          "summary": "Find the content of the store no record knows, and put it in the trash"
         }
       ],
       "name": "files",
@@ -676,7 +685,40 @@
           ]
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": 200,
+            "max": 100000,
+            "min": 1,
+            "type": "integer"
+          },
+          "key": "files.pending_files",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "files.quota.manage",
+          "restart_required": false,
+          "summary": "How many files a person may have sent and not used yet, each for a day at most"
+        },
+        {
+          "accepts": {
+            "default": 2048,
+            "max": 1048576,
+            "min": 1,
+            "type": "integer"
+          },
+          "key": "files.pending_megabytes",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "files.quota.manage",
+          "restart_required": false,
+          "summary": "How many megabytes a person may have sent and not used yet; two files of the largest size an area accepts always fit"
+        }
+      ],
       "summary": "Uploads, de-duplicated storage and permission-checked serving of files",
       "terms": []
     },
@@ -1356,6 +1398,35 @@
           "personal_fields": [],
           "summary": "An enrolment was removed",
           "version": 1
+        },
+        {
+          "audited": false,
+          "code": "enrol.request_created",
+          "fields": [
+            "request",
+            "course",
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "Someone asked to join a course",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "enrol.request_decided",
+          "fields": [
+            "request",
+            "course",
+            "account",
+            "approved"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "A request to join a course was approved or rejected",
+          "version": 1
         }
       ],
       "flags": [],
@@ -1377,6 +1448,15 @@
             "time_zone": "UTC"
           },
           "summary": "Apply the expiry rule to the enrolments whose end has passed"
+        },
+        {
+          "code": "enrol.purge_attempts",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "15 4 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Delete the old attempts with self-enrolment keys"
         }
       ],
       "name": "enrol",
@@ -1914,7 +1994,45 @@
           ]
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": "points",
+            "options": [
+              "points",
+              "percentage",
+              "letter"
+            ],
+            "type": "choice"
+          },
+          "key": "records.display",
+          "levels": [
+            "campus",
+            "category",
+            "course"
+          ],
+          "permission": "records.manage",
+          "restart_required": false,
+          "summary": "How grades are shown: as points, percentages or letters"
+        },
+        {
+          "accepts": {
+            "default": 2,
+            "max": 5,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "records.decimals",
+          "levels": [
+            "campus",
+            "category",
+            "course"
+          ],
+          "permission": "records.manage",
+          "restart_required": false,
+          "summary": "How many decimals the numbers of grades show"
+        }
+      ],
       "summary": "Academic records: the grade records of a course, their categories and the grades people get",
       "terms": []
     },
@@ -2178,6 +2296,22 @@
           ],
           "summary": "A notification was delivered to the inbox of a person",
           "version": 1
+        },
+        {
+          "audited": false,
+          "code": "notify.delivery_dead",
+          "fields": [
+            "notification",
+            "type",
+            "recipient",
+            "channel",
+            "error"
+          ],
+          "personal_fields": [
+            "recipient"
+          ],
+          "summary": "The delivery of a notification by email or push was given up",
+          "version": 1
         }
       ],
       "flags": [],
@@ -2205,6 +2339,15 @@
             "time_zone": "UTC"
           },
           "summary": "Purge the messages every member deleted and those older than their campus keeps"
+        },
+        {
+          "code": "notify.notification_purge",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "10 4 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Remove the notifications older than their campus keeps, with their deliveries"
         }
       ],
       "name": "notify",
@@ -2304,6 +2447,22 @@
           "permission": "notify.defaults.manage",
           "restart_required": false,
           "summary": "How many days messages are kept before they are removed; 0 keeps them until every member deletes them"
+        },
+        {
+          "accepts": {
+            "default": 365,
+            "max": 3650,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "notify.notification_retention_days",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "notify.defaults.manage",
+          "restart_required": false,
+          "summary": "How many days notifications are kept before they are removed, read or not; 0 keeps them"
         }
       ],
       "summary": "Notifications: types declared by modules, the inbox of each person and their preferences, and messaging",

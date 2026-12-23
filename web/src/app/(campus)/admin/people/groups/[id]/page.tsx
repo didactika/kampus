@@ -39,14 +39,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../../api/server";
-import type { Me } from "../../../../../../api/types";
 import { GroupMembers, type MemberView } from "../../../../../../features/admin/groups/GroupMembers";
+import { accountsById, NOBODY } from "../../../../../../features/admin/people/by-id";
 import type { GroupView } from "../../../../../../features/admin/groups/words";
 import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
-
-/** How many accounts are asked for by id at once. */
-const BY_IDS = 200;
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -61,13 +58,7 @@ export default async function GroupPage({ params }: { readonly params: Promise<{
   const group = await optional<GroupView | null>(`/users/system-groups/${id}`, null);
   if (!group) notFound();
   const members = await optional<{ readonly account: string; readonly origin: MemberView["origin"] }[]>(`/users/system-groups/${id}/members`, []);
-  const ids = [...new Set(members.map((m) => m.account))];
-  const pages = await Promise.all(
-    Array.from({ length: Math.ceil(ids.length / BY_IDS) }, (_, i) =>
-      optional<{ readonly items: readonly Me[] }>(`/identity/campuses/${campus}/accounts?limit=${BY_IDS}&ids=${ids.slice(i * BY_IDS, (i + 1) * BY_IDS).join(",")}`, { items: [] }),
-    ),
-  );
-  const people = new Map(pages.flatMap((page) => page.items).map((person) => [person.id, person]));
+  const people = await accountsById(campus, members.map((m) => m.account), (address) => optional(address, NOBODY));
   const named = members.map((m) => ({ ...m, person: people.get(m.account) ?? null })).sort((a, b) => (a.person?.username ?? a.account).localeCompare(b.person?.username ?? b.account));
   return <GroupMembers campus={campus} group={group} members={named} />;
 }

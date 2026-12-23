@@ -70,6 +70,7 @@ entity scale {
   code
   version
   items
+  withdrawn_at
 }
 entity letter_set {
   id <<PK>>

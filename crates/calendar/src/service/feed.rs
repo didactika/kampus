@@ -32,14 +32,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Personal feeds: a person makes a secret address that a calendar application reads, with what they see in
-//! their courses and their own entries, from a month ago to almost a year ahead. Only the hash of the secret
+//! Personal feeds: a person makes a secret address that a calendar application reads, with what they see across the
+//! calendars they follow and their own entries, from a month ago to almost a year ahead. Only the hash of the secret
 //! is kept, it is shown once, and it can be revoked.
 
 use std::collections::BTreeSet;
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
+use kampus_module::ServiceContext;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::Row;
@@ -47,9 +48,8 @@ use sqlx::postgres::PgRow;
 
 use super::entry::to_jiff;
 use super::person;
-use crate::permissions::VIEW;
 use crate::support::ical::{self, Event};
-use crate::{Calendar, Feed, FeedId, events, sql};
+use crate::{Calendar, Feed, FeedId, Item, events, sql};
 
 /// The longest name of a feed, in characters.
 const NAME_LIMIT: usize = 100;
@@ -186,13 +186,13 @@ impl Calendar {
         tx.commit().await.map_err(kampus_db::classify)
     }
 
-    /// The calendar a feed gives, as iCalendar: what its owner sees now in the scopes they belong to and
-    /// their own entries. An unknown or revoked secret is not found.
+    /// The calendar a feed gives, as iCalendar: what its owner sees now across the calendars they follow, with the
+    /// dates of their activities, and their own entries. An unknown or revoked secret is not found.
     ///
     /// # Errors
     ///
     /// `not_found` (`calendar.feed_not_found`).
-    pub async fn feed_calendar(&self, secret: &str) -> Result<String> {
+    pub async fn feed_calendar(&self, secret: &str, services: &ServiceContext) -> Result<String> {
         let row = sqlx::query(sql(format!(
             "update {} set last_used_at = now() where hash = $1 and revoked_at is null
              returning account_id, name",
@@ -207,27 +207,14 @@ impl Calendar {
         let now = time::OffsetDateTime::now_utc();
         let from = Timestamp::from_offset_date_time(now - BACK);
         let to = Timestamp::from_offset_date_time(now + AHEAD);
-        let mut items = self.entries_for(&actor, None, from, to).await?;
-        for scope in self.access.allowed_scopes(&actor, VIEW).await? {
-            items.extend(self.entries_for(&actor, Some(scope), from, to).await?);
-        }
+        let agenda = self.agenda(&actor, from, to, services).await?;
         let mut seen = BTreeSet::new();
-        let events: Vec<Event> = items
+        let events: Vec<Event> = agenda
+            .items
             .into_iter()
             .filter_map(|item| {
-                let id = item.entry.map_or_else(|| item.title.clone(), |e| e.to_string());
-                let at = item.occurrence.unwrap_or(item.starts_at);
-                let uid = format!("{id}-{}@kampus", to_jiff(at).as_second());
-                seen.insert(uid.clone()).then(|| Event {
-                    uid,
-                    sequence: 0,
-                    title: item.title,
-                    description: None,
-                    starts_at: to_jiff(item.starts_at),
-                    ends_at: to_jiff(item.ends_at.unwrap_or(item.starts_at)),
-                    all_day: item.all_day,
-                    recurrence: None,
-                })
+                let event = event(item);
+                seen.insert(event.uid.clone()).then_some(event)
             })
             .collect();
         Ok(ical::write(
@@ -235,5 +222,28 @@ impl Calendar {
             &events,
             to_jiff(Timestamp::from_offset_date_time(now)),
         ))
+    }
+}
+
+/// The event of a feed an item is. The date of an activity keeps its identifier when it moves, so a calendar
+/// application moves it too; an occurrence is named by when its rule starts it.
+fn event(item: Item) -> Event {
+    let at = to_jiff(item.occurrence.unwrap_or(item.starts_at)).as_second();
+    let uid = match (item.entry, item.course_module) {
+        (Some(entry), _) if item.occurrence.is_some() => format!("{entry}-{at}@kampus"),
+        (Some(entry), _) => format!("{entry}@kampus"),
+        (None, Some(module)) => format!("{module}-{:?}@kampus", item.kind).to_lowercase(),
+        (None, None) => format!("{}-{at}@kampus", item.title),
+    };
+    Event {
+        uid,
+        sequence: 0,
+        starts_at: to_jiff(item.starts_at),
+        ends_at: to_jiff(item.ends_at.unwrap_or(item.starts_at)),
+        all_day: item.all_day,
+        time_zone: item.time_zone,
+        title: item.title,
+        description: None,
+        recurrence: None,
     }
 }

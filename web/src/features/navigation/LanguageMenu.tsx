@@ -46,14 +46,14 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-import { Icon, useToast } from "@kampus/ui";
+import { Icon } from "@kampus/ui";
 
-import { browserApi } from "../../api/browser";
+import { browserApi, versioned } from "../../api/browser";
 import type { Profile } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useAction } from "../shell/useAction";
 
 /** How many languages the list shows before it offers to search. */
 const SEARCH_FROM = 6;
@@ -67,44 +67,25 @@ export interface LanguageMenuProps {
 
 /** `<LanguageMenu profile={profile} onDone={close} />` */
 export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
-  const { t, language, languages } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, language, languages, languageName } = useI18n();
+  const { run } = useAction({ refresh: true });
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
-  const names = useMemo(() => {
-    const display = new Intl.DisplayNames([language], { type: "language" });
-    return new Map(
-      languages.map((code) => {
-        const name = display.of(code) ?? code;
-        return [code, name.charAt(0).toLocaleUpperCase(language) + name.slice(1)];
-      }),
-    );
-  }, [language, languages]);
   if (!profile || languages.length < 2) return null;
   const wanted = query.trim().toLowerCase();
-  const shown = languages.filter((code) => !wanted || code.includes(wanted) || (names.get(code) ?? "").toLowerCase().includes(wanted));
+  const shown = languages.filter((code) => !wanted || code.includes(wanted) || languageName(code).toLowerCase().includes(wanted));
 
   async function choose(code: string) {
     setAnchor(null);
     onDone();
     if (!profile || code === language) return;
-    try {
-      await browserApi<Profile>("/users/me/profile", {
+    await run(() =>
+      browserApi("/users/me/profile", {
         method: "PUT",
-        headers: { "If-Match": `"${profile.version}"` },
-        body: {
-          given_name: profile.given_name,
-          family_name: profile.family_name,
-          display_name: profile.display_name,
-          language_code: code,
-          time_zone: profile.time_zone,
-        },
-      });
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
+        headers: versioned(profile.version),
+        body: { given_name: profile.given_name, family_name: profile.family_name, display_name: profile.display_name, language_code: code, time_zone: profile.time_zone },
+      }),
+    );
   }
 
   return (
@@ -113,7 +94,7 @@ export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
         <ListItemIcon>
           <Icon name="translate" size="small" />
         </ListItemIcon>
-        <ListItemText primary={t("nav.language.title")} secondary={names.get(language) ?? language} />
+        <ListItemText primary={t("nav.language.title")} secondary={languageName(language)} />
         <Icon name="chevron_right" size="small" />
       </MenuItem>
       <Menu
@@ -135,7 +116,7 @@ export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
         ) : null}
         {shown.map((code) => (
           <MenuItem key={code} selected={code === language} onClick={() => void choose(code)} lang={code}>
-            <ListItemText primary={names.get(code) ?? code} />
+            <ListItemText primary={languageName(code)} />
             {code === language ? <Icon name="check" size="small" /> : null}
           </MenuItem>
         ))}

@@ -42,13 +42,20 @@
 
 import { useEffect, useState } from "react";
 
+/** Reads what the fragment of the address carries and takes it out of the address, so it is used once and never kept. */
+export function takeFragment(): Readonly<Record<string, string>> {
+  const found = Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)));
+  if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  return found;
+}
+
 /** The token of the link: `undefined` while it is read, `""` when the address has none. */
 export function useLinkToken(): string | undefined {
   const [token, setToken] = useState<string | undefined>(undefined);
   useEffect(() => {
-    const found = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
-    if (found) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setToken(found);
+    const found = takeFragment()["token"] ?? "";
+    // Development runs this twice, and the second time the address has no token any more.
+    setToken((known) => known || found);
   }, []);
   return token;
 }

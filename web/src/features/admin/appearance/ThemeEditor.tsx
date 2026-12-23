@@ -44,16 +44,17 @@ import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { Button, ChangesBar, SectionCard, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, SectionCard, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { BrandAssets } from "./BrandAssets";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 
 /** The colours with a role of their own. */
 const COLOURS = ["primary", "secondary", "accent", "danger", "success", "warning", "info"] as const;
@@ -91,39 +92,29 @@ export interface ThemeEditorProps {
 /** `<ThemeEditor scope={campus} tokens={tokens} own />` */
 export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [values, setValues] = useState<Record<string, string>>({ ...tokens });
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction({ refresh: true });
+  const { draft: values, change, dirty, discard, settle } = useDraft(tokens);
   const changed = useMemo(() => Object.keys(values).filter((k) => values[k] !== tokens[k]), [values, tokens]);
-  const guard = useLeaveGuard(changed.length > 0);
-  const set = (name: string, value: string) => setValues((current) => ({ ...current, [name]: value }));
+  const guard = useLeaveGuard(dirty);
+  const set = (name: string, value: string) => change((current) => ({ ...current, [name]: value }));
 
-  async function save() {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/scopes/${scope}/theme`, { method: "PUT", body: { tokens: Object.fromEntries(changed.map((k) => [k, values[k]])), locked: false } });
-      toast(t("admin.theme.saved"), "success");
-      router.refresh();
-    } catch {
-      toast(t("admin.theme.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/theme`, { method: "PUT", body: { tokens: Object.fromEntries(changed.map((k) => [k, values[k]])), locked: false } });
+        settle(values);
+      },
+      { done: t("admin.theme.saved"), otherwise: t("admin.theme.failed") },
+    );
 
-  async function reset() {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/scopes/${scope}/theme`, { method: "DELETE" });
-      toast(t("admin.theme.reset.done"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const reset = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/theme`, { method: "DELETE" });
+        discard();
+      },
+      { done: t("admin.theme.reset.done") },
+    );
 
   const choice = (name: string) => (
     <ToggleButtonGroup
@@ -163,20 +154,20 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
           ) : undefined
         }
       />
-      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) 320px" }, alignItems: "start" }}>
+      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 320px" }, alignItems: "start" }}>
         <Stack spacing={2.5}>
           <BrandAssets scope={scope} />
           <SectionCard title={t("admin.theme.colours")} lead={t("admin.theme.colours.lead")}>
-            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
+            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" } }}>
               {COLOURS.map((name) => (
-                <Stack key={name} direction="row" spacing={1.25} sx={{ alignItems: "center", p: 1, border: 1, borderColor: "divider", borderRadius: 2 }}>
+                <Stack key={name} direction="row" spacing={1.25} sx={{ alignItems: "center", p: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
                   <Box
                     component="input"
                     type="color"
                     value={values[name] ?? "#000000"}
                     aria-label={t(`admin.theme.token.${name}`)}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => set(name, event.target.value)}
-                    sx={{ inlineSize: 36, blockSize: 36, p: 0, border: 0, borderRadius: 1.5, cursor: "pointer", bgcolor: "transparent" }}
+                    sx={{ inlineSize: 36, blockSize: 36, p: 0, border: 0, borderRadius: "var(--k-shape-borderRadius)", cursor: "pointer", bgcolor: "transparent" }}
                   />
                   <Box sx={{ minInlineSize: 0 }}>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -235,7 +226,7 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
           </SectionCard>
         </Box>
       </Box>
-      <ChangesBar open={changed.length > 0} label={t("admin.page.theme")} message={t("admin.changes", { n: changed.length })} saveLabel={t("admin.theme.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues({ ...tokens })} />
+      <ChangesBar open={dirty} label={t("admin.page.theme")} message={t("admin.changes", { n: changed.length })} saveLabel={t("admin.theme.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
       {guard}
     </Stack>
   );

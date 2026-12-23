@@ -37,7 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { blank, listOf, treeOf } from "../../src/features/course/builder/conditions";
+import { accessOf, blank, listOf, treeOf } from "../../src/features/course/builder/conditions";
 
 describe("the conditions of a course module", () => {
   it("read a level of leaves, turned around or not, and write the same tree back", () => {
@@ -61,5 +61,10 @@ describe("the conditions of a course module", () => {
     expect(listOf({ operator: "all", children: [] })).toEqual({ combine: "all", conditions: [] });
     expect(listOf({ operator: "all", children: [{ operator: "any", children: [] }] })).toBeNull();
     expect(blank("records.grade").params).toEqual({});
+  });
+
+  it("are none, and the activity open, where the API has none", () => {
+    expect(accessOf(null)).toEqual({ listed: { combine: "all", conditions: [] }, shown: true });
+    expect(accessOf({ show_when_unmet: false, tree: { operator: "any", children: [] } })).toEqual({ listed: { combine: "any", conditions: [] }, shown: false });
   });
 });

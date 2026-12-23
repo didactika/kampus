@@ -43,6 +43,11 @@ pub const ENROLMENT_UPDATED: &str = "enrol.enrolment_updated";
 /// An enrolment was removed; records and progress stay.
 pub const ENROLMENT_REMOVED: &str = "enrol.enrolment_removed";
 
+/// Someone asked to join a course that takes people with approval.
+pub const REQUEST_CREATED: &str = "enrol.request_created";
+/// A request to join was approved or rejected.
+pub const REQUEST_DECIDED: &str = "enrol.request_decided";
+
 /// The events of this module.
 pub const EVENTS: &[EventDeclaration] = &[
     EventDeclaration {
@@ -68,5 +73,21 @@ pub const EVENTS: &[EventDeclaration] = &[
         fields: &["enrolment", "course", "account"],
         audited: true,
         personal_fields: &[],
+    },
+    EventDeclaration {
+        code: REQUEST_CREATED,
+        version: 1,
+        summary: "Someone asked to join a course",
+        fields: &["request", "course", "account"],
+        audited: false,
+        personal_fields: &["account"],
+    },
+    EventDeclaration {
+        code: REQUEST_DECIDED,
+        version: 1,
+        summary: "A request to join a course was approved or rejected",
+        fields: &["request", "course", "account", "approved"],
+        audited: true,
+        personal_fields: &["account"],
     },
 ];

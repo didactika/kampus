@@ -43,14 +43,15 @@
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, SectionCard, SelectField, StatusBadge, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { GrantView, Me, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { usePages } from "../../lists/ListPager";
+import { useAction } from "../../shell/useAction";
 import { accountName } from "../people/words";
 import { AccountPicker } from "./AccountPicker";
 import { roleName } from "./words";
@@ -70,33 +71,18 @@ export interface ScopeGrantsProps {
 /** `<ScopeGrants campus={campus} scope={course} kind="course" grants={grants} roles={roles} people={people} />` */
 export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }: ScopeGrantsProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction({ refresh: true });
   const roles = all.filter((r) => r.kinds.includes(kind));
   const [person, setPerson] = useState<Me | null>(null);
   const [role, setRole] = useState(roles[0]?.id ?? "");
-  const [busy, setBusy] = useState(false);
   const names = new Map(all.map((r) => [r.id, roleName(t, r)]));
-  const here = grants.filter((g) => g.scope === scope);
-
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      setPerson(null);
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const here = useMemo(() => grants.filter((g) => g.scope === scope), [grants, scope]);
+  const { shown, pager } = usePages(here);
 
   return (
     <Stack spacing={2.5}>
       <SectionCard title={t("admin.scope.grants.give")} lead={t("admin.scope.grants.give.lead")}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
           <AccountPicker campus={campus} value={person} onChange={setPerson} />
           <SelectField label={t("admin.scope.grants.role")} width="medium" value={role} onChange={setRole} options={roles.map((r) => ({ value: r.id, label: roleName(t, r) }))} />
           <Button
@@ -104,7 +90,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
             icon="add_moderator"
             busy={busy}
             disabled={!person || !role}
-            onClick={() => person && void act(() => browserApi(`/access/scopes/${scope}/grants`, { method: "POST", body: { role, principal: person.id } }), t("admin.scope.grants.given"))}
+            onClick={() => person && void run(() => browserApi(`/access/scopes/${scope}/grants`, { method: "POST", body: { role, principal: person.id } }).then(() => setPerson(null)), { done: t("admin.scope.grants.given") })}
           >
             {t("admin.scope.grants.do")}
           </Button>
@@ -113,7 +99,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
       <SectionCard title={t("admin.scope.grants.title")}>
         {here.length ? (
           <RowList label={t("admin.scope.grants.title")}>
-            {here.map((grant) => {
+            {shown.map((grant) => {
               const holder = people[grant.principal];
               return (
                 <Row
@@ -128,7 +114,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
                   }
                   actions={
                     grant.origin === "manual" ? (
-                      <Button variant="text" tone="danger" size="small" icon="remove_moderator" busy={busy} onClick={() => void act(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), t("admin.scope.grants.taken"))}>
+                      <Button variant="text" tone="danger" size="small" icon="remove_moderator" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), { done: t("admin.scope.grants.taken") })}>
                         {t("admin.scope.grants.take")}
                       </Button>
                     ) : undefined
@@ -140,6 +126,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
         ) : (
           <Typography color="text.secondary">{t("admin.scope.grants.none")}</Typography>
         )}
+        {pager}
       </SectionCard>
     </Stack>
   );

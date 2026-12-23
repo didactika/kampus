@@ -48,16 +48,17 @@ import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, Icon, SectionCard, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, Icon, moved, OrderButtons, SectionCard, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { MenuItem } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 
 /** The menus the page edits. */
 const MENU_KINDS = ["customise.main", "customise.footer"] as const;
@@ -100,15 +101,12 @@ export interface MenusEditorProps {
 
 /** `<MenusEditor scope={campus} kind="customise.main" items={items} own />` */
 export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
-  const { t, language: reader, languages } = useI18n();
-  const router = useRouter();
+  const { t, languages, languageName } = useI18n();
   const toast = useToast();
-  const languageName = (code: string) => (new Intl.DisplayNames([reader], { type: "language" }).of(code) ?? code).toLocaleLowerCase(reader);
+  const { busy, run } = useAction({ refresh: true });
   const start = useMemo(() => items.map((item) => draftOf(item, languages[0] ?? "en")), [items, languages]);
-  const [drafts, setDrafts] = useState<readonly Draft[]>(start);
+  const { draft: drafts, change: setDrafts, dirty, discard, settle } = useDraft<readonly Draft[]>(start);
   const [dragged, setDragged] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(drafts.map(itemOf)) !== JSON.stringify(start.map(itemOf));
   const guard = useLeaveGuard(dirty);
   const invalid = drafts.some(function bad(d): boolean {
     return !Object.values(d.labels).some((v) => v.trim()) || !/^(\/|https?:\/\/)/.test(d.target.trim()) || d.children.some(bad);
@@ -124,38 +122,24 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         return [{ ...d, children: d.children.flatMap((c) => { if (c.key !== key) return [c]; const next = change(c); return next ? [next] : []; }) }];
       }),
     );
-  const move = (list: readonly Draft[], from: number, to: number) => {
-    const next = [...list];
-    const [taken] = next.splice(from, 1);
-    next.splice(to, 0, taken!);
-    return next;
-  };
 
-  async function save() {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/scopes/${scope}/menus/${kind}`, { method: "PUT", body: { items: drafts.map(itemOf), locked: false } });
-      toast(t("admin.menus.saved"), "success");
-      router.refresh();
-    } catch {
-      toast(t("admin.menus.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/menus/${kind}`, { method: "PUT", body: { items: drafts.map(itemOf), locked: false } });
+        settle(drafts);
+      },
+      { done: t("admin.menus.saved"), otherwise: t("admin.menus.failed") },
+    );
 
-  async function reset() {
-    setBusy(true);
-    try {
-      await browserApi(`/customise/scopes/${scope}/menus/${kind}`, { method: "DELETE" });
-      toast(t("admin.reset.done"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const reset = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/menus/${kind}`, { method: "DELETE" });
+        discard();
+      },
+      { done: t("admin.reset.done") },
+    );
 
   const fields = (draft: Draft, depth: number, index: number, siblings: readonly Draft[], setSiblings: (next: readonly Draft[]) => void) => (
     <Box
@@ -165,16 +149,16 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
       onDragOver={(event) => event.preventDefault()}
       onDrop={() => {
         const from = siblings.findIndex((s) => s.key === dragged);
-        if (from >= 0 && from !== index) setSiblings(move(siblings, from, index));
+        if (from >= 0 && from !== index) setSiblings(moved(siblings, from, index - from));
         setDragged(null);
       }}
-      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: 3, p: 2, ml: depth * 4, bgcolor: "background.paper" }}
+      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2, ml: depth * 4, bgcolor: "background.paper" }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
         <Box sx={{ color: "text.secondary", cursor: "grab", pt: 3.5 }} aria-hidden>
           <Icon name="drag_indicator" size="small" />
         </Box>
-        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
+        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
           {languages.map((language) => (
             <TextField
               key={language}
@@ -188,20 +172,7 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
           </Box>
         </Box>
         <Stack direction="row" sx={{ pt: 3 }}>
-          <Tooltip title={t("admin.menus.up")}>
-            <span>
-              <IconButton aria-label={t("admin.menus.up")} disabled={index === 0} onClick={() => setSiblings(move(siblings, index, index - 1))}>
-                <Icon name="arrow_upward" size="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title={t("admin.menus.down")}>
-            <span>
-              <IconButton aria-label={t("admin.menus.down")} disabled={index === siblings.length - 1} onClick={() => setSiblings(move(siblings, index, index + 1))}>
-                <Icon name="arrow_downward" size="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
+          <OrderButtons index={index} count={siblings.length} onMove={(by) => setSiblings(moved(siblings, index, by))} labels={{ up: t("admin.menus.up"), down: t("admin.menus.down") }} />
           {depth === 0 ? (
             <Tooltip title={t("admin.menus.child")}>
               <IconButton aria-label={t("admin.menus.child")} onClick={() => update(draft.key, (d) => ({ ...d, children: [...d.children, { key: keyed(), labels: {}, target: "/", permission: null, children: [] }] }))}>
@@ -264,7 +235,7 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         discardLabel={t("changes.discard")}
         busy={busy}
         onSave={() => (invalid ? toast(t("admin.menus.invalid"), "danger") : void save())}
-        onDiscard={() => setDrafts(start)}
+        onDiscard={discard}
       />
       {guard}
     </Stack>

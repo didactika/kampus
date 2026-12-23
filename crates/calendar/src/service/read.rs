@@ -32,23 +32,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What a calendar shows in a window of time: the entries the actor sees and, for a course, the dates of its
-//! activities as they apply to the person who asks.
+//! What a calendar shows in a window of time: the entries the actor sees, the events of the calendars a scope
+//! subscribes to and, for courses, the dates of their activities as they apply to the person who asks. Someone in
+//! dozens of courses is answered with the same number of queries as someone in one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use kampus_access::{Actor, ScopeId, ScopeKind};
+use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
 use kampus_common::{Error, Result, Timestamp};
-use kampus_courses::{CourseId, Named};
+use kampus_courses::{CourseId, GroupId, Named};
+use kampus_module::ServiceContext;
 
-use jiff::tz::TimeZone;
 use sqlx::Row;
 
-use super::entry::{COLUMNS, entry, from_jiff, to_jiff};
+use super::entry::{COLUMNS, entry};
+use super::occurrence::{Change, Series, occurrences};
 use super::person;
 use crate::permissions::{MANAGE, VIEW};
-use crate::support::recurrence::Rule;
-use crate::{Agenda, Calendar, Followed, Item, ItemKind, sql};
+use crate::{Agenda, Calendar, Entry, Followed, Item, ItemKind, sql};
 
 /// The longest window a calendar answers for.
 const LONGEST_WINDOW: time::Duration = time::Duration::days(366);
@@ -64,73 +65,118 @@ fn require_window(from: Timestamp, to: Timestamp) -> Result<()> {
     Ok(())
 }
 
-/// An item for an entry.
-fn item(found: crate::Entry) -> Item {
-    Item {
-        kind: ItemKind::Entry,
-        title: found.title,
-        starts_at: found.starts_at,
-        ends_at: Some(found.ends_at),
-        all_day: found.all_day,
-        occurrence: None,
-        entry: Some(found.id),
-        course_module: None,
-        scope: found.scope,
-    }
+/// The calendars one reading looks at.
+struct Reading<'a> {
+    /// Whose personal entries, when they are read.
+    owner: Option<PrincipalId>,
+    /// The scopes, which the actor may read already.
+    scopes: &'a [ScopeId],
+    /// Those of them whose entries the actor manages, who sees the entries of every group.
+    managed: &'a BTreeSet<ScopeId>,
+    /// The start of the window.
+    from: Timestamp,
+    /// The end of the window.
+    to: Timestamp,
 }
 
 impl Calendar {
-    /// The entries of a scope that touch a window, or the personal entries of the actor when no scope is
-    /// given.
-    async fn entries_in(
-        &self,
-        actor: &Actor,
-        scope: Option<ScopeId>,
-        owner: Option<kampus_access::PrincipalId>,
-        from: Timestamp,
-        to: Timestamp,
-    ) -> Result<Vec<Item>> {
+    /// The entries of some scopes and the personal ones of someone that touch a window, with the events of the
+    /// calendars the scopes subscribe to.
+    async fn entries_among(&self, actor: &Actor, reading: &Reading<'_>) -> Result<Vec<Item>> {
+        let scopes: Vec<uuid::Uuid> = reading.scopes.iter().map(ScopeId::as_uuid).collect();
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where ((scope_id = $1) or (owner_id = $2))
+            "select {COLUMNS} from {} where (scope_id = any($1) or owner_id = $2)
              and starts_at < $4 and (ends_at > $3 or recurrence is not null) order by starts_at, id",
             self.table("entry")
         )))
-        .bind(scope.map(|s| s.as_uuid()))
-        .bind(owner.map(|o| o.as_uuid()))
-        .bind(from.as_offset_date_time())
-        .bind(to.as_offset_date_time())
+        .bind(&scopes)
+        .bind(reading.owner.map(|o| o.as_uuid()))
+        .bind(reading.from.as_offset_date_time())
+        .bind(reading.to.as_offset_date_time())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut items = Vec::new();
-        for found in rows.iter().map(entry) {
-            if found.group.is_some() && !self.can_see(actor, &found).await? {
-                continue;
-            }
-            if found.recurrence.is_some() {
-                items.extend(self.occurrences_of(&found, from, to).await?);
-            } else {
-                items.push(item(found));
-            }
+        let mut found: Vec<Entry> = rows.iter().map(entry).collect();
+        let of_groups =
+            |e: &Entry| e.group.is_some() && !e.scope.is_some_and(|s| reading.managed.contains(&s));
+        if found.iter().any(of_groups) {
+            let mine: HashSet<GroupId> = match person(actor) {
+                Some(account) => self
+                    .courses
+                    .memberships_of(account)
+                    .await?
+                    .into_iter()
+                    .map(|(group, _)| group)
+                    .collect(),
+                None => HashSet::new(),
+            };
+            found.retain(|e| !of_groups(e) || e.group.is_some_and(|g| mine.contains(&g)));
         }
-        if let Some(scope) = scope {
-            items.extend(self.imported_in(scope, from, to).await?);
+        let changes = self.changes_of(&found).await?;
+        let mut items = Vec::with_capacity(found.len());
+        for entry in &found {
+            let changes = changes.get(&entry.id.as_uuid()).map_or(&[][..], Vec::as_slice);
+            items.extend(occurrences(&Series::of(entry), changes, reading.from, reading.to));
         }
+        items.extend(self.imported_among(&scopes, reading.from, reading.to).await?);
         items.sort_by_key(|i| i.starts_at);
         Ok(items)
     }
 
-    /// The events of the calendars a scope subscribes to, in a window; recurring ones are expanded in UTC.
-    async fn imported_in(&self, scope: ScopeId, from: Timestamp, to: Timestamp) -> Result<Vec<Item>> {
+    /// The changes of single occurrences of the entries that repeat, by entry.
+    async fn changes_of(&self, entries: &[Entry]) -> Result<HashMap<uuid::Uuid, Vec<Change>>> {
+        let repeating: Vec<uuid::Uuid> = entries
+            .iter()
+            .filter(|e| e.recurrence.is_some())
+            .map(|e| e.id.as_uuid())
+            .collect();
+        if repeating.is_empty() {
+            return Ok(HashMap::new());
+        }
         let rows = sqlx::query(sql(format!(
-            "select e.title, e.starts_at, e.ends_at, e.all_day, e.recurrence from {} e
+            "select entry_id, occurrence_at, cancelled, title, starts_at, ends_at from {} where entry_id = any($1)",
+            self.table("entry_exception")
+        )))
+        .bind(&repeating)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut changes: HashMap<uuid::Uuid, Vec<Change>> = HashMap::new();
+        for row in &rows {
+            let moment = |c: &str| {
+                row.get::<Option<time::OffsetDateTime>, _>(c)
+                    .map(Timestamp::from_offset_date_time)
+            };
+            changes.entry(row.get("entry_id")).or_default().push(Change {
+                occurrence: Timestamp::from_offset_date_time(row.get("occurrence_at")),
+                cancelled: row.get("cancelled"),
+                title: row.get("title"),
+                starts_at: moment("starts_at"),
+                ends_at: moment("ends_at"),
+            });
+        }
+        Ok(changes)
+    }
+
+    /// The events of the calendars some scopes subscribe to, in a window; recurring ones are expanded in UTC.
+    async fn imported_among(
+        &self,
+        scopes: &[uuid::Uuid],
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Item>> {
+        if scopes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = sqlx::query(sql(format!(
+            "select s.scope_id, e.title, e.starts_at, e.ends_at, e.all_day, e.recurrence from {} e
              join {} s on s.id = e.subscription_id
-             where s.scope_id = $1 and e.starts_at < $3 and (e.ends_at > $2 or e.recurrence is not null)
+             where s.scope_id = any($1) and e.starts_at < $3 and (e.ends_at > $2 or e.recurrence is not null)
              order by e.starts_at",
             self.table("imported_entry"),
             self.table("subscription")
         )))
-        .bind(scope.as_uuid())
+        .bind(scopes)
         .bind(from.as_offset_date_time())
         .bind(to.as_offset_date_time())
         .fetch_all(self.db.pool())
@@ -138,110 +184,63 @@ impl Calendar {
         .map_err(kampus_db::classify)?;
         let mut items = Vec::new();
         for row in &rows {
-            let starts = Timestamp::from_offset_date_time(row.get("starts_at"));
-            let ends = Timestamp::from_offset_date_time(row.get("ends_at"));
-            let length = ends.as_offset_date_time() - starts.as_offset_date_time();
-            let rule = row
-                .get::<Option<String>, _>("recurrence")
-                .and_then(|r| Rule::parse(&r).ok());
-            let starts_list = match rule {
-                Some(rule) => rule
-                    .occurrences(
-                        to_jiff(starts),
-                        &TimeZone::UTC,
-                        to_jiff(Timestamp::from_offset_date_time(
-                            from.as_offset_date_time() - length,
-                        )),
-                        to_jiff(to),
-                    )
-                    .into_iter()
-                    .map(from_jiff)
-                    .collect(),
-                None => vec![starts],
+            let series = Series {
+                kind: ItemKind::Imported,
+                entry: None,
+                scope: Some(ScopeId::from_uuid(row.get("scope_id"))),
+                title: row.get("title"),
+                starts_at: Timestamp::from_offset_date_time(row.get("starts_at")),
+                ends_at: Timestamp::from_offset_date_time(row.get("ends_at")),
+                all_day: row.get("all_day"),
+                time_zone: "UTC",
+                recurrence: row.get("recurrence"),
             };
-            for at in starts_list {
-                let until = Timestamp::from_offset_date_time(at.as_offset_date_time() + length);
-                if until <= from || at >= to {
-                    continue;
-                }
-                items.push(Item {
-                    kind: ItemKind::Imported,
-                    title: row.get("title"),
-                    starts_at: at,
-                    ends_at: Some(until),
-                    all_day: row.get("all_day"),
-                    occurrence: None,
-                    entry: None,
-                    course_module: None,
-                    scope: Some(scope),
-                });
-            }
+            items.extend(occurrences(&series, &[], from, to));
         }
         Ok(items)
     }
 
-    /// The occurrences of a recurring entry in a window, with the changes of single occurrences applied.
-    async fn occurrences_of(
+    /// When each course module the actor may open in some courses opens, is due, closes and stops accepting late work
+    /// in a window, with the exceptions of the actor applied; none for a visitor.
+    async fn dates_among(
         &self,
-        found: &crate::Entry,
+        actor: &Actor,
+        courses: &BTreeMap<CourseId, ScopeId>,
         from: Timestamp,
         to: Timestamp,
+        services: &ServiceContext,
     ) -> Result<Vec<Item>> {
-        let (Some(rule), Ok(zone)) = (
-            found.recurrence.as_deref().and_then(|r| Rule::parse(r).ok()),
-            TimeZone::get(&found.time_zone),
-        ) else {
+        let Some(person) = person(actor) else {
             return Ok(Vec::new());
         };
-        let length = found.ends_at.as_offset_date_time() - found.starts_at.as_offset_date_time();
-        let rows = sqlx::query(sql(format!(
-            "select occurrence_at, cancelled, title, starts_at, ends_at from {} where entry_id = $1",
-            self.table("entry_exception")
-        )))
-        .bind(found.id.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let changes: std::collections::BTreeMap<time::OffsetDateTime, &sqlx::postgres::PgRow> =
-            rows.iter().map(|r| (r.get("occurrence_at"), r)).collect();
-        let starts_from = to_jiff(Timestamp::from_offset_date_time(
-            from.as_offset_date_time() - length,
-        ));
+        let ids: Vec<CourseId> = courses.keys().copied().collect();
         let mut items = Vec::new();
-        for at in rule.occurrences(to_jiff(found.starts_at), &zone, starts_from, to_jiff(to)) {
-            let occurrence = from_jiff(at);
-            let mut starts_at = occurrence;
-            let mut ends_at = Timestamp::from_offset_date_time(occurrence.as_offset_date_time() + length);
-            let mut title = found.title.clone();
-            if let Some(change) = changes.get(&occurrence.as_offset_date_time()) {
-                if change.get::<bool, _>("cancelled") {
-                    continue;
-                }
-                let moment = |c: &str| {
-                    change
-                        .get::<Option<time::OffsetDateTime>, _>(c)
-                        .map(Timestamp::from_offset_date_time)
-                };
-                starts_at = moment("starts_at").unwrap_or(starts_at);
-                ends_at = moment("ends_at").unwrap_or(ends_at);
-                if let Some(changed) = change.get::<Option<String>, _>("title") {
-                    title = changed;
+        for dated in self
+            .activities
+            .dates_among(person, actor, &ids, (from, to), services)
+            .await?
+        {
+            for (kind, at) in [
+                (ItemKind::Opens, dated.values.opens_at),
+                (ItemKind::Due, dated.values.due_at),
+                (ItemKind::Closes, dated.values.closes_at),
+                (ItemKind::Cutoff, dated.values.cutoff_at),
+            ] {
+                if let Some(at) = at.filter(|at| *at >= from && *at < to) {
+                    items.push(Item {
+                        kind,
+                        title: dated.module.title.clone(),
+                        starts_at: at,
+                        ends_at: None,
+                        all_day: false,
+                        time_zone: None,
+                        occurrence: None,
+                        entry: None,
+                        course_module: Some(dated.module.id),
+                        scope: courses.get(&dated.course).copied(),
+                    });
                 }
             }
-            if ends_at <= from || starts_at >= to {
-                continue;
-            }
-            items.push(Item {
-                kind: ItemKind::Entry,
-                title,
-                starts_at,
-                ends_at: Some(ends_at),
-                all_day: found.all_day,
-                occurrence: Some(occurrence),
-                entry: Some(found.id),
-                course_module: None,
-                scope: found.scope,
-            });
         }
         Ok(items)
     }
@@ -252,7 +251,8 @@ impl Calendar {
     /// # Errors
     ///
     /// `validation` (`calendar.window_invalid`) for a window that is empty or longer than a year,
-    /// `permission_denied` without `calendar.view` in the scope.
+    /// `permission_denied` without `calendar.view` in the scope, `not_found` for a course or a category the actor
+    /// does not see.
     pub async fn entries_for(
         &self,
         actor: &Actor,
@@ -261,16 +261,44 @@ impl Calendar {
         to: Timestamp,
     ) -> Result<Vec<Item>> {
         require_window(from, to)?;
-        if let Some(scope) = scope {
-            self.access.require(actor, VIEW, scope).await?;
-            self.entries_in(actor, Some(scope), None, from, to).await
-        } else {
+        let Some(scope) = scope else {
             let owner = person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
-            self.entries_in(actor, None, Some(owner), from, to).await
+            let reading = Reading {
+                owner: Some(owner),
+                scopes: &[],
+                managed: &BTreeSet::new(),
+                from,
+                to,
+            };
+            return self.entries_among(actor, &reading).await;
+        };
+        self.access.require(actor, VIEW, scope).await?;
+        if !self.courses.sees(actor, scope).await? {
+            return Err(Error::not_found("calendar.scope_not_found"));
         }
+        self.entries_of(actor, scope, from, to).await
     }
 
-    /// The calendar of a course in a window: its entries, and when each course module the actor sees opens,
+    /// The entries of a scope the actor may read already.
+    async fn entries_of(
+        &self,
+        actor: &Actor,
+        scope: ScopeId,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Item>> {
+        let managed = self.access.allowed_among(actor, MANAGE, &[scope]).await?;
+        let reading = Reading {
+            owner: None,
+            scopes: &[scope],
+            managed: &managed,
+            from,
+            to,
+        };
+        self.entries_among(actor, &reading).await
+    }
+
+    /// The calendar of a course in a window: its entries, and when each course module the actor may open opens,
     /// is due, closes and stops accepting late work, with the exceptions of the actor applied.
     ///
     /// # Errors
@@ -283,6 +311,7 @@ impl Calendar {
         course: CourseId,
         from: Timestamp,
         to: Timestamp,
+        services: &ServiceContext,
     ) -> Result<Vec<Item>> {
         require_window(from, to)?;
         let found = self.courses.course(course).await?;
@@ -290,51 +319,10 @@ impl Calendar {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.access.require(actor, VIEW, found.scope).await?;
-        let mut items = self.entries_in(actor, Some(found.scope), None, from, to).await?;
-        items.extend(self.dates_in(actor, course, found.scope, from, to).await?);
+        let mut items = self.entries_of(actor, found.scope, from, to).await?;
+        let courses = BTreeMap::from([(course, found.scope)]);
+        items.extend(self.dates_among(actor, &courses, from, to, services).await?);
         items.sort_by_key(|i| i.starts_at);
-        Ok(items)
-    }
-
-    /// When each course module of a course the actor sees opens, is due, closes and stops accepting late work
-    /// in a window, with the exceptions of the actor applied; none for a visitor.
-    async fn dates_in(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        scope: ScopeId,
-        from: Timestamp,
-        to: Timestamp,
-    ) -> Result<Vec<Item>> {
-        let Some(person) = person(actor) else {
-            return Ok(Vec::new());
-        };
-        let mut items = Vec::new();
-        for section in self.courses.sections(actor, course).await? {
-            for module in self.activities.modules(actor, section.id).await? {
-                let values = self.activities.effective_values(module.id, person).await?;
-                for (kind, at) in [
-                    (ItemKind::Opens, values.opens_at),
-                    (ItemKind::Due, values.due_at),
-                    (ItemKind::Closes, values.closes_at),
-                    (ItemKind::Cutoff, values.cutoff_at),
-                ] {
-                    if let Some(at) = at.filter(|at| *at >= from && *at < to) {
-                        items.push(Item {
-                            kind,
-                            title: module.title.clone(),
-                            starts_at: at,
-                            ends_at: None,
-                            all_day: false,
-                            occurrence: None,
-                            entry: None,
-                            course_module: Some(module.id),
-                            scope: Some(scope),
-                        });
-                    }
-                }
-            }
-        }
         Ok(items)
     }
 
@@ -345,17 +333,18 @@ impl Calendar {
     /// # Errors
     ///
     /// `validation` (`calendar.window_invalid`) for the window, `permission_denied` for a visitor.
-    pub async fn agenda(&self, actor: &Actor, from: Timestamp, to: Timestamp) -> Result<Agenda> {
+    pub async fn agenda(
+        &self,
+        actor: &Actor,
+        from: Timestamp,
+        to: Timestamp,
+        services: &ServiceContext,
+    ) -> Result<Agenda> {
         require_window(from, to)?;
         let owner = person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
-        let mut items = self.entries_in(actor, None, Some(owner), from, to).await?;
-        let places: Vec<(ScopeId, ScopeKind)> = self
-            .access
-            .taking_part(actor)
-            .await?
-            .into_iter()
-            .filter(|(_, kind)| matches!(kind, ScopeKind::Campus | ScopeKind::Category | ScopeKind::Course))
-            .collect();
+        let mut places = self.access.taking_part(actor).await?;
+        places
+            .retain(|(_, kind)| matches!(kind, ScopeKind::Campus | ScopeKind::Category | ScopeKind::Course));
         let scopes: Vec<ScopeId> = places.iter().map(|(scope, _)| *scope).collect();
         let named: BTreeMap<ScopeId, Named> = self
             .courses
@@ -364,29 +353,42 @@ impl Calendar {
             .into_iter()
             .map(|n| (n.scope, n))
             .collect();
-        let mut calendars = Vec::new();
-        for (scope, kind) in places {
-            let name = named.get(&scope);
-            if kind != ScopeKind::Campus && (name.is_none() || !self.courses.sees(actor, scope).await?) {
-                continue;
-            }
-            if !self.access.check(actor, VIEW, scope).await?.allowed {
-                continue;
-            }
-            items.extend(self.entries_in(actor, Some(scope), None, from, to).await?);
-            let course = name.and_then(|n| n.course);
-            if let Some(course) = course {
-                items.extend(self.dates_in(actor, course, scope, from, to).await?);
-            }
-            calendars.push(Followed {
-                scope,
-                kind,
-                course,
-                name: name.map(|n| n.name.clone()),
-                manages: self.access.check(actor, MANAGE, scope).await?.allowed,
-            });
-        }
+        let seen = self.courses.seen_among(actor, &scopes).await?;
+        let viewed = self.access.allowed_among(actor, VIEW, &scopes).await?;
+        places.retain(|(scope, kind)| {
+            viewed.contains(scope)
+                && seen.contains(scope)
+                && (*kind == ScopeKind::Campus || named.contains_key(scope))
+        });
+        let scopes: Vec<ScopeId> = places.iter().map(|(scope, _)| *scope).collect();
+        let managed = self.access.allowed_among(actor, MANAGE, &scopes).await?;
+        let reading = Reading {
+            owner: Some(owner),
+            scopes: &scopes,
+            managed: &managed,
+            from,
+            to,
+        };
+        let mut items = self.entries_among(actor, &reading).await?;
+        let courses: BTreeMap<CourseId, ScopeId> = scopes
+            .iter()
+            .filter_map(|scope| Some((named.get(scope)?.course?, *scope)))
+            .collect();
+        items.extend(self.dates_among(actor, &courses, from, to, services).await?);
         items.sort_by_key(|i| i.starts_at);
+        let mut calendars: Vec<Followed> = places
+            .into_iter()
+            .map(|(scope, kind)| {
+                let name = named.get(&scope);
+                Followed {
+                    scope,
+                    kind,
+                    course: name.and_then(|n| n.course),
+                    name: name.map(|n| n.name.clone()),
+                    manages: managed.contains(&scope),
+                }
+            })
+            .collect();
         calendars.sort_by(|a, b| (rank(a.kind), &a.name).cmp(&(rank(b.kind), &b.name)));
         Ok(Agenda { items, calendars })
     }

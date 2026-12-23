@@ -24,6 +24,11 @@ paths:
       summary: 'Enrolments of a course, every one or only the active ones'
       parameters: [{ name: active, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
       responses: { '200': { description: Enrolments } }
+  /api/v1/enrol/courses/{course_id}/people:
+    get:
+      summary: 'A page of the enrolments of a course, ordered by the names of their people and found by words of those names'
+      parameters: [{ name: search, in: query, schema: { type: string } }, { name: active, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
+      responses: { '200': { description: A page of enrolments with the names of their people } }
   /api/v1/enrol/enrolment-instances/{instance_id}/enrolments:
     post: { summary: 'Enrol one or more people through a manual instance (RN-063, RN-073)', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '200': { description: 'A report per person: the enrolment or the code of its error' } } }
   /api/v1/enrol/enrolments/{enrolment_id}:

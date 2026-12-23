@@ -44,20 +44,22 @@ import ButtonBase from "@mui/material/ButtonBase";
 import InputAdornment from "@mui/material/InputAdornment";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button, Icon, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { explain } from "../../../api/explain";
 import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useRead, useSettled } from "../../shell/useRead";
+import { accountName } from "../people/words";
 
 /** How many people a search lists. */
 const SHOWN = 6;
 
 /** A person as a picker shows them. */
 function Person({ account }: { readonly account: Me }) {
-  const name = account.username ?? account.email ?? account.id;
+  const name = accountName(account);
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minInlineSize: 0 }}>
       <Avatar sx={{ inlineSize: 32, blockSize: 32, fontSize: "0.8125rem", bgcolor: "primary.main" }}>{name.slice(0, 1).toUpperCase()}</Avatar>
@@ -88,24 +90,17 @@ export interface AccountPickerProps {
 export function AccountPicker({ campus, value, onChange, label }: AccountPickerProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<readonly Me[] | null>(null);
-  useEffect(() => {
-    const words = query.trim();
-    if (!words) {
-      setFound(null);
-      return;
-    }
-    const timer = setTimeout(() => {
-      browserApi<{ readonly items: readonly Me[] }>(`/identity/campuses/${campus}/accounts?limit=${SHOWN}&q=${encodeURIComponent(words)}`)
-        .then((page) => setFound(page.items))
-        .catch(() => setFound([]));
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [query, campus]);
+  const words = useSettled(query.trim());
+  const { data, failure } = useRead<{ readonly items: readonly Me[] }>(words && query.trim() ? `/identity/campuses/${campus}/accounts?limit=${SHOWN}&q=${encodeURIComponent(words)}` : null);
+  const found = data?.items ?? (failure ? [] : null);
+  const choose = (account: Me) => {
+    setQuery("");
+    onChange(account);
+  };
 
   if (value) {
     return (
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center", p: 1.5, border: 1, borderColor: "divider", borderRadius: 2, maxInlineSize: "36rem" }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: "center", p: 1.5, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", maxInlineSize: "36rem" }}>
         <Stack sx={{ flex: 1, minInlineSize: 0 }}>
           <Person account={value} />
         </Stack>
@@ -123,6 +118,12 @@ export function AccountPicker({ campus, value, onChange, label }: AccountPickerP
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter takes the first person found, and never sends the form the search is in.
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          if (words === query.trim() && found?.[0]) choose(found[0]);
+        }}
         startAdornment={
           <InputAdornment position="start">
             <Icon name="search" size="small" />
@@ -131,14 +132,14 @@ export function AccountPicker({ campus, value, onChange, label }: AccountPickerP
       />
       {found === null ? null : found.length === 0 ? (
         <Typography variant="body2" color="text.secondary" role="status">
-          {t("admin.account.none")}
+          {failure ? explain(t, failure) : t("admin.account.none")}
         </Typography>
       ) : (
-        <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, maxInlineSize: "36rem", border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
+        <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, maxInlineSize: "36rem", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
           {found.map((account) => (
             <li key={account.id}>
               <ButtonBase
-                onClick={() => onChange(account)}
+                onClick={() => choose(account)}
                 sx={{ inlineSize: "100%", justifyContent: "flex-start", px: 1.5, py: 1, "&:hover, &:focus-visible": { bgcolor: "action.hover" } }}
               >
                 <Person account={account} />

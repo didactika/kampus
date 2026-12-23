@@ -58,6 +58,22 @@ fn hash_keys_are_sharded() {
 }
 
 #[test]
+fn the_key_of_a_hash_gives_it_back_and_no_other_key_does() {
+    let hash = sha256(b"hello");
+    let key = StorageKey::for_hash(&hash);
+    assert_eq!(key.hash(), Some(hash));
+    let hex = key.as_str().rsplit('/').next().unwrap();
+    for other in [
+        hex.to_owned(),
+        format!("ab/cd/{hex}"),
+        format!("{key}0"),
+        "a/b".to_owned(),
+    ] {
+        assert_eq!(StorageKey::new(other.as_str()).unwrap().hash(), None, "{other}");
+    }
+}
+
+#[test]
 fn content_must_match_its_hash() {
     let key = StorageKey::new("a").unwrap();
     assert!(verify(&key, b"hello", &sha256(b"hello")).is_ok());

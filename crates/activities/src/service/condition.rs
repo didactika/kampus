@@ -37,7 +37,7 @@
 //! leaf of an unknown kind, or one that lost what it depends on, never holds, so a course module is never
 //! opened by mistake.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -45,7 +45,7 @@ use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, FieldError, Result};
 use kampus_courses::{CourseId, SectionId};
 use kampus_module::{
-    ConditionCheck, ConditionKindDeclaration, ConditionTarget, ConditionWrite, ServiceContext,
+    ConditionCheck, ConditionKindDeclaration, ConditionRead, ConditionTarget, ConditionWrite, ServiceContext,
 };
 use serde_json::json;
 use sqlx::{PgConnection, Row};
@@ -69,14 +69,61 @@ type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 struct Stored {
     /// The node.
     id: uuid::Uuid,
-    /// Its parent; none for the root.
-    parent: Option<uuid::Uuid>,
     /// How it combines its children.
     operator: Operator,
     /// The kind of a leaf.
     kind: Option<String>,
     /// For the root: whether people who miss it still see what it is on.
     show_when_unmet: bool,
+}
+
+/// A stored tree: its root, and the children of each node in their order.
+#[derive(Debug, Clone)]
+struct Tree {
+    /// The root.
+    root: Stored,
+    /// The children of each node.
+    children: HashMap<uuid::Uuid, Vec<Stored>>,
+}
+
+impl Tree {
+    /// The children of a node.
+    fn of(&self, node: &Stored) -> &[Stored] {
+        self.children.get(&node.id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether a node holds, given which leaves are met: `None` when a leaf that is broken, or of a kind the build does
+    /// not have, leaves it undecided, so `not` never turns a broken leaf into an open door.
+    fn holds(&self, node: &Stored, met: &HashMap<uuid::Uuid, bool>) -> Option<bool> {
+        let children = self.of(node);
+        match node.operator {
+            Operator::Leaf => met.get(&node.id).copied(),
+            Operator::All => {
+                let held: Vec<Option<bool>> = children.iter().map(|c| self.holds(c, met)).collect();
+                if held.contains(&Some(false)) {
+                    Some(false)
+                } else if held.contains(&None) {
+                    None
+                } else {
+                    Some(!held.is_empty())
+                }
+            }
+            Operator::Any => {
+                let held: Vec<Option<bool>> = children.iter().map(|c| self.holds(c, met)).collect();
+                if held.contains(&Some(true)) {
+                    Some(true)
+                } else if held.contains(&None) {
+                    None
+                } else {
+                    Some(false)
+                }
+            }
+            Operator::Not => match children {
+                [only] => self.holds(only, met).map(|held| !held),
+                _ => None,
+            },
+        }
+    }
 }
 
 /// The person behind an actor; none for a visitor.
@@ -280,33 +327,59 @@ impl Activities {
         self.stored_conditions(target, services).await
     }
 
-    /// The nodes of the tree on something, root first.
-    async fn nodes(&self, target: Restricted) -> Result<Vec<Stored>> {
-        let (column, id) = Self::root_of(target);
+    /// The trees on some course modules and sections, by the identifier of what each is on, in one query.
+    async fn trees(&self, targets: &[Restricted]) -> Result<HashMap<uuid::Uuid, Tree>> {
+        let ids = |wanted: &str| -> Vec<uuid::Uuid> {
+            targets
+                .iter()
+                .map(|t| Self::root_of(*t))
+                .filter(|(column, _)| *column == wanted)
+                .map(|(_, id)| id)
+                .collect()
+        };
         let rows = sqlx::query(sql(format!(
             "with recursive t as (
-                 select id, parent_id, position, operator, kind, show_when_unmet, 0 as depth
-                 from {c} where {column} = $1
+                 select coalesce(course_module_id, section_id) as target, id, parent_id, position, operator, kind,
+                     show_when_unmet, 0 as depth
+                 from {c} where course_module_id = any($1) or section_id = any($2)
                  union all
-                 select c.id, c.parent_id, c.position, c.operator, c.kind, c.show_when_unmet, t.depth + 1
+                 select t.target, c.id, c.parent_id, c.position, c.operator, c.kind, c.show_when_unmet, t.depth + 1
                  from {c} c join t on c.parent_id = t.id where t.depth < {MAX_DEPTH}
-             ) select * from t order by depth, position",
+             ) select * from t order by target, depth, position",
             c = self.table("condition")
         )))
-        .bind(id)
+        .bind(ids("course_module_id"))
+        .bind(ids("section_id"))
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| Stored {
-                id: r.get("id"),
-                parent: r.get("parent_id"),
-                operator: Operator::read(r.get("operator")),
-                kind: r.get("kind"),
-                show_when_unmet: r.get("show_when_unmet"),
-            })
-            .collect())
+        let mut trees: HashMap<uuid::Uuid, Tree> = HashMap::new();
+        for row in &rows {
+            let node = Stored {
+                id: row.get("id"),
+                operator: Operator::read(row.get("operator")),
+                kind: row.get("kind"),
+                show_when_unmet: row.get("show_when_unmet"),
+            };
+            let target: uuid::Uuid = row.get("target");
+            match (
+                row.get::<Option<uuid::Uuid>, _>("parent_id"),
+                trees.get_mut(&target),
+            ) {
+                (Some(parent), Some(tree)) => tree.children.entry(parent).or_default().push(node),
+                (None, None) => {
+                    trees.insert(
+                        target,
+                        Tree {
+                            root: node,
+                            children: HashMap::new(),
+                        },
+                    );
+                }
+                _ => {}
+            }
+        }
+        Ok(trees)
     }
 
     /// The tree on something as it would be given again, with the leaves that broke marked.
@@ -315,20 +388,13 @@ impl Activities {
         target: Restricted,
         services: &ServiceContext,
     ) -> Result<Option<Conditions>> {
-        let nodes = self.nodes(target).await?;
-        let Some(root) = nodes.first().cloned() else {
+        let trees = self.trees(&[target]).await?;
+        let Some(tree) = trees.values().next() else {
             return Ok(None);
         };
-        let mut children: BTreeMap<uuid::Uuid, Vec<Stored>> = BTreeMap::new();
-        for node in nodes.iter().skip(1) {
-            if let Some(parent) = node.parent {
-                children.entry(parent).or_default().push(node.clone());
-            }
-        }
-        let tree = self.build(&root, &children, services).await?;
         Ok(Some(Conditions {
-            show_when_unmet: root.show_when_unmet,
-            tree,
+            show_when_unmet: tree.root.show_when_unmet,
+            tree: self.build(&tree.root, tree, services).await?,
         }))
     }
 
@@ -336,7 +402,7 @@ impl Activities {
     fn build<'a>(
         &'a self,
         node: &'a Stored,
-        children: &'a BTreeMap<uuid::Uuid, Vec<Stored>>,
+        tree: &'a Tree,
         services: &'a ServiceContext,
     ) -> Boxed<'a, ConditionNode> {
         Box::pin(async move {
@@ -344,9 +410,8 @@ impl Activities {
                 let code = node.kind.clone().unwrap_or_default();
                 let params = match self.condition_kind(&code) {
                     Some(kind) => {
-                        (kind.params)(ConditionCheck {
+                        (kind.params)(ConditionRead {
                             condition: node.id,
-                            account: uuid::Uuid::nil(),
                             services,
                         })
                         .await?
@@ -362,8 +427,8 @@ impl Activities {
                 });
             }
             let mut built = Vec::new();
-            for child in children.get(&node.id).map_or(&[][..], Vec::as_slice) {
-                built.push(self.build(child, children, services).await?);
+            for child in tree.of(node) {
+                built.push(self.build(child, tree, services).await?);
             }
             Ok(ConditionNode {
                 operator: node.operator,
@@ -375,72 +440,36 @@ impl Activities {
         })
     }
 
-    /// Whether a person meets a node.
-    fn holds<'a>(
-        &'a self,
-        node: &'a Stored,
-        children: &'a BTreeMap<uuid::Uuid, Vec<Stored>>,
-        account: uuid::Uuid,
-        services: &'a ServiceContext,
-    ) -> Boxed<'a, bool> {
-        Box::pin(async move {
-            let kids = children.get(&node.id).map_or(&[][..], Vec::as_slice);
-            match node.operator {
-                Operator::Leaf => match node.kind.as_deref().and_then(|k| self.condition_kind(k)) {
-                    Some(kind) => {
-                        (kind.met)(ConditionCheck {
-                            condition: node.id,
-                            account,
-                            services,
-                        })
-                        .await
-                    }
-                    None => Ok(false),
-                },
-                Operator::All => {
-                    for child in kids {
-                        if !self.holds(child, children, account, services).await? {
-                            return Ok(false);
-                        }
-                    }
-                    Ok(!kids.is_empty())
-                }
-                Operator::Any => {
-                    for child in kids {
-                        if self.holds(child, children, account, services).await? {
-                            return Ok(true);
-                        }
-                    }
-                    Ok(false)
-                }
-                Operator::Not => match kids {
-                    [only] => Ok(!self.holds(only, children, account, services).await?),
-                    _ => Ok(false),
-                },
-            }
-        })
-    }
-
-    /// Whether a person meets the tree on something, and whether that tree shows it when they do not; true
-    /// when there is no tree.
-    async fn meets(
+    /// Which leaves of some trees a person meets, each kind asked once; a leaf that is broken or of a kind the build
+    /// does not have is left out.
+    async fn met_leaves(
         &self,
-        target: Restricted,
+        trees: &HashMap<uuid::Uuid, Tree>,
         account: uuid::Uuid,
         services: &ServiceContext,
-    ) -> Result<(bool, bool)> {
-        let nodes = self.nodes(target).await?;
-        let Some(root) = nodes.first() else {
-            return Ok((true, true));
-        };
-        let mut children: BTreeMap<uuid::Uuid, Vec<Stored>> = BTreeMap::new();
-        for node in nodes.iter().skip(1) {
-            if let Some(parent) = node.parent {
-                children.entry(parent).or_default().push(node.clone());
+    ) -> Result<HashMap<uuid::Uuid, bool>> {
+        let mut leaves: BTreeMap<&str, Vec<uuid::Uuid>> = BTreeMap::new();
+        for tree in trees.values() {
+            for node in std::iter::once(&tree.root).chain(tree.children.values().flatten()) {
+                if let (Operator::Leaf, Some(kind)) = (node.operator, node.kind.as_deref()) {
+                    leaves.entry(kind).or_default().push(node.id);
+                }
             }
         }
-        let met = self.holds(root, &children, account, services).await?;
-        Ok((met, root.show_when_unmet))
+        let mut met = HashMap::new();
+        for (code, conditions) in leaves {
+            if let Some(kind) = self.condition_kind(code) {
+                met.extend(
+                    (kind.met)(ConditionCheck {
+                        conditions: &conditions,
+                        account,
+                        services,
+                    })
+                    .await?,
+                );
+            }
+        }
+        Ok(met)
     }
 
     /// Whether the actor may open a course module: the conditions on it and on its section and the sections
@@ -455,36 +484,75 @@ impl Activities {
         module: &Module,
         services: &ServiceContext,
     ) -> Result<Availability> {
-        if self
-            .access
-            .check(actor, CONDITIONS_IGNORE, module.scope)
-            .await?
-            .allowed
-        {
-            return Ok(Availability {
-                available: true,
-                shown: true,
-            });
+        let found = self
+            .availability_among(actor, std::slice::from_ref(module), services)
+            .await?;
+        found
+            .get(&module.id)
+            .copied()
+            .ok_or_else(|| Error::internal("activities.availability_missing"))
+    }
+
+    /// Whether the actor may open each of some course modules, as [`Activities::availability`] answers for one, in a
+    /// number of queries that does not grow with how many there are.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn availability_among(
+        &self,
+        actor: &Actor,
+        modules: &[Module],
+        services: &ServiceContext,
+    ) -> Result<HashMap<ModuleId, Availability>> {
+        if modules.is_empty() {
+            return Ok(HashMap::new());
         }
+        let sections: BTreeSet<SectionId> = modules.iter().map(|m| m.section).collect();
+        let sections: Vec<SectionId> = sections.into_iter().collect();
+        let above = self.courses.sections_above(&sections).await?;
+        let around: BTreeSet<SectionId> = above.values().flatten().copied().collect();
+        let targets: Vec<Restricted> = modules
+            .iter()
+            .map(|m| Restricted::Module(m.id))
+            .chain(around.into_iter().map(Restricted::Section))
+            .collect();
+        let trees = self.trees(&targets).await?;
         let account = principal_of(actor).map_or_else(uuid::Uuid::nil, |p| p.as_uuid());
-        let mut targets = vec![Restricted::Module(module.id)];
-        let mut section: Option<SectionId> = Some(module.section);
-        while let Some(id) = section {
-            targets.push(Restricted::Section(id));
-            section = self.courses.section(id).await?.parent;
-        }
-        let mut availability = Availability {
+        let met = self.met_leaves(&trees, account, services).await?;
+        let open = Availability {
             available: true,
             shown: true,
         };
-        for target in targets {
-            let (met, show) = self.meets(target, account, services).await?;
-            if !met {
-                availability.available = false;
-                availability.shown &= show;
-            }
+        let mut found: HashMap<ModuleId, Availability> = modules
+            .iter()
+            .map(|module| {
+                let mut availability = open;
+                let sections = above.get(&module.section).into_iter().flatten();
+                for on in std::iter::once(module.id.as_uuid()).chain(sections.map(SectionId::as_uuid)) {
+                    if let Some(tree) = trees.get(&on)
+                        && tree.holds(&tree.root, &met) != Some(true)
+                    {
+                        availability.available = false;
+                        availability.shown &= tree.root.show_when_unmet;
+                    }
+                }
+                (module.id, availability)
+            })
+            .collect();
+        let restricted: Vec<ScopeId> = modules
+            .iter()
+            .filter(|m| found.get(&m.id).is_some_and(|a| !a.available))
+            .map(|m| m.scope)
+            .collect();
+        let ignored = self
+            .access
+            .allowed_among(actor, CONDITIONS_IGNORE, &restricted)
+            .await?;
+        for module in modules.iter().filter(|m| ignored.contains(&m.scope)) {
+            found.insert(module.id, open);
         }
-        Ok(availability)
+        Ok(found)
     }
 
     /// The course modules of a section the actor sees, each with whether they may open it; those whose
@@ -499,13 +567,8 @@ impl Activities {
         section: SectionId,
         services: &ServiceContext,
     ) -> Result<Vec<Module>> {
-        let mut listed = Vec::new();
-        for module in self.modules(actor, section).await? {
-            if let Some(module) = self.as_available(actor, module, services).await? {
-                listed.push(module);
-            }
-        }
-        Ok(listed)
+        let modules = self.modules(actor, section).await?;
+        self.as_available(actor, modules, services).await
     }
 
     /// A course module the actor sees with whether they may open it: without its settings when they may not,
@@ -521,27 +584,31 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Module> {
         let module = self.module(actor, id).await?;
-        self.as_available(actor, module, services)
+        self.as_available(actor, vec![module], services)
             .await?
+            .pop()
             .ok_or_else(|| Error::not_found("activities.module_not_found"))
     }
 
-    /// A course module as the actor may have it.
+    /// Course modules as the actor may have them.
     async fn as_available(
         &self,
         actor: &Actor,
-        mut module: Module,
+        modules: Vec<Module>,
         services: &ServiceContext,
-    ) -> Result<Option<Module>> {
-        let availability = self.availability(actor, &module, services).await?;
-        if !availability.shown {
-            return Ok(None);
-        }
-        if !availability.available {
-            module.available = false;
-            module.settings.clear();
-        }
-        Ok(Some(module))
+    ) -> Result<Vec<Module>> {
+        let availability = self.availability_among(actor, &modules, services).await?;
+        Ok(modules
+            .into_iter()
+            .filter_map(|mut module| {
+                let found = availability.get(&module.id).filter(|a| a.shown)?;
+                if !found.available {
+                    module.available = false;
+                    module.settings.clear();
+                }
+                Some(module)
+            })
+            .collect())
     }
 
     /// The leaves of every kind that depend on a course module.
@@ -586,41 +653,41 @@ impl Activities {
             .require(actor, crate::permissions::MODULE_MANAGE, module.scope)
             .await?;
         let depending = self.conditions_depending_on(id, services).await?;
-        if !depending.is_empty() {
-            if !remove_conditions {
-                return Err(Error::conflict("activities.module_required_by_conditions")
-                    .with_param("conditions", depending.len().to_string()));
-            }
-            self.remove_leaves(&depending).await?;
+        if !depending.is_empty() && !remove_conditions {
+            return Err(Error::conflict("activities.module_required_by_conditions")
+                .with_param("conditions", depending.len().to_string()));
         }
-        self.delete_module(actor, id).await
+        self.delete_module_with(actor, id, &depending).await
     }
 
     /// Removes leaves, and then the nodes that are left with no children, up to the roots.
-    async fn remove_leaves(&self, leaves: &[uuid::Uuid]) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        sqlx::query(sql(format!(
-            "delete from {} where id = any($1)",
+    pub(super) async fn remove_leaves_in(
+        &self,
+        conn: &mut PgConnection,
+        leaves: &[uuid::Uuid],
+    ) -> Result<()> {
+        let mut parents: Vec<Option<uuid::Uuid>> = sqlx::query_scalar(sql(format!(
+            "delete from {} where id = any($1) returning parent_id",
             self.table("condition")
         )))
         .bind(leaves)
-        .execute(&mut *tx)
+        .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         loop {
-            let removed = sqlx::query(sql(format!(
-                "delete from {c} n where n.operator <> 'leaf'
-                 and not exists (select 1 from {c} k where k.parent_id = n.id)",
+            let emptied: Vec<uuid::Uuid> = parents.into_iter().flatten().collect();
+            if emptied.is_empty() {
+                return Ok(());
+            }
+            parents = sqlx::query_scalar(sql(format!(
+                "delete from {c} n where n.id = any($1)
+                 and not exists (select 1 from {c} k where k.parent_id = n.id) returning n.parent_id",
                 c = self.table("condition")
             )))
-            .execute(&mut *tx)
+            .bind(&emptied)
+            .fetch_all(&mut *conn)
             .await
-            .map_err(kampus_db::classify)?
-            .rows_affected();
-            if removed == 0 {
-                break;
-            }
+            .map_err(kampus_db::classify)?;
         }
-        tx.commit().await.map_err(kampus_db::classify)
     }
 }

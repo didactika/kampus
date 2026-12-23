@@ -1,6 +1,7 @@
 {
   "notify.defaults.manage.permission": "Set notification and messaging defaults",
   "notify.group.messaging": "Messaging",
+  "notify.group.notifications": "Notifications",
   "notify.message.anyone.permission": "Write to anyone",
   "notify.message.attach.permission": "Attach files to messages",
   "notify.message_received.mail": "You have received a new message. Open the campus to read it and reply.",
@@ -12,6 +13,8 @@
   "notify.messaging.course": "People who share a course",
   "notify.messaging.hint": "Limits who may start a conversation with whom.",
   "notify.messaging.nobody": "Nobody",
+  "notify.notification_retention_days": "Days notifications are kept",
+  "notify.notification_retention_days.hint": "Older notifications are removed, whether read or not. With 0 they are kept.",
   "notify.notifications.data": "Notifications, devices, conversations, messages and blocks",
   "notify.template.manage.permission": "Write notification templates"
 }

@@ -36,6 +36,7 @@
 //! leaves it keeps in its own table, pointing to what they depend on by a foreign key. Activities keeps the
 //! tree and asks each kind about its leaves, so it never depends on the modules that provide them.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
@@ -70,12 +71,22 @@ impl fmt::Debug for ConditionWrite<'_> {
     }
 }
 
-/// A question about a leaf: its parameters, or whether a person meets it.
+/// A question about the parameters of a leaf.
 #[derive(Debug, Clone, Copy)]
-pub struct ConditionCheck<'c> {
+pub struct ConditionRead<'c> {
     /// The leaf.
     pub condition: uuid::Uuid,
-    /// The person asked about; ignored when reading the parameters.
+    /// The services of the process.
+    pub services: &'c ServiceContext,
+}
+
+/// A question about leaves of one kind, all at once: which of them a person meets. A page asks about every course
+/// module it shows, so a kind answers with a fixed number of queries however many leaves there are.
+#[derive(Debug, Clone, Copy)]
+pub struct ConditionCheck<'c> {
+    /// The leaves.
+    pub conditions: &'c [uuid::Uuid],
+    /// The person asked about; the nil identifier for a visitor, who meets nothing of their own.
     pub account: uuid::Uuid,
     /// The services of the process.
     pub services: &'c ServiceContext,
@@ -100,9 +111,10 @@ pub struct ConditionKindDeclaration {
     /// Checks the parameters and keeps the leaf; a `validation` error refuses the whole tree.
     pub store: for<'c> fn(ConditionWrite<'c>) -> ConditionFuture<'c, ()>,
     /// The parameters of a leaf, as they would be given again; `None` when the leaf lost what it depends on.
-    pub params: for<'c> fn(ConditionCheck<'c>) -> ConditionFuture<'c, Option<Value>>,
-    /// Whether a person meets the leaf.
-    pub met: for<'c> fn(ConditionCheck<'c>) -> ConditionFuture<'c, bool>,
+    pub params: for<'c> fn(ConditionRead<'c>) -> ConditionFuture<'c, Option<Value>>,
+    /// Whether a person meets each leaf. A leaf that lost what it depends on is left out: it is broken, and never opens
+    /// anything, not even where the tree asks for the opposite.
+    pub met: for<'c> fn(ConditionCheck<'c>) -> ConditionFuture<'c, HashMap<uuid::Uuid, bool>>,
     /// The leaves that depend on a course module, so deleting it is refused or removes them.
     pub depending_on: for<'c> fn(ConditionTarget<'c>) -> ConditionFuture<'c, Vec<uuid::Uuid>>,
 }

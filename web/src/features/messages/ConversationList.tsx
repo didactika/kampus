@@ -69,7 +69,7 @@ export function ConversationList({ conversations, me, names, open, onOpen }: Con
       {conversations.map((conversation) => {
         const title = titleOf(conversation, me, names, t);
         return (
-          <ListItemButton key={conversation.id} selected={conversation.id === open} aria-current={conversation.id === open ? "true" : undefined} onClick={() => onOpen(conversation)} sx={{ borderRadius: 2, mb: 0.25, alignItems: "flex-start" }}>
+          <ListItemButton key={conversation.id} selected={conversation.id === open} aria-current={conversation.id === open ? "true" : undefined} onClick={() => onOpen(conversation)} sx={{ borderRadius: "var(--k-shape-borderRadius)", mb: 0.25, alignItems: "flex-start" }}>
             <ListItemAvatar sx={{ minInlineSize: 52 }}>
               <Badge color="error" badgeContent={conversation.unread} max={99} overlap="circular" slotProps={{ badge: { "aria-hidden": true } }}>
                 <Avatar sx={{ bgcolor: "primary.main", color: "primary.contrastText", inlineSize: 40, blockSize: 40, fontSize: "0.95rem" }}>{conversation.kind === "direct" ? initialsOf(title) : <Icon name="groups" size="small" />}</Avatar>

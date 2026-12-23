@@ -40,7 +40,7 @@ use kampus_common::{Error, FieldError, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
-use super::{check_version, optional, required, taken, valid, visibility_of, window_of};
+use super::{arrange_in, check_version, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::CATEGORY_MANAGE;
 use crate::support::fold::folded;
 use crate::support::sort_key;
@@ -384,6 +384,11 @@ impl Courses {
         parent: Option<CategoryId>,
         moving: Option<CategoryId>,
     ) -> Result<Vec<(CategoryId, String)>> {
+        arrange_in(
+            &mut *conn,
+            parent.map_or_else(|| campus.to_string(), |p| p.to_string()),
+        )
+        .await?;
         let rows = sqlx::query(sql(format!(
             "select id, sort_key from {} where campus_id = $1 and parent_id is not distinct from $2
              and id is distinct from $3 order by sort_key",

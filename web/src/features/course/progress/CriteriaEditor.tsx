@@ -41,36 +41,36 @@
  * whoever may not set them reads them only.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, Icon, MultiSelectField, RowList, Row, SectionCard, SelectField, type SelectOption, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, Icon, moved, MultiSelectField, OrderButtons, RowList, Row, SectionCard, SelectField, type SelectOption, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useCourseSearch } from "../../courses/useCourseSearch";
+import { FormDialog } from "../../shell/FormDialog";
+import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 import { describe, KIND_ICONS } from "./criteria";
 import { CRITERION_KINDS, type CriteriaView, type CriterionBody, type CriterionKind, type ModuleView, type Names, type PrerequisitesView } from "./types";
 
 /** The props of `CriteriaEditor`. */
 export interface CriteriaEditorProps {
+  readonly campus: string;
   readonly course: string;
   readonly criteria: CriteriaView;
   readonly prerequisites: PrerequisitesView;
   readonly modules: readonly ModuleView[];
   readonly records: readonly { readonly id: string; readonly title: string }[];
   readonly roles: readonly { readonly id: string; readonly name: string }[];
-  /** The other courses of the campus, each with its category. */
+  /** The other courses already named, by what completes this one or by those it requires. */
   readonly courses: readonly SelectOption[];
   readonly names: Names;
   /** Whether the reader sets what completes the course, or only reads it. */
@@ -104,64 +104,49 @@ function criterionOf(kind: CriterionKind, fields: Fields): CriterionBody | null 
 }
 
 /** `<CriteriaEditor course={id} criteria={…} prerequisites={…} modules={…} records={…} roles={…} courses={…} names={…} />` */
-export function CriteriaEditor({ course, criteria, prerequisites, modules, records, roles, courses, names, editable }: CriteriaEditorProps) {
+export function CriteriaEditor({ campus, course, criteria, prerequisites, modules, records, roles, courses, names, editable }: CriteriaEditorProps) {
   const { t, calendarDay, number } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  // What was last saved, so the bar of changes compares with it and not with a page that is still being read again.
-  const [base, setBase] = useState<CriteriaView>(criteria);
-  const [baseRequires, setBaseRequires] = useState<readonly string[]>(prerequisites.requires);
-  const [draft, setDraft] = useState<CriteriaView>(criteria);
-  const [requires, setRequires] = useState<readonly string[]>(prerequisites.requires);
+  const { busy, run } = useAction({ words: { "403": t("tracking.denied") } });
+  const { draft, change: setDraft, dirty: criteriaChanged, discard: discardCriteria, settle: settleCriteria } = useDraft<CriteriaView>(criteria);
+  const { draft: requires, change: setRequires, dirty: requiresChanged, discard: discardRequires, settle: settleRequires } = useDraft<readonly string[]>(prerequisites.requires);
   const [adding, setAdding] = useState<{ readonly kind: CriterionKind; readonly fields: Fields } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const criteriaChanged = JSON.stringify(draft) !== JSON.stringify(base);
-  const requiresChanged = [...requires].sort().join() !== [...baseRequires].sort().join();
+  const [found, setFound] = useState<readonly SelectOption[]>([]);
+  const guard = useLeaveGuard(editable && (criteriaChanged || requiresChanged));
   // A course required first that the reader does not see stays chosen, named as such, so no change drops it.
   const offered = useMemo<readonly SelectOption[]>(() => {
-    const unseen = [...new Set([...baseRequires, ...requires])].filter((id) => !courses.some((c) => c.value === id));
-    return [...courses, ...unseen.map((id) => ({ value: id, label: t("tracking.course.unseen") }))];
-  }, [courses, baseRequires, requires, t]);
+    const named = [...courses, ...found];
+    return [...named, ...requires.filter((id) => !named.some((c) => c.value === id)).map((id) => ({ value: id, label: t("tracking.course.unseen") }))];
+  }, [courses, found, requires, t]);
+  const chosenCourse = adding?.fields["course"];
+  const search = useCourseSearch({ campus, chosen: useMemo(() => [...requires, ...(chosenCourse ? [chosenCourse] : [])], [requires, chosenCourse]), known: offered, except: course });
+  /** Keeps the names of courses just chosen, whatever is searched next. */
+  const remember = (ids: readonly string[]) => setFound((names) => [...names, ...search.options.filter((one) => ids.includes(one.value) && !offered.some((known) => known.value === one.value))]);
   const known: Names = { ...names, courses: { ...names.courses, ...Object.fromEntries(offered.map((c) => [c.value, c.label])) } };
   const telling = { t, calendarDay, number };
   const list = draft.criteria;
   const added = adding ? criterionOf(adding.kind, adding.fields) : null;
 
-  function move(index: number, by: number) {
-    const next = [...list];
-    const [taken] = next.splice(index, 1);
-    if (!taken) return;
-    next.splice(index + by, 0, taken);
-    setDraft({ ...draft, criteria: next });
-  }
-
+  /** The criteria and the courses required first are saved one after the other, and what could be saved stays saved. */
   async function save() {
-    setBusy(true);
-    let saved = false;
-    let step: "criteria" | "prerequisites" = "criteria";
-    try {
-      if (criteriaChanged) {
-        const stored = await browserApi<CriteriaView>(`/progress/courses/${course}/criteria`, { method: "PUT", body: draft });
-        setBase(stored);
-        setDraft(stored);
-        saved = true;
-      }
-      if (requiresChanged) {
-        step = "prerequisites";
-        const stored = await browserApi<PrerequisitesView>(`/progress/courses/${course}/prerequisites`, { method: "PUT", body: { requires } });
-        setBaseRequires(stored.requires);
-        setRequires(stored.requires);
-        saved = true;
-      }
-      toast(t("tracking.criteria.saved"), "success");
-    } catch (error) {
-      const invalid = step === "prerequisites" ? t("tracking.prerequisites.invalid") : t("tracking.criteria.invalid");
-      const why = error instanceof ApiError && error.code.includes("cycle") ? t("tracking.criteria.cycle") : error instanceof ApiError && error.status === 422 ? invalid : error instanceof ApiError && error.status === 403 ? t("tracking.denied") : t("error.generic");
-      toast(saved ? `${t("tracking.criteria.saved.partly")} ${why}` : why, "danger");
-    } finally {
-      setBusy(false);
-      if (saved) router.refresh();
-    }
+    const cycle = t("tracking.criteria.cycle");
+    const words = (invalid: string) => ({ "progress.criteria_cycle": cycle, "progress.prerequisites_cycle": cycle, "403": t("tracking.denied"), "422": invalid });
+    const criteriaDone =
+      !criteriaChanged ||
+      (await run(
+        async () => {
+          await browserApi(`/progress/courses/${course}/criteria`, { method: "PUT", body: draft });
+          settleCriteria(draft);
+        },
+        { done: requiresChanged ? undefined : t("tracking.criteria.saved"), words: words(t("tracking.criteria.invalid")), refresh: true },
+      ));
+    if (!criteriaDone || !requiresChanged) return;
+    await run(
+      async () => {
+        await browserApi(`/progress/courses/${course}/prerequisites`, { method: "PUT", body: { requires } });
+        settleRequires(requires);
+      },
+      { done: t("tracking.criteria.saved"), words: words(`${criteriaChanged ? `${t("tracking.criteria.saved.partly")} ` : ""}${t("tracking.prerequisites.invalid")}`), refresh: true },
+    );
   }
 
   const field = (key: string) => adding?.fields[key] ?? "";
@@ -206,27 +191,14 @@ export function CriteriaEditor({ course, criteria, prerequisites, modules, recor
                   meta={t(`tracking.kind.${criterion.kind}`)}
                   actions={
                     editable ? (
-                    <Stack direction="row">
-                      <Tooltip title={t("tracking.criteria.up")}>
-                        <span>
-                          <IconButton size="small" aria-label={t("tracking.criteria.up")} disabled={index === 0} onClick={() => move(index, -1)}>
-                            <Icon name="arrow_upward" size="small" />
+                      <Stack direction="row">
+                        <OrderButtons index={index} count={list.length} onMove={(by) => setDraft({ ...draft, criteria: moved(list, index, by) })} labels={{ up: t("tracking.criteria.up"), down: t("tracking.criteria.down") }} />
+                        <Tooltip title={t("tracking.criteria.remove")}>
+                          <IconButton size="small" aria-label={t("tracking.criteria.remove")} onClick={() => setDraft({ ...draft, criteria: list.filter((_, i) => i !== index) })}>
+                            <Icon name="delete" size="small" />
                           </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title={t("tracking.criteria.down")}>
-                        <span>
-                          <IconButton size="small" aria-label={t("tracking.criteria.down")} disabled={index === list.length - 1} onClick={() => move(index, 1)}>
-                            <Icon name="arrow_downward" size="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title={t("tracking.criteria.remove")}>
-                        <IconButton size="small" aria-label={t("tracking.criteria.remove")} onClick={() => setDraft({ ...draft, criteria: list.filter((_, i) => i !== index) })}>
-                          <Icon name="delete" size="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
+                        </Tooltip>
+                      </Stack>
                     ) : null
                   }
                 />
@@ -239,7 +211,7 @@ export function CriteriaEditor({ course, criteria, prerequisites, modules, recor
       </SectionCard>
       <SectionCard icon="school" title={t("tracking.prerequisites.title")} lead={t("tracking.prerequisites.lead")}>
         <Stack spacing={2}>
-          <MultiSelectField label={t("tracking.prerequisites.requires")} width="long" disabled={!editable} options={offered} value={requires} onChange={setRequires} placeholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
+          <MultiSelectField label={t("tracking.prerequisites.requires")} width="long" disabled={!editable} {...search} value={requires} onChange={(ids) => (remember(ids), setRequires(ids))} placeholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
           <Typography variant="body2" color="text.secondary">
             {prerequisites.required_by.length ? t("tracking.prerequisites.required_by", { names: prerequisites.required_by.map((id) => known.courses[id] ?? t("tracking.unknown")).join(", ") }) : t("tracking.prerequisites.required_by.none")}
           </Typography>
@@ -254,61 +226,55 @@ export function CriteriaEditor({ course, criteria, prerequisites, modules, recor
         busy={busy}
         onSave={() => void save()}
         onDiscard={() => {
-          setDraft(base);
-          setRequires(baseRequires);
+          discardCriteria();
+          discardRequires();
         }}
       />
-      <Dialog open={adding !== null} onClose={() => setAdding(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("tracking.criteria.add")}</DialogTitle>
-        <DialogContent>
-          {adding ? (
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              <SelectField label={t("tracking.criteria.kind")} value={adding.kind} onChange={(value) => setAdding({ kind: value as CriterionKind, fields: value === "activity" ? { required: "done" } : {} })} options={CRITERION_KINDS.map((kind) => ({ value: kind, label: t(`tracking.kind.${kind}`) }))} hint={t(`tracking.kind.${adding.kind}.hint`)} />
-              {adding.kind === "activity" ? (
-                <>
-                  <SelectField label={t("tracking.field.module")} value={field("module")} onChange={(value) => set("module", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...modules.map((m) => ({ value: m.id, label: m.title, group: m.section }))]} />
-                  <SelectField
-                    label={t("tracking.field.required")}
-                    value={field("required") || "done"}
-                    onChange={(value) => set("required", value)}
-                    options={[
-                      { value: "done", label: t("tracking.field.required.done") },
-                      { value: "passed", label: t("tracking.field.required.passed") },
-                    ]}
-                  />
-                </>
-              ) : null}
-              {adding.kind === "grade" ? (
-                <>
-                  <SelectField label={t("tracking.field.record")} value={field("record")} onChange={(value) => set("record", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...records.map((r) => ({ value: r.id, label: r.title }))]} />
-                  <TextField label={t("tracking.field.percent")} width="number" inputProps={{ inputMode: "decimal" }} value={field("percent")} onChange={(event) => set("percent", event.target.value)} />
-                </>
-              ) : null}
-              {adding.kind === "date" ? <TextField label={t("tracking.field.date")} type="date" width="medium" value={field("date")} onChange={(event) => set("date", event.target.value)} /> : null}
-              {adding.kind === "duration" ? <TextField label={t("tracking.field.days")} width="number" inputProps={{ inputMode: "numeric" }} value={field("days")} onChange={(event) => set("days", event.target.value)} /> : null}
-              {adding.kind === "role_approval" ? <SelectField label={t("tracking.field.role")} value={field("role")} onChange={(value) => set("role", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...roles.map((r) => ({ value: r.id, label: r.name }))]} /> : null}
-              {adding.kind === "course" ? <SelectField label={t("tracking.field.course")} value={field("course")} onChange={(value) => set("course", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...courses]} searchPlaceholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} /> : null}
-            </Stack>
-          ) : null}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setAdding(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="add"
-            disabled={added === null}
-            onClick={() => {
-              if (!added) return;
-              setDraft({ ...draft, criteria: [...list, added] });
-              setAdding(null);
-            }}
-          >
-            {t("tracking.criteria.add.one")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {guard}
+      <FormDialog
+        open={adding !== null}
+        title={t("tracking.criteria.add")}
+        submit={t("tracking.criteria.add.one")}
+        icon="add"
+        maxWidth="xs"
+        ready={added !== null}
+        onSubmit={() => {
+          if (!added) return;
+          setDraft({ ...draft, criteria: [...list, added] });
+          setAdding(null);
+        }}
+        onClose={() => setAdding(null)}
+      >
+        {adding ? (
+          <>
+            <SelectField label={t("tracking.criteria.kind")} value={adding.kind} onChange={(value) => setAdding({ kind: value as CriterionKind, fields: value === "activity" ? { required: "done" } : {} })} options={CRITERION_KINDS.map((kind) => ({ value: kind, label: t(`tracking.kind.${kind}`) }))} hint={t(`tracking.kind.${adding.kind}.hint`)} />
+            {adding.kind === "activity" ? (
+              <>
+                <SelectField label={t("tracking.field.module")} value={field("module")} onChange={(value) => set("module", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...modules.map((m) => ({ value: m.id, label: m.title, group: m.section }))]} />
+                <SelectField
+                  label={t("tracking.field.required")}
+                  value={field("required") || "done"}
+                  onChange={(value) => set("required", value)}
+                  options={[
+                    { value: "done", label: t("tracking.field.required.done") },
+                    { value: "passed", label: t("tracking.field.required.passed") },
+                  ]}
+                />
+              </>
+            ) : null}
+            {adding.kind === "grade" ? (
+              <>
+                <SelectField label={t("tracking.field.record")} value={field("record")} onChange={(value) => set("record", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...records.map((r) => ({ value: r.id, label: r.title }))]} />
+                <TextField label={t("tracking.field.percent")} width="number" inputProps={{ inputMode: "decimal" }} value={field("percent")} onChange={(event) => set("percent", event.target.value)} />
+              </>
+            ) : null}
+            {adding.kind === "date" ? <TextField label={t("tracking.field.date")} type="date" width="medium" value={field("date")} onChange={(event) => set("date", event.target.value)} /> : null}
+            {adding.kind === "duration" ? <TextField label={t("tracking.field.days")} width="number" inputProps={{ inputMode: "numeric" }} value={field("days")} onChange={(event) => set("days", event.target.value)} /> : null}
+            {adding.kind === "role_approval" ? <SelectField label={t("tracking.field.role")} value={field("role")} onChange={(value) => set("role", value)} options={[{ value: "", label: t("tracking.field.choose") }, ...roles.map((r) => ({ value: r.id, label: r.name }))]} /> : null}
+            {adding.kind === "course" ? <SelectField label={t("tracking.field.course")} value={field("course")} onChange={(value) => (remember([value]), set("course", value))} {...search} searchPlaceholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} /> : null}
+          </>
+        ) : null}
+      </FormDialog>
     </Stack>
   );
 }

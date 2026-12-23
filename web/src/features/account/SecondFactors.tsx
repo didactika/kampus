@@ -40,22 +40,19 @@
  * sign-in is old, and the recovery codes of a first factor are shown once.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
+import { useState } from "react";
 
 import { Button, ConfirmDialog, Row, RowList, SectionCard, TextField, useToast } from "@kampus/ui";
-import { useState, type FormEvent } from "react";
 
 import { browserApi } from "../../api/browser";
 import type { SecondFactor } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
+import { FormDialog } from "../shell/FormDialog";
+import { useAction } from "../shell/useAction";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
-import { StepUpCancelled, useStepUp } from "./StepUp";
+import { useStepUp } from "./StepUp";
 import { TotpDialog, type Added } from "./TotpDialog";
 
 /** The icon of each kind of factor. */
@@ -71,11 +68,7 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
   const [adding, setAdding] = useState<"totp" | "email" | null>(null);
   const [removing, setRemoving] = useState<SecondFactor | null>(null);
   const [renewing, setRenewing] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  function failed(failure: unknown) {
-    if (!(failure instanceof StepUpCancelled)) toast(t("error.generic"), "danger");
-  }
+  const { busy, run } = useAction();
 
   function added(result: Added, kind: SecondFactor["kind"], label: string) {
     setItems((list) => [...list, { id: result.id, kind, label, created_at: new Date().toISOString(), last_used_at: null }]);
@@ -84,82 +77,62 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
     if (result.recovery_codes) setCodes(result.recovery_codes);
   }
 
-  async function addEmail(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const label = String(new FormData(event.currentTarget).get("label") ?? "").trim() || t("factor.method.email");
-    setBusy(true);
-    try {
-      const result = await guard(() => browserApi<Added>("/identity/me/second-factors/email", { method: "POST", body: { label } }));
-      added(result, "email", label);
-    } catch (failure) {
-      failed(failure);
-    } finally {
-      setBusy(false);
-    }
+  function addEmail(form: HTMLFormElement) {
+    const label = String(new FormData(form).get("label") ?? "").trim() || t("factor.method.email");
+    void run(async () => added(await guard(() => browserApi<Added>("/identity/me/second-factors/email", { method: "POST", body: { label } })), "email", label));
   }
 
-  async function remove() {
-    if (!removing) return;
-    setBusy(true);
-    try {
-      await guard(() => browserApi(`/identity/me/second-factors/${removing.id}`, { method: "DELETE" }));
-      setItems((list) => list.filter((f) => f.id !== removing.id));
-      toast(t("factors.removed"), "success");
-      setRemoving(null);
-    } catch (failure) {
-      failed(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const remove = (factor: SecondFactor) =>
+    run(
+      async () => {
+        await guard(() => browserApi(`/identity/me/second-factors/${factor.id}`, { method: "DELETE" }));
+        setItems((list) => list.filter((f) => f.id !== factor.id));
+        setRemoving(null);
+      },
+      { done: t("factors.removed") },
+    );
 
-  async function renew() {
-    setBusy(true);
-    try {
+  const renew = () =>
+    run(async () => {
       const result = await guard(() => browserApi<{ recovery_codes: string[] }>("/identity/me/recovery-codes", { method: "POST" }));
       setRenewing(false);
       setCodes(result.recovery_codes);
-    } catch (failure) {
-      failed(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   return (
     <SectionCard icon="shield" title={t("factors.title")} lead={t("factors.lead")}>
-        {items.length === 0 ? (
-          <EmptyState compact icon="shield" message={t("factors.empty")} />
-        ) : (
-          <RowList label={t("factors.title")}>
-            {items.map((factor) => (
-              <Row
-                key={factor.id}
-                icon={ICONS[factor.kind] ?? "shield"}
-                title={factor.label}
-                meta={<span suppressHydrationWarning>{[t(`factor.method.${factor.kind}`), t("factors.since", { date: date(factor.created_at) }), factor.last_used_at ? t("factors.used", { date: relative(factor.last_used_at) }) : t("factors.unused")].join(" · ")}</span>}
-                actions={
-                  <Button variant="text" tone="danger" icon="delete" size="small" onClick={() => setRemoving(factor)}>
-                    {t("factors.remove")}
-                  </Button>
-                }
-              />
-            ))}
-          </RowList>
-        )}
-        <Stack direction="row" sx={{ mt: 2.5, flexWrap: "wrap", gap: 1 }}>
-          <Button variant="tonal" icon="mobile_lock_portrait" onClick={() => setAdding("totp")}>
-            {t("factors.add.totp")}
+      {items.length === 0 ? (
+        <EmptyState compact icon="shield" message={t("factors.empty")} />
+      ) : (
+        <RowList label={t("factors.title")}>
+          {items.map((factor) => (
+            <Row
+              key={factor.id}
+              icon={ICONS[factor.kind] ?? "shield"}
+              title={factor.label}
+              meta={<span suppressHydrationWarning>{[t(`factor.method.${factor.kind}`), t("factors.since", { date: date(factor.created_at) }), factor.last_used_at ? t("factors.used", { date: relative(factor.last_used_at) }) : t("factors.unused")].join(" · ")}</span>}
+              actions={
+                <Button variant="text" tone="danger" icon="delete" size="small" onClick={() => setRemoving(factor)}>
+                  {t("factors.remove")}
+                </Button>
+              }
+            />
+          ))}
+        </RowList>
+      )}
+      <Stack direction="row" sx={{ mt: 2.5, flexWrap: "wrap", gap: 1 }}>
+        <Button variant="tonal" icon="mobile_lock_portrait" onClick={() => setAdding("totp")}>
+          {t("factors.add.totp")}
+        </Button>
+        <Button variant="outlined" icon="mail" onClick={() => setAdding("email")}>
+          {t("factors.add.email")}
+        </Button>
+        {items.length > 0 ? (
+          <Button variant="text" icon="key" onClick={() => setRenewing(true)}>
+            {t("factors.codes")}
           </Button>
-          <Button variant="outlined" icon="mail" onClick={() => setAdding("email")}>
-            {t("factors.add.email")}
-          </Button>
-          {items.length > 0 ? (
-            <Button variant="text" icon="key" onClick={() => setRenewing(true)}>
-              {t("factors.codes")}
-            </Button>
-          ) : null}
-        </Stack>
+        ) : null}
+      </Stack>
 
       <TotpDialog
         open={adding === "totp"}
@@ -168,25 +141,9 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
         onAdded={(result, label) => added(result, "totp", label)}
       />
 
-      <Dialog open={adding === "email"} onClose={() => setAdding(null)} aria-labelledby="email-factor-title" fullWidth maxWidth="xs">
-        <form onSubmit={(event) => void addEmail(event)}>
-          <DialogTitle id="email-factor-title">{t("factors.add.email")}</DialogTitle>
-          <DialogContent>
-            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
-              {t("factors.email.lead")}
-            </Typography>
-            <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.email")} inputProps={{ maxLength: 64 }} />
-          </DialogContent>
-          <DialogActions>
-            <Button variant="text" onClick={() => setAdding(null)}>
-              {t("action.cancel")}
-            </Button>
-            <Button type="submit" variant="filled" busy={busy}>
-              {t("totp.confirm")}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <FormDialog open={adding === "email"} title={t("factors.add.email")} lead={t("factors.email.lead")} submit={t("totp.confirm")} busy={busy} maxWidth="xs" onSubmit={addEmail} onClose={() => setAdding(null)}>
+        <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.email")} inputProps={{ maxLength: 64 }} />
+      </FormDialog>
 
       <ConfirmDialog
         open={removing !== null}
@@ -194,7 +151,7 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
         confirmLabel={t("factors.remove")}
         cancelLabel={t("action.cancel")}
         busy={busy}
-        onConfirm={() => void remove()}
+        onConfirm={() => removing && void remove(removing)}
         onClose={() => setRemoving(null)}
       >
         {t("factors.remove.body", { label: removing?.label ?? "" })}

@@ -34,27 +34,6 @@
 
 "use client";
 
-/** What a page of a campus shows when it fails: a message, and a way to try again; the frame keeps working. */
+/** What a page of a campus shows when it fails, inside the frame of the campus. */
 
-import Alert from "@mui/material/Alert";
-import Stack from "@mui/material/Stack";
-
-import { Button } from "@kampus/ui";
-
-import { useI18n } from "../../i18n/I18nProvider";
-
-/** The page that failed. */
-export default function CampusError({ error, reset }: { readonly error: Error & { digest?: string }; readonly reset: () => void }) {
-  const { t } = useI18n();
-  const denied = error.message === "permission_denied";
-  return (
-    <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
-      <Alert severity="error" role="alert">
-        {denied ? t("error.denied") : t("error.generic")}
-      </Alert>
-      <Button variant="tonal" icon="refresh" onClick={reset}>
-        {t("error.retry")}
-      </Button>
-    </Stack>
-  );
-}
+export { PageFailure as default } from "../../features/shell/PageStates";

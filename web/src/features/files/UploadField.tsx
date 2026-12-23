@@ -46,13 +46,13 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button, Icon } from "@kampus/ui";
 
-import { ApiError } from "../../api/problem";
+import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
-import { type Destination, type FileView, sizeText, uploadFile } from "./upload";
+import { type Destination, type FileView, sizeText, uploadFile, uploadWords } from "./upload";
 
 /** A file being added. */
 interface Item {
@@ -86,24 +86,31 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
   const [over, setOver] = useState(false);
   const patch = (key: number, change: Partial<Item>) => setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
 
-  const problemOf = (error: unknown): string => {
-    if (!(error instanceof ApiError)) return t("files.failed");
-    if (error.code === "files.too_large") return t("files.too_large", { size: sizeText(Number(error.params["max_size"] ?? 0), language) });
-    if (error.code === "files.type_not_allowed") return t("files.type_not_allowed");
-    if (error.code === "files.quota_exceeded") return t("files.quota_exceeded");
-    if (error.status === 0) return t("files.network");
-    return t("files.failed");
-  };
+  const problemOf = (failure: unknown): string => explain(t, failure, uploadWords(t, language, failure), t("files.failed")) ?? t("files.failed");
+
+  // Leaving the page stops what is still being sent, which nobody would complete.
+  const sending = useRef(new Map<number, () => void>());
+  useEffect(() => {
+    const running = sending.current;
+    return () => {
+      for (const stop of running.values()) stop();
+    };
+  }, []);
 
   function start(file: File, key = (counter += 1)) {
-    const sending = uploadFile(file, { area, scope }, (share) => patch(key, { share }));
-    setItems((list) => [...list.filter((i) => i.key !== key), { key, file, share: 0, state: "sending", abort: sending.abort }]);
-    sending.done.then(
+    const sent = uploadFile(file, { area, scope }, (share) => patch(key, { share }));
+    sending.current.set(key, sent.abort);
+    setItems((list) => [...list.filter((i) => i.key !== key), { key, file, share: 0, state: "sending", abort: sent.abort }]);
+    sent.done.then(
       (made) => {
+        sending.current.delete(key);
         patch(key, { state: "done", share: 1 });
         onUploaded(made);
       },
-      (error: unknown) => patch(key, { state: "failed", problem: problemOf(error) }),
+      (failure: unknown) => {
+        sending.current.delete(key);
+        patch(key, { state: "failed", problem: problemOf(failure) });
+      },
     );
   }
 
@@ -124,7 +131,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
           setOver(false);
           add(event.dataTransfer.files);
         }}
-        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: 3, p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
+        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
       >
         <Stack spacing={1} sx={{ alignItems: "center" }}>
           <Icon name="cloud_upload" />
@@ -143,7 +150,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
       {items.length ? (
         <Box component="ul" aria-label={t("files.list")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
           {items.map((item) => (
-            <Box component="li" key={item.key} sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, border: 1, borderColor: "divider", borderRadius: 2 }}>
+            <Box component="li" key={item.key} sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
               <Icon name={item.state === "done" ? "check_circle" : item.state === "failed" ? "error" : "description"} size="small" />
               <Box sx={{ flex: 1, minInlineSize: 0 }}>
                 <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>

@@ -32,7 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Integration tests: against an S3-compatible store (`KAMPUS_TEST_S3_ENDPOINT`, bucket `kampus-test`).
+//! Integration tests: on the local disk and against an S3-compatible store (`KAMPUS_TEST_S3_ENDPOINT`, bucket
+//! `kampus-test`).
 //! One file per topic of `kampus-storage-opendal`.
 
 #![allow(
@@ -41,5 +42,6 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod left_behind;
 mod signed_links;
 mod silent_store;

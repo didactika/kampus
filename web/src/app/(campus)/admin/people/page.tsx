@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../api/server";
 import type { Me } from "../../../../api/types";
 import { AccountsList } from "../../../../features/admin/people/AccountsList";
+import { accountsAddress, EVERYONE } from "../../../../features/admin/people/query";
 import { EmptyState } from "../../../../features/shell/EmptyState";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
@@ -49,11 +50,17 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t("admin.page.people")} · ${t("admin.title")}` };
 }
 
-/** The accounts of the campus of the person. */
-export default async function PeoplePage() {
-  const campus = (await signedInAccount()).campus;
-  const { t } = await requestI18n();
-  const first = await optional<{ readonly items: readonly Me[]; readonly next: string | null } | null>(`/identity/campuses/${campus}/accounts?limit=25`, null);
+/** The props of the page. */
+interface PeopleProps {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The accounts of the campus of the person, those the address asks for. */
+export default async function PeoplePage({ searchParams }: PeopleProps) {
+  const [{ campus }, { t }, params] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
+  const one = (name: keyof typeof EVERYONE) => (typeof params[name] === "string" ? params[name] : EVERYONE[name]);
+  const address = accountsAddress(campus, { q: one("q"), status: one("status"), kind: one("kind") });
+  const first = await optional<{ readonly items: readonly Me[]; readonly next: string | null } | null>(address, null);
   if (!first) return <EmptyState icon="groups" message={t("admin.people.denied")} />;
-  return <AccountsList campus={campus} first={first} />;
+  return <AccountsList campus={campus} address={address} first={first} />;
 }

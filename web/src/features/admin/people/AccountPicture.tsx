@@ -44,45 +44,31 @@ import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ConfirmDialog, Icon, useToast } from "@kampus/ui";
+import { ConfirmDialog, Icon } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAccountPicture } from "../../files/useAccountPicture";
+import { useAction } from "../../shell/useAction";
 
 /** `<AccountPicture account={id} initials="AL" name="Ada Lovelace" />` */
 export function AccountPicture({ account, initials, name }: { readonly account: string; readonly initials: string; readonly name: string }) {
   const { t } = useI18n();
-  const toast = useToast();
-  const [url, setUrl] = useState<string | null>(null);
+  const { url, again } = useAccountPicture(account);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction();
 
-  useEffect(() => {
-    let current = true;
-    browserApi<{ readonly file: string }>(`/users/accounts/${account}/picture`)
-      .then((picture) => browserApi<{ readonly url: string }>(`/files/files/${picture.file}/url`, { method: "POST" }))
-      .then((signed) => current && setUrl(signed.url))
-      .catch(() => current && setUrl(null));
-    return () => {
-      current = false;
-    };
-  }, [account]);
-
-  async function remove() {
-    setBusy(true);
-    try {
-      await browserApi(`/users/accounts/${account}/picture`, { method: "DELETE" });
-      setUrl(null);
-      toast(t("admin.people.picture.removed"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
-  }
+  const remove = () =>
+    run(
+      async () => {
+        await browserApi(`/users/accounts/${account}/picture`, { method: "DELETE" });
+        setAsking(false);
+        again();
+      },
+      { done: t("admin.people.picture.removed") },
+    );
 
   return (
     <Box sx={{ position: "relative", flexShrink: 0 }}>
@@ -109,7 +95,7 @@ export function AccountPicture({ account, initials, name }: { readonly account: 
         open={asking}
         title={t("admin.people.picture.remove.title", { name })}
         confirmLabel={t("admin.people.picture.remove")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => void remove()}

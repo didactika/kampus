@@ -38,8 +38,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { optional } from "../../../api/server";
 import { AuthFrame } from "../../../features/session/AuthFrame";
 import { currentAccount } from "../../../features/session/current-account";
+import type { SignInOptions } from "../../../features/session/ProviderButtons";
 import { SignInForm } from "../../../features/session/SignInForm";
 import { requestI18n } from "../../../i18n/server";
 
@@ -52,15 +54,21 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Why a person is asked to sign in again, by the `changed` of the address. */
 const NOTICES: Readonly<Record<string, string>> = { password: "signin.notice.password" };
 
+/** Why a sign-in through a provider did not end well, by the `problem` of the address. */
+const REFUSALS: Readonly<Record<string, string>> = {
+  "identity.external_identity_not_linked": "signin.problem.unknown",
+  "identity.oidc_refused": "signin.problem.refused",
+};
+
 /** Signs a person in; someone already signed in goes to the campus. */
 export default async function SignInPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (await currentAccount()) redirect("/");
-  const { t } = await requestI18n();
-  const changed = (await searchParams)["changed"];
+  const [{ t }, { changed, problem }, options] = await Promise.all([requestI18n(), searchParams, optional<SignInOptions>("/identity/auth/options", { self_sign_up: false, providers: [] })]);
   const notice = typeof changed === "string" && NOTICES[changed] ? t(NOTICES[changed]) : undefined;
+  const refusal = typeof problem === "string" ? t(REFUSALS[problem] ?? "signin.problem.other") : undefined;
   return (
     <AuthFrame>
-      <SignInForm notice={notice} />
+      <SignInForm notice={notice} refusal={refusal} options={options} />
     </AuthFrame>
   );
 }

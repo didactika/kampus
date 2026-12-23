@@ -75,7 +75,7 @@ export function DayList({ days, columns, today, items, dayLabel, nothing, render
         const key = dayKey(day);
         const here = items.get(key) ?? [];
         return (
-          <Box component="li" key={key} sx={{ minInlineSize: 0, border: columns ? 1 : 0, borderColor: key === today ? "primary.main" : "divider", borderRadius: 2, p: columns ? 1 : 0, minBlockSize: columns ? { md: 220 } : undefined }}>
+          <Box component="li" key={key} sx={{ minInlineSize: 0, border: columns ? 1 : 0, borderColor: key === today ? "primary.main" : "divider", borderRadius: "var(--k-shape-borderRadius)", p: columns ? 1 : 0, minBlockSize: columns ? { md: 220 } : undefined }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 0.75 }}>
               <Typography component="h3" variant="subtitle2" color={key === today ? "primary.main" : "text.primary"} aria-current={key === today ? "date" : undefined}>
                 {dayLabel(day)}

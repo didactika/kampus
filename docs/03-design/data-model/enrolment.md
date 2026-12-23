@@ -26,11 +26,17 @@ PostgreSQL schema `enrol`, owned by `kampus-enrol`, following DEC-014, DEC-021, 
 | `enrolment_group_member` | `instance_id` FK (`CASCADE`), `group_id` FK → `courses.group` (`CASCADE`), `account_id` FK → `identity.account` | PK (`instance_id`, `group_id`, `account_id`): the memberships an instance owns; the membership in `courses.group_member` has origin `enrol` and goes when no instance owns it any more (DEC-038) |
 | `request` | `id`, `instance_id` FK (`CASCADE`), `account_id` FK, `message`, `group_id` (the group of the key given), `state`, `decided_by`, `decided_at`, `reason`, `created_at` | partial `UNIQUE` (`instance_id`, `account_id`) where state is `pending` |
 | `expiry_outcome` | `id`, `enrolment_id` FK (`SET NULL`), `instance_id`, `account_id`, `action`, `at` | Append-only (RN-068); kept when the enrolment is removed |
-| `self_attempt` | `id`, `instance_id`, `account_id`, `address`, `succeeded`, `at` | Throttling of key attempts: five wrong keys an hour per person and instance (RN-064); purged after retention |
+| `self_attempt` | `id`, `instance_id`, `account_id`, `address`, `succeeded`, `at` | Throttling of key attempts: five wrong keys an hour per person and instance, and fifty per address (RN-064). An attempt is written before the key is compared, so many at once do not go past the limit; the job `enrol.purge_attempts` deletes those older than thirty days |
 
 ## Active participation (RN-060)
 
 One query answers "is this person an active participant of this course": an `EXISTS` over `enrolment` joined to `instance` with `status = 'active'`, `enabled`, and `now()` (the database clock) within the period. Its result is cached per person and course for the request and invalidated by `enrol.*` events.
+
+## One transaction per enrolment
+
+An enrolment, the grant of its role, the groups it gives and its event are written in one transaction, under the lock of its instance. Expiry and the synchronisation of a system group take one person at a time in a transaction of their own, check again under the lock and go on past one that fails. Disabling an instance takes back the roles of its enrolments and enabling it gives them again, without changing the enrolments.
+
+The enrolments of a course are listed a page at a time, ordered by the names their people show and found by words of those names, ignoring case and accents.
 
 ## Anti-patterns avoided (DEC-014)
 

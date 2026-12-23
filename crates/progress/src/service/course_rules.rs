@@ -35,11 +35,10 @@
 //! The rules of every course module of a course at once, read in one query: what the page of a course needs to
 //! offer marking done, and what tells the course modules that count towards progress.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kampus_access::Actor;
-use kampus_activities::ModuleId as Module;
-use kampus_activities::ModuleId;
+use kampus_activities::{Module, ModuleId};
 use kampus_common::Result;
 use kampus_courses::CourseId;
 use sqlx::Row;
@@ -56,8 +55,14 @@ impl Progress {
     ///
     /// `not_found` for a course the actor does not see.
     pub async fn course_rules(&self, actor: &Actor, course: CourseId) -> Result<Vec<ModuleRules>> {
-        let seen = self.seen_modules(actor, course).await?;
-        let modules: Vec<uuid::Uuid> = seen.iter().map(|(module, _)| module.as_uuid()).collect();
+        self.seen_course(actor, course).await?;
+        let modules = self.activities.course_modules(actor, course).await?;
+        self.rules_of(&modules).await
+    }
+
+    /// The rules of each of some course modules, in their order; one that requires nothing is left out.
+    async fn rules_of(&self, modules: &[Module]) -> Result<Vec<ModuleRules>> {
+        let modules: Vec<uuid::Uuid> = modules.iter().map(|m| m.id.as_uuid()).collect();
         let rows = sqlx::query(sql(format!(
             "select course_module_id, kind from {} where course_module_id = any($1) order by kind",
             self.table("rule")
@@ -84,22 +89,6 @@ impl Progress {
         Ok(modules.iter().filter_map(|m| found.remove(m)).collect())
     }
 
-    /// The course modules of a course the actor sees, in its order, each with its scope.
-    async fn seen_modules(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-    ) -> Result<Vec<(Module, kampus_access::ScopeId)>> {
-        self.seen_course(actor, course).await?;
-        let mut modules = Vec::new();
-        for section in self.courses.sections(actor, course).await? {
-            for module in self.activities.modules(actor, section.id).await? {
-                modules.push((module.id, module.scope));
-            }
-        }
-        Ok(modules)
-    }
-
     /// The course modules of a course the actor marks done themselves, each with whether they marked it: those
     /// that ask for it where the actor may mark, and none when progress does not follow them there.
     ///
@@ -114,21 +103,24 @@ impl Progress {
         if !self.tracked_one(&found, person).await? {
             return Ok(Vec::new());
         }
-        let asking: Vec<Module> = self
-            .course_rules(actor, course)
+        let modules = self.activities.course_modules(actor, course).await?;
+        let asking: HashSet<ModuleId> = self
+            .rules_of(&modules)
             .await?
             .into_iter()
             .filter(|r| r.kinds.contains(&RuleKind::Manual))
             .map(|r| r.course_module)
             .collect();
         // Marking is allowed or refused in the scope of each course module, as the mark itself checks it.
-        let mut manual: Vec<Module> = Vec::new();
-        for (module, scope) in self.seen_modules(actor, course).await? {
-            if asking.contains(&module) && self.access.check(actor, MARK_OWN, scope).await?.allowed {
-                manual.push(module);
-            }
-        }
-        let ids: Vec<uuid::Uuid> = manual.iter().map(Module::as_uuid).collect();
+        let asking: Vec<Module> = modules.into_iter().filter(|m| asking.contains(&m.id)).collect();
+        let scopes: Vec<kampus_access::ScopeId> = asking.iter().map(|m| m.scope).collect();
+        let allowed = self.access.allowed_among(actor, MARK_OWN, &scopes).await?;
+        let manual: Vec<ModuleId> = asking
+            .iter()
+            .filter(|m| allowed.contains(&m.scope))
+            .map(|m| m.id)
+            .collect();
+        let ids: Vec<uuid::Uuid> = manual.iter().map(ModuleId::as_uuid).collect();
         let marked: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select course_module_id from {} where course_module_id = any($1) and account_id = $2 and kind = 'manual'",
             self.table("signal")

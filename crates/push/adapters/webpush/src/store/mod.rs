@@ -43,7 +43,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kampus_common::net::is_public;
 use kampus_common::{AdapterSettings, Error, FieldError, Result};
-use kampus_push::{Device, Outcome, Pusher, check_payload};
+use kampus_push::{Device, MISCONFIGURED, Outcome, Pusher, check_payload};
 use p256::PublicKey;
 use p256::ecdsa::SigningKey;
 
@@ -217,6 +217,9 @@ impl Pusher for WebPush {
         match response.status().as_u16() {
             200..=299 => Ok(Outcome::Delivered),
             404 | 410 => Ok(Outcome::Gone),
+            status @ (401 | 403) => {
+                Err(Error::unavailable(MISCONFIGURED).with_param("status", status.to_string()))
+            }
             400..=499 if response.status().as_u16() != 429 => Err(refused("refused")),
             status => Err(failed("status").with_param("status", status.to_string())),
         }

@@ -35,7 +35,8 @@
 /**
  * One design across the client: the patterns of the design system are used, not drawn again. A soft icon tile is the
  * IconTile of `@kampus/ui`; the title of a page comes from the head of its page (PageHeader, the head of a course, the
- * head of a screen of access, the brand panel), never from a heading written by hand.
+ * head of a screen of access, the brand panel), never from a heading written by hand. Corners come from the shape of
+ * the theme by name, as a number is read as a multiple of its radius.
  */
 
 import fs from 'node:fs';
@@ -78,6 +79,7 @@ export function checkDesign(root) {
     const rel = path.relative(root, file).split(path.sep).join('/');
     const text = fs.readFileSync(file, 'utf8');
     if (text.includes('gradient-soft')) problems.push(`${rel}: a soft icon tile is the IconTile of @kampus/ui, not drawn again`);
+    if (/borderRadius: [1-9]/.test(text)) problems.push(`${rel}: corners come from the shape of the theme, such as "var(--k-shape-large)", not a number`);
     if (/<Typography[^>]*variant="h1"/.test(text) && !HEADS.includes(rel)) problems.push(`${rel}: the title of a page comes from PageHeader, not a heading written by hand`);
   }
   return { problems, summary: `${files.length} file(s) of the client keep one design` };

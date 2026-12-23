@@ -95,14 +95,3 @@ export type TemplateTab = (typeof TEMPLATE_TABS)[number];
 export function labelOf(template: Pick<TemplateSummary, "labels" | "code">, language: string): string {
   return template.labels[language] ?? Object.values(template.labels)[0] ?? template.code;
 }
-
-/** A code made from a name: lower case letters, digits and underscores. */
-export function codeOf(name: string): string {
-  const folded = name
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  return folded.slice(0, 60) || "template";
-}

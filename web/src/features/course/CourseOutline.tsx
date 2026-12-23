@@ -123,7 +123,7 @@ export function CourseOutline({ sections, modules, progress, marks = [], collaps
                     return (
                       <ListItem key={module.id} disableGutters sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
                         <ListItemIcon sx={{ minInlineSize: 48 }}>
-                          <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: 2, bgcolor: isDone(state) ? "success.container" : "primary.container", color: isDone(state) ? "success.onContainer" : "primary.onContainer" }}>
+                          <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: isDone(state) ? "success.container" : "primary.container", color: isDone(state) ? "success.onContainer" : "primary.onContainer" }}>
                             <Icon name={isDone(state) ? "check" : (TYPE_ICONS[module.type] ?? "auto_stories")} size="small" />
                           </Box>
                         </ListItemIcon>

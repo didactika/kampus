@@ -61,6 +61,12 @@ export type Section = Schema<"Section">;
 export type CourseModule = Schema<"Module">;
 /** A grade of the person. */
 export type Grade = Schema<"Grade">;
+/** A place in a course the person asked for. */
+export type OwnRequest = Schema<"OwnRequest">;
+/** A version of a scale to grade with. */
+export type Scale = Schema<"Scale">;
+/** The letters of a place. */
+export type LetterSet = Schema<"LetterSet">;
 /** What the records of a course hold. */
 export type Tree = Schema<"Tree">;
 /** The state of the person on a course module. */

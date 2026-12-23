@@ -32,19 +32,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The events notify publishes: a notification reached the inbox of a person.
+//! The events notify publishes: a notification reached a person, or one of its deliveries was given up.
 
 use kampus_module::EventDeclaration;
 
 /// A notification was delivered to the inbox of a person.
 pub const DELIVERED: &str = "notify.delivered";
 
+/// The delivery of a notification by email or push was given up.
+pub const DELIVERY_DEAD: &str = "notify.delivery_dead";
+
 /// The events of this module.
-pub const EVENTS: &[EventDeclaration] = &[EventDeclaration {
-    code: DELIVERED,
-    version: 1,
-    summary: "A notification was delivered to the inbox of a person",
-    fields: &["notification", "type", "recipient"],
-    audited: false,
-    personal_fields: &["recipient"],
-}];
+pub const EVENTS: &[EventDeclaration] = &[
+    EventDeclaration {
+        code: DELIVERED,
+        version: 1,
+        summary: "A notification was delivered to the inbox of a person",
+        fields: &["notification", "type", "recipient"],
+        audited: false,
+        personal_fields: &["recipient"],
+    },
+    EventDeclaration {
+        code: DELIVERY_DEAD,
+        version: 1,
+        summary: "The delivery of a notification by email or push was given up",
+        fields: &["notification", "type", "recipient", "channel", "error"],
+        audited: false,
+        personal_fields: &["recipient"],
+    },
+];

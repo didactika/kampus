@@ -42,10 +42,6 @@
  */
 
 import Box from "@mui/material/Box";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -54,11 +50,13 @@ import Alert from "@mui/material/Alert";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Icon, RowList, Row, SectionCard, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, RowList, Row, SectionCard, StatusBadge, TextField } from "@kampus/ui";
 
 import type { CourseModule, Section } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
 import { addModule, addSection, copyModule, deleteModule, deleteSection, emptyFromBin, moveModule, moveSection, restoreModule, restoreSection, saveSection } from "./builder-api";
 import { DRAGGED_MODULE, ModuleRow } from "./ModuleRow";
 import { ModuleDialog } from "./ModuleDialog";
@@ -97,8 +95,7 @@ function depthOf(section: Section, all: readonly Section[]): number {
 export function CourseBuilder({ course, sections, modules, types, bin, groups, records }: CourseBuilderProps) {
   const { t, relative } = useI18n();
   const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("builder.failed") });
   const [editing, setEditing] = useState<CourseModule | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [naming, setNaming] = useState<{ readonly section: Section | null; readonly parent: string | null } | null>(null);
@@ -110,58 +107,32 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
   const moduleById = (id: string) => Object.values(modules).flat().find((m) => m.id === id);
   const siblings = (section: Section) => sections.filter((s) => s.parent === section.parent);
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      router.refresh();
-    } catch {
-      toast(t("builder.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
 
-  async function add(type: ModuleType) {
+  const add = (type: ModuleType) => {
     const section = adding;
     setAdding(null);
-    if (!section) return;
-    setBusy(true);
-    try {
-      const made = await addModule(section, type.code, typeName(t, type));
-      router.refresh();
-      setEditing(made);
-    } catch {
-      toast(t("builder.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    if (section) void run(async () => setEditing(await addModule(section, type.code, typeName(t, type))));
+  };
 
-  async function name() {
-    if (!naming) return;
-    const { section, parent } = naming;
-    await act(
-      () => (section ? saveSection(section, { title: names.title.trim() || null, summary: names.summary.trim() || null, shown: names.shown }) : addSection(course.id, names.title.trim(), parent)),
-      section ? t("builder.section.saved") : t("builder.section.added"),
+  const name = () =>
+    naming &&
+    run(
+      async () => {
+        const { section, parent } = naming;
+        if (section) await saveSection(section, { title: names.title.trim() || null, summary: names.summary.trim() || null, shown: names.shown });
+        else await addSection(course.id, names.title.trim(), parent);
+        setNaming(null);
+      },
+      { done: naming.section ? t("builder.section.saved") : t("builder.section.added") },
     );
-    setNaming(null);
-  }
 
-  async function remove(section: Section) {
-    setRemoving(null);
-    setBusy(true);
-    try {
+  const remove = (section: Section) =>
+    run(async () => {
       await deleteSection(section);
+      setRemoving(null);
       setUndone(section);
-      router.refresh();
-    } catch {
-      toast(t("builder.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   /** A course module dragged onto another goes before it, in its section. */
   const dropBefore = (target: CourseModule) => (dragged: string) => {
@@ -192,7 +163,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
         <Alert
           severity="info"
           action={
-            <Button variant="text" size="small" busy={busy} onClick={() => void act(() => restoreSection(undone.id), t("builder.section.restored")).then(() => setUndone(null))}>
+            <Button variant="text" size="small" busy={busy} onClick={() => void act(() => restoreSection(undone.id), t("builder.section.restored")).then((done) => done && setUndone(null))}>
               {t("builder.restore")}
             </Button>
           }
@@ -302,7 +273,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
                     ))}
                   </Box>
                 ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 2, textAlign: "center" }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", textAlign: "center" }}>
                     {t("builder.section.empty")}
                   </Typography>
                 )}
@@ -344,7 +315,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
           </Typography>
         )}
       </SectionCard>
-      <TypePicker types={types} open={adding !== null} onClose={() => setAdding(null)} onChoose={(type) => void add(type)} />
+      <TypePicker types={types} open={adding !== null} onClose={() => setAdding(null)} onChoose={add} />
       <ModuleDialog
         module={editing}
         type={editing ? typeOf(editing.type) : undefined}
@@ -355,39 +326,32 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
           router.refresh();
         }}
       />
-      <Dialog open={naming !== null} onClose={() => setNaming(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{naming?.section ? t("builder.section.edit") : naming?.parent ? t("builder.section.sub") : t("builder.section.add")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label={t("builder.section.title")} required autoFocus width="long" value={names.title} onChange={(event) => setNames({ ...names, title: event.target.value })} />
-            {naming?.section ? (
-              <>
-                <TextField label={t("builder.section.summary")} multiline minRows={2} value={names.summary} onChange={(event) => setNames({ ...names, summary: event.target.value })} />
-                <FormControlLabel control={<Switch checked={names.shown} onChange={(event) => setNames({ ...names, shown: event.target.checked })} />} label={t("builder.section.shown")} />
-              </>
-            ) : null}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setNaming(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" icon="check" busy={busy} disabled={!names.title.trim()} onClick={() => void name()}>
-            {naming?.section ? t("builder.save") : t("builder.section.create")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={naming !== null}
+        title={naming?.section ? t("builder.section.edit") : naming?.parent ? t("builder.section.sub") : t("builder.section.add")}
+        submit={naming?.section ? t("builder.save") : t("builder.section.create")}
+        busy={busy}
+        ready={Boolean(names.title.trim())}
+        onSubmit={() => void name()}
+        onClose={() => setNaming(null)}
+      >
+        <TextField label={t("builder.section.title")} required autoFocus width="long" value={names.title} error={problems["title"]} onChange={(event) => (forget("title"), setNames({ ...names, title: event.target.value }))} />
+        {naming?.section ? (
+          <>
+            <TextField label={t("builder.section.summary")} multiline minRows={2} value={names.summary} error={problems["summary"]} onChange={(event) => (forget("summary"), setNames({ ...names, summary: event.target.value }))} />
+            <FormControlLabel control={<Switch checked={names.shown} onChange={(event) => setNames({ ...names, shown: event.target.checked })} />} label={t("builder.section.shown")} />
+          </>
+        ) : null}
+      </FormDialog>
       <ConfirmDialog
         open={purging !== null}
         title={t("builder.purge.title", { name: purging?.title ?? "" })}
         confirmLabel={t("builder.purge")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
-          const item = purging;
-          setPurging(null);
-          if (item) void act(() => emptyFromBin(item.module), t("builder.purged"));
+          if (purging) void act(() => emptyFromBin(purging.module), t("builder.purged")).then((done) => done && setPurging(null));
         }}
         onClose={() => setPurging(null)}
       >
@@ -397,7 +361,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
         open={removing !== null}
         title={t("builder.section.delete.title", { name: removing?.title ?? t("builder.section.untitled") })}
         confirmLabel={t("builder.delete")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => removing && void remove(removing)}
