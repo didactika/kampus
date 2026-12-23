@@ -39,7 +39,7 @@
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use kampus_access::{Access, PrincipalId, ScopeId};
+use kampus_access::{Access, Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, FieldError, Result};
 use kampus_courses::Courses;
 use kampus_customise::{AudienceGroups, AudienceView, Audiences, NoAudiences, TemplateId};
@@ -87,6 +87,13 @@ impl GroupAudiences {
 
 #[async_trait]
 impl Audiences for GroupAudiences {
+    async fn sees(&self, reader: &Actor, scope: ScopeId) -> Result<bool> {
+        match self.bound.get() {
+            Some((_, courses)) => courses.sees(reader, scope).await,
+            None => NoAudiences.sees(reader, scope).await,
+        }
+    }
+
     async fn reaching_in(
         &self,
         conn: &mut PgConnection,

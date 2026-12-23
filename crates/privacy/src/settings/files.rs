@@ -35,7 +35,7 @@
 //! The file area privacy keeps: the packages of exports, readable only by the person who asked for them
 //! while the request has not expired.
 
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::permissions::REQUEST_MANAGE;
 use crate::{PACKAGE_AREA, Privacy};
@@ -51,6 +51,10 @@ pub const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["application/json"],
     upload_permission: REQUEST_MANAGE,
     readable,
+    owner: Some(FileOwner {
+        table: "request",
+        column: "package_file_id",
+    }),
 }];
 
 /// Whether someone may read a package: the person who asked for it, until it expires.

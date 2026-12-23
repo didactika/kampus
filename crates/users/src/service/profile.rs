@@ -267,24 +267,33 @@ impl Users {
 
 impl Users {
     /// The accounts of a campus whose name holds some words, in their display name or their given and family
-    /// names: for a module that already decided whom the caller may look for.
+    /// names, and only those `within` a set when it is given: for a module that already decided whom the caller may
+    /// look for.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
-    pub async fn named_like(&self, campus: ScopeId, words: &str, limit: u32) -> Result<Vec<AccountId>> {
+    pub async fn named_like(
+        &self,
+        campus: ScopeId,
+        words: &str,
+        within: Option<&[AccountId]>,
+        limit: u32,
+    ) -> Result<Vec<AccountId>> {
         if words.trim().is_empty() {
             return Ok(Vec::new());
         }
         let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select account_id from {} where campus_id = $1
                and (display_name ilike $2 or concat_ws(' ', given_name, family_name) ilike $2)
+               and ($4::uuid[] is null or account_id = any($4))
              order by account_id limit $3",
             self.table("profile")
         )))
         .bind(campus.as_uuid())
         .bind(kampus_identity::service::directory::containing(words))
         .bind(i64::from(limit))
+        .bind(within.map(|w| w.iter().map(AccountId::as_uuid).collect::<Vec<_>>()))
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

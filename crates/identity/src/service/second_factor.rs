@@ -41,6 +41,7 @@ use sqlx::{PgConnection, Row};
 
 use crate::service::one_time::Purpose;
 use crate::service::session::{Client, NewSession};
+use crate::service::sign_in::{Attempt, Outcome, Tried, name_hash};
 use crate::support::secret::{random_bytes, token_hash};
 use crate::support::totp;
 use crate::{
@@ -56,6 +57,9 @@ const RECOVERY_CODES: usize = 10;
 
 /// The characters of recovery codes: no look-alikes such as `0` and `o`.
 const RECOVERY_ALPHABET: &[u8; 31] = b"abcdefghjkmnpqrstuvwxyz23456789";
+
+/// How many codes by email an account receives per hour at most.
+const CODES_PER_HOUR: i64 = 10;
 
 /// How long an email code lasts.
 const EMAIL_CODE_LIFETIME: time::Duration = time::Duration::minutes(10);
@@ -325,7 +329,7 @@ impl Identity {
     }
 
     /// Sends a code by email for a sign-in waiting for its second factor, when the account has that
-    /// factor; the answer is the same otherwise.
+    /// factor; the answer is the same otherwise, and when it received too many in the last hour.
     ///
     /// # Errors
     ///
@@ -338,6 +342,12 @@ impl Identity {
         let (true, Some(email)) = (kinds.contains(&FactorKind::Email), account.email.clone()) else {
             return Ok(());
         };
+        if !self
+            .may_write_in(&mut tx, account.campus, &format!("code:{id}"), CODES_PER_HOUR)
+            .await?
+        {
+            return Ok(());
+        }
         let code = self
             .issue_code_in(&mut tx, id, Purpose::EmailCode, EMAIL_CODE_LIFETIME)
             .await?;
@@ -353,7 +363,7 @@ impl Identity {
     }
 
     /// Completes a sign-in with its second factor. The challenge works once: a wrong
-    /// factor ends it, counts as a failed sign-in, and the person signs in again.
+    /// factor ends it, counts as a failed sign-in, and the person signs in again. While throttled the challenge stays.
     ///
     /// # Errors
     ///
@@ -365,25 +375,16 @@ impl Identity {
         proof: Proof,
         client: &Client,
     ) -> Result<Completed> {
+        let account = self
+            .read_account(self.peek(Purpose::SecondFactor, challenge).await?)
+            .await?;
+        let policy = self.policies.policy(account.campus).await?;
+        let attempt = self
+            .begin_attempt_of(&account, &policy, client.address.as_deref())
+            .await?;
         let mut tx = self.db.begin().await?;
         let id = self.consume_in(&mut tx, Purpose::SecondFactor, challenge).await?;
         let account = self.lock_account_in(&mut tx, id).await?;
-        let policy = self.policies.policy_in(&mut tx, account.campus).await?;
-        let name = account.username.clone().unwrap_or_default();
-        let address = client.address.as_deref();
-        if let Some(retry_after) = self
-            .throttled(
-                account.campus,
-                &policy,
-                Some(id),
-                &crate::service::sign_in::name_hash(account.campus, &name),
-                address,
-            )
-            .await?
-        {
-            tx.commit().await.map_err(kampus_db::classify)?;
-            return Err(crate::service::sign_in::throttled_error(retry_after));
-        }
         if account.status != AccountStatus::Active || account.kind != AccountKind::Person {
             tx.commit().await.map_err(kampus_db::classify)?;
             return Err(failed());
@@ -391,17 +392,37 @@ impl Identity {
         let outcome = self.check_proof_in(&mut tx, &account, &proof, true).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         let Some(recovery_codes) = outcome else {
-            self.record_failure(&account, address).await?;
             return Err(failed());
         };
         let session = self
             .open(&account, MfaLevel::SecondFactor, client, &policy)
             .await?;
-        self.record_success(&account, address).await?;
+        self.settle(&attempt, Outcome::Success).await?;
         Ok(Completed {
             session,
             recovery_codes,
         })
+    }
+
+    /// Starts an attempt of a known account, by its username.
+    pub(crate) async fn begin_attempt_of(
+        &self,
+        account: &Account,
+        policy: &CampusPolicy,
+        address: Option<&str>,
+    ) -> Result<Attempt> {
+        let name = account.username.as_deref().unwrap_or_default();
+        let hash = name_hash(account.campus, name);
+        self.begin_attempt(
+            policy,
+            Tried {
+                campus: account.campus,
+                account: Some(account.id),
+                hash: &hash,
+                address,
+            },
+        )
+        .await
     }
 
     /// Whether the account must give a second factor: it set one up, one of its roles requires it,

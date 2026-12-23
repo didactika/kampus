@@ -58,6 +58,16 @@ pub struct FileRead<'r> {
     pub services: &'r ServiceContext,
 }
 
+/// Where a module keeps which record owns a file of an area: the column of a table of its own that references
+/// `files.file`, one row for each file in use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileOwner {
+    /// The table, in the schema of the module.
+    pub table: &'static str,
+    /// The column with the file.
+    pub column: &'static str,
+}
+
 /// A place where a module keeps files.
 #[derive(Clone, Copy)]
 pub struct FileAreaDeclaration {
@@ -73,6 +83,9 @@ pub struct FileAreaDeclaration {
     pub upload_permission: &'static str,
     /// Whether someone may read one of its files: when they may read the record that owns it.
     pub readable: for<'r> fn(FileRead<'r>) -> ReadFuture<'r>,
+    /// Where the module keeps what owns each file, so files whose owner is gone, with its record deleted by a cascade,
+    /// go too; without it they stay until the module detaches them.
+    pub owner: Option<FileOwner>,
 }
 
 impl fmt::Debug for FileAreaDeclaration {

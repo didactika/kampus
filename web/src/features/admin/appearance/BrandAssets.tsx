@@ -36,7 +36,7 @@
 "use client";
 
 /**
- * The logo and the mark of a scope: each shown as it applies (set here or above), replaced from an image sent at once,
+ * The name, the logo and the mark of a scope: the name in a field; each picture shown as it applies (set here or above), replaced from an image sent at once,
  * or taken away so the one above, or Kampus's, applies again.
  */
 
@@ -49,16 +49,13 @@ import { Button, SectionCard, StatusBadge, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { ApiError } from "../../../api/problem";
+import type { Brand } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { uploadFile } from "../../files/upload";
+import { BrandName } from "./BrandName";
 
 /** An asset of the brand as the API answers it. */
-interface BrandView {
-  readonly kind: "logo" | "mark";
-  readonly file: string;
-  readonly scope: string;
-  readonly url: string;
-}
+type BrandView = Brand["assets"][number];
 
 /** The kinds, in order, with the size they are shown at. */
 const KINDS = [
@@ -77,8 +74,8 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
 
   useEffect(() => {
     let current = true;
-    browserApi<BrandView[]>(`/customise/scopes/${scope}/brand`)
-      .then((list) => current && setAssets(list))
+    browserApi<Brand>(`/customise/scopes/${scope}/brand`)
+      .then((brand) => current && setAssets(brand.assets))
       .catch(() => current && setAssets([]));
     return () => {
       current = false;
@@ -117,6 +114,7 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
   return (
     <SectionCard title={t("admin.brand.title")} lead={t("admin.brand.lead")}>
       <Stack spacing={2.5}>
+        <BrandName scope={scope} />
         {KINDS.map(({ kind, width, height }) => {
           const asset = assets.find((a) => a.kind === kind);
           const own = asset?.scope === scope;

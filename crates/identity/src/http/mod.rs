@@ -88,6 +88,9 @@ pub struct HttpSettings {
     pub site_url: String,
     /// The public address the routes are served under, for the links of providers.
     pub api_url: String,
+    /// The public address of the web client, which serves the routes under the same path: where a browser that
+    /// signs in through a provider comes back to. None without a client.
+    pub client_url: Option<String>,
 }
 
 impl HttpSettings {

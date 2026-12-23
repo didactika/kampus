@@ -1364,3 +1364,82 @@ async fn a_check_of_a_scope_that_does_not_exist_is_not_found() {
     drop(conn);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
+    let w = world().await;
+    let teacher = w.roles["teacher"];
+    w.access
+        .set_override(&w.admin, w.category, teacher, EDIT, Some(Value::Forbid))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.course, w.roles["learner"], UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let session = w
+        .access
+        .start_view_as(id(w.teacher), w.course, w.roles["learner"])
+        .await
+        .unwrap();
+    let declared: Vec<String> = COURSE_PERMISSIONS
+        .iter()
+        .chain(permissions::PERMISSIONS)
+        .map(|p| p.code.to_owned())
+        .collect();
+    let agree = async |actor: Actor| {
+        for scope in [
+            w.campus,
+            w.category,
+            w.course,
+            w.section,
+            w.activity,
+            w.other_course,
+        ] {
+            let mut checked = Vec::new();
+            for code in &declared {
+                if w.access.check(&actor, code, scope).await.unwrap().allowed {
+                    checked.push(code.clone());
+                }
+            }
+            checked.sort();
+            checked.dedup();
+            let mut able: Vec<String> = w
+                .access
+                .abilities(&actor, scope)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|p| p.code)
+                .collect();
+            able.sort();
+            assert_eq!(able, checked, "{actor:?} in {scope}");
+        }
+    };
+    for actor in [
+        w.admin,
+        w.teacher,
+        w.learner,
+        Actor::Visitor(w.campus),
+        Actor::ViewAs(id(w.teacher), session),
+    ] {
+        agree(actor).await;
+    }
+    w.access.set_frozen(&w.admin, w.course, true).await.unwrap();
+    agree(w.admin).await;
+    let acting = Acting {
+        actor: w.admin,
+        carried: Some(vec![Carried {
+            permission: VIEW.to_owned(),
+            scope: w.course,
+        }]),
+    };
+    within_token(acting, agree(w.admin)).await;
+    let error = w
+        .access
+        .abilities(&w.admin, ScopeId::generate())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "access.scope_not_found");
+    w.drop().await;
+}

@@ -71,10 +71,7 @@ impl Files {
         .ok_or_else(|| Error::not_found("files.area_unknown").with_param("area", area.to_owned()))?;
         let max_size: i64 = row.get("max_size");
         if i64::try_from(content.len()).unwrap_or(i64::MAX) > max_size {
-            return Err(
-                Error::validation("files.too_large", vec![FieldError::new("content", "max")])
-                    .with_param("max_size", max_size.to_string()),
-            );
+            return Err(super::upload::too_large(max_size));
         }
         let allowed: Vec<String> =
             serde_json::from_value(row.get::<Value, _>("allowed_types")).unwrap_or_default();

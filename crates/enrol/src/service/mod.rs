@@ -43,6 +43,7 @@ pub mod request;
 pub mod roster;
 pub mod self_enrol;
 pub mod sync;
+pub mod way_in;
 
 use kampus_common::{Error, ErrorKind, Result};
 

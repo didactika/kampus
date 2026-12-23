@@ -49,8 +49,11 @@ use crate::{Notify, Person, sql};
 /// The most people a search answers with.
 const MOST: u32 = 50;
 
-/// The most people a search looks among before it names them.
+/// The most people a search finds before it names them, to answer with the first by name.
 const POOL: u32 = 2000;
+
+/// The most people who share a course with someone that a search looks among: their ids alone are read.
+const COMPANIONS: u32 = 50_000;
 
 /// The account behind a person.
 fn account(person: PrincipalId) -> AccountId {
@@ -138,10 +141,10 @@ impl Notify {
     }
 
     /// The people the actor may write to whose name holds some words, by name: anyone of their campus who may
-    /// sign in when the campus lets everyone write to everyone or the actor holds `notify.message.anyone`, found
-    /// by their name or their username and only once something is typed; those who share a course with them
-    /// when the campus keeps messages to courses, the first of them when nothing is typed; and nobody when the
-    /// campus turns messages off. Never themselves, nor someone a block stands between.
+    /// sign in when the campus lets everyone write to everyone or the actor holds `notify.message.anyone`, only
+    /// once something is typed; those who share a course with them when the campus keeps messages to courses, some
+    /// of them when nothing is typed; and nobody when the campus turns messages off. They are found by their name or
+    /// their username, in the database, however many they are. Never themselves, nor someone a block stands between.
     ///
     /// # Errors
     ///
@@ -154,39 +157,32 @@ impl Notify {
         let words = words.trim();
         let rule = self.messaging(campus).await?;
         let anyone = rule == "campus" || self.access().check(actor, MESSAGE_ANYONE, campus).await?.allowed;
-        let found: Vec<AccountId> = if anyone {
-            if words.is_empty() {
-                return Ok(Vec::new());
-            }
-            let by_name = self.users()?.named_like(campus, words, POOL).await?;
-            self.identity()?
-                .active_people(campus, Some(words), &by_name, POOL)
-                .await?
+        let companions: Option<Vec<AccountId>> = if anyone {
+            None
         } else if rule == "course" {
-            let companions: Vec<AccountId> = self
-                .courses()?
-                .companions_of(me, POOL)
-                .await?
-                .into_iter()
-                .map(account)
-                .collect();
-            self.identity()?
-                .active_people(campus, None, &companions, POOL)
-                .await?
+            let most = if words.is_empty() { POOL } else { COMPANIONS };
+            let sharing = self.courses()?.companions_of(me, most).await?;
+            Some(sharing.into_iter().map(account).collect())
         } else {
-            Vec::new()
+            return Ok(Vec::new());
         };
+        let within = companions.as_deref();
+        let among: Vec<AccountId> = match (words.is_empty(), within) {
+            (true, None) => return Ok(Vec::new()),
+            (true, Some(companions)) => companions.to_vec(),
+            (false, _) => self.users()?.named_like(campus, words, within, POOL).await?,
+        };
+        let found = self
+            .identity()?
+            .active_people(campus, Some(words), &among, within, POOL)
+            .await?;
         let blocked = self.blocked_with(me).await?;
         let reachable: Vec<PrincipalId> = found
             .into_iter()
             .map(|a| PrincipalId::from_uuid(a.as_uuid()))
             .filter(|p| *p != me && !blocked.contains(p))
             .collect();
-        let folded = words.to_lowercase();
         let mut people = self.named(&reachable).await?;
-        if !anyone && !folded.is_empty() {
-            people.retain(|p| p.name.to_lowercase().contains(&folded));
-        }
         people.truncate(usize::try_from(limit.clamp(1, MOST)).unwrap_or(1));
         Ok(people)
     }

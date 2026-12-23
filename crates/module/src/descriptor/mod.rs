@@ -62,7 +62,7 @@ pub use customise::{
     WidgetSize,
 };
 pub use event::{Event, EventDeclaration, EventRun, ListenerDeclaration};
-pub use file::{FileAreaDeclaration, FileRead, ReadFuture};
+pub use file::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 pub use job::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 pub use notification::NotificationTypeDeclaration;
 pub use operation::{Content, Method, Operation, SchemaOf, schema_of};
@@ -125,6 +125,9 @@ pub struct Module {
     pub activity_types: &'static [ActivityTypeDeclaration],
     /// The types of notification it declares, from `src/settings/notifications.rs`.
     pub notification_types: &'static [NotificationTypeDeclaration],
+    /// The texts of the module by language, for those the server says itself, as the mail of its notifications:
+    /// the content of the files of `web/strings`, each a JSON object of texts by key.
+    pub strings: &'static [(&'static str, &'static str)],
     /// The personal data it keeps and how to export it, from `src/privacy/mod.rs`.
     pub privacy_handlers: &'static [PrivacyHandlerDeclaration],
     /// The kinds of access condition it provides, from `src/settings/conditions.rs`.

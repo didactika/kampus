@@ -50,6 +50,11 @@ use crate::{Acting, PermissionInfo, RoleId, RoleView, ScopeId, ScopeKind, Value}
 /// The operations of roles.
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
+        "/scopes/{scope}/abilities",
+        "What the caller may do in a scope: the permissions a check there would allow",
+    )
+    .returns::<Vec<crate::PermissionInfo>>(),
+    Operation::get(
         "/scopes/{scope}/permissions",
         "Every declared permission, with what it can expose and the lowest scope where it means something",
     )
@@ -83,6 +88,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
 /// The routes of roles.
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
+        .route("/scopes/{scope}/abilities", get(abilities))
         .route("/scopes/{scope}/permissions", get(permissions))
         .route("/scopes/{scope}/roles", get(roles).post(create))
         .route("/roles/{role}", get(role))
@@ -193,4 +199,14 @@ async fn second_factor(
         .await?;
     access.set_role_second_factor(actor, role, body.required).await?;
     Ok(Json(access.role(&acting, role).await?).into_response())
+}
+
+/// What the caller may do in a scope.
+async fn abilities(
+    State(shared): State<Shared>,
+    Extension(acting): Extension<Acting>,
+    Path(scope): Path<String>,
+) -> ApiResult<Response> {
+    let found = shared.access()?.abilities(&acting.actor, id(&scope)?).await?;
+    Ok(Json(found).into_response())
 }

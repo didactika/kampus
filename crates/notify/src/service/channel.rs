@@ -38,19 +38,26 @@
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, FieldError, Result};
+use kampus_mail::Mail;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
 use super::person;
 use crate::db::steps::SENT_CHANNELS;
 use crate::permissions::{DEFAULTS_MANAGE, TEMPLATE_MANAGE};
-use crate::{CHANNELS, Notify, sql};
+use crate::{CHANNELS, EMAIL, Notify, sql};
 
 /// The longest subject of a template, in characters.
 const SUBJECT_LIMIT: usize = 200;
 
 /// The longest body of a template, in characters.
 const BODY_LIMIT: usize = 10_000;
+
+/// The most devices a person registers for push notifications; the oldest leaves its place to a new one.
+pub const MAX_DEVICES: i64 = 20;
+
+/// The longest key of a device: a P-256 point or 16 bytes in base64url, with room for padding.
+const KEY_LIMIT: usize = 128;
 
 /// A template of a campus for a type, a channel and a language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -66,6 +73,17 @@ pub struct Template {
     pub subject: String,
     /// The text, with placeholders taken from the notification.
     pub body: String,
+}
+
+/// How a notification would look by mail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Preview {
+    /// Its subject.
+    pub subject: String,
+    /// Its text.
+    pub text: String,
+    /// Its page, with its pictures written into it.
+    pub html: String,
 }
 
 /// What a campus sets for a type on a channel.
@@ -166,6 +184,55 @@ impl Notify {
         .await
         .map_err(kampus_db::classify)?;
         Ok(Template { locale, ..template })
+    }
+
+    /// How a notification of a type would look by mail in a language, with the subject and the text given or, when
+    /// both are empty, with those that would be sent now. Placeholders other than the summary stay as they are
+    /// written, since they depend on each notification. Needs `notify.template.manage` in the campus.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied`, `not_found` (`notify.type_unknown`), `unavailable` without a letterhead.
+    pub async fn preview_mail(&self, actor: &Actor, campus: ScopeId, template: &Template) -> Result<Preview> {
+        self.require_in(actor, TEMPLATE_MANAGE, campus).await?;
+        self.require_type(&template.type_code).await?;
+        let letterhead = self
+            .letterhead
+            .as_ref()
+            .ok_or_else(|| Error::unavailable("notify.letterhead_unavailable"))?;
+        let summary: String = sqlx::query_scalar(sql(format!(
+            "select summary from {} where code = $1",
+            self.table("notification_type")
+        )))
+        .bind(&template.type_code)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let (subject, body) = if template.subject.trim().is_empty() && template.body.trim().is_empty() {
+            self.words(
+                Some(campus),
+                &template.type_code,
+                EMAIL,
+                &template.locale,
+                &summary,
+            )
+            .await?
+        } else {
+            (template.subject.clone(), template.body.clone())
+        };
+        let mail = Mail::new(
+            vec!["preview@kampus.invalid".to_owned()],
+            &subject.replace("{{summary}}", &summary),
+            &body.replace("{{summary}}", &summary),
+        )?;
+        let mail = letterhead
+            .dress(Some(campus.as_uuid()), &template.locale, mail, None)
+            .await;
+        Ok(Preview {
+            subject: mail.subject().to_owned(),
+            text: mail.text().to_owned(),
+            html: mail.standalone(),
+        })
     }
 
     /// The templates of a campus.
@@ -288,7 +355,7 @@ impl Notify {
     }
 
     /// Registers a browser or phone of the actor for push notifications; an endpoint registered before,
-    /// even by someone else, now belongs to the actor.
+    /// even by someone else, now belongs to the actor. Beyond [`MAX_DEVICES`] the oldest of the actor's is forgotten.
     ///
     /// # Errors
     ///
@@ -301,30 +368,42 @@ impl Notify {
     ) -> Result<PushSubscription> {
         let me = person(actor)?;
         let endpoint = subscription.endpoint.trim();
+        let keys = [subscription.p256dh.trim(), subscription.auth.trim()];
         if !endpoint.starts_with("https://")
             || endpoint.len() > 2000
-            || subscription.p256dh.trim().is_empty()
-            || subscription.auth.trim().is_empty()
+            || keys.iter().any(|k| k.is_empty() || k.len() > KEY_LIMIT)
         {
             return Err(Error::validation(
                 "notify.push_invalid",
                 vec![FieldError::new("endpoint", "format")],
             ));
         }
+        let mut tx = self.db.begin().await?;
         let id: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "insert into {} (id, account_id, endpoint, p256dh, auth) values ($1, $2, $3, $4, $5)
              on conflict (endpoint) do update set account_id = excluded.account_id, p256dh = excluded.p256dh,
-                 auth = excluded.auth returning id",
+                 auth = excluded.auth, created_at = now() returning id",
             self.table("push_subscription")
         )))
         .bind(uuid::Uuid::now_v7())
         .bind(me.as_uuid())
         .bind(endpoint)
-        .bind(subscription.p256dh.trim())
-        .bind(subscription.auth.trim())
-        .fetch_one(self.db.pool())
+        .bind(keys[0])
+        .bind(keys[1])
+        .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        sqlx::query(sql(format!(
+            "delete from {t} where id in (select id from {t} where account_id = $1
+                 order by created_at desc, id desc offset $2)",
+            t = self.table("push_subscription")
+        )))
+        .bind(me.as_uuid())
+        .bind(MAX_DEVICES)
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        tx.commit().await.map_err(kampus_db::classify)?;
         Ok(PushSubscription {
             id: Some(id),
             endpoint: endpoint.to_owned(),

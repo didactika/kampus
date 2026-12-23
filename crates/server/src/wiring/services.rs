@@ -54,6 +54,8 @@ use kampus_tasks::Tasks;
 use kampus_users::Users;
 
 use crate::wiring::audiences::GroupAudiences;
+use crate::wiring::courier::MailCourier;
+use crate::wiring::letterhead::CampusLetterhead;
 use crate::wiring::registry::MODULES;
 
 /// What the services of a process are built from.
@@ -62,9 +64,11 @@ pub struct Parts {
     pub db: Database,
     /// The public address of the site.
     pub site_url: String,
+    /// The public address of the web client, which mail leads to; that of the site when not set.
+    pub client_url: Option<String>,
     /// The key that seals what identity reads back.
     pub secret_key: SecretKey,
-    /// Delivers the notices of identity.
+    /// Delivers the notices of identity when there is no mail server.
     pub courier: Arc<dyn Courier>,
     /// Where "now" comes from.
     pub clock: Arc<dyn Clock>,
@@ -87,6 +91,7 @@ impl Parts {
         Self {
             db,
             site_url,
+            client_url: None,
             secret_key,
             courier,
             clock: Arc::new(SystemClock),
@@ -132,10 +137,11 @@ fn customise(
 /// The transports notifications leave by: the mailer and the pusher of the build, or the log without them.
 fn transports(
     mailer: Option<Arc<dyn kampus_mail::Mailer>>,
+    letterhead: &Arc<CampusLetterhead>,
     pusher: Option<Arc<dyn kampus_push::Pusher>>,
 ) -> (Arc<dyn Transport>, Arc<dyn Transport>) {
     let email: Arc<dyn Transport> = match mailer {
-        Some(mailer) => Arc::new(MailTransport::new(mailer)),
+        Some(mailer) => Arc::new(MailTransport::new(mailer).with_letterhead(letterhead.clone())),
         None => Arc::new(LogTransport),
     };
     let push: Arc<dyn Transport> = match pusher {
@@ -143,6 +149,31 @@ fn transports(
         None => Arc::new(LogTransport),
     };
     (email, push)
+}
+
+/// Identity, with the courier of its notices when there is a mail server: they wait for it in the queue. Without one
+/// they go to the courier of the parts.
+fn identity(parts: &Parts, access: &Access, settings: &Settings) -> (Identity, Option<MailCourier>) {
+    let post = parts.mailer.clone().map(MailCourier::new);
+    let courier: Arc<dyn Courier> = match &post {
+        Some(post) => Arc::new(post.clone()),
+        None => parts.courier.clone(),
+    };
+    let mut identity = Identity::new(
+        parts.db.clone(),
+        access.clone(),
+        parts.clock.clone(),
+        Arc::new(SettingsPolicies::new(settings.clone())),
+        courier,
+        parts.secret_key.clone(),
+    );
+    if let Some(cost) = parts.password_cost {
+        identity = identity.with_password_cost(cost);
+    }
+    if post.is_some() {
+        identity = identity.with_queue(Tasks::new(parts.db.clone()));
+    }
+    (identity, post)
 }
 
 impl Services {
@@ -165,18 +196,7 @@ impl Services {
         )
         .with_modules(MODULES)
         .with_scanner(parts.scanner.clone());
-        let identity = Identity::new(
-            parts.db.clone(),
-            access.clone(),
-            parts.clock.clone(),
-            Arc::new(SettingsPolicies::new(settings.clone())),
-            parts.courier,
-            parts.secret_key,
-        );
-        let identity = match parts.password_cost {
-            Some(cost) => identity.with_password_cost(cost),
-            None => identity,
-        };
+        let (identity, post) = identity(&parts, &access, &settings);
         let (customise, audiences) = customise(&parts.db, &access, &identity, &files);
         let preferences = MODULES
             .iter()
@@ -184,23 +204,36 @@ impl Services {
             .collect();
         let users = Users::new(parts.db.clone(), access.clone(), identity.clone(), preferences)
             .with_files(files.clone());
+        let letterhead = Arc::new(CampusLetterhead::new(
+            settings.clone(),
+            customise.clone(),
+            files.clone(),
+            parts.client_url.as_deref().unwrap_or(&parts.site_url),
+        ));
+        if let Some(post) = &post {
+            post.bind(users.clone(), letterhead.clone());
+        }
         let courses = Courses::new(
             parts.db.clone(),
             access.clone(),
             parts.clock.clone(),
             Arc::new(Participation::new(parts.db.clone(), parts.clock.clone())),
         )
-        .with_customise(customise.clone());
+        .with_customise(customise.clone())
+        .with_files(files.clone());
         audiences.bind(users.clone(), courses.clone());
         let learning = Learning::build(&parts.db, &access, &courses, &files);
-        let (email, push) = transports(parts.mailer.clone(), parts.pusher.clone());
+        let (email, push) = transports(parts.mailer.clone(), &letterhead, parts.pusher.clone());
         let notify = kampus_notify::Notify::new(parts.db.clone())
             .with_transports(email, push)
             .with_courses(courses.clone())
             .with_files(files.clone())
-            .with_people(users.clone(), identity.clone());
+            .with_people(users.clone(), identity.clone())
+            .with_modules(MODULES)
+            .with_letterhead(letterhead);
         let privacy = kampus_privacy::Privacy::new(parts.db.clone(), access.clone())
             .with_modules(MODULES)
+            .with_users(users.clone())
             .with_files(files.clone());
         let hasher = PasswordHasher::new(parts.password_cost.unwrap_or_default());
         let tasks = Tasks::new(parts.db.clone());
@@ -236,6 +269,7 @@ impl Services {
             .with(HttpSettings {
                 api_url,
                 site_url: parts.site_url,
+                client_url: parts.client_url,
             });
         Self {
             access,

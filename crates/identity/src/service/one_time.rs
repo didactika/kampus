@@ -35,9 +35,11 @@
 //! One-time tokens: random, stored only as hashes, expiring and used once. Issuing a token
 //! replaces the unused tokens of the same purpose, so only the latest link works.
 
-use kampus_common::{Error, FieldError, Result};
+use kampus_access::ScopeId;
+use kampus_common::{Error, ErrorKind, FieldError, Result};
 use sqlx::{PgConnection, Row};
 
+use crate::service::sign_in::{Outcome, Tried, name_hash};
 use crate::support::secret::{new_token, random_bytes, token_hash};
 use crate::{AccountId, Identity, later, sql};
 
@@ -102,7 +104,7 @@ impl Identity {
         Ok(token)
     }
 
-    /// Issues a token that does not replace the earlier ones, so they can be counted for rate limits.
+    /// Issues a token that leaves the earlier ones working, for links that several messages may carry at once.
     pub(crate) async fn issue_alongside_in(
         &self,
         conn: &mut PgConnection,
@@ -162,6 +164,21 @@ impl Identity {
         .bind(hash)
         .bind(now.as_offset_date_time())
         .bind(later(now, lifetime).as_offset_date_time())
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
+    }
+
+    /// Voids the links and codes of an account that let someone in without its password: those of a recovery and of a
+    /// sign-in that waits for its second factor.
+    pub(crate) async fn void_links_in(&self, conn: &mut PgConnection, account: AccountId) -> Result<()> {
+        sqlx::query(sql(format!(
+            "delete from {} where account_id = $1 and used_at is null
+                 and purpose in ('recovery', 'set_password', 'second_factor', 'email_code')",
+            self.table("one_time_token")
+        )))
+        .bind(account.as_uuid())
         .execute(conn)
         .await
         .map(drop)
@@ -246,22 +263,77 @@ impl Identity {
         .ok_or_else(invalid_token)
     }
 
-    /// How many tokens of a purpose an account received since an instant.
-    pub(crate) async fn issued_since(
+    /// Whether one more message may be written to someone, named by a key: at most so many in an hour, whoever asks
+    /// and whether the address has an account or not. Asking counts.
+    pub(crate) async fn may_write_in(
         &self,
-        account: AccountId,
-        purpose: Purpose,
-        since: time::OffsetDateTime,
-    ) -> Result<i64> {
-        sqlx::query_scalar(sql(format!(
-            "select count(*) from {} where account_id = $1 and purpose = $2 and created_at > $3",
-            self.table("one_time_token")
+        conn: &mut PgConnection,
+        campus: ScopeId,
+        key: &str,
+        per_hour: i64,
+    ) -> Result<bool> {
+        let hash = name_hash(campus, key);
+        self.one_at_a_time_in(conn, &format!("message:{campus}:{key}"))
+            .await?;
+        let asked: i64 = sqlx::query_scalar(sql(format!(
+            "select count(*) from {} where campus_id = $1 and name_tried_hash = $2 and at > $3 and outcome = 'message'",
+            self.table("sign_in_attempt")
         )))
-        .bind(account.as_uuid())
-        .bind(purpose.as_str())
-        .bind(since)
-        .fetch_one(self.db.pool())
+        .bind(campus.as_uuid())
+        .bind(&hash)
+        .bind(self.now().as_offset_date_time() - time::Duration::hours(1))
+        .fetch_one(&mut *conn)
         .await
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        if asked >= per_hour {
+            return Ok(false);
+        }
+        let tried = Tried {
+            campus,
+            account: None,
+            hash: &hash,
+            address: None,
+        };
+        let _ = self.record_attempt_in(conn, tried, Outcome::Message).await?;
+        Ok(true)
+    }
+
+    /// Counts a request of an address for a message to someone, such as a sign-up or a recovery, and refuses it when
+    /// the address made too many: as many in the window of the throttling as failed sign-ins lock an address.
+    ///
+    /// # Errors
+    ///
+    /// `rate_limited` (`identity.messages_throttled`, with `retry_after` in seconds).
+    pub async fn count_message_request(&self, campus: ScopeId, address: Option<&str>) -> Result<()> {
+        let Some(address) = address else {
+            return Ok(());
+        };
+        let throttle = self.policies.policy(campus).await?.throttle;
+        let hash = name_hash(campus, "message");
+        let mut tx = self.db.begin().await?;
+        self.one_at_a_time_in(&mut tx, &format!("messages:{campus}:{address}"))
+            .await?;
+        let asked: i64 = sqlx::query_scalar(sql(format!(
+            "select count(*) from {} where campus_id = $1 and address = $2 and at > $3 and outcome = 'message'",
+            self.table("sign_in_attempt")
+        )))
+        .bind(campus.as_uuid())
+        .bind(address)
+        .bind(self.now().as_offset_date_time() - throttle.window)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        if asked >= i64::from(throttle.address_lock_after) {
+            return Err(Error::new(ErrorKind::RateLimited, "identity.messages_throttled")
+                .with_param("retry_after", throttle.window.whole_seconds().to_string()));
+        }
+        let tried = Tried {
+            campus,
+            account: None,
+            hash: &hash,
+            address: Some(address),
+        };
+        let _ = self.record_attempt_in(&mut tx, tried, Outcome::Message).await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 }

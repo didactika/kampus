@@ -522,6 +522,10 @@ impl Courses {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
             Err(error) => return Err(error),
         };
+        // The rows of its files go with its scope by cascade, which counts nothing.
+        if let Some(files) = &self.files {
+            files.detach_within_in(&mut tx, course.scope).await?;
+        }
         sqlx::query(sql(format!("delete from {} where id = $1", self.table("course"))))
             .bind(id.as_uuid())
             .execute(&mut *tx)

@@ -121,7 +121,8 @@ impl Identity {
         Ok(())
     }
 
-    /// Confirms a new email with the link sent to it. A username that was the old email follows it.
+    /// Confirms a new email with the link sent to it. A username that was the old email follows it, and the links
+    /// sent to the old address stop working.
     ///
     /// # Errors
     ///
@@ -154,6 +155,7 @@ impl Identity {
                 error
             }
         })?;
+        self.void_links_in(&mut tx, id).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(id)
     }

@@ -37,7 +37,7 @@
 //! person who deletes it, and a job purges messages every member deleted or the campus keeps no longer.
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::text::{plain_of_rich, preview, sanitise_rich};
+use kampus_common::text::{plain_of_rich, sanitise_rich};
 use kampus_common::{Error, FieldError, Page, PageRequest, Result, Timestamp};
 use serde_json::json;
 use sqlx::Row;
@@ -45,15 +45,12 @@ use sqlx::postgres::PgRow;
 
 use super::conversation::{cursor, not_allowed, position};
 use super::person;
+use crate::service::announce::ANNOUNCE_JOB;
 use crate::settings::files::MESSAGE_AREA;
-use crate::settings::notifications::MESSAGE_RECEIVED;
 use crate::{ConversationId, Message, MessageId, Notify, sql};
 
 /// The longest message, in bytes of its sanitised rich text.
 pub const MAX_BODY: usize = 20_000;
-
-/// The characters of a message its notification shows.
-const PREVIEW: usize = 140;
 
 /// The most files of one message.
 pub const MAX_FILES: usize = 10;
@@ -80,8 +77,8 @@ fn message(row: &PgRow) -> Message {
 }
 
 impl Notify {
-    /// Sends a message to a conversation, with files the actor uploaded to the area of messages, and notifies
-    /// the other members who did not mute it.
+    /// Sends a message to a conversation, with files the actor uploaded to the area of messages; a job of the same
+    /// change notifies the other members who did not mute it.
     ///
     /// # Errors
     ///
@@ -98,17 +95,15 @@ impl Notify {
     ) -> Result<Message> {
         let me = person(actor)?;
         let found = self.membership(me, conversation).await?;
-        let members = self.members_of(conversation).await?;
         if found.kind == "direct" {
-            for (other, _) in members.iter().filter(|(p, _)| *p != me) {
-                if !self.may_write(actor, *other).await? {
-                    return Err(not_allowed());
-                }
+            let mut others = self.members_of(conversation).await?;
+            others.retain(|other| *other != me);
+            if !self.may_write(actor, &others).await? {
+                return Err(not_allowed());
             }
         }
         let body = sanitise_rich(body.trim());
-        let plain = plain_of_rich(&body);
-        let wrong = if plain.is_empty() && files.is_empty() {
+        let wrong = if plain_of_rich(&body).is_empty() && files.is_empty() {
             Some(("body", "required"))
         } else if body.len() > MAX_BODY {
             Some(("body", "max_length"))
@@ -169,29 +164,14 @@ impl Notify {
                 .map_err(kampus_db::classify)?;
             }
         }
+        kampus_tasks::Tasks::new(self.db.clone())
+            .enqueue_in(&mut tx, ANNOUNCE_JOB, &json!({ "message": id }), None)
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
-        let sent = Message {
+        Ok(Message {
             files: files.iter().map(kampus_files::FileId::as_uuid).collect(),
             ..message(&row)
-        };
-        let payload = json!({
-            "conversation": conversation.as_uuid(),
-            "message": id.as_uuid(),
-            "author": me.as_uuid(),
-            "preview": preview(&plain, PREVIEW),
-        });
-        for (member, muted) in members {
-            if member != me && !muted {
-                self.notify(
-                    MESSAGE_RECEIVED,
-                    member,
-                    payload.clone(),
-                    Some(&id.as_uuid().to_string()),
-                )
-                .await?;
-            }
-        }
-        Ok(sent)
+        })
     }
 
     /// The messages of a conversation the actor did not delete, newest first.
@@ -285,25 +265,33 @@ impl Notify {
     ///
     /// `unavailable` when the database fails.
     pub async fn purge_messages(&self) -> Result<u64> {
+        // Only a message someone deleted, or one of a conversation nobody takes part in any more, may be one that
+        // everyone deleted: the rest of the messages are never read.
         let mut purged = 0;
-        loop {
-            let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                "select x.id from {m} x where not exists
-                     (select 1 from {mb} mb where mb.conversation_id = x.conversation_id and not exists
-                         (select 1 from {d} d where d.message_id = x.id and d.account_id = mb.account_id))
-                 limit $1",
-                m = self.table("message"),
-                mb = self.table("member"),
-                d = self.table("message_deletion")
-            )))
-            .bind(PURGE_BATCH)
-            .fetch_all(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            if due.is_empty() {
-                break;
+        for due in [
+            "select x.id from {m} x where x.id in (select message_id from {d}) and not exists
+                 (select 1 from {mb} mb where mb.conversation_id = x.conversation_id and not exists
+                     (select 1 from {d} d where d.message_id = x.id and d.account_id = mb.account_id))
+             limit $1",
+            "select x.id from {c} c join {m} x on x.conversation_id = c.id
+             where not exists (select 1 from {mb} mb where mb.conversation_id = c.id) limit $1",
+        ] {
+            let due = due
+                .replace("{mb}", &self.table("member"))
+                .replace("{m}", &self.table("message"))
+                .replace("{d}", &self.table("message_deletion"))
+                .replace("{c}", &self.table("conversation"));
+            loop {
+                let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(due.clone()))
+                    .bind(PURGE_BATCH)
+                    .fetch_all(self.db.pool())
+                    .await
+                    .map_err(kampus_db::classify)?;
+                if ids.is_empty() {
+                    break;
+                }
+                purged += self.remove_messages(&ids).await?;
             }
-            purged += self.remove_messages(&due).await?;
         }
         let campuses: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select distinct campus_id from {}",
@@ -319,19 +307,23 @@ impl Notify {
             if days == 0 {
                 continue;
             }
-            let old: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                "select m.id from {} m join {} c on c.id = m.conversation_id where c.campus_id = $1
-                     and m.sent_at < now() - make_interval(days => $2)",
-                self.table("message"),
-                self.table("conversation")
-            )))
-            .bind(campus)
-            .bind(i32::try_from(days).unwrap_or(i32::MAX))
-            .fetch_all(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            for chunk in old.chunks(usize::try_from(PURGE_BATCH).unwrap_or(1000)) {
-                purged += self.remove_messages(chunk).await?;
+            loop {
+                let old: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+                    "select m.id from {} m join {} c on c.id = m.conversation_id where c.campus_id = $1
+                         and m.sent_at < now() - make_interval(days => $2) limit $3",
+                    self.table("message"),
+                    self.table("conversation")
+                )))
+                .bind(campus)
+                .bind(i32::try_from(days).unwrap_or(i32::MAX))
+                .bind(PURGE_BATCH)
+                .fetch_all(self.db.pool())
+                .await
+                .map_err(kampus_db::classify)?;
+                if old.is_empty() {
+                    break;
+                }
+                purged += self.remove_messages(&old).await?;
             }
         }
         Ok(purged)

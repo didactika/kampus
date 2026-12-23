@@ -226,6 +226,19 @@ impl Error {
     pub fn fields(&self) -> &[FieldError] {
         &self.fields
     }
+
+    /// The error with everything that caused it, for the logs; never for callers.
+    #[must_use]
+    pub fn with_causes(&self) -> String {
+        let mut text = self.to_string();
+        let mut cause = std::error::Error::source(self);
+        while let Some(error) = cause {
+            text.push_str(": ");
+            text.push_str(&error.to_string());
+            cause = error.source();
+        }
+        text
+    }
 }
 
 impl fmt::Display for Error {

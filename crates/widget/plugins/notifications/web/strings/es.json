@@ -1,4 +1,5 @@
 {
   "widget_notifications.about": "Notificaciones recientes del usuario",
-  "widget_notifications.name": "Notificaciones recientes"
+  "widget_notifications.name": "Notificaciones recientes",
+  "widget_notifications.setting.limit": "Número de notificaciones"
 }

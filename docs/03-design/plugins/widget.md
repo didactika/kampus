@@ -25,7 +25,8 @@ crates/widget/plugins/<name>/
     ├── package.json                 @kampus/widget-<name>, exports ./src/index.ts
     ├── src/index.ts                 export const widget: WidgetPlugin = { code: "widget_<name>", render }
     ├── src/<Name>Widget.tsx         the server component that renders it
-    └── strings/en.json, es.json     widget_<name>.name, widget_<name>.about, and its own texts
+    └── strings/en.json, es.json     widget_<name>.name and .about, .setting.<key> for each setting,
+                                     .choice.<key>.<option> for each option, and its own texts
 ```
 
 ## The declaration
@@ -40,14 +41,15 @@ crates/widget/plugins/<name>/
 | `sizes` | For each page kind it goes on, its smallest, default and largest size in cells and how it may be resized; it goes on no other page kind. `WidgetSize::fixed` gives one size |
 | `grows` (of a size) | Its height is the height of its content, however tall, and only its width is chosen: resized horizontally or not at all. The text widget grows, so a long text is never cut |
 | `bands` (of a size) | The heights it takes between two widths, when it needs fewer rows wider: the welcome takes up to six rows at six columns and up to four when wider. Every width is in one band at most, and the default size keeps to its band |
-| `settings` | Its settings, each with its kind and default, whether it may not be left empty (`required`) and whether a text takes one value per language (`translatable`). The kind `rich_text` holds HTML in the format of user content, sanitised by the server when it is written and when it is read |
+| `settings` | Its settings, each with its kind and default, whether it may not be left empty (`required`) and whether a text takes one value per language (`translatable`). The kind `rich_text` holds HTML in the format of user content, sanitised by the server when it is written and when it is read. A default is a value of its kind; only texts are `required` or `translatable`; a widget does not choose plugins (`ValueKind::Plugin`), which the editor of a page cannot offer |
 
-The server checks the sizes against the grid of each page kind when it reads the declarations, refuses a layout with a rectangle outside them, two of a single widget or a required one left out, and places a required widget that a layout written before lacks in the first room that holds it.
+The server checks the sizes against the grid of each page kind when it reads the declarations and warns in its log of those it leaves out, such as one for a page kind no module of the build declares. It refuses a layout with a rectangle outside them, two of a single widget or a required one left out, and places a required widget that a layout written before lacks in the first room that holds it. When a new version of a widget drops a setting or changes its kind, the placements that hold a value it no longer takes read its default, so a widget only ever receives values it declares.
 
 ## Rendering
 
 - The render function is a server component. It receives its settings with their defaults, the page it is on (the campus and, on a course, what the page read of it), its **size in cells** and the **language** of the reader, in which a text written per language is read (`translated` of the host API).
 - It must look right at **every size it allows**, from its smallest to its largest: it chooses how much to show from its size (`fitting` and `heightOf` of the host API help), keeps its heading and footer fixed and scrolls only its list, and never spills out of its rectangle.
+- One that fails does not take the page with it: its place says that the content could not be loaded, and the others stay. It still answers the absence of data itself (`optional` of the host API gives a fallback for what the reader may not see), since a failure is all the reader is told.
 - It reads data only through the host API and the API of the core, as the reader; it never calls another plugin.
 - Its texts come from its strings; it writes none in code.
 - A text the person writes on the widget is rendered with `EditableText` or `EditableRichText` of the host API: outside the editor they show the text in the language of the reader, and while the page is arranged they are its fields. Rich text read elsewhere is shown with `RichText`, and a plugin adds formats to the rich editor with `registerEditorExtension`.
@@ -57,5 +59,5 @@ The server checks the sizes against the grid of each page kind when it reads the
 1. The declaration passes the conformance rules, and `tests/unit/conformance.rs` runs them.
 2. The widget is correct at its smallest and its largest size on every page kind it declares, in light and dark, and on a narrow screen.
 3. `single` and `required` say what the widget is, not what a page happens to hold.
-4. Its strings exist in every language of the repository.
+4. Its strings exist in every language of the repository, the names of its settings and of their options among them.
 5. `tools/repo-check` is green: folder, package, imports.

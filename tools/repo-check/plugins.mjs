@@ -88,6 +88,14 @@ export function checkPlugins(root) {
       if (!fs.existsSync(declaration) || !kind.declares.test(fs.readFileSync(declaration, 'utf8'))) {
         problems.push(`${where}/${kind.file}: declares ${kind.what}`);
       }
+      const english = path.join(plugin, 'web', 'strings', 'en.json');
+      if (type === 'widget' && fs.existsSync(declaration) && fs.existsSync(english)) {
+        const texts = JSON.parse(fs.readFileSync(english, 'utf8'));
+        const settings = [...fs.readFileSync(declaration, 'utf8').matchAll(/^\s*key: "([a-z0-9_]+)"/gm)].map(([, key]) => `setting.${key}`);
+        for (const key of ['name', 'about', ...settings]) {
+          if (!(`widget_${name}.${key}` in texts)) problems.push(`${where}/web/strings/en.json: lacks widget_${name}.${key}`);
+        }
+      }
       const src = path.join(plugin, 'web', 'src');
       if (!fs.existsSync(src)) continue;
       for (const file of walk(src).filter((f) => /\.tsx?$/.test(f))) {

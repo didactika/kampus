@@ -34,7 +34,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 0 Foundation | `kampus-storage` | File storage port: local and S3-compatible first (DEC-009) | common |
 | 0 Foundation | `kampus-cache` | Cache port: in-process in front of Redis or Valkey, invalidation by event | common |
 | 0 Foundation | `kampus-scan` | Malware scanning port: content is scanned before it is kept, with a clamd adapter (RN-129) | common |
-| 0 Foundation | `kampus-mail` | Mail port: plain text messages to the addresses of accounts, with an SMTP adapter (RN-149) | common |
+| 0 Foundation | `kampus-mail` | Mail port: messages to the addresses of accounts, as text and as a page with the brand of the campus, with an SMTP adapter (RN-149) | common |
 | 0 Foundation | `kampus-push` | Push port: short messages to the browsers and phones of a person, with a Web Push adapter | common |
 | 0 Foundation | `kampus-events` | Event bus with a transactional outbox, event log, listeners (DEC-016) | common, db |
 | 0 Foundation | `kampus-tasks` | Durable job queue and scheduler on the database (DEC-016) | common, db, events |

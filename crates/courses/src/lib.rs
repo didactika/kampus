@@ -90,6 +90,8 @@ pub struct Courses {
     participants: Arc<dyn Participants>,
     /// Customisation, for custom fields and features; without it every feature is on.
     customise: Option<kampus_customise::Customise>,
+    /// Files, whose content the deletion of a course releases; a server without them leaves it to their purge.
+    files: Option<Arc<kampus_files::Files>>,
     /// The collations of the database that order names in a language, read once.
     collations: Arc<std::sync::OnceLock<Vec<String>>>,
 }
@@ -117,6 +119,7 @@ impl Courses {
             clock,
             participants,
             customise: None,
+            files: None,
             collations: Arc::default(),
         }
     }
@@ -127,6 +130,15 @@ impl Courses {
     pub fn with_customise(self, customise: kampus_customise::Customise) -> Self {
         Self {
             customise: Some(customise),
+            ..self
+        }
+    }
+
+    /// The service with files, which the deletion of a course releases with the course.
+    #[must_use]
+    pub fn with_files(self, files: kampus_files::Files) -> Self {
+        Self {
+            files: Some(Arc::new(files)),
             ..self
         }
     }

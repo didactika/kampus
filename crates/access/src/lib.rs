@@ -58,7 +58,7 @@ pub use service::acting::within_token;
 pub use service::check::{Decision, GrantEvaluation};
 pub use service::grant_many::Period as GrantPeriod;
 pub use service::granting::Granting;
-pub use service::review::{GrantView, OverrideView, PermissionInfo, RoleView};
+pub use service::review::{GrantFilter, GrantView, OverrideView, PermissionInfo, RoleView};
 pub use service::scope::PathScope;
 
 /// The access service.

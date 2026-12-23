@@ -55,6 +55,7 @@ kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
 kampus-tasks = { path = "../tasks" }
 kampus-files = { path = "../files" }
+kampus-users = { path = "../users" }
 bytes.workspace = true
 axum.workspace = true
 schemars.workspace = true
@@ -62,6 +63,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

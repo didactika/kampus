@@ -10,6 +10,8 @@
   "customise.layout.manage.permission": "Organizar las páginas de los demás",
   "customise.layout.own.permission": "Organizar su propia página de inicio",
   "customise.menu.manage.permission": "Editar menús",
+  "customise.name": "Nombre del campus",
+  "customise.name.hint": "Cómo se llama el campus en la cabecera de su correo y allí donde se nombra a sí mismo.",
   "customise.package.manage.permission": "Exportar e importar la personalización",
   "customise.page_sizes": "Elementos por página",
   "customise.page_sizes.hint": "Los tamaños de página que ofrecen las listas que no fijan los suyos, separados por comas, por ejemplo 12, 24, 48, 96. Solo se ofrecen los menores que la lista, y Todos en las listas de hasta 500 elementos.",

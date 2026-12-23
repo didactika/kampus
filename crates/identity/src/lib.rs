@@ -47,6 +47,7 @@ pub mod model;
 pub mod module;
 pub mod permissions;
 pub mod ports;
+pub mod privacy;
 pub mod service;
 pub mod settings;
 pub mod support;
@@ -81,6 +82,8 @@ pub struct Identity {
     policies: Arc<dyn Policies>,
     /// Delivers notices to account owners.
     courier: Arc<dyn Courier>,
+    /// The queue notices wait in until they are delivered; without one they are delivered at once.
+    queue: Option<kampus_tasks::Tasks>,
     /// Hashes passwords.
     hasher: PasswordHasher,
     /// Seals the secrets identity reads back.
@@ -112,6 +115,7 @@ impl Identity {
             clock,
             policies,
             courier,
+            queue: None,
             hasher: PasswordHasher::new(PasswordCost::default()),
             key,
         }
@@ -121,6 +125,14 @@ impl Identity {
     #[must_use]
     pub fn with_password_cost(mut self, cost: PasswordCost) -> Self {
         self.hasher = PasswordHasher::new(cost);
+        self
+    }
+
+    /// Leaves notices in a queue, from which a job delivers them and tries again when the mail server does not
+    /// answer. The answer of a request then takes the same whether or not there is someone to write to.
+    #[must_use]
+    pub fn with_queue(mut self, tasks: kampus_tasks::Tasks) -> Self {
+        self.queue = Some(tasks);
         self
     }
 
@@ -138,7 +150,11 @@ impl Identity {
     /// the request does not depend on delivery.
     async fn deliver(&self, message: Message) {
         let (account, notice) = (message.account, message.notice.name());
-        if let Err(error) = self.courier.send(message).await {
+        let delivered = match &self.queue {
+            Some(tasks) => self.enqueue_notice(tasks, &message).await,
+            None => self.courier.send(message).await,
+        };
+        if let Err(error) = delivered {
             tracing::error!(%account, notice, code = error.code(), "identity notice not delivered");
         }
     }

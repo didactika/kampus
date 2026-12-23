@@ -294,7 +294,7 @@ impl Identity {
         }
     }
 
-    /// Ends every session and revokes every API token of an account.
+    /// Ends every session, revokes every API token and voids every link and code that lets someone into an account.
     pub(crate) async fn revoke_everything_in(
         &self,
         conn: &mut PgConnection,
@@ -308,6 +308,7 @@ impl Identity {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
+        self.void_links_in(&mut *conn, account).await?;
         sqlx::query(sql(format!(
             "update {} set revoked_at = $2 where account_id = $1 and revoked_at is null",
             self.table("api_token")
@@ -325,13 +326,10 @@ impl Identity {
     ///
     /// # Errors
     ///
-    /// `unauthenticated` for a wrong password.
+    /// `unauthenticated` for a wrong password, `rate_limited` while the account is throttled: a wrong password here
+    /// counts as one at sign-in.
     pub async fn step_up(&self, session: &Session, password: &str) -> Result<Session> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let stored = self.password_hash_in(&mut conn, session.account).await?;
-        if !self.hasher.verify(password, stored.as_deref()).await? {
-            return Err(Error::unauthenticated("identity.password_wrong"));
-        }
+        self.prove_password(session, password).await?;
         let now = self.now();
         sqlx::query(sql(format!(
             "update {} set strong_auth_at = $2 where id = $1",
@@ -339,13 +337,28 @@ impl Identity {
         )))
         .bind(session.id.as_uuid())
         .bind(now.as_offset_date_time())
-        .execute(&mut *conn)
+        .execute(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
         Ok(Session {
             strong_auth_at: now,
             ..session.clone()
         })
+    }
+
+    /// Checks the password of the session's account, throttled as a sign-in is, so that a session left open does not
+    /// give endless guesses at it.
+    pub(crate) async fn prove_password(&self, session: &Session, password: &str) -> Result<()> {
+        let account = self.read_account(session.account).await?;
+        let policy = self.policies.policy(session.campus).await?;
+        let attempt = self.begin_attempt_of(&account, &policy, None).await?;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let stored = self.password_hash_in(&mut conn, session.account).await?;
+        drop(conn);
+        if !self.hasher.verify(password, stored.as_deref()).await? {
+            return Err(Error::unauthenticated("identity.password_wrong"));
+        }
+        self.forget(&attempt).await
     }
 
     /// Refuses a sensitive operation when the session's last strong authentication is too old.

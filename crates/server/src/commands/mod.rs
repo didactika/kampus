@@ -46,6 +46,7 @@ use kampus_common::{Error, PLATFORM_VERSION, Result};
 use kampus_db::{Database, UpgradePlan, Upgrader};
 use kampus_events::{Dispatcher, Events};
 use kampus_identity::LogCourier;
+use kampus_module::run::stopped_for;
 use kampus_tasks::{Scheduler, Tasks, Worker};
 use tokio::net::TcpListener;
 
@@ -55,6 +56,22 @@ use crate::http::{Api, AppState, router};
 use crate::wiring::components;
 use crate::wiring::modules::SCHEMAS;
 use crate::wiring::services::{Parts, Services};
+
+/// How long requests in hand may go on once the process was told to stop; the background work has as long.
+const GRACE: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// How many jobs, and how many deliveries of events, a process runs at once: a quarter of its connections each, so
+/// that the background work of a process with every role leaves half of them to its requests.
+fn runners(config: &Config) -> u32 {
+    (config.database_pool_size / 4).clamp(1, 16)
+}
+
+/// The name of this process in the attempts of jobs: its role, its host and its number, since every container calls
+/// its process 1.
+fn worker_name(config: &Config) -> String {
+    let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "host".to_owned());
+    format!("{}-{host}-{}", config.role, std::process::id())
+}
 
 /// Starts logging as the configuration asks: JSON lines by default, with the request id in each span.
 pub fn init_logging(config: &Config) {
@@ -145,14 +162,16 @@ pub async fn serve(config: &Config) -> Result<()> {
                 .iter()
                 .flat_map(|m| m.jobs.iter().copied()),
             services.context.clone(),
-            format!("{}-{}", config.role, std::process::id()),
-        );
+            worker_name(config),
+        )
+        .with_runners(runners(config));
         background.push(tokio::spawn(worker.run(stopped.clone())));
         let dispatcher = Dispatcher::new(
             Events::new(db.clone()),
             crate::wiring::registry::MODULES,
             services.context.clone(),
-        );
+        )
+        .with_runners(runners(config));
         background.push(tokio::spawn(dispatcher.run(stopped.clone())));
     }
     if config.role.runs_schedules() {
@@ -169,16 +188,24 @@ pub async fn serve(config: &Config) -> Result<()> {
         },
         api.as_ref(),
     );
-    let served = axum::serve(
+    let told = stop.clone();
+    tokio::spawn(async move {
+        shutdown_signal().await;
+        told.send_replace(true);
+    });
+    let serving = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(async move {
-        shutdown_signal().await;
-        stop.send_replace(true);
-    })
-    .await
-    .map_err(|error| Error::unavailable("server.http").with_source(error));
+    .with_graceful_shutdown(stopped_for(stopped.clone(), std::time::Duration::ZERO));
+    let served = tokio::select! {
+        served = serving => served.map_err(|error| Error::unavailable("server.http").with_source(error)),
+        () = stopped_for(stopped, GRACE) => {
+            tracing::warn!("requests were still open when the time to stop ended");
+            Ok(())
+        }
+    };
+    stop.send_replace(true);
     for task in background {
         drop(task.await);
     }
@@ -218,6 +245,7 @@ fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports)
         scanner: ports.scanner.clone(),
         mailer: ports.mailer.clone(),
         pusher: ports.pusher.clone(),
+        client_url: config.client_url.clone(),
         ..Parts::new(db.clone(), site_url, secret_key, Arc::new(LogCourier))
     })))
 }

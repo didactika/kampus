@@ -111,6 +111,12 @@ async fn a_direct_conversation_exists_once_and_its_messages_are_sanitised_and_no
             .code(),
         "notify.message_invalid"
     );
+    assert_eq!(w.notify.announce_message(sent.id).await.unwrap(), 1);
+    assert_eq!(
+        w.notify.announce_message(sent.id).await.unwrap(),
+        0,
+        "a job that runs again tells nobody twice"
+    );
     let inbox = w.notify.inbox(&w.max, false, 10, None).await.unwrap();
     assert_eq!(inbox.notifications.len(), 1);
     assert_eq!(inbox.notifications[0].type_code, "notify.message_received");
@@ -137,10 +143,12 @@ async fn a_direct_conversation_exists_once_and_its_messages_are_sanitised_and_no
     );
 
     w.notify.mute(&w.max, opened.id, true).await.unwrap();
-    w.notify
+    let muted = w
+        .notify
         .send_message(&w.lea, opened.id, "Still there?", &[])
         .await
         .unwrap();
+    assert_eq!(w.notify.announce_message(muted.id).await.unwrap(), 0);
     assert_eq!(
         w.notify
             .inbox(&w.max, false, 10, None)
@@ -281,6 +289,22 @@ async fn the_conversation_of_a_group_follows_its_members() {
         .send_message(&w.max, opened.id, "Lab at five", &[])
         .await
         .unwrap();
+    // The rows of the memberships as the database keeps them: any write gives them another version.
+    let versions = async || -> Vec<String> {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "select concat_ws(' ', ctid, xmin, xmax) from {}.member order by account_id",
+            w.db.prefix().schema("notify")
+        )))
+        .fetch_all(w.db.pool())
+        .await
+        .unwrap()
+    };
+    let before = versions().await;
+    w.notify
+        .messages(&w.lea, opened.id, &PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!(versions().await, before, "reading a conversation writes nothing");
 
     w.courses
         .remove_member(&w.admin, group.id, who(&w.max))
@@ -450,5 +474,94 @@ async fn files_of_a_message_are_read_by_its_members_and_go_with_the_message() {
         "files.file_not_found",
         "the file went with the message"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn conversations_are_listed_by_the_last_message_the_person_keeps_a_page_at_a_time() {
+    let w = world().await;
+    let mut opened = Vec::new();
+    for title in ["One", "Two", "Three"] {
+        let opening = Opening::Group {
+            title: title.to_owned(),
+            members: vec![who(&w.lea).as_uuid()],
+        };
+        opened.push(w.notify.open_conversation(&w.admin, opening).await.unwrap().id);
+    }
+    w.notify
+        .send_message(&w.admin, opened[0], "Kept", &[])
+        .await
+        .unwrap();
+    for conversation in [opened[1], opened[0]] {
+        w.notify
+            .send_message(&w.admin, conversation, "Newer", &[])
+            .await
+            .unwrap();
+    }
+    let newest = w
+        .notify
+        .messages(&w.lea, opened[0], &PageRequest::default())
+        .await
+        .unwrap()
+        .items[0]
+        .id;
+    w.notify.delete_message(&w.lea, newest).await.unwrap();
+    let first = w
+        .notify
+        .conversations(&w.lea, &PageRequest::new(Some(2), None).unwrap())
+        .await
+        .unwrap();
+    let ids =
+        |page: &kampus_common::Page<Conversation>| -> Vec<_> { page.items.iter().map(|c| c.id).collect() };
+    assert_eq!(
+        ids(&first),
+        [opened[1], opened[0]],
+        "the message she deleted no longer counts"
+    );
+    assert_eq!(first.items[1].unread, 1);
+    let next = first.next.unwrap().encode();
+    let last = w
+        .notify
+        .conversations(&w.lea, &PageRequest::new(Some(2), Some(&next)).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(ids(&last), [opened[2]]);
+    assert!(last.next.is_none());
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_files_of_a_conversation_deleted_by_a_cascade_go_with_the_purge() {
+    let w = world().await;
+    let opened = direct(&w, &w.lea, &w.max).await.unwrap();
+    let notes = upload(&w, &w.lea, "notes.txt").await;
+    w.notify
+        .send_message(&w.lea, opened.id, "", &[notes.id])
+        .await
+        .unwrap();
+    let schema = |module: &str| w.db.prefix().schema(module);
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {}.file set created_at = now() - interval '2 days'",
+        schema("files")
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(w.files.purge().await.unwrap().ownerless, 0, "its message owns it");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "delete from {}.conversation",
+        schema("notify")
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(w.files.purge().await.unwrap().ownerless, 1);
+    let used = w
+        .files
+        .person_quota(&w.admin, who(&w.lea))
+        .await
+        .unwrap()
+        .used_bytes;
+    assert_eq!(used, 0, "and stops counting for whoever sent it");
     w.drop().await;
 }

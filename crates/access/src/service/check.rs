@@ -104,7 +104,7 @@ pub(super) struct Declared {
     /// Read or write.
     pub(super) kind: PermissionKind,
     /// Whether it has any risk.
-    risky: bool,
+    pub(super) risky: bool,
     /// Whether the account behind the actor is active; a visitor has none.
     pub(super) active: bool,
 }

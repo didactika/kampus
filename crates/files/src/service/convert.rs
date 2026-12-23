@@ -206,7 +206,11 @@ impl Files {
         }
         let key = kampus_storage::StorageKey::new(row.get::<String, _>("storage_key"))?;
         let content = self.storage()?.get(&key).await?;
-        let result = match thumbnail(&content) {
+        // Decoding keeps a processor busy, so it leaves the threads that serve requests.
+        let made = tokio::task::spawn_blocking(move || thumbnail(&content))
+            .await
+            .unwrap_or_else(|_| Err("unreadable image".to_owned()));
+        let result = match made {
             Ok(result) => result,
             Err(reason) => {
                 sqlx::query(sql(format!(

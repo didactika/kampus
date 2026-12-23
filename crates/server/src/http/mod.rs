@@ -41,9 +41,11 @@ pub mod client;
 pub mod metrics;
 pub mod no_store;
 pub mod openapi;
+pub mod problems;
 
 use axum::Router;
 use axum::extract::{Request, State};
+use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -52,6 +54,7 @@ use kampus_common::{Error, PLATFORM_VERSION, RequestId};
 use kampus_db::{Database, ModuleSteps, Upgrader};
 use kampus_module::http::{REQUEST_ID as CURRENT_REQUEST, problem};
 use serde_json::json;
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::request_id::{MakeRequestId, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::trace::TraceLayer;
 
@@ -95,12 +98,13 @@ impl Api {
             crate::wiring::registry::MODULES,
             kampus_common::PLATFORM_VERSION,
         );
+        let document = axum::body::Bytes::from(document.to_string());
         routes
             .route(
                 "/openapi.json",
                 get(move || {
                     let document = document.clone();
-                    async move { axum::Json(document) }
+                    async move { ([(CONTENT_TYPE, "application/json")], document) }
                 }),
             )
             .layer(middleware::from_fn_with_state(
@@ -111,6 +115,7 @@ impl Api {
                 self.campuses.clone(),
                 campus::resolve,
             ))
+            .layer(middleware::from_fn(problems::uniform))
             .layer(middleware::from_fn(no_store::no_store))
     }
 }
@@ -128,6 +133,7 @@ pub fn router(state: AppState, api: Option<&Api>) -> Router {
     }
     router
         .fallback(not_found)
+        .layer(CatchPanicLayer::custom(problems::panicked))
         .layer(middleware::from_fn(metrics::measure))
         .layer(middleware::from_fn_with_state(trusted, client::resolve))
         .layer(middleware::from_fn(scoped))
@@ -137,6 +143,20 @@ pub fn router(state: AppState, api: Option<&Api>) -> Router {
             tracing::info_span!("request", method = %request.method(), path = %request.uri().path(), request_id = %id)
         }))
         .layer(SetRequestIdLayer::new(REQUEST_ID, KampusRequestId))
+        .layer(middleware::map_request(safe_request_id))
+}
+
+/// Forgets the identifier a caller sent when it is not short visible text, so that the request gets one of its own:
+/// it goes to every log line and with every event.
+async fn safe_request_id(mut request: Request) -> Request {
+    let safe = request
+        .headers()
+        .get(REQUEST_ID)
+        .is_none_or(|id| id.to_str().is_ok_and(|id| RequestId::from_header(id).is_some()));
+    if !safe {
+        request.headers_mut().remove(REQUEST_ID);
+    }
+    request
 }
 
 /// Serves a request with its id at hand, so problem details carry it.
@@ -150,7 +170,7 @@ async fn scoped(request: Request, next: Next) -> Response {
     CURRENT_REQUEST.scope(id, next.run(request)).await
 }
 
-/// Gives every request an identifier, keeping a safe one sent by the caller or a proxy.
+/// Gives an identifier to every request that did not bring one.
 #[derive(Debug, Clone, Copy)]
 struct KampusRequestId;
 

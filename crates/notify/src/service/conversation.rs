@@ -142,31 +142,37 @@ impl Notify {
             .ok_or_else(|| Error::unavailable("notify.courses_unavailable"))
     }
 
-    /// Whether a block stands between two people, either way.
-    pub(crate) async fn blocked_between(&self, one: PrincipalId, other: PrincipalId) -> Result<bool> {
-        sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where (account_id = $1 and blocked_id = $2)
-                 or (account_id = $2 and blocked_id = $1))",
-            self.table("block")
-        )))
-        .bind(one.as_uuid())
-        .bind(other.as_uuid())
-        .fetch_one(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)
-    }
-
-    /// Whether the actor may write to another person: both of one campus, no block between them, and the rule
-    /// of the campus, which `notify.message.anyone` overrides.
-    pub(crate) async fn may_write(&self, actor: &Actor, to: PrincipalId) -> Result<bool> {
-        let from = person(actor)?;
-        if from == to {
+    /// Whether every one of some people is of a campus and no block stands between any of them and a person, either
+    /// way.
+    async fn reachable(&self, campus: ScopeId, from: PrincipalId, to: &[PrincipalId]) -> Result<bool> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        if !self.access().principals_within_in(&mut conn, campus, to).await? {
             return Ok(false);
         }
-        let (Some(campus), Some(theirs)) = (self.campus_of(from).await?, self.campus_of(to).await?) else {
+        let blocked: bool = sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {t} where account_id = $1 and blocked_id = any($2))
+                 or exists (select 1 from {t} where blocked_id = $1 and account_id = any($2))",
+            t = self.table("block")
+        )))
+        .bind(from.as_uuid())
+        .bind(to.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>())
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(!blocked)
+    }
+
+    /// Whether the actor may write to every one of some people: all of their campus, no block between them, and the
+    /// rule of the campus, which `notify.message.anyone` overrides.
+    pub(crate) async fn may_write(&self, actor: &Actor, to: &[PrincipalId]) -> Result<bool> {
+        let from = person(actor)?;
+        if to.contains(&from) {
+            return Ok(false);
+        }
+        let Some(campus) = self.campus_of(from).await? else {
             return Ok(false);
         };
-        if campus != theirs || self.blocked_between(from, to).await? {
+        if !self.reachable(campus, from, to).await? {
             return Ok(false);
         }
         if self.access().check(actor, MESSAGE_ANYONE, campus).await?.allowed {
@@ -174,7 +180,14 @@ impl Notify {
         }
         match self.messaging(campus).await?.as_str() {
             "campus" => Ok(true),
-            "course" => self.courses()?.share_a_course(from, to).await,
+            "course" => {
+                for other in to {
+                    if !self.courses()?.share_a_course(from, *other).await? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
             _ => Ok(false),
         }
     }
@@ -193,7 +206,7 @@ impl Notify {
         let id = match opening {
             Opening::Direct { account } => {
                 let other = PrincipalId::from_uuid(account);
-                if !self.may_write(actor, other).await? {
+                if !self.may_write(actor, &[other]).await? {
                     return Err(not_allowed());
                 }
                 self.direct(campus, me, other).await?
@@ -275,10 +288,8 @@ impl Notify {
                 vec![FieldError::new("members", "count")],
             ));
         }
-        for other in &others {
-            if !self.may_write(actor, *other).await? {
-                return Err(not_allowed());
-            }
+        if !self.may_write(actor, &others).await? {
+            return Err(not_allowed());
         }
         let id = ConversationId::generate();
         let mut tx = self.db.begin().await?;
@@ -335,7 +346,8 @@ impl Notify {
     }
 
     /// Makes the members of the conversation of a group those of the group now: new ones join, those who left
-    /// the group leave it.
+    /// the group leave it. It runs each time the conversation is read, so it writes only the memberships that
+    /// changed.
     async fn follow_group(&self, id: ConversationId, group: GroupId) -> Result<()> {
         let members: Vec<uuid::Uuid> = self
             .courses()?
@@ -346,7 +358,9 @@ impl Notify {
             .collect();
         let mut tx = self.db.begin().await?;
         sqlx::query(sql(format!(
-            "insert into {m} (conversation_id, account_id) select $1, unnest($2::uuid[])
+            "insert into {m} (conversation_id, account_id) select $1, u.id from unnest($2::uuid[]) as u(id)
+             where not exists (select 1 from {m} now where now.conversation_id = $1 and now.account_id = u.id
+                 and now.left_at is null)
              on conflict (conversation_id, account_id) do update set left_at = null, joined_at =
                  case when {m}.left_at is null then {m}.joined_at else now() end",
             m = self.table("member")
@@ -404,42 +418,42 @@ impl Notify {
     }
 
     /// The people who take part in a conversation now.
-    pub(crate) async fn members_of(&self, id: ConversationId) -> Result<Vec<(PrincipalId, bool)>> {
-        let rows = sqlx::query(sql(format!(
-            "select account_id, muted from {} where conversation_id = $1 and left_at is null order by joined_at, account_id",
+    pub(crate) async fn members_of(&self, id: ConversationId) -> Result<Vec<PrincipalId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where conversation_id = $1 and left_at is null order by joined_at, account_id",
             self.table("member")
         )))
         .bind(id.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| (PrincipalId::from_uuid(r.get("account_id")), r.get("muted")))
-            .collect())
+        Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    /// The query of the conversations of a person, with what each shows them.
-    fn conversations_query(&self, one: bool) -> String {
+    /// The query of the conversations of a person, with what each shows them. When each was last active is read from
+    /// the end of its messages, and only the conversations a page keeps count what is unread and name their members.
+    fn conversations_query(&self, only: &str, page: &str) -> String {
         format!(
-            "with seen as (
-                 select c.id, c.kind, c.title, c.course_group_id, c.created_at, m.muted, m.last_read_at,
-                     (select max(x.sent_at) from {message} x where x.conversation_id = c.id and not exists
-                         (select 1 from {deletion} d where d.message_id = x.id and d.account_id = $1)) as last_at
-                 from {conversation} c join {member} m on m.conversation_id = c.id
-                 where m.account_id = $1 and m.left_at is null {only})
-             select s.*, coalesce(s.last_at, s.created_at) as activity,
+            "with mine as materialized (
+                 select c.id, c.kind, c.title, c.course_group_id, m.muted, m.last_read_at, last.sent_at as last_at,
+                     coalesce(last.sent_at, c.created_at) as activity
+                 from {member} m join {conversation} c on c.id = m.conversation_id
+                 left join lateral (select x.sent_at from {message} x where x.conversation_id = c.id and not exists
+                         (select 1 from {deletion} d where d.message_id = x.id and d.account_id = $1)
+                     order by x.sent_at desc limit 1) last on true
+                 where m.account_id = $1 and m.left_at is null {only}),
+             kept as materialized (select * from mine {page})
+             select s.*,
                  (select count(*) from {message} x where x.conversation_id = s.id and x.author_id <> $1
                      and x.sent_at > coalesce(s.last_read_at, '-infinity') and not exists
                      (select 1 from {deletion} d where d.message_id = x.id and d.account_id = $1)) as unread,
                  (select coalesce(array_agg(account_id order by joined_at, account_id), '{{}}') from {member}
                      where conversation_id = s.id and left_at is null) as members
-             from seen s",
+             from kept s order by s.activity desc, s.id desc",
             message = self.table("message"),
             deletion = self.table("message_deletion"),
             conversation = self.table("conversation"),
             member = self.table("member"),
-            only = if one { "and c.id = $2" } else { "" },
         )
     }
 
@@ -471,7 +485,7 @@ impl Notify {
     pub async fn conversation(&self, actor: &Actor, id: ConversationId) -> Result<Conversation> {
         let me = person(actor)?;
         self.membership(me, id).await?;
-        let row = sqlx::query(sql(self.conversations_query(true)))
+        let row = sqlx::query(sql(self.conversations_query("and c.id = $2", "")))
             .bind(me.as_uuid())
             .bind(id.as_uuid())
             .fetch_optional(self.db.pool())
@@ -489,10 +503,9 @@ impl Notify {
     pub async fn conversations(&self, actor: &Actor, page: &PageRequest) -> Result<Page<Conversation>> {
         let me = person(actor)?;
         let (at, id) = position(page.after())?;
-        let rows = sqlx::query(sql(format!(
-            "select * from ({}) listed where ($2::timestamptz is null or (activity, id) < ($2, $3))
-             order by activity desc, id desc limit $4",
-            self.conversations_query(false)
+        let rows = sqlx::query(sql(self.conversations_query(
+            "",
+            "where $2::timestamptz is null or (activity, id) < ($2, $3) order by activity desc, id desc limit $4",
         )))
         .bind(me.as_uuid())
         .bind(at)

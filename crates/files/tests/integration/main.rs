@@ -41,6 +41,7 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod reclaim;
 mod rules;
 mod store_links;
 mod world;

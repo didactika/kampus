@@ -38,7 +38,7 @@
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use kampus_module::Operation;
 use kampus_module::http::{ApiResult, Body};
@@ -54,6 +54,11 @@ use crate::{FactorKind, Session};
 
 /// The operations of signing up, in and out, and of recovering an account.
 pub(super) const OPERATIONS: &[Operation] = &[
+    Operation::get(
+        "/auth/options",
+        "How people come into the campus: whether they may sign up, and the providers they sign in through",
+    )
+    .returns::<SignInOptions>(),
     Operation::post(
         "/auth/sign-up",
         "Sign up with an email; the answer is the same whether it has an account",
@@ -156,6 +161,7 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/auth/confirm", post(confirm))
         .route("/auth/invitations/accept", post(accept))
         .route("/auth/sign-in", post(sign_in))
+        .route("/auth/options", get(options))
         .route("/auth/second-factor", post(second_factor))
         .route("/auth/second-factor/email-code", post(email_code))
         .route("/auth/step-up", post(step_up))
@@ -309,8 +315,11 @@ async fn sign_up(
     Extension(caller): Extension<Caller>,
     Body(body): Body<SignUpBody>,
 ) -> ApiResult<StatusCode> {
-    shared
-        .identity()?
+    let identity = shared.identity()?;
+    identity
+        .count_message_request(caller.campus, caller.client.address.as_deref())
+        .await?;
+    identity
         .sign_up(
             caller.campus,
             SignUp {
@@ -407,10 +416,11 @@ async fn recovery(
     Extension(caller): Extension<Caller>,
     Body(body): Body<EmailBody>,
 ) -> ApiResult<StatusCode> {
-    shared
-        .identity()?
-        .start_recovery(caller.campus, &body.email)
+    let identity = shared.identity()?;
+    identity
+        .count_message_request(caller.campus, caller.client.address.as_deref())
         .await?;
+    identity.start_recovery(caller.campus, &body.email).await?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -436,4 +446,40 @@ async fn complete_recovery(
 async fn confirm_email(State(shared): State<Shared>, Body(body): Body<TokenBody>) -> ApiResult<StatusCode> {
     shared.identity()?.confirm_email_change(&body.token).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// How people come into a campus.
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+struct SignInOptions {
+    /// Whether visitors may sign up by themselves.
+    self_sign_up: bool,
+    /// The providers people sign in through.
+    providers: Vec<ProviderOption>,
+}
+
+/// A provider people sign in through.
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+struct ProviderOption {
+    /// The provider, whose sign-in starts at `/auth/oidc/{id}/start`.
+    id: crate::ProviderId,
+    /// The name people know it by.
+    name: String,
+}
+
+/// How people come into the campus of the request, for its sign-in page.
+async fn options(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
+    let identity = shared.identity()?;
+    let policy = identity.campus_policy(caller.campus).await?;
+    let providers = identity.providers(caller.campus).await?;
+    Ok(Json(SignInOptions {
+        self_sign_up: policy.self_sign_up,
+        providers: providers
+            .into_iter()
+            .map(|p| ProviderOption {
+                id: p.id,
+                name: p.name,
+            })
+            .collect(),
+    })
+    .into_response())
 }

@@ -55,6 +55,7 @@ kampus-identity = { path = "../identity" }
 kampus-events = { path = "../events" }
 kampus-settings = { path = "../settings" }
 kampus-customise = { path = "../customise" }
+kampus-files = { path = "../files" }
 async-trait.workspace = true
 axum.workspace = true
 schemars.workspace = true
@@ -67,7 +68,6 @@ uuid.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]
-kampus-files = { path = "../files" }
 sqlx.workspace = true
 tokio.workspace = true
 uuid.workspace = true

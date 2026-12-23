@@ -35,7 +35,7 @@
 //! The area of the files of customisation: the logo and the mark of a scope, seen by anyone, signed in or not, since
 //! they show on the pages before signing in.
 
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::permissions::THEME_MANAGE;
 
@@ -50,6 +50,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["image/png", "image/jpeg", "image/webp"],
     upload_permission: THEME_MANAGE,
     readable: anyone,
+    owner: Some(FileOwner {
+        table: "brand_asset",
+        column: "file_id",
+    }),
 }];
 
 /// The brand of a campus is seen by anyone, as its name is.

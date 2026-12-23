@@ -75,6 +75,8 @@ pub struct Privacy {
     modules: &'static [&'static Declared],
     /// Files, where the packages of exports are kept.
     files: Option<kampus_files::Files>,
+    /// Users, for the names of the people requests and holds are about.
+    users: Option<kampus_users::Users>,
 }
 
 impl std::fmt::Debug for Privacy {
@@ -94,6 +96,16 @@ impl Privacy {
             access,
             modules: &[],
             files: None,
+            users: None,
+        }
+    }
+
+    /// The same with users, who name the people requests and holds are about.
+    #[must_use]
+    pub fn with_users(self, users: kampus_users::Users) -> Self {
+        Self {
+            users: Some(users),
+            ..self
         }
     }
 

@@ -34,10 +34,10 @@
 
 //! Deliveries: one per notification and channel that is not the inbox, sent by a job after the change that
 //! caused it is committed. The text comes from the template of the campus of the person in their language,
-//! or from the summary of the type; a failed delivery is tried again later, and given up after its attempts or
+//! from the texts of the module of the type, or from the summary of the type; a failed delivery is tried again later, and given up after its attempts or
 //! when the transport refuses it for good.
 
-use kampus_access::PrincipalId;
+use kampus_access::{PrincipalId, ScopeId};
 use kampus_common::{ErrorKind, Result};
 use kampus_module::ServiceContext;
 use serde_json::Value;
@@ -88,25 +88,36 @@ pub fn render(template: &str, summary: &str, payload: &Value) -> String {
 }
 
 impl Notify {
-    /// The subject and body of a notification for a channel, in the language of the person.
-    async fn texts(
+    /// The language a person reads: the one they chose, or that of their campus.
+    async fn language_for(
         &self,
         account: PrincipalId,
+        campus: Option<ScopeId>,
+        services: &ServiceContext,
+    ) -> Result<String> {
+        if let Ok(users) = services.service::<kampus_users::Users>()
+            && let Some(language) = users
+                .language_of(kampus_identity::AccountId::from_uuid(account.as_uuid()))
+                .await?
+        {
+            return Ok(language);
+        }
+        Ok(match &self.letterhead {
+            Some(letterhead) => letterhead.language(campus.map(|c| c.as_uuid())).await,
+            None => DEFAULT_LOCALE.to_owned(),
+        })
+    }
+
+    /// The subject and body of a type for a channel in a language, before its placeholders are filled: those the
+    /// campus wrote, those the module brings, or the summary of the type.
+    pub(crate) async fn words(
+        &self,
+        campus: Option<ScopeId>,
         type_code: &str,
         channel: &str,
+        language: &str,
         summary: &str,
-        payload: &Value,
-        services: &ServiceContext,
     ) -> Result<(String, String)> {
-        let campus = self.campus_of(account).await?;
-        let language = match services.service::<kampus_users::Users>() {
-            Ok(users) => {
-                users
-                    .language_of(kampus_identity::AccountId::from_uuid(account.as_uuid()))
-                    .await?
-            }
-            Err(_) => None,
-        };
         let row = sqlx::query(sql(format!(
             "select subject, body from {} where campus_id = $1 and type_code = $2 and channel = $3
                  and locale in ($4, $5) order by (locale = $4) desc limit 1",
@@ -115,18 +126,28 @@ impl Notify {
         .bind(campus.map(|c| c.as_uuid()))
         .bind(type_code)
         .bind(channel)
-        .bind(language.as_deref().unwrap_or(DEFAULT_LOCALE))
+        .bind(language)
         .bind(DEFAULT_LOCALE)
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(match row {
-            Some(r) => (
-                render(r.get("subject"), summary, payload),
-                render(r.get("body"), summary, payload),
-            ),
-            None => (summary.to_owned(), summary.to_owned()),
-        })
+        if let Some(r) = row {
+            return Ok((r.get("subject"), r.get("body")));
+        }
+        let subject = self
+            .strings
+            .text(language, &format!("{type_code}.notification"))
+            .unwrap_or(summary)
+            .to_owned();
+        let body = if channel == EMAIL {
+            self.strings
+                .text(language, &format!("{type_code}.mail"))
+                .unwrap_or(summary)
+                .to_owned()
+        } else {
+            subject.clone()
+        };
+        Ok((subject, body))
     }
 
     /// Where a notification goes on a channel: the email of the person, or the endpoints of their devices
@@ -259,15 +280,19 @@ impl Notify {
         if to.is_empty() {
             return Err(kampus_common::Error::conflict("notify.no_address"));
         }
+        let campus = self.campus_of(account).await?;
+        let language = self.language_for(account, campus, services).await?;
         let (subject, body) = self
-            .texts(account, &type_code, channel, &summary, &payload, services)
+            .words(campus, &type_code, channel, &language, &summary)
             .await?;
         let envelope = Envelope {
             channel: channel.to_owned(),
             account: account.as_uuid(),
+            campus: campus.map(|c| c.as_uuid()),
+            language,
             to,
-            subject,
-            body,
+            subject: render(&subject, &summary, &payload),
+            body: render(&body, &summary, &payload),
             devices,
         };
         let transport = if channel == EMAIL { &self.email } else { &self.push };

@@ -55,6 +55,7 @@ docker compose run --rm -it server install
 | Key | Variable | Used by | Default | Description |
 | --- | --- | --- | --- | --- |
 | `site.url` | `KAMPUS_SITE_URL` | server | required | The public address of the site, used in links and mail |
+| `site.client_url` | `KAMPUS_SITE_CLIENT_URL` | server | the address of the site | The public address of the web client, which the links of mail lead to, when it is not served at the address of the site |
 | `server.role` | `KAMPUS_SERVER_ROLE` | all | `all` | `server`, `worker`, `scheduler` or `all` |
 | `server.http_address` | `KAMPUS_SERVER_HTTP_ADDRESS` | all | `0.0.0.0:8080` | The address of the HTTP listener |
 | `server.upgrade_on_start` | `KAMPUS_SERVER_UPGRADE_ON_START` | all | `false` | Apply pending upgrades when the process starts |
@@ -80,8 +81,8 @@ docker compose run --rm -it server install
 
 ### Database connections
 
-Each process keeps one pool of at most `database.pool_size` connections. It opens them as they are needed, closes a connection idle for 2 minutes or open for 30 minutes, and waits up to 30 seconds for a connection, retrying while PostgreSQL has no free slot, before an operation fails as unavailable. Size `max_connections` for the pool size times the number of processes, plus room for maintenance.
+Each process keeps one pool of at most `database.pool_size` connections. It opens them as they are needed, closes a connection idle for 2 minutes or open for 30 minutes, and waits up to 30 seconds for a connection, retrying while PostgreSQL has no free slot, before an operation fails as unavailable. The background work of a process runs a quarter of that many jobs at once, and as many deliveries of events, so a worker does more at once with a larger pool. Size `max_connections` for the pool size times the number of processes, plus room for maintenance.
 
-A connection pooler in front of PostgreSQL must keep sessions: PgBouncer in `session` mode works, `transaction` and `statement` modes do not. Upgrades hold a session advisory lock on one connection while their steps run on others, so that replicas started together upgrade one after the other; behind transaction pooling that lock would be taken and released on whichever server connection the pooler hands out, and left behind on a shared one. Holding a transaction lock instead keeps one server connection per running upgrade while its steps need more, which stalls a pooler once more upgrades run at once than it has server connections.
+A connection pooler in front of PostgreSQL must keep sessions: PgBouncer in `session` mode works, `transaction` and `statement` modes do not. Upgrades hold a session advisory lock on a connection of their own, outside the pool, while their steps run on others, so that replicas started together upgrade one after the other; behind transaction pooling that lock would be taken and released on whichever server connection the pooler hands out, and left behind on a shared one. Holding a transaction lock instead keeps one server connection per running upgrade while its steps need more, which stalls a pooler once more upgrades run at once than it has server connections.
 
 In development the tests of the `rust` service reach PostgreSQL through PgBouncer in `session` mode (`pgbouncer` in `compose.yaml`, port 56432 on the host), which keeps at most 200 server connections and makes any other client wait for one instead of failing; PostgreSQL accepts 300, so the server and maintenance always have room. Each run of the suite runs 16 tests at a time (`RUST_TEST_THREADS`) and needs about 50 connections; three runs at once peak at about 90 behind PgBouncer. The server of the compose file and CI use PostgreSQL directly.

@@ -32,18 +32,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Deletes the accounts whose grace period ended: their personal data is erased and the
-//! row stays as a tombstone with a pseudonym, so academic records keep a valid reference. Each module
-//! erases its own data through its privacy handler; this job erases what identity holds.
+//! Deleting an account: the personal data identity holds is erased and the row stays as a tombstone with a pseudonym,
+//! so academic records keep a valid reference. Each module erases its own data through its privacy handler first,
+//! which is why privacy runs the deletions whose grace period ended.
 
 use kampus_common::Result;
 use sqlx::PgConnection;
 
 use crate::support::secret::random_hex;
 use crate::{AccountId, AccountStatus, Identity, sql};
-
-/// How many accounts one run deletes, so a run stays short.
-const BATCH: i64 = 100;
 
 /// The tables of identity that hold an account's personal data, erased with it.
 const PERSONAL: &[&str] = &[
@@ -59,45 +56,52 @@ const PERSONAL: &[&str] = &[
 ];
 
 impl Identity {
-    /// Deletes the accounts due, at most a batch per run, and returns how many it deleted. Rows locked by
-    /// another run are skipped, so runs can overlap.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails; the accounts deleted before stay deleted.
-    pub async fn run_due_deletions(&self) -> Result<usize> {
-        let mut tx = self.db.begin().await?;
-        let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select id from {} where status = 'suspended' and deletion_due_at <= $1
-             order by deletion_due_at limit $2 for update skip locked",
-            self.table("account")
-        )))
-        .bind(self.now().as_offset_date_time())
-        .bind(BATCH)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        for id in &due {
-            self.erase_in(&mut tx, AccountId::from_uuid(*id)).await?;
-        }
-        tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(due.len())
-    }
-
-    /// Erases the personal data of an account now and leaves its tombstone, without waiting for the grace
-    /// period: the deletion was approved through a privacy request.
+    /// The accounts whose deletion is due, because their grace period ended, longest due first and at most `limit`.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
+    pub async fn due_deletions(&self, limit: u32) -> Result<Vec<AccountId>> {
+        let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where status = 'suspended' and deletion_due_at <= $1
+             order by deletion_due_at, id limit $2",
+            self.table("account")
+        )))
+        .bind(self.now().as_offset_date_time())
+        .bind(i64::from(limit))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(due.into_iter().map(AccountId::from_uuid).collect())
+    }
+
+    /// Erases the personal data of an account now and leaves its tombstone, without waiting for the grace
+    /// period: the deletion was approved through a privacy request. Erasing a deleted account changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown account, `conflict` (`access.campus_unmanaged`) for the last one able to manage
+    /// access in its campus.
     pub async fn erase_account(&self, id: AccountId) -> Result<()> {
         let mut tx = self.db.begin().await?;
         self.erase_in(&mut tx, id).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 
-    /// Erases an account's personal data and leaves its tombstone.
+    /// Erases an account's personal data and leaves its tombstone; one deleted already stays as it is.
     async fn erase_in(&self, conn: &mut PgConnection, id: AccountId) -> Result<()> {
+        let account = self.lock_account_in(&mut *conn, id).await?;
+        if account.status == AccountStatus::Deleted {
+            return Ok(());
+        }
+        sqlx::query(sql(format!(
+            "delete from {} where record_id = $1",
+            self.table("account_reference")
+        )))
+        .bind(id.as_uuid())
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
         for table in PERSONAL {
             sqlx::query(sql(format!(
                 "delete from {} where account_id = $1",
@@ -111,7 +115,7 @@ impl Identity {
         let pseudonym = format!("deleted-{}", random_hex::<6>()?);
         let now = self.now().as_offset_date_time();
         sqlx::query(sql(format!(
-            "update {} set username = null, email = null, email_verified_at = null, last_sign_in_at = null,
+            "update {} set username = null, email = null, pending_email = null, email_verified_at = null, last_sign_in_at = null,
              status = 'deleted', status_reason = null, status_changed_at = $2, status_changed_by = null,
              pseudonym = $3, deletion_due_at = null, deleted_at = $2, version = version + 1 where id = $1",
             self.table("account")
@@ -130,15 +134,8 @@ impl Identity {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        self.record_transition_in(
-            conn,
-            id,
-            Some(AccountStatus::Suspended),
-            AccountStatus::Deleted,
-            Some("grace period ended"),
-            None,
-        )
-        .await?;
+        self.record_transition_in(conn, id, Some(account.status), AccountStatus::Deleted, None, None)
+            .await?;
         self.access.set_principal_active_in(conn, id, false).await
     }
 }

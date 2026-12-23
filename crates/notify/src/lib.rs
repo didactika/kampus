@@ -89,6 +89,10 @@ pub struct Notify {
     users: Option<kampus_users::Users>,
     /// Identity, for who may sign in among the people someone may write to.
     identity: Option<kampus_identity::Identity>,
+    /// The texts modules bring for their types of notification.
+    strings: Arc<kampus_module::strings::Strings>,
+    /// What dresses mail with the brand of a campus.
+    letterhead: Option<Arc<dyn kampus_mail::Letterhead>>,
 }
 
 impl std::fmt::Debug for Notify {
@@ -111,6 +115,8 @@ impl Notify {
             files: None,
             users: None,
             identity: None,
+            strings: Arc::default(),
+            letterhead: None,
         }
     }
 
@@ -144,6 +150,24 @@ impl Notify {
         Self {
             users: Some(users),
             identity: Some(identity),
+            ..self
+        }
+    }
+
+    /// The same with the texts modules bring for their types of notification.
+    #[must_use]
+    pub fn with_modules(self, modules: &[&kampus_module::Module]) -> Self {
+        Self {
+            strings: Arc::new(kampus_module::strings::Strings::of(modules)),
+            ..self
+        }
+    }
+
+    /// The same with the letterhead of the campuses, which knows the language of each and shows how a mail looks.
+    #[must_use]
+    pub fn with_letterhead(self, letterhead: Arc<dyn kampus_mail::Letterhead>) -> Self {
+        Self {
+            letterhead: Some(letterhead),
             ..self
         }
     }

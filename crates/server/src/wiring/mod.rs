@@ -38,6 +38,8 @@
 pub mod adapters;
 pub mod audiences;
 pub mod components;
+pub mod courier;
+pub mod letterhead;
 pub mod modules;
 pub mod owners;
 pub mod ports;

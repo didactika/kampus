@@ -60,9 +60,12 @@ import { LanguagePicker, filledIn } from "../editor/LanguagePicker";
 import { RichTextEditor } from "../editor/RichTextEditor";
 import { textIn, translated, withText } from "../editor/translated";
 import { useI18n } from "../../i18n/I18nProvider";
+import { optionName, settingName } from "./setting-names";
 
 /** The props of `WidgetSettings`. */
 export interface WidgetSettingsProps {
+  /** The code of the widget, whose plugin names its settings. */
+  readonly widget: string;
   readonly title: string;
   /** The icon of the widget. */
   readonly icon?: string;
@@ -80,19 +83,19 @@ const LARGEST_SIZE = 500;
 /** The language every text starts in when it has none of its own. */
 const FALLBACK = "en";
 
-/** Settings whose text has a form of its own: a list of page sizes, such as "5, 10, 200". */
-const FORMS: Readonly<Record<string, (text: string) => boolean>> = {
-  sizes: (text) =>
-    text.trim() === "" ||
-    text.split(",").every((part) => /^\s*\d+\s*$/.test(part) && Number(part) >= 1 && Number(part) <= LARGEST_SIZE),
-};
+/** The setting whose text has a form of its own: a list of page sizes, such as "5, 10, 200", and what says it is wrong. */
+const SIZES = { widget: "widget_catalogue", key: "sizes", problem: "widget_catalogue.error.sizes" };
+
+/** Whether a text is a list of page sizes, or empty. */
+const isSizes = (text: string) =>
+  text.trim() === "" || text.split(",").every((part) => /^\s*\d+\s*$/.test(part) && Number(part) >= 1 && Number(part) <= LARGEST_SIZE);
 
 /** The texts of a value: itself, or one per language. */
 const textsOf = (value: unknown): string[] =>
   typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).filter((v): v is string => typeof v === "string") : [];
 
 /** What is wrong with the value of a setting, in the language of the page; nothing when it is right. */
-function problemOf(setting: DeclaredSetting, value: unknown, t: (key: string, values?: Record<string, string | number>) => string): string | undefined {
+function problemOf(widget: string, setting: DeclaredSetting, value: unknown, t: (key: string, values?: Record<string, string | number>) => string): string | undefined {
   switch (setting.kind.type) {
     case "integer": {
       const { min, max } = setting.kind;
@@ -107,8 +110,7 @@ function problemOf(setting: DeclaredSetting, value: unknown, t: (key: string, va
       const texts = textsOf(value);
       if (setting.required && texts.every((text) => !text.trim())) return t("setting.error.required");
       if (texts.some((text) => text.length > max)) return t("setting.error.long", { max });
-      const form = FORMS[setting.key];
-      if (form && texts.some((text) => !form(text))) return t(`setting.error.${setting.key}`, { max: LARGEST_SIZE });
+      if (widget === SIZES.widget && setting.key === SIZES.key && !texts.every(isSizes)) return t(SIZES.problem, { max: LARGEST_SIZE });
       return undefined;
     }
     default:
@@ -116,8 +118,8 @@ function problemOf(setting: DeclaredSetting, value: unknown, t: (key: string, va
   }
 }
 
-/** `<WidgetSettings title="…" declared={…} values={…} onApply={…} onClose={…} />` */
-export function WidgetSettings({ title, icon = "tune", declared, values, applyLabel, onApply, onClose }: WidgetSettingsProps) {
+/** `<WidgetSettings widget="widget_text" title="…" declared={…} values={…} onApply={…} onClose={…} />` */
+export function WidgetSettings({ widget, title, icon = "tune", declared, values, applyLabel, onApply, onClose }: WidgetSettingsProps) {
   const { t, language, languages } = useI18n();
   const heading = useId();
   const [draft, setDraft] = useState<Record<string, unknown>>({ ...values });
@@ -126,12 +128,12 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
   const shows = (key: string) => (tried || touched.has(key) ? problems[key] : undefined);
-  const label = (key: string) => (t(`setting.${key}`) === `setting.${key}` ? key : t(`setting.${key}`));
+  const label = (key: string) => settingName(t, widget, key);
   const set = (key: string, value: unknown) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setTouched((t) => new Set([...t, key]));
   };
-  const problems = Object.fromEntries(declared.map((s) => [s.key, problemOf(s, draft[s.key] ?? s.default, t)]));
+  const problems = Object.fromEntries(declared.map((s) => [s.key, problemOf(widget, s, draft[s.key] ?? s.default, t)]));
   const valid = Object.values(problems).every((p) => p === undefined);
   const many = languages.length > 1;
   // Numbers are typed as text and become numbers only when applied, so the person can type freely.
@@ -199,7 +201,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
                       label={label(setting.key)}
                       value={String(value)}
                       onChange={(next) => set(setting.key, next)}
-                      options={setting.kind.options.map((o) => ({ value: o, label: t(`choice.${o}`) === `choice.${o}` ? o : t(`choice.${o}`) }))}
+                      options={setting.kind.options.map((o) => ({ value: o, label: optionName(t, widget, setting.key, o) }))}
                     />
                   );
                 case "integer": {

@@ -45,7 +45,7 @@ use sqlx::{PgConnection, Row};
 
 use super::effective::gathers;
 use super::layout::Holder;
-use super::{is_code, principal};
+use super::{is_code, is_language_tag, principal};
 use crate::permissions::LAYOUT_MANAGE;
 use crate::{
     AudienceGroups, AudienceSpec, Customise, Layout, NewTemplate, Origin, Placement, Reach, RoleAudience,
@@ -101,10 +101,7 @@ fn naming_problems(code: &str, labels: &BTreeMap<String, String>) -> Vec<FieldEr
         problems.push(FieldError::new("labels", "required"));
     }
     for (language, text) in labels {
-        let tag = !language.is_empty()
-            && language.len() <= 35
-            && language.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-        if !tag {
+        if !is_language_tag(language) {
             problems.push(FieldError::new(format!("labels.{language}"), "language"));
         } else if text.trim().is_empty() {
             problems.push(FieldError::new(format!("labels.{language}"), "required"));

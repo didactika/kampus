@@ -69,7 +69,7 @@ pub fn containing(words: &str) -> String {
 }
 
 impl Identity {
-    /// The usernames of accounts, or their email when they have none, in one read: for a module that already
+    /// The usernames of accounts, or their email when they have none, or the pseudonym of a deleted one, in one read: for a module that already
     /// decided the caller sees these people, such as the participants of a course.
     ///
     /// # Errors
@@ -77,7 +77,7 @@ impl Identity {
     /// `unavailable` when the database fails.
     pub async fn usernames(&self, ids: &[AccountId]) -> Result<std::collections::HashMap<AccountId, String>> {
         let rows = sqlx::query(sql(format!(
-            "select id, coalesce(username, email, '') as name from {} where id = any($1)",
+            "select id, coalesce(username, email, pseudonym, '') as name from {} where id = any($1)",
             self.table("account")
         )))
         .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
@@ -156,9 +156,9 @@ impl Identity {
 }
 
 impl Identity {
-    /// The people of a campus who may sign in, among some accounts or with a username that holds some words:
-    /// for a module that already decided whom the caller may look for. Never by email, which a search would
-    /// reveal.
+    /// The people of a campus who may sign in, among some accounts or with a username that holds some words, and only
+    /// those `within` a set when it is given: for a module that already decided whom the caller may look for. Never by
+    /// email, which a search would reveal.
     ///
     /// # Errors
     ///
@@ -168,12 +168,14 @@ impl Identity {
         campus: ScopeId,
         words: Option<&str>,
         among: &[AccountId],
+        within: Option<&[AccountId]>,
         limit: u32,
     ) -> Result<Vec<AccountId>> {
         let words = words.filter(|w| !w.trim().is_empty()).map(containing);
         let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select id from {} where campus_id = $1 and status = 'active' and kind = 'person'
                and (id = any($2) or ($3::text is not null and username ilike $3))
+               and ($5::uuid[] is null or id = any($5))
              order by id limit $4",
             self.table("account")
         )))
@@ -181,6 +183,7 @@ impl Identity {
         .bind(among.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
         .bind(words)
         .bind(i64::from(limit))
+        .bind(within.map(|w| w.iter().map(AccountId::as_uuid).collect::<Vec<_>>()))
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

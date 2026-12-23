@@ -40,11 +40,13 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use kampus_access::ScopeId;
 use kampus_common::Result;
+use serde::{Deserialize, Serialize};
 
 use crate::AccountId;
 
 /// What an account owner is told.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Notice {
     /// The link that confirms a new account.
     ConfirmEmail {
@@ -80,6 +82,8 @@ pub enum Notice {
     SecondFactorRemoved,
     /// An identity provider account was linked, a new way to sign in.
     IdentityLinked,
+    /// An identity provider account was taken away.
+    IdentityUnlinked,
     /// Sent to a new email: the link that confirms it.
     ConfirmNewEmail {
         /// The one-time token of the link.
@@ -105,6 +109,7 @@ impl Notice {
             Self::SecondFactorAdded => "second_factor_added",
             Self::SecondFactorRemoved => "second_factor_removed",
             Self::IdentityLinked => "identity_linked",
+            Self::IdentityUnlinked => "identity_unlinked",
             Self::ConfirmNewEmail { .. } => "confirm_new_email",
             Self::EmailChangeRequested => "email_change_requested",
         }
@@ -112,7 +117,7 @@ impl Notice {
 }
 
 /// A notice for one account.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     /// The campus of the account.
     pub campus: ScopeId,

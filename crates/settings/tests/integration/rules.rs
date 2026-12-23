@@ -325,3 +325,37 @@ async fn every_change_is_recorded_and_published() {
     assert_eq!(published, 3);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn of_two_first_values_set_at_once_only_one_stays() {
+    let w = world().await;
+    let set = |value: i64| {
+        let (settings, admin, course) = (w.settings.clone(), w.admin, w.course);
+        tokio::spawn(async move {
+            settings
+                .set(&admin, "testing.limit", course, json!(value), false, Some(0))
+                .await
+        })
+    };
+    let (a, b) = tokio::join!(set(20), set(30));
+    let refused: Vec<_> = [a.unwrap(), b.unwrap()]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    assert_eq!(refused.len(), 1, "each had read that the scope set none");
+    assert_eq!(refused[0].kind(), ErrorKind::PreconditionFailed);
+    w.settings
+        .unset(&w.admin, "testing.limit", w.course)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.settings
+            .set(&w.admin, "testing.limit", w.course, json!(40), false, Some(1))
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::PreconditionFailed,
+        "a value removed since it was read is a change too"
+    );
+    w.drop().await;
+}

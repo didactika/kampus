@@ -41,6 +41,7 @@ pub mod http;
 pub mod model;
 pub mod module;
 pub mod permissions;
+pub mod privacy;
 pub mod service;
 pub mod settings;
 

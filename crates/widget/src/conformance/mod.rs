@@ -33,11 +33,42 @@
 // ------------------------------------------------------------------------------
 
 //! The rules every widget plugin keeps, which its own tests and the server's run: one widget, named as its plugin, with
-//! an icon, at least one size that fits the standard grid, settings with unique keys, and, when every page holds it,
-//! once and at one size. The sizes are checked again
-//! against the grid of each page kind when the declarations are read.
+//! an icon, at least one size that fits the standard grid and one for each page kind at most, settings with unique keys
+//! that the editor of a page can write and whose defaults are values of their kinds, and, when every page holds it, once
+//! and at one size. The sizes are checked again against the grid of each page kind when the declarations are read.
 
-use kampus_module::{Grid, Module};
+use kampus_module::{Grid, Module, ValueKind, WidgetSetting};
+
+/// Whether a text is a name of lower-case letters, digits and `_`, as the code of a plugin and the key of a setting are.
+fn is_name(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 64
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// What is wrong with a setting on its own.
+fn setting_problems(setting: &WidgetSetting) -> Vec<&'static str> {
+    let mut problems = Vec::new();
+    if !is_name(setting.key) {
+        problems.push("has a key that is not lower-case letters, digits and _");
+    }
+    if !setting.kind.accepts(&setting.kind.default_value()) {
+        problems.push("has a default its kind does not accept");
+    }
+    let text = matches!(setting.kind, ValueKind::Text { .. } | ValueKind::RichText { .. });
+    if setting.translatable && !text {
+        problems.push("is translatable, and only a text is");
+    }
+    if setting.required && !text {
+        problems.push("is required, and only a text may be left empty");
+    }
+    if matches!(setting.kind, ValueKind::Plugin { .. }) {
+        problems.push("chooses a plugin, which the editor of a page cannot offer");
+    }
+    problems
+}
 
 /// What is wrong with a widget plugin; nothing when it keeps every rule.
 #[must_use]
@@ -45,6 +76,9 @@ pub fn problems(plugin: &Module) -> Vec<String> {
     let mut problems = Vec::new();
     if !plugin.name.starts_with(&format!("{}_", crate::TYPE)) {
         problems.push(format!("{} is not named {}_<name>", plugin.name, crate::TYPE));
+    }
+    if !is_name(plugin.name) {
+        problems.push(format!("{} is not lower-case letters, digits and _", plugin.name));
     }
     let [widget] = plugin.widgets else {
         problems.push(format!(
@@ -66,7 +100,10 @@ pub fn problems(plugin: &Module) -> Vec<String> {
     if widget.sizes.is_empty() {
         problems.push(format!("{} declares no size, so it goes on no page", widget.code));
     }
-    for size in widget.sizes {
+    for (at, size) in widget.sizes.iter().enumerate() {
+        if widget.sizes[..at].iter().any(|s| s.page_kind == size.page_kind) {
+            problems.push(format!("{} gives {} two sizes", widget.code, size.page_kind));
+        }
         if let Some(problem) = size.problem(Grid::STANDARD) {
             problems.push(format!("{} on {}: {problem}", widget.code, size.page_kind));
         }
@@ -83,6 +120,12 @@ pub fn problems(plugin: &Module) -> Vec<String> {
             problems.push(format!(
                 "{} declares the setting {} twice",
                 widget.code, setting.key
+            ));
+        }
+        for problem in setting_problems(setting) {
+            problems.push(format!(
+                "the setting {} of {} {problem}",
+                setting.key, widget.code
             ));
         }
     }

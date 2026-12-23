@@ -35,7 +35,7 @@
 //! The place where notify keeps files: those attached to messages, which the members of their conversation
 //! read.
 
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::permissions::MESSAGE_ATTACH;
 use crate::{Notify, sql};
@@ -63,6 +63,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     ],
     upload_permission: MESSAGE_ATTACH,
     readable: message_file_readable,
+    owner: Some(FileOwner {
+        table: "message_file",
+        column: "file_id",
+    }),
 }];
 
 /// A file of a message is read by whoever takes part in its conversation now.

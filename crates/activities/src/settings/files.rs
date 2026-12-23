@@ -35,7 +35,7 @@
 //! The places where activities keeps files: the file of a material.
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::Activities;
 use crate::permissions::MODULE_MANAGE;
@@ -51,6 +51,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["*/*"],
     upload_permission: MODULE_MANAGE,
     readable,
+    owner: Some(FileOwner {
+        table: "module_file",
+        column: "file_id",
+    }),
 }];
 
 /// A file of a material is read by whoever sees the course module that owns it.
