@@ -69,6 +69,10 @@ export interface CampusFooterProps {
   readonly administers?: boolean;
   /** The address of the help of the page, when the installation has a handbook. */
   readonly help?: string | null;
+  /** The name of the campus. */
+  readonly name: string;
+  /** Its mark; that of the product without one. */
+  readonly mark?: string;
 }
 
 /** A column of links under its heading. */
@@ -103,7 +107,7 @@ function Column({ title, links }: { readonly title: string; readonly links: read
 }
 
 /** `<CampusFooter items={footer} administers help={address} />` */
-export function CampusFooter({ items, administers = false, help = null }: CampusFooterProps) {
+export function CampusFooter({ items, administers = false, help = null, name, mark = "/kampus-icon.svg" }: CampusFooterProps) {
   const { t, language } = useI18n();
   const languageName = (() => {
     const name = new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language;
@@ -123,9 +127,9 @@ export function CampusFooter({ items, administers = false, help = null }: Campus
         <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "1fr 1fr", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
           <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
             <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
-              <Box component="img" src="/kampus-icon.svg" alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
+              <Box component="img" src={mark} alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
               <Typography variant="h4" component="p" sx={{ fontWeight: 700 }}>
-                {t("app.name")}
+                {name}
               </Typography>
             </Stack>
             <Typography variant="body2" color="text.secondary" sx={{ maxInlineSize: "34ch" }}>
