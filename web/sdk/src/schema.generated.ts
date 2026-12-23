@@ -120,6 +120,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/access/scopes/{scope}/abilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller may do in a scope: the permissions a check there would allow */
+        get: operations["get_access_scopes_scope_abilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/access/scopes/{scope}/explain": {
         parameters: {
             query?: never;
@@ -144,7 +161,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The roles granted in a scope itself, newest first */
+        /** The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`) */
         get: operations["get_access_scopes_scope_grants"];
         put?: never;
         /** Grant a role to a principal in a scope */
@@ -1996,6 +2013,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/enrol/courses/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the enrolments of a course by name (query `search`, `active`, `limit`, `after`) */
+        get: operations["get_enrol_courses_id_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/enrol/enrolment-instances/{id}": {
         parameters: {
             query?: never;
@@ -2212,7 +2246,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The content behind a signed link */
+        /** The content behind a signed link; with Range, 206 and the part asked for */
         get: operations["get_files_content_id"];
         put?: never;
         post?: never;
@@ -2333,8 +2367,9 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** Send the content of an open upload */
+        /** An upload of the caller, with how much of its content arrived */
+        get: operations["get_files_uploads_id"];
+        /** Send the content of an open upload, or with Content-Range the part that goes on where the upload is */
         put: operations["put_files_uploads_id"];
         /** Complete an upload into a file */
         post: operations["post_files_uploads_id"];
@@ -4159,7 +4194,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The tree of categories and grade records of a course */
+        /** The categories and grade records of a course, with the scales and letters they use and how grades are shown */
         get: operations["get_records_courses_id_records"];
         put?: never;
         post?: never;
@@ -4417,6 +4452,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/records/records/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a grade record to another category and/or place */
+        post: operations["post_records_records_id_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/records/scopes/{id}/letters": {
         parameters: {
             query?: never;
@@ -4429,7 +4481,8 @@ export type paths = {
         put?: never;
         /** Define the letters of a scope */
         post: operations["post_records_scopes_id_letters"];
-        delete?: never;
+        /** Remove the letters of a scope, so those of the scope above apply */
+        delete: operations["delete_records_scopes_id_letters"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4448,6 +4501,23 @@ export type paths = {
         /** Define a scale in a scope */
         post: operations["post_records_scopes_id_scales"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/records/scopes/{id}/scales/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop offering a scale a scope defines; what is graded with it keeps it */
+        delete: operations["delete_records_scopes_id_scales_code"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5609,6 +5679,18 @@ export type components = {
             /** @description The kind of customisation. */
             kind: components["schemas"]["PackageKind"];
         };
+        /** @description How the grades of a course are shown, as its settings say. */
+        Display: {
+            /**
+             * Format: uint32
+             * @description The most decimals a number shows; it is rounded only to be shown.
+             */
+            decimals: number;
+            /** @description As points, percentages or letters. */
+            kind: components["schemas"]["DisplayKind"];
+        };
+        /** @description How a grade is shown: the number kept is always the same. */
+        DisplayKind: "points" | "percentage" | "letter";
         /** @description What a person finds at the door of a course. */
         Door: {
             /** @description Whether they take part in it now. */
@@ -6486,6 +6568,8 @@ export type components = {
              * @description When it starts, or happens.
              */
             starts_at: string;
+            /** @description The time zone whose days it lasts, for whole days. */
+            time_zone?: string | null;
             /** @description Its title: the title of the entry or of the activity. */
             title: string;
         };
@@ -7133,6 +7217,13 @@ export type components = {
         PageOfMessage: {
             /** @description The items of the page. */
             items: components["schemas"]["Message"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfParticipant: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Participant"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -8117,6 +8208,8 @@ export type components = {
             id: string;
             /** @description Its items, from the lowest to the highest. */
             items: string[];
+            /** @description The name people read. */
+            name: string;
             /**
              * Format: uuid
              * @description The scope it is defined in; it is available there and below.
@@ -8480,6 +8573,11 @@ export type components = {
              * @description Enrolments removed.
              */
             removed: number;
+            /**
+             * Format: uint
+             * @description Members the course cannot take, such as an account of another campus.
+             */
+            skipped: number;
         };
         /** @description A system group. */
         SystemGroup: {
@@ -8691,8 +8789,14 @@ export type components = {
         Tree: {
             /** @description The categories, the root first. */
             categories: components["schemas"]["RecordCategory"][];
+            /** @description How the grades of the course are shown. */
+            display: components["schemas"]["Display"];
+            /** @description The letters that apply in the course, if any scope sets them. */
+            letters: components["schemas"]["LetterSet"] | null;
             /** @description The grade records. */
             records: components["schemas"]["Record"][];
+            /** @description The versions of the scales those records grade with, which may no longer be the ones offered to new records. */
+            scales: components["schemas"]["Scale"][];
         };
         /** @description The rules of its type a course module requires, and those its type offers. */
         TypeRulesAnswer: {
@@ -8734,8 +8838,13 @@ export type components = {
             max_size: number;
             /** @description The name of the file. */
             name: string;
-            /** @description Whether the content arrived. */
+            /** @description Whether the content arrived whole and was accepted. */
             received: boolean;
+            /**
+             * Format: int64
+             * @description How much of the content arrived, in bytes: where the rest goes on from.
+             */
+            received_bytes: number;
             /**
              * Format: uuid
              * @description The scope it is for.
@@ -9102,6 +9211,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_scopes_scope_abilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionInfo"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16794,6 +16934,37 @@ export interface operations {
             };
         };
     };
+    get_enrol_courses_id_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfParticipant"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_enrol_enrolment_instances_id: {
         parameters: {
             query?: never;
@@ -17834,6 +18005,37 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_files_uploads_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23235,7 +23437,8 @@ export interface operations {
                          */
                         feedback?: string | null;
                         /**
-                         * @description The grade, for a numeric record.
+                         * @description The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken
+                         *     away.
                          * @default null
                          */
                         raw?: string | number | null;
@@ -23676,6 +23879,69 @@ export interface operations {
             };
         };
     };
+    post_records_records_id_move: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The category; the root of the course when left out.
+                     * @default null
+                     */
+                    category?: string | null;
+                    /** @description Where among the records of the category. */
+                    place?: {
+                        /** @constant */
+                        at: "first";
+                    } | {
+                        /** @constant */
+                        at: "last";
+                    } | {
+                        /** @constant */
+                        at: "after";
+                        /** Format: uuid */
+                        sibling: string;
+                    } | {
+                        /** @constant */
+                        at: "before";
+                        /** Format: uuid */
+                        sibling: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_scopes_id_letters: {
         parameters: {
             query?: never;
@@ -23753,6 +24019,38 @@ export interface operations {
             };
         };
     };
+    delete_records_scopes_id_letters: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_scopes_id_scales: {
         parameters: {
             query?: never;
@@ -23799,10 +24097,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Its code. */
-                    code: string;
+                    /**
+                     * @description The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.
+                     * @default null
+                     */
+                    code?: string | null;
                     /** @description Its items, from the lowest to the highest. */
                     items: string[];
+                    /**
+                     * @description The name people read, of 1 to 60 characters.
+                     * @default
+                     */
+                    name?: string;
                 };
             };
         };
@@ -23815,6 +24121,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Scale"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_records_scopes_id_scales_code: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

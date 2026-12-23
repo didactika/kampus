@@ -44,10 +44,13 @@ use crate::{Calendar, sql};
 /// The handlers of this module.
 pub const HANDLERS: &[PrivacyHandlerDeclaration] = &[PrivacyHandlerDeclaration {
     code: "calendar.entries",
-    purpose: "Personal calendar entries",
+    purpose: "Personal calendar entries and the feeds they are read from",
     export,
     erase,
 }];
+
+/// The tables that keep something about a person, each with the column that names them.
+const TABLES: &[(&str, &str)] = &[("entry", "owner_id"), ("feed_token", "account_id")];
 
 /// Erases the data of the account of a request.
 fn erase(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
@@ -70,42 +73,45 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 }
 
 impl Calendar {
-    /// Deletes the personal entries of an account; returns how many.
+    /// Deletes the personal entries and the feeds of an account, whose addresses stop answering; returns how many.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn erase_personal_data(&self, account: PrincipalId) -> Result<Value> {
-        let deleted = sqlx::query(sql(format!(
-            "delete from {} where owner_id = $1",
-            self.table("entry")
-        )))
-        .bind(account.as_uuid())
-        .execute(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?
-        .rows_affected();
-        Ok(json!({ "deleted": { "entry": deleted } }))
+        let mut deleted = serde_json::Map::new();
+        for (table, column) in TABLES {
+            let rows = sqlx::query(sql(format!(
+                "delete from {} where \"{column}\" = $1",
+                self.table(table)
+            )))
+            .bind(account.as_uuid())
+            .execute(self.db.pool())
+            .await
+            .map_err(kampus_db::classify)?
+            .rows_affected();
+            deleted.insert((*table).to_owned(), json!(rows));
+        }
+        Ok(json!({ "deleted": deleted }))
     }
 
-    /// Everything this module keeps about an account, as JSON by table.
+    /// Everything this module keeps about an account, as JSON by table; the hash of a feed is not its data.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn personal_data(&self, account: PrincipalId) -> Result<Value> {
         let mut data = serde_json::Map::new();
-        data.insert(
-            "entry".to_owned(),
-            self.rows_of("entry", "owner_id", account).await?,
-        );
+        for (table, column) in TABLES {
+            data.insert((*table).to_owned(), self.rows_of(table, column, account).await?);
+        }
         Ok(json!(data))
     }
 
     /// The rows of a table that belong to an account, as a JSON list.
     async fn rows_of(&self, table: &str, column: &str, account: PrincipalId) -> Result<Value> {
         sqlx::query_scalar(sql(format!(
-            "select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from {} t where t.\"{column}\" = $1",
+            "select coalesce(jsonb_agg(to_jsonb(t) - 'hash'), '[]'::jsonb) from {} t where t.\"{column}\" = $1",
             self.table(table)
         )))
         .bind(account.as_uuid())

@@ -157,7 +157,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                     {name}
                   </TableCell>
                   <TableCell>
-                    <ButtonBase onClick={() => setPerson(row.account)} aria-haspopup="dialog" sx={{ borderRadius: 1, px: 0.5, py: 0.25, gap: 1, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineStyle: "solid", outlineColor: "primary.main" } }}>
+                    <ButtonBase onClick={() => setPerson(row.account)} aria-haspopup="dialog" sx={{ borderRadius: "var(--k-shape-small)", px: 0.5, py: 0.25, gap: 1, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineStyle: "solid", outlineColor: "primary.main" } }}>
                       <StatusBadge tone={row.state === "completed" ? "success" : "neutral"} label={t(`tracking.state.${row.state}`)} />
                       {row.criteria.length ? (
                         <Typography variant="caption" color="text.secondary">

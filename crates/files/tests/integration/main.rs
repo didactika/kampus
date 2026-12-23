@@ -44,4 +44,5 @@
 mod reclaim;
 mod rules;
 mod store_links;
+mod uploads;
 mod world;

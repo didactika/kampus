@@ -36,6 +36,8 @@
 //! criteria of a course a grade decides, are told only when the grade behind them is shown to the reader. Where
 //! the person has no grade yet nothing is hidden.
 
+use std::collections::HashMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::Result;
 use kampus_courses::CourseId;
@@ -82,14 +84,24 @@ impl Seen {
 }
 
 impl Progress {
-    /// The grades of a person an actor may not see in a course.
+    /// The grades of each of some people an actor may not see in a course; someone from whom nothing is hidden is left
+    /// out.
     ///
     /// # Errors
     ///
     /// `unavailable` when the grades cannot be read.
-    pub(crate) async fn seen(&self, actor: &Actor, course: CourseId, account: PrincipalId) -> Result<Seen> {
-        Ok(Seen {
-            hidden: self.records.hidden_grades(actor, course, account).await?,
-        })
+    pub(crate) async fn seen(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<HashMap<PrincipalId, Seen>> {
+        Ok(self
+            .records
+            .hidden_grades(actor, course, accounts)
+            .await?
+            .into_iter()
+            .map(|(account, hidden)| (account, Seen { hidden }))
+            .collect())
     }
 }

@@ -126,7 +126,7 @@ function Node({ campus, category, chosen, open: initial, depth, revision, onDrop
           const dragged = draggedOf(event.dataTransfer);
           if (dragged && dragged.id !== category.id) onDrop(category.id, dragged);
         }}
-        sx={{ display: "flex", alignItems: "center", pl: depth * 1.5, borderRadius: 2, outline: over ? 2 : 0, outlineColor: "primary.main", outlineStyle: "dashed" }}
+        sx={{ display: "flex", alignItems: "center", pl: depth * 1.5, borderRadius: "var(--k-shape-borderRadius)", outline: over ? 2 : 0, outlineColor: "primary.main", outlineStyle: "dashed" }}
       >
         <IconButton size="small" aria-label={open ? t("admin.courses.close", { name: category.name }) : t("admin.courses.open", { name: category.name })} aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? "keyboard_arrow_down" : "chevron_right"} size="small" />
@@ -135,7 +135,7 @@ function Node({ campus, category, chosen, open: initial, depth, revision, onDrop
           component={Link}
           href={`/admin/courses?category=${category.id}`}
           aria-current={here ? "page" : undefined}
-          sx={{ flex: 1, justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: 2, textAlign: "start", typography: "body2", fontWeight: here ? 700 : 500, bgcolor: here ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent", "&:hover": { bgcolor: "action.hover" } }}
+          sx={{ flex: 1, justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: "var(--k-shape-borderRadius)", textAlign: "start", typography: "body2", fontWeight: here ? 700 : 500, bgcolor: here ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent", "&:hover": { bgcolor: "action.hover" } }}
         >
           <Icon name="category" size="small" />
           <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -243,7 +243,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
             const dragged = draggedOf(event.dataTransfer);
             if (dragged?.kind === "category") dropped(null, dragged);
           }}
-          sx={{ border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper", p: 1, maxBlockSize: { lg: "70vh" }, overflowY: "auto" }}
+          sx={{ border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper", p: 1, maxBlockSize: { lg: "70vh" }, overflowY: "auto" }}
         >
           <Typography variant="caption" color="text.secondary" component="p" sx={{ px: 1, pb: 0.5 }}>
             {t("admin.courses.tree.drag")}
@@ -262,7 +262,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
         </Box>
         <Box sx={{ minInlineSize: 0 }}>
           {!current ? (
-            <Typography color="text.secondary" sx={{ p: 3, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 3, textAlign: "center" }}>
+            <Typography color="text.secondary" sx={{ p: 3, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-large)", textAlign: "center" }}>
               {t("admin.courses.choose")}
             </Typography>
           ) : (

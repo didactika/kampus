@@ -82,7 +82,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
   return (
     <Stack spacing={2.5}>
       <SectionCard title={t("admin.scope.grants.give")} lead={t("admin.scope.grants.give.lead")}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
           <AccountPicker campus={campus} value={person} onChange={setPerson} />
           <SelectField label={t("admin.scope.grants.role")} width="medium" value={role} onChange={setRole} options={roles.map((r) => ({ value: r.id, label: roleName(t, r) }))} />
           <Button

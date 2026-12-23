@@ -20,7 +20,7 @@ Module `kampus-records` (level 5, [architecture](../03-design/architecture.md#mo
 | Aggregation method | 2 | mean, weighted mean, simple weighted mean, natural (sum), median, lowest, highest, mode | code |
 | Grade entry | 1 | An immutable change to one person's grade on one record | record, person, raw, feedback, source (activity, teacher, import, formula), actor, at |
 | Grade | 1 | The current grade of a person on a record, derived from the entries and the aggregation | record, person, raw, final, overridden, excluded, hidden until, locked, version |
-| Scale | 3 | An ordered list of items used instead of numbers, versioned and attached to a scope | scope, items, version |
+| Scale | 3 | An ordered list of items used instead of numbers, versioned and attached to a scope | scope, name, items, version |
 | Letter set | 3 | Bands that turn a percentage into a letter, versioned and attached to a scope | scope, bands, version |
 | Formula | 3 | A calculated grade record, with its dependencies stored as relations | record, expression, depends on |
 | Recalculation job | 4 | The work of recomputing derived grades along the dependency graph after a change | course, records affected, state |

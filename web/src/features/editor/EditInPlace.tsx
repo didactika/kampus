@@ -104,7 +104,7 @@ const editable = (wrong: boolean) => ({
   position: "relative",
   pointerEvents: "auto",
   cursor: "text",
-  borderRadius: 1,
+  borderRadius: "var(--k-shape-small)",
   outline: "1px dashed transparent",
   outlineOffset: 4,
   transition: "outline-color 120ms",

@@ -58,6 +58,7 @@ import { type Quota, QuotaOf } from "../../files/QuotaOf";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { useDraft } from "../../shell/useDraft";
+import { StepUpProvider } from "../../account/StepUp";
 import { AccountPicture } from "./AccountPicture";
 import { TokensOf, type TokenView } from "./TokensOf";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
@@ -125,6 +126,11 @@ export function AccountView({ campus, account, profile, grants, roles, reference
         }
         actions={
           <Stack direction="row" spacing={1}>
+            {account.status === "invited" && account.email ? (
+              <Button variant="tonal" icon="send" busy={busy} onClick={() => void run(() => browserApi(`/identity/accounts/${account.id}/invitation`, { method: "POST" }), { done: t("admin.people.invite.again.done") })}>
+                {t("admin.people.invite.again")}
+              </Button>
+            ) : null}
             {transitionsOf(account.status, due).map((to) => (
               <Button
                 key={to}
@@ -159,7 +165,9 @@ export function AccountView({ campus, account, profile, grants, roles, reference
       ) : tab === "sessions" ? (
         <SessionList sessions={sessions ?? []} path={`/identity/accounts/${account.id}/sessions`} lead={t("admin.people.sessions.lead")} everywhere />
       ) : tab === "tokens" ? (
-        <TokensOf campus={campus} account={account.id} tokens={tokens ?? []} permissions={permissions} />
+        <StepUpProvider>
+          <TokensOf campus={campus} account={account.id} tokens={tokens ?? []} permissions={permissions} />
+        </StepUpProvider>
       ) : (
         <ReferencesEditor path={`/identity/accounts/${account.id}/references`} references={references} />
       )}

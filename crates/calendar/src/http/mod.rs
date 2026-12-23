@@ -124,6 +124,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         calendar: context.service::<Calendar>().ok(),
         identity: context.service::<Identity>().ok(),
+        context: context.clone(),
     };
     Router::new()
         .route("/entries", get(list).post(create))
@@ -150,6 +151,8 @@ struct Shared {
     calendar: Option<Calendar>,
     /// Identity, for the permissions API tokens carry.
     identity: Option<Identity>,
+    /// The services, for the access conditions of activities.
+    context: ServiceContext,
 }
 
 impl Shared {
@@ -273,7 +276,7 @@ async fn agenda(
 ) -> ApiResult<Response> {
     let found = shared
         .calendar()?
-        .agenda(&caller.actor, span.from, span.to)
+        .agenda(&caller.actor, span.from, span.to, &shared.context)
         .await?;
     Ok(Json(found).into_response())
 }
@@ -287,7 +290,7 @@ async fn course(
 ) -> ApiResult<Response> {
     let items = shared
         .calendar()?
-        .course_calendar(&caller.actor, id(&course)?, span.from, span.to)
+        .course_calendar(&caller.actor, id(&course)?, span.from, span.to, &shared.context)
         .await?;
     Ok(Json(items).into_response())
 }
@@ -373,7 +376,7 @@ async fn revoke_feed(
 /// The calendar of a feed, as iCalendar, for the application that holds its secret address.
 async fn feed_calendar(State(shared): State<Shared>, Path(secret): Path<String>) -> ApiResult<Response> {
     let secret = secret.trim_end_matches(".ics");
-    let text = shared.calendar()?.feed_calendar(secret).await?;
+    let text = shared.calendar()?.feed_calendar(secret, &shared.context).await?;
     Ok((
         [
             (axum::http::header::CONTENT_TYPE, "text/calendar; charset=utf-8"),

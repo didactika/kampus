@@ -315,7 +315,7 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
                 sx={{
                   position: "absolute",
                   ...box({ x: cell % columns, y: Math.floor(cell / columns), w: 1, h: 1 }),
-                  borderRadius: 2,
+                  borderRadius: "var(--k-shape-borderRadius)",
                   bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)",
                   animation: "kampus-cells-in 160ms ease-out",
                   "@keyframes kampus-cells-in": { from: { opacity: 0 }, to: { opacity: 1 } },
@@ -329,7 +329,7 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
             sx={{
               position: "absolute",
               ...now.at.get(lifted.key),
-              borderRadius: 4,
+              borderRadius: "var(--k-shape-large)",
               border: "2px dashed",
               borderColor: "primary.main",
               bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)",
@@ -479,7 +479,7 @@ function ResizeHandles({ name, resize, onPointerDown, onPointerMove, onPointerUp
               ...handle.border,
               ...(handle.border["borderInlineStart"] || handle.border["borderInlineEnd"] || handle.border["borderBlockStart"] || handle.border["borderBlockEnd"]
                 ? { borderColor: "primary.main", bgcolor: "transparent" }
-                : { bgcolor: "primary.main", borderRadius: 2 }),
+                : { bgcolor: "primary.main", borderRadius: "var(--k-shape-borderRadius)" }),
               opacity: 0,
               transition: "opacity 120ms",
             },

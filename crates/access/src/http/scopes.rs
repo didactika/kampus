@@ -47,13 +47,15 @@ use serde::Deserialize;
 
 use super::Shared;
 use crate::permissions::{GRANT_CREATE, GRANT_DELETE, OVERRIDE_UPDATE};
-use crate::{Acting, Decision, GrantId, GrantView, OverrideView, PrincipalId, RoleId, ScopeId, Value};
+use crate::{
+    Acting, Decision, GrantFilter, GrantId, GrantView, OverrideView, PrincipalId, RoleId, ScopeId, Value,
+};
 
 /// The operations of grants, overrides and explanations.
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/scopes/{scope}/grants",
-        "The roles granted in a scope itself, newest first",
+        "The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`)",
     )
     .returns::<Vec<GrantView>>(),
     Operation::post("/scopes/{scope}/grants", "Grant a role to a principal in a scope")
@@ -134,8 +136,9 @@ async fn grants(
     State(shared): State<Shared>,
     Extension(acting): Extension<Acting>,
     Path(scope): Path<String>,
+    Query(filter): Query<GrantFilter>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.access()?.grants_in(&acting, id(&scope)?).await?).into_response())
+    Ok(Json(shared.access()?.grants_in(&acting, id(&scope)?, &filter).await?).into_response())
 }
 
 /// Grants a role in a scope.

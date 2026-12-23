@@ -72,17 +72,6 @@ async fn texts(w: &World, actor: &Actor, conversation: ConversationId) -> Vec<St
     found
 }
 
-/// Sets a setting of messaging in the campus.
-async fn set(w: &World, key: &str, value: serde_json::Value) {
-    kampus_settings::Settings::new(
-        w.db.clone(),
-        kampus_access::Access::new(w.db.clone(), std::sync::Arc::new(kampus_common::SystemClock)),
-    )
-    .set(&w.admin, key, w.campus, value, false, None)
-    .await
-    .unwrap();
-}
-
 #[tokio::test]
 async fn a_direct_conversation_exists_once_and_its_messages_are_sanitised_and_notified() {
     let w = world().await;
@@ -218,7 +207,7 @@ async fn a_block_or_the_rule_of_the_campus_stops_writing() {
         "notify.block_invalid"
     );
 
-    set(&w, "notify.messaging", json!("nobody")).await;
+    w.set("notify.messaging", json!("nobody")).await;
     assert_eq!(
         direct(&w, &w.lea, &w.max).await.unwrap_err().code(),
         "notify.message_not_allowed"
@@ -234,7 +223,7 @@ async fn a_block_or_the_rule_of_the_campus_stops_writing() {
     direct(&w, &w.admin, &w.max)
         .await
         .expect("whoever may write to anyone of the campus still writes");
-    set(&w, "notify.messaging", json!("campus")).await;
+    w.set("notify.messaging", json!("campus")).await;
     w.notify
         .send_message(&w.lea, opened.id, "Hello again", &[])
         .await
@@ -387,7 +376,7 @@ async fn a_group_conversation_gathers_people_and_a_message_everyone_deleted_is_p
         "notify.message_not_found"
     );
 
-    set(&w, "notify.message_retention_days", json!(1)).await;
+    w.set("notify.message_retention_days", json!(1)).await;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "update {}.\"message\" set sent_at = now() - interval '2 days'",
         w.db.prefix().schema("notify")

@@ -36,7 +36,7 @@
 "use client";
 
 /**
- * The API tokens of a service account: each with its name, what it may do, when it expires and was last used, and a
+ * The API tokens of an account, a service account or the one of the person: each with its name, what it may do, when it expires and was last used, and a
  * way to revoke it; a new token is issued in a dialog with the permissions it carries in the campus, and its secret is
  * shown once, to copy.
  */
@@ -60,6 +60,7 @@ import { dayEnd } from "../../../i18n/moments";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import { useCopy } from "../../shell/useCopy";
+import { useStepUp } from "../../account/StepUp";
 import { permissionName } from "../roles/words";
 
 /** A token as the server lists it. */
@@ -82,11 +83,22 @@ function daysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** The props of `TokensOf`. */
+export interface TokensOfProps {
+  readonly campus: string;
+  /** The account the tokens are of; the one of the person when it is not given. */
+  readonly account?: string;
+  readonly tokens: readonly TokenView[];
+  /** What a token may carry. */
+  readonly permissions: readonly PermissionInfo[];
+}
+
 /** `<TokensOf campus={campus} account={id} tokens={tokens} permissions={permissions} />` */
-export function TokensOf({ campus, account, tokens, permissions }: { readonly campus: string; readonly account: string; readonly tokens: readonly TokenView[]; readonly permissions: readonly PermissionInfo[] }) {
+export function TokensOf({ campus, account, tokens, permissions }: TokensOfProps) {
   const { t, calendarDay, relative } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true });
   const copy = useCopy();
+  const guard = useStepUp();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ name: "", permissions: [] as string[], expires: daysFromNow(DAYS) });
   const [secret, setSecret] = useState<string | null>(null);
@@ -95,10 +107,10 @@ export function TokensOf({ campus, account, tokens, permissions }: { readonly ca
   const issue = () =>
     run(
       async () => {
-        const made = await browserApi<{ readonly token: string }>(`/identity/accounts/${account}/tokens`, {
+        const made = await guard(() => browserApi<{ readonly token: string }>(account ? `/identity/accounts/${account}/tokens` : "/identity/me/tokens", {
           method: "POST",
           body: { name: draft.name.trim(), scopes: draft.permissions.map((permission) => ({ permission, scope: campus })), expires_at: dayEnd(draft.expires) },
-        });
+        }));
         setOpen(false);
         setSecret(made.token);
         setDraft({ name: "", permissions: [], expires: daysFromNow(DAYS) });
@@ -109,7 +121,7 @@ export function TokensOf({ campus, account, tokens, permissions }: { readonly ca
   const revoke = (token: TokenView) =>
     run(
       async () => {
-        await browserApi(`/identity/tokens/${token.id}`, { method: "DELETE" });
+        await browserApi(account ? `/identity/tokens/${token.id}` : `/identity/me/tokens/${token.id}`, { method: "DELETE" });
         setRevoking(null);
       },
       { done: t("admin.tokens.revoked") },
@@ -123,7 +135,7 @@ export function TokensOf({ campus, account, tokens, permissions }: { readonly ca
     <SectionCard
       icon="key"
       title={t("admin.tokens.title")}
-      lead={t("admin.tokens.lead")}
+      lead={t(account ? "admin.tokens.lead" : "account.tokens.lead")}
       actions={
         <Button variant="filled" icon="add" onClick={() => setOpen(true)}>
           {t("admin.tokens.issue")}
@@ -179,7 +191,7 @@ export function TokensOf({ campus, account, tokens, permissions }: { readonly ca
         <DialogContent>
           <Stack spacing={2}>
             <Alert severity="warning">{t("admin.tokens.secret.lead")}</Alert>
-            <Typography component="code" sx={{ fontFamily: "monospace", wordBreak: "break-all", p: 1.5, borderRadius: 2, bgcolor: "action.hover" }}>
+            <Typography component="code" sx={{ fontFamily: "monospace", wordBreak: "break-all", p: 1.5, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "action.hover" }}>
               {secret}
             </Typography>
           </Stack>

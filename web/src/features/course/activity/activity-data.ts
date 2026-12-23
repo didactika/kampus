@@ -38,7 +38,7 @@ import { optional } from "../../../api/server";
 import type { ActivityState, ActivityValues, CourseModule, CourseWithOwners, Requirement, Section, Tree } from "../../../api/types";
 import type { Translate } from "../../../i18n/translator";
 import { type ModuleType, typeIcon, typeName } from "../builder/types";
-import { listedOf, type Mark } from "../course-data";
+import { listedOf, type Mark, NO_RECORDS } from "../course-data";
 import type { ActivityFrameProps } from "./ActivityFrame";
 import { aroundOf } from "./around";
 import type { Names } from "./requirements";
@@ -95,7 +95,7 @@ export async function activityData(course: string, id: string, account: string, 
 export async function namesFor({ course, modules }: ActivityData): Promise<Names> {
   const [groups, tree] = await Promise.all([
     optional<readonly { readonly id: string; readonly name: string }[]>(`/courses/courses/${course.id}/groups`, []),
-    optional<Tree>(`/records/courses/${course.id}/records`, { categories: [], records: [] }),
+    optional<Tree>(`/records/courses/${course.id}/records`, NO_RECORDS),
   ]);
   return {
     modules: Object.fromEntries(modules.flat().map((m) => [m.id, m.title])),

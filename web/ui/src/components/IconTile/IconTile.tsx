@@ -71,7 +71,7 @@ export function IconTile({ name, text, size = "medium", tone = "primary", sx, ..
           inlineSize: side,
           blockSize: side,
           flex: "none",
-          borderRadius: size === "small" ? 2 : 2.5,
+          borderRadius: size === "small" ? "var(--k-shape-small)" : "var(--k-shape-borderRadius)",
           color: `${tone}.main`,
           backgroundImage: tone === "primary" ? "var(--k-palette-gradient-soft)" : undefined,
           bgcolor: tone === "primary" ? undefined : `color-mix(in srgb, var(--k-palette-${tone}-main) 14%, transparent)`,

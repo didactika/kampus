@@ -100,7 +100,7 @@ export function AccountPicker({ campus, value, onChange, label }: AccountPickerP
 
   if (value) {
     return (
-      <Stack direction="row" spacing={2} sx={{ alignItems: "center", p: 1.5, border: 1, borderColor: "divider", borderRadius: 2, maxInlineSize: "36rem" }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: "center", p: 1.5, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", maxInlineSize: "36rem" }}>
         <Stack sx={{ flex: 1, minInlineSize: 0 }}>
           <Person account={value} />
         </Stack>
@@ -135,7 +135,7 @@ export function AccountPicker({ campus, value, onChange, label }: AccountPickerP
           {failure ? explain(t, failure) : t("admin.account.none")}
         </Typography>
       ) : (
-        <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, maxInlineSize: "36rem", border: 1, borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>
+        <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, maxInlineSize: "36rem", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
           {found.map((account) => (
             <li key={account.id}>
               <ButtonBase

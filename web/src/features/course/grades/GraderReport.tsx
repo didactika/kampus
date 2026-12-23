@@ -54,7 +54,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
-import { Button, Row, RowList, ScrollRegion, TextField } from "@kampus/ui";
+import { Button, Row, RowList, ScrollRegion, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -63,6 +63,7 @@ import { useAddress } from "../../lists/useAddress";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import { GradeCell } from "./GradeCell";
+import { gradeText, scaleItems, type Showing } from "./show";
 import type { GradeView, RecordView, ReportRow } from "./types";
 
 /** A far date, for a grade hidden until it is shown again by hand. */
@@ -71,15 +72,26 @@ const HIDDEN_UNTIL = "2999-12-31T00:00:00Z";
 /** The grades a record gave a person, newest first. */
 interface History {
   readonly title: string;
-  readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly source: string; readonly feedback: string | null }[];
+  readonly record: RecordView;
+  readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly text?: string | null; readonly source: string; readonly feedback: string | null }[];
 }
 
 /** What the report shows when nobody asks anything. */
 const EVERYONE = { q: "" } as const;
 
-/** `<GraderReport records={ordered} rows={rows} names={names} />` */
-export function GraderReport({ records, rows, names }: { readonly records: readonly RecordView[]; readonly rows: readonly ReportRow[]; readonly names: Readonly<Record<string, string>> }) {
-  const { t, relative } = useI18n();
+/** The props of `GraderReport`. */
+export interface GraderReportProps {
+  /** The records in the order of the tree. */
+  readonly records: readonly RecordView[];
+  readonly rows: readonly ReportRow[];
+  readonly names: Readonly<Record<string, string>>;
+  /** How the course shows its grades. */
+  readonly showing: Showing;
+}
+
+/** `<GraderReport records={ordered} rows={rows} names={names} showing={tree} />` */
+export function GraderReport({ records, rows, names, showing }: GraderReportProps) {
+  const { t, number, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "422": t("grades.invalid"), "records.locked": t("grades.locked") } });
   const [{ q: query }, ask] = useAddress(EVERYONE);
   const [overriding, setOverriding] = useState<{ readonly record: RecordView; readonly grade: GradeView } | null>(null);
@@ -93,6 +105,9 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
   const path = (record: string, account: string, what: string) => `/records/records/${record}/grades/${account}/${what}`;
 
   const { shown: listed, pager } = usePages(shown);
+
+  /** The items the overridden grade is chosen among, when its record grades with a scale. */
+  const items = overriding ? scaleItems(overriding.record, showing) : [];
 
   /** Changes the grade that stands in the place of the one of a record, and closes its form. */
   const saveOverride = (request: { readonly method: string; readonly body?: unknown }, done: string) =>
@@ -142,10 +157,11 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
                           record={record}
                           grade={grade}
                           name={name}
-                          onSet={(raw) => run(() => browserApi(`/records/records/${record.id}/grades`, { method: "PUT", body: { grades: [{ account: row.account, raw }], source: "teacher" } }), { done: t("grades.saved") })}
+                          showing={showing}
+                          onSet={(value) => run(() => browserApi(`/records/records/${record.id}/grades`, { method: "PUT", body: { grades: [{ account: row.account, [record.grade_type === "text" ? "text" : "raw"]: value }], source: "teacher" } }), { done: t("grades.saved") })}
                           onOverride={() => {
                             if (!grade) return;
-                            setOverride({ value: grade.final ?? "", feedback: "" });
+                            setOverride({ value: grade.final ? String(Number(grade.final)) : "", feedback: "" });
                             setOverriding({ record, grade });
                           }}
                           onToggle={(what, on) => {
@@ -156,7 +172,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
                             void run(
                               async () => {
                                 const found = await browserApi<{ readonly entries: History["entries"] }>(`/records/records/${record.id}/grades/${row.account}`);
-                                setHistory({ title: t("grades.history.of", { name, record: record.title }), entries: found.entries });
+                                setHistory({ record, title: t("grades.history.of", { name, record: record.title }), entries: found.entries });
                               },
                               { refresh: false },
                             )
@@ -199,7 +215,11 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
           ) : undefined
         }
       >
-        <TextField label={t("grades.override.value")} width="number" value={override.value} onChange={(event) => setOverride({ ...override, value: event.target.value })} inputProps={{ inputMode: "decimal" }} />
+        {items.length ? (
+          <SelectField label={t("grades.override.value")} width="medium" value={override.value} onChange={(value) => setOverride({ ...override, value })} options={items.map((item, index) => ({ value: String(index + 1), label: item }))} />
+        ) : (
+          <TextField label={t("grades.override.value")} width="number" value={override.value} onChange={(event) => setOverride({ ...override, value: event.target.value })} inputProps={{ inputMode: "decimal" }} />
+        )}
         <TextField label={t("grades.override.feedback")} multiline minRows={2} value={override.feedback} onChange={(event) => setOverride({ ...override, feedback: event.target.value })} />
       </FormDialog>
       <Dialog open={history !== null} onClose={() => setHistory(null)} fullWidth maxWidth="sm">
@@ -208,7 +228,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
           {history?.entries.length ? (
             <RowList label={history.title}>
               {history.entries.map((entry) => (
-                <Row key={entry.id} icon="history" title={entry.raw ?? "–"} meta={<span suppressHydrationWarning>{[t(`grades.source.${entry.source}`), relative(entry.at), entry.feedback].filter(Boolean).join(" · ")}</span>} />
+                <Row key={entry.id} icon="history" title={gradeText(t, number, { final: entry.raw, text: entry.text ?? null }, history.record, showing) ?? "–"} meta={<span suppressHydrationWarning>{[t(`grades.source.${entry.source}`), relative(entry.at), entry.feedback].filter(Boolean).join(" · ")}</span>} />
               ))}
             </RowList>
           ) : (

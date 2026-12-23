@@ -427,16 +427,54 @@ impl Access {
     ///
     /// `not_found` (`access.principal_not_found`) for an unknown principal.
     pub async fn principal_campus(&self, id: PrincipalId) -> Result<ScopeId> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.principal_campus_in(&mut conn, id).await
+    }
+
+    /// As [`Access::principal_campus`], on a connection the caller holds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::principal_campus`].
+    pub async fn principal_campus_in(&self, conn: &mut PgConnection, id: PrincipalId) -> Result<ScopeId> {
         let campus: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "select campus_id from {} where id = $1",
             self.table("principal")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("access.principal_not_found"))?;
         Ok(ScopeId::from_uuid(campus))
+    }
+
+    /// The campus of each of some principals, in one read; one that does not exist is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn campuses_of(
+        &self,
+        principals: &[PrincipalId],
+    ) -> Result<std::collections::HashMap<PrincipalId, ScopeId>> {
+        let ids: Vec<uuid::Uuid> = principals.iter().map(PrincipalId::as_uuid).collect();
+        Ok(sqlx::query(sql(format!(
+            "select id, campus_id from {} where id = any($1)",
+            self.table("principal")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .iter()
+        .map(|r| {
+            (
+                PrincipalId::from_uuid(r.get("id")),
+                ScopeId::from_uuid(r.get("campus_id")),
+            )
+        })
+        .collect())
     }
 
     /// Creates a principal in a campus; identity creates one for every account, with the account's id.

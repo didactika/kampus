@@ -81,7 +81,7 @@ export function MailPreview({ campus, template, onClose }: MailPreviewProps) {
             <Typography sx={{ mb: 1.5 }}>
               <strong>{t("admin.notifications.templates.subject")}:</strong> {shown.subject}
             </Typography>
-            <Box component="iframe" title={t("admin.notifications.templates.preview")} sandbox="" srcDoc={shown.html} sx={{ inlineSize: "100%", blockSize: "min(60dvh, 560px)", border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "common.white" }} />
+            <Box component="iframe" title={t("admin.notifications.templates.preview")} sandbox="" srcDoc={shown.html} sx={{ inlineSize: "100%", blockSize: "min(60dvh, 560px)", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", bgcolor: "common.white" }} />
           </>
         )}
       </DialogContent>

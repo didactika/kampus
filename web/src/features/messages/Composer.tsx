@@ -90,7 +90,9 @@ export function Composer({ scope, closed = null, written, onWrite, onSend }: Com
 
   const keep = useRef(onWrite);
   keep.current = onWrite;
-  useEffect(() => keep.current?.({ text, files }), [text, files]);
+  useEffect(() => {
+    keep.current?.({ text, files });
+  }, [text, files]);
   // Leaving the conversation stops the file being sent, which no message would carry.
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
@@ -149,7 +151,7 @@ export function Composer({ scope, closed = null, written, onWrite, onSend }: Com
           ))}
         </Stack>
       ) : null}
-      {uploading !== null ? <LinearProgress variant="determinate" value={Math.round(uploading * 100)} aria-label={t("messages.file.sending")} sx={{ mb: 1, borderRadius: 1 }} /> : null}
+      {uploading !== null ? <LinearProgress variant="determinate" value={Math.round(uploading * 100)} aria-label={t("messages.file.sending")} sx={{ mb: 1, borderRadius: "var(--k-shape-small)" }} /> : null}
       {problem ? (
         <Typography role="alert" variant="caption" color="error" component="p" sx={{ mb: 0.5 }}>
           {problem}
@@ -164,7 +166,7 @@ export function Composer({ scope, closed = null, written, onWrite, onSend }: Com
             </IconButton>
           </span>
         </Tooltip>
-        <Box sx={{ flex: 1, minInlineSize: 0, border: 1, borderColor: "divider", borderRadius: 3, px: 1.5, py: 0.75, "&:focus-within": { borderColor: "primary.main", outline: 1, outlineColor: "primary.main" } }}>
+        <Box sx={{ flex: 1, minInlineSize: 0, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", px: 1.5, py: 0.75, "&:focus-within": { borderColor: "primary.main", outline: 1, outlineColor: "primary.main" } }}>
           <VisuallyHidden component="label" htmlFor={id}>
             {t("messages.write")}
           </VisuallyHidden>

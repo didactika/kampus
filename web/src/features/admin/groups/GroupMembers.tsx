@@ -105,7 +105,7 @@ export function GroupMembers({ campus, group, members }: { readonly campus: stri
         }
       />
       <SectionCard title={t("admin.groups.add")} lead={t("admin.groups.add.lead")}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
           <AccountPicker campus={campus} value={person} onChange={setPerson} />
           <Button
             variant="filled"

@@ -120,7 +120,7 @@ export function CampusFooter({ items, administers = false, help = null, name, ma
   return (
     <Box component="footer" sx={{ mt: 8, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
       <Container maxWidth="lg" sx={{ pt: { xs: 4, md: 5 }, pb: 3 }}>
-        <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "1fr 1fr", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
+        <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
           <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
             <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
               <Box component="img" src={mark} alt="" sx={{ inlineSize: 32, blockSize: 32 }} />

@@ -150,7 +150,7 @@ export function ConditionsEditor({ listed, shown, refer, onChange, onShown }: Co
         <FormControlLabel value="any" control={<Radio />} label={t("conditions.any")} />
       </RadioGroup>
       {listed.conditions.map((condition, index) => (
-        <Stack key={condition.key} spacing={1.5} sx={{ p: 2, border: 1, borderColor: "divider", borderRadius: 3 }}>
+        <Stack key={condition.key} spacing={1.5} sx={{ p: 2, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)" }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-end", flexWrap: "wrap", rowGap: 1 }}>
             <SelectField label={t("conditions.kind", { n: index + 1 })} width="medium" value={condition.kind} onChange={(kind) => change(condition.key, { kind: kind as Kind, params: {} })} options={KINDS.map((k) => ({ value: k, label: t(`conditions.kind.${k}`) }))} />
             <FormControlLabel control={<Switch checked={condition.negated} onChange={(event) => change(condition.key, { negated: event.target.checked })} />} label={t("conditions.negated")} />

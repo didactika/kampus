@@ -1,4 +1,9 @@
 {
+  "files.group.uploads": "Uploads",
   "files.name": "Files",
-  "files.quota.manage.permission": "Set file quotas"
+  "files.quota.manage.permission": "Set file quotas",
+  "files.setting.pending_files": "Files sent and not used yet, per person",
+  "files.setting.pending_files.hint": "A file waits up to one day for the content it was sent for. A person who reaches this number cannot send more until then.",
+  "files.setting.pending_megabytes": "Megabytes sent and not used yet, per person",
+  "files.setting.pending_megabytes.hint": "Two files of the largest size accepted always fit, even when this is lower."
 }

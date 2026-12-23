@@ -33,19 +33,26 @@
 // ------------------------------------------------------------------------------
 
 
-/** The account of the person: its profile, or its security with `?tab=security`. */
+/** The account of the person, with the tab asked with `?tab=`: its profile, its security, its ways in or its personal data. */
 
 import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 
 import { optional, serverApi } from "../../../api/server";
-import type { Profile, SecondFactor, SessionSummary } from "../../../api/types";
+import type { Me, Profile, SecondFactor, SessionSummary } from "../../../api/types";
 import { AccountTabs } from "../../../features/account/AccountTabs";
 import { PictureEditor } from "../../../features/account/PictureEditor";
 import { ProfileForm } from "../../../features/account/ProfileForm";
 import { type Quota, QuotaOf } from "../../../features/files/QuotaOf";
 import { SecurityPanel } from "../../../features/account/SecurityPanel";
-import { ACCOUNT_TABS } from "../../../features/account/tabs";
+import { AccessPanel } from "../../../features/account/AccessPanel";
+import type { IdentityLink } from "../../../features/account/IdentityLinks";
+import { PrivacyPanel } from "../../../features/account/PrivacyPanel";
+import { ACCOUNT_TABS, type AccountTab } from "../../../features/account/tabs";
+import type { TokenView } from "../../../features/admin/people/TokensOf";
+import type { Policy, PrivacyRequest } from "../../../features/privacy/types";
+import { abilityList } from "../../../features/session/abilities";
+import type { SignInOptions } from "../../../features/session/ProviderButtons";
 import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
@@ -60,28 +67,47 @@ interface AccountProps {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** The account of the person, read on the server. */
-export default async function AccountPage({ searchParams }: AccountProps) {
-  const asked = (await searchParams)["tab"];
-  const tab = ACCOUNT_TABS.find((t) => t === asked) ?? "profile";
-  const account = await signedInAccount();
-  const [profile, quota, sessions, factors] = await Promise.all([
-    serverApi<Profile>("/users/me/profile"),
-    tab === "profile" ? optional<Quota | null>(`/files/people/${account.id}/quota`, null) : null,
-    tab === "security" ? optional<SessionSummary[]>("/identity/me/sessions", []) : [],
-    tab === "security" ? optional<SecondFactor[]>("/identity/me/second-factors", []) : [],
-  ]);
-  return (
-    <AccountTabs account={account} profile={profile} tab={tab}>
-      {tab === "profile" ? (
+/** What a tab shows, reading only what it needs. */
+async function panelOf(tab: AccountTab, account: Me, profile: Profile) {
+  switch (tab) {
+    case "security": {
+      const [sessions, factors] = await Promise.all([optional<SessionSummary[]>("/identity/me/sessions", []), optional<SecondFactor[]>("/identity/me/second-factors", [])]);
+      return <SecurityPanel sessions={sessions} factors={factors} />;
+    }
+    case "access": {
+      const [links, options, tokens, permissions] = await Promise.all([
+        optional<IdentityLink[]>("/identity/me/identity-links", []),
+        optional<SignInOptions>("/identity/auth/options", { self_sign_up: false, providers: [] }),
+        optional<TokenView[]>("/identity/me/tokens", []),
+        abilityList(account.scope),
+      ]);
+      return <AccessPanel account={account} links={links} providers={options.providers} tokens={tokens} permissions={permissions} />;
+    }
+    case "privacy": {
+      const [requests, policies] = await Promise.all([optional<PrivacyRequest[]>("/privacy/requests", []), optional<Policy[]>("/privacy/policies", [])]);
+      return <PrivacyPanel me={account.id} requests={requests} policies={policies} />;
+    }
+    default: {
+      const quota = await optional<Quota | null>(`/files/people/${account.id}/quota`, null);
+      return (
         <Stack spacing={3}>
           <PictureEditor account={account.id} campus={account.campus} initials={(account.username ?? account.email ?? "?").slice(0, 1).toUpperCase()} />
           <ProfileForm account={account} profile={profile} />
           {quota ? <QuotaOf account={account.id} quota={quota} /> : null}
         </Stack>
-      ) : (
-        <SecurityPanel sessions={sessions} factors={factors} />
-      )}
+      );
+    }
+  }
+}
+
+/** The account of the person, read on the server. */
+export default async function AccountPage({ searchParams }: AccountProps) {
+  const asked = (await searchParams)["tab"];
+  const tab = ACCOUNT_TABS.find((t) => t === asked) ?? "profile";
+  const [account, profile] = await Promise.all([signedInAccount(), serverApi<Profile>("/users/me/profile")]);
+  return (
+    <AccountTabs account={account} profile={profile} tab={tab}>
+      {await panelOf(tab, account, profile)}
     </AccountTabs>
   );
 }

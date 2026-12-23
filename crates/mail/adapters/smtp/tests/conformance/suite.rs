@@ -59,6 +59,39 @@ impl Inbox for Kept {
 /// The address a mailbox of the fake server does not exist for.
 const UNKNOWN: &str = "gone@example.org";
 
+/// What the fake server answers to some recipients, by the name before the `@`.
+const REPLIES: &[(&str, &[u8])] = &[
+    ("full", b"552 5.2.2 mailbox full\r\n"),
+    ("relay", b"554 5.7.1 relay access denied\r\n"),
+    ("sender", b"553 5.1.8 sender domain not found\r\n"),
+    ("later", b"451 4.7.1 greylisted\r\n"),
+    ("closing", b"421 too many connections\r\n"),
+];
+
+/// An SMTP server that refuses whoever signs in.
+async fn refusing_credentials() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let (read, mut write) = stream.into_split();
+                let mut lines = BufReader::new(read).lines();
+                put(&mut write, b"220 kampus.test ESMTP\r\n").await;
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let reply: &[u8] = if line.to_ascii_uppercase().starts_with("EHLO") {
+                        b"250-kampus.test\r\n250 AUTH PLAIN LOGIN\r\n"
+                    } else {
+                        b"535 5.7.8 credentials invalid\r\n"
+                    };
+                    put(&mut write, reply).await;
+                }
+            });
+        }
+    });
+    address
+}
+
 /// Answers one connection as an SMTP server would.
 async fn answer(stream: TcpStream, kept: Kept) {
     let (read, mut write) = stream.into_split();
@@ -73,8 +106,13 @@ async fn answer(stream: TcpStream, kept: Kept) {
             to.clear();
             b"250 OK\r\n"
         } else if upper.starts_with("RCPT TO") {
+            let known = REPLIES
+                .iter()
+                .find(|(name, _)| line.contains(&format!("<{name}@")));
             if line.contains(UNKNOWN) {
                 b"550 no such mailbox\r\n"
+            } else if let Some((_, reply)) = known {
+                reply
             } else {
                 let address = line.split(['<', '>']).nth(1).unwrap_or_default().to_owned();
                 to.push(address);
@@ -161,11 +199,39 @@ async fn a_mailbox_the_server_does_not_know_is_rejected_for_good() {
 }
 
 #[tokio::test]
+async fn a_message_is_lost_only_when_its_recipient_or_itself_is_refused() {
+    let (address, _) = fake_server().await;
+    let mailer = open(settings(format!("smtp://{address}"))).await.unwrap();
+    for (name, code) in [
+        ("full", "mail.rejected"),
+        ("relay", "mail.misconfigured"),
+        ("sender", "mail.misconfigured"),
+        ("later", "mail.failed"),
+        ("closing", "mail.unusable"),
+    ] {
+        let mail = Mail::new(vec![format!("{name}@example.org")], "Hi", "Hi").unwrap();
+        assert_eq!(mailer.send(&mail).await.unwrap_err().code(), code, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn credentials_the_server_refuses_make_it_unusable_and_lose_no_message() {
+    let mut signed = settings(format!("smtp://{}", refusing_credentials().await));
+    signed.options.insert("username".to_owned(), "kampus".to_owned());
+    signed.options.insert("password".to_owned(), "old".to_owned());
+    let mailer = open(signed).await.unwrap();
+    let mail = Mail::new(vec!["lea@example.org".to_owned()], "Hi", "Hi").unwrap();
+    let error = mailer.send(&mail).await.unwrap_err();
+    assert_eq!(error.code(), "mail.unusable");
+    assert_eq!(error.kind(), kampus_common::ErrorKind::Unavailable);
+}
+
+#[tokio::test]
 async fn an_unreachable_server_is_unavailable_and_settings_are_checked() {
     let mailer = open(settings("smtp://127.0.0.1:1".to_owned())).await.unwrap();
-    assert_eq!(mailer.check().await.unwrap_err().code(), "mail.failed");
+    assert_eq!(mailer.check().await.unwrap_err().code(), "mail.unusable");
     let mail = Mail::new(vec!["lea@example.org".to_owned()], "Hi", "Hi").unwrap();
-    assert_eq!(mailer.send(&mail).await.unwrap_err().code(), "mail.failed");
+    assert_eq!(mailer.send(&mail).await.unwrap_err().code(), "mail.unusable");
 
     let without_sender = AdapterSettings {
         url: "smtp://127.0.0.1:1".to_owned(),

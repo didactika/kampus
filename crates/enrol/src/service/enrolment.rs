@@ -36,15 +36,15 @@
 //! transaction, with the instance locked, so concurrent requests never exceed it. An enrolment owns the
 //! grant of its role, and only its own grants and group memberships go with it.
 
-use kampus_access::{Actor, GrantId, PrincipalId, RoleId, ScopeId};
+use kampus_access::{Actor, GrantId, GrantPeriod, PrincipalId, RoleId, ScopeId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
-use kampus_courses::{CourseId, GroupId};
+use kampus_courses::{Course, CourseId, GroupId};
 use kampus_db::references::ExternalReference;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use super::{check_version, instant};
-use crate::permissions::{ENROLMENT_MANAGE, ENROLMENT_READ};
+use crate::permissions::ENROLMENT_MANAGE;
 use crate::{
     Enrol, Enrolment, EnrolmentChange, EnrolmentId, Instance, InstanceId, Method, Period, Status, sql,
 };
@@ -53,11 +53,11 @@ use crate::{
 pub(crate) const ORIGIN: &str = "enrol";
 
 /// The columns of an enrolment `e` with the course of its instance `i`.
-const COLUMNS: &str = "e.id, e.instance_id, i.course_id, e.account_id, e.status, e.starts_at, e.ends_at, \
+pub(super) const COLUMNS: &str = "e.id, e.instance_id, i.course_id, e.account_id, e.status, e.starts_at, e.ends_at, \
     e.created_by, e.reason, e.version";
 
 /// An enrolment from its row.
-fn enrolment(row: &PgRow) -> Enrolment {
+pub(super) fn enrolment(row: &PgRow) -> Enrolment {
     Enrolment {
         id: EnrolmentId::from_uuid(row.get("id")),
         instance: InstanceId::from_uuid(row.get("instance_id")),
@@ -81,15 +81,6 @@ pub(crate) const fn principal(actor: &Actor) -> Option<PrincipalId> {
         Actor::Principal(p) => Some(*p),
         Actor::Visitor(_) | Actor::ViewAs(..) => None,
     }
-}
-
-/// A group membership an instance owns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Owned {
-    /// The group.
-    pub(crate) group: GroupId,
-    /// The account.
-    pub(crate) account: PrincipalId,
 }
 
 impl Enrol {
@@ -136,58 +127,6 @@ impl Enrol {
         self.read_enrolment_in(&mut conn, id, false).await
     }
 
-    /// The enrolments of a course, every one or only the active ones; needs `enrol.enrolment.read`.
-    ///
-    /// # Errors
-    ///
-    /// `permission_denied` without the permission.
-    pub async fn participants(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        active_only: bool,
-    ) -> Result<Vec<Enrolment>> {
-        let scope = self.courses.course(course).await?.scope;
-        self.access.require(actor, ENROLMENT_READ, scope).await?;
-        let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} e join {} i on i.id = e.instance_id
-             where i.course_id = $1 and ($2::timestamptz is null or {})
-             order by e.created_at, e.id",
-            self.table("enrolment"),
-            self.table("instance"),
-            super::participation::active("$2")
-        )))
-        .bind(course.as_uuid())
-        .bind(active_only.then(|| self.now().as_offset_date_time()))
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows.iter().map(enrolment).collect())
-    }
-
-    /// The enrolments of a course with the names their people show, for the lists of participants.
-    ///
-    /// # Errors
-    ///
-    /// As [`Enrol::participants`].
-    pub async fn named_participants(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        active_only: bool,
-    ) -> Result<Vec<crate::Participant>> {
-        let enrolments = self.participants(actor, course, active_only).await?;
-        let ids: Vec<_> = enrolments.iter().map(|e| e.account).collect();
-        let names = self.users.names(&ids).await?;
-        Ok(enrolments
-            .into_iter()
-            .map(|enrolment| crate::Participant {
-                name: names.get(&enrolment.account).cloned().unwrap_or_default(),
-                enrolment,
-            })
-            .collect())
-    }
-
     /// Changes the status, period or reason of an enrolment: suspending it takes its role away until it
     /// is active again, and a new end moves the end of its role. Needs `enrol.enrolment.manage`.
     ///
@@ -202,19 +141,16 @@ impl Enrol {
         change: EnrolmentChange,
         expected_version: Option<i32>,
     ) -> Result<Enrolment> {
-        let stored = self.enrolment(id).await?;
-        let scope = self.courses.course(stored.course).await?.scope;
-        self.access.require(actor, ENROLMENT_MANAGE, scope).await?;
-        let starts_at = change.starts_at.unwrap_or(stored.starts_at);
+        let mut tx = self.db.begin().await?;
+        let (locked, course) = self.managed_in(&mut tx, actor, id).await?;
+        check_version(expected_version, locked.version, "enrol.enrolment_changed")?;
+        let starts_at = change.starts_at.unwrap_or(locked.starts_at);
         if change.ends_at.is_some_and(|e| e <= starts_at) {
             return Err(Error::validation(
                 "enrol.enrolment_invalid",
                 vec![FieldError::new("ends_at", "after_starts_at")],
             ));
         }
-        let mut tx = self.db.begin().await?;
-        let locked = self.read_enrolment_in(&mut tx, id, true).await?;
-        check_version(expected_version, locked.version, "enrol.enrolment_changed")?;
         let instance = self.read_instance_in(&mut tx, locked.instance, false).await?;
         sqlx::query(sql(format!(
             "update {} set status = $2, starts_at = $3, ends_at = $4, reason = $5, expired_at = null,
@@ -234,19 +170,19 @@ impl Enrol {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        self.revoke_grants_in(&mut tx, id).await?;
-        if change.status == Status::Active {
-            self.grant_in(&mut tx, id, &instance, locked.account, starts_at, change.ends_at)
+        self.revoke_grants_in(&mut tx, &[id]).await?;
+        if change.status == Status::Active && instance.enabled {
+            let given = [(id, (locked.account, starts_at, change.ends_at))];
+            self.grant_in(&mut tx, instance.role, course.scope, &given)
                 .await?;
         }
         let updated = self.read_enrolment_in(&mut tx, id, false).await?;
         self.publish_in(
             &mut tx,
             crate::events::ENROLMENT_UPDATED,
-            id,
-            updated.course,
-            updated.account,
-            serde_json::json!({ "status": updated.status }),
+            &course,
+            &[(id, updated.account)],
+            &serde_json::json!({ "status": updated.status }),
         )
         .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
@@ -267,14 +203,34 @@ impl Enrol {
         id: EnrolmentId,
         expected_version: Option<i32>,
     ) -> Result<()> {
-        let stored = self.enrolment(id).await?;
-        let scope = self.courses.course(stored.course).await?.scope;
-        self.access.require(actor, ENROLMENT_MANAGE, scope).await?;
+        let mut tx = self.db.begin().await?;
+        let (stored, course) = self.managed_in(&mut tx, actor, id).await?;
         check_version(expected_version, stored.version, "enrol.enrolment_changed")?;
-        if self.instance(stored.instance).await?.method == Method::SystemGroup {
+        if self
+            .read_instance_in(&mut tx, stored.instance, false)
+            .await?
+            .method
+            == Method::SystemGroup
+        {
             return Err(Error::conflict("enrol.enrolment_linked"));
         }
-        self.delete_enrolment(&stored).await
+        self.delete_enrolment_in(&mut tx, &course, &stored).await?;
+        tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// An enrolment held for a change, with its course, once the actor may manage it.
+    async fn managed_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        id: EnrolmentId,
+    ) -> Result<(Enrolment, Course)> {
+        let stored = self.read_enrolment_in(&mut *conn, id, true).await?;
+        let course = self.courses.course_in(&mut *conn, stored.course).await?;
+        self.access
+            .require_in(conn, actor, ENROLMENT_MANAGE, course.scope)
+            .await?;
+        Ok((stored, course))
     }
 
     /// Creates an enrolment through an instance after its checks, with its grant.
@@ -299,9 +255,31 @@ impl Enrol {
         reference: Option<(ScopeId, &ExternalReference)>,
     ) -> Result<EnrolmentId> {
         let mut tx = self.db.begin().await?;
-        let instance = self.read_instance_in(&mut tx, instance.id, true).await?;
-        let course = self.courses.course_in(&mut tx, instance.course).await?;
-        if !self.in_campus(account, course.campus).await? {
+        let id = self
+            .create_enrolment_in(&mut tx, instance.id, account, period, created_by)
+            .await?;
+        if let Some((campus, reference)) = reference {
+            self.enrolment_references()
+                .set_in(&mut tx, campus.as_uuid(), id.as_uuid(), reference)
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(id)
+    }
+
+    /// Creates an enrolment in the caller's transaction, which holds the instance until it ends. Everything is read on
+    /// its connection: a transaction that waits for a second one while many enrol at once starves the pool.
+    pub(crate) async fn create_enrolment_in(
+        &self,
+        conn: &mut PgConnection,
+        instance: InstanceId,
+        account: PrincipalId,
+        period: Period,
+        created_by: Option<PrincipalId>,
+    ) -> Result<EnrolmentId> {
+        let instance = self.read_instance_in(&mut *conn, instance, true).await?;
+        let course = self.courses.course_in(&mut *conn, instance.course).await?;
+        if !self.in_campus(&mut *conn, account, course.campus).await? {
             return Err(Error::validation(
                 "enrol.account_invalid",
                 vec![FieldError::new("account", "campus")],
@@ -309,13 +287,14 @@ impl Enrol {
         }
         let checks = sqlx::query(sql(format!(
             "select ($2::timestamptz is null or $2 <= now()) and ($3::timestamptz is null or now() < $3) as open,
-             (select count(*) from {} where instance_id = $1) as taken",
+                 case when $4 then (select count(*) from {} where instance_id = $1) else 0 end as taken",
             self.table("enrolment")
         )))
         .bind(instance.id.as_uuid())
         .bind(instance.open_from.map(|t| t.as_offset_date_time()))
         .bind(instance.open_until.map(|t| t.as_offset_date_time()))
-        .fetch_one(&mut *tx)
+        .bind(instance.capacity.is_some())
+        .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         if !instance.enabled || !checks.get::<bool, _>("open") {
@@ -352,7 +331,7 @@ impl Enrol {
         .bind(starts_at.as_offset_date_time())
         .bind(ends_at.map(|e| e.as_offset_date_time()))
         .bind(created_by.map(|c| c.as_uuid()))
-        .execute(&mut *tx)
+        .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)
         .map_err(|e| {
@@ -362,205 +341,177 @@ impl Enrol {
                 e
             }
         })?;
-        self.grant_in(&mut tx, id, &instance, account, starts_at, ends_at)
-            .await?;
-        self.publish_in(
-            &mut tx,
-            crate::events::ENROLMENT_CREATED,
-            id,
-            instance.course,
-            account,
-            serde_json::json!({ "instance": instance.id }),
+        self.grant_in(
+            &mut *conn,
+            instance.role,
+            course.scope,
+            &[(id, (account, starts_at, ends_at))],
         )
         .await?;
-        if let Some((campus, reference)) = reference {
-            self.enrolment_references()
-                .set_in(&mut tx, campus.as_uuid(), id.as_uuid(), reference)
-                .await?;
-        }
-        tx.commit().await.map_err(kampus_db::classify)?;
+        self.publish_in(
+            conn,
+            crate::events::ENROLMENT_CREATED,
+            &course,
+            &[(id, account)],
+            &serde_json::json!({ "instance": instance.id }),
+        )
+        .await?;
         Ok(id)
     }
 
-    /// Deletes an enrolment with its grants and the group memberships its instance owns for the person.
-    pub(crate) async fn delete_enrolment(&self, stored: &Enrolment) -> Result<()> {
-        let owned = self
-            .owned_memberships(stored.instance, Some(stored.account))
-            .await?;
-        let mut tx = self.db.begin().await?;
-        self.revoke_grants_in(&mut tx, stored.id).await?;
+    /// Deletes an enrolment in the caller's transaction, with its grants and the group memberships its instance owns for
+    /// the person.
+    pub(crate) async fn delete_enrolment_in(
+        &self,
+        conn: &mut PgConnection,
+        course: &Course,
+        stored: &Enrolment,
+    ) -> Result<()> {
+        self.revoke_grants_in(&mut *conn, &[stored.id]).await?;
         sqlx::query(sql(format!(
             "delete from {} where id = $1",
             self.table("enrolment")
         )))
         .bind(stored.id.as_uuid())
-        .execute(&mut *tx)
+        .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        sqlx::query(sql(format!(
-            "delete from {} where instance_id = $1 and account_id = $2",
-            self.table("enrolment_group_member")
-        )))
-        .bind(stored.instance.as_uuid())
-        .bind(stored.account.as_uuid())
-        .execute(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
+        self.release_memberships_in(&mut *conn, stored.instance, Some(stored.account))
+            .await?;
         self.publish_in(
-            &mut tx,
+            conn,
             crate::events::ENROLMENT_REMOVED,
-            stored.id,
-            stored.course,
-            stored.account,
-            serde_json::json!({}),
+            course,
+            &[(stored.id, stored.account)],
+            &serde_json::json!({}),
         )
-        .await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        self.release_memberships(&owned).await
+        .await
     }
 
-    /// Grants the instance's role in the course to the account, until the end of the enrolment, owned
-    /// by the enrolment.
+    /// Grants a role in the course to the person of each enrolment for its period, owned by the enrolment.
     pub(crate) async fn grant_in(
         &self,
         conn: &mut PgConnection,
-        id: EnrolmentId,
-        instance: &Instance,
-        account: PrincipalId,
-        from: Timestamp,
-        until: Option<Timestamp>,
+        role: RoleId,
+        scope: ScopeId,
+        enrolments: &[(EnrolmentId, GrantPeriod)],
     ) -> Result<()> {
-        let scope = self.courses.course(instance.course).await?.scope;
-        let grant = self
+        let periods: Vec<GrantPeriod> = enrolments.iter().map(|(_, period)| *period).collect();
+        let grants = self
             .access
-            .grant_for_module_between_in(
-                conn,
-                crate::module::NAME,
-                instance.role,
-                scope,
-                account,
-                Some(from),
-                until,
-            )
+            .grant_many_for_module_in(&mut *conn, crate::module::NAME, role, scope, &periods)
             .await?;
         sqlx::query(sql(format!(
-            "insert into {} (enrolment_id, grant_id) values ($1, $2)",
+            "insert into {} (enrolment_id, grant_id) select * from unnest($1::uuid[], $2::uuid[])",
             self.table("enrolment_grant")
         )))
-        .bind(id.as_uuid())
-        .bind(grant.as_uuid())
+        .bind(enrolments.iter().map(|(id, _)| id.as_uuid()).collect::<Vec<_>>())
+        .bind(grants.iter().map(GrantId::as_uuid).collect::<Vec<_>>())
         .execute(conn)
         .await
         .map(drop)
         .map_err(kampus_db::classify)
     }
 
-    /// Removes the grants an enrolment owns.
-    pub(crate) async fn revoke_grants_in(&self, conn: &mut PgConnection, id: EnrolmentId) -> Result<()> {
-        let grants: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "delete from {} where enrolment_id = $1 returning grant_id",
-            self.table("enrolment_grant")
-        )))
-        .bind(id.as_uuid())
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        for grant in grants {
-            self.access
-                .revoke_for_module_in(conn, crate::module::NAME, GrantId::from_uuid(grant))
-                .await?;
-        }
-        Ok(())
-    }
-
-    /// Gives the active enrolments of an instance the grant of another role.
-    pub(crate) async fn regrant_instance_in(
+    /// Removes the grants some enrolments own.
+    pub(crate) async fn revoke_grants_in(
         &self,
         conn: &mut PgConnection,
-        instance: &Instance,
-        role: RoleId,
+        enrolments: &[EnrolmentId],
     ) -> Result<()> {
-        let rows = sqlx::query(sql(format!(
-            "select id, account_id, starts_at, ends_at from {} where instance_id = $1 and status = 'active'",
-            self.table("enrolment")
+        let grants: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "delete from {} where enrolment_id = any($1) returning grant_id",
+            self.table("enrolment_grant")
         )))
-        .bind(instance.id.as_uuid())
+        .bind(enrolments.iter().map(EnrolmentId::as_uuid).collect::<Vec<_>>())
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let changed = Instance {
-            role,
-            ..instance.clone()
-        };
-        for row in rows {
-            let id = EnrolmentId::from_uuid(row.get("id"));
-            self.revoke_grants_in(conn, id).await?;
-            self.grant_in(
-                conn,
-                id,
-                &changed,
-                PrincipalId::from_uuid(row.get("account_id")),
-                instant(&row, "starts_at").unwrap_or_else(|| self.now()),
-                instant(&row, "ends_at"),
-            )
-            .await?;
-        }
-        Ok(())
+        let grants: Vec<GrantId> = grants.into_iter().map(GrantId::from_uuid).collect();
+        self.access
+            .revoke_many_for_module_in(conn, crate::module::NAME, &grants)
+            .await
     }
 
-    /// The group memberships an instance owns, for one account or all.
-    pub(crate) async fn owned_memberships(
+    /// The enrolments of an instance that give its role, or would if it were enabled, held for a change: those active
+    /// that did not end keeping their participation without it.
+    pub(crate) async fn giving_role_in(
         &self,
+        conn: &mut PgConnection,
         instance: InstanceId,
-        account: Option<PrincipalId>,
-    ) -> Result<Vec<Owned>> {
+    ) -> Result<Vec<(EnrolmentId, GrantPeriod)>> {
         let rows = sqlx::query(sql(format!(
-            "select group_id, account_id from {} where instance_id = $1 and ($2::uuid is null or account_id = $2)",
-            self.table("enrolment_group_member")
+            "select id, account_id, starts_at, ends_at from {} where instance_id = $1 and status = 'active'
+             and expired_at is null order by id for update",
+            self.table("enrolment")
         )))
         .bind(instance.as_uuid())
-        .bind(account.map(|a| a.as_uuid()))
-        .fetch_all(self.db.pool())
+        .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(rows
             .iter()
-            .map(|r| Owned {
-                group: GroupId::from_uuid(r.get("group_id")),
-                account: PrincipalId::from_uuid(r.get("account_id")),
+            .map(|row| {
+                let period = (
+                    PrincipalId::from_uuid(row.get("account_id")),
+                    instant(row, "starts_at").unwrap_or_else(|| self.now()),
+                    instant(row, "ends_at"),
+                );
+                (EnrolmentId::from_uuid(row.get("id")), period)
             })
             .collect())
     }
 
-    /// Removes from courses the memberships no instance owns any more.
-    pub(crate) async fn release_memberships(&self, owned: &[Owned]) -> Result<()> {
-        for membership in owned {
-            let still: bool = sqlx::query_scalar(sql(format!(
-                "select exists (select 1 from {} where group_id = $1 and account_id = $2)",
-                self.table("enrolment_group_member")
-            )))
-            .bind(membership.group.as_uuid())
-            .bind(membership.account.as_uuid())
-            .fetch_one(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            if !still {
-                self.courses
-                    .remove_module_member(ORIGIN, membership.group, membership.account)
-                    .await?;
-            }
+    /// Takes back the group memberships an instance owns, for one account or all, and removes from the course those no
+    /// other instance owns.
+    pub(crate) async fn release_memberships_in(
+        &self,
+        conn: &mut PgConnection,
+        instance: InstanceId,
+        account: Option<PrincipalId>,
+    ) -> Result<()> {
+        let rows = sqlx::query(sql(format!(
+            "with released as (
+                 delete from {t} where instance_id = $1 and ($2::uuid is null or account_id = $2)
+                 returning group_id, account_id
+             ) select r.group_id, r.account_id from released r where not exists (
+                 select 1 from {t} o where o.group_id = r.group_id and o.account_id = r.account_id
+                     and o.instance_id <> $1)",
+            t = self.table("enrolment_group_member")
+        )))
+        .bind(instance.as_uuid())
+        .bind(account.map(|a| a.as_uuid()))
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if rows.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        let members: Vec<(GroupId, PrincipalId)> = rows
+            .iter()
+            .map(|r| {
+                (
+                    GroupId::from_uuid(r.get("group_id")),
+                    PrincipalId::from_uuid(r.get("account_id")),
+                )
+            })
+            .collect();
+        self.courses
+            .remove_module_members_in(conn, ORIGIN, &members)
+            .await
     }
 
-    /// Puts an enrolled person in a group of the course, owned by the instance.
-    pub(crate) async fn join_group(
+    /// Puts an enrolled person in a group of the course, owned by the instance, in the transaction that enrols them.
+    pub(crate) async fn join_group_in(
         &self,
+        conn: &mut PgConnection,
         instance: InstanceId,
         group: GroupId,
         account: PrincipalId,
     ) -> Result<()> {
-        self.courses.add_module_member(ORIGIN, group, account).await?;
+        self.courses
+            .add_module_member_in(&mut *conn, ORIGIN, group, account)
+            .await?;
         sqlx::query(sql(format!(
             "insert into {} (instance_id, group_id, account_id) values ($1, $2, $3) on conflict do nothing",
             self.table("enrolment_group_member")
@@ -568,15 +519,20 @@ impl Enrol {
         .bind(instance.as_uuid())
         .bind(group.as_uuid())
         .bind(account.as_uuid())
-        .execute(self.db.pool())
+        .execute(conn)
         .await
         .map(drop)
         .map_err(kampus_db::classify)
     }
 
     /// Whether an account belongs to a campus.
-    async fn in_campus(&self, account: PrincipalId, campus: kampus_access::ScopeId) -> Result<bool> {
-        match self.identity.campus_of(account).await {
+    async fn in_campus(
+        &self,
+        conn: &mut PgConnection,
+        account: PrincipalId,
+        campus: ScopeId,
+    ) -> Result<bool> {
+        match self.access.principal_campus_in(conn, account).await {
             Ok(of) => Ok(of == campus),
             Err(e) if e.kind() == kampus_common::ErrorKind::NotFound => Ok(false),
             Err(e) => Err(e),
@@ -606,26 +562,33 @@ impl Enrol {
 }
 
 impl Enrol {
-    /// Publishes an event about an enrolment in the transaction of its change.
+    /// Publishes an event about each of some enrolments of a course in the transaction of their change, with what they
+    /// share besides the enrolment, the course and the person.
     pub(crate) async fn publish_in(
         &self,
         conn: &mut PgConnection,
         code: &str,
-        enrolment: EnrolmentId,
-        course: CourseId,
-        account: PrincipalId,
-        extra: serde_json::Value,
+        course: &Course,
+        enrolments: &[(EnrolmentId, PrincipalId)],
+        extra: &serde_json::Value,
     ) -> Result<()> {
-        let mut payload = serde_json::json!({ "enrolment": enrolment, "course": course, "account": account });
-        if let (Some(target), Some(more)) = (payload.as_object_mut(), extra.as_object()) {
-            target.extend(more.clone());
-        }
-        let scope = self.courses.course(course).await?.scope;
-        let mut event = kampus_events::Publish::new(code, Some(enrolment.as_uuid()), payload);
-        event.scope = Some(scope.as_uuid());
-        event.summary = Some(format!("{code} {enrolment}"));
+        let events = enrolments
+            .iter()
+            .map(|(enrolment, account)| {
+                let mut payload =
+                    serde_json::json!({ "enrolment": enrolment, "course": course.id, "account": account });
+                if let (Some(target), Some(more)) = (payload.as_object_mut(), extra.as_object()) {
+                    target.extend(more.clone());
+                }
+                let mut event = kampus_events::Publish::new(code, Some(enrolment.as_uuid()), payload);
+                event.scope = Some(course.scope.as_uuid());
+                event.campus = Some(course.campus.as_uuid());
+                event.summary = Some(format!("{code} {enrolment}"));
+                event
+            })
+            .collect();
         kampus_events::Events::new(self.db.clone())
-            .publish_in(conn, event)
+            .publish_many_in(conn, events)
             .await
             .map(drop)
     }

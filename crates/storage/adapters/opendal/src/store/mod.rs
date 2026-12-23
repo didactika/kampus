@@ -35,12 +35,13 @@
 //! The store on OpenDAL: its configuration, its operations and how its errors map to the port.
 
 use std::ops::Range;
-use std::time::Duration;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use kampus_common::{Error, Result};
-use kampus_storage::{Capabilities, ObjectInfo, ReadHeaders, Storage, StorageKey, verify};
+use kampus_storage::{Capabilities, Listed, ObjectInfo, ReadHeaders, Storage, StorageKey, verify};
 use opendal::layers::{RetryLayer, TimeoutLayer};
 use opendal::{ErrorKind as DalKind, Operator, services};
 
@@ -52,6 +53,12 @@ const TRANSFER_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// How many times an operation that failed for a passing reason is tried again.
 const RETRIES: usize = 2;
+
+/// Where the store on the local disk writes a blob until it is complete.
+const WRITING: &str = ".incoming";
+
+/// How long content being written may go without changing before it counts as left behind.
+const LEFT_BEHIND: Duration = Duration::from_hours(24);
 
 /// The settings of an S3-compatible store.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +80,25 @@ pub struct S3Config {
     pub public_url: Option<String>,
 }
 
+/// Deletes the content a process that stopped halfway left in the directory of what is being written. What another
+/// process writes now is recent and stays; what cannot be looked at or deleted waits for the next time.
+fn clear_left_behind(writing: &Path) {
+    let Ok(entries) = std::fs::read_dir(writing) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let left = entry.metadata().is_ok_and(|of| {
+            of.is_file()
+                && of
+                    .modified()
+                    .is_ok_and(|at| at.elapsed().is_ok_and(|since| since > LEFT_BEHIND))
+        });
+        if left {
+            drop(std::fs::remove_file(entry.path()));
+        }
+    }
+}
+
 /// A file store on OpenDAL.
 #[derive(Debug, Clone)]
 pub struct OpendalStorage {
@@ -84,16 +110,16 @@ pub struct OpendalStorage {
 
 impl OpendalStorage {
     /// A store on the local disk under `root`; blobs are written to a temporary directory and moved into
-    /// place once complete.
+    /// place once complete. What was left halfway there for more than a day is deleted.
     ///
     /// # Errors
     ///
     /// An `unavailable` error when the backend cannot be configured.
     pub fn local(root: &str) -> Result<Self> {
         opendal::install_default();
-        let builder = services::Fs::default()
-            .root(root)
-            .atomic_write_dir(&format!("{}/.incoming", root.trim_end_matches('/')));
+        let writing = format!("{}/{WRITING}", root.trim_end_matches('/'));
+        clear_left_behind(Path::new(&writing));
+        let builder = services::Fs::default().root(root).atomic_write_dir(&writing);
         Ok(Self {
             operator: Operator::new(builder).map_err(unavailable)?,
             public: None,
@@ -187,6 +213,26 @@ impl Storage for OpendalStorage {
             Err(error) if error.kind() == DalKind::NotFound => Ok(None),
             Err(error) => Err(unavailable(error)),
         }
+    }
+
+    async fn list(&self, under: &StorageKey) -> Result<Vec<Listed>> {
+        let entries = self
+            .operator
+            .list_with(&format!("{under}/"))
+            .recursive(true)
+            .await
+            .map_err(unavailable)?;
+        Ok(entries
+            .iter()
+            .filter(|entry| entry.metadata().is_file())
+            .filter_map(|entry| {
+                Some(Listed {
+                    key: StorageKey::new(entry.path()).ok()?,
+                    size: entry.metadata().content_length(),
+                    modified: entry.metadata().last_modified().map(SystemTime::from),
+                })
+            })
+            .collect())
     }
 
     async fn delete(&self, key: &StorageKey) -> Result<()> {

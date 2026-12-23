@@ -36,6 +36,7 @@
 //! their rows, who sees one, and the types modules provide.
 
 pub mod condition;
+pub mod dates;
 pub mod exception;
 pub mod material;
 pub mod module;

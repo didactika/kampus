@@ -41,7 +41,7 @@ use std::collections::BTreeMap;
 use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::support::sort_key;
-use kampus_courses::{CourseId, Place, SectionId};
+use kampus_courses::{CourseId, Place, Section, SectionId};
 use kampus_db::references::ExternalReference;
 use kampus_module::ActivityTypeDeclaration;
 use serde_json::{Value, json};
@@ -121,22 +121,59 @@ impl Activities {
         if !self.courses.sees(actor, section.scope).await? {
             return Err(Error::not_found("courses.section_not_found"));
         }
+        self.modules_among(actor, &[section], false).await
+    }
+
+    /// The course modules of a course the actor sees, in its order: section by section, depth first.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course.
+    pub async fn course_modules(&self, actor: &Actor, course: CourseId) -> Result<Vec<Module>> {
+        let sections = self.courses.sections(actor, course).await?;
+        self.modules_among(actor, &sections, false).await
+    }
+
+    /// The course modules the actor sees in some sections they see already, section by section as given: those shown,
+    /// and the hidden ones where they hold `courses.hidden.view`, in a fixed number of queries. With `dated`, only
+    /// those that set a date of their own, the only ones an exception may move.
+    pub(super) async fn modules_among(
+        &self,
+        actor: &Actor,
+        sections: &[Section],
+        dated: bool,
+    ) -> Result<Vec<Module>> {
+        if sections.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<uuid::Uuid> = sections.iter().map(|s| s.id.as_uuid()).collect();
         let rows = sqlx::query(sql(format!(
-            "{} where m.section_id = $1 and m.state = 'active' order by m.sort_key",
+            "{} join unnest($1::uuid[]) with ordinality as o(section, n) on o.section = m.section_id
+             where m.state = 'active' and (not $2 or concat(s.values ->> 'opens_at', s.values ->> 'due_at',
+                 s.values ->> 'closes_at', s.values ->> 'cutoff_at') <> '')
+             order by o.n, m.sort_key",
             self.select()
         )))
-        .bind(section.id.as_uuid())
+        .bind(&ids)
+        .bind(dated)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut visible = Vec::new();
-        for row in &rows {
-            let found = module(row);
-            if self.visible_to(actor, &found).await? {
-                visible.push(found);
-            }
-        }
-        Ok(visible)
+        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
+        let all: Vec<Module> = rows.iter().map(module).collect();
+        let hidden: Vec<ScopeId> = all
+            .iter()
+            .filter(|m| !m.visibility.shown_at(now))
+            .map(|m| m.scope)
+            .collect();
+        let allowed = self
+            .access
+            .allowed_among(actor, kampus_courses::permissions::HIDDEN_VIEW, &hidden)
+            .await?;
+        Ok(all
+            .into_iter()
+            .filter(|m| m.visibility.shown_at(now) || allowed.contains(&m.scope))
+            .collect())
     }
 
     /// The siblings of a place in a section, in their order, in the bin or not, so a new key never meets one.
@@ -146,6 +183,7 @@ impl Activities {
         section: SectionId,
         except: Option<ModuleId>,
     ) -> Result<Vec<(ModuleId, String)>> {
+        kampus_courses::service::arrange_in(&mut *conn, section).await?;
         let rows = sqlx::query(sql(format!(
             "select id, sort_key from {} where section_id = $1 order by sort_key",
             self.table("course_module")
@@ -415,11 +453,6 @@ impl Activities {
         Ok(moved)
     }
 
-    /// The course of a section.
-    async fn course_of(&self, section: SectionId) -> Result<CourseId> {
-        Ok(self.courses.section(section).await?.course)
-    }
-
     /// Deletes a course module to the recycle bin of its course, where it stays 30 days; needs
     /// `activities.module.manage` in it.
     ///
@@ -427,6 +460,17 @@ impl Activities {
     ///
     /// `not_found`, `permission_denied`, `conflict` (`activities.module_in_bin`) when it is already there.
     pub async fn delete_module(&self, actor: &Actor, id: ModuleId) -> Result<()> {
+        self.delete_module_with(actor, id, &[]).await
+    }
+
+    /// Deletes a course module to the recycle bin, and the leaves of access conditions that depend on it, in one
+    /// transaction.
+    pub(super) async fn delete_module_with(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        leaves: &[uuid::Uuid],
+    ) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let stored = self.stored_in(&mut tx, id, true).await?;
         self.access
@@ -435,7 +479,10 @@ impl Activities {
         if stored.state == ModuleState::InBin {
             return Err(Error::conflict("activities.module_in_bin"));
         }
-        let course = self.course_of(stored.section).await?;
+        if !leaves.is_empty() {
+            self.remove_leaves_in(&mut tx, leaves).await?;
+        }
+        let course = self.courses.section_in(&mut tx, stored.section).await?.course;
         sqlx::query(sql(format!(
             "update {} set state = 'in_bin', version = version + 1 where id = $1",
             self.table("course_module")

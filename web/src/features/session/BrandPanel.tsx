@@ -67,7 +67,7 @@ const FEATURES = [
 const glass = {
   bgcolor: "color-mix(in srgb, var(--k-palette-background-paper) 92%, transparent)",
   color: "text.primary",
-  borderRadius: 4,
+  borderRadius: "var(--k-shape-large)",
   boxShadow: "0 24px 56px -12px color-mix(in srgb, var(--k-palette-surface-scrim) 45%, transparent)",
   backdropFilter: "blur(8px)",
   animation: `${float} 7s ease-in-out infinite`,
@@ -103,7 +103,7 @@ export function BrandPanel() {
         }}
       />
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", position: "relative" }}>
-        <Box component="img" src="/kampus-icon.svg" alt="" sx={{ inlineSize: 40, blockSize: 40, borderRadius: 2.5, boxShadow: 4 }} />
+        <Box component="img" src="/kampus-icon.svg" alt="" sx={{ inlineSize: 40, blockSize: 40, borderRadius: "var(--k-shape-borderRadius)", boxShadow: 4 }} />
         <Typography variant="h3" component="span">
           {t("app.name")}
         </Typography>
@@ -117,7 +117,7 @@ export function BrandPanel() {
         <Stack component="ul" spacing={1.5} sx={{ listStyle: "none", p: 0, mt: 4, mb: 0, display: { xs: "none", md: "flex" } }}>
           {FEATURES.map(([icon, key]) => (
             <Stack component="li" key={key} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-              <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: 2.5, bgcolor: "color-mix(in srgb, currentColor 14%, transparent)", border: "1px solid color-mix(in srgb, currentColor 22%, transparent)" }}>
+              <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "color-mix(in srgb, currentColor 14%, transparent)", border: "1px solid color-mix(in srgb, currentColor 22%, transparent)" }}>
                 <Icon name={icon} size="small" />
               </Box>
               <Typography variant="subtitle2">{t(key)}</Typography>
@@ -141,7 +141,7 @@ export function BrandPanel() {
         </Box>
         <Box sx={{ ...glass, position: "absolute", insetInlineStart: 260, top: 120, p: 2, inlineSize: 200, "--tilt": "4deg", animationDelay: "1.2s" }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-            <Box sx={{ display: "grid", placeItems: "center", inlineSize: 40, blockSize: 40, borderRadius: 2.5, backgroundImage: "var(--k-palette-gradient-primary)", color: "primary.contrastText" }}>
+            <Box sx={{ display: "grid", placeItems: "center", inlineSize: 40, blockSize: 40, borderRadius: "var(--k-shape-borderRadius)", backgroundImage: "var(--k-palette-gradient-primary)", color: "primary.contrastText" }}>
               <Icon name="school" size="small" />
             </Box>
             <Box>

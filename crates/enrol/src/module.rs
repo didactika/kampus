@@ -49,6 +49,7 @@ pub const MODULE: Module = Module {
     templates: crate::permissions::TEMPLATES,
     plugin_types: &["method"],
     commands: crate::commands::COMMANDS,
+    privacy_handlers: crate::privacy::HANDLERS,
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
     jobs: crate::jobs::JOBS,

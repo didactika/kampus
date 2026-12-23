@@ -459,7 +459,8 @@ pub struct Entry {
 pub struct GradeWrite {
     /// The person.
     pub account: PrincipalId,
-    /// The grade, for a numeric record.
+    /// The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken
+    /// away.
     #[serde(default)]
     pub raw: Option<Decimal>,
     /// The text, for a text record.
@@ -486,6 +487,33 @@ pub struct Tree {
     pub categories: Vec<Category>,
     /// The grade records.
     pub records: Vec<Record>,
+    /// The versions of the scales those records grade with, which may no longer be the ones offered to new records.
+    pub scales: Vec<Scale>,
+    /// The letters that apply in the course, if any scope sets them.
+    pub letters: Option<LetterSet>,
+    /// How the grades of the course are shown.
+    pub display: Display,
+}
+
+/// How a grade is shown: the number kept is always the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayKind {
+    /// The grade as it is, in the range of its record.
+    Points,
+    /// Its share of the range of its record.
+    Percentage,
+    /// The letter of that share, where the course has letters.
+    Letter,
+}
+
+/// How the grades of a course are shown, as its settings say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Display {
+    /// As points, percentages or letters.
+    pub kind: DisplayKind,
+    /// The most decimals a number shows; it is rounded only to be shown.
+    pub decimals: u32,
 }
 
 /// An ordered list of items used instead of numbers; a new version is a new row, and a record keeps the
@@ -498,8 +526,23 @@ pub struct Scale {
     pub scope: kampus_access::ScopeId,
     /// Its code, the same across versions.
     pub code: String,
+    /// The name people read.
+    pub name: String,
     /// Its version.
     pub version: i32,
+    /// Its items, from the lowest to the highest.
+    pub items: Vec<String>,
+}
+
+/// What a scale is defined with.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+pub struct ScaleFields {
+    /// The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.
+    #[serde(default)]
+    pub code: Option<String>,
+    /// The name people read, of 1 to 60 characters.
+    #[serde(default)]
+    pub name: String,
     /// Its items, from the lowest to the highest.
     pub items: Vec<String>,
 }

@@ -102,7 +102,7 @@ export function StateCell({ state, name, module, decides, onDecide, onClear }: S
   return (
     <>
       <Tooltip title={tip}>
-        <ButtonBase aria-label={told} aria-haspopup="menu" onClick={(event) => setMenu(event.currentTarget)} sx={{ p: 0.5, borderRadius: 1, "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineStyle: "solid", outlineColor: "primary.main" } }}>
+        <ButtonBase aria-label={told} aria-haspopup="menu" onClick={(event) => setMenu(event.currentTarget)} sx={{ p: 0.5, borderRadius: "var(--k-shape-small)", "&:hover": { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineStyle: "solid", outlineColor: "primary.main" } }}>
           {mark}
         </ButtonBase>
       </Tooltip>

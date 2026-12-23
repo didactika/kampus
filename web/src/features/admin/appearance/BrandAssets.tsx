@@ -98,7 +98,7 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
           const own = asset?.scope === scope;
           return (
             <Stack key={kind} direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
-              <Box sx={{ inlineSize: width, blockSize: height, display: "grid", placeItems: "center", border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.default", overflow: "hidden", flexShrink: 0 }}>
+              <Box sx={{ inlineSize: width, blockSize: height, display: "grid", placeItems: "center", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", bgcolor: "background.default", overflow: "hidden", flexShrink: 0 }}>
                 {asset ? <Box component="img" src={asset.url} alt={t(`admin.brand.${kind}`)} sx={{ maxInlineSize: "100%", maxBlockSize: "100%", objectFit: "contain" }} /> : <Box component="img" src="/kampus-icon.svg" alt="" sx={{ inlineSize: 32, blockSize: 32, opacity: 0.6 }} />}
               </Box>
               <Stack spacing={0.75} sx={{ flex: 1, minInlineSize: 0 }}>

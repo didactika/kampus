@@ -55,10 +55,11 @@ import { Button, Icon, IconTile, ProgressRing } from "@kampus/ui";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
-import type { CalendarItem, CourseWithOwners, Grade } from "../../api/types";
+import type { CalendarItem, CourseWithOwners, Grade, Tree } from "../../api/types";
 import { EditableText } from "../editor/EditInPlace";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
+import { gradeText } from "./grades/show";
 
 /**
  * A card with a heading and an icon. A heading set by a widget is written in place while its page is arranged; the
@@ -105,8 +106,9 @@ export function ProgressCard({ heading, done, total }: { readonly heading?: unkn
 }
 
 /** The grades of the person in the course. */
-export function GradesCard({ heading, grades, titles }: { readonly heading?: unknown; readonly grades: readonly Grade[]; readonly titles: Readonly<Record<string, string>> }) {
+export function GradesCard({ heading, grades, records }: { readonly heading?: unknown; readonly grades: readonly Grade[]; readonly records: Tree }) {
   const { t, number } = useI18n();
+  const known = new Map(records.records.map((record) => [record.id, record]));
   return (
     <SideCard editable heading={heading} fallback={t("course.grades")} icon="check_circle">
       {grades.length === 0 ? (
@@ -122,14 +124,17 @@ export function GradesCard({ heading, grades, titles }: { readonly heading?: unk
             </TableRow>
           </TableHead>
           <TableBody>
-            {grades.map((grade) => (
-              <TableRow key={grade.record} hover>
-                <TableCell>{titles[grade.record] ?? grade.record}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600 }}>
-                  {grade.final === null || grade.final === undefined ? (grade.text ?? "") : number(grade.final)}
-                </TableCell>
-              </TableRow>
-            ))}
+            {grades.map((grade) => {
+              const record = known.get(grade.record);
+              return record ? (
+                <TableRow key={grade.record} hover>
+                  <TableCell>{record.kind === "course_total" ? t("grades.course.total") : record.title}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600 }}>
+                    {gradeText(t, number, grade, record, records) ?? "–"}
+                  </TableCell>
+                </TableRow>
+              ) : null;
+            })}
           </TableBody>
         </Table>
       )}
@@ -157,7 +162,7 @@ export function CalendarCard({ items, days, href }: { readonly items: readonly C
           {shown.map((item) => (
             <ListItem key={`${item.kind}-${item.starts_at}-${item.title}`} disableGutters>
               <ListItemIcon sx={{ minInlineSize: 48 }}>
-                <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: 2, bgcolor: "accent.container", color: "accent.onContainer" }}>
+                <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "accent.container", color: "accent.onContainer" }}>
                   <Icon name={DATE_ICONS[item.kind] ?? "event"} size="small" />
                 </Box>
               </ListItemIcon>

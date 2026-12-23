@@ -206,7 +206,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
           </Stack>
         }
       />
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
         <TextField
           label={t("admin.people.search")}
           type="search"
@@ -325,7 +325,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
       {next ? (
         <Box sx={{ textAlign: "center" }}>
           <Button variant="outlined" icon="keyboard_arrow_down" busy={busy} onClick={() => void readMore()}>
-            {t("admin.people.more")}
+            {t("action.more")}
           </Button>
         </Box>
       ) : null}

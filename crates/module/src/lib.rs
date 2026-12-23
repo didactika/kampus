@@ -47,8 +47,8 @@ pub mod strings;
 pub use context::ServiceContext;
 pub use descriptor::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, ConditionCheck, ConditionFuture,
-    ConditionKindDeclaration, ConditionTarget, ConditionWrite, NotificationTypeDeclaration, PrivacyFuture,
-    PrivacyHandlerDeclaration, PrivacyRun, nothing_depends,
+    ConditionKindDeclaration, ConditionRead, ConditionTarget, ConditionWrite, NotificationTypeDeclaration,
+    PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun, nothing_depends,
 };
 pub use descriptor::{
     Argument, Command, CommandContext, CommandFuture, Event, EventDeclaration, EventRun, JobDeclaration,

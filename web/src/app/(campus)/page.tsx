@@ -48,7 +48,6 @@ import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dash
 import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
 import INSTALLED from "../../plugins/installed.generated.json";
-import { WIDGETS } from "../../plugins/widgets.generated";
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -61,12 +60,13 @@ export default async function HomePage() {
   const [account, { language }] = await Promise.all([signedInAccount(), requestI18n()]);
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
-  const widgets = await renderWidgets(WIDGETS, placements, { campus: account.campus }, language);
+  const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
+  const widgets = await renderWidgets(placements, { campus: account.campus }, language, grid.row);
   return (
     <ArrangedPage
       scope={account.scope}
       pageKind={DASHBOARD}
-      grid={layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID}
+      grid={grid}
       widgets={widgets}
       editable={layout?.editable ?? false}
       lockable={layout?.lockable ?? false}

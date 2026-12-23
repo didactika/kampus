@@ -434,6 +434,33 @@ alter table {schema}.\"record\" alter column \"sort_key\" type text collate \"C\
             ..Table::EMPTY
         })],
     },
+    Step {
+        sequence: 7,
+        name: "scales a scope no longer offers",
+        revert: &[],
+        action: None,
+        changes: &[Change::AddColumn {
+            table: "scale",
+            column: Column::new("withdrawn_at", Type::Timestamptz).nullable(),
+        }],
+    },
+    Step {
+        sequence: 8,
+        name: "the names of scales",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddColumn {
+                table: "scale",
+                column: Column::new("name", Type::Text).default(ColumnDefault::Text("")),
+            },
+            Change::Postgres {
+                sql: "update {schema}.\"scale\" set \"name\" = coalesce(nullif(upper(left(btrim(\"code\", '_'), 1))
+    || replace(substr(btrim(\"code\", '_'), 2), '_', ' '), ''), \"code\");",
+                reason: "the scales there already are read by their code until someone names them",
+            },
+        ],
+    },
 ];
 
 /// Where an export stands.

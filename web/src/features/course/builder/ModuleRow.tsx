@@ -104,7 +104,7 @@ export function ModuleRow({ module, type, busy, onEdit, onCopy, onDelete, onUp, 
         const dragged = event.dataTransfer.getData(DRAGGED_MODULE);
         if (dragged && dragged !== module.id) onDropBefore(dragged);
       }}
-      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, borderRadius: 2, border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none", opacity: hidden ? 0.7 : 1 }}
+      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, borderRadius: "var(--k-shape-borderRadius)", border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none", opacity: hidden ? 0.7 : 1 }}
     >
       <Icon name="drag_indicator" size="small" sx={{ color: "text.secondary", cursor: "grab" }} />
       <Icon name={typeIcon(type)} size="small" />

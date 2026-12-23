@@ -137,7 +137,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
                       component={Link}
                       href={`/admin/roles/${role.id}`}
                       variant="caption"
-                      sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minBlockSize: 32, minInlineSize: 44, px: 0.5, borderRadius: 1, fontWeight: 700, textAlign: "center", lineHeight: 1.25, color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline", color: "primary.main" } }}
+                      sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minBlockSize: 32, minInlineSize: 44, px: 0.5, borderRadius: "var(--k-shape-small)", fontWeight: 700, textAlign: "center", lineHeight: 1.25, color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline", color: "primary.main" } }}
                     >
                       {roleName(t, role)}
                     </Typography>
@@ -190,7 +190,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
                       <Box component="td" key={role.id} sx={{ textAlign: "center", px: 0.5, py: 0.5 }}>
                         {kept ? (
                           <Tooltip title={t("admin.roles.protected")}>
-                            <Box component="span" role="img" tabIndex={0} aria-label={`${label}. ${t("admin.roles.protected")}`} sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 0.25, inlineSize: 36, blockSize: 32, borderRadius: 2, color: look.color, bgcolor: value === "none" ? "transparent" : look.bg }}>
+                            <Box component="span" role="img" tabIndex={0} aria-label={`${label}. ${t("admin.roles.protected")}`} sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 0.25, inlineSize: 36, blockSize: 32, borderRadius: "var(--k-shape-borderRadius)", color: look.color, bgcolor: value === "none" ? "transparent" : look.bg }}>
                               <Icon name="lock" size="small" />
                             </Box>
                           </Tooltip>
@@ -200,7 +200,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
                             aria-label={label}
                             disabled={busy}
                             onClick={(event) => setOpen({ anchor: event.currentTarget, role, permission: permission.code })}
-                            sx={{ inlineSize: 36, blockSize: 32, borderRadius: 2, color: look.color, bgcolor: value === "none" ? "transparent" : look.bg, "&:hover, &:focus-visible": { outline: 2, outlineColor: "primary.main" } }}
+                            sx={{ inlineSize: 36, blockSize: 32, borderRadius: "var(--k-shape-borderRadius)", color: look.color, bgcolor: value === "none" ? "transparent" : look.bg, "&:hover, &:focus-visible": { outline: 2, outlineColor: "primary.main" } }}
                           >
                             <Icon name={look.icon} size="small" />
                           </ButtonBase>

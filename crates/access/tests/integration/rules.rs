@@ -859,6 +859,74 @@ async fn lists_filter_by_the_scopes_where_a_permission_is_allowed() {
 }
 
 #[tokio::test]
+async fn many_checks_at_once_answer_what_each_check_answers() {
+    let w = world().await;
+    for (scope, role, permission, value) in [
+        (w.subsection, "teacher", VIEW, Value::Deny),
+        (w.category, "manager", UPDATE, Value::Allow),
+        (w.course, "manager", UPDATE, Value::Forbid),
+        (w.activity, "learner", EDIT, Value::Allow),
+        (w.section, "guest", VIEW, Value::Deny),
+        (w.activity, "guest", VIEW, Value::Allow),
+    ] {
+        w.access
+            .set_override(&w.admin, scope, w.roles[role], permission, Some(value))
+            .await
+            .unwrap();
+    }
+    w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
+    w.access
+        .set_principal_active(id(w.outsider), false)
+        .await
+        .unwrap();
+    let session = w
+        .access
+        .start_view_as(id(w.teacher), w.section, w.roles["learner"])
+        .await
+        .unwrap();
+    let scopes = [
+        w.campus,
+        w.category,
+        w.course,
+        w.other_course,
+        w.section,
+        w.subsection,
+        w.activity,
+    ];
+    let people = [w.admin, w.manager, w.teacher, w.learner, w.outsider];
+    let mut actors = people.to_vec();
+    actors.push(Actor::Visitor(w.campus));
+    actors.push(Actor::ViewAs(id(w.teacher), session));
+    for permission in [VIEW, UPDATE, EDIT, SCRIPT, "courses.unknown"] {
+        for actor in &actors {
+            let mut one_by_one = BTreeSet::new();
+            for scope in scopes {
+                if w.can(actor, permission, scope).await.0 {
+                    one_by_one.insert(scope);
+                }
+            }
+            let at_once = w.access.allowed_among(actor, permission, &scopes).await.unwrap();
+            assert_eq!(at_once, one_by_one, "{permission} for {actor:?}");
+        }
+        for scope in scopes {
+            let mut one_by_one = BTreeSet::new();
+            for person in people {
+                if w.can(&person, permission, scope).await.0 {
+                    one_by_one.insert(id(person));
+                }
+            }
+            let at_once = w
+                .access
+                .holding_among(&people.map(id), permission, scope)
+                .await
+                .unwrap();
+            assert_eq!(at_once, one_by_one, "{permission} in {scope}");
+        }
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn granting_takes_only_the_grants_whose_role_allows_or_forbids() {
     let w = world().await;
     let teacher = w.granting(&w.teacher, UPDATE).await;
@@ -1294,5 +1362,84 @@ async fn a_check_of_a_scope_that_does_not_exist_is_not_found() {
         "access.scope_not_found"
     );
     drop(conn);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
+    let w = world().await;
+    let teacher = w.roles["teacher"];
+    w.access
+        .set_override(&w.admin, w.category, teacher, EDIT, Some(Value::Forbid))
+        .await
+        .unwrap();
+    w.access
+        .set_override(&w.admin, w.course, w.roles["learner"], UPDATE, Some(Value::Allow))
+        .await
+        .unwrap();
+    let session = w
+        .access
+        .start_view_as(id(w.teacher), w.course, w.roles["learner"])
+        .await
+        .unwrap();
+    let declared: Vec<String> = COURSE_PERMISSIONS
+        .iter()
+        .chain(permissions::PERMISSIONS)
+        .map(|p| p.code.to_owned())
+        .collect();
+    let agree = async |actor: Actor| {
+        for scope in [
+            w.campus,
+            w.category,
+            w.course,
+            w.section,
+            w.activity,
+            w.other_course,
+        ] {
+            let mut checked = Vec::new();
+            for code in &declared {
+                if w.access.check(&actor, code, scope).await.unwrap().allowed {
+                    checked.push(code.clone());
+                }
+            }
+            checked.sort();
+            checked.dedup();
+            let mut able: Vec<String> = w
+                .access
+                .abilities(&actor, scope)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|p| p.code)
+                .collect();
+            able.sort();
+            assert_eq!(able, checked, "{actor:?} in {scope}");
+        }
+    };
+    for actor in [
+        w.admin,
+        w.teacher,
+        w.learner,
+        Actor::Visitor(w.campus),
+        Actor::ViewAs(id(w.teacher), session),
+    ] {
+        agree(actor).await;
+    }
+    w.access.set_frozen(&w.admin, w.course, true).await.unwrap();
+    agree(w.admin).await;
+    let acting = Acting {
+        actor: w.admin,
+        carried: Some(vec![Carried {
+            permission: VIEW.to_owned(),
+            scope: w.course,
+        }]),
+    };
+    within_token(acting, agree(w.admin)).await;
+    let error = w
+        .access
+        .abilities(&w.admin, ScopeId::generate())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "access.scope_not_found");
     w.drop().await;
 }

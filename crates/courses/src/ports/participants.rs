@@ -35,6 +35,8 @@
 //! Who takes part in a course, which enrolment knows: only participants may be members of its groups, and
 //! a published course with participants cannot go back to draft.
 
+use std::collections::BTreeMap;
+
 use async_trait::async_trait;
 use kampus_access::PrincipalId;
 use kampus_common::{Result, Timestamp};
@@ -46,6 +48,17 @@ use crate::CourseId;
 pub trait Participants: Send + Sync {
     /// Whether the account takes part in the course.
     async fn takes_part(&self, course: CourseId, account: PrincipalId) -> Result<bool>;
+
+    /// Whether the account takes part in the course, read on a connection the caller holds, such as the transaction
+    /// that has just enrolled it; ports that read no database need not override it.
+    async fn takes_part_in(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        course: CourseId,
+        account: PrincipalId,
+    ) -> Result<bool> {
+        self.takes_part(course, account).await
+    }
 
     /// Whether anyone takes part in the course.
     async fn any(&self, course: CourseId) -> Result<bool>;
@@ -59,11 +72,17 @@ pub trait Participants: Send + Sync {
     /// Everyone who takes part in the course now.
     async fn accounts(&self, course: CourseId) -> Result<Vec<PrincipalId>>;
 
-    /// Since when the account takes part in the course without a break, when it does.
-    async fn since(&self, course: CourseId, account: PrincipalId) -> Result<Option<Timestamp>>;
+    /// The accounts, among those given, that take part in the course now, each with since when without a break; none for
+    /// a port that knows no start.
+    async fn since_among(
+        &self,
+        course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>>;
 
     /// Whether two accounts take part in a course together now.
     async fn together(&self, one: PrincipalId, other: PrincipalId) -> Result<bool>;
+
     /// The accounts that take part now in a course the account takes part in, the account left out, up to a
     /// limit; none for a port that does not know who is enrolled.
     async fn companions(&self, _account: PrincipalId, _limit: u32) -> Result<Vec<PrincipalId>> {
@@ -89,8 +108,12 @@ impl Participants for CampusMembers {
         Ok(Vec::new())
     }
 
-    async fn since(&self, _course: CourseId, _account: PrincipalId) -> Result<Option<Timestamp>> {
-        Ok(None)
+    async fn since_among(
+        &self,
+        _course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        Ok(accounts.iter().map(|account| (*account, None)).collect())
     }
 
     async fn together(&self, _one: PrincipalId, _other: PrincipalId) -> Result<bool> {

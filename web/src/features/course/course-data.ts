@@ -53,6 +53,9 @@ export interface Mark {
   readonly marked: boolean;
 }
 
+/** The records of a course that has none, or that the person may not see. */
+export const NO_RECORDS: Tree = { categories: [], records: [], scales: [], letters: null, display: { kind: "points", decimals: 2 } };
+
 /** What the page of a course read. */
 export interface CourseData {
   readonly course: CourseWithOwners;
@@ -65,7 +68,8 @@ export interface CourseData {
   /** The icon of each type of activity, by its code. */
   readonly icons: Readonly<Record<string, string>>;
   readonly grades: readonly Grade[];
-  readonly recordTitles: Readonly<Record<string, string>>;
+  /** The grade records the grades are of, with the scales, the letters and the way the course shows them. */
+  readonly records: Tree;
   readonly items: readonly CalendarItem[];
 }
 
@@ -91,7 +95,7 @@ export async function courseData(id: string): Promise<CourseData> {
     listing,
     reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
     listing.then(listedOf),
-    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
+    optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
@@ -107,7 +111,7 @@ export async function courseData(id: string): Promise<CourseData> {
     marks,
     icons: Object.fromEntries(types.map((type) => [type.code, typeIcon(type)])),
     grades,
-    recordTitles: Object.fromEntries(tree.records.map((r) => [r.id, r.title])),
+    records: tree,
     items,
   };
 }

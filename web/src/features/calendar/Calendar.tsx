@@ -237,7 +237,7 @@ export function Calendar({ course }: CalendarProps) {
 
   return (
     <Stack spacing={2.5}>
-      <Paper variant="outlined" sx={{ p: { xs: 1.5, md: 2 }, borderRadius: 3 }}>
+      <Paper variant="outlined" sx={{ p: { xs: 1.5, md: 2 }, borderRadius: "var(--k-shape-large)" }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "center" }, justifyContent: "space-between", mb: 2 }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
             <Button variant="outlined" icon="today" onClick={() => show(layout, null)}>

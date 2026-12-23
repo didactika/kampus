@@ -114,7 +114,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
       data-empty={empty ?? true}
       sx={{
         position: "relative",
-        borderRadius: 3,
+        borderRadius: "var(--k-shape-large)",
         border: bare ? 0 : 1,
         borderColor: "divider",
         bgcolor: bare ? "transparent" : "background.paper",
@@ -142,7 +142,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
           gap: 0.25,
           p: 0.5,
           ...(bare
-            ? { position: "absolute", insetBlockEnd: "100%", insetInlineStart: 0, mb: 0.5, zIndex: 3, borderRadius: 999, bgcolor: "background.paper", border: 1, borderColor: "divider", boxShadow: 3 }
+            ? { position: "absolute", insetBlockEnd: "100%", insetInlineStart: 0, mb: 0.5, zIndex: 3, borderRadius: "var(--k-shape-full)", bgcolor: "background.paper", border: 1, borderColor: "divider", boxShadow: 3 }
             : { borderBottom: 1, borderColor: "divider" }),
         }}
       >

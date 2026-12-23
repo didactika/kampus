@@ -70,6 +70,7 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-users = { path = "../users" }
 kampus-customise = { path = "../customise" }
 kampus-files = { path = "../files" }
 kampus-storage.workspace = true

@@ -83,7 +83,7 @@ function Choice({ campus, category, depth, value, onChange, excluded }: { readon
         <ButtonBase
           aria-pressed={chosen}
           onClick={() => onChange(category.id)}
-          sx={{ flex: 1, justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: 2, textAlign: "start", typography: "body2", fontWeight: chosen ? 700 : 500, bgcolor: chosen ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent", "&:hover": { bgcolor: "action.hover" } }}
+          sx={{ flex: 1, justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: "var(--k-shape-borderRadius)", textAlign: "start", typography: "body2", fontWeight: chosen ? 700 : 500, bgcolor: chosen ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent", "&:hover": { bgcolor: "action.hover" } }}
         >
           <Icon name={chosen ? "check_circle" : "category"} size="small" />
           {category.name}
@@ -106,13 +106,13 @@ export function CategoryPicker({ campus, value, onChange, top = false, excluded 
   const { t } = useI18n();
   const { data: roots, failure, again } = useCategories(campus, null, true);
   return (
-    <Box component="ul" aria-label={t("admin.courses.tree")} sx={{ listStyle: "none", m: 0, p: 1, border: 1, borderColor: "divider", borderRadius: 3, maxBlockSize: 360, overflowY: "auto" }}>
+    <Box component="ul" aria-label={t("admin.courses.tree")} sx={{ listStyle: "none", m: 0, p: 1, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", maxBlockSize: 360, overflowY: "auto" }}>
       {top ? (
         <li>
           <ButtonBase
             aria-pressed={value === TOP}
             onClick={() => onChange(TOP)}
-            sx={{ inlineSize: "100%", justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: 2, typography: "body2", fontWeight: value === TOP ? 700 : 500, bgcolor: value === TOP ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent" }}
+            sx={{ inlineSize: "100%", justifyContent: "flex-start", gap: 1, px: 1, py: 0.75, borderRadius: "var(--k-shape-borderRadius)", typography: "body2", fontWeight: value === TOP ? 700 : 500, bgcolor: value === TOP ? "color-mix(in srgb, var(--k-palette-primary-main) 12%, transparent)" : "transparent" }}
           >
             <Icon name={value === TOP ? "check_circle" : "account_tree"} size="small" />
             {t("admin.courses.top")}

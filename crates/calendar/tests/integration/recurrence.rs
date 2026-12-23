@@ -170,6 +170,46 @@ async fn a_weekly_entry_is_stored_once_and_shown_in_each_week_with_its_changes()
 }
 
 #[tokio::test]
+async fn an_occurrence_moved_to_another_month_is_told_there_and_not_where_it_was() {
+    let w = world().await;
+    let scope = w.course.scope;
+    let lecture = w
+        .calendar
+        .create_entry(&w.admin, Some(scope), weekly())
+        .await
+        .unwrap();
+    let change = OccurrenceChange {
+        cancelled: false,
+        title: None,
+        starts_at: Some(at("2030-05-20T08:00:00Z")),
+        ends_at: None,
+    };
+    w.calendar
+        .change_occurrence(&w.admin, lecture.id, at("2030-03-25T08:00:00Z"), change)
+        .await
+        .unwrap();
+    let starts = async |from: &str, to: &str| -> Vec<Timestamp> {
+        w.calendar
+            .entries_for(&w.lea, Some(scope), at(from), at(to))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|i| i.starts_at)
+            .collect()
+    };
+    assert_eq!(
+        starts("2030-05-01T00:00:00Z", "2030-06-01T00:00:00Z").await,
+        [at("2030-05-20T08:00:00Z")]
+    );
+    assert!(
+        !starts("2030-03-01T00:00:00Z", "2030-04-01T00:00:00Z")
+            .await
+            .contains(&at("2030-03-25T08:00:00Z"))
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn rules_time_zones_and_all_day_entries_are_checked() {
     let w = world().await;
     let scope = w.course.scope;

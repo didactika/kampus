@@ -132,7 +132,7 @@ function ToastCard({ toast, lifetime, closeLabel, onClose }: { readonly toast: T
         minBlockSize: 56,
         inlineSize: 380,
         maxInlineSize: "calc(100vw - 32px)",
-        borderRadius: 4,
+        borderRadius: "var(--k-shape-large)",
         bgcolor: tint(8),
         color: "text.primary",
         border: 1,

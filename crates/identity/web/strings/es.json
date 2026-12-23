@@ -1,5 +1,6 @@
 {
   "identity.about": "Registro, contraseñas, protección del acceso, sesiones y tokens de API de las cuentas del campus.",
+  "identity.account.data": "Quién es la persona para el campus, cómo inicia sesión y desde dónde",
   "identity.account.delete.permission": "Eliminar cuentas",
   "identity.account.invite.permission": "Invitar personas",
   "identity.account.read.permission": "Ver cuentas",

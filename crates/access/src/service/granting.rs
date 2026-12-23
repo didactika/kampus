@@ -47,7 +47,7 @@ use crate::permissions::GUEST_TEMPLATE;
 use crate::{Access, Actor, ScopeId, ScopeKind, sql};
 
 /// How many scopes one query checks, so that the size of a campus never sets the size of a statement.
-const CHUNK: usize = 5_000;
+pub(super) const CHUNK: usize = 5_000;
 
 /// Where a permission holds for an actor within a scope and below it, among the scopes of the kinds a list reads, as
 /// it filters by it in its query: the scopes of those kinds where its answer may change, split by what a check there

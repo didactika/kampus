@@ -114,6 +114,7 @@ const NAMES = [
   "format_underlined",
   "functions",
   "grading",
+  "gavel",
   "grid_view",
   "group_add",
   "groups",

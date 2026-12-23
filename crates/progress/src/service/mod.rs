@@ -36,6 +36,8 @@
 //! evaluating the state of a person on a course module, and the events.
 
 pub mod abilities;
+pub mod assess;
+pub mod completion;
 pub mod course;
 pub mod course_rules;
 pub mod exception;

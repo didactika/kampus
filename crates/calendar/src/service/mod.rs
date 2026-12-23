@@ -36,6 +36,7 @@
 
 pub mod entry;
 pub mod feed;
+mod occurrence;
 pub mod read;
 pub mod subscription;
 

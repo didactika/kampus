@@ -152,13 +152,13 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
         if (from >= 0 && from !== index) setSiblings(moved(siblings, from, index - from));
         setDragged(null);
       }}
-      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: 3, p: 2, ml: depth * 4, bgcolor: "background.paper" }}
+      sx={{ border: 1, borderColor: dragged === draft.key ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2, ml: depth * 4, bgcolor: "background.paper" }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
         <Box sx={{ color: "text.secondary", cursor: "grab", pt: 3.5 }} aria-hidden>
           <Icon name="drag_indicator" size="small" />
         </Box>
-        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
+        <Box sx={{ flex: 1, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: `repeat(${languages.length}, minmax(0, 1fr))` } }}>
           {languages.map((language) => (
             <TextField
               key={language}

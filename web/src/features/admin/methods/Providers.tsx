@@ -54,6 +54,7 @@ import { useAction } from "../../shell/useAction";
 /** A provider as the server answers it. */
 export interface Provider {
   readonly id: string;
+  readonly name: string;
   readonly issuer: string;
   readonly linking_policy: string;
 }
@@ -62,7 +63,7 @@ export interface Provider {
 const POLICIES = ["subject_only", "verified_email", "confirm"] as const;
 
 /** An empty form. */
-const EMPTY = { issuer: "", client: "", client_secret: "", linking_policy: "verified_email" };
+const EMPTY = { name: "", issuer: "", client: "", client_secret: "", linking_policy: "verified_email" };
 
 /** `<Providers campus={campus} providers={providers} />` */
 export function Providers({ campus, providers }: { readonly campus: string; readonly providers: readonly Provider[] }) {
@@ -78,7 +79,7 @@ export function Providers({ campus, providers }: { readonly campus: string; read
   const add = () =>
     run(
       async () => {
-        await browserApi(`/identity/campuses/${campus}/identity-providers`, { method: "POST", body: { ...fields, issuer: fields.issuer.trim(), client: fields.client.trim() } });
+        await browserApi(`/identity/campuses/${campus}/identity-providers`, { method: "POST", body: { ...fields, name: fields.name.trim(), issuer: fields.issuer.trim(), client: fields.client.trim() } });
         setOpen(false);
         setFields(EMPTY);
       },
@@ -101,15 +102,16 @@ export function Providers({ campus, providers }: { readonly campus: string; read
         {providers.length ? (
           <RowList label={t("admin.providers.list")}>
             {providers.map((provider) => (
-              <Row key={provider.id} icon="key" title={provider.issuer} meta={t(`admin.providers.policy.${provider.linking_policy}`)} />
+              <Row key={provider.id} icon="key" title={provider.name} meta={[provider.issuer, t(`admin.providers.policy.${provider.linking_policy}`)].join(" · ")} />
             ))}
           </RowList>
         ) : (
           <Typography color="text.secondary">{t("admin.providers.none")}</Typography>
         )}
       </SectionCard>
-      <FormDialog open={open} title={t("admin.providers.add")} submit={t("admin.providers.add")} icon="add" busy={busy} ready={/^https?:\/\//.test(fields.issuer.trim()) && Boolean(fields.client.trim() && fields.client_secret)} onSubmit={() => void add()} onClose={() => setOpen(false)}>
-        <TextField label={t("admin.providers.issuer")} hint={t("admin.providers.issuer.hint")} type="url" required autoFocus value={fields.issuer} error={problems["issuer"]} onChange={(event) => set("issuer", event.target.value)} />
+      <FormDialog open={open} title={t("admin.providers.add")} submit={t("admin.providers.add")} icon="add" busy={busy} ready={Boolean(fields.name.trim()) && /^https?:\/\//.test(fields.issuer.trim()) && Boolean(fields.client.trim() && fields.client_secret)} onSubmit={() => void add()} onClose={() => setOpen(false)}>
+        <TextField label={t("admin.providers.name")} hint={t("admin.providers.name.hint")} required autoFocus width="medium" value={fields.name} inputProps={{ maxLength: 60 }} error={problems["name"]} onChange={(event) => set("name", event.target.value)} />
+        <TextField label={t("admin.providers.issuer")} hint={t("admin.providers.issuer.hint")} type="url" required value={fields.issuer} error={problems["issuer"]} onChange={(event) => set("issuer", event.target.value)} />
         <TextField label={t("admin.providers.client")} required width="long" value={fields.client} error={problems["client"]} onChange={(event) => set("client", event.target.value)} />
         <TextField label={t("admin.providers.secret")} type="password" required width="long" autoComplete="off" value={fields.client_secret} error={problems["client_secret"]} onChange={(event) => set("client_secret", event.target.value)} />
         <SelectField

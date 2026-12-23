@@ -44,7 +44,7 @@ import { BrandPanel } from "./BrandPanel";
 /** `<AuthFrame><SignInForm /></AuthFrame>` */
 export function AuthFrame({ children }: { readonly children: ReactNode }) {
   return (
-    <Box component="main" sx={{ minBlockSize: "100dvh", display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.15fr) minmax(420px, 1fr)" } }}>
+    <Box component="main" sx={{ minBlockSize: "100dvh", display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.15fr) minmax(420px, 1fr)" } }}>
       <BrandPanel />
       <Box sx={{ position: "relative", display: "grid", placeItems: "center", p: { xs: 3, sm: 6 }, bgcolor: "background.paper" }}>
         <Box sx={{ position: "absolute", top: 16, insetInlineEnd: 16, color: "text.secondary" }}>

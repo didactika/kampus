@@ -1,5 +1,6 @@
 {
   "identity.about": "Sign-up, passwords, sign-in protection, sessions and API tokens of the accounts of the campus.",
+  "identity.account.data": "Who the person is for the campus, how they sign in and from where",
   "identity.account.delete.permission": "Delete accounts",
   "identity.account.invite.permission": "Invite people",
   "identity.account.read.permission": "See accounts",

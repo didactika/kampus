@@ -5,14 +5,18 @@
   "notify.choice.messaging.nobody": "Nobody",
   "notify.defaults.manage.permission": "Set notification and messaging defaults",
   "notify.group.messaging": "Messaging",
+  "notify.group.notifications": "Notifications",
   "notify.message.anyone.permission": "Write to anyone",
   "notify.message.attach.permission": "Attach files to messages",
   "notify.message_received.mail": "You have received a new message. Open the campus to read it and reply.",
   "notify.message_received.notification": "New message received",
   "notify.name": "Notifications and messages",
+  "notify.notifications.data": "Notifications, devices, conversations, messages and blocks",
   "notify.setting.message_retention_days": "Days messages are kept",
   "notify.setting.message_retention_days.hint": "With 0 they are kept until every member deletes them.",
   "notify.setting.messaging": "Who may write to whom",
   "notify.setting.messaging.hint": "Limits who may start a conversation with whom.",
+  "notify.setting.notification_retention_days": "Days notifications are kept",
+  "notify.setting.notification_retention_days.hint": "Older notifications are removed, whether read or not. With 0 they are kept.",
   "notify.template.manage.permission": "Write notification templates"
 }

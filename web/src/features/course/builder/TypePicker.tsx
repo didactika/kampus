@@ -67,7 +67,7 @@ export function TypePicker({ types, open, onClose, onChoose }: { readonly types:
                 <ButtonBase
                   key={type.code}
                   onClick={() => onChoose(type)}
-                  sx={{ justifyContent: "flex-start", gap: 2, p: 1.5, borderRadius: 3, border: 1, borderColor: "divider", textAlign: "start", "&:hover": { bgcolor: "action.hover" } }}
+                  sx={{ justifyContent: "flex-start", gap: 2, p: 1.5, borderRadius: "var(--k-shape-large)", border: 1, borderColor: "divider", textAlign: "start", "&:hover": { bgcolor: "action.hover" } }}
                 >
                   <IconTile name={typeIcon(type)} />
                   <Stack>

@@ -47,24 +47,36 @@ import InputBase from "@mui/material/InputBase";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
 import Tooltip from "@mui/material/Tooltip";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
+import { gradeText, scaleItems, type Showing } from "./show";
 import type { GradeView, RecordView } from "./types";
 
 /** What a cell asks its report to do. */
 export interface CellActions {
-  readonly onSet: (raw: string | null) => Promise<boolean>;
+  /** Keeps what was written: a number, the place of an item in its scale or a text; null takes the grade away. */
+  readonly onSet: (value: string | null) => Promise<boolean>;
   readonly onOverride: () => void;
   readonly onToggle: (what: "lock" | "hidden" | "excluded", on: boolean) => void;
   readonly onHistory: () => void;
 }
 
-/** `<GradeCell record={record} grade={grade} name="Ada" {...actions} />` */
-export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, onHistory }: { readonly record: RecordView; readonly grade: GradeView | undefined; readonly name: string } & CellActions) {
+/** The props of `GradeCell`. */
+export interface GradeCellProps extends CellActions {
+  readonly record: RecordView;
+  readonly grade: GradeView | undefined;
+  readonly name: string;
+  /** How the course shows its grades. */
+  readonly showing: Showing;
+}
+
+/** `<GradeCell record={record} grade={grade} name="Ada" showing={tree} {...actions} />` */
+export function GradeCell({ record, grade, name, showing, onSet, onOverride, onToggle, onHistory }: GradeCellProps) {
   const { t, number } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -80,15 +92,18 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
   }, [editing]);
   const computed = record.kind === "category_total" || record.kind === "course_total";
   const locked = Boolean(grade?.locked_at) || Boolean(record.locked_at);
-  const shown = grade?.text ?? (grade?.final !== null && grade?.final !== undefined ? number(grade.final) : "–");
+  const shown = gradeText(t, number, grade, record, showing) ?? "–";
+  const written = record.grade_type === "text" ? (grade?.text ?? null) : (grade?.raw ?? null);
+  const items = scaleItems(record, showing);
   const label = t("grades.cell", { name, record: record.title });
 
   /** Keeps the value written; it stays in its field until the course keeps it. */
   async function keep(refocus: boolean) {
     if (settled.current) return;
     settled.current = true;
-    const raw = value.trim() === "" ? null : value.trim().replace(",", ".");
-    if (raw === (grade?.raw ?? null) || (await onSet(raw))) leave(refocus);
+    const said = value.trim();
+    const next = said === "" ? null : record.grade_type === "text" ? said : said.replace(",", ".");
+    if (next === written || (await onSet(next))) leave(refocus);
     else settled.current = false;
   }
 
@@ -99,19 +114,45 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
     setEditing(false);
   }
 
-  if (editing) {
+  if (editing && items.length) {
     return (
-      <InputBase
+      <Select
+        native
         autoFocus
+        variant="standard"
         value={value}
-        inputProps={{ "aria-label": label, inputMode: "decimal" }}
+        inputProps={{ "aria-label": label }}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") void keep(true);
           if (event.key === "Escape") leave(true);
         }}
         onBlur={() => void keep(false)}
-        sx={{ inlineSize: 72, px: 0.75, border: 1, borderColor: "primary.main", borderRadius: 1, typography: "body2" }}
+        sx={{ typography: "body2" }}
+      >
+        <option value="">–</option>
+        {items.map((item, index) => (
+          <option key={item} value={String(index + 1)}>
+            {item}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+
+  if (editing) {
+    return (
+      <InputBase
+        autoFocus
+        value={value}
+        inputProps={{ "aria-label": label, inputMode: record.grade_type === "text" ? "text" : "decimal" }}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") void keep(true);
+          if (event.key === "Escape") leave(true);
+        }}
+        onBlur={() => void keep(false)}
+        sx={{ inlineSize: record.grade_type === "text" ? 180 : 72, px: 0.75, border: 1, borderColor: "primary.main", borderRadius: "var(--k-shape-small)", typography: "body2" }}
       />
     );
   }
@@ -128,11 +169,11 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
             ? undefined
             : () => {
                 settled.current = false;
-                setValue(grade?.raw ?? "");
+                setValue(items.length && written !== null ? String(Math.round(Number(written))) : (written ?? ""));
                 setEditing(true);
               }
         }
-        sx={{ all: "unset", cursor: computed || locked ? "default" : "text", px: 0.75, py: 0.25, borderRadius: 1, fontWeight: computed ? 700 : 400, color: grade?.excluded ? "text.disabled" : "inherit", textDecoration: grade?.excluded ? "line-through" : "none", "&:hover": computed || locked ? undefined : { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" } }}
+        sx={{ all: "unset", cursor: computed || locked ? "default" : "text", px: 0.75, py: 0.25, borderRadius: "var(--k-shape-small)", fontWeight: computed ? 700 : 400, color: grade?.excluded ? "text.disabled" : "inherit", textDecoration: grade?.excluded ? "line-through" : "none", "&:hover": computed || locked ? undefined : { bgcolor: "action.hover" }, "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" } }}
       >
         {shown}
       </Box>
@@ -152,7 +193,7 @@ export function GradeCell({ record, grade, name, onSet, onOverride, onToggle, on
       ) : null}
       {menu ? (
         <Menu anchorEl={menu} open onClose={() => setMenu(null)}>
-          {computed ? null : (
+          {computed || record.grade_type === "text" ? null : (
             <MenuItem
               onClick={() => {
                 setMenu(null);

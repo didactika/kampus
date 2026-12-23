@@ -191,7 +191,7 @@ export function WidgetSettings({ widget, title, icon = "tune", declared, values,
                       labelPlacement="start"
                       control={<Switch checked={Boolean(value)} onChange={(e) => set(setting.key, e.target.checked)} />}
                       label={label(setting.key)}
-                      sx={{ mx: 0, justifyContent: "space-between", px: 2, py: 1, borderRadius: 3, border: 1, borderColor: "divider" }}
+                      sx={{ mx: 0, justifyContent: "space-between", px: 2, py: 1, borderRadius: "var(--k-shape-large)", border: 1, borderColor: "divider" }}
                     />
                   );
                 case "choice":

@@ -139,7 +139,7 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
     <FormDialog open={open} title={t("factors.add.totp")} lead={setup ? t("totp.scan") : undefined} submit={t("totp.confirm")} busy={busy} ready={setup !== null} maxWidth="xs" onSubmit={(form) => void confirm(form)} onClose={onClose}>
       {setup && image ? (
         <>
-          <Box sx={{ alignSelf: "center", p: 1, borderRadius: 3, bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
+          <Box sx={{ alignSelf: "center", p: 1, borderRadius: "var(--k-shape-large)", bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
             <img src={image} width={200} height={200} alt={t("totp.qr")} />
           </Box>
           <Box>

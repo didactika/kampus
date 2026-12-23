@@ -106,7 +106,7 @@ export function NewPasswordForm({ label, submit, onSubmit, describe, children, w
   }
 
   return (
-    <Stack component="form" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={label} noValidate={false}>
+    <Stack component="form" method="post" spacing={2.5} onSubmit={(event) => void send(event)} aria-label={label} noValidate={false}>
       {children}
       <PasswordField
         name="new"

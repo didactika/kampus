@@ -35,6 +35,7 @@
 //! One test per behaviour of courses, against PostgreSQL: the category tree, courses and their
 //! lifecycle, nested sections, effective visibility, and groups with their members and sets.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind};
@@ -1131,5 +1132,69 @@ async fn records_are_found_and_updated_by_the_identifier_a_system_gives_them() {
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_is_added_at_the_same_moment_gets_a_place_each() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let mut adding = Vec::new();
+    for n in 0..6 {
+        let (courses, admin) = (c.clone(), w.admin);
+        adding.push(tokio::spawn(async move {
+            let short_name = format!("PHY20{n}");
+            courses
+                .create_course(&admin, science.id, course(&short_name), Place::Last)
+                .await
+                .map(drop)?;
+            courses
+                .add_section(&admin, physics.id, None, SectionFields::first(), Place::Last)
+                .await
+                .map(drop)
+        }));
+    }
+    for added in adding {
+        added.await.unwrap().unwrap();
+    }
+    assert_eq!(c.courses(&w.admin, science.id).await.unwrap().len(), 7);
+    let sections = c.sections(&w.admin, physics.id).await.unwrap();
+    let places: BTreeSet<_> = sections.iter().map(|s| s.sort_key.clone()).collect();
+    assert_eq!((sections.len(), places.len()), (7, 7));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_groups_of_a_hidden_course_are_told_only_to_who_sees_it() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let hidden = CourseFields {
+        visibility: Visibility::Hidden,
+        ..course("PHY101")
+    };
+    let physics = c
+        .create_course(&w.admin, science.id, hidden, Place::Last)
+        .await
+        .unwrap();
+    let red = c
+        .create_group(&w.admin, physics.id, group("Red", GroupVisibility::Everyone))
+        .await
+        .unwrap();
+    let visitor = Actor::Visitor(w.campus);
+    assert_eq!(error(c.groups(&visitor, physics.id).await).0, ErrorKind::NotFound);
+    assert_eq!(error(c.members(&visitor, red.id).await).0, ErrorKind::NotFound);
+    assert_eq!(c.groups(&w.admin, physics.id).await.unwrap().len(), 1);
     w.drop().await;
 }

@@ -54,9 +54,13 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { downloadText } from "../../files/download";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
+import { packageProblems, type PackageProblem } from "./package-problems";
 
 /** The kinds a package holds. */
 const KINDS = ["terms", "flags", "fields", "layouts", "menus", "theme", "rules"] as const;
+
+/** How many of the things wrong with a package are listed; the rest are counted. */
+const LISTED = 50;
 
 /** An import read and waiting to be applied. */
 interface ImportView {
@@ -71,6 +75,7 @@ export function Packages({ scope }: { readonly scope: string }) {
   const { busy, run } = useAction();
   const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set(KINDS));
   const [pending, setPending] = useState<ImportView | null>(null);
+  const [refused, setRefused] = useState<readonly PackageProblem[]>([]);
 
   const exportPackage = () =>
     run(
@@ -82,7 +87,20 @@ export function Packages({ scope }: { readonly scope: string }) {
     );
 
   const read = (file: File) =>
-    run(async () => setPending(await browserApi<ImportView>(`/customise/scopes/${scope}/imports`, { method: "POST", body: JSON.parse(await file.text()) as unknown })), { otherwise: t("admin.packages.invalid") });
+    run(
+      async () => {
+        setPending(null);
+        setRefused([]);
+        const content = JSON.parse(await file.text()) as unknown;
+        try {
+          setPending(await browserApi<ImportView>(`/customise/scopes/${scope}/imports`, { method: "POST", body: content }));
+        } catch (failure) {
+          setRefused(packageProblems(t, failure, content));
+          throw failure;
+        }
+      },
+      { words: { "customise.package_invalid": t("admin.packages.refused") }, otherwise: t("admin.packages.invalid") },
+    );
 
   const apply = () =>
     pending &&
@@ -141,6 +159,18 @@ export function Packages({ scope }: { readonly scope: string }) {
                 }} />
             </Button>
           </Box>
+          {refused.length ? (
+            <Stack spacing={1.5} role="status">
+              <Typography variant="subtitle2">{t("admin.packages.problems", { n: refused.length })}</Typography>
+              <RowList label={t("admin.packages.refused")}>
+                {refused.slice(0, LISTED).map((problem) => {
+                  const kind = problem.kind ? t(`admin.packages.kind.${problem.kind}`) : t("admin.packages.itself");
+                  return <Row key={`${problem.kind}-${problem.item}-${problem.why}`} icon="error" title={problem.item ?? kind} meta={problem.item ? `${kind} · ${problem.why}` : problem.why} />;
+                })}
+              </RowList>
+              {refused.length > LISTED ? <Typography variant="body2" color="text.secondary">{t("admin.packages.problems.rest", { n: refused.length - LISTED })}</Typography> : null}
+            </Stack>
+          ) : null}
           {pending ? (
             <Stack spacing={1.5}>
               <Typography variant="subtitle2">{t("admin.packages.differences", { n: pending.differences.length })}</Typography>

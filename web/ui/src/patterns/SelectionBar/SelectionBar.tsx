@@ -68,7 +68,7 @@ export function SelectionBar({ count, label, message, clearLabel, onClear, child
       direction="row"
       role="toolbar"
       aria-label={label}
-      sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, px: 2, py: 1, borderRadius: 3, bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)" }}
+      sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, px: 2, py: 1, borderRadius: "var(--k-shape-large)", bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)" }}
     >
       <Typography variant="body2" aria-live="polite" sx={{ fontWeight: 600, mr: 1 }}>
         {message}

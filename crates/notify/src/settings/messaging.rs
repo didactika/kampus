@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The settings of messaging in a campus: who may write to whom, and how long messages are kept.
+//! The settings of messaging in a campus: who may write to whom, and how long messages and notifications are kept.
 
 use kampus_access::ScopeId;
 use kampus_common::Result;
@@ -48,6 +48,9 @@ pub const MESSAGING: &str = "notify.messaging";
 
 /// How many days messages are kept; none are removed for their age with 0.
 pub const RETENTION: &str = "notify.message_retention_days";
+
+/// How many days notifications are kept, read or not, with their deliveries; none are removed with 0.
+pub const NOTIFICATION_RETENTION: &str = "notify.notification_retention_days";
 
 /// The options of [`MESSAGING`].
 pub const MESSAGING_OPTIONS: &[&str] = &["course", "campus", "nobody"];
@@ -79,6 +82,19 @@ pub const SETTINGS: &[SettingDeclaration] = &[
         permission: DEFAULTS_MANAGE,
         restart_required: false,
     },
+    SettingDeclaration {
+        key: NOTIFICATION_RETENTION,
+        summary: "How many days notifications are kept before they are removed, read or not; 0 keeps them",
+        group: "notifications",
+        kind: ValueKind::Integer {
+            min: 0,
+            max: 3650,
+            default: 365,
+        },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: DEFAULTS_MANAGE,
+        restart_required: false,
+    },
 ];
 
 impl Notify {
@@ -100,8 +116,22 @@ impl Notify {
     ///
     /// `not_found` for an unknown campus.
     pub async fn retention_days(&self, campus: ScopeId) -> Result<i64> {
+        self.days(RETENTION, campus).await
+    }
+
+    /// How many days a campus keeps notifications; 0 keeps them.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown campus.
+    pub async fn notification_retention_days(&self, campus: ScopeId) -> Result<i64> {
+        self.days(NOTIFICATION_RETENTION, campus).await
+    }
+
+    /// The days a setting of a campus gives.
+    async fn days(&self, key: &str, campus: ScopeId) -> Result<i64> {
         let resolved = Settings::new(self.db.clone(), self.access())
-            .resolve(RETENTION, campus)
+            .resolve(key, campus)
             .await?;
         Ok(resolved.value.as_i64().unwrap_or(0))
     }

@@ -36,6 +36,8 @@
 //! a change that rolls back publishes nothing; an audited event writes its audit entry in the same
 //! transaction.
 
+use std::collections::HashMap;
+
 use kampus_common::{Error, FieldError, Result};
 use kampus_module::Event;
 use serde_json::Value;
@@ -95,90 +97,183 @@ impl Events {
     /// naming the declared fields the payload lacks, `conflict` (`events.chain_limit_reached`) when
     /// listeners published more than [`MAX_DEPTH`] events in a chain.
     pub async fn publish_in(&self, conn: &mut PgConnection, event: Publish<'_>) -> Result<uuid::Uuid> {
-        if event.code == crate::ANY {
-            return Err(
-                Error::validation("events.type_unknown", vec![FieldError::new("code", "declared")])
-                    .with_param("code", event.code.to_owned()),
-            );
+        self.publish_many_in(conn, vec![event])
+            .await?
+            .pop()
+            .ok_or_else(|| Error::internal("events.not_published"))
+    }
+
+    /// Publishes several events inside the caller's transaction, in their order and in a number of queries that does
+    /// not grow with how many there are, for a change that reaches many people; returns their identifiers.
+    ///
+    /// # Errors
+    ///
+    /// As [`Events::publish_in`]; one wrong event publishes none.
+    pub async fn publish_many_in(
+        &self,
+        conn: &mut PgConnection,
+        events: Vec<Publish<'_>>,
+    ) -> Result<Vec<uuid::Uuid>> {
+        if events.is_empty() {
+            return Ok(Vec::new());
         }
-        let declared = sqlx::query(sql(format!(
-            "select version, fields, audited from {} where code = $1 and retired_at is null",
+        let codes: Vec<&str> = events.iter().map(|e| e.code).collect();
+        let declared: HashMap<String, Declared> = sqlx::query(sql(format!(
+            "select code, version, fields, audited from {} where code = any($1) and retired_at is null",
             self.table("event_type")
         )))
-        .bind(event.code)
-        .fetch_optional(&mut *conn)
+        .bind(&codes)
+        .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?
-        .ok_or_else(|| {
-            Error::validation("events.type_unknown", vec![FieldError::new("code", "declared")])
-                .with_param("code", event.code.to_owned())
-        })?;
-        let fields: Vec<String> =
-            serde_json::from_value(declared.get::<Value, _>("fields")).unwrap_or_default();
-        let missing: Vec<FieldError> = fields
-            .iter()
-            .filter(|f| event.payload.get(f.as_str()).is_none())
-            .map(|f| FieldError::new(format!("payload.{f}"), "required"))
-            .collect();
-        if !event.payload.is_object() || !missing.is_empty() {
-            return Err(Error::validation("events.payload_invalid", missing)
-                .with_param("code", event.code.to_owned()));
+        .iter()
+        .map(|row| {
+            let declared = Declared {
+                version: row.get("version"),
+                fields: serde_json::from_value(row.get::<Value, _>("fields")).unwrap_or_default(),
+                audited: row.get("audited"),
+            };
+            (row.get("code"), declared)
+        })
+        .collect();
+        let mut rows = Rows::default();
+        let mut audited = Rows::default();
+        for event in events {
+            let of = declared.get(event.code).filter(|_| event.code != crate::ANY);
+            let of = of.ok_or_else(|| {
+                Error::validation("events.type_unknown", vec![FieldError::new("code", "declared")])
+                    .with_param("code", event.code.to_owned())
+            })?;
+            let depth = checked(&event, &of.fields)?;
+            rows.push(&event, of.version, depth);
+            if of.audited {
+                audited.events.extend(rows.ids.last());
+                audited.push(&event, of.version, depth);
+            }
         }
-        let depth = event.cause.map_or(0, |c| c.depth.saturating_add(1));
-        if depth > MAX_DEPTH {
-            tracing::error!(
-                code = event.code,
-                depth,
-                "a chain of events reached its limit and stopped"
-            );
-            return Err(
-                Error::conflict("events.chain_limit_reached").with_param("code", event.code.to_owned())
-            );
-        }
-        let id = uuid::Uuid::now_v7();
         let request = kampus_module::http::REQUEST_ID.try_with(Clone::clone).ok();
         sqlx::query(sql(format!(
             "insert into {} (id, type_code, type_version, scope, actor, object, payload, depth, request, occurred_at)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())",
+             select e.id, e.code, e.version, e.scope, e.actor, e.object, e.payload, e.depth, $9, clock_timestamp()
+             from unnest($1::uuid[], $2::text[], $3::int[], $4::uuid[], $5::uuid[], $6::uuid[], $7::jsonb[], $8::int[])
+                 with ordinality as e(id, code, version, scope, actor, object, payload, depth, n) order by e.n",
             self.table("event")
         )))
-        .bind(id)
-        .bind(event.code)
-        .bind(declared.get::<i32, _>("version"))
-        .bind(event.scope)
-        .bind(event.actor)
-        .bind(event.object)
-        .bind(&event.payload)
-        .bind(i32::from(depth))
+        .bind(&rows.ids)
+        .bind(&rows.codes)
+        .bind(&rows.versions)
+        .bind(&rows.scopes)
+        .bind(&rows.actors)
+        .bind(&rows.objects)
+        .bind(&rows.payloads)
+        .bind(&rows.depths)
         .bind(request)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         sqlx::query(sql(format!(
-            "insert into {} (event_id) values ($1)",
+            "insert into {} (event_id) select e.id from unnest($1::uuid[]) with ordinality as e(id, n) order by e.n",
             self.table("outbox")
         )))
-        .bind(id)
+        .bind(&rows.ids)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        if declared.get::<bool, _>("audited") {
+        if !audited.ids.is_empty() {
             sqlx::query(sql(format!(
                 "insert into {} (id, event_id, campus, scope, actor, object, summary)
-                 values ($1, $2, $3, $4, $5, $6, $7)",
+                 select * from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::text[])",
                 self.table("audit_entry")
             )))
-            .bind(uuid::Uuid::now_v7())
-            .bind(id)
-            .bind(event.campus)
-            .bind(event.scope)
-            .bind(event.actor)
-            .bind(event.object)
-            .bind(event.summary.as_deref().unwrap_or(event.code))
+            .bind(&audited.ids)
+            .bind(&audited.events)
+            .bind(&audited.campuses)
+            .bind(&audited.scopes)
+            .bind(&audited.actors)
+            .bind(&audited.objects)
+            .bind(&audited.summaries)
             .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
         }
-        Ok(id)
+        Ok(rows.ids)
     }
+}
+
+/// What the declaration of a type says to whoever publishes one of its events.
+struct Declared {
+    /// Its version.
+    version: i32,
+    /// The fields its payload has.
+    fields: Vec<String>,
+    /// Whether the audit log keeps it.
+    audited: bool,
+}
+
+/// The columns of the rows some events become, one list per column.
+#[derive(Default)]
+struct Rows {
+    /// The identifiers of the rows.
+    ids: Vec<uuid::Uuid>,
+    /// The events the rows are about, for the audit log.
+    events: Vec<uuid::Uuid>,
+    /// Their types.
+    codes: Vec<String>,
+    /// The versions of their types.
+    versions: Vec<i32>,
+    /// Their scopes.
+    scopes: Vec<Option<uuid::Uuid>>,
+    /// The campuses of their scopes.
+    campuses: Vec<Option<uuid::Uuid>>,
+    /// Who made them happen.
+    actors: Vec<Option<uuid::Uuid>>,
+    /// What they are about.
+    objects: Vec<Option<uuid::Uuid>>,
+    /// What happened.
+    payloads: Vec<Value>,
+    /// How far in a chain each is.
+    depths: Vec<i32>,
+    /// What the audit log says about each.
+    summaries: Vec<String>,
+}
+
+impl Rows {
+    /// Adds the row of an event.
+    fn push(&mut self, event: &Publish<'_>, version: i32, depth: u8) {
+        self.ids.push(uuid::Uuid::now_v7());
+        self.codes.push(event.code.to_owned());
+        self.versions.push(version);
+        self.scopes.push(event.scope);
+        self.campuses.push(event.campus);
+        self.actors.push(event.actor);
+        self.objects.push(event.object);
+        self.payloads.push(event.payload.clone());
+        self.depths.push(i32::from(depth));
+        self.summaries
+            .push(event.summary.clone().unwrap_or_else(|| event.code.to_owned()));
+    }
+}
+
+/// How far in a chain an event is, once its payload has the fields its type declares and the chain is not too long.
+fn checked(event: &Publish<'_>, fields: &[String]) -> Result<u8> {
+    let missing: Vec<FieldError> = fields
+        .iter()
+        .filter(|f| event.payload.get(f.as_str()).is_none())
+        .map(|f| FieldError::new(format!("payload.{f}"), "required"))
+        .collect();
+    if !event.payload.is_object() || !missing.is_empty() {
+        return Err(
+            Error::validation("events.payload_invalid", missing).with_param("code", event.code.to_owned())
+        );
+    }
+    let depth = event.cause.map_or(0, |c| c.depth.saturating_add(1));
+    if depth > MAX_DEPTH {
+        tracing::error!(
+            code = event.code,
+            depth,
+            "a chain of events reached its limit and stopped"
+        );
+        return Err(Error::conflict("events.chain_limit_reached").with_param("code", event.code.to_owned()));
+    }
+    Ok(depth)
 }

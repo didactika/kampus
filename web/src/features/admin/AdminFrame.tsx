@@ -85,7 +85,7 @@ function MapList({ map, path, onGo }: { readonly map: readonly AdminCategory[]; 
         selected={href === current || (href === "/admin" && path === "/admin")}
         aria-current={href === current ? "page" : undefined}
         onClick={onGo}
-        sx={{ borderRadius: 2, py: 0.75 }}
+        sx={{ borderRadius: "var(--k-shape-borderRadius)", py: 0.75 }}
       >
         <ListItemIcon sx={{ minInlineSize: 34 }}>
           <Icon name={icon} size="small" />
@@ -132,7 +132,7 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
     <List disablePadding aria-label={t("admin.search.results")}>
       {pages.map((page) => (
         <ListItem key={page.href} disablePadding>
-          <ListItemButton component={Link} href={page.href} onClick={onGo} sx={{ borderRadius: 2 }}>
+          <ListItemButton component={Link} href={page.href} onClick={onGo} sx={{ borderRadius: "var(--k-shape-borderRadius)" }}>
             <ListItemIcon sx={{ minInlineSize: 34 }}>
               <Icon name={page.icon} size="small" />
             </ListItemIcon>
@@ -142,7 +142,7 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
       ))}
       {found.map((setting) => (
         <ListItem key={setting.key} disablePadding>
-          <ListItemButton component={Link} href={settingHref(setting)} onClick={onGo} sx={{ borderRadius: 2 }}>
+          <ListItemButton component={Link} href={settingHref(setting)} onClick={onGo} sx={{ borderRadius: "var(--k-shape-borderRadius)" }}>
             <ListItemIcon sx={{ minInlineSize: 34 }}>
               <Icon name="tune" size="small" />
             </ListItemIcon>
@@ -172,7 +172,7 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   };
   const panel = (
     <Box component="nav" aria-label={t("admin.sections")} sx={{ p: 1.5 }}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, mb: 1.5, border: 1, borderColor: "divider", borderRadius: 999, bgcolor: "background.paper", "&:focus-within": { borderColor: "primary.main", boxShadow: "0 0 0 3px color-mix(in srgb, var(--k-palette-primary-main) 20%, transparent)" } }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, mb: 1.5, border: 1, borderColor: "divider", borderRadius: "var(--k-shape-full)", bgcolor: "background.paper", "&:focus-within": { borderColor: "primary.main", boxShadow: "0 0 0 3px color-mix(in srgb, var(--k-palette-primary-main) 20%, transparent)" } }}>
         <InputBase
           fullWidth
           type="search"
@@ -193,7 +193,7 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   );
   return (
     <Box sx={{ display: "grid", gap: { xs: 2, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "264px minmax(0, 1fr)" }, alignItems: "start" }}>
-      <Box sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 88, maxBlockSize: "calc(100dvh - 104px)", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: 4, bgcolor: "background.paper" }}>
+      <Box sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 88, maxBlockSize: "calc(100dvh - 104px)", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" }}>
         {panel}
       </Box>
       <Box sx={{ minInlineSize: 0 }}>

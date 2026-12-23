@@ -51,7 +51,9 @@ import { EmptyState, NotificationRow, useI18n, useUnread } from "@kampus/web/hos
 export function LatestNotifications({ inbox }: { readonly inbox: Inbox }) {
   const { t } = useI18n();
   const { unread, setUnread } = useUnread();
-  useEffect(() => setUnread(inbox.unread), [inbox, setUnread]);
+  useEffect(() => {
+    setUnread(inbox.unread);
+  }, [inbox, setUnread]);
   const heading = useId();
   return (
     <Card component="section" aria-labelledby={heading} sx={{ display: "flex", flexDirection: "column", minBlockSize: 0 }}>

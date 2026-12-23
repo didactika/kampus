@@ -36,6 +36,8 @@
 //! course module ended is shown only when the grade it depends on is, through the visibility service of
 //! records.
 
+use std::collections::HashMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::ModuleId;
 use kampus_common::{Error, Result, Timestamp};
@@ -44,6 +46,12 @@ use kampus_courses::CourseId;
 use super::{STATE_COLUMNS, principal, state};
 use crate::permissions::{VIEW_ALL, VIEW_OWN};
 use crate::{ActivityState, Progress, Source, State, sql};
+
+/// Puts states in the order of the course modules they are of.
+pub(super) fn in_order(modules: &[uuid::Uuid], states: &mut [ActivityState]) {
+    let places: HashMap<uuid::Uuid, usize> = modules.iter().enumerate().map(|(n, m)| (*m, n)).collect();
+    states.sort_by_key(|s| places.get(&s.course_module.as_uuid()).copied());
+}
 
 impl Progress {
     /// Fails unless the actor may see the progress of a person in a scope: their own with
@@ -77,7 +85,11 @@ impl Progress {
         let stored = self.require_module(actor, module).await?;
         self.require_viewing(actor, stored.scope, account).await?;
         let course = self.activities.course_of_module(module).await?;
-        let seen = self.seen(actor, course, account).await?;
+        let seen = self
+            .seen(actor, course, &[account])
+            .await?
+            .remove(&account)
+            .unwrap_or_default();
         let row = sqlx::query(sql(format!(
             "select {STATE_COLUMNS} from {} where course_module_id = $1 and account_id = $2",
             self.table("activity_state")
@@ -118,13 +130,18 @@ impl Progress {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.require_viewing(actor, found.scope, account).await?;
-        let seen = self.seen(actor, course, account).await?;
-        let mut modules = Vec::new();
-        for section in self.courses.sections(actor, course).await? {
-            for module in self.activities.modules(actor, section.id).await? {
-                modules.push(module.id.as_uuid());
-            }
-        }
+        let seen = self
+            .seen(actor, course, &[account])
+            .await?
+            .remove(&account)
+            .unwrap_or_default();
+        let modules: Vec<uuid::Uuid> = self
+            .activities
+            .course_modules(actor, course)
+            .await?
+            .iter()
+            .map(|m| m.id.as_uuid())
+            .collect();
         let rows = sqlx::query(sql(format!(
             "select {STATE_COLUMNS} from {} where course_module_id = any($1) and account_id = $2",
             self.table("activity_state")
@@ -135,7 +152,7 @@ impl Progress {
         .await
         .map_err(kampus_db::classify)?;
         let mut found: Vec<ActivityState> = rows.iter().map(state).map(|s| seen.state(s)).collect();
-        found.sort_by_key(|s| modules.iter().position(|m| *m == s.course_module.as_uuid()));
+        in_order(&modules, &mut found);
         Ok(found)
     }
 }

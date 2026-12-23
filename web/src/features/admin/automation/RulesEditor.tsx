@@ -129,7 +129,7 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
         }
       />
       {!vocabulary.actions.length ? (
-        <Typography color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 3 }}>
+        <Typography color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-large)" }}>
           {t("admin.rules.no.actions")}
         </Typography>
       ) : null}

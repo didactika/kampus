@@ -80,7 +80,9 @@ export function MoveDialog({ campus, subject, onClose, onDone }: { readonly camp
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // What was chosen for something else is never where this one goes.
-  useEffect(() => setTo(null), [subject]);
+  useEffect(() => {
+    setTo(null);
+  }, [subject]);
 
   async function confirm() {
     if (!subject || to === null) return;

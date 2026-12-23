@@ -110,7 +110,7 @@ export function Preferences({ preferences }: { readonly preferences: readonly Pr
                     <TableRow key={type} hover>
                       <TableCell>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                          <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, flex: "none", borderRadius: 2, bgcolor: `${look.tone}.container`, color: `${look.tone}.onContainer` }}>
+                          <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, flex: "none", borderRadius: "var(--k-shape-borderRadius)", bgcolor: `${look.tone}.container`, color: `${look.tone}.onContainer` }}>
                             <Icon name={look.icon} size="small" />
                           </Box>
                           <Typography variant="subtitle2">{describe(t, type)}</Typography>

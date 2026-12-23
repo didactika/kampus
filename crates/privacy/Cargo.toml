@@ -67,6 +67,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-enrol = { path = "../enrol" }
+kampus-users = { path = "../users" }
 kampus-settings = { path = "../settings" }
 kampus-customise = { path = "../customise" }
 kampus-courses = { path = "../courses" }
