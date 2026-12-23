@@ -39,14 +39,25 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use kampus_common::Result;
+use kampus_module::run::{Outcome, settle, stopped_for};
 use kampus_module::{JobDeclaration, JobRun, ServiceContext};
 use tokio::sync::watch;
+use tokio::task::JoinSet;
 
 use crate::Tasks;
-use crate::service::queue::Ended;
+use crate::service::queue::{Claimed, Ended};
 
 /// How long an idle worker waits before it looks for work again.
 const IDLE: Duration = Duration::from_secs(2);
+
+/// How often the lease of a job is renewed while it runs: three times in the length of the lease.
+const RENEW: Duration = Duration::from_secs(20);
+
+/// How often a busy worker looks for the jobs of workers that stopped; an idle one always does.
+const RECOVER: Duration = Duration::from_secs(10);
+
+/// How long the job in hand may go on once the process was told to stop, before it is given back.
+const GRACE: Duration = Duration::from_secs(20);
 
 /// How often the scheduler looks for schedules that are due.
 const TICK: Duration = Duration::from_secs(20);
@@ -62,6 +73,8 @@ pub struct Worker {
     services: ServiceContext,
     /// The name of this worker, kept with each attempt.
     name: String,
+    /// How many jobs it runs at once.
+    runners: u32,
 }
 
 impl std::fmt::Debug for Worker {
@@ -86,7 +99,16 @@ impl Worker {
             handlers: jobs.into_iter().map(|j| (j.code, j)).collect(),
             services,
             name,
+            runners: 1,
         }
+    }
+
+    /// Runs this many jobs at once, so that a long job does not hold the others; jobs that share a concurrency key
+    /// still run one at a time.
+    #[must_use]
+    pub const fn with_runners(mut self, runners: u32) -> Self {
+        self.runners = if runners == 0 { 1 } else { runners };
+        self
     }
 
     /// Recovers the jobs of stopped workers, then claims and runs one job; whether it found one.
@@ -96,6 +118,11 @@ impl Worker {
     /// `unavailable` when the database fails; the job's own failure is recorded, not returned.
     pub async fn run_once(&self) -> Result<bool> {
         self.tasks.recover_lost().await?;
+        self.work_one(std::future::pending()).await
+    }
+
+    /// Claims a job and runs it, unless `stopped` ends first, which gives it back; whether there was one.
+    async fn work_one(&self, stopped: impl Future<Output = ()>) -> Result<bool> {
         let types: Vec<String> = self.handlers.keys().map(|k| (*k).to_owned()).collect();
         let Some(job) = self.tasks.claim(&self.name, &types).await? else {
             return Ok(false);
@@ -103,22 +130,23 @@ impl Worker {
         let Some(handler) = self.handlers.get(job.type_code.as_str()) else {
             return Ok(false);
         };
-        let run = JobRun {
-            job: job.id.as_uuid(),
-            payload: &job.payload,
-            services: &self.services,
-        };
-        let timeout = Duration::from_secs(u64::try_from(job.timeout_seconds).unwrap_or(60));
         let started = std::time::Instant::now();
-        let ended = match tokio::time::timeout(timeout, (handler.run)(run)).await {
-            Ok(Ok(())) => Ended::Succeeded,
-            Ok(Err(error)) => Ended::Failed(error.to_string()),
-            Err(_) => Ended::TimedOut,
+        let ended = if job.attempt > job.max_attempts {
+            Ended::Failed("the worker stopped each time the job ran".to_owned())
+        } else {
+            let mut lease = JoinSet::new();
+            lease.spawn(self.clone().keep(job.clone()));
+            tokio::select! {
+                ended = self.run_job(handler, &job) => ended,
+                _ = lease.join_next() => return Ok(true),
+                () = stopped => Ended::Interrupted,
+            }
         };
         let outcome = match &ended {
             Ended::Succeeded => "succeeded",
             Ended::Failed(_) => "failed",
             Ended::TimedOut => "timed_out",
+            Ended::Interrupted => "interrupted",
         };
         metrics::counter!("kampus_jobs_total", "job" => job.type_code.clone(), "outcome" => outcome)
             .increment(1);
@@ -128,11 +156,76 @@ impl Worker {
         Ok(true)
     }
 
-    /// Runs jobs until `stop` turns true.
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
-        tracing::info!(worker = self.name, types = self.handlers.len(), "worker started");
+    /// Runs the handler of a job and answers how it ended.
+    async fn run_job(&self, handler: &JobDeclaration, job: &Claimed) -> Ended {
+        let run = JobRun {
+            job: job.id.as_uuid(),
+            payload: &job.payload,
+            services: &self.services,
+        };
+        let limit = Duration::from_secs(u64::try_from(job.timeout_seconds).unwrap_or(60));
+        match settle(limit, async move { (handler.run)(run).await }).await {
+            Outcome::Done => Ended::Succeeded,
+            Outcome::Failed(error) => Ended::Failed(error.to_string()),
+            Outcome::Panicked(message) => Ended::Failed(format!("the job panicked: {message}")),
+            Outcome::TimedOut => Ended::TimedOut,
+        }
+    }
+
+    /// Renews the lease of a job for as long as it is this worker's, and ends when it no longer is: another worker
+    /// has it, so running it here must stop. It is a task of its own, so that a job that keeps its thread busy does
+    /// not lose its lease.
+    async fn keep(self, job: Claimed) {
+        loop {
+            tokio::time::sleep(RENEW).await;
+            match self.tasks.renew(&job).await {
+                Ok(true) => {}
+                Ok(false) => {
+                    tracing::warn!(job = %job.id, type_code = job.type_code, "a job lost its lease while it ran");
+                    return;
+                }
+                Err(error) => {
+                    tracing::warn!(%error, job = %job.id, "the lease of a job could not be renewed");
+                }
+            }
+        }
+    }
+
+    /// Runs jobs until `stop` turns true; the jobs in hand then have a while to end, and go back to the queue if
+    /// they do not.
+    pub async fn run(self, stop: watch::Receiver<bool>) {
+        tracing::info!(
+            worker = self.name,
+            types = self.handlers.len(),
+            runners = self.runners,
+            "worker started"
+        );
+        let name = self.name.clone();
+        let mut runners = JoinSet::new();
+        for _ in 0..self.runners {
+            runners.spawn(self.clone().serve(stop.clone()));
+        }
+        while let Some(ended) = runners.join_next().await {
+            if let Err(error) = ended {
+                tracing::error!(%error, "a runner of jobs ended unexpectedly");
+            }
+        }
+        tracing::info!(worker = name, "worker stopped");
+    }
+
+    /// One runner: it runs jobs one at a time.
+    async fn serve(self, mut stop: watch::Receiver<bool>) {
+        let mut recovered: Option<std::time::Instant> = None;
+        let mut found = false;
         while !*stop.borrow() {
-            let found = match self.run_once().await {
+            let turn = async {
+                if !found || recovered.is_none_or(|at| at.elapsed() >= RECOVER) {
+                    self.tasks.recover_lost().await?;
+                    recovered = Some(std::time::Instant::now());
+                }
+                self.work_one(stopped_for(stop.clone(), GRACE)).await
+            };
+            found = match turn.await {
                 Ok(found) => found,
                 Err(error) => {
                     tracing::error!(%error, "worker could not reach the queue");
@@ -146,7 +239,6 @@ impl Worker {
                 }
             }
         }
-        tracing::info!(worker = self.name, "worker stopped");
     }
 }
 

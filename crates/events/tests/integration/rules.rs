@@ -34,9 +34,11 @@
 
 //! One test per behaviour of events, against PostgreSQL: publishing in a transaction, declared payloads,
 //! deliveries with retries, dead letters and replay, order per object, the audit log, the limit of chains,
-//! and listeners turned off.
+//! listeners turned off, and what a listener that panics, hangs or outlives its lease does to the others.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use kampus_common::Error;
 use kampus_db::{Database, Prefix, Upgrader};
@@ -46,6 +48,38 @@ use serde_json::json;
 
 /// What the listeners of these tests saw, in order: the object and the value of `n` of each event.
 static SEEN: Mutex<Vec<(uuid::Uuid, i64)>> = Mutex::new(Vec::new());
+
+/// An `n` whose listener panics.
+const PANICS: i64 = 666;
+
+/// An `n` whose object was deleted since.
+const GONE: i64 = 404;
+
+/// An `n` whose listener waits for [`SLOW_MAY_END`].
+const SLOW: i64 = 1_000;
+
+/// Whether the listener of [`SLOW`] may end.
+static SLOW_MAY_END: AtomicBool = AtomicBool::new(false);
+
+/// An `n` whose first run waits for [`OUTLIVED_MAY_END`] and then fails, and whose next ones work.
+const OUTLIVED: i64 = 50;
+
+/// Whether the first run of [`OUTLIVED`] may end.
+static OUTLIVED_MAY_END: AtomicBool = AtomicBool::new(false);
+
+/// Whether the listener of [`OUTLIVED`] ran already.
+static OUTLIVED_ONCE: AtomicBool = AtomicBool::new(false);
+
+/// Waits until something is so, for half a minute at most.
+async fn until(mut holds: impl AsyncFnMut() -> bool) {
+    for _ in 0..1_500 {
+        if holds().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("it never came to be");
+}
 
 /// The events of these tests.
 const EVENTS: &[EventDeclaration] = &[
@@ -73,6 +107,17 @@ fn record(run: EventRun<'_>) -> JobFuture<'_> {
         let n = run.event.payload["n"].as_i64().unwrap_or_default();
         if n < 0 {
             return Err(Error::unavailable("testing.refused"));
+        }
+        assert!(n != PANICS, "a listener with a defect");
+        if n == GONE {
+            return Err(Error::not_found("testing.object_not_found"));
+        }
+        if n == SLOW {
+            until(async || SLOW_MAY_END.load(Ordering::SeqCst)).await;
+        }
+        if n == OUTLIVED && !OUTLIVED_ONCE.swap(true, Ordering::SeqCst) {
+            until(async || OUTLIVED_MAY_END.load(Ordering::SeqCst)).await;
+            return Err(Error::unavailable("testing.too_late"));
         }
         SEEN.lock()
             .unwrap()
@@ -334,5 +379,128 @@ async fn the_deliveries_of_a_listener_turned_off_wait_and_are_not_lost() {
     w.events.set_listener("testing", "record", true).await.unwrap();
     w.drain().await;
     assert_eq!(seen(&[object]), [5]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_listener_that_panics_fails_its_delivery_and_nothing_else() {
+    let w = world().await;
+    let (object, other) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    w.publish(object, PANICS).await;
+    w.publish(other, 1).await;
+    w.drain().await;
+    assert_eq!(seen(&[object, other]), [1]);
+    let waiting = w.events.deliveries("pending", 10).await.unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert!(
+        waiting[0]
+            .last_error
+            .as_deref()
+            .unwrap()
+            .contains("a listener with a defect")
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_delivery_about_something_deleted_since_is_closed_with_the_answer_of_its_listener() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    w.publish(object, GONE).await;
+    w.publish(object, 2).await;
+    w.drain().await;
+    assert_eq!(seen(&[object]), [2], "nothing to retry, so the next one goes");
+    let done = w.events.deliveries("done", 10).await.unwrap();
+    assert!(done.iter().any(|d| {
+        d.attempts == 1
+            && d.last_error
+                .as_deref()
+                .is_some_and(|e| e.contains("testing.object_not_found"))
+    }));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_delivery_whose_process_stops_every_time_ends_dead() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    w.publish(object, 3).await;
+    w.events.dispatch().await.unwrap();
+    w.sql(&format!(
+        "update {{schema}}.\"delivery\" set attempts = {}, lease_until = now() - interval '1 second'",
+        kampus_events::service::delivery::MAX_ATTEMPTS
+    ))
+    .await;
+    w.drain().await;
+    assert_eq!(seen(&[object]), Vec::<i64>::new(), "it is not tried for ever");
+    assert_eq!(w.events.deliveries("dead", 10).await.unwrap().len(), 1);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_run_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    w.publish(object, OUTLIVED).await;
+    let first = w.dispatcher.clone();
+    let first = tokio::spawn(async move { first.run_once().await.unwrap() });
+    until(async || OUTLIVED_ONCE.load(Ordering::SeqCst)).await;
+    w.sql("update {schema}.\"delivery\" set lease_until = now() - interval '1 second'")
+        .await;
+    assert!(w.dispatcher.run_once().await.unwrap());
+    assert_eq!(seen(&[object]), [OUTLIVED]);
+    OUTLIVED_MAY_END.store(true, Ordering::SeqCst);
+    first.await.unwrap();
+    assert_eq!(
+        w.events.deliveries("done", 10).await.unwrap().len(),
+        1,
+        "the late failure of the first run changes nothing"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_slow_listener_does_not_hold_the_deliveries_of_other_objects() {
+    let w = world().await;
+    let (slow, quick) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    w.publish(slow, SLOW).await;
+    w.publish(slow, 2).await;
+    let (stop, stopped) = tokio::sync::watch::channel(false);
+    let running = tokio::spawn(w.dispatcher.clone().with_runners(3).run(stopped));
+    w.publish(quick, 7).await;
+    until(async || SEEN.lock().unwrap().iter().any(|(object, _)| *object == quick)).await;
+    assert_eq!(
+        seen(&[slow, quick]),
+        [7],
+        "the other object goes on, and the next event of the slow one waits"
+    );
+    stop.send_replace(true);
+    SLOW_MAY_END.store(true, Ordering::SeqCst);
+    running.await.unwrap();
+    assert_eq!(
+        seen(&[slow]).first(),
+        Some(&SLOW),
+        "the delivery in hand ends before the process"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn events_of_one_object_keep_the_order_of_the_changes_not_of_their_transactions() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    let mut early = w.db.begin().await.unwrap();
+    sqlx::query("select now()").execute(&mut *early).await.unwrap();
+    w.publish(object, 1).await;
+    w.events
+        .publish_in(
+            &mut early,
+            Publish::new("testing.happened", Some(object), json!({ "n": 2 })),
+        )
+        .await
+        .unwrap();
+    early.commit().await.unwrap();
+    w.drain().await;
+    assert_eq!(seen(&[object]), [1, 2]);
     w.drop().await;
 }

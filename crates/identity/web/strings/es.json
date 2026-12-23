@@ -1,4 +1,5 @@
 {
+  "identity.account.data": "Quién es la persona para el campus, cómo inicia sesión y desde dónde",
   "identity.account.delete.permission": "Eliminar cuentas",
   "identity.account.invite.permission": "Invitar personas",
   "identity.account.read.permission": "Ver cuentas",

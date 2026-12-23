@@ -52,7 +52,7 @@ pub const JOBS: &[JobDeclaration] = &[
     },
     JobDeclaration {
         code: "files.purge",
-        summary: "Remove expired uploads, files nobody attached, and content past its time in the trash",
+        summary: "Remove expired uploads, files without an owner, and content past its time in the trash",
         max_attempts: 3,
         backoff_seconds: 300,
         timeout_seconds: 1800,

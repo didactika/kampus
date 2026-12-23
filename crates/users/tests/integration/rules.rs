@@ -520,3 +520,50 @@ async fn a_system_group_is_created_once_and_found_by_the_identifier_a_system_giv
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn an_erasure_leaves_nothing_of_the_person_and_tells_their_groups() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let me = Actor::Principal(ana);
+    w.users
+        .update_profile(&me, ana, fields("Ana", "es"), None)
+        .await
+        .unwrap();
+    w.users
+        .set_preference(&me, ana, "notify.digest", Some(json!("daily")))
+        .await
+        .unwrap();
+    let group = w
+        .users
+        .create_group(&w.admin, w.campus, "staff", "Staff", GroupKind::Manual)
+        .await
+        .unwrap();
+    w.users.add_member(&w.admin, group, ana).await.unwrap();
+    let data = w.users.personal_data(ana).await.unwrap();
+    assert_eq!(data["profile"]["given_name"], "Ana");
+    assert_eq!(data["preference"]["notify.digest"], "daily");
+    assert_eq!(data["system_group"][0]["code"], "staff");
+
+    let changes = async || -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "select count(*) from {}.\"event\" where type_code = 'users.system_group_members_changed'",
+            w.db.prefix().schema("events")
+        )))
+        .fetch_one(w.db.pool())
+        .await
+        .unwrap()
+    };
+    let before = changes().await;
+    w.users.erase_personal_data(ana).await.unwrap();
+    assert_eq!(changes().await, before + 1);
+    let data = w.users.personal_data(ana).await.unwrap();
+    assert_eq!(
+        data,
+        json!({ "profile": null, "profile_picture": null, "preference": {}, "system_group": [] })
+    );
+    w.identity.erase_account(ana).await.unwrap();
+    let names = w.users.names(&[ana]).await.unwrap();
+    assert!(names[&ana].starts_with("deleted-"), "{names:?}");
+    w.drop().await;
+}

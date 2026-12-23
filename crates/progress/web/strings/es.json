@@ -1,4 +1,5 @@
 {
+  "progress.activity.data": "Actividad en los cursos y las decisiones sobre ella",
   "progress.course_completed.mail": "Ha completado un curso. Abra el campus para consultar su progreso.",
   "progress.course_completed.notification": "Curso completado",
   "progress.exception.permission": "Decidir el progreso de una persona",

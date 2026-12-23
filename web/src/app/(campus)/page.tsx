@@ -43,6 +43,7 @@ import type { Metadata } from "next";
 import { optional } from "../../api/server";
 import type { Layout } from "../../api/types";
 import { ArrangedPage } from "../../features/layouts/ArrangedPage";
+import { renderWidgets } from "../../features/layouts/render-widgets";
 import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dashboard/default-layout";
 import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
@@ -59,12 +60,7 @@ export default async function HomePage() {
   const [account, { language }] = [(await signedInAccount()), await requestI18n()];
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
-  const widgets = await Promise.all(
-    placements.map(async (placement) => {
-      const plugin = WIDGETS[placement.widget];
-      return { placement, node: plugin ? await plugin.render({ settings: placement.settings, context: { campus: account.campus }, size: { w: placement.w, h: placement.h }, language }) : null };
-    }),
-  );
+  const widgets = await renderWidgets(WIDGETS, placements, { campus: account.campus }, language);
   return (
     <ArrangedPage
       scope={account.scope}

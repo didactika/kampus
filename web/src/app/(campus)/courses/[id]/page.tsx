@@ -47,6 +47,7 @@ import { courseData } from "../../../../features/course/course-data";
 import { CourseHeader } from "../../../../features/course/CourseHeader";
 import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
+import { renderWidgets } from "../../../../features/layouts/render-widgets";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 import { OUTLINES } from "../../../../plugins/outlines.generated";
@@ -99,12 +100,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: data, collapsed, language }) : null),
   };
-  const widgets = await Promise.all(
-    placements.map(async (placement) => {
-      const plugin = WIDGETS[placement.widget];
-      return { placement, node: plugin ? await plugin.render({ settings: placement.settings, context, size: { w: placement.w, h: placement.h }, language }) : null };
-    }),
-  );
+  const widgets = await renderWidgets(WIDGETS, placements, context, language);
   return (
     <>
       <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} enrols={ways !== null} grades={report !== null} progress={Boolean(followed?.view_all || followed?.manage)} />

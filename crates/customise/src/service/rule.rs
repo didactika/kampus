@@ -59,11 +59,14 @@ const MAX_CONDITIONS: usize = 50;
 /// The deepest the conditions of a rule nest.
 const MAX_NESTING: usize = 5;
 
+/// The most rules a scope writes: each runs for every event of its trigger in the scope and below it.
+pub(super) const MAX_RULES: usize = 100;
+
 /// The most runs a listing returns.
 const MAX_RUNS: i64 = 50;
 
 /// The columns of a rule.
-const COLUMNS: &str = "id, scope_id, owner, name, trigger, conditions, actions, enabled, version";
+pub(super) const COLUMNS: &str = "id, scope_id, owner, name, trigger, conditions, actions, enabled, version";
 
 /// A rule from its row.
 pub(super) fn rule(row: &PgRow) -> Rule {
@@ -205,9 +208,13 @@ impl Customise {
     ///
     /// `permission_denied` without `customise.rule.manage` or a permission an action needs, `validation`
     /// (`customise.rule_invalid`) for an unknown trigger or action, conditions on fields the trigger does
-    /// not have, parameters of another kind, or an action that publishes its own trigger.
+    /// not have, parameters of another kind, or an action that publishes its own trigger, `conflict`
+    /// (`customise.rule_limit`) past the most rules a scope writes.
     pub async fn create_rule(&self, actor: &Actor, scope: ScopeId, spec: RuleSpec) -> Result<Rule> {
         let owner = self.checked_rule(actor, scope, &spec).await?;
+        if self.rules(scope).await?.len() >= MAX_RULES {
+            return Err(Error::conflict("customise.rule_limit"));
+        }
         let mut tx = self.db.begin().await?;
         let id = RuleId::generate();
         sqlx::query(sql(format!(

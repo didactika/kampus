@@ -37,24 +37,19 @@
 //! in one transaction, recorded as one change. An import adds and changes; it never removes.
 
 use kampus_access::{Actor, ScopeId};
-use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
+use kampus_common::{Error, Result, Timestamp};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
 use super::export::checksum;
 use super::menu::flatten;
-use super::theme::{checked, low_contrast, merged};
-use super::{is_code, principal, refuse_below_lock};
-use crate::model::package::{
-    Difference, FORMAT, Import, ImportId, Package, PackageField, PackageKind, PackageTerm,
-};
-use crate::permissions::{
-    FIELD_MANAGE, FLAG_MANAGE, LAYOUT_MANAGE, MENU_MANAGE, PACKAGE_MANAGE, TERM_MANAGE, THEME_MANAGE,
-};
-use crate::{Customise, FieldType, FieldVisibility, sql};
+use super::principal;
+use super::theme::checked;
+use crate::model::package::{Difference, Import, ImportId, Package, PackageField, PackageKind};
+use crate::{Customise, FieldVisibility, sql};
 
 /// Every kind a package holds, in the order they are compared and applied.
-const KINDS: &[PackageKind] = &[
+pub(super) const KINDS: &[PackageKind] = &[
     PackageKind::Terms,
     PackageKind::Flags,
     PackageKind::Fields,
@@ -64,11 +59,8 @@ const KINDS: &[PackageKind] = &[
     PackageKind::Rules,
 ];
 
-/// The longest form of a term, in characters.
-const MAX_FORM: usize = 100;
-
 /// Each item of a kind of a package with its key, as JSON.
-fn items(package: &Package, kind: PackageKind) -> Vec<(String, Value)> {
+pub(super) fn items(package: &Package, kind: PackageKind) -> Vec<(String, Value)> {
     let keyed = |key: String, value: Value| (key, value);
     match kind {
         PackageKind::Terms => package
@@ -127,38 +119,6 @@ fn differences(package: &Package, current: &Package) -> Vec<Difference> {
         }
     }
     found
-}
-
-/// The problems of the words of terms that do not depend on the scope.
-fn term_problems(at: usize, term: &PackageTerm, problems: &mut Vec<FieldError>) {
-    for (name, form) in [("singular", &term.singular), ("plural", &term.plural)] {
-        let form = form.trim();
-        if form.is_empty() || form.chars().count() > MAX_FORM {
-            problems.push(FieldError::new(format!("terms[{at}].{name}"), "length"));
-        }
-    }
-}
-
-/// The problems of a custom field that do not depend on the scope.
-fn field_problems(at: usize, field: &PackageField, problems: &mut Vec<FieldError>) {
-    let spec = &field.spec;
-    if !is_code(spec.code.trim()) || spec.code.contains('.') {
-        problems.push(FieldError::new(format!("fields[{at}].code"), "code"));
-    }
-    if spec.name.trim().is_empty() {
-        problems.push(FieldError::new(format!("fields[{at}].name"), "required"));
-    }
-    let with_choices = matches!(spec.field_type, FieldType::Choice | FieldType::Choices);
-    if with_choices == spec.choices.is_empty() {
-        problems.push(FieldError::new(format!("fields[{at}].choices"), "type"));
-    }
-}
-
-/// Adds a problem for something a scope above locks.
-fn locked(result: &Result<()>, name: String, problems: &mut Vec<FieldError>) {
-    if result.is_err() {
-        problems.push(FieldError::new(name, "locked_above"));
-    }
 }
 
 impl Customise {
@@ -281,187 +241,6 @@ impl Customise {
         self.import(id).await
     }
 
-    /// The problems of a package in a scope; fails without a permission it needs.
-    async fn package_problems(
-        &self,
-        actor: &Actor,
-        scope: ScopeId,
-        package: &Package,
-    ) -> Result<Vec<FieldError>> {
-        self.access.require(actor, PACKAGE_MANAGE, scope).await?;
-        let needed = [
-            (!package.terms.is_empty(), TERM_MANAGE),
-            (!package.flags.is_empty(), FLAG_MANAGE),
-            (!package.fields.is_empty(), FIELD_MANAGE),
-            (!package.layouts.is_empty(), LAYOUT_MANAGE),
-            (!package.menus.is_empty(), MENU_MANAGE),
-            (package.theme.is_some(), THEME_MANAGE),
-        ];
-        for (_, permission) in needed.iter().filter(|(used, _)| *used) {
-            self.access.require(actor, permission, scope).await?;
-        }
-        let mut problems = Vec::new();
-        if package.format != FORMAT {
-            problems.push(FieldError::new("format", "one_of"));
-        }
-        self.declared_problems(scope, package, &mut problems).await?;
-        self.page_problems(scope, package, &mut problems).await?;
-        for (at, rule) in package.rules.iter().enumerate() {
-            match self.checked_rule(actor, scope, rule).await {
-                Ok(_) => {}
-                Err(e) if e.kind() == ErrorKind::Validation => problems.extend(
-                    e.fields()
-                        .iter()
-                        .map(|f| FieldError::new(format!("rules[{at}].{}", f.field), f.rule.clone())),
-                ),
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(problems)
-    }
-
-    /// The problems of the terms, flags and fields of a package in a scope.
-    async fn declared_problems(
-        &self,
-        scope: ScopeId,
-        package: &Package,
-        problems: &mut Vec<FieldError>,
-    ) -> Result<()> {
-        for (at, term) in package.terms.iter().enumerate() {
-            term_problems(at, term, problems);
-            match self.term(&term.code, scope, &term.language).await {
-                Ok(current) => locked(
-                    &refuse_below_lock(current.origin, scope),
-                    format!("terms[{at}]"),
-                    problems,
-                ),
-                Err(e) if e.kind() == ErrorKind::NotFound => {
-                    problems.push(FieldError::new(format!("terms[{at}].code"), "one_of"));
-                }
-                Err(e) => return Err(e),
-            }
-        }
-        for (at, flag) in package.flags.iter().enumerate() {
-            match self.flag(&flag.code, scope).await {
-                Ok(current) => locked(
-                    &refuse_below_lock(current.origin, scope),
-                    format!("flags[{at}]"),
-                    problems,
-                ),
-                Err(e) if e.kind() == ErrorKind::NotFound => {
-                    problems.push(FieldError::new(format!("flags[{at}].code"), "one_of"));
-                }
-                Err(e) => return Err(e),
-            }
-        }
-        for (at, field) in package.fields.iter().enumerate() {
-            field_problems(at, field, problems);
-            let row = sqlx::query(sql(format!(
-                "select k.code, f.type from {} k left join {} f on f.kind_code = k.code and f.scope_id = $2
-                 and f.code = $3 where k.code = $1 and k.retired_at is null",
-                self.table("field_kind"),
-                self.table("field")
-            )))
-            .bind(&field.kind)
-            .bind(scope.as_uuid())
-            .bind(field.spec.code.trim())
-            .fetch_optional(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            match row.map(|r| r.get::<Option<String>, _>("type")) {
-                None => problems.push(FieldError::new(format!("fields[{at}].kind"), "one_of")),
-                Some(Some(stored)) if stored != field.spec.field_type.as_str() => {
-                    problems.push(FieldError::new(format!("fields[{at}].type"), "unchangeable"));
-                }
-                Some(_) => {}
-            }
-        }
-        Ok(())
-    }
-
-    /// The problems of the layouts, menus and theme of a package in a scope.
-    async fn page_problems(
-        &self,
-        scope: ScopeId,
-        package: &Package,
-        problems: &mut Vec<FieldError>,
-    ) -> Result<()> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        for (at, layout) in package.layouts.iter().enumerate() {
-            let grid = match self.grid(&mut conn, &layout.page_kind).await {
-                Ok(grid) => grid,
-                Err(e) if e.kind() == ErrorKind::NotFound => {
-                    problems.push(FieldError::new(format!("layouts[{at}].page_kind"), "one_of"));
-                    continue;
-                }
-                Err(e) => return Err(e),
-            };
-            let widgets = self.widgets(&mut conn, &layout.placements).await?;
-            let required = self.required(&mut conn, &layout.page_kind).await?;
-            problems.extend(
-                super::layout::problems(&layout.page_kind, grid, (&widgets, &required), &layout.placements)
-                    .into_iter()
-                    .map(|p| FieldError::new(format!("layouts[{at}].{}", p.field), p.rule)),
-            );
-            if let Some((_, origin)) = self
-                .nearest(&mut conn, ("layout", "page_kind_code"), &layout.page_kind, scope)
-                .await?
-            {
-                locked(
-                    &refuse_below_lock(origin, scope),
-                    format!("layouts[{at}]"),
-                    problems,
-                );
-            }
-        }
-        for (at, menu) in package.menus.iter().enumerate() {
-            if self.require_menu_kind(&mut conn, &menu.kind).await.is_err() {
-                problems.push(FieldError::new(format!("menus[{at}].kind"), "one_of"));
-                continue;
-            }
-            problems.extend(
-                flatten(&menu.items)
-                    .1
-                    .into_iter()
-                    .map(|p| FieldError::new(format!("menus[{at}].{}", p.field), p.rule)),
-            );
-            if let Some((_, origin)) = self
-                .nearest(&mut conn, ("menu", "menu_kind_code"), &menu.kind, scope)
-                .await?
-            {
-                locked(
-                    &refuse_below_lock(origin, scope),
-                    format!("menus[{at}]"),
-                    problems,
-                );
-            }
-        }
-        drop(conn);
-        if let Some(theme) = &package.theme {
-            match checked(&theme.tokens) {
-                Err(found) => problems.extend(
-                    found
-                        .into_iter()
-                        .map(|p| FieldError::new(format!("theme.{}", p.field), p.rule)),
-                ),
-                Ok(tokens) => {
-                    let mut path = self.themes_along(scope).await?;
-                    path.retain(|(_, at, _, _)| *at != scope);
-                    if merged(&path).1.is_some() {
-                        problems.push(FieldError::new("theme", "locked_above"));
-                    }
-                    path.push((0, scope, tokens, theme.locked));
-                    problems.extend(
-                        low_contrast(&merged(&path).0)
-                            .into_iter()
-                            .map(|p| FieldError::new(format!("theme.{}", p.field), p.rule)),
-                    );
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// Writes every item of a package in a scope, inside the transaction of the import.
     async fn write_package_in(
         &self,
@@ -505,11 +284,17 @@ impl Customise {
             self.write_field_in(conn, scope, field).await?;
         }
         for layout in &package.layouts {
+            // Checked again on the connection that writes it, and stored as any layout is: without what the scopes
+            // above hold on it, settled, and with its rich text sanitised.
+            let (placements, locked) = self.checked_layout_in(conn, scope, layout).await?;
+            if locked {
+                return Err(Error::conflict("customise.locked_above"));
+            }
             self.write_layout_in(
                 conn,
                 &layout.page_kind,
                 super::layout::Holder::Scope(scope),
-                &layout.placements,
+                &placements,
                 layout.locked,
             )
             .await?;

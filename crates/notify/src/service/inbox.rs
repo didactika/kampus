@@ -44,6 +44,9 @@ use sqlx::postgres::PgRow;
 use super::person;
 use crate::{EMAIL, INBOX, Inbox, Notification, NotificationId, Notify, PUSH, events, sql};
 
+/// The job that sends what email and push wait for.
+pub(super) const DELIVER_JOB: &str = "notify.deliver";
+
 /// The most notifications in a page.
 const PAGE_LIMIT: i64 = 100;
 
@@ -122,20 +125,33 @@ impl Notify {
         }
         if !sent.is_empty() {
             kampus_tasks::Tasks::new(self.db.clone())
-                .enqueue_in(&mut tx, "notify.deliver", &json!({}), None)
+                .enqueue_in(&mut tx, DELIVER_JOB, &json!({}), None)
                 .await?;
         }
-        let mut event = kampus_events::Publish::new(
-            events::DELIVERED,
-            Some(created.id.as_uuid()),
-            json!({ "notification": created.id, "type": type_code, "recipient": recipient }),
-        );
-        event.summary = Some(format!("{} {}", events::DELIVERED, created.id));
-        kampus_events::Events::new(self.db.clone())
-            .publish_in(&mut tx, event)
+        self.tell_delivered_in(&mut tx, created.id, type_code, recipient)
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(Some(created))
+    }
+
+    /// Publishes that a notification reached a person, in the transaction that creates it.
+    pub(super) async fn tell_delivered_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        notification: NotificationId,
+        type_code: &str,
+        recipient: PrincipalId,
+    ) -> Result<()> {
+        let mut event = kampus_events::Publish::new(
+            events::DELIVERED,
+            Some(notification.as_uuid()),
+            json!({ "notification": notification, "type": type_code, "recipient": recipient }),
+        );
+        event.summary = Some(format!("{} {notification}", events::DELIVERED));
+        kampus_events::Events::new(self.db.clone())
+            .publish_in(conn, event)
+            .await
+            .map(drop)
     }
 
     /// A page of the inbox of the actor, newest first.

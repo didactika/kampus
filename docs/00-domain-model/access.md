@@ -37,11 +37,11 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 | RN-001 | Scopes form one tree: platform → tenant → campus → category (nested) → course → section (nested) → activity → widget; user scopes hang from their campus. A widget can hang from any scope that shows it. Each scoped entity has exactly one scope, created and deleted with it. |
 | RN-002 | A section is a scope (DEC-007): roles can be granted, permissions overridden, settings, visibility and availability set on it, and its activities and subsections inherit them. |
 | RN-003 | A check considers every grant of the actor that is **active now** (`valid_from` ≤ now < `valid_until`) on the scope and on its ancestors. |
-| RN-004 | For each granted role, the value of a permission is the first one found walking from the checked scope up to the campus: an override on the way, otherwise the role's own value, otherwise none. |
+| RN-004 | For each granted role, the value of a permission is the first one found walking from the checked scope up to the campus: an override on the way, otherwise the role's own value, otherwise none. A `forbid` is the exception: set on the way or by the role itself, it stays whatever a lower scope sets (RN-005). |
 | RN-005 | If any granted role has `forbid` for the permission anywhere on the path, the check fails, whatever other roles allow. |
 | RN-006 | Otherwise the check passes if at least one granted role ends with `allow`; with no `allow`, it fails. |
 | RN-007 | There is **no bypass**: administration is a role granted in the platform, tenant or campus scope, checked like any other (HL-011). |
-| RN-008 | A change that would leave a campus with no active person able to manage access in it is refused. |
+| RN-008 | A change that would leave a campus with no active person able to manage access in it is refused: of a grant, a role, an override, or the suspension of an account. Of two such changes made at once, the second sees what the first left. |
 | RN-009 | Visitors and the guest role never receive a write permission or one with risks, whatever a role or override says. |
 | RN-010 | Suspended or deleted accounts fail every check. |
 | RN-011 | A frozen scope allows only read permissions in it and its descendants, for everyone, until it is unfrozen; unfreezing needs `access.scope.freeze`. |
@@ -58,7 +58,7 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 
 ## Main flows
 
-- **Check** `can(context, permission, scope)` (UC-003): reject unknown permissions (RN-021) and inactive accounts (RN-010); apply the guest and frozen-scope limits (RN-009, RN-011); load the actor's active grants on the scope path from the cache; compute each role's value bottom-up (RN-004); decide (RN-005, RN-006); optionally return the explanation (RN-019).
+- **Check** `can(context, permission, scope)` (UC-003): reject unknown permissions (RN-021) and inactive accounts (RN-010); apply the guest and frozen-scope limits (RN-009, RN-011); load the actor's active grants on the scope path with the values of their roles; compute each role's value bottom-up (RN-004); decide (RN-005, RN-006), within what the API token of the request carries (RN-033); optionally return the explanation (RN-019). A check takes two queries, and the same two check every scope a list asks for at once.
 - **Grant a role** (UC-001): check RN-013, insert the grant (unique per role, scope, user and origin), publish `access.grant_created`, invalidate the actor cache of that user.
 - **Override** (UC-002): check RN-014 and RN-012, upsert or delete the override (RN-015), publish `access.override_changed`, invalidate the cache of the scope subtree.
 - **Define a role** (UC-004): create from a template version, adjust values, set allowances and assignable kinds; reset with a preview (RN-017).

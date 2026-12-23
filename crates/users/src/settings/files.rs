@@ -34,7 +34,7 @@
 
 //! The places where users keeps files: the profile picture of each person, which whoever signed in sees.
 
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::permissions::PROFILE_UPDATE_OWN;
 
@@ -49,6 +49,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["image/png", "image/jpeg", "image/gif", "image/webp"],
     upload_permission: PROFILE_UPDATE_OWN,
     readable: picture_readable,
+    owner: Some(FileOwner {
+        table: "profile_picture",
+        column: "file_id",
+    }),
 }];
 
 /// A profile picture is seen by whoever signed in, as their name is.

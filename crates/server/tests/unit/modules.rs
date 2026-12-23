@@ -121,3 +121,38 @@ fn only_outline_plugins_declare_outlines_one_each_named_as_their_plugin() {
     );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+#[test]
+fn every_file_area_says_which_column_of_its_module_owns_its_files() {
+    use kampus_db::schema::{Change, ForeignKey};
+    use kampus_server::wiring::registry::MODULES;
+    let references = |key: &ForeignKey, column: &str| {
+        key.columns == [column] && key.module == Some("files") && key.table == "file"
+    };
+    for module in MODULES {
+        for area in module.file_areas {
+            let owner = area
+                .owner
+                .unwrap_or_else(|| panic!("{} says no owner", area.code));
+            let linked = module
+                .steps
+                .iter()
+                .flat_map(|s| s.changes)
+                .any(|change| match change {
+                    Change::CreateTable(table) => {
+                        table.name == owner.table
+                            && table.foreign_keys.iter().any(|k| references(k, owner.column))
+                    }
+                    Change::AddForeignKey { table, foreign_key } => {
+                        *table == owner.table && references(foreign_key, owner.column)
+                    }
+                    _ => false,
+                });
+            assert!(
+                linked,
+                "{}: {}.{} references no file",
+                area.code, owner.table, owner.column
+            );
+        }
+    }
+}

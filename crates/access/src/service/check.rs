@@ -37,20 +37,26 @@
 //! 1. An undeclared or retired permission fails; an inactive principal fails.
 //! 2. A write in a frozen scope or below fails; "view as" never writes and stays in its scope.
 //! 3. The active grants of the actor on the scope and its ancestors count.
-//! 4. For each granted role, the value is the first override from the scope up to its campus, otherwise
-//!    the role's own value; guests and visitors never get a write or a risky permission.
+//! 4. For each granted role, a `forbid` of an override from the scope up to its campus, or of the role itself,
+//!    stays whatever a lower scope sets; otherwise the value is the first override, or the role's own value. Guests
+//!    and visitors never get a write or a risky permission.
 //! 5. Any `forbid` fails; otherwise one `allow` passes.
+//! 6. In a request made with an API token, the account of the token needs the token to carry the permission too.
+//!
+//! A check takes two queries whatever the depth of the scope and the roles of the actor, and the same two check many
+//! scopes at once.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::BTreeMap;
 
 use kampus_common::{Error, Result};
 use serde::Serialize;
+use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
+use super::acting::carried_by_token;
 use crate::model::PermissionKind;
 use crate::permissions::GUEST_TEMPLATE;
-use crate::service::scope::PathScope;
-use crate::{Access, Actor, GrantId, RoleId, ScopeId, ScopeKind, Value, sql};
+use crate::{Access, Actor, GrantId, RoleId, ScopeId, Value, sql};
 
 /// How one granted role was evaluated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -73,7 +79,7 @@ pub struct Decision {
     /// Whether the actor may.
     pub allowed: bool,
     /// Why: `allowed`, `no_allow`, `forbidden`, `guest_limit`, `frozen_scope`, `inactive_account`,
-    /// `view_as_limit` or `unknown_permission`.
+    /// `view_as_limit`, `token_scope` or `unknown_permission`.
     pub rule: &'static str,
     /// The permission checked.
     pub permission: String,
@@ -93,90 +99,62 @@ impl Decision {
     }
 }
 
-/// Where a permission holds for an actor within a scope and below it, among the scopes of the kinds a list reads, as
-/// it filters by it in its query: the scopes of those kinds where its answer may change, split by what a check there
-/// answers.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Granting {
-    /// The scope it was asked within.
-    pub within: ScopeId,
-    /// Where a check allows it: `within` when it does there, and scopes below it.
-    pub allowed: BTreeSet<ScopeId>,
-    /// The scopes below `within` where a check refuses it.
-    pub denied: BTreeSet<ScopeId>,
-}
-
-impl Granting {
-    /// Whether the permission holds in the last scope of a chain that goes down from just below `within`, each scope
-    /// the parent of the next and of the kinds it was asked for: the deepest scope of the chain that either list
-    /// names decides, and `within` when none does. It answers as a check there would.
-    #[must_use]
-    pub fn holds_along(&self, chain: &[ScopeId]) -> bool {
-        chain
-            .iter()
-            .fold(self.allowed.contains(&self.within), |holds, scope| {
-                if self.allowed.contains(scope) {
-                    true
-                } else if self.denied.contains(scope) {
-                    false
-                } else {
-                    holds
-                }
-            })
-    }
-}
-
-/// What a caller of [`Access::granting_in`] reads, as the scopes where an answer may change are looked for.
-struct Reading<'a> {
-    /// The kinds of scope it reads; no scope of another kind is looked for.
-    kinds: &'a [ScopeKind],
-    /// Whether the campuses below are looked for: campuses are read, and `within` is above them.
-    campuses: bool,
-    /// Whether the frozen categories below are looked for: the permission is a write, and categories are read.
-    frozen: bool,
-}
-
-/// What a scope below can do to the answer of a check, where a grant adds a role or an override sets a value.
-#[derive(Debug, Clone, Copy, Default)]
-struct Turn {
-    /// Whether a check may allow there what it refuses above.
-    may_allow: bool,
-    /// Whether a check may refuse there what it allows above.
-    may_refuse: bool,
-}
-
-/// The declared facts of a permission.
-struct Declared {
+/// What the declaration of a permission and the account of the actor say, whatever the scope.
+pub(super) struct Declared {
     /// Read or write.
-    kind: PermissionKind,
+    pub(super) kind: PermissionKind,
     /// Whether it has any risk.
-    risky: bool,
+    pub(super) risky: bool,
+    /// Whether the account behind the actor is active; a visitor has none.
+    pub(super) active: bool,
 }
 
-/// The values of a permission for the roles of a check.
-struct RoleValues {
-    /// For each role, the depth, scope and value of the nearest override.
-    overrides: HashMap<uuid::Uuid, (i32, uuid::Uuid, Value)>,
-    /// For each role, its own value.
-    own: HashMap<uuid::Uuid, Value>,
-    /// The roles made from the guest template.
-    guests: Vec<uuid::Uuid>,
-}
-
-/// A role held by the actor for this check.
-struct Held {
+/// A role the actor holds on the path of a scope, with the values the permission has for it there.
+pub(super) struct Held {
     /// The grant, if it is one.
     grant: Option<GrantId>,
     /// The role.
     role: RoleId,
     /// Where it is held.
     scope: ScopeId,
+    /// Whether it is a guest role.
+    guest: bool,
+    /// The value of the role itself.
+    own: Option<Value>,
+    /// The override that counts, up to the campus: a `forbid` wherever it is set, otherwise the nearest one.
+    set: Option<(Value, ScopeId)>,
 }
 
-/// `Ok` when the decision allows, `permission_denied` naming the permission and the deciding rule otherwise.
+impl Held {
+    /// The value of the permission for the role, and where an override set it. A `forbid` cannot be allowed again by
+    /// a lower scope, neither one an override sets nor the role's own.
+    fn value(&self) -> (Option<Value>, Option<ScopeId>) {
+        match self.set {
+            Some((Value::Forbid, scope)) => (Some(Value::Forbid), Some(scope)),
+            _ if self.own == Some(Value::Forbid) => (self.own, None),
+            Some((value, scope)) => (Some(value), Some(scope)),
+            None => (self.own, None),
+        }
+    }
+}
+
+/// What a check reads of one scope.
+pub(super) struct Facts {
+    /// Whether the scope or one above it is frozen.
+    pub(super) frozen: bool,
+    /// Whether the API token of the request carries the permission there; always without one.
+    pub(super) carried: bool,
+    /// The roles the actor holds on its path, nearest first.
+    pub(super) held: Vec<Held>,
+}
+
+/// `Ok` when the decision allows; otherwise `permission_denied` naming the permission and the deciding rule, or
+/// `access.token_scope` when the token of the request does not carry it.
 fn allowed(decision: &Decision, permission: &str) -> Result<()> {
     if decision.allowed {
         Ok(())
+    } else if decision.rule == "token_scope" {
+        Err(Error::permission_denied("access.token_scope").with_param("permission", permission))
     } else {
         Err(Error::permission_denied("access.denied")
             .with_param("permission", permission)
@@ -281,170 +259,87 @@ impl Access {
         scope: ScopeId,
         ignore_frozen: bool,
     ) -> Result<Decision> {
-        let Some(declared) = self.declared(conn, permission).await? else {
-            tracing::warn!(permission, "check of an undeclared or retired permission");
-            return Ok(Decision::refuse(permission, "unknown_permission"));
-        };
-        let path = self.path(conn, scope).await?;
-        self.evaluate_along(conn, actor, permission, &declared, &path, ignore_frozen)
-            .await
+        let carried = carried_by_token(actor, permission);
+        self.evaluate_carried(
+            conn,
+            actor,
+            permission,
+            scope,
+            (ignore_frozen, carried.as_deref()),
+        )
+        .await
     }
 
-    /// Evaluates a check of a declared permission in the first scope of a path read already, so that several
-    /// checks of one permission read its declaration once.
-    async fn evaluate_along(
+    /// Evaluates a check, as if the scope were not frozen when asked, with the scopes where the token of the request
+    /// carries the permission; none without a token.
+    pub(super) async fn evaluate_carried(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        scope: ScopeId,
+        (ignore_frozen, carried): (bool, Option<&[ScopeId]>),
+    ) -> Result<Decision> {
+        let Some(declared) = self.declared(conn, actor, permission).await? else {
+            return Ok(Decision::refuse(permission, "unknown_permission"));
+        };
+        let facts = self
+            .facts(conn, actor, permission, &[scope], carried)
+            .await?
+            .remove(&scope)
+            .ok_or_else(|| Error::not_found("access.scope_not_found"))?;
+        Ok(decide(actor, permission, &declared, &facts, ignore_frozen))
+    }
+
+    /// Whether a declared permission is allowed in each of some scopes, read at once; a scope that does not exist is
+    /// left out.
+    pub(super) async fn allowed_in_each(
         &self,
         conn: &mut PgConnection,
         actor: &Actor,
         permission: &str,
         declared: &Declared,
-        path: &[PathScope],
-        ignore_frozen: bool,
-    ) -> Result<Decision> {
-        let Some(held) = self.held(conn, actor, path, declared.kind).await? else {
-            let rule = if matches!(actor, Actor::ViewAs(..)) {
-                "view_as_limit"
-            } else {
-                "inactive_account"
-            };
-            return Ok(Decision::refuse(permission, rule));
-        };
-        if !ignore_frozen && declared.kind == PermissionKind::Write && path.iter().any(|s| s.frozen) {
-            return Ok(Decision::refuse(permission, "frozen_scope"));
-        }
-
-        let values = self.role_values(conn, permission, &held, path).await?;
-        let (overrides, own, guests) = (values.overrides, values.own, values.guests);
-
-        let visitor = matches!(actor, Actor::Visitor(_));
-        let limited = declared.kind == PermissionKind::Write || declared.risky;
-        let grants: Vec<GrantEvaluation> = held
+        scopes: &[ScopeId],
+    ) -> Result<Vec<(ScopeId, bool)>> {
+        let carried = carried_by_token(actor, permission);
+        Ok(self
+            .facts(conn, actor, permission, scopes, carried.as_deref())
+            .await?
             .iter()
-            .map(|h| {
-                let key = h.role.as_uuid();
-                let (value, set_at) = match overrides.get(&key) {
-                    Some((_, scope, value)) => (Some(*value), Some(ScopeId::from_uuid(*scope))),
-                    None => (own.get(&key).copied(), None),
-                };
-                let value = if limited && (visitor || guests.contains(&key)) {
-                    None
-                } else {
-                    value
-                };
-                GrantEvaluation {
-                    grant: h.grant,
-                    role: h.role,
-                    scope: h.scope,
-                    value,
-                    set_at,
-                }
+            .map(|(scope, facts)| {
+                let decision = decide(actor, permission, declared, facts, false);
+                (*scope, decision.allowed)
             })
-            .collect();
-
-        let (allowed, rule) = if grants.iter().any(|g| g.value == Some(Value::Forbid)) {
-            (false, "forbidden")
-        } else {
-            {
-                let allowed = grants.iter().any(|g| g.value == Some(Value::Allow));
-                (allowed, if allowed { "allowed" } else { "no_allow" })
-            }
-        };
-        let rule = if !allowed
-            && limited
-            && (visitor || grants.iter().any(|g| guests.contains(&g.role.as_uuid())))
-            && rule == "no_allow"
-        {
-            "guest_limit"
-        } else {
-            rule
-        };
-        Ok(Decision {
-            allowed,
-            rule,
-            permission: permission.to_owned(),
-            grants,
-        })
+            .collect())
     }
 
-    /// The values of a permission for the held roles: the nearest override up to the campus, the roles'
-    /// own values, and which roles are guest roles.
-    async fn role_values(
+    /// The declaration of a permission with the state of the account of the actor, or `None` when it is undeclared or
+    /// retired, which is reported.
+    pub(super) async fn declared(
         &self,
         conn: &mut PgConnection,
+        actor: &Actor,
         permission: &str,
-        held: &[Held],
-        path: &[PathScope],
-    ) -> Result<RoleValues> {
-        let roles: Vec<uuid::Uuid> = held.iter().map(|h| h.role.as_uuid()).collect();
-        let campus_depth = path
-            .iter()
-            .find(|s| s.kind == ScopeKind::Campus)
-            .map_or(i32::MAX, |s| s.depth);
-        let reachable: Vec<uuid::Uuid> = path
-            .iter()
-            .filter(|s| s.depth <= campus_depth)
-            .map(|s| s.id.as_uuid())
-            .collect();
-        let depth_of: HashMap<uuid::Uuid, i32> = path.iter().map(|s| (s.id.as_uuid(), s.depth)).collect();
-
-        let mut overrides: HashMap<uuid::Uuid, (i32, uuid::Uuid, Value)> = HashMap::new();
-        let rows = sqlx::query(sql(format!(
-            "select scope_id, role_id, value from {} where permission_code = $1 and role_id = any($2) and scope_id = any($3)",
-            self.table("permission_override")
-        )))
-        .bind(permission)
-        .bind(&roles)
-        .bind(&reachable)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        for row in rows {
-            let (scope, role): (uuid::Uuid, uuid::Uuid) = (row.get("scope_id"), row.get("role_id"));
-            let depth = depth_of.get(&scope).copied().unwrap_or(i32::MAX);
-            let value: Value = row.get::<String, _>("value").parse()?;
-            if overrides.get(&role).is_none_or(|(best, _, _)| depth < *best) {
-                overrides.insert(role, (depth, scope, value));
-            }
-        }
-        let own: HashMap<uuid::Uuid, Value> = sqlx::query(sql(format!(
-            "select role_id, value from {} where permission_code = $1 and role_id = any($2)",
-            self.table("role_permission")
-        )))
-        .bind(permission)
-        .bind(&roles)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?
-        .iter()
-        .map(|row| Ok((row.get("role_id"), row.get::<String, _>("value").parse()?)))
-        .collect::<Result<_>>()?;
-        let guests: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select r.id from {} r join {} t on t.id = r.template_id where t.code = $1 and r.id = any($2)",
-            self.table("role"),
-            self.table("role_template")
-        )))
-        .bind(GUEST_TEMPLATE)
-        .bind(&roles)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(RoleValues {
-            overrides,
-            own,
-            guests,
-        })
-    }
-
-    /// The declared facts of a permission, or `None` when it is undeclared or retired.
-    async fn declared(&self, conn: &mut PgConnection, permission: &str) -> Result<Option<Declared>> {
+    ) -> Result<Option<Declared>> {
+        let principal = match actor {
+            Actor::Principal(p) | Actor::ViewAs(p, _) => Some(p.as_uuid()),
+            Actor::Visitor(_) => None,
+        };
         let row = sqlx::query(sql(format!(
-            "select kind, cardinality(risks) > 0 as risky from {} where code = $1 and retired_at is null",
+            "select kind, cardinality(risks) > 0 as risky,
+                    ($2::uuid is null or exists (select 1 from {} where id = $2 and active)) as active
+             from {} where code = $1 and retired_at is null",
+            self.table("principal"),
             self.table("permission")
         )))
         .bind(permission)
+        .bind(principal)
         .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?;
+        if row.is_none() {
+            tracing::warn!(permission, "check of an undeclared or retired permission");
+        }
         Ok(row.map(|row| Declared {
             kind: if row.get::<String, _>("kind") == "write" {
                 PermissionKind::Write
@@ -452,341 +347,75 @@ impl Access {
                 PermissionKind::Read
             },
             risky: row.get("risky"),
+            active: row.get("active"),
         }))
     }
 
-    /// The roles the actor holds on the path, or `None` when the actor may not act at all here.
-    async fn held(
-        &self,
-        conn: &mut PgConnection,
-        actor: &Actor,
-        path: &[PathScope],
-        kind: PermissionKind,
-    ) -> Result<Option<Vec<Held>>> {
-        let ids: Vec<uuid::Uuid> = path.iter().map(|s| s.id.as_uuid()).collect();
-        match *actor {
-            Actor::Principal(principal) => {
-                if !self.principal_active(conn, principal).await? {
-                    return Ok(None);
-                }
-                let rows = sqlx::query(sql(format!(
-                    "select id, role_id, scope_id from {} where principal_id = $1 and scope_id = any($2)
-                     and valid_from <= $3 and (valid_until is null or valid_until > $3)",
-                    self.table("grant")
-                )))
-                .bind(principal.as_uuid())
-                .bind(&ids)
-                .bind(self.now().as_offset_date_time())
-                .fetch_all(conn)
-                .await
-                .map_err(kampus_db::classify)?;
-                Ok(Some(
-                    rows.iter()
-                        .map(|row| Held {
-                            grant: Some(GrantId::from_uuid(row.get("id"))),
-                            role: RoleId::from_uuid(row.get("role_id")),
-                            scope: ScopeId::from_uuid(row.get("scope_id")),
-                        })
-                        .collect(),
-                ))
-            }
-            Actor::Visitor(campus) => {
-                if !ids.contains(&campus.as_uuid()) {
-                    return Ok(Some(Vec::new()));
-                }
-                let roles: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                    "select r.id from {} r join {} t on t.id = r.template_id where t.code = $1 and r.campus_id = $2",
-                    self.table("role"),
-                    self.table("role_template")
-                )))
-                .bind(GUEST_TEMPLATE)
-                .bind(campus.as_uuid())
-                .fetch_all(conn)
-                .await
-                .map_err(kampus_db::classify)?;
-                Ok(Some(
-                    roles
-                        .into_iter()
-                        .map(|role| Held {
-                            grant: None,
-                            role: RoleId::from_uuid(role),
-                            scope: campus,
-                        })
-                        .collect(),
-                ))
-            }
-            Actor::ViewAs(principal, session) => {
-                if kind == PermissionKind::Write || !self.principal_active(conn, principal).await? {
-                    return Ok(None);
-                }
-                let row = sqlx::query(sql(format!(
-                    "select scope_id, role_id from {} where id = $1 and principal_id = $2 and ended_at is null",
-                    self.table("view_as_session")
-                )))
-                .bind(session.as_uuid())
-                .bind(principal.as_uuid())
-                .fetch_optional(conn)
-                .await
-                .map_err(kampus_db::classify)?;
-                let Some(row) = row else { return Ok(None) };
-                let scope: uuid::Uuid = row.get("scope_id");
-                if !ids.contains(&scope) {
-                    return Ok(None);
-                }
-                Ok(Some(vec![Held {
-                    grant: None,
-                    role: RoleId::from_uuid(row.get("role_id")),
-                    scope: ScopeId::from_uuid(scope),
-                }]))
-            }
-        }
-    }
-
-    /// Whether a principal exists and is active.
-    async fn principal_active(&self, conn: &mut PgConnection, principal: crate::PrincipalId) -> Result<bool> {
-        let active: Option<bool> = sqlx::query_scalar(sql(format!(
-            "select active from {} where id = $1",
-            self.table("principal")
-        )))
-        .bind(principal.as_uuid())
-        .fetch_optional(conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(active == Some(true))
-    }
-
-    /// The scopes, among those under the actor's grants, where a permission is allowed: what a list
-    /// filters by in its query, before paging.
-    ///
-    /// # Errors
-    ///
-    /// An `unavailable` error when the database fails.
-    pub async fn allowed_scopes(&self, actor: &Actor, permission: &str) -> Result<Vec<ScopeId>> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let roots: Vec<uuid::Uuid> = match *actor {
-            Actor::Principal(principal) => sqlx::query_scalar(sql(format!(
-                "select distinct scope_id from {} where principal_id = $1 and valid_from <= $2 and (valid_until is null or valid_until > $2)",
-                self.table("grant")
-            )))
-            .bind(principal.as_uuid())
-            .bind(self.now().as_offset_date_time())
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(kampus_db::classify)?,
-            Actor::Visitor(campus) => vec![campus.as_uuid()],
-            Actor::ViewAs(..) => Vec::new(),
-        };
-        let candidates: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select distinct descendant_id from {} where ancestor_id = any($1)",
-            self.table("scope_closure")
-        )))
-        .bind(&roots)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let mut allowed = Vec::new();
-        for candidate in candidates {
-            let scope = ScopeId::from_uuid(candidate);
-            if self
-                .evaluate(&mut conn, actor, permission, scope, false)
-                .await?
-                .allowed
-            {
-                allowed.push(scope);
-            }
-        }
-        allowed.sort();
-        Ok(allowed)
-    }
-
-    /// Where an actor holds a permission within a scope and below it, among the scopes of the kinds a list reads, read
-    /// on the caller's connection so that the list filters by it in its query before paging. `within` is checked, and
-    /// so is every scope of those kinds below it where the answer may change:
-    ///
-    /// - a grant of the actor whose role allows or forbids the permission there, by its own value or by an override on
-    ///   the scope of the grant or above it (never one whose role does neither, as the grants of a learner's
-    ///   enrolments);
-    /// - an override of the permission for a role the actor holds (the guest roles of a visitor, the role of "view
-    ///   as"), which covers the overrides below a grant;
-    /// - the scope of a "view as" session;
-    /// - a campus, when `within` is a platform or a tenant;
-    /// - for a write, a frozen category, where a write is refused, and so below it.
-    ///
-    /// Between two of them the answer stays the same along a chain of those kinds, which [`Granting::holds_along`]
-    /// relies on; when none of those that could change the answer of `within` does, the others are not checked. The
-    /// cost is one check per such scope, however large the tree. Only categories are named for being frozen: a frozen
-    /// scope of another kind, as an archived course, is not, and a write there is refused only by its own check.
-    ///
-    /// # Errors
-    ///
-    /// A `not_found` error for an unknown scope, an `unavailable` error when the database fails.
-    pub async fn granting_in(
+    /// What a check reads of each of some scopes, in one query: the roles the actor holds on the path of the scope
+    /// (the active grants of a principal, the guest roles of a visitor in its campus, the role of an open "view as"
+    /// session) with their values, whether the path is frozen and whether the token carries the permission on it. A
+    /// scope that does not exist is left out.
+    async fn facts(
         &self,
         conn: &mut PgConnection,
         actor: &Actor,
         permission: &str,
-        within: ScopeId,
-        kinds: &[ScopeKind],
-    ) -> Result<Granting> {
-        let mut granting = Granting {
-            within,
-            allowed: BTreeSet::new(),
-            denied: BTreeSet::new(),
-        };
-        let Some(declared) = self.declared(conn, permission).await? else {
-            tracing::warn!(permission, "check of an undeclared or retired permission");
-            return Ok(granting);
-        };
-        let path = self.path(conn, within).await?;
-        let at_within = self
-            .evaluate_along(conn, actor, permission, &declared, &path, false)
-            .await?;
-        if at_within.allowed {
-            granting.allowed.insert(within);
-        }
-        if at_within.rule == "inactive_account" {
-            return Ok(granting);
-        }
-        let reading = Reading {
-            kinds,
-            campuses: kinds.contains(&ScopeKind::Campus)
-                && path
-                    .first()
-                    .is_some_and(|s| s.kind.rank() < ScopeKind::Campus.rank()),
-            frozen: declared.kind == PermissionKind::Write && kinds.contains(&ScopeKind::Category),
-        };
-        let (first, rest): (Vec<_>, Vec<_>) = self
-            .turns_in(conn, actor, permission, within, &reading)
-            .await?
-            .into_iter()
-            .partition(|(_, turn)| {
-                if at_within.allowed {
-                    turn.may_refuse
-                } else {
-                    turn.may_allow
-                }
-            });
-        self.place_in(conn, actor, permission, &declared, first, &mut granting)
-            .await?;
-        let turned = if at_within.allowed {
-            !granting.denied.is_empty()
-        } else {
-            !granting.allowed.is_empty()
-        };
-        if turned {
-            self.place_in(conn, actor, permission, &declared, rest, &mut granting)
-                .await?;
-        }
-        Ok(granting)
-    }
-
-    /// Checks each scope and adds it to those where the permission is allowed or to those where it is refused.
-    async fn place_in(
-        &self,
-        conn: &mut PgConnection,
-        actor: &Actor,
-        permission: &str,
-        declared: &Declared,
-        scopes: Vec<(ScopeId, Turn)>,
-        granting: &mut Granting,
-    ) -> Result<()> {
-        for (scope, _) in scopes {
-            let path = self.path(conn, scope).await?;
-            if self
-                .evaluate_along(conn, actor, permission, declared, &path, false)
-                .await?
-                .allowed
-            {
-                granting.allowed.insert(scope);
-            } else {
-                granting.denied.insert(scope);
-            }
-        }
-        Ok(())
-    }
-
-    /// The scopes of the kinds read below `within` where the answer of a check may change for an actor, in one query:
-    /// the grants of a principal whose role allows or forbids the permission on the scope of the grant or above it,
-    /// the overrides of the permission for a role the actor holds, the scope of a "view as" session, and, when the
-    /// reading asks for them, the campuses and the frozen categories. Campuses and frozen categories are found through
-    /// the index on the kind and the frozen state of a scope, never by walking the scopes below `within`.
-    async fn turns_in(
-        &self,
-        conn: &mut PgConnection,
-        actor: &Actor,
-        permission: &str,
-        within: ScopeId,
-        reading: &Reading<'_>,
-    ) -> Result<BTreeMap<ScopeId, Turn>> {
+        scopes: &[ScopeId],
+        carried: Option<&[ScopeId]>,
+    ) -> Result<BTreeMap<ScopeId, Facts>> {
         let (principal, session, visitor) = match *actor {
             Actor::Principal(principal) => (Some(principal.as_uuid()), None, None),
             Actor::ViewAs(principal, session) => (None, Some((session.as_uuid(), principal.as_uuid())), None),
             Actor::Visitor(campus) => (None, None, Some(campus.as_uuid())),
         };
-        let (scope, closure) = (self.table("scope"), self.table("scope_closure"));
-        let below = |kind: &str, frozen: &str, turn: &str| {
-            format!(
-                " union all
-                 select s.id, {turn} from {scope} s
-                 where s.kind = '{kind}'{frozen} and exists (select 1 from {closure} c
-                     where c.ancestor_id = $1 and c.descendant_id = s.id and c.depth > 0)"
-            )
-        };
-        let campuses = if reading.campuses {
-            below("campus", "", "true, true")
-        } else {
-            String::new()
-        };
-        let frozen = if reading.frozen {
-            below("category", " and s.frozen", "false, true")
-        } else {
-            String::new()
-        };
-        let kinds: Vec<&str> = reading.kinds.iter().map(|k| k.as_str()).collect();
+        let asked: Vec<uuid::Uuid> = scopes.iter().map(ScopeId::as_uuid).collect();
+        let carried: Option<Vec<uuid::Uuid>> = carried.map(|c| c.iter().map(ScopeId::as_uuid).collect());
         let rows = sqlx::query(sql(format!(
-            "with roles as (
-                 select g.role_id from {grant} g
+            "with held as materialized (
+                 select g.id as grant_id, g.role_id, g.scope_id from {grant} g
                  where g.principal_id = $3 and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
-                 union
-                 select v.role_id from {view_as} v where v.id = $5 and v.principal_id = $6 and v.ended_at is null
-                 union
-                 select r.id from {role} r join {template} t on t.id = r.template_id where t.code = $8 and r.campus_id = $7
+                 union all
+                 select null, v.role_id, v.scope_id from {view_as} v
+                 where v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                 union all
+                 select null, r.id, r.campus_id from {role} r join {template} t on t.id = r.template_id
+                 where t.code = $8 and r.campus_id = $7
+             ),
+             asked as (
+                 select s.id, s.campus_id,
+                     exists (select 1 from {closure} c join {scope} a on a.id = c.ancestor_id
+                         where c.descendant_id = s.id and a.frozen) as frozen,
+                     ($9::uuid[] is null or exists (select 1 from {closure} c
+                         where c.descendant_id = s.id and c.ancestor_id = any($9))) as carried
+                 from {scope} s where s.id = any($1)
              )
-             select t.scope_id, t.may_allow, t.may_refuse from (
-                 select g.scope_id,
-                     exists (select 1 from {own} p where p.role_id = g.role_id and p.permission_code = $2
-                         and p.value = 'allow')
-                         or exists (select 1 from {overrides} o join {closure} u on u.ancestor_id = o.scope_id
-                             where u.descendant_id = g.scope_id and o.role_id = g.role_id and o.permission_code = $2
-                             and o.value = 'allow') as may_allow,
-                     exists (select 1 from {own} p where p.role_id = g.role_id and p.permission_code = $2
-                         and p.value = 'forbid')
-                         or exists (select 1 from {overrides} o join {closure} u on u.ancestor_id = o.scope_id
-                             where u.descendant_id = g.scope_id and o.role_id = g.role_id and o.permission_code = $2
-                             and o.value = 'forbid') as may_refuse
-                 from {grant} g join {closure} c on c.descendant_id = g.scope_id
-                 where c.ancestor_id = $1 and c.depth > 0 and g.principal_id = $3
-                     and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
-                 union all
-                 select o.scope_id, o.value <> 'forbid', o.value <> 'allow'
-                 from {overrides} o join {closure} c on c.descendant_id = o.scope_id
-                 where c.ancestor_id = $1 and c.depth > 0 and o.permission_code = $2
-                     and o.role_id in (select role_id from roles)
-                 union all
-                 select v.scope_id, true, true from {view_as} v join {closure} c on c.descendant_id = v.scope_id
-                 where c.ancestor_id = $1 and c.depth > 0 and v.id = $5 and v.principal_id = $6 and v.ended_at is null
-                 {campuses}{frozen}
-             ) t (scope_id, may_allow, may_refuse)
-             join {scope} s on s.id = t.scope_id
-             where s.kind = any($9::text[])",
+             select a.id, a.frozen, a.carried, h.grant_id, h.role_id, h.scope_id, h.guest, h.own,
+                 o.value as set_value, o.scope_id as set_at
+             from asked a
+             left join lateral (
+                 select x.grant_id, x.role_id, x.scope_id, c.depth, t.code = $8 as guest,
+                     (select p.value from {own} p where p.role_id = x.role_id and p.permission_code = $2) as own
+                 from held x join {closure} c on c.descendant_id = a.id and c.ancestor_id = x.scope_id
+                 join {role} r on r.id = x.role_id join {template} t on t.id = r.template_id
+             ) h on true
+             left join lateral (
+                 select v.value, v.scope_id from {closure} c
+                 join {overrides} v on v.scope_id = c.ancestor_id and v.role_id = h.role_id and v.permission_code = $2
+                 join {scope} s on s.id = v.scope_id
+                 where c.descendant_id = a.id and (a.campus_id is null or s.campus_id is not null)
+                 order by v.value = 'forbid' desc, c.depth limit 1
+             ) o on true
+             order by a.id, h.depth, h.grant_id",
             grant = self.table("grant"),
             view_as = self.table("view_as_session"),
             role = self.table("role"),
             template = self.table("role_template"),
             own = self.table("role_permission"),
             overrides = self.table("permission_override"),
+            scope = self.table("scope"),
+            closure = self.table("scope_closure"),
         )))
-        .bind(within.as_uuid())
+        .bind(&asked)
         .bind(permission)
         .bind(principal)
         .bind(self.now().as_offset_date_time())
@@ -794,17 +423,97 @@ impl Access {
         .bind(session.map(|(_, principal)| principal))
         .bind(visitor)
         .bind(GUEST_TEMPLATE)
-        .bind(&kinds)
+        .bind(&carried)
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut turns: BTreeMap<ScopeId, Turn> = BTreeMap::new();
-        for row in rows {
-            let turn = turns.entry(ScopeId::from_uuid(row.get("scope_id"))).or_default();
-            turn.may_allow |= row.get::<bool, _>("may_allow");
-            turn.may_refuse |= row.get::<bool, _>("may_refuse");
+        let mut facts: BTreeMap<ScopeId, Facts> = BTreeMap::new();
+        for row in &rows {
+            let of = facts
+                .entry(ScopeId::from_uuid(row.get("id")))
+                .or_insert_with(|| Facts {
+                    frozen: row.get("frozen"),
+                    carried: row.get("carried"),
+                    held: Vec::new(),
+                });
+            if let Some(role) = row.get::<Option<uuid::Uuid>, _>("role_id") {
+                of.held.push(held(row, RoleId::from_uuid(role))?);
+            }
         }
-        turns.retain(|_, turn| turn.may_allow || turn.may_refuse);
-        Ok(turns)
+        Ok(facts)
+    }
+}
+
+/// A role held, from a row of what a check reads.
+pub(super) fn held(row: &PgRow, role: RoleId) -> Result<Held> {
+    let value = |column: &str| {
+        row.get::<Option<String>, _>(column)
+            .map(|v| v.parse::<Value>())
+            .transpose()
+    };
+    let id = |column: &str| row.get::<Option<uuid::Uuid>, _>(column);
+    Ok(Held {
+        grant: id("grant_id").map(GrantId::from_uuid),
+        role,
+        scope: ScopeId::from_uuid(row.get("scope_id")),
+        guest: row.get("guest"),
+        own: value("own")?,
+        set: value("set_value")?.zip(id("set_at").map(ScopeId::from_uuid)),
+    })
+}
+
+/// Decides a check from what was read of its permission and its scope.
+pub(super) fn decide(
+    actor: &Actor,
+    permission: &str,
+    declared: &Declared,
+    facts: &Facts,
+    ignore_frozen: bool,
+) -> Decision {
+    let viewing = matches!(actor, Actor::ViewAs(..));
+    let write = declared.kind == PermissionKind::Write;
+    if viewing && (write || !declared.active || facts.held.is_empty()) {
+        return Decision::refuse(permission, "view_as_limit");
+    }
+    if !declared.active {
+        return Decision::refuse(permission, "inactive_account");
+    }
+    if !facts.carried {
+        return Decision::refuse(permission, "token_scope");
+    }
+    if !ignore_frozen && write && facts.frozen {
+        return Decision::refuse(permission, "frozen_scope");
+    }
+    let visitor = matches!(actor, Actor::Visitor(_));
+    let limited = write || declared.risky;
+    let grants: Vec<GrantEvaluation> = facts
+        .held
+        .iter()
+        .map(|h| {
+            let (value, set_at) = h.value();
+            GrantEvaluation {
+                grant: h.grant,
+                role: h.role,
+                scope: h.scope,
+                value: value.filter(|_| !(limited && (visitor || h.guest))),
+                set_at,
+            }
+        })
+        .collect();
+    let has = |value: Value| grants.iter().any(|g| g.value == Some(value));
+    let (allowed, rule) = if has(Value::Forbid) {
+        (false, "forbidden")
+    } else if has(Value::Allow) {
+        (true, "allowed")
+    } else if limited && (visitor || facts.held.iter().any(|h| h.guest)) {
+        (false, "guest_limit")
+    } else {
+        (false, "no_allow")
+    };
+    Decision {
+        allowed,
+        rule,
+        permission: permission.to_owned(),
+        grants,
     }
 }

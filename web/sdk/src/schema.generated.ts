@@ -144,7 +144,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The roles granted in a scope itself, newest first */
+        /** The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`) */
         get: operations["get_access_scopes_scope_grants"];
         put?: never;
         /** Grant a role to a principal in a scope */
@@ -5405,7 +5405,7 @@ export type components = {
             permission: string;
             /**
              * @description Why: `allowed`, `no_allow`, `forbidden`, `guest_limit`, `frozen_scope`, `inactive_account`,
-             *     `view_as_limit` or `unknown_permission`.
+             *     `view_as_limit`, `token_scope` or `unknown_permission`.
              */
             rule: string;
         };

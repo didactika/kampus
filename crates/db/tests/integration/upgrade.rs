@@ -297,3 +297,21 @@ async fn modules_must_declare_their_steps_in_order() {
         (ErrorKind::Internal, "db.steps_invalid")
     );
 }
+
+#[tokio::test]
+async fn an_installation_with_one_connection_per_process_upgrades() {
+    let several = installation().await;
+    let url = std::env::var("KAMPUS_TEST_DATABASE_URL").unwrap();
+    let db = Database::connect(&url, several.prefix().clone(), 1)
+        .await
+        .unwrap();
+    let modules = [PEOPLE, NOTES_V3];
+    let upgrader = Upgrader::new(&db, &modules, "0.1.0");
+    let report = tokio::time::timeout(std::time::Duration::from_secs(20), upgrader.apply(true))
+        .await
+        .expect("the lock does not take the only connection")
+        .unwrap();
+    assert!(report.installed);
+    db.close().await;
+    drop_installation(&several).await;
+}

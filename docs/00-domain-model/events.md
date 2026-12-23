@@ -29,7 +29,7 @@ Module `kampus-events` (level 0, [architecture](../03-design/architecture.md#mod
 | --- | --- |
 | RN-137 | Every event type is declared with a versioned payload schema; publishing an undeclared type or an invalid payload fails the operation in development and is reported in production. |
 | RN-138 | Events are written to the outbox in the transaction of the change and dispatched only after commit; a rolled-back change publishes nothing (DEC-016). |
-| RN-139 | Each listener receives each event at least once, is idempotent by event id, and runs with retries and back-off; after the last attempt the delivery is **dead** and visible to administrators, who can replay it. A failing listener never affects the operation or other listeners. |
+| RN-139 | Each listener receives each event at least once, is idempotent by event id, and runs with retries and back-off; after the last attempt the delivery is **dead** and visible to administrators, who can replay it. A failing listener never affects the operation or other listeners. A listener that answers `not_found` has nothing left to do, since what the event is about was deleted after it happened: the delivery is closed and keeps the answer. |
 | RN-140 | Events about the same object are delivered to a listener in the order they happened (ordering key = object id). |
 | RN-141 | A chain of events triggered by listeners is limited in depth (10 by default); exceeding it stops the chain and is reported. |
 | RN-142 | Listeners of disabled plugins and modules are not called; their deliveries are paused, not lost. |

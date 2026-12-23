@@ -33,14 +33,17 @@
 // ------------------------------------------------------------------------------
 
 //! The queue: jobs are enqueued in the transaction that needs them, claimed with `FOR UPDATE SKIP
-//! LOCKED` under a lease as long as their timeout, and retried with back-off until they run out of
-//! attempts and fail with their error. "Now" is always the database clock.
+//! LOCKED` under a short lease their worker renews while it runs them, and retried with back-off until they run out
+//! of attempts and fail with their error. "Now" is always the database clock.
 
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use serde_json::Value;
 use sqlx::{PgConnection, Row};
 
 use crate::{JobId, Tasks, sql};
+
+/// How long a worker holds a job without renewing it, in seconds: how soon the job of a worker that died runs again.
+const LEASE_SECONDS: u32 = 60;
 
 /// A job a worker claimed.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +75,8 @@ pub(crate) enum Ended {
     Failed(String),
     /// It ran past its timeout.
     TimedOut,
+    /// The process stopped before it ended; the attempt does not count.
+    Interrupted,
 }
 
 impl Tasks {
@@ -132,7 +137,8 @@ impl Tasks {
         Ok(id)
     }
 
-    /// Puts back in the queue the jobs whose lease expired, because their worker stopped.
+    /// Puts back in the queue the jobs whose lease expired, because their worker stopped; one someone asked to cancel
+    /// is cancelled instead.
     pub(crate) async fn recover_lost(&self) -> Result<u64> {
         let mut tx = self.db.begin().await?;
         sqlx::query(sql(format!(
@@ -145,7 +151,9 @@ impl Tasks {
         .await
         .map_err(kampus_db::classify)?;
         let recovered = sqlx::query(sql(format!(
-            "update {} set state = 'queued', lease_until = null, worker = null, available_at = now()
+            "update {} set state = case when cancel_requested then 'cancelled' else 'queued' end,
+                 finished_at = case when cancel_requested then now() else null end,
+                 lease_until = null, worker = null, available_at = now()
              where state = 'running' and lease_until < now()",
             self.table("job")
         )))
@@ -162,7 +170,7 @@ impl Tasks {
         let mut tx = self.db.begin().await?;
         let row = sqlx::query(sql(format!(
             "update {jobs} j set state = 'running', attempts = j.attempts + 1, worker = $1,
-                 lease_until = now() + make_interval(secs => t.timeout_seconds)
+                 lease_until = now() + make_interval(secs => {LEASE_SECONDS})
              from {types} t
              where t.code = j.type_code and j.id = (
                  select q.id from {jobs} q where q.state = 'queued' and q.available_at <= now()
@@ -216,17 +224,38 @@ impl Tasks {
         }))
     }
 
+    /// Renews the lease of a job while it runs; false when the job is no longer of this attempt, because its lease
+    /// expired and it was taken again.
+    pub(crate) async fn renew(&self, job: &Claimed) -> Result<bool> {
+        let renewed = sqlx::query(sql(format!(
+            "update {} j set lease_until = now() + make_interval(secs => {LEASE_SECONDS})
+             where j.id = $1 and j.state = 'running'
+                 and exists (select 1 from {} a where a.id = $2 and a.ended_at is null)",
+            self.table("job"),
+            self.table("attempt")
+        )))
+        .bind(job.id.as_uuid())
+        .bind(job.attempt_id)
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        Ok(renewed > 0)
+    }
+
     /// Records how an attempt ended: a success finishes the job, a cancellation asked for meanwhile
-    /// cancels it, and a failure retries it with back-off or fails it for good.
+    /// cancels it, and a failure retries it with back-off or fails it for good. An attempt that lost its lease, so
+    /// that the job was taken again, changes nothing.
     pub(crate) async fn finish(&self, job: &Claimed, ended: Ended) -> Result<()> {
         let (outcome, error) = match &ended {
             Ended::Succeeded => ("succeeded", None),
             Ended::Failed(error) => ("failed", Some(error.clone())),
             Ended::TimedOut => ("timed_out", Some("the run went past its timeout".to_owned())),
+            Ended::Interrupted => ("lost", None),
         };
         let mut tx = self.db.begin().await?;
-        sqlx::query(sql(format!(
-            "update {} set ended_at = now(), outcome = $2, error = $3 where id = $1",
+        let mine = sqlx::query(sql(format!(
+            "update {} set ended_at = now(), outcome = $2, error = $3 where id = $1 and ended_at is null",
             self.table("attempt")
         )))
         .bind(job.attempt_id)
@@ -234,37 +263,44 @@ impl Tasks {
         .bind(&error)
         .execute(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
-        let jobs = self.table("job");
-        let statement = match ended {
-            Ended::Succeeded => format!(
-                "update {jobs} set state = case when cancel_requested then 'cancelled' else 'succeeded' end,
-                 progress = case when cancel_requested then progress else 100 end,
-                 finished_at = now(), lease_until = null where id = $1"
-            ),
-            Ended::Failed(_) | Ended::TimedOut if job.attempt >= job.max_attempts => format!(
-                "update {jobs} set state = 'failed', last_error = $2, finished_at = now(), lease_until = null where id = $1"
-            ),
-            Ended::Failed(_) | Ended::TimedOut => format!(
-                "update {jobs} set state = case when cancel_requested then 'cancelled' else 'queued' end,
-                 last_error = $2, lease_until = null, worker = null,
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        if mine == 0 {
+            tracing::warn!(job = %job.id, type_code = job.type_code, "a job was taken again before its run ended");
+            return Ok(());
+        }
+        let failed = job.attempt >= job.max_attempts;
+        let change = match ended {
+            Ended::Succeeded => {
+                "state = case when cancel_requested then 'cancelled' else 'succeeded' end,
+                 progress = case when cancel_requested then progress else 100 end, finished_at = now()"
+            }
+            Ended::Failed(_) | Ended::TimedOut if failed => {
+                "state = 'failed', last_error = $2, finished_at = now()"
+            }
+            Ended::Failed(_) | Ended::TimedOut => {
+                "state = case when cancel_requested then 'cancelled' else 'queued' end, last_error = $2, worker = null,
                  finished_at = case when cancel_requested then now() else null end,
-                 available_at = now() + make_interval(secs => $3::double precision)
-                 where id = $1"
-            ),
+                 available_at = now() + make_interval(secs => $3::double precision)"
+            }
+            Ended::Interrupted => {
+                "state = case when cancel_requested then 'cancelled' else 'queued' end, attempts = attempts - 1,
+                 worker = null, finished_at = case when cancel_requested then now() else null end"
+            }
         };
         let backoff = f64::from(job.backoff_seconds) * 2_f64.powi(job.attempt - 1);
-        sqlx::query(sql(statement))
-            .bind(job.id.as_uuid())
-            .bind(&error)
-            .bind(backoff)
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
+        sqlx::query(sql(format!(
+            "update {} set {change}, lease_until = null where id = $1",
+            self.table("job")
+        )))
+        .bind(job.id.as_uuid())
+        .bind(&error)
+        .bind(backoff)
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
         tx.commit().await.map_err(kampus_db::classify)?;
-        if job.attempt >= job.max_attempts
-            && let Some(error) = error
-        {
+        if let (true, Some(error)) = (failed, error) {
             tracing::error!(job = %job.id, type_code = job.type_code, error, "job failed after its last attempt");
         }
         Ok(())

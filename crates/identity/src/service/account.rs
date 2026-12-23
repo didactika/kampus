@@ -49,6 +49,9 @@ pub(crate) const COLUMNS: &str =
     "id, campus_id, scope_id, kind, username, email, email_verified_at, status, status_reason,
     last_sign_in_at, deletion_due_at, pseudonym, pending_email, version";
 
+/// How many messages an address receives per hour at most for the sign-ups made with it.
+const LINKS_PER_HOUR: i64 = 3;
+
 /// A sign-up request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignUp {
@@ -404,8 +407,9 @@ impl Identity {
         Ok(())
     }
 
-    /// The stored part of a sign-up: the account and its link, or what to tell the existing owner. A
-    /// concurrent sign-up with the same email fails here with a unique violation.
+    /// The stored part of a sign-up: the account and its link, or what to tell the existing owner; nothing when the
+    /// address was written to several times in the last hour. A concurrent sign-up with the same email fails here with a
+    /// unique violation.
     async fn sign_up_in(
         &self,
         campus: ScopeId,
@@ -413,6 +417,12 @@ impl Identity {
         email: &str,
     ) -> Result<Option<(AccountId, Notice)>> {
         let mut tx = self.db.begin().await?;
+        if !self
+            .may_write_in(&mut tx, campus, &format!("sign_up:{email}"), LINKS_PER_HOUR)
+            .await?
+        {
+            return Ok(None);
+        }
         let notice = match self.find_in(&mut tx, campus, email).await? {
             Some(existing) if existing.status == AccountStatus::PendingConfirmation => {
                 let token = self

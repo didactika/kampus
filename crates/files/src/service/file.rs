@@ -48,12 +48,18 @@ use crate::{File, FileId, Files, sql};
 impl Files {
     /// A file as stored, whoever asks.
     pub(crate) async fn stored(&self, id: FileId) -> Result<File> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.stored_in(&mut conn, id).await
+    }
+
+    /// A file as stored, whoever asks, read on a connection the caller holds.
+    async fn stored_in(&self, conn: &mut PgConnection, id: FileId) -> Result<File> {
         let row = sqlx::query(sql(format!(
             "select {COLUMNS} from {} f where f.id = $1",
             self.table("file")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("files.file_not_found"))?;
@@ -208,7 +214,7 @@ impl Files {
         id: FileId,
         scope: kampus_access::ScopeId,
     ) -> Result<File> {
-        let source = self.stored(id).await?;
+        let source = self.stored_in(&mut *conn, id).await?;
         if !source.attached {
             return Err(Error::conflict("files.not_attached"));
         }

@@ -86,9 +86,13 @@ impl Widget {
     }
 
     /// The settings of a placement with the defaults of what it leaves out, and without those the widget no longer
-    /// declares, so a widget that drops a setting never breaks a page or its next save.
+    /// declares or whose value no longer is of the kind it declares, so a new version of a widget never breaks a page
+    /// or its next save, and never receives a value it does not expect.
     fn with_defaults(&self, mut settings: BTreeMap<String, Value>) -> BTreeMap<String, Value> {
-        settings.retain(|key, _| self.setting(key).is_some());
+        settings.retain(|key, value| {
+            self.setting(key)
+                .is_some_and(|declared| matches!(values::problem(declared, value), None | Some("required")))
+        });
         for declared in &self.settings {
             if let (Some(key), Some(default)) = (
                 declared.get("key").and_then(Value::as_str),
@@ -285,7 +289,8 @@ impl Customise {
     ///
     /// # Errors
     ///
-    /// `not_found` (`customise.page_kind_unknown`) for a page kind no module declares, `permission_denied` for a
+    /// `not_found` (`customise.page_kind_unknown`) for a page kind no module declares and (`customise.page_not_found`)
+    /// for the page of something the actor does not see, such as a hidden course, `permission_denied` for a
     /// personal page of someone else read by who may not arrange it there and for a preview by who may not arrange
     /// the page, `validation` (`customise.preview_person`) for a preview of a personal page as someone it does not
     /// belong to.
@@ -349,6 +354,9 @@ impl Customise {
         preview: Option<PrincipalId>,
     ) -> Result<()> {
         let personal = self.personal(page_kind);
+        if !personal && !self.audiences.sees(actor, scope).await? {
+            return Err(Error::not_found("customise.page_not_found"));
+        }
         let own = owner.is_some_and(|o| principal(actor) == Some(o.as_uuid()));
         if preview.is_none() && (!personal || owner.is_none() || own) {
             return Ok(());
@@ -444,6 +452,7 @@ impl Customise {
         rows: &[sqlx::postgres::PgRow],
     ) -> Result<Vec<(Placement, bool)>> {
         let mut placements: Vec<(Placement, bool)> = Vec::new();
+        let mut held: BTreeMap<String, bool> = BTreeMap::new();
         for row in rows {
             let declared = widget(row, "declared");
             let Some(sizes) = declared.sizes.get(page_kind) else {
@@ -456,8 +465,13 @@ impl Customise {
                 continue;
             }
             let permission: Option<String> = row.get("permission");
-            if !self.holds(actor, permission.as_deref(), scope).await? {
-                continue;
+            if let Some(code) = &permission {
+                if !held.contains_key(code) {
+                    held.insert(code.clone(), self.holds(actor, Some(code), scope).await?);
+                }
+                if !held[code] {
+                    continue;
+                }
             }
             let settings: BTreeMap<String, Value> =
                 serde_json::from_value(row.get("settings")).unwrap_or_default();

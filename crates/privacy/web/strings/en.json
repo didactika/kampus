@@ -1,4 +1,5 @@
 {
+  "privacy.acceptances.data": "The policies accepted, and when",
   "privacy.hold.manage.permission": "Manage legal holds",
   "privacy.policy.manage.permission": "Publish policies",
   "privacy.request.approve.permission": "Approve deletion requests",

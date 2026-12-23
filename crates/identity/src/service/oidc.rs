@@ -52,7 +52,7 @@ use sqlx::Row;
 
 use crate::permissions::PROVIDER_MANAGE;
 use crate::service::session::Client;
-use crate::service::sign_in::{Outcome, SignInOutcome, name_hash};
+use crate::service::sign_in::{SignInOutcome, Tried, name_hash};
 use crate::{AccountKind, AccountStatus, Identity, LinkingPolicy, ProviderId, Session, sql};
 
 /// How long a sign-in may stay at the provider, and how long a link waits for its confirmation.
@@ -194,7 +194,8 @@ fn invalid_flow() -> Error {
     )
 }
 
-/// The error of a provider that cannot be reached or answers wrongly.
+/// The error of a provider that cannot be reached or answers wrongly. Why goes to the log only: whoever signs in is not
+/// told the addresses and answers of a system of the campus.
 fn provider_failed(error: &(dyn std::error::Error + 'static)) -> Error {
     let mut cause = error.to_string();
     let mut source = error.source();
@@ -203,7 +204,7 @@ fn provider_failed(error: &(dyn std::error::Error + 'static)) -> Error {
         cause.push_str(&inner.to_string());
         source = inner.source();
     }
-    Error::unavailable("identity.oidc_provider_failed").with_param("cause", cause)
+    Error::unavailable("identity.oidc_provider_failed").with_source(std::io::Error::other(cause))
 }
 
 /// The answer to an identity that finds no account.
@@ -360,17 +361,14 @@ impl Identity {
         }
         let policy = self.policies.policy(stored.campus).await?;
         let hash = name_hash(stored.campus, &format!("oidc:{provider}:{}", asserted.subject));
-        let address = client.address.as_deref();
-
         let linked = self.linked_account(provider, &asserted.subject).await?;
-        if let Some(retry_after) = self
-            .throttled(stored.campus, &policy, linked, &hash, address)
-            .await?
-        {
-            self.record_attempt(stored.campus, linked, &hash, address, Outcome::Throttled)
-                .await?;
-            return Err(crate::service::sign_in::throttled_error(retry_after));
-        }
+        let tried = Tried {
+            campus: stored.campus,
+            account: linked,
+            hash: &hash,
+            address: client.address.as_deref(),
+        };
+        let attempt = self.begin_attempt(&policy, tried).await?;
         let asserted_subject = asserted.subject.clone();
         let account = match linked {
             Some(id) => Some(self.read_account(id).await?),
@@ -378,6 +376,7 @@ impl Identity {
                 LinkingPolicy::SubjectOnly => None,
                 LinkingPolicy::VerifiedEmail => self.link_by_email(provider, &stored, &asserted).await?,
                 LinkingPolicy::Confirm => {
+                    self.forget(&attempt).await?;
                     return Ok(OidcOutcome::ConfirmLink {
                         link: self.seal_link(flow.provider, asserted)?,
                         asked: false,
@@ -388,8 +387,6 @@ impl Identity {
         let Some(account) =
             account.filter(|a| a.status == AccountStatus::Active && a.kind == AccountKind::Person)
         else {
-            self.record_attempt(stored.campus, linked, &hash, address, Outcome::Failure)
-                .await?;
             return Err(not_linked());
         };
         sqlx::query(sql(format!(
@@ -402,7 +399,7 @@ impl Identity {
         .execute(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        self.conclude(&account, &policy, client, &hash)
+        self.conclude(&account, &policy, client, &attempt)
             .await
             .map(OidcOutcome::SignedIn)
     }
@@ -520,7 +517,7 @@ impl Identity {
             .map_err(|e| provider_failed(&e))?;
         let id_token = token.id_token().ok_or_else(|| {
             Error::unavailable("identity.oidc_provider_failed")
-                .with_param("cause", "the provider sent no ID token")
+                .with_source(std::io::Error::other("the provider sent no ID token"))
         })?;
         let claims = id_token
             .claims(&client.id_token_verifier(), &Nonce::new(flow.nonce.clone()))

@@ -69,7 +69,7 @@ struct Write<'a> {
 
 impl Settings {
     /// Sets a setting in a scope, locked or not; needs the permission of its definition there.
-    /// `expected_version` is the version read, when the value was read before.
+    /// `expected_version` is the version read, when the value was read before; 0 when the scope set none.
     ///
     /// # Errors
     ///
@@ -135,7 +135,7 @@ impl Settings {
         self.write(Writer::Operator, write).await
     }
 
-    /// The changes of a setting in a scope, newest first.
+    /// The latest changes of a setting in a scope, newest first, at most two hundred.
     ///
     /// # Errors
     ///
@@ -143,7 +143,7 @@ impl Settings {
     pub async fn history(&self, key: &str, scope: ScopeId) -> Result<Vec<SettingChange>> {
         let rows = sqlx::query(sql(format!(
             "select definition_key, scope_id, actor, before, after, locked, at from {}
-             where definition_key = $1 and scope_id = $2 order by at desc, id desc",
+             where definition_key = $1 and scope_id = $2 order by at desc, id desc limit 200",
             self.table("change")
         )))
         .bind(key)
@@ -165,14 +165,24 @@ impl Settings {
             .collect())
     }
 
-    /// Writes or removes a value after its checks, records the change and publishes it.
+    /// Writes or removes a value after its checks, records the change and publishes it. Changes of one setting in one
+    /// scope go one after the other, the first value it gets too, which has no row to lock.
     async fn write(&self, writer: Writer<'_>, write: Write<'_>) -> Result<()> {
         let mut tx = self.db.begin().await?;
+        sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!(
+                "settings:{}:{}:{}",
+                self.db.prefix(),
+                write.scope,
+                write.key
+            ))
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
         let actor = self.check_in(&mut tx, writer, &write).await?;
         let before = self.stored_in(&mut tx, write.key, write.scope).await?;
-        if let (Some(expected), Some((_, version))) = (write.expected_version, &before)
-            && expected != *version
-        {
+        let version = before.as_ref().map_or(0, |(_, version)| *version);
+        if write.expected_version.is_some_and(|expected| expected != version) {
             return Err(Error::new(
                 kampus_common::ErrorKind::PreconditionFailed,
                 "settings.changed_meanwhile",
@@ -221,7 +231,12 @@ impl Settings {
         let actor = match writer {
             Writer::Actor(actor) => {
                 self.access
-                    .require(actor, &definition.get::<String, _>("permission"), write.scope)
+                    .require_in(
+                        &mut *tx,
+                        actor,
+                        &definition.get::<String, _>("permission"),
+                        write.scope,
+                    )
                     .await?;
                 match actor {
                     Actor::Principal(p) | Actor::ViewAs(p, _) => Some(p.as_uuid()),

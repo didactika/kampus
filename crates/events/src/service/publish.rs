@@ -86,7 +86,8 @@ impl<'a> Publish<'a> {
 
 impl Events {
     /// Publishes an event inside the caller's transaction; listeners receive it after the transaction
-    /// commits, and never if it rolls back.
+    /// commits, and never if it rolls back. It happens when it is published, not when its transaction started, so
+    /// that of two changes of one object, where the second waits for the first, the events keep that order.
     ///
     /// # Errors
     ///
@@ -137,8 +138,8 @@ impl Events {
         let id = uuid::Uuid::now_v7();
         let request = kampus_module::http::REQUEST_ID.try_with(Clone::clone).ok();
         sqlx::query(sql(format!(
-            "insert into {} (id, type_code, type_version, scope, actor, object, payload, depth, request)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            "insert into {} (id, type_code, type_version, scope, actor, object, payload, depth, request, occurred_at)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())",
             self.table("event")
         )))
         .bind(id)

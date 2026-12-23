@@ -33,11 +33,14 @@
 // ------------------------------------------------------------------------------
 
 //! The jobs of notify: sending the deliveries of email and push, when something is queued and every minute
-//! for those to try again, and purging the messages nobody keeps, every night.
+//! for those to try again, telling the members of a conversation about a new message, and purging the messages nobody
+//! keeps, every night.
 
+use kampus_common::{Error, FieldError};
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
-use crate::Notify;
+use crate::service::announce::ANNOUNCE_JOB;
+use crate::{MessageId, Notify};
 
 /// The jobs of this module.
 pub const JOBS: &[JobDeclaration] = &[
@@ -49,6 +52,15 @@ pub const JOBS: &[JobDeclaration] = &[
         timeout_seconds: 600,
         concurrency: Some("all"),
         run: deliver,
+    },
+    JobDeclaration {
+        code: ANNOUNCE_JOB,
+        summary: "Notify the members of a conversation of a new message",
+        max_attempts: 5,
+        backoff_seconds: 10,
+        timeout_seconds: 300,
+        concurrency: None,
+        run: announce,
     },
     JobDeclaration {
         code: "notify.message_purge",
@@ -80,6 +92,22 @@ fn deliver(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let notify = run.services.service::<Notify>()?;
         while notify.deliver(run.services).await? > 0 {}
+        Ok(())
+    })
+}
+
+/// Tells the members of a conversation about the message of the payload; a payload without one has nothing to do.
+fn announce(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        if run.payload["message"].is_null() {
+            return Ok(());
+        }
+        let message: MessageId = serde_json::from_value(run.payload["message"].clone())
+            .map_err(|_| Error::validation("notify.job_payload", vec![FieldError::new("message", "type")]))?;
+        run.services
+            .service::<Notify>()?
+            .announce_message(message)
+            .await?;
         Ok(())
     })
 }

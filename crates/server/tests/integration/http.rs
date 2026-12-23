@@ -133,3 +133,24 @@ async fn unknown_routes_answer_problem_details_with_the_request_id() {
     assert_eq!(body["code"], "server.route_not_found");
     assert_eq!(body["request_id"], "trace-42");
 }
+
+#[tokio::test]
+async fn a_request_id_that_is_not_short_visible_text_is_replaced() {
+    let db = installation().await;
+    let long = "a".repeat(500);
+    for unsafe_id in [long.as_str(), "two words"] {
+        let (_, headers, body) = call(&db, "/nowhere", Some(unsafe_id)).await;
+        assert_ne!(headers["x-request-id"], unsafe_id);
+        assert_eq!(body["request_id"], headers["x-request-id"].to_str().unwrap());
+    }
+}
+
+#[tokio::test]
+async fn a_handler_that_panics_answers_an_internal_error_without_its_message() {
+    let answer = kampus_server::http::problems::panicked(Box::new("a secret detail"));
+    assert_eq!(answer.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let bytes = answer.into_body().collect().await.unwrap().to_bytes();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "internal");
+    assert!(!body.to_string().contains("secret"));
+}
