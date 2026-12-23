@@ -315,3 +315,53 @@ async fn an_administrator_role_keeps_every_permission_its_template_allows() {
 
     site.drop().await;
 }
+
+#[tokio::test]
+async fn the_grants_of_a_scope_are_read_by_role_and_a_part_at_a_time() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus.to_string();
+    let manager = site.roles["manager"].to_string();
+    let mut people = Vec::new();
+    for username in ["ana", "bea", "cai"] {
+        let made = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/identity/campuses/{campus}/service-accounts"),
+                Some(&admin),
+                &[],
+                Some(json!({ "username": username })),
+            )
+            .await;
+        let principal = made.body["id"].as_str().unwrap().to_owned();
+        site.call(
+            Method::POST,
+            &format!("/api/v1/access/scopes/{campus}/grants"),
+            Some(&admin),
+            &[],
+            Some(json!({ "role": manager, "principal": principal })),
+        )
+        .await;
+        people.push(principal);
+    }
+    let read = async |query: &str| {
+        site.call(
+            Method::GET,
+            &format!("/api/v1/access/scopes/{campus}/grants?{query}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await
+    };
+    let first = read(&format!("role={manager}&limit=2")).await;
+    let first = first.body.as_array().unwrap().clone();
+    assert_eq!(first.len(), 2);
+    assert_eq!(first[0]["principal"], people[2], "newest first");
+    let after = first[1]["id"].as_str().unwrap();
+    let rest = read(&format!("role={manager}&limit=2&after={after}")).await;
+    assert_eq!(rest.body.as_array().unwrap().len(), 1);
+    assert_eq!(rest.body[0]["principal"], people[0]);
+    assert_eq!(read("limit=5000").await.code(), "common.page_invalid");
+    site.drop().await;
+}

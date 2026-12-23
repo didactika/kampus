@@ -1913,7 +1913,20 @@ async fn no_change_waits_for_a_second_connection() {
 #[tokio::test]
 async fn a_provider_that_does_not_answer_is_not_described_to_whoever_signs_in() {
     let w = world().await;
-    let provider = provider(&w, "http://127.0.0.1:9/", LinkingPolicy::SubjectOnly).await;
+    let provider = w
+        .identity
+        .add_provider(
+            &w.admin,
+            w.campus,
+            ProviderConfig {
+                issuer: "http://127.0.0.1:9".to_owned(),
+                client: "kampus".to_owned(),
+                client_secret: "provider secret".to_owned(),
+                linking_policy: LinkingPolicy::SubjectOnly,
+            },
+        )
+        .await
+        .unwrap();
     let failed = w.identity.oidc_start(provider, REDIRECT).await.unwrap_err();
     assert_eq!(failed.kind(), ErrorKind::Unavailable);
     assert_eq!(failed.params(), [], "its address is for the log");

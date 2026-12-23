@@ -9337,7 +9337,7 @@
             "token": []
           }
         ],
-        "summary": "The roles granted in a scope itself, newest first",
+        "summary": "The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`)",
         "tags": [
           "access"
         ]

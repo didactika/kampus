@@ -144,7 +144,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The roles granted in a scope itself, newest first */
+        /** The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`) */
         get: operations["get_access_scopes_scope_grants"];
         put?: never;
         /** Grant a role to a principal in a scope */

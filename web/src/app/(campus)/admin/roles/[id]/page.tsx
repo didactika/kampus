@@ -63,7 +63,7 @@ export default async function RolePage({ params }: RoleProps) {
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
   ]);
   if (!role) notFound();
-  const grants = (await optional<GrantView[]>(`/access/scopes/${campus}/grants`, [])).filter((g) => g.role === role.id);
+  const grants = await optional<GrantView[]>(`/access/scopes/${campus}/grants?role=${role.id}`, []);
   const held = await Promise.all(grants.map(async (grant) => ({ grant, account: await optional<Me | null>(`/identity/accounts/${grant.principal}`, null) })));
   return <RoleEditor campus={campus} role={role} permissions={permissions} held={held} />;
 }
