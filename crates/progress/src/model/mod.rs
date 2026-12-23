@@ -181,6 +181,7 @@ pub struct ActivityState {
 /// A teacher's decision about the state of a person on a course module, which wins over the rules until it
 /// is removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ProgressException")]
 pub struct Exception {
     /// The course module.
     pub course_module: ModuleId,

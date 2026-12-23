@@ -71,6 +71,20 @@ const NOTES: &[Operation] = &[
     Operation::delete("/gone", "Not routed").no_content(),
 ];
 
+/// A note of a plugin, another type with the name of that of the notes module.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "Note")]
+struct Remark {
+    /// How loud it is.
+    volume: u8,
+}
+
+/// The operations of a plugin of the tests.
+const REMARKS: &[Operation] = &[
+    Operation::get("/notes", "The remarks").returns::<kampus_common::Page<Remark>>(),
+    Operation::post("/notes", "Write a remark").creates::<Remark>(),
+];
+
 /// The operations of the tools module of the tests.
 const TOOLS: &[Operation] = &[Operation::post("/run", "Run").body_media("text/plain")];
 
@@ -144,6 +158,11 @@ fn references(value: &Value, found: &mut Vec<String>) {
         Value::Array(items) => items.iter().for_each(|item| references(item, found)),
         _ => {}
     }
+}
+
+/// The names of the schemas of a document.
+fn names(doc: &Value) -> Vec<&String> {
+    doc["components"]["schemas"].as_object().unwrap().keys().collect()
 }
 
 #[test]
@@ -285,4 +304,60 @@ fn the_document_of_the_build_is_well_formed_and_every_reference_resolves() {
             .unwrap_or_else(|| panic!("{reference} points outside the schemas"));
         assert!(schemas.contains_key(name), "{reference} does not resolve");
     }
+}
+
+#[test]
+fn a_plugin_takes_no_name_of_another_module_and_shares_the_schemas_of_the_core() {
+    const DIARY: Module = module("widget_diary", &[NOTES]);
+    const JOURNAL: Module = module("widget_journal", &[REMARKS]);
+    let notes = || Router::new().route("/notes", get(nothing).post(nothing));
+    let build = Router::new()
+        .nest("/notes", notes())
+        .nest("/widget_diary", notes());
+    let doc = document(&build, "/api/v1", &[&NOTES_MODULE, &DIARY], "0.1.0");
+    assert_eq!(
+        names(&doc),
+        ["ErrorKind", "FieldError", "Note", "Problem"],
+        "the same type of the core is one schema"
+    );
+    let wider = build.nest("/widget_journal", notes());
+    let doc = document(&wider, "/api/v1", &[&NOTES_MODULE, &DIARY, &JOURNAL], "0.1.0");
+    assert_eq!(
+        names(&doc),
+        [
+            "ErrorKind",
+            "FieldError",
+            "Note",
+            "Problem",
+            "WidgetJournalNote",
+            "WidgetJournalPageOfNote"
+        ]
+    );
+    let created = &doc["paths"]["/widget_journal/notes"]["post"]["responses"]["201"]["content"];
+    assert_eq!(
+        created["application/json"]["schema"]["$ref"],
+        "#/components/schemas/WidgetJournalNote"
+    );
+    let page = &doc["components"]["schemas"]["WidgetJournalPageOfNote"];
+    assert_eq!(
+        page["properties"]["items"]["items"]["$ref"],
+        "#/components/schemas/WidgetJournalNote"
+    );
+}
+
+#[test]
+fn no_two_schemas_of_the_core_share_the_name_of_their_type() {
+    let doc = document(&every_route(), "/api/v1", MODULES, "0.1.0");
+    let schemas = doc["components"]["schemas"].as_object().unwrap();
+    let numbered: Vec<_> = schemas
+        .keys()
+        .filter(|name| {
+            let type_name = name.trim_end_matches(|c: char| c.is_ascii_digit());
+            type_name.len() < name.len() && schemas.contains_key(type_name)
+        })
+        .collect();
+    assert!(
+        numbered.is_empty(),
+        "types with the name of another, which take a number by the order of the routes; give each its own with `#[schemars(rename = …)]`: {numbered:?}"
+    );
 }

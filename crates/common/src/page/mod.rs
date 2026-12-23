@@ -167,6 +167,7 @@ impl Default for PageRequest {
 
 /// One page of a list, with the cursor of the next page when there is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PageOf{T}")]
 pub struct Page<T> {
     /// The items of the page.
     pub items: Vec<T>,

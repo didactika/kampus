@@ -50,6 +50,7 @@ kampus_common::define_id! {
 /// How a field of the payload is compared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "RuleOperator")]
 pub enum Operator {
     /// Equal to the value.
     Eq,

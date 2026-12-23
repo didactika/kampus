@@ -37,7 +37,8 @@
 //! The paths and methods come from the debug description of the router, which a test pins so a change in the
 //! format of the framework fails the build instead of the document. What each operation takes and answers
 //! comes from the operations each module declares next to its routes, with the JSON schemas of the Rust
-//! types of its bodies; [`coverage`] tells a route without an operation and an operation without a route.
+//! types of its bodies. A schema of the core has the name of its type, which no two share; those of a plugin carry its
+//! name before, so adding a plugin renames nothing. [`coverage`] tells a route without an operation and an operation without a route.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,6 +48,8 @@ use kampus_module::{Content, Module, Operation};
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, SchemaGenerator};
 use serde_json::{Map, Value, json};
+
+use crate::wiring::components::plugin_type_of;
 
 /// The methods a route can answer, in the order the document lists them.
 const METHODS: [&str; 7] = ["get", "post", "put", "patch", "delete", "options", "trace"];
@@ -320,25 +323,136 @@ fn operation(
     operation
 }
 
+/// The names of the schemas of a plugin in the document, by the name of their type: its own carry the name of the
+/// plugin before (`WidgetNotesNote`), and those it takes from the core, which are the same down to what they refer to,
+/// are left out, for they keep theirs.
+fn own_names(
+    plugin: &str,
+    schemas: &Map<String, Value>,
+    core: &Map<String, Value>,
+) -> BTreeMap<String, String> {
+    let mut shared: BTreeSet<&String> = schemas
+        .iter()
+        .filter(|(name, schema)| core.get(*name) == Some(*schema))
+        .map(|(name, _)| name)
+        .collect();
+    loop {
+        let kept: BTreeSet<&String> = shared
+            .iter()
+            .copied()
+            .filter(|name| references(&schemas[*name]).iter().all(|r| shared.contains(r)))
+            .collect();
+        if kept.len() == shared.len() {
+            break;
+        }
+        shared = kept;
+    }
+    let prefix: String = plugin
+        .split('_')
+        .map(|word| {
+            let mut letters = word.chars();
+            letters
+                .next()
+                .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+        })
+        .collect();
+    schemas
+        .keys()
+        .filter(|name| !shared.contains(name))
+        .map(|name| (name.clone(), format!("{prefix}{name}")))
+        .collect()
+}
+
+/// The names of the schemas a value refers to.
+fn references(value: &Value) -> Vec<String> {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .flat_map(|(key, value)| match (key.as_str(), referred(value)) {
+                ("$ref", Some(name)) => vec![name.to_owned()],
+                _ => references(value),
+            })
+            .collect(),
+        Value::Array(items) => items.iter().flat_map(references).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The schema of the document a reference leads to.
+fn referred(reference: &Value) -> Option<&str> {
+    reference
+        .as_str()?
+        .strip_prefix('#')?
+        .strip_prefix(SCHEMAS)?
+        .strip_prefix('/')
+}
+
+/// Leads every reference of a value to the new name of its schema.
+fn rename(value: &mut Value, names: &BTreeMap<String, String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, value) in map {
+                if key == "$ref"
+                    && let Some(name) = referred(value).and_then(|name| names.get(name))
+                {
+                    *value = Value::String(format!("#{SCHEMAS}/{name}"));
+                } else {
+                    rename(value, names);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                rename(item, names);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The document of the routes mounted under `prefix`, with the module each one belongs to and what each
 /// operation takes and answers.
 #[must_use]
 pub fn document(router: &Router, prefix: &str, modules: &[&Module], version: &str) -> Value {
-    let mut generators = Generators::new();
-    let problem = generators.response::<Problem>();
+    let mut core = Generators::new();
+    let mut plugins: BTreeMap<&str, Generators> = BTreeMap::new();
+    let problem = core.response::<Problem>();
     let mut paths = Map::new();
     let mut used = BTreeSet::new();
     for (path, methods) in routes_of(router) {
+        let module = module_of(&path);
+        used.insert(module.to_owned());
+        let generators = match modules.iter().find(|m| m.name == module) {
+            Some(plugin) if plugin_type_of(plugin.name).is_some() => {
+                plugins.entry(plugin.name).or_insert_with(Generators::new)
+            }
+            _ => &mut core,
+        };
         let mut item = Map::new();
         for method in METHODS.iter().filter(|m| methods.contains(*m)) {
-            used.insert(module_of(&path).to_owned());
             let op = declared(modules, method, &path);
             item.insert(
                 (*method).to_owned(),
-                operation(method, &path, op, &mut generators, &problem),
+                operation(method, &path, op, generators, &problem),
             );
         }
         paths.insert(path, Value::Object(item));
+    }
+    let mut schemas = core.into_components();
+    let shared = schemas.clone();
+    for (plugin, generators) in plugins {
+        let mut own = generators.into_components();
+        let names = own_names(plugin, &own, &shared);
+        own.retain(|name, _| names.contains_key(name));
+        for (path, item) in &mut paths {
+            if module_of(path) == plugin {
+                rename(item, &names);
+            }
+        }
+        for (name, mut schema) in own {
+            rename(&mut schema, &names);
+            schemas.insert(names[&name].clone(), schema);
+        }
     }
     let tags: Vec<Value> = modules
         .iter()
@@ -360,7 +474,7 @@ pub fn document(router: &Router, prefix: &str, modules: &[&Module], version: &st
                 "session": { "type": "apiKey", "in": "cookie", "name": "kampus_session" },
                 "token": { "type": "http", "scheme": "bearer" }
             },
-            "schemas": generators.into_components()
+            "schemas": schemas
         }
     })
 }

@@ -139,6 +139,7 @@ const USERS: &[Operation] = &[
 
 /// How many members a group has after its rule was applied.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "AppliedGroupRule")]
 struct Applied {
     /// The members.
     members: usize,
