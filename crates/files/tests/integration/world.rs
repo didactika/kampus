@@ -39,6 +39,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use bytes::Bytes;
+use futures_util::StreamExt;
 use kampus_access::{
     Access, Actor, PermissionDeclaration, PermissionKind, PrincipalId, ScopeId, ScopeKind, Value,
 };
@@ -64,15 +65,26 @@ fn signed_in(read: FileRead<'_>) -> ReadFuture<'_> {
 }
 
 /// The area of these tests.
-const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
-    code: "testing.docs",
-    summary: "Documents",
-    max_size: 4096,
-    allowed_types: &["text/*", "image/png"],
-    upload_permission: UPLOAD,
-    readable: signed_in,
-    owner: None,
-}];
+const AREAS: &[FileAreaDeclaration] = &[
+    FileAreaDeclaration {
+        code: "testing.docs",
+        summary: "Documents",
+        max_size: 4096,
+        allowed_types: &["text/*", "image/png"],
+        upload_permission: UPLOAD,
+        readable: signed_in,
+        owner: None,
+    },
+    FileAreaDeclaration {
+        code: "testing.large",
+        summary: "Large documents",
+        max_size: 1024 * 1024 * 1024,
+        allowed_types: &["text/*"],
+        upload_permission: UPLOAD,
+        readable: signed_in,
+        owner: None,
+    },
+];
 
 /// A module that declares the area.
 const TESTING: Module = Module {
@@ -105,7 +117,7 @@ pub(crate) struct World {
     /// The services, empty: the area of these tests needs none.
     pub(crate) services: ServiceContext,
     /// Keeps the store on the local disk, when it is there.
-    _store: Option<tempfile::TempDir>,
+    store: Option<tempfile::TempDir>,
 }
 
 /// Builds the world, with a store on the local disk.
@@ -208,11 +220,23 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
         ana: Actor::Principal(ana),
         bea: Actor::Principal(bea),
         services: ServiceContext::default(),
-        _store: store,
+        store,
     }
 }
 
 impl World {
+    /// Makes a blob of the store on the local disk look as written some days ago.
+    pub(crate) fn age(&self, key: &kampus_storage::StorageKey, days: u64) {
+        let path = self.store.as_ref().unwrap().path().join(key.as_str());
+        let then = std::time::SystemTime::now() - std::time::Duration::from_hours(24 * days);
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(then)
+            .unwrap();
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in ["files", "access", "tasks", "events", "db"] {
@@ -339,6 +363,16 @@ impl World {
             .await
             .unwrap();
         self.files.complete_upload(&self.ana, upload.id).await.unwrap()
+    }
+
+    /// Reads some bytes of content behind a link, to the end.
+    pub(crate) async fn read(
+        &self,
+        content: &kampus_files::service::serve::Content,
+        range: std::ops::Range<u64>,
+    ) -> Vec<u8> {
+        let chunks: Vec<_> = self.files.read(content, range).await.unwrap().collect().await;
+        chunks.into_iter().flat_map(Result::unwrap).collect()
     }
 
     /// Runs every queued conversion, as the job would.

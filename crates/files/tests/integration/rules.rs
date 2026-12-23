@@ -169,14 +169,13 @@ async fn a_signed_link_reads_one_file_until_it_expires() {
         link.url
             .starts_with(&format!("http://kampus.test/api/v1/files/content/{}", file.id))
     );
-    let (served, _, data) = f
+    let served = f
         .content(file.id, Part::Original, expires, signature)
         .await
         .unwrap();
-    assert_eq!(
-        (served.name.as_str(), &data[..]),
-        ("notes.txt", &b"the notes"[..])
-    );
+    assert_eq!((served.file.name.as_str(), served.size), ("notes.txt", 9));
+    assert_eq!(w.read(&served, 0..9).await, b"the notes");
+    assert_eq!(w.read(&served, 4..6).await, b"no", "only the bytes asked for");
     let changed = f
         .content(file.id, Part::Original, expires + 1, signature)
         .await
@@ -386,12 +385,12 @@ async fn a_thumbnail_is_made_once_by_a_job_and_read_through_its_own_link() {
         .split('&')
         .next()
         .unwrap();
-    let (_, media_type, data) = f
+    let served = f
         .content(picture.id, Part::Conversion("thumbnail"), expires, signature)
         .await
         .unwrap();
-    assert_eq!(media_type, "image/png");
-    let thumbnail = image::load_from_memory(&data).unwrap();
+    assert_eq!(served.media_type, "image/png");
+    let thumbnail = image::load_from_memory(&w.read(&served, 0..served.size).await).unwrap();
     assert_eq!((thumbnail.width(), thumbnail.height()), (256, 128));
     let original = f
         .content(picture.id, Part::Original, expires, signature)

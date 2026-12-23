@@ -42,5 +42,5 @@ pub mod conformance;
 mod port;
 mod registry;
 
-pub use port::{Device, MAX_PAYLOAD, Outcome, Pusher, check_payload};
+pub use port::{Device, MAX_PAYLOAD, MISCONFIGURED, Outcome, Pusher, check_payload};
 pub use registry::{Adapter, Opening, open};

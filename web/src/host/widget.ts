@@ -68,6 +68,8 @@ export interface OutlinePlugin {
 export interface WidgetSize {
   readonly w: number;
   readonly h: number;
+  /** The pixels of a row on that page, which its kind chooses; those of a standard row when absent. */
+  readonly row?: number;
 }
 
 /**
@@ -92,13 +94,13 @@ export interface WidgetPlugin {
   readonly render: Widget;
 }
 
-/** The pixels of a row of the grid and of the room between rows, for a widget to work out what fits in its height. */
+/** The pixels of a standard row of a grid and of the room between rows, for a widget to work out what fits in its height. */
 const ROW = 72;
 const GAP = 24;
 
 /** The height of a widget, in pixels, from its rows. */
 export function heightOf(size: WidgetSize): number {
-  return size.h * ROW + (size.h - 1) * GAP;
+  return size.h * (size.row ?? ROW) + (size.h - 1) * GAP;
 }
 
 /** How many things of a height fit in a widget once its own header and footer are taken out; at least one. */

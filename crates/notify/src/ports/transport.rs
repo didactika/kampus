@@ -75,7 +75,9 @@ pub struct Sent {
 /// Carries envelopes of one channel.
 #[async_trait]
 pub trait Transport: Send + Sync {
-    /// Sends one envelope; an error leaves the delivery to be tried again, unless it is a `validation` one.
+    /// Sends one envelope; an error leaves the delivery to be tried again, unless it is a `validation` one. The codes
+    /// of the mail and push ports tell a failure of the envelope, which counts as an attempt, from one of the
+    /// configuration or of the whole channel, which does not.
     async fn send(&self, envelope: &Envelope) -> Result<Sent>;
 
     /// The public key browsers subscribe with, for a push transport that has one.

@@ -32,8 +32,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The jobs of files, run by the task runner: conversions, and the hourly purge of expired uploads, files
-//! nobody attached and content past its time in the trash.
+//! The jobs of files, run by the task runner: conversions, the hourly purge of expired uploads, files
+//! nobody attached and content past its time in the trash, and the weekly sweep of what the store holds and nobody
+//! knows.
 
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
@@ -59,14 +60,30 @@ pub const JOBS: &[JobDeclaration] = &[
         concurrency: Some("all"),
         run: purge,
     },
+    JobDeclaration {
+        code: "files.sweep",
+        summary: "Find the content of the store no record knows, and put it in the trash",
+        max_attempts: 3,
+        backoff_seconds: 600,
+        timeout_seconds: 14_400,
+        concurrency: Some("all"),
+        run: sweep,
+    },
 ];
 
 /// The schedules of this module.
-pub const SCHEDULES: &[ScheduleDeclaration] = &[ScheduleDeclaration {
-    job: "files.purge",
-    cron: "20 * * * *",
-    time_zone: "UTC",
-}];
+pub const SCHEDULES: &[ScheduleDeclaration] = &[
+    ScheduleDeclaration {
+        job: "files.purge",
+        cron: "20 * * * *",
+        time_zone: "UTC",
+    },
+    ScheduleDeclaration {
+        job: "files.sweep",
+        cron: "40 2 * * 0",
+        time_zone: "UTC",
+    },
+];
 
 /// Makes the conversion of the payload; a payload without one has nothing to do.
 fn convert(run: JobRun<'_>) -> JobFuture<'_> {
@@ -80,6 +97,14 @@ fn convert(run: JobRun<'_>) -> JobFuture<'_> {
             return Ok(());
         };
         run.services.service::<Files>()?.convert(conversion).await
+    })
+}
+
+/// Runs the sweep of the store.
+fn sweep(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services.service::<Files>()?.sweep().await?;
+        Ok(())
     })
 }
 

@@ -36,7 +36,7 @@
 
 use std::fmt;
 use std::ops::Range;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -91,6 +91,21 @@ impl StorageKey {
         Self(format!("{}/{}/{hex}", &hex[..2], &hex[2..4]))
     }
 
+    /// The content hash the key was made from with [`StorageKey::for_hash`]; none for any other key.
+    #[must_use]
+    pub fn hash(&self) -> Option<[u8; 32]> {
+        let hex = self.0.rsplit('/').next()?.as_bytes();
+        let mut hash = [0; 32];
+        if hex.len() != hash.len() * 2 {
+            return None;
+        }
+        let digit = |b: u8| char::from(b).to_digit(16).and_then(|d| u8::try_from(d).ok());
+        for (byte, pair) in hash.iter_mut().zip(hex.as_chunks::<2>().0) {
+            *byte = digit(pair[0])? << 4 | digit(pair[1])?;
+        }
+        (Self::for_hash(&hash) == *self).then_some(hash)
+    }
+
     /// The key as text.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -109,6 +124,17 @@ impl fmt::Display for StorageKey {
 pub struct ObjectInfo {
     /// The size in bytes.
     pub size: u64,
+}
+
+/// A blob of a listing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// Its key.
+    pub key: StorageKey,
+    /// Its size in bytes.
+    pub size: u64,
+    /// When it was last written, when the store tells.
+    pub modified: Option<SystemTime>,
 }
 
 /// The optional features of an adapter.
@@ -162,6 +188,14 @@ pub trait Storage: Send + Sync + fmt::Debug {
     ///
     /// An `unavailable` error when the store fails.
     async fn head(&self, key: &StorageKey) -> Result<Option<ObjectInfo>>;
+
+    /// The blobs whose keys start with the segments of another key, at any depth, in no order; none when there are
+    /// none. What the store keeps under a name that is no key is left out.
+    ///
+    /// # Errors
+    ///
+    /// An `unavailable` error when the store fails.
+    async fn list(&self, under: &StorageKey) -> Result<Vec<Listed>>;
 
     /// Deletes a blob; deleting a missing blob succeeds.
     ///
