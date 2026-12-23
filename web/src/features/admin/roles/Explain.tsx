@@ -43,11 +43,12 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, SelectField, StatusBadge, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { Decision, Me, PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAction } from "../../shell/useAction";
 import { AccountPicker } from "./AccountPicker";
 import { type Choice, LOOK, roleName, ruleText, valueName, permissionName } from "./words";
 
@@ -61,31 +62,16 @@ export interface ExplainProps {
 /** `<Explain campus={campus} roles={roles} permissions={permissions} />` */
 export function Explain({ campus, roles, permissions }: ExplainProps) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run } = useAction();
   const [person, setPerson] = useState<Me | null>(null);
   const [permission, setPermission] = useState(permissions[0]?.code ?? "");
   const [decision, setDecision] = useState<Decision | null>(null);
-  const [busy, setBusy] = useState(false);
   const named = (id: string) => {
     const found = roles.find((r) => r.id === id);
     return found ? roleName(t, found) : id;
   };
 
-  async function check() {
-    if (!person || !permission) return;
-    setBusy(true);
-    try {
-      setDecision(
-        await browserApi<Decision>(
-          `/access/scopes/${campus}/explain?principal=${person.id}&permission=${encodeURIComponent(permission)}`,
-        ),
-      );
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const check = (who: Me) => run(async () => setDecision(await browserApi<Decision>(`/access/scopes/${campus}/explain?principal=${who.id}&permission=${encodeURIComponent(permission)}`)));
 
   return (
     <Stack spacing={3}>
@@ -112,7 +98,7 @@ export function Explain({ campus, roles, permissions }: ExplainProps) {
               }}
               options={permissions.map((p) => ({ value: p.code, label: permissionName(t, p.code) }))}
             />
-            <Button variant="filled" icon="search" busy={busy} disabled={!person} onClick={() => void check()} sx={{ flex: "none" }}>
+            <Button variant="filled" icon="search" busy={busy} disabled={!person || !permission} onClick={() => person && void check(person)} sx={{ flex: "none" }}>
               {t("admin.explain.check")}
             </Button>
           </Stack>

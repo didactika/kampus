@@ -39,11 +39,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseModule, CourseWithOwners, RoleView, Section } from "../../../../../api/types";
+import type { CourseWithOwners, RoleView, Section } from "../../../../../api/types";
 import { roleName } from "../../../../../features/admin/roles/words";
 import { ProgressView } from "../../../../../features/course/progress/ProgressView";
 import { type Abilities, type CriteriaView, type ModuleView, type PrerequisitesView, type ProgressRow, PROGRESS_TABS } from "../../../../../features/course/progress/types";
-import { catalogueOf } from "../../../../../features/courses/catalogue";
+import { modulesOf } from "../../../../../features/course/course-data";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -75,7 +75,7 @@ async function everyone(course: string): Promise<{ readonly rows: ProgressRow[];
   const rows: ProgressRow[] = [];
   let next: string | null = "";
   while (next !== null && rows.length < MOST) {
-    const page: ReportPage | null = await optional<ReportPage | null>(`/progress/courses/${course}/progress-report?limit=${PAGE}${next ? `&after=${next}` : ""}`, null);
+    const page: ReportPage | null = await optional<ReportPage | null>(`/progress/courses/${course}/progress-report?limit=${PAGE}${next ? `&after=${encodeURIComponent(next)}` : ""}`, null);
     if (!page) return { rows, truncated: true };
     rows.push(...page.rows);
     next = page.next;
@@ -87,9 +87,9 @@ async function everyone(course: string): Promise<{ readonly rows: ProgressRow[];
 export default async function ProgressPage({ params, searchParams }: ProgressProps) {
   const { id } = await params;
   const asked = (await searchParams)["tab"];
-  const campus = (await signedInAccount()).campus;
-  const { t } = await requestI18n();
-  const [course, abilities, sections] = await Promise.all([
+  const [{ campus }, { t }, course, abilities, sections] = await Promise.all([
+    signedInAccount(),
+    requestI18n(),
     optional<CourseWithOwners | null>(`/courses/courses/${id}`, null),
     optional<Abilities | null>(`/progress/courses/${id}/abilities`, null),
     optional<Section[]>(`/courses/courses/${id}/sections`, []),
@@ -97,7 +97,7 @@ export default async function ProgressPage({ params, searchParams }: ProgressPro
   // The report is for whoever follows everyone; what completes the course, also for whoever sets it.
   if (!course || !abilities || !(abilities.view_all || abilities.manage)) notFound();
   const tab = abilities.view_all ? (PROGRESS_TABS.find((value) => value === asked) ?? "report") : "criteria";
-  const lists = await Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
+  const lists = await modulesOf(sections);
   const modules: ModuleView[] = sections.flatMap((section, i) => (lists[i] ?? []).map((m) => ({ id: m.id, title: m.title, section: section.title ?? t("builder.section.untitled") })));
   const [report, rules, criteria, prerequisites, tree, roles, participants] = await Promise.all([
     tab === "report" ? everyone(id) : Promise.resolve({ rows: [] as ProgressRow[], truncated: false }),
@@ -110,20 +110,21 @@ export default async function ProgressPage({ params, searchParams }: ProgressPro
     optional<RoleView[]>(`/access/scopes/${course.scope}/roles`, []),
     tab === "report" ? optional<{ readonly account: string; readonly name: string }[]>(`/enrol/courses/${id}/participants`, []) : Promise.resolve([]),
   ]);
-  // The other courses of the campus are read only when they are chosen from or named.
-  const named = tab === "criteria" || criteria.criteria.some((c) => c.kind === "course");
-  const catalogue = named ? await catalogueOf(campus) : { courses: [] };
-  const courses = catalogue.courses.filter((c) => c.id !== id).map((c) => ({ value: c.id, label: c.full_name, group: c.categoryPath }));
+  // The courses named by what completes this one, or required with it; any other is found when it is looked for.
+  const mentioned = new Set([...criteria.criteria.flatMap((c) => (c.kind === "course" ? [c.course] : [])), ...prerequisites.requires, ...prerequisites.required_by]);
+  const courses = (await Promise.all([...mentioned].map((other) => optional<CourseWithOwners | null>(`/courses/courses/${other}`, null)))).filter((other) => other !== null).map((other) => ({ value: other.id, label: other.full_name }));
   const records = tree.records.map((r) => ({ id: r.id, title: r.kind === "course_total" ? t("grades.course.total") : r.title }));
   const people: Record<string, string> = Object.fromEntries(participants.map((p) => [p.account, p.name]));
   const byName = [...report.rows].sort((a, b) => (people[a.account] ?? "").localeCompare(people[b.account] ?? ""));
   const courseRoles = roles.filter((r) => r.kinds.includes("course")).map((r) => ({ id: r.id, name: roleName(t, r) }));
+  const counted = new Set(rules.map((r) => r.course_module));
   return (
     <ProgressView
+      campus={campus}
       course={{ id, full_name: course.full_name }}
       tab={tab}
       rows={byName}
-      modules={modules.filter((m) => rules.some((r) => r.course_module === m.id))}
+      modules={modules.filter((m) => counted.has(m.id))}
       people={people}
       names={{
         modules: Object.fromEntries(modules.map((m) => [m.id, m.title])),

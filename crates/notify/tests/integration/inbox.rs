@@ -238,3 +238,52 @@ async fn erasing_the_data_of_a_person_deletes_only_their_notifications() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn old_notifications_go_as_the_campus_says_and_a_page_goes_on_after_one_that_is_gone() {
+    let w = world().await;
+    // Notifications of today and of ten, twenty and four hundred days ago, whose ids tell the same time.
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.notification (id, type_code, recipient_id, payload, created_at)
+         select (lpad(to_hex((extract(epoch from at) * 1000)::bigint), 12, '0') || '7000800000000000000' || n)::uuid,
+             'notify.message_received', '{lea}', '{{}}', at
+         from (select n, now() - make_interval(days => d) as at from unnest(array[1, 2, 3, 4], array[0, 10, 20, 400]) as t(n, d)) x;
+         insert into {schema}.delivery (notification_id, channel) select id, 'email' from {schema}.notification;",
+        schema = w.db.prefix().schema("notify"),
+        lea = who(&w.lea).as_uuid()
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    let days = |inbox: kampus_notify::Inbox| inbox.notifications.len();
+    assert_eq!(
+        w.notify.purge_notifications().await.unwrap(),
+        1,
+        "a year is kept unless it is said otherwise"
+    );
+    let first = w.notify.inbox(&w.lea, false, 2, None).await.unwrap();
+    let after = first.notifications[0].id;
+    w.set("notify.notification_retention_days", json!(15)).await;
+    assert_eq!(w.notify.purge_notifications().await.unwrap(), 1);
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "delete from {}.notification where id = $1",
+        w.db.prefix().schema("notify")
+    )))
+    .bind(after.as_uuid())
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    let next = w.notify.inbox(&w.lea, false, 10, Some(after)).await.unwrap();
+    assert_eq!(days(next), 1, "what is older than the one that is gone");
+    w.set("notify.notification_retention_days", json!(0)).await;
+    assert_eq!(w.notify.purge_notifications().await.unwrap(), 0);
+    let deliveries: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select count(*) from {}.delivery",
+        w.db.prefix().schema("notify")
+    )))
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(deliveries, 1, "each took its deliveries with it");
+    w.drop().await;
+}

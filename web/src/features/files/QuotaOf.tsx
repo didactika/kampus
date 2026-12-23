@@ -43,13 +43,13 @@
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, SectionCard, TextField, useToast } from "@kampus/ui";
+import { Button, SectionCard, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useAction } from "../shell/useAction";
 import { sizeText } from "./upload";
 
 /** A quota as the API answers it. */
@@ -64,24 +64,12 @@ const MB = 1024 * 1024;
 /** `<QuotaOf account={id} quota={quota} editable />` */
 export function QuotaOf({ account, quota, editable = false }: { readonly account: string; readonly quota: Quota; readonly editable?: boolean }) {
   const { t, language } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true });
   const [limit, setLimit] = useState(quota.limit_bytes === null ? "" : String(Math.round(quota.limit_bytes / MB)));
-  const [busy, setBusy] = useState(false);
   const share = quota.limit_bytes ? Math.min(1, quota.used_bytes / quota.limit_bytes) : 0;
 
-  async function save() {
-    setBusy(true);
-    try {
-      await browserApi(`/files/people/${account}/quota`, { method: "PUT", body: { limit_bytes: limit.trim() === "" ? null : Math.round(Number(limit) * MB) } });
-      toast(t("files.quota.saved"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const bytes = limit.trim() === "" ? null : Math.round(Number(limit) * MB);
+  const save = () => run(() => browserApi(`/files/people/${account}/quota`, { method: "PUT", body: { limit_bytes: bytes } }), { done: t("files.quota.saved") });
 
   return (
     <SectionCard title={t("files.quota.title")}>
@@ -92,8 +80,8 @@ export function QuotaOf({ account, quota, editable = false }: { readonly account
         {quota.limit_bytes !== null ? <LinearProgress variant="determinate" value={share * 100} color={share > 0.9 ? "error" : "primary"} aria-label={t("files.quota.title")} /> : null}
         {editable ? (
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-end" }}>
-            <TextField label={t("files.quota.limit")} hint={t("files.quota.limit.hint")} type="number" width="number" value={limit} onChange={(event) => setLimit(event.target.value)} />
-            <Button variant="outlined" busy={busy} onClick={() => void save()}>
+            <TextField label={t("files.quota.limit")} hint={t("files.quota.limit.hint")} type="number" width="number" value={limit} inputProps={{ min: 0 }} error={problems["limit_bytes"]} onChange={(event) => (forget("limit_bytes"), setLimit(event.target.value))} />
+            <Button variant="outlined" busy={busy} disabled={bytes !== null && !(bytes >= 0)} onClick={() => void save()}>
               {t("files.quota.save")}
             </Button>
           </Stack>

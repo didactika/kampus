@@ -37,7 +37,7 @@
  * What the page of a course reads once, on the server, for the person of the request: the course and its category,
  * its sections with their activities, and the progress, grades and dates of the person. Every widget of the page
  * takes what it shows from here, so none asks the API again. A part the person may not see, or that the installation
- * does not offer, is empty.
+ * does not offer, is empty; without the course itself there is nothing to show and it fails.
  */
 
 import { optional, serverApi } from "../../api/server";
@@ -45,6 +45,9 @@ import type { ActivityState, CalendarItem, Category, CourseModule, CourseWithOwn
 
 /** The days of dates read ahead, the most a widget may show. */
 export const DAYS_AHEAD = 90;
+
+/** The records of a course that has none, or that the person may not see. */
+export const NO_RECORDS: Tree = { categories: [], records: [], scales: [], letters: null, display: { kind: "points", decimals: 2 } };
 
 /** What the page of a course read. */
 export interface CourseData {
@@ -56,20 +59,29 @@ export interface CourseData {
   /** The activities the person marks done themselves, each with whether they marked it. */
   readonly marks: readonly { readonly course_module: string; readonly marked: boolean }[];
   readonly grades: readonly Grade[];
-  readonly recordTitles: Readonly<Record<string, string>>;
+  /** The grade records the grades are of, with the scales, the letters and the way the course shows them. */
+  readonly records: Tree;
   readonly items: readonly CalendarItem[];
+}
+
+/** The course modules of some sections, section by section, as the person may see them. */
+export function modulesOf(sections: readonly Section[]): Promise<CourseModule[][]> {
+  return Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
 }
 
 /** Reads what the page of a course shows. */
 export async function courseData(id: string): Promise<CourseData> {
-  const [course, sections] = await Promise.all([serverApi<CourseWithOwners>(`/courses/courses/${id}`), serverApi<Section[]>(`/courses/courses/${id}/sections`)]);
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 3600 * 1000);
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-  const [category, modules, tree, grades, progress, items, marks] = await Promise.all([
-    optional<Category | null>(`/courses/categories/${course.category}`, null),
-    Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, []))),
-    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [], scales: [], letters: null, display: { kind: "points", decimals: 2 } }),
+  const reading = serverApi<CourseWithOwners>(`/courses/courses/${id}`);
+  const listing = serverApi<Section[]>(`/courses/courses/${id}/sections`);
+  const [course, sections, category, modules, tree, grades, progress, items, marks] = await Promise.all([
+    reading,
+    listing,
+    reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
+    listing.then((all) => modulesOf(all)),
+    optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
@@ -83,7 +95,7 @@ export async function courseData(id: string): Promise<CourseData> {
     progress,
     marks,
     grades,
-    recordTitles: Object.fromEntries(tree.records.map((r) => [r.id, r.title])),
+    records: tree,
     items,
   };
 }

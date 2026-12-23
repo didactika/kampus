@@ -51,24 +51,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("nav.calendar") };
 }
 
-/** The props of the page. */
-interface CalendarPageProps {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-/** One value of the address. */
-const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
-
 /** The calendar of the person. */
-export default async function CalendarPage({ searchParams }: CalendarPageProps) {
-  await signedInAccount();
-  const { t } = await requestI18n();
-  const asked = await searchParams;
-  const feeds = await optional<Feed[]>("/calendar/feeds", []);
+export default async function CalendarPage() {
+  const [, { t }, feeds] = await Promise.all([signedInAccount(), requestI18n(), optional<Feed[]>("/calendar/feeds", [])]);
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("nav.calendar")} lead={t("calendar.lead")} />
-      <Calendar initial={{ view: one(asked["view"]), day: one(asked["day"]) }} />
+      <Calendar />
       <Feeds feeds={feeds.filter((feed) => !feed.revoked_at)} />
     </Stack>
   );

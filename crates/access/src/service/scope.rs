@@ -449,6 +449,34 @@ impl Access {
         Ok(ScopeId::from_uuid(campus))
     }
 
+    /// The campus of each of some principals, in one read; one that does not exist is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn campuses_of(
+        &self,
+        principals: &[PrincipalId],
+    ) -> Result<std::collections::HashMap<PrincipalId, ScopeId>> {
+        let ids: Vec<uuid::Uuid> = principals.iter().map(PrincipalId::as_uuid).collect();
+        Ok(sqlx::query(sql(format!(
+            "select id, campus_id from {} where id = any($1)",
+            self.table("principal")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .iter()
+        .map(|r| {
+            (
+                PrincipalId::from_uuid(r.get("id")),
+                ScopeId::from_uuid(r.get("campus_id")),
+            )
+        })
+        .collect())
+    }
+
     /// Creates a principal in a campus; identity creates one for every account, with the account's id.
     ///
     /// # Errors

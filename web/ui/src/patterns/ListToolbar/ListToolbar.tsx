@@ -89,13 +89,21 @@ export function ListToolbar(props: ListToolbarProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const panel = useId();
 
-  useEffect(() => setText(search), [search]);
+  // The search given from outside replaces what is written, unless it is the one just applied from it.
+  const applied = useRef(search);
+  useEffect(() => {
+    if (search !== applied.current) setText(search);
+    applied.current = search;
+  }, [search]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function typed(value: string) {
     setText(value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => onSearch(value.trim()), PAUSE);
+    timer.current = setTimeout(() => {
+      applied.current = value.trim();
+      onSearch(applied.current);
+    }, PAUSE);
   }
 
   return (
@@ -134,7 +142,7 @@ export function ListToolbar(props: ListToolbarProps) {
               anchorEl={anchor}
               onClose={() => setAnchor(null)}
               anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-              slotProps={{ paper: { role: "dialog", "aria-label": filtersLabel, sx: { p: 2.5, mt: 1, inlineSize: 360, maxInlineSize: "calc(100vw - 32px)", borderRadius: 3 } } }}
+              slotProps={{ paper: { role: "dialog", "aria-label": filtersLabel, sx: { p: 2.5, mt: 1, inlineSize: 360, maxInlineSize: "calc(100vw - 32px)", borderRadius: "var(--k-shape-large)" } } }}
             >
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
                 <Typography variant="subtitle1">{filtersLabel}</Typography>

@@ -40,6 +40,20 @@ use async_trait::async_trait;
 use base64::Engine;
 use kampus_common::{Error, FieldError, Result};
 
+/// The code of a message the server refuses for good: a recipient it does not know, or a message it never takes.
+pub const REJECTED: &str = "mail.rejected";
+
+/// The code of a message that could not be sent this time.
+pub const FAILED: &str = "mail.failed";
+
+/// The code of a message refused for what sends it rather than for whom it is for: the sender the installation uses is
+/// not allowed, or a policy of the server. It goes once an operator puts it right.
+pub const MISCONFIGURED: &str = "mail.misconfigured";
+
+/// The code of a server nothing can be sent through now: it cannot be reached, or it refuses the credentials of the
+/// installation.
+pub const UNUSABLE: &str = "mail.unusable";
+
 /// The longest subject kept; a longer one is cut.
 pub const MAX_SUBJECT: usize = 200;
 
@@ -216,8 +230,9 @@ pub trait Mailer: Send + Sync + fmt::Debug {
     ///
     /// # Errors
     ///
-    /// `validation` (`mail.rejected`) when the server refuses it for good, so it is not tried again, and
-    /// `unavailable` (`mail.failed`) when it cannot be sent now.
+    /// `validation` ([`REJECTED`]) when the server refuses the recipient or the message for good, so it is not tried
+    /// again, and `unavailable` when it may go later: [`FAILED`] for a failure of this message, [`MISCONFIGURED`] when
+    /// it is refused for what sends it, and [`UNUSABLE`] when nothing goes through the server now.
     async fn send(&self, mail: &Mail) -> Result<()>;
 
     /// Checks that the server answers, for the readiness of the process.

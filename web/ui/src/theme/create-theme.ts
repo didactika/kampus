@@ -39,6 +39,7 @@
  */
 
 import { createTheme, type PaletteOptions, type Theme } from "@mui/material/styles";
+import type { ElementType } from "react";
 
 import "./augment";
 import { componentStyles } from "./components";
@@ -148,7 +149,7 @@ function typography(tokens: ThemeTokens) {
   return {
     fontFamily: tokens.font_family,
     htmlFontSize: 16,
-    h1: heading(2.25, 1.15),
+    h1: { ...heading(2.25, 1.15), fontSize: "clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem)", overflowWrap: "break-word" as const },
     h2: heading(1.625, 1.25),
     h3: heading(1.375, 1.3),
     h4: heading(1.125, 1.35),
@@ -164,8 +165,8 @@ function typography(tokens: ThemeTokens) {
   };
 }
 
-/** The MUI theme of a scope; Didactika's when no theme is given. */
-export function createKampusTheme(scope: ScopeTheme = DIDACTIKA): Theme {
+/** The MUI theme of a scope, Didactika's when no theme is given; `link` opens the addresses of its buttons. */
+export function createKampusTheme(scope: ScopeTheme = DIDACTIKA, link?: ElementType): Theme {
   const tokens: ThemeTokens = { ...DIDACTIKA_TOKENS, ...scope.tokens };
   const radius = tokens.radius;
   const still = tokens.motion === "reduced";
@@ -183,7 +184,7 @@ export function createKampusTheme(scope: ScopeTheme = DIDACTIKA): Theme {
     typography: typography(tokens),
     shadows: shadows(),
     transitions: still ? { create: () => "none" } : {},
-    components: componentStyles({ compact: tokens.density === "compact", still, fontSize: tokens.font_size }),
+    components: componentStyles({ compact: tokens.density === "compact", still, fontSize: tokens.font_size, link }),
   });
   return theme;
 }

@@ -49,16 +49,17 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { ChangesBar, Icon, SectionCard, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import { each } from "../../../api/each";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
 import { moduleName } from "../names";
 import { type Held, RoleMembers } from "./RoleMembers";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
@@ -75,11 +76,10 @@ export interface RoleEditorProps {
 /** `<RoleEditor role={role} permissions={permissions} />` */
 export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps) {
   const { t } = useI18n();
-  const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useAction({ refresh: true });
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Choice>>(new Map());
-  const [busy, setBusy] = useState(false);
   const guard = useLeaveGuard(drafts.size > 0);
   const valueOf = (code: string): Choice => drafts.get(code) ?? ((role.values[code] as Choice | undefined) ?? "none");
 
@@ -101,31 +101,15 @@ export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps)
       return next;
     });
 
-  async function save() {
-    setBusy(true);
-    let failed = 0;
-    for (const [code, value] of drafts) {
-      await browserApi(`/access/roles/${role.id}/permissions/${encodeURIComponent(code)}`, { method: "PUT", body: { value: value === "none" ? null : value } }).catch(() => {
-        failed += 1;
-      });
-    }
-    setBusy(false);
-    setDrafts(new Map());
-    toast(failed ? t("admin.failed", { n: failed }) : t("admin.roles.saved.all"), failed ? "danger" : "success");
-    router.refresh();
-  }
+  /** Saves each value changed on its own; those that could not be saved stay to save. */
+  const save = () =>
+    run(async () => {
+      const failed = await each([...drafts], ([code, value]) => browserApi(`/access/roles/${role.id}/permissions/${encodeURIComponent(code)}`, { method: "PUT", body: { value: value === "none" ? null : value } }), { atOnce: 1 });
+      setDrafts(new Map(failed.map(({ item }) => item)));
+      toast(failed.length ? t("admin.failed", { n: failed.length }) : t("admin.roles.saved.all"), failed.length ? "danger" : "success");
+    });
 
-  async function factor(required: boolean) {
-    setBusy(true);
-    try {
-      await browserApi(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required } });
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const factor = (required: boolean) => run(() => browserApi(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required } }), { done: t("admin.roles.saved") });
 
   return (
     <Stack spacing={2.5}>
@@ -172,7 +156,7 @@ export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps)
                   bgcolor: drafts.has(permission.code) ? "color-mix(in srgb, var(--k-palette-warning-main) 8%, transparent)" : "transparent",
                   mx: -1,
                   px: 1,
-                  borderRadius: 1,
+                  borderRadius: "var(--k-shape-small)",
                 }}
               >
                 <Stack direction="row" spacing={1} sx={{ flex: 1, minInlineSize: 220, alignItems: "center" }}>
@@ -195,21 +179,21 @@ export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps)
                     <Typography variant="body2">{t("admin.roles.protected")}</Typography>
                   </Stack>
                 ) : (
-                <ToggleButtonGroup
-                  exclusive
-                  size="small"
-                  value={value}
-                  aria-label={permissionName(t, permission.code)}
-                  onChange={(_, next: Choice | null) => next && choose(permission.code, next)}
-                  sx={{ "& .MuiToggleButton-root": { textTransform: "none", gap: 0.5, px: 1.25, fontWeight: 600 } }}
-                >
-                  {CHOICES.map((choice) => (
-                    <ToggleButton key={choice} value={choice} sx={{ "&.Mui-selected": { color: LOOK[choice].color, bgcolor: LOOK[choice].bg } }}>
-                      <Icon name={LOOK[choice].icon} size="small" />
-                      {valueName(t, choice)}
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={value}
+                    aria-label={permissionName(t, permission.code)}
+                    onChange={(_, next: Choice | null) => next && choose(permission.code, next)}
+                    sx={{ "& .MuiToggleButton-root": { textTransform: "none", gap: 0.5, px: 1.25, fontWeight: 600 } }}
+                  >
+                    {CHOICES.map((choice) => (
+                      <ToggleButton key={choice} value={choice} sx={{ "&.Mui-selected": { color: LOOK[choice].color, bgcolor: LOOK[choice].bg } }}>
+                        <Icon name={LOOK[choice].icon} size="small" />
+                        {valueName(t, choice)}
+                      </ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
                 )}
               </Box>
             );

@@ -48,7 +48,7 @@ export type { Inbox } from "../api/types";
 export { requestI18n } from "../i18n/server";
 export { currentAccount } from "../features/session/current-account";
 
-export { catalogueOf, searchCatalogue } from "../features/courses/catalogue";
+export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
 export { listSizes } from "../features/lists/list-sizes";
 export { CourseCatalogue } from "../features/courses/CourseCatalogue";
 export { CourseOutline } from "../features/course/CourseOutline";

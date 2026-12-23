@@ -42,7 +42,7 @@ import { Icon } from "@kampus/ui";
 /** `<WidgetPlaceholder icon="notifications" name="Notifications" about="The latest notifications" />` */
 export function WidgetPlaceholder({ icon, name, about }: { readonly icon: string; readonly name: string; readonly about: string }) {
   return (
-    <Box sx={{ blockSize: "100%", display: "grid", placeItems: "center", textAlign: "center", p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 3, bgcolor: "action.hover" }}>
+    <Box sx={{ blockSize: "100%", display: "grid", placeItems: "center", textAlign: "center", p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "action.hover" }}>
       <Box>
         <Icon name={icon} />
         <Typography variant="subtitle1" component="p" sx={{ mt: 0.5 }}>

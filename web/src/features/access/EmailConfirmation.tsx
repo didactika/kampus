@@ -46,6 +46,8 @@ import { useState } from "react";
 import { Button, Loading } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
+import { isAbsent } from "../../api/problem";
+import { useAction } from "../shell/useAction";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useLinkToken } from "./link-token";
 import { Outcome, StepHeading } from "./Outcome";
@@ -54,7 +56,7 @@ import { Outcome, StepHeading } from "./Outcome";
 export function EmailConfirmation() {
   const { t } = useI18n();
   const token = useLinkToken();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction();
   const [result, setResult] = useState<"done" | "invalid" | null>(null);
 
   if (token === undefined) return <Loading label={t("loading")} />;
@@ -73,15 +75,17 @@ export function EmailConfirmation() {
     );
   }
 
-  async function confirm() {
-    setBusy(true);
-    try {
-      await browserApi("/identity/auth/email/confirm", { method: "POST", body: { token } });
-      setResult("done");
-    } catch {
-      setResult("invalid");
-    }
-  }
+  /** Only an answer of the API says that the link is of no use; a connection that failed is told, and tried again. */
+  const confirm = () =>
+    run(async () => {
+      try {
+        await browserApi("/identity/auth/email/confirm", { method: "POST", body: { token } });
+        setResult("done");
+      } catch (failure) {
+        if (!isAbsent(failure)) throw failure;
+        setResult("invalid");
+      }
+    });
 
   return (
     <>

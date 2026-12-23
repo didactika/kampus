@@ -34,14 +34,15 @@
 
 
 /**
- * Writes `src/i18n/strings.generated.ts`: every text of the client in every language, from one JSON file per language
- * in each place that has texts. The shell keeps its texts in `src/i18n/strings/<language>.json`; the UI module of a
- * Kampus module or a plugin keeps its own in `crates/<module>/web/strings/<language>.json`, under keys that start
- * with the name of its module. Adding a language is adding those files; adding a module adds its folder. A text a
- * language lacks falls back to English. Run with `npm run strings -w @kampus/web`; the build runs it first.
+ * Writes the folder `src/i18n/generated`: every text of the client, one file per language, from one JSON file per
+ * language in each place that has texts. The shell keeps its texts in `src/i18n/strings/<language>.json`; the UI module
+ * of a Kampus module or a plugin keeps its own in `crates/<module>/web/strings/<language>.json`, under keys that start
+ * with the name of its module. Adding a language is adding those files; adding a module adds its folder. The server
+ * reads every language; the browser loads only the one of the page, in which a text the language lacks is already the
+ * English one. Run with `npm run strings -w @kampus/web`; the build runs it first.
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const web = path.resolve(import.meta.dirname, "..");
@@ -83,22 +84,81 @@ for (const { folder, prefix } of sources) {
 if (!bundles["en"]) throw new Error("the shell has no English texts");
 
 const header = readFileSync(path.join(web, "src/i18n/translator.ts"), "utf8").split("\n").slice(0, 33).join("\n");
-const body = Object.entries(bundles)
-  .sort(([a], [b]) => (a === "en" ? -1 : b === "en" ? 1 : a.localeCompare(b)))
-  .map(([language, texts]) => {
-    const lines = Object.entries(texts)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, text]) => `    ${JSON.stringify(key)}: ${JSON.stringify(text)},`);
-    return `  ${JSON.stringify(language)}: {\n${lines.join("\n")}\n  },`;
-  })
-  .join("\n");
+const generated = path.join(web, "src/i18n/generated");
+const written = "Written by `scripts/collect-strings.ts`; do not edit.";
+const languages = Object.keys(bundles).sort((a, b) => (a === "en" ? -1 : b === "en" ? 1 : a.localeCompare(b)));
+const english = bundles["en"];
+
+/** The keys of the texts of the page shown when nothing else can be. */
+const OUTAGE = ["error.unavailable", "error.unavailable.lead", "error.retry"];
+
+/** The name a language takes in code, such as `ptBR` for `pt-BR`. */
+const named = (language: string) => language.replace("-", "");
+
+rmSync(generated, { recursive: true, force: true });
+mkdirSync(generated, { recursive: true });
+for (const language of languages) {
+  const own = bundles[language] ?? {};
+  const lines = Object.entries({ ...english, ...own })
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, text]) => `  ${JSON.stringify(key)}: ${JSON.stringify(text)},`);
+  const missing = Object.keys(english).filter((key) => !(key in own)).sort();
+  writeFileSync(
+    path.join(generated, `${language}.ts`),
+    `${header}
+
+/** The texts of the client in ${language}, the English one where it has none. ${written} */
+export const TEXTS: Readonly<Record<string, string>> = {
+${lines.join("\n")}
+};
+
+/** The keys of the texts it takes from English. */
+export const MISSING: readonly string[] = ${JSON.stringify(missing)};
+`,
+  );
+}
 writeFileSync(
-  path.join(web, "src/i18n/strings.generated.ts"),
+  path.join(generated, "bundles.ts"),
   `${header}
 
-/** Every text of the client by language, from the strings folders. Written by \`scripts/collect-strings.ts\`; do not edit. */
-export const BUNDLES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-${body}
+/** The texts of every language, for the server and the tests; the browser loads one with \`loaders\`. ${written} */
+
+import type { Bundle } from "../translator";
+${languages.map((l) => `import * as ${named(l)} from "./${l}";`).join("\n")}
+
+/** Every language with its texts. */
+export const BUNDLES: Readonly<Record<string, Bundle>> = {
+${languages.map((l) => `  ${JSON.stringify(l)}: { texts: ${named(l)}.TEXTS, missing: ${named(l)}.MISSING },`).join("\n")}
+};
+`,
+);
+writeFileSync(
+  path.join(generated, "outage.ts"),
+  `${header}
+
+/** The texts of the page shown when nothing else can be, in every language, since it can load none. ${written} */
+
+import type { Texts } from "../translator";
+
+/** The texts of \`error.unavailable\` and of trying again, by language. */
+export const OUTAGE: Readonly<Record<string, Texts>> = ${JSON.stringify(
+    Object.fromEntries(languages.map((l) => [l, Object.fromEntries(OUTAGE.map((key) => [key, bundles[l]?.[key] ?? english[key] ?? key]))])),
+    null,
+    2,
+  )};
+`,
+);
+writeFileSync(
+  path.join(generated, "loaders.ts"),
+  `${header}
+
+/** How the browser loads the texts of a language, each in a file of its own. ${written} */
+
+import type { Texts } from "../translator";
+
+/** The texts of each language, loaded when asked for. */
+export const LOADERS: Readonly<Record<string, () => Promise<Texts>>> = {
+${languages.map((l) => `  ${JSON.stringify(l)}: async () => (await import("./${l}")).TEXTS,`).join("\n")}
 };
 `,
 );

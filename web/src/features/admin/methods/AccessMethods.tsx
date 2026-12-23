@@ -65,7 +65,7 @@ export function AccessMethods({ methods }: { readonly methods: readonly AccessMe
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("admin.page.methods")} lead={t("admin.page.methods.lead")} />
-      <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" } }}>
+      <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
         {methods.map((method) => (
           <ButtonBase
             key={method.code}
@@ -79,7 +79,7 @@ export function AccessMethods({ methods }: { readonly methods: readonly AccessMe
               p: 2.25,
               border: 1,
               borderColor: "divider",
-              borderRadius: 3,
+              borderRadius: "var(--k-shape-large)",
               bgcolor: "background.paper",
               textAlign: "start",
               "&:hover, &:focus-visible": { borderColor: "primary.main" },

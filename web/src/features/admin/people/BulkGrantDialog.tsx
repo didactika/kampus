@@ -41,103 +41,66 @@
  * already had it counts as done.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { Button, SelectField, useToast } from "@kampus/ui";
+import { Loading, SelectField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import { each } from "../../../api/each";
 import { ApiError } from "../../../api/problem";
-import type { RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import type { GroupView } from "../groups/words";
+import { Failure } from "../../shell/Failure";
+import { FormDialog } from "../../shell/FormDialog";
+import { useRead } from "../../shell/useRead";
 import { roleName } from "../roles/words";
 
 /** What the dialog gives. */
 export type BulkGrant = "group" | "role";
 
-/** How many accounts are handled at the same time. */
-const AT_ONCE = 4;
+/** A group or a role of the campus, as it is offered. */
+interface Offered {
+  readonly id: string;
+  readonly name?: string;
+  readonly short_name?: string;
+  readonly kinds?: readonly string[];
+}
 
 /** `<BulkGrantDialog campus={campus} what="group" accounts={ids} onClose={close} onDone={clear} />` */
 export function BulkGrantDialog({ campus, what, accounts, onClose, onDone }: { readonly campus: string; readonly what: BulkGrant | null; readonly accounts: readonly string[]; readonly onClose: () => void; readonly onDone: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
-  const [options, setOptions] = useState<readonly { readonly value: string; readonly label: string }[] | null>(null);
-  const [chosen, setChosen] = useState("");
+  const [picked, setPicked] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!what) return undefined;
-    let current = true;
-    setOptions(null);
-    setChosen("");
-    const read =
-      what === "group"
-        ? browserApi<GroupView[]>(`/users/scopes/${campus}/system-groups`).then((groups) => groups.map((g) => ({ value: g.id, label: g.name })))
-        : browserApi<RoleView[]>(`/access/scopes/${campus}/roles`).then((roles) => roles.filter((r) => r.kinds.includes("campus")).map((r) => ({ value: r.id, label: roleName(t, r) })));
-    read
-      .then((list) => {
-        if (!current) return;
-        setOptions(list);
-        setChosen(list[0]?.value ?? "");
-      })
-      .catch(() => current && setOptions([]));
-    return () => {
-      current = false;
-    };
-  }, [what, campus, t]);
+  const { data, failure, again } = useRead<readonly Offered[]>(what === "group" ? `/users/scopes/${campus}/system-groups` : what === "role" ? `/access/scopes/${campus}/roles` : null);
+  const options = data?.filter((one) => !one.kinds || one.kinds.includes("campus")).map((one) => ({ value: one.id, label: one.short_name ? roleName(t, { short_name: one.short_name }) : (one.name ?? one.id) }));
+  const chosen = options?.some((one) => one.value === picked) ? picked : (options?.[0]?.value ?? "");
 
   async function give() {
     if (!what || !chosen) return;
     setBusy(true);
-    const queue = [...accounts];
-    let failed = 0;
-    const next = async (): Promise<void> => {
-      const account = queue.shift();
-      if (account === undefined) return;
-      try {
-        if (what === "group") await browserApi(`/users/system-groups/${chosen}/members/${account}`, { method: "PUT" });
-        else await browserApi(`/access/scopes/${campus}/grants`, { method: "POST", body: { role: chosen, principal: account } });
-      } catch (error) {
-        if (!(error instanceof ApiError && error.status === 409)) failed += 1;
-      }
-      return next();
-    };
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, () => next()));
+    // One that already had it counts as done.
+    const failed = (
+      await each(accounts, (account) =>
+        what === "group" ? browserApi(`/users/system-groups/${chosen}/members/${account}`, { method: "PUT" }) : browserApi(`/access/scopes/${campus}/grants`, { method: "POST", body: { role: chosen, principal: account } }),
+      )
+    ).filter(({ failure: why }) => !(why instanceof ApiError && why.status === 409)).length;
     setBusy(false);
     toast(failed ? t("admin.people.bulk.partial", { n: failed }) : t(`admin.people.give.${what}.done`, { n: accounts.length }), failed ? "danger" : "success");
     onDone();
   }
 
   return (
-    <Dialog open={what !== null} onClose={() => !busy && onClose()} fullWidth maxWidth="xs">
-      <DialogTitle>{what ? t(`admin.people.give.${what}`) : ""}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {what ? t(`admin.people.give.${what}.lead`, { n: accounts.length }) : ""}
-          </Typography>
-          {options === null ? null : options.length ? (
-            <SelectField label={what === "group" ? t("admin.people.give.group.label") : t("admin.people.give.role.label")} value={chosen} onChange={setChosen} options={options} />
-          ) : (
-            <Typography color="text.secondary">{what === "group" ? t("admin.people.give.group.none") : t("admin.people.give.role.none")}</Typography>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="text" disabled={busy} onClick={onClose}>
-          {t("changes.discard")}
-        </Button>
-        <Button variant="filled" icon="check" busy={busy} disabled={!chosen} onClick={() => void give()}>
-          {what ? t(`admin.people.give.${what}.do`) : ""}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <FormDialog open={what !== null} title={what ? t(`admin.people.give.${what}`) : ""} lead={what ? t(`admin.people.give.${what}.lead`, { n: accounts.length }) : ""} submit={what ? t(`admin.people.give.${what}.do`) : ""} busy={busy} maxWidth="xs" ready={Boolean(chosen)} onSubmit={() => void give()} onClose={onClose}>
+      {failure ? (
+        <Failure error={failure as Error} onRetry={again} />
+      ) : !options ? (
+        <Loading label={t("loading")} />
+      ) : options.length ? (
+        <SelectField label={what === "group" ? t("admin.people.give.group.label") : t("admin.people.give.role.label")} value={chosen} onChange={setPicked} options={options} />
+      ) : (
+        <Typography color="text.secondary">{what === "group" ? t("admin.people.give.group.none") : t("admin.people.give.role.none")}</Typography>
+      )}
+    </FormDialog>
   );
 }

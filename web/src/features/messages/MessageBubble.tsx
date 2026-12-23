@@ -41,13 +41,15 @@ import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { memo } from "react";
 
 import { Button, Icon } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
 import { RichText } from "../editor/RichText";
+import { useAction } from "../shell/useAction";
+import { useRead } from "../shell/useRead";
 import type { Message } from "./types";
 
 /** The props of `MessageBubble`. */
@@ -60,27 +62,31 @@ export interface MessageBubbleProps {
   readonly onDelete: (message: Message) => void;
 }
 
+/** The names of files read in this page: a message drawn again does not ask for them again. */
+const named = new Map<string, Promise<string>>();
+
+/** The name of a file, asked for once. */
+function nameOfFile(file: string): Promise<string> {
+  const known = named.get(file);
+  if (known) return known;
+  const asked = browserApi<{ readonly name: string }>(`/files/files/${file}`).then((found) => found.name);
+  named.set(file, asked);
+  asked.catch(() => named.delete(file));
+  return asked;
+}
+
 /** A file attached to a message: its name, and its content when asked for. */
 function Attached({ file }: { readonly file: string }) {
   const { t } = useI18n();
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    let stale = false;
-    browserApi<{ readonly name: string }>(`/files/files/${file}`)
-      .then((found) => {
-        if (!stale) setName(found.name);
-      })
-      .catch(() => undefined);
-    return () => {
-      stale = true;
-    };
-  }, [file]);
-  async function open() {
-    const signed = await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" }).catch(() => null);
-    if (signed) window.open(signed.url, "_blank", "noopener");
-  }
+  const { busy, run } = useAction();
+  const { data: name } = useRead(file, nameOfFile);
+  const open = () =>
+    run(async () => {
+      const signed = await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" });
+      window.open(signed.url, "_blank", "noopener");
+    });
   return (
-    <Button variant="outlined" size="small" icon="download" onClick={() => void open()} sx={{ maxInlineSize: "100%", bgcolor: "background.paper" }}>
+    <Button variant="outlined" size="small" icon="download" busy={busy} onClick={() => void open()} sx={{ maxInlineSize: "100%", bgcolor: "background.paper" }}>
       <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {name ?? t("messages.file")}
       </Box>
@@ -88,12 +94,12 @@ function Attached({ file }: { readonly file: string }) {
   );
 }
 
-/** `<MessageBubble message={message} mine author="Lea" onDelete={remove} />` */
-export function MessageBubble({ message, mine, author, onDelete }: MessageBubbleProps) {
+/** `<MessageBubble message={message} mine author="Lea" onDelete={remove} />`: drawn again only when it changes. */
+export const MessageBubble = memo(function MessageBubble({ message, mine, author, onDelete }: MessageBubbleProps) {
   const { t, date } = useI18n();
   return (
     <Stack component="li" direction="row" spacing={0.5} sx={{ listStyle: "none", justifyContent: mine ? "flex-end" : "flex-start", alignItems: "flex-end", "&:hover .message-delete, &:focus-within .message-delete": { opacity: 1 } }}>
-      <Box sx={{ order: mine ? 1 : 0, maxInlineSize: { xs: "86%", md: "70%" }, minInlineSize: 0, px: 1.5, py: 1, borderRadius: 3, bgcolor: mine ? "primary.container" : "action.hover", color: mine ? "primary.onContainer" : "text.primary" }}>
+      <Box sx={{ order: mine ? 1 : 0, maxInlineSize: { xs: "86%", md: "70%" }, minInlineSize: 0, px: 1.5, py: 1, borderRadius: "var(--k-shape-large)", bgcolor: mine ? "primary.container" : "action.hover", color: mine ? "primary.onContainer" : "text.primary" }}>
         {author ? (
           <Typography variant="caption" component="p" sx={{ fontWeight: 700 }}>
             {author}
@@ -118,4 +124,4 @@ export function MessageBubble({ message, mine, author, onDelete }: MessageBubble
       </Tooltip>
     </Stack>
   );
-}
+});

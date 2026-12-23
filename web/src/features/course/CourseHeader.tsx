@@ -69,9 +69,9 @@ export interface CourseHeaderProps {
 
 /** `<CourseHeader course={…} categoryPath="Science" activities={12} />` */
 export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false, progress = false }: CourseHeaderProps) {
-  const { t, day } = useI18n();
+  const { t, calendarDay } = useI18n();
   const dates =
-    course.starts_at && course.ends_at ? t("course.dates", { from: day(course.starts_at), to: day(course.ends_at) }) : course.starts_at ? t("course.starts", { date: day(course.starts_at) }) : null;
+    course.starts_at && course.ends_at ? t("course.dates", { from: calendarDay(course.starts_at), to: calendarDay(course.ends_at) }) : course.starts_at ? t("course.starts", { date: calendarDay(course.starts_at) }) : null;
   return (
     <>
       <Button component={Link} href="/courses" variant="text" startIcon={<Icon name="arrow_back" size="small" />} sx={{ mb: 2, ml: -1.5 }}>

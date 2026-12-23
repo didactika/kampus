@@ -38,7 +38,7 @@
  */
 
 import type { ScopeSetting } from "../../../api/types";
-import type { Translate } from "../../../i18n/translator";
+import { textOr, type Translate } from "../../../i18n/translator";
 import { optionName } from "../names";
 
 /** The units a number of a setting may count in. */
@@ -54,9 +54,7 @@ export function unitOf(key: string): Unit | null {
 
 /** `pluginName(t, "outline_sections")`: the name of a plugin in the language of the reader, or its code. */
 export function pluginName(t: Translate, code: string): string {
-  const key = `${code}.name`;
-  const text = t(key);
-  return text === key ? code : text;
+  return textOr(t, `${code}.name`, code);
 }
 
 /** `formatValue(t, setting, 7)`: a value as a person reads it. */

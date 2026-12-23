@@ -50,7 +50,7 @@ pub const MODULE: Module = Module {
     plugin_types: &[],
     commands: &[],
     preferences: &[],
-    settings: &[],
+    settings: crate::settings::SETTINGS,
     terms: &[],
     flags: &[],
     field_kinds: &[],

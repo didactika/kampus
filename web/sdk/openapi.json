@@ -9157,8 +9157,13 @@
             "type": "string"
           },
           "received": {
-            "description": "Whether the content arrived.",
+            "description": "Whether the content arrived whole and was accepted.",
             "type": "boolean"
+          },
+          "received_bytes": {
+            "description": "How much of the content arrived, in bytes: where the rest goes on from.",
+            "format": "int64",
+            "type": "integer"
           },
           "scope": {
             "description": "The scope it is for.",
@@ -9173,6 +9178,7 @@
           "name",
           "max_size",
           "received",
+          "received_bytes",
           "file",
           "expires_at"
         ],
@@ -25785,7 +25791,7 @@
             "token": []
           }
         ],
-        "summary": "The content behind a signed link",
+        "summary": "The content behind a signed link; with Range, 206 and the part asked for",
         "tags": [
           "files"
         ]
@@ -26303,6 +26309,53 @@
       }
     },
     "/files/uploads/{id}": {
+      "get": {
+        "operationId": "get_files_uploads_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "An upload of the caller, with how much of its content arrived",
+        "tags": [
+          "files"
+        ]
+      },
       "post": {
         "operationId": "post_files_uploads_id",
         "parameters": [
@@ -26421,7 +26474,7 @@
             "token": []
           }
         ],
-        "summary": "Send the content of an open upload",
+        "summary": "Send the content of an open upload, or with Content-Range the part that goes on where the upload is",
         "tags": [
           "files"
         ]

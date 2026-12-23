@@ -79,7 +79,7 @@ export function NotificationRow({ notification: n, onRead, dense = false }: Noti
           inlineSize: dense ? 36 : 44,
           blockSize: dense ? 36 : 44,
           flex: "none",
-          borderRadius: 2.5,
+          borderRadius: "var(--k-shape-borderRadius)",
           bgcolor: `${look.tone}.container`,
           color: `${look.tone}.onContainer`,
         }}
@@ -105,14 +105,14 @@ export function NotificationRow({ notification: n, onRead, dense = false }: Noti
       direction="row"
       sx={{
         alignItems: "center",
-        borderRadius: 3,
+        borderRadius: "var(--k-shape-large)",
         bgcolor: unread ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent",
         transition: "background-color 140ms",
         "&:hover": { bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 10%, transparent)" },
       }}
     >
       {course ? (
-        <ButtonBase component={Link} href={`/courses/${course}`} onClick={() => unread && onRead?.(n.id)} sx={{ flex: 1, minInlineSize: 0, borderRadius: 3, justifyContent: "flex-start" }}>
+        <ButtonBase component={Link} href={`/courses/${course}`} onClick={() => unread && onRead?.(n.id)} sx={{ flex: 1, minInlineSize: 0, borderRadius: "var(--k-shape-large)", justifyContent: "flex-start" }}>
           {content}
         </ButtonBase>
       ) : (

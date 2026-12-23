@@ -117,7 +117,7 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
       sx={{
         position: "relative",
         blockSize: "100%",
-        borderRadius: 4,
+        borderRadius: "var(--k-shape-large)",
         cursor: held ? "not-allowed" : "move",
         touchAction: "none",
         userSelect: "none",
@@ -158,7 +158,7 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
             pr: 0.5,
             py: 0.25,
             maxInlineSize: "calc(100% - 16px)",
-            borderRadius: 999,
+            borderRadius: "var(--k-shape-full)",
             bgcolor: "background.paper",
             border: 1,
             borderColor: "divider",

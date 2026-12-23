@@ -38,13 +38,7 @@
  */
 
 import type { ScopeSetting } from "../../api/types";
-import type { Translate } from "../../i18n/translator";
-
-/** A text of a key, or a fallback when no language has it. */
-function textOr(t: Translate, key: string, fallback: string): string {
-  const text = t(key);
-  return text === key ? fallback : text;
-}
+import { textOr, type Translate } from "../../i18n/translator";
 
 /** `settingName(t, setting)`: its name in the language of the reader, or its summary. */
 export function settingName(t: Translate, setting: Pick<ScopeSetting, "key" | "summary">): string {

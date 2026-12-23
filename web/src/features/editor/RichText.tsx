@@ -46,7 +46,7 @@ export const RICH_TEXT_LOOK = {
   "& a": { color: "primary.main" },
   "& ul, & ol": { my: 0.5, pl: 3 },
   "& blockquote": { borderInlineStart: 3, borderColor: "divider", pl: 1.5, ml: 0, color: "text.secondary" },
-  "& code": { fontFamily: "monospace", fontSize: "0.9em", px: 0.5, borderRadius: 1, bgcolor: "action.hover" },
+  "& code": { fontFamily: "monospace", fontSize: "0.9em", px: 0.5, borderRadius: "var(--k-shape-small)", bgcolor: "action.hover" },
 } as const;
 
 /** The props of `RichText`. */

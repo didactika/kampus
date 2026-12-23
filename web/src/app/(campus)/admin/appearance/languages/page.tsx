@@ -42,7 +42,7 @@ import { LanguagesEditor } from "../../../../../features/admin/languages/Languag
 import { leveled } from "../../../../../features/admin/settings/levels";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
-import { spokenOf } from "../../../../../i18n/translator";
+import { AVAILABLE, completenessOf, spokenOf } from "../../../../../i18n/bundles";
 
 /** The props of the page. */
 interface LanguagesProps {
@@ -68,5 +68,5 @@ export default async function LanguagesPage({ searchParams }: LanguagesProps) {
   const spoken = spokenOf(typeof installed?.value === "string" ? installed.value.split(",").map((l) => l.trim().toLowerCase()) : site.installed);
   const chosen = typeof fallback?.value === "string" ? fallback.value.toLowerCase() : site.default;
   const current = spoken.includes(chosen) ? chosen : spoken[0]!;
-  return <LanguagesEditor key={found.level.kind} level={found.level} levels={found.levels} installed={installed} spoken={spoken} fallback={fallback} current={current} />;
+  return <LanguagesEditor key={found.level.kind} level={found.level} levels={found.levels} available={AVAILABLE.map((code) => ({ code, complete: completenessOf(code) }))} installed={installed} spoken={spoken} fallback={fallback} current={current} />;
 }

@@ -107,7 +107,10 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
     {
       id: "courses",
       label: "admin.category.courses",
-      pages: [{ href: "/admin/courses", label: "admin.page.courses", icon: "school" }],
+      pages: [
+        { href: "/admin/courses", label: "admin.page.courses", icon: "school" },
+        { href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading" },
+      ],
     },
     {
       id: "appearance",
@@ -142,6 +145,16 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
       pages: [
         { href: "/admin/roles", label: "admin.page.roles", icon: "shield" },
         { href: "/admin/roles/check", label: "admin.page.check", icon: "help" },
+      ],
+    },
+    {
+      id: "privacy",
+      label: "admin.category.privacy",
+      pages: [
+        { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox" },
+        { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description" },
+        { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule" },
+        { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel" },
       ],
     },
     {

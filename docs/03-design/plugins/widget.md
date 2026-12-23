@@ -48,7 +48,7 @@ The server checks the sizes against the grid of each page kind when it reads the
 ## Rendering
 
 - The render function is a server component. It receives its settings with their defaults, the page it is on (the campus and, on a course, what the page read of it), its **size in cells** and the **language** of the reader, in which a text written per language is read (`translated` of the host API).
-- It must look right at **every size it allows**, from its smallest to its largest: it chooses how much to show from its size (`fitting` and `heightOf` of the host API help), keeps its heading and footer fixed and scrolls only its list, and never spills out of its rectangle.
+- It must look right at **every size it allows**, from its smallest to its largest: it chooses how much to show from its size (`fitting` and `heightOf` of the host API help, with the height of the rows of the page, `size.row`; cells alone are not pixels, since a page kind chooses compact, regular or tall rows), keeps its heading and footer fixed and scrolls only its list, and never spills out of its rectangle.
 - One that fails does not take the page with it: its place says that the content could not be loaded, and the others stay. It still answers the absence of data itself (`optional` of the host API gives a fallback for what the reader may not see), since a failure is all the reader is told.
 - It reads data only through the host API and the API of the core, as the reader; it never calls another plugin.
 - Its texts come from its strings; it writes none in code.

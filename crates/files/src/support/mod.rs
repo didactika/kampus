@@ -32,9 +32,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What the services of files share: the media type of content, the headers it is served with and the
-//! signature of links.
+//! What the services of files share: the media type of content, the headers it is served with, the ranges of it
+//! requests ask for and the signature of links.
 
 pub mod headers;
+pub mod range;
 pub mod sign;
 pub mod sniff;

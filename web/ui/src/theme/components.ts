@@ -42,6 +42,7 @@
  */
 
 import type { Components, Theme } from "@mui/material/styles";
+import type { ElementType } from "react";
 
 /** What changes the components of a theme. */
 export interface ComponentOptions {
@@ -51,6 +52,8 @@ export interface ComponentOptions {
   readonly still: boolean;
   /** The size of normal text, in pixels. */
   readonly fontSize: number;
+  /** What opens the address of a button, a tab or a card; the link of the browser when not given. */
+  readonly link?: ElementType;
 }
 
 /** The palette of a theme as CSS variables. */
@@ -70,6 +73,9 @@ function toneOf(color: unknown): Tone {
 /** One colour mixed into another. */
 const mix = (a: string, b: string, at: number) => `color-mix(in srgb, ${a} ${at}%, ${b})`;
 
+/** The text of a button without a fill while the pointer is on it: nearer the text of the page, so it reads on any row. */
+const hoverText = (theme: Theme) => mix("var(--variant-textColor)", vars(theme).surface.on, 82);
+
 /** The focus ring of everything that takes focus. */
 const ring = (theme: Theme) => `0 0 0 3px ${mix(vars(theme).primary.main, "transparent", 30)}`;
 
@@ -77,7 +83,7 @@ const ring = (theme: Theme) => `0 0 0 3px ${mix(vars(theme).primary.main, "trans
 const EASE = "140ms cubic-bezier(0.2, 0, 0, 1)";
 
 /** The style of the components of a theme. */
-export function componentStyles({ compact, still, fontSize }: ComponentOptions): Components<Omit<Theme, "components">> {
+export function componentStyles({ compact, still, fontSize, link }: ComponentOptions): Components<Omit<Theme, "components">> {
   const size = compact ? "small" : "medium";
   const control = compact ? 32 : 36;
   return {
@@ -98,8 +104,9 @@ export function componentStyles({ compact, still, fontSize }: ComponentOptions):
         },
       }),
     },
+    MuiStack: { defaultProps: { useFlexGap: true } },
     MuiButtonBase: {
-      defaultProps: { disableRipple: true },
+      defaultProps: { disableRipple: true, ...(link ? { LinkComponent: link } : {}) },
       styleOverrides: {
         root: ({ theme }) => ({
           "&.Mui-focusVisible": { boxShadow: ring(theme), outline: "none" },
@@ -135,11 +142,11 @@ export function componentStyles({ compact, still, fontSize }: ComponentOptions):
         },
         outlined: ({ theme }) => ({
           borderColor: vars(theme).surface.outline,
-          "&:hover:not(.Mui-disabled)": { backgroundColor: mix(vars(theme).primary.main, "transparent", 8) },
+          "&:hover:not(.Mui-disabled)": { backgroundColor: mix(vars(theme).primary.main, "transparent", 8), color: hoverText(theme) },
         }),
         text: ({ theme }) => ({
           paddingInline: theme.spacing(1.5),
-          "&:hover:not(.Mui-disabled)": { backgroundColor: mix(vars(theme).primary.main, "transparent", 10) },
+          "&:hover:not(.Mui-disabled)": { backgroundColor: mix(vars(theme).primary.main, "transparent", 10), color: hoverText(theme) },
         }),
         sizeLarge: { minHeight: compact ? 40 : 44, fontSize: "0.9375rem", paddingInline: 22 },
         sizeSmall: ({ theme }) => ({ minHeight: 28, paddingInline: theme.spacing(1.25), fontSize: "0.8125rem" }),

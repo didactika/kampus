@@ -36,11 +36,7 @@
  * choice under `<plugin>.choice.<key>.<option>`; a text its plugin lacks shows its key.
  */
 
-/** Gives the text of a key, or the key itself when there is none. */
-type Translate = (key: string) => string;
-
-/** The text of a key, or something else when there is none. */
-const textOr = (t: Translate, key: string, otherwise: string) => (t(key) === key ? otherwise : t(key));
+import { textOr, type Translate } from "../../i18n/translator";
 
 /** The name of a setting of a widget. */
 export const settingName = (t: Translate, widget: string, setting: string) => textOr(t, `${widget}.setting.${setting}`, setting);

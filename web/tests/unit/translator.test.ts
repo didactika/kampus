@@ -37,8 +37,9 @@
 
 import { describe, expect, it } from "vitest";
 
-import { BUNDLES } from "../../src/i18n/strings.generated";
-import { completenessOf, directionOf, formatNumber, languageOf, spokenOf, translator } from "../../src/i18n/translator";
+import { completenessOf, languageOf, matching, spokenOf, translator } from "../../src/i18n/bundles";
+import { BUNDLES } from "../../src/i18n/generated/bundles";
+import { directionOf, formatsOf, languageNameOf } from "../../src/i18n/translator";
 
 describe("the language of a request", () => {
   it("is the first the shell speaks, English otherwise", () => {
@@ -51,6 +52,13 @@ describe("the language of a request", () => {
     expect(languageOf("es-ES,es;q=0.9", ["en"], "en")).toBe("en");
     expect(languageOf("de-DE", ["en", "es"], "es")).toBe("es");
     expect(languageOf("de-DE", ["es"], "en")).toBe("es");
+  });
+
+  it("is matched by its region, by its main language, or by a regional form of it, in that order", () => {
+    expect(matching("pt-BR", ["en", "pt", "pt-BR"])).toBe("pt-BR");
+    expect(matching("pt-PT", ["en", "pt-BR", "pt"])).toBe("pt");
+    expect(matching("pt", ["en", "pt-BR"])).toBe("pt-BR");
+    expect(matching("de", ["en", "pt-BR"])).toBeUndefined();
   });
 
   it("is spoken only when installed and with texts, English when none is", () => {
@@ -69,16 +77,18 @@ describe("the language of a request", () => {
 describe("messages", () => {
   it("fill their placeholders and fall back to English, then to the key", () => {
     const t = translator("es");
-    expect(t("notifications.unread", { n: 3 })).toBe("3 sin leer");
+    expect(t("messages.unread", { n: 3 })).toBe("3 sin leer");
     expect(t("no.such.key")).toBe("no.such.key");
   });
 
   it("are complete in English and Spanish, and no language has a key English lacks", () => {
-    const english = Object.keys(BUNDLES["en"]!).sort();
-    expect(Object.keys(BUNDLES["es"]!).sort()).toEqual(english);
-    for (const [language, bundle] of Object.entries(BUNDLES)) {
-      expect(Object.keys(bundle).filter((key) => !english.includes(key)), language).toEqual([]);
-    }
+    for (const [language, { missing }] of Object.entries(BUNDLES)) expect(missing, language).toEqual([]);
+    expect(Object.keys(BUNDLES["es"]!.texts)).toEqual(Object.keys(BUNDLES["en"]!.texts));
+  });
+
+  it("fill the same values in every language", () => {
+    const values = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((found) => found[1]).sort();
+    for (const [key, text] of Object.entries(BUNDLES["en"]!.texts)) expect(values(BUNDLES["es"]!.texts[key]!), key).toEqual(values(text));
   });
 
   it("choose the plural form of a count", () => {
@@ -87,7 +97,17 @@ describe("messages", () => {
     expect(translator("en")("catalogue.found", { n: 1 })).toBe("1 course");
   });
 
-  it("format numbers in the language", () => {
-    expect(formatNumber("es", "1234.5")).toBe("1234,5");
+  it("format numbers and names of languages in the language", () => {
+    expect(formatsOf("es", "UTC").number("1234.5")).toBe("1234,5");
+    expect(formatsOf("en", "UTC").languageName("es")).toBe("Spanish");
+    expect(languageNameOf("es")).toBe("Español");
+    expect(languageNameOf("not a language")).toBe("not a language");
+  });
+
+  it("tell a moment in the time zone given, and a day of the calendar the same day everywhere", () => {
+    const { day, calendarDay, relative } = formatsOf("en", "America/Santo_Domingo");
+    expect(day("2030-01-15T02:00:00Z")).toBe("Jan 14, 2030");
+    expect(calendarDay("2030-01-15T00:00:00Z")).toBe("Jan 15, 2030");
+    expect(relative("2030-01-15T00:00:00Z", Date.parse("2030-01-15T02:00:00Z"))).toBe("2 hours ago");
   });
 });

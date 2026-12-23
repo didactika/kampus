@@ -55,10 +55,12 @@ kampus-storage.workspace = true
 kampus-scan.workspace = true
 kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
+kampus-settings = { path = "../settings" }
 kampus-tasks = { path = "../tasks" }
 axum.workspace = true
 base64.workspace = true
 bytes.workspace = true
+futures-util.workspace = true
 hmac.workspace = true
 image.workspace = true
 schemars.workspace = true
@@ -73,6 +75,7 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait.workspace = true
 bytes.workspace = true
+futures-util.workspace = true
 kampus-storage.workspace = true
 kampus-common.workspace = true
 kampus-storage-opendal = { path = "../storage/adapters/opendal" }

@@ -41,7 +41,6 @@
  * place, overridden, locked, hidden, left out of the totals and read with their history; people found by name.
  */
 
-import Box from "@mui/material/Box";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -53,61 +52,83 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, TextField, useToast } from "@kampus/ui";
+import { Button, Row, RowList, ScrollRegion, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { usePages } from "../../lists/ListPager";
+import { useAddress } from "../../lists/useAddress";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import { GradeCell } from "./GradeCell";
+import { gradeText, scaleItems, type Showing } from "./show";
 import type { GradeView, RecordView, ReportRow } from "./types";
 
 /** A far date, for a grade hidden until it is shown again by hand. */
 const HIDDEN_UNTIL = "2999-12-31T00:00:00Z";
 
-/** `<GraderReport records={ordered} rows={rows} names={names} />` */
-export function GraderReport({ records, rows, names }: { readonly records: readonly RecordView[]; readonly rows: readonly ReportRow[]; readonly names: Readonly<Record<string, string>> }) {
-  const { t, relative } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [query, setQuery] = useState("");
+/** The grades a record gave a person, newest first. */
+interface History {
+  readonly title: string;
+  readonly record: RecordView;
+  readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly text?: string | null; readonly source: string; readonly feedback: string | null }[];
+}
+
+/** What the report shows when nobody asks anything. */
+const EVERYONE = { q: "" } as const;
+
+/** The props of `GraderReport`. */
+export interface GraderReportProps {
+  /** The records in the order of the tree. */
+  readonly records: readonly RecordView[];
+  readonly rows: readonly ReportRow[];
+  readonly names: Readonly<Record<string, string>>;
+  /** How the course shows its grades. */
+  readonly showing: Showing;
+}
+
+/** `<GraderReport records={ordered} rows={rows} names={names} showing={tree} />` */
+export function GraderReport({ records, rows, names, showing }: GraderReportProps) {
+  const { t, number, relative } = useI18n();
+  const { busy, run } = useAction({ refresh: true, words: { "422": t("grades.invalid"), "records.locked": t("grades.locked") } });
+  const [{ q: query }, ask] = useAddress(EVERYONE);
   const [overriding, setOverriding] = useState<{ readonly record: RecordView; readonly grade: GradeView } | null>(null);
   const [override, setOverride] = useState({ value: "", feedback: "" });
-  const [history, setHistory] = useState<{ readonly title: string; readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly source: string; readonly feedback: string | null }[] } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<History | null>(null);
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase();
     return rows.filter((r) => !words || (names[r.account] ?? "").toLowerCase().includes(words));
   }, [rows, query, names]);
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      router.refresh();
-      toast(done, "success");
-      return true;
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 422 ? t("grades.invalid") : error instanceof ApiError && error.code.includes("lock") ? t("grades.locked") : t("error.generic"), "danger");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const path = (record: string, account: string, what: string) => `/records/records/${record}/grades/${account}/${what}`;
+
+  const { shown: listed, pager } = usePages(shown);
+
+  /** The items the overridden grade is chosen among, when its record grades with a scale. */
+  const items = overriding ? scaleItems(overriding.record, showing) : [];
+
+  /** Changes the grade that stands in the place of the one of a record, and closes its form. */
+  const saveOverride = (request: { readonly method: string; readonly body?: unknown }, done: string) =>
+    run(
+      async () => {
+        if (!overriding) return;
+        await browserApi(path(overriding.record.id, overriding.grade.account, "override"), request);
+        setOverriding(null);
+      },
+      { done },
+    );
 
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-        <TextField label={t("grades.search")} type="search" width="medium" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <TextField label={t("grades.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
         <Typography variant="body2" color="text.secondary">
           {t("grades.hint")}
         </Typography>
       </Stack>
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflow: "auto", maxBlockSize: "70vh", bgcolor: "background.paper" }}>
+      <ScrollRegion framed tall label={t("grades.report")}>
         <Table size="small" stickyHeader aria-label={t("grades.report")}>
           <TableHead>
             <TableRow>
@@ -120,37 +141,42 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
             </TableRow>
           </TableHead>
           <TableBody>
-            {shown.map((row) => {
+            {listed.map((row) => {
               const name = names[row.account] ?? row.account;
+              const grades = new Map(row.grades.map((g) => [g.record, g]));
               return (
                 <TableRow key={row.account} hover sx={{ opacity: row.active ? 1 : 0.6 }}>
                   <TableCell component="th" scope="row" sx={{ position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper", fontWeight: 600 }}>
                     {name}
                   </TableCell>
                   {records.map((record) => {
-                    const grade = row.grades.find((g) => g.record === record.id);
+                    const grade = grades.get(record.id);
                     return (
                       <TableCell key={record.id} align="right" sx={{ bgcolor: record.kind.endsWith("total") ? "action.hover" : undefined }}>
                         <GradeCell
                           record={record}
                           grade={grade}
                           name={name}
-                          onSet={(raw) => act(() => browserApi(`/records/records/${record.id}/grades`, { method: "PUT", body: { grades: [{ account: row.account, raw }], source: "teacher" } }), t("grades.saved"))}
+                          showing={showing}
+                          onSet={(value) => run(() => browserApi(`/records/records/${record.id}/grades`, { method: "PUT", body: { grades: [{ account: row.account, [record.grade_type === "text" ? "text" : "raw"]: value }], source: "teacher" } }), { done: t("grades.saved") })}
                           onOverride={() => {
                             if (!grade) return;
-                            setOverride({ value: grade.final ?? "", feedback: "" });
+                            setOverride({ value: grade.final ? String(Number(grade.final)) : "", feedback: "" });
                             setOverriding({ record, grade });
                           }}
                           onToggle={(what, on) => {
                             const url = path(record.id, row.account, what);
-                            void act(() => browserApi(url, on ? { method: "PUT", body: what === "hidden" ? { until: HIDDEN_UNTIL } : undefined } : { method: "DELETE" }), t(`grades.done.${what}.${on ? "on" : "off"}`));
+                            void run(() => browserApi(url, on ? { method: "PUT", body: what === "hidden" ? { until: HIDDEN_UNTIL } : undefined } : { method: "DELETE" }), { done: t(`grades.done.${what}.${on ? "on" : "off"}`) });
                           }}
-                          onHistory={() => {
-                            void browserApi<{ readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly source: string; readonly feedback: string | null }[] }>(`/records/records/${record.id}/grades/${row.account}`).then(
-                              (found) => setHistory({ title: t("grades.history.of", { name, record: record.title }), entries: found.entries }),
-                              () => toast(t("error.generic"), "danger"),
-                            );
-                          }}
+                          onHistory={() =>
+                            void run(
+                              async () => {
+                                const found = await browserApi<{ readonly entries: History["entries"] }>(`/records/records/${record.id}/grades/${row.account}`);
+                                setHistory({ record, title: t("grades.history.of", { name, record: record.title }), entries: found.entries });
+                              },
+                              { refresh: false },
+                            )
+                          }
                         />
                       </TableCell>
                     );
@@ -169,49 +195,40 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
             ) : null}
           </TableBody>
         </Table>
-      </Box>
-      <Dialog open={overriding !== null} onClose={() => !busy && setOverriding(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("grades.override")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              {t("grades.override.lead")}
-            </Typography>
-            <TextField label={t("grades.override.value")} width="number" value={override.value} onChange={(event) => setOverride({ ...override, value: event.target.value })} inputProps={{ inputMode: "decimal" }} />
-            <TextField label={t("grades.override.feedback")} multiline minRows={2} value={override.feedback} onChange={(event) => setOverride({ ...override, feedback: event.target.value })} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          {overriding?.grade.overridden ? (
-            <Button variant="text" tone="danger" disabled={busy} onClick={() => overriding && void act(() => browserApi(path(overriding.record.id, overriding.grade.account, "override"), { method: "DELETE" }), t("grades.override.cleared")).then(() => setOverriding(null))}>
+      </ScrollRegion>
+      {pager}
+      <FormDialog
+        open={overriding !== null}
+        title={t("grades.override")}
+        lead={t("grades.override.lead")}
+        submit={t("grades.override.save")}
+        busy={busy}
+        maxWidth="xs"
+        ready={Boolean(override.value.trim())}
+        onSubmit={() => void saveOverride({ method: "PUT", body: { value: override.value.trim().replace(",", "."), feedback: override.feedback.trim() || null } }, t("grades.override.saved"))}
+        onClose={() => setOverriding(null)}
+        actions={
+          overriding?.grade.overridden ? (
+            <Button variant="text" tone="danger" disabled={busy} onClick={() => void saveOverride({ method: "DELETE" }, t("grades.override.cleared"))}>
               {t("grades.override.clear")}
             </Button>
-          ) : null}
-          <Box sx={{ flex: 1 }} />
-          <Button variant="text" disabled={busy} onClick={() => setOverriding(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="check"
-            busy={busy}
-            disabled={!override.value.trim()}
-            onClick={() =>
-              overriding &&
-              void act(() => browserApi(path(overriding.record.id, overriding.grade.account, "override"), { method: "PUT", body: { value: override.value.trim().replace(",", "."), feedback: override.feedback.trim() || null } }), t("grades.override.saved")).then((ok) => ok && setOverriding(null))
-            }
-          >
-            {t("grades.override.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          ) : undefined
+        }
+      >
+        {items.length ? (
+          <SelectField label={t("grades.override.value")} width="medium" value={override.value} onChange={(value) => setOverride({ ...override, value })} options={items.map((item, index) => ({ value: String(index + 1), label: item }))} />
+        ) : (
+          <TextField label={t("grades.override.value")} width="number" value={override.value} onChange={(event) => setOverride({ ...override, value: event.target.value })} inputProps={{ inputMode: "decimal" }} />
+        )}
+        <TextField label={t("grades.override.feedback")} multiline minRows={2} value={override.feedback} onChange={(event) => setOverride({ ...override, feedback: event.target.value })} />
+      </FormDialog>
       <Dialog open={history !== null} onClose={() => setHistory(null)} fullWidth maxWidth="sm">
         <DialogTitle>{history?.title}</DialogTitle>
         <DialogContent>
           {history?.entries.length ? (
             <RowList label={history.title}>
               {history.entries.map((entry) => (
-                <Row key={entry.id} icon="history" title={entry.raw ?? "–"} meta={<span suppressHydrationWarning>{[t(`grades.source.${entry.source}`), relative(entry.at), entry.feedback].filter(Boolean).join(" · ")}</span>} />
+                <Row key={entry.id} icon="history" title={gradeText(t, number, { final: entry.raw, text: entry.text ?? null }, history.record, showing) ?? "–"} meta={<span suppressHydrationWarning>{[t(`grades.source.${entry.source}`), relative(entry.at), entry.feedback].filter(Boolean).join(" · ")}</span>} />
               ))}
             </RowList>
           ) : (
@@ -220,7 +237,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
         </DialogContent>
         <DialogActions>
           <Button variant="filled" onClick={() => setHistory(null)}>
-            {t("grades.close")}
+            {t("action.close")}
           </Button>
         </DialogActions>
       </Dialog>

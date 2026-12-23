@@ -34,39 +34,44 @@
 "use client";
 
 /**
- * What keeps a widget that fails from taking the page with it: the rest of the page stays, and the widget says that it
- * could not be loaded and offers to try again. Plugins of anyone render on the same page, so none can break another.
+ * What keeps a widget that fails from taking the page with it: the widget says so in its place and offers to try
+ * again, and the rest keeps working. Plugins of anyone render on the same page, so none can break another.
  */
 
 import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Typography from "@mui/material/Typography";
 
 import { Button } from "@kampus/ui";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { Component, type ReactNode } from "react";
+import { Component, startTransition, type ReactNode } from "react";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import { EmptyState } from "../shell/EmptyState";
 
-/** `<WidgetFailed />`: a widget that could not be loaded, with a way to ask for the page again. */
-export function WidgetFailed() {
+/** `<WidgetFailed onRetry={…} />`: what stands in the place of a widget that failed, with a way to ask for the page again; `onRetry` goes with it. */
+export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
   const { t } = useI18n();
   const router = useRouter();
+  const again = () =>
+    startTransition(() => {
+      router.refresh();
+      onRetry?.();
+    });
   return (
     <Card role="alert">
-      <CardContent sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">
-          {t("widget.failed")}
-        </Typography>
-        <Button variant="text" size="small" icon="refresh" onClick={() => router.refresh()}>
-          {t("error.retry")}
-        </Button>
-      </CardContent>
+      <EmptyState
+        icon="error"
+        message={t("widget.failed")}
+        action={
+          <Button variant="text" size="small" icon="refresh" onClick={again}>
+            {t("error.retry")}
+          </Button>
+        }
+      />
     </Card>
   );
 }
 
-/** `<WidgetBoundary>{…}</WidgetBoundary>`: shows `WidgetFailed` when what it holds fails to render. */
+/** `<WidgetBoundary>{widget}</WidgetBoundary>`: what a widget shows, or that it failed while it was being used. */
 export class WidgetBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
   override state = { failed: false };
 
@@ -77,6 +82,6 @@ export class WidgetBoundary extends Component<{ readonly children: ReactNode }, 
   }
 
   override render() {
-    return this.state.failed ? <WidgetFailed /> : this.props.children;
+    return this.state.failed ? <WidgetFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }

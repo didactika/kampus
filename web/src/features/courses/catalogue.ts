@@ -34,16 +34,15 @@
 
 
 /**
- * The catalogue of a campus as the person sees it: every category of its tree with its path, and every course in
- * them. It is read on the server once per request; the catalogue filters, sorts and pages it in the browser.
+ * The catalogue of a campus as the person sees it, read on the server: a page of it as the server finds it, how much it
+ * holds, or the tree of its categories. Nothing reads every course of a campus: a course is found by searching.
  */
 
-import { cache } from "react";
-
-import { serverApi } from "../../api/server";
 import type { Schema } from "@kampus/sdk";
 
-import type { Category, Course } from "../../api/types";
+import { isAbsent } from "../../api/problem";
+import { serverApi } from "../../api/server";
+import type { Category } from "../../api/types";
 
 /** What the server found in a catalogue: a page of courses with its facets, orders, card fields and saved searches. */
 export type CatalogueAnswer = Schema<"Catalogue">;
@@ -73,7 +72,8 @@ export async function searchCatalogue(campus: string, asked: URLSearchParams, la
   const base = `/courses/campuses/${encodeURIComponent(campus)}/catalogue`;
   try {
     return await serverApi<CatalogueAnswer>(`${base}?${params.toString()}`);
-  } catch {
+  } catch (failure) {
+    if (!isAbsent(failure)) throw failure;
     return serverApi<CatalogueAnswer>(`${base}?locale=${encodeURIComponent(language)}`);
   }
 }
@@ -88,23 +88,11 @@ export interface CatalogueCategory {
   readonly path: string;
 }
 
-/** A course with the category it is in. */
-export interface CatalogueCourse extends Course {
-  readonly categoryName: string;
-  readonly categoryPath: string;
-}
-
-/** The catalogue of a campus. */
-export interface Catalogue {
-  readonly categories: CatalogueCategory[];
-  readonly courses: CatalogueCourse[];
-}
-
 /** The deepest level of categories read. */
 const DEPTH = 8;
 
 /** The categories of a campus, depth first, each with its path. */
-async function categoriesOf(campus: string): Promise<CatalogueCategory[]> {
+export async function categoriesOf(campus: string): Promise<CatalogueCategory[]> {
   const found: CatalogueCategory[] = [];
   let level: { readonly id: string | null; readonly path: string }[] = [{ id: null, path: "" }];
   for (let depth = 0; depth < DEPTH && level.length > 0; depth += 1) {
@@ -122,17 +110,21 @@ async function categoriesOf(campus: string): Promise<CatalogueCategory[]> {
   return found;
 }
 
-/** The catalogue of a campus, once per request. */
-export const catalogueOf = cache(async (campus: string): Promise<Catalogue> => {
-  const categories = await categoriesOf(campus);
-  const lists = await Promise.all(
-    categories.map(async (category) =>
-      (await serverApi<Course[]>(`/courses/categories/${category.id}/courses`)).map((course) => ({
-        ...course,
-        categoryName: category.name,
-        categoryPath: category.path,
-      })),
-    ),
-  );
-  return { categories, courses: lists.flat() };
-});
+/** How much the catalogue of a campus holds for the person. */
+export interface CatalogueCount {
+  readonly courses: number;
+  /** How many categories hold some course; null where the catalogue does not tell its courses by category. */
+  readonly categories: number | null;
+}
+
+/** How many values a facet has, those under others included. */
+function valuesOf(values: readonly CatalogueFacetValue[]): number {
+  return values.reduce((n, value) => n + 1 + valuesOf(value.children ?? []), 0);
+}
+
+/** How many courses and categories the catalogue of a campus holds, told by its first page. */
+export async function catalogueCount(campus: string, language: string): Promise<CatalogueCount> {
+  const { total, facets } = await searchCatalogue(campus, new URLSearchParams(), language);
+  const facet = facets.find((one) => one.kind === "category");
+  return { courses: total, categories: facet ? valuesOf(facet.values) : null };
+}

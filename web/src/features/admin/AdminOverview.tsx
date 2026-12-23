@@ -69,7 +69,7 @@ export function AdminOverview({ settings }: { readonly settings: readonly ScopeS
       {map.map((category) =>
         category.pages.length ? (
           <SectionCard key={category.id} title={t(category.label)} lead={t(`${category.label}.lead`)}>
-            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
+            <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
               {category.pages.map((page) => {
                 const module = page.href.startsWith("/admin/settings/") ? decodeURIComponent(page.href.split("/").pop()!) : null;
                 const count = module ? counts(module) : null;
@@ -86,7 +86,7 @@ export function AdminOverview({ settings }: { readonly settings: readonly ScopeS
                       p: 1.75,
                       border: 1,
                       borderColor: "divider",
-                      borderRadius: 3,
+                      borderRadius: "var(--k-shape-large)",
                       textAlign: "start",
                       transition: "border-color .15s, background-color .15s",
                       "&:hover, &:focus-visible": { borderColor: "primary.main", bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 5%, transparent)" },

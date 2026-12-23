@@ -2246,7 +2246,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The content behind a signed link */
+        /** The content behind a signed link; with Range, 206 and the part asked for */
         get: operations["get_files_content_id"];
         put?: never;
         post?: never;
@@ -2367,8 +2367,9 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** Send the content of an open upload */
+        /** An upload of the caller, with how much of its content arrived */
+        get: operations["get_files_uploads_id"];
+        /** Send the content of an open upload, or with Content-Range the part that goes on where the upload is */
         put: operations["put_files_uploads_id"];
         /** Complete an upload into a file */
         post: operations["post_files_uploads_id"];
@@ -8869,8 +8870,13 @@ export type components = {
             max_size: number;
             /** @description The name of the file. */
             name: string;
-            /** @description Whether the content arrived. */
+            /** @description Whether the content arrived whole and was accepted. */
             received: boolean;
+            /**
+             * Format: int64
+             * @description How much of the content arrived, in bytes: where the rest goes on from.
+             */
+            received_bytes: number;
             /**
              * Format: uuid
              * @description The scope it is for.
@@ -18040,6 +18046,37 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_files_uploads_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

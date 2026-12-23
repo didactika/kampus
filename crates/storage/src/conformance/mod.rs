@@ -42,12 +42,47 @@
     reason = "a conformance failure must stop the test"
 )]
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use bytes::Bytes;
 use kampus_common::ErrorKind;
 
 use crate::{ReadHeaders, Storage, StorageKey, sha256};
+
+/// Checks what a store lists while it holds a blob in the namespace and one deeper, both of a size.
+async fn listing(storage: &dyn Storage, namespace: &str, size: u64) {
+    let under = |name: &str| StorageKey::new(name).unwrap();
+    let listed = storage.list(&under(namespace)).await.unwrap();
+    let mut keys: Vec<_> = listed.iter().map(|l| l.key.to_string()).collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [format!("{namespace}/a"), format!("{namespace}/nested/b")],
+        "a listing gives the blobs at any depth"
+    );
+    assert!(listed.iter().all(|l| l.size == size), "with their size");
+    let hour = Duration::from_hours(1);
+    let recent = |at: SystemTime| at + hour > SystemTime::now() && at < SystemTime::now() + hour;
+    assert!(
+        listed.iter().all(|l| l.modified.is_none_or(recent)),
+        "and when they were written, when the store tells"
+    );
+    assert_eq!(
+        storage
+            .list(&under(&format!("{namespace}/nested")))
+            .await
+            .unwrap()
+            .len(),
+        1,
+        "only below the segments asked for"
+    );
+    let part = &namespace[..namespace.len() - 1];
+    assert_eq!(
+        storage.list(&under(part)).await.unwrap(),
+        [],
+        "whole segments, not the start of one"
+    );
+}
 
 /// Runs every check against an empty store, using keys under `namespace` so runs never collide.
 pub async fn run(storage: &dyn Storage, namespace: &str) {
@@ -113,6 +148,8 @@ pub async fn run(storage: &dyn Storage, namespace: &str) {
         content,
         "a copy has the same content"
     );
+    listing(storage, namespace, content.len() as u64).await;
+
     let missing = key("missing");
     assert_eq!(
         storage.copy(&missing, &key("c")).await.unwrap_err().kind(),

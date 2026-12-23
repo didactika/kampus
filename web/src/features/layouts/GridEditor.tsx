@@ -45,6 +45,8 @@
 import Box from "@mui/material/Box";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { VisuallyHidden } from "@kampus/ui";
+
 import { useI18n } from "../../i18n/I18nProvider";
 import { place, reading, step as past, within, type Item, type Sizes } from "./grid/engine";
 import { GAP } from "./GridView";
@@ -291,12 +293,12 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
 
   return (
     <Box>
-      <Box component="p" id="grid-instructions" sx={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+      <VisuallyHidden component="p" id="grid-instructions">
         {t("grid.instructions")}
-      </Box>
-      <Box aria-live="polite" sx={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+      </VisuallyHidden>
+      <VisuallyHidden component="div" aria-live="polite">
         {announced}
-      </Box>
+      </VisuallyHidden>
       <Box
         ref={canvas}
         role="list"
@@ -313,7 +315,7 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
                 sx={{
                   position: "absolute",
                   ...box({ x: cell % columns, y: Math.floor(cell / columns), w: 1, h: 1 }),
-                  borderRadius: 2,
+                  borderRadius: "var(--k-shape-borderRadius)",
                   bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)",
                   animation: "kampus-cells-in 160ms ease-out",
                   "@keyframes kampus-cells-in": { from: { opacity: 0 }, to: { opacity: 1 } },
@@ -327,7 +329,7 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
             sx={{
               position: "absolute",
               ...now.at.get(lifted.key),
-              borderRadius: 4,
+              borderRadius: "var(--k-shape-large)",
               border: "2px dashed",
               borderColor: "primary.main",
               bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 8%, transparent)",
@@ -477,7 +479,7 @@ function ResizeHandles({ name, resize, onPointerDown, onPointerMove, onPointerUp
               ...handle.border,
               ...(handle.border["borderInlineStart"] || handle.border["borderInlineEnd"] || handle.border["borderBlockStart"] || handle.border["borderBlockEnd"]
                 ? { borderColor: "primary.main", bgcolor: "transparent" }
-                : { bgcolor: "primary.main", borderRadius: 2 }),
+                : { bgcolor: "primary.main", borderRadius: "var(--k-shape-borderRadius)" }),
               opacity: 0,
               transition: "opacity 120ms",
             },

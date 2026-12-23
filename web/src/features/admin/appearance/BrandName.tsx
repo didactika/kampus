@@ -37,53 +37,38 @@
 /** The name a campus goes by, at the head of its pages and of its mail, saved apart from its pictures. */
 
 import Stack from "@mui/material/Stack";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { Button, TextField, useToast } from "@kampus/ui";
+import { Button, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { Failure } from "../../shell/Failure";
+import { useAction } from "../../shell/useAction";
+import { useRead } from "../../shell/useRead";
 
 /** `<BrandName scope={campus} />` */
 export function BrandName({ scope }: { readonly scope: string }) {
   const { t } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [setting, setSetting] = useState<ScopeSetting | null>(null);
+  const { busy, run, problems, forget } = useAction({ refresh: true });
   const [draft, setDraft] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const path = `/settings/scopes/${scope}/customise.name`;
+  const { data: setting, failure, again } = useRead<ScopeSetting>(`/settings/scopes/${scope}/customise.name`);
 
-  useEffect(() => {
-    let current = true;
-    browserApi<ScopeSetting>(path)
-      .then((found) => current && setSetting(found))
-      .catch(() => current && setSetting(null));
-    return () => {
-      current = false;
-    };
-  }, [path]);
-
+  if (failure) return <Failure error={failure as Error} onRetry={again} />;
   if (!setting) return null;
   const kept = typeof setting.value === "string" ? setting.value : "";
   const name = draft ?? kept;
 
-  async function save() {
-    if (!setting) return;
-    setBusy(true);
-    try {
-      setSetting(await browserApi<ScopeSetting>(path, { method: "PUT", headers: { "If-Match": `"${setting.version}"` }, body: { value: name.trim(), locked: setting.locked } }));
-      setDraft(null);
-      toast(t("admin.brand.name.saved"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/settings/scopes/${scope}/customise.name`, { method: "PUT", headers: versioned(setting.version), body: { value: name.trim(), locked: setting.locked } });
+        setDraft(name.trim());
+        again();
+      },
+      { done: t("admin.brand.name.saved") },
+    );
 
   return (
     <Stack
@@ -96,7 +81,7 @@ export function BrandName({ scope }: { readonly scope: string }) {
         void save();
       }}
     >
-      <TextField label={t("customise.name")} width="long" value={name} inputProps={{ maxLength: 80 }} onChange={(event) => setDraft(event.target.value)} />
+      <TextField label={t("customise.name")} width="long" value={name} inputProps={{ maxLength: 80 }} error={problems["value"]} onChange={(event) => (forget(), setDraft(event.target.value))} />
       <Button type="submit" variant="outlined" icon="save" busy={busy} disabled={name.trim() === kept || !name.trim()} sx={{ flexShrink: 0, alignSelf: { xs: "flex-start", sm: "auto" } }}>
         {t("admin.brand.name.save")}
       </Button>
