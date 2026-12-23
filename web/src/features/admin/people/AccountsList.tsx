@@ -325,7 +325,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
       {next ? (
         <Box sx={{ textAlign: "center" }}>
           <Button variant="outlined" icon="keyboard_arrow_down" busy={busy} onClick={() => void readMore()}>
-            {t("admin.people.more")}
+            {t("action.more")}
           </Button>
         </Box>
       ) : null}

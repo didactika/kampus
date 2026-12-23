@@ -109,6 +109,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "account.tokens.lead": "The tokens applications use to act on your behalf, each limited to the permissions it carries. Revoke those no longer in use.",
   "action.cancel": "Cancel",
   "action.close": "Close",
+  "action.more": "Show more",
   "activate.done": "Your account is active. You can now sign in.",
   "activate.lead": "Choose the password you will use to sign in to the campus.",
   "activate.title": "Activate your account",
