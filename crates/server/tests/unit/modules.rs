@@ -157,9 +157,6 @@ fn every_file_area_says_which_column_of_its_module_owns_its_files() {
     }
 }
 
-/// The modules that keep the id of an account and declare no privacy handler yet.
-const WITHOUT_HANDLER: &[&str] = &["enrol"];
-
 /// The columns of a module that hold the id of an account: those that reference an account or a principal, and those
 /// that reference nothing, which outlive what they name.
 fn account_columns(module: &kampus_module::Module) -> Vec<String> {
@@ -211,9 +208,7 @@ fn every_module_that_keeps_the_id_of_an_account_declares_its_personal_data() {
     for module in MODULES {
         let columns = account_columns(module);
         assert!(
-            columns.is_empty()
-                || !module.privacy_handlers.is_empty()
-                || WITHOUT_HANDLER.contains(&module.name),
+            columns.is_empty() || !module.privacy_handlers.is_empty(),
             "{} keeps the ids of accounts and declares no privacy handler: {columns:?}",
             module.name
         );

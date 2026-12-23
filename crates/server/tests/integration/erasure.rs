@@ -77,9 +77,6 @@ const NOTHING_MADE: &[&str] = &[
     "privacy.acceptances",
 ];
 
-/// The module whose data is not purged yet.
-const WITHOUT_HANDLER: &str = "enrol.";
-
 /// The columns of the site that hold the id of an account, as `module.table.column`.
 async fn naming(site: &Site, account: &str) -> Vec<String> {
     let prefix = site.db.prefix().schema("");
@@ -155,10 +152,7 @@ async fn nothing_names_a_person_once_erased_and_purged_but_their_tombstone_and_t
         .unwrap();
     }
     let named = naming(&site, account).await;
-    let left: Vec<_> = named
-        .iter()
-        .filter(|c| !FOR_GOOD.contains(&c.as_str()) && !c.starts_with(WITHOUT_HANDLER))
-        .collect();
+    let left: Vec<_> = named.iter().filter(|c| !FOR_GOOD.contains(&c.as_str())).collect();
     assert!(left.is_empty(), "purged and still there: {left:?}");
     site.drop().await;
 }

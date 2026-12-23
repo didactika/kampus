@@ -63,17 +63,6 @@ const ANSWERED: &[(&str, &str)] = &[
     ("POST /files/files/{id}/url", "as the file it reads"),
 ];
 
-/// The operations whose module does not ask yet what the token carries. Nothing is added here: a new route closes the
-/// door to tokens with `kampus_access::person_only` or asks for a permission.
-const PENDING: &[&str] = &[
-    "GET /enrol/courses/{id}/door",
-    "GET /enrol/me/requests",
-    "DELETE /enrol/enrolment-requests/{id}",
-    "POST /progress/course-modules/{id}/views",
-    "GET /records/courses/{id}/exports",
-    "GET /records/exports/{id}",
-];
-
 /// Where the paths start of the operations for whoever holds what they ask for, signed in or not.
 const PUBLIC: &[(&str, &str)] = &[
     ("/identity/auth/", "signing in and the links identity mails"),
@@ -285,7 +274,7 @@ async fn a_token_gets_from_every_route_only_what_it_carries_or_what_a_visitor_re
         if visitor.status == token.status && token.status.is_success() && visitor.body == token.body {
             continue;
         }
-        if ANSWERED.iter().any(|(known, _)| *known == name) || PENDING.contains(&name.as_str()) {
+        if ANSWERED.iter().any(|(known, _)| *known == name) {
             continue;
         }
         open.push(format!("{name}: {} {}", token.status, token.code()));
