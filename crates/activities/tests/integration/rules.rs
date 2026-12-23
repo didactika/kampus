@@ -918,3 +918,28 @@ async fn a_condition_that_lost_its_group_opens_nothing_even_where_it_is_denied()
     assert!(!open().await, "the condition no longer says who it is for");
     w.drop().await;
 }
+
+#[tokio::test]
+async fn course_modules_added_at_the_same_moment_get_a_place_each() {
+    let w = world().await;
+    let adding = (0..5).map(|n| {
+        let title = format!("Page {n}");
+        let (activities, admin, section) = (w.activities.clone(), w.admin, w.first.id);
+        tokio::spawn(async move {
+            activities
+                .create_module(
+                    &admin,
+                    section,
+                    "activities.page",
+                    page(&title, "words"),
+                    Place::Last,
+                )
+                .await
+        })
+    });
+    for added in adding.collect::<Vec<_>>() {
+        added.await.unwrap().unwrap();
+    }
+    assert_eq!(w.titles(&w.admin, &w.first).await.len(), 5);
+    w.drop().await;
+}

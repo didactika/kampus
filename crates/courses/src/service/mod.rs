@@ -49,6 +49,21 @@ pub mod visibility;
 
 use kampus_common::{Error, ErrorKind, FieldError, Result};
 
+/// Makes the changes to the order under one parent come one after another until each transaction ends, so two people who
+/// add something at the same place at once get two places.
+///
+/// # Errors
+///
+/// `unavailable` when the database fails.
+pub async fn arrange_in(conn: &mut sqlx::PgConnection, parent: impl std::fmt::Display) -> Result<()> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("arrange:{parent}"))
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
+}
+
 /// The longest name or title, in characters.
 const MAX_NAME: usize = 255;
 

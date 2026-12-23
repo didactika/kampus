@@ -84,10 +84,15 @@ impl Courses {
     /// `not_found` for an unknown scope.
     pub async fn shown(&self, scope: ScopeId) -> Result<bool> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let path = self.access.path(&mut conn, scope).await?;
+        self.shown_in(&mut conn, scope).await
+    }
+
+    /// As [`Courses::shown`], on a connection the caller holds.
+    async fn shown_in(&self, conn: &mut PgConnection, scope: ScopeId) -> Result<bool> {
+        let path = self.access.path(&mut *conn, scope).await?;
         let above: Vec<uuid::Uuid> = path.iter().map(|s| s.id.as_uuid()).collect();
         Ok(self
-            .own_settings_in(&mut conn, &above)
+            .own_settings_in(conn, &above)
             .await?
             .values()
             .all(|shown| *shown))
@@ -100,10 +105,24 @@ impl Courses {
     ///
     /// `not_found` for an unknown scope.
     pub async fn sees(&self, actor: &Actor, scope: ScopeId) -> Result<bool> {
-        if self.shown(scope).await? {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.sees_in(&mut conn, actor, scope).await
+    }
+
+    /// As [`Courses::sees`], on a connection the caller holds, such as the transaction of a change.
+    ///
+    /// # Errors
+    ///
+    /// As [`Courses::sees`].
+    pub async fn sees_in(&self, conn: &mut PgConnection, actor: &Actor, scope: ScopeId) -> Result<bool> {
+        if self.shown_in(&mut *conn, scope).await? {
             return Ok(true);
         }
-        Ok(self.access.check(actor, HIDDEN_VIEW, scope).await?.allowed)
+        Ok(self
+            .access
+            .check_in(conn, actor, HIDDEN_VIEW, scope)
+            .await?
+            .allowed)
     }
 }
 

@@ -183,6 +183,7 @@ impl Activities {
         section: SectionId,
         except: Option<ModuleId>,
     ) -> Result<Vec<(ModuleId, String)>> {
+        kampus_courses::service::arrange_in(&mut *conn, section).await?;
         let rows = sqlx::query(sql(format!(
             "select id, sort_key from {} where section_id = $1 order by sort_key",
             self.table("course_module")

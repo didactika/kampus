@@ -49,6 +49,17 @@ pub trait Participants: Send + Sync {
     /// Whether the account takes part in the course.
     async fn takes_part(&self, course: CourseId, account: PrincipalId) -> Result<bool>;
 
+    /// Whether the account takes part in the course, read on a connection the caller holds, such as the transaction
+    /// that has just enrolled it; ports that read no database need not override it.
+    async fn takes_part_in(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        course: CourseId,
+        account: PrincipalId,
+    ) -> Result<bool> {
+        self.takes_part(course, account).await
+    }
+
     /// Whether anyone takes part in the course.
     async fn any(&self, course: CourseId) -> Result<bool>;
 

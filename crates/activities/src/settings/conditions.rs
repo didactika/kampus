@@ -206,7 +206,7 @@ fn store_group(write: ConditionWrite<'_>) -> ConditionFuture<'_, ()> {
         if let Some(group) = group {
             let found = activities
                 .courses
-                .group(GroupId::from_uuid(group))
+                .group_in(&mut *write.conn, GroupId::from_uuid(group))
                 .await
                 .map_err(|_| wrong("group", "exists"))?;
             if found.course != course {
@@ -216,7 +216,7 @@ fn store_group(write: ConditionWrite<'_>) -> ConditionFuture<'_, ()> {
         if let Some(set) = set {
             let found = activities
                 .courses
-                .group_set(GroupSetId::from_uuid(set))
+                .group_set_in(&mut *write.conn, GroupSetId::from_uuid(set))
                 .await
                 .map_err(|_| wrong("group_set", "exists"))?;
             if found.course != course {
