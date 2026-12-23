@@ -38,15 +38,24 @@
  * Every crate says what it is in `[package.metadata.kampus] kind`: `foundation`, `port`, `adapter`,
  * `module` or `server`. Module crates follow one layout, so every declaration has one place, and the
  * server's module registry (`crates/server/src/wiring/registry.rs` and the `# modules:start/end` block of its
- * manifest) is written from the module crates, in the order of the module table of the architecture,
- * followed by the modules declared in `crates/server/modules.toml`.
+ * manifest) is written from the module crates, in the order of the module table of the architecture, followed by the
+ * plugins, of this repository or brought from another by `tools/plugins`. What those of another repository need in the
+ * root manifest is written with it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { FILE, describe, externalFolders, patches, problems as declaredProblems } from '../plugins/registry.mjs';
 import { header } from './headers.mjs';
 
 const START = '# modules:start';
 const END = '# modules:end';
+
+/** The marker lines of the patches in the root manifest. */
+const PATCHES_START = '# plugins:start';
+const PATCHES_END = '# plugins:end';
+
+/** What the root of a plugin or an adapter may hold besides its layout: what its own distribution carries. */
+const DISTRIBUTED = ['LICENSE', 'CHANGELOG.md'];
 
 /** The kinds a crate may be. */
 const KINDS = ['foundation', 'port', 'adapter', 'type', 'module', 'server'];
@@ -99,7 +108,7 @@ const LAYOUTS = {
       ['version.toml', COMPONENT_VERSION, 'starts its [component] table with the version'],
     ],
   },
-  server: { root: ['adapters.toml', 'modules.toml'], files: ['lib.rs', 'main.rs'], folders: null, required: ['commands', 'config', 'http', 'wiring'], declarations: [] },
+  server: { root: [], files: ['lib.rs', 'main.rs'], folders: null, required: ['commands', 'config', 'http', 'wiring'], declarations: [] },
   module: { root: ['web', 'lang', 'assets', 'version.toml'], files: ['lib.rs', 'module.rs'], folders: null, required: ['db', 'permissions'], declarations: null },
 };
 
@@ -115,15 +124,6 @@ const REQUIRED = [
 
 LAYOUTS.module.folders = SRC_FOLDERS;
 LAYOUTS.module.declarations = REQUIRED;
-
-/** The name and kind of a manifest. */
-function describe(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  return {
-    name: text.match(/^name\s*=\s*"([^"]+)"/m)?.[1] ?? null,
-    kind: text.match(/\[package\.metadata\.kampus\][^[]*?kind\s*=\s*"([^"]+)"/s)?.[1] ?? null,
-  };
-}
 
 /** Every crate of the repository, with its folder. */
 function crates(root) {
@@ -150,27 +150,24 @@ function crates(root) {
 export function listModules(root) {
   const architecture = fs.readFileSync(path.join(root, 'docs/03-design/architecture.md'), 'utf8');
   const order = [...architecture.matchAll(/^\| [^|]+ \| `(kampus-[a-z0-9-]+)` \|/gm)].map((m) => m[1]);
-  // Core modules in the order of the architecture, then the plugins of the repository by name: a plugin needs
+  // Core modules in the order of the architecture, then the plugins by name: a plugin needs
   // the module that defines its type, so it comes after every core module.
+  const external = externalFolders(root);
   const rank = (c) => (c.owner ? order.length : order.indexOf(c.name));
-  const local = crates(root)
+  return crates(root)
     .filter((c) => c.kind === 'module')
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-    .map((c) => ({ crate: c.name, source: `path = "${path.relative(path.join('crates', 'server'), c.dir).split(path.sep).join('/')}"` }));
-  const external = path.join(root, 'crates', 'server', 'modules.toml');
-  const declared = [];
-  if (fs.existsSync(external)) {
-    for (const block of fs.readFileSync(external, 'utf8').split(/^\[\[module\]\]\s*$/m).slice(1)) {
-      const value = (key) => block.match(new RegExp(`^${key}\\s*=\\s*["']([^\\n]*)["']\\s*$`, 'm'))?.[1];
-      if (value('crate') && value('source')) declared.push({ crate: value('crate'), source: value('source'), external: true });
-    }
-  }
-  return [...local, ...declared];
+    .map((c) => ({
+      crate: c.name,
+      source: `path = "${path.relative(path.join('crates', 'server'), c.dir).split(path.sep).join('/')}"`,
+      external: external.has(c.dir.split(path.sep).join('/')),
+    }));
 }
 
 /** Problems with the kind of every crate and the layout of module crates. */
 function checkLayout(root) {
   const problems = [];
+  const external = externalFolders(root);
   for (const c of crates(root)) {
     const layout = LAYOUTS[c.kind];
     if (!layout) {
@@ -188,8 +185,9 @@ function checkLayout(root) {
       if (c.group === 'adapters' && c.kind !== 'adapter') problems.push(`${c.dir}: crates in adapters/ are of kind adapter`);
       if (c.group !== 'adapters' && c.kind !== 'module') problems.push(`${c.dir}: plugins are of kind module`);
     }
-    for (const entry of fs.readdirSync(base)) {
-      if (!['Cargo.toml', 'README.md', 'src', 'tests', ...layout.root, ...hosts].includes(entry)) {
+    // The root of a plugin of another repository holds what its authors keep there.
+    for (const entry of external.has(c.dir.split(path.sep).join('/')) ? [] : fs.readdirSync(base)) {
+      if (!['Cargo.toml', 'README.md', 'src', 'tests', ...(c.owner ? DISTRIBUTED : []), ...layout.root, ...hosts].includes(entry)) {
         problems.push(`${c.dir}/${entry}: not part of ${where}`);
       }
     }
@@ -262,15 +260,23 @@ function walkFolders(dir) {
     .flatMap((e) => [path.join(dir, e.name), ...walkFolders(path.join(dir, e.name))]);
 }
 
+/** The plugin types with a crate of their own. */
+function listTypes(root) {
+  return crates(root).filter((c) => c.kind === 'type' && !c.owner).map((c) => c.name).sort();
+}
+
 /** The registry of the server. */
-function rustBody(modules) {
+function rustBody(modules, types) {
   const entries = modules.map((m) => `&${m.crate.replace(/-/g, '_')}::MODULE`);
   return [
     '//! The modules of this build, in dependency order, written by `tools/repo-check --fix` from',
-    '//! the module crates and `crates/server/modules.toml`. Do not edit by hand.',
+    '//! the module crates. Do not edit by hand.',
     '',
     '/// Every module of this build.',
     rustList('pub const MODULES: &[&kampus_module::Module] =', entries),
+    '',
+    '/// The plugin types with a crate of their own.',
+    rustList('pub const TYPES: &[&str] =', types.map((t) => `${t.replace(/-/g, '_')}::TYPE`)),
     '',
     '/// The packages of the modules that come from outside the repository.',
     `pub const EXTERNAL: &[&str] = &[${modules.filter((m) => m.external).map((m) => JSON.stringify(m.crate)).join(', ')}];`,
@@ -278,9 +284,23 @@ function rustBody(modules) {
   ].join('\n');
 }
 
-/** Checks the layout and the registry, writing the registry with `fix`. */
+/** Checks, and with `fix` writes, what the plugins of other repositories need in the root manifest. */
+function checkPatches(root, fix) {
+  const manifest = path.join(root, 'Cargo.toml');
+  const text = fs.readFileSync(manifest, 'utf8');
+  const at = text.indexOf(PATCHES_START);
+  const rest = at === -1 ? `${text.trimEnd()}\n` : `${text.slice(0, at).trimEnd()}\n${text.slice(text.indexOf(PATCHES_END) + PATCHES_END.length + 1)}`;
+  const needed = patches(root);
+  const expected = needed ? `${rest}\n${PATCHES_START}\n${needed}\n${PATCHES_END}\n` : rest;
+  if (expected === text) return [];
+  if (!fix) return ['Cargo.toml: the patches of the plugins are out of date (run tools/repo-check with --fix)'];
+  fs.writeFileSync(manifest, expected);
+  return [];
+}
+
+/** Checks the layout, the declared plugins and the registry, writing the registry with `fix`. */
 export function checkModules(root, { fix, author, since }) {
-  const problems = checkLayout(root);
+  const problems = [...checkLayout(root), ...(fs.existsSync(path.join(root, FILE)) ? declaredProblems(root) : [`${FILE}: missing`]), ...checkPatches(root, fix)];
   const manifest = path.join(root, 'crates', 'server', 'Cargo.toml');
   if (!fs.existsSync(manifest)) return { problems, summary: 'no server' };
   const modules = listModules(root);
@@ -301,7 +321,7 @@ export function checkModules(root, { fix, author, since }) {
   const existing = fs.existsSync(source) ? fs.readFileSync(source, 'utf8') : null;
   const top = existing?.match(/^(?:\/\/.*\n)+\n/)?.[0]
     ?? header('slash', { pkg: 'kampus-server', author, since, year: new Date().getFullYear().toString() });
-  const expected = top + rustBody(modules);
+  const expected = top + rustBody(modules, listTypes(root));
   if (existing !== expected) {
     if (fix) fs.writeFileSync(source, expected);
     else problems.push('crates/server/src/wiring/registry.rs: the module registry is out of date (run tools/repo-check with --fix)');

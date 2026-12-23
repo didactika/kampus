@@ -33,13 +33,14 @@
 // ------------------------------------------------------------------------------
 
 /**
- * The adapter registry of the server. Every adapter in `crates/<port>/adapters/<name>`, and every
- * external adapter declared in `crates/server/adapters.toml`, becomes a dependency of `kampus-server` and an
- * entry of `crates/server/src/wiring/adapters.rs`. With `--fix` both are written; otherwise a stale registry is a
- * problem, so an adapter dropped into its folder is never forgotten.
+ * The adapter registry of the server. Every adapter in `crates/<port>/adapters/<name>`, whether of this repository or
+ * brought from another by `tools/plugins`, becomes a dependency of `kampus-server` and an entry of
+ * `crates/server/src/wiring/adapters.rs`. With `--fix` both are written; otherwise a stale registry is a problem, so
+ * an adapter dropped into its folder is never forgotten.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { externalFolders } from '../plugins/registry.mjs';
 import { header } from './headers.mjs';
 import { rustList } from './modules.mjs';
 
@@ -58,28 +59,22 @@ function packageName(file) {
 }
 
 /**
- * Lists the adapters of the repository and the external ones.
+ * Lists the adapters of the build.
  *
  * @param {string} root Repository root.
- * @returns {{port: string, crate: string, source: string}[]} Adapters sorted by port and crate.
+ * @returns {{port: string, crate: string, source: string, external: boolean}[]} Adapters sorted by port and crate.
  */
 export function listAdapters(root) {
   const crates = path.join(root, 'crates');
   const adapters = [];
   if (!fs.existsSync(crates)) return adapters;
+  const external = externalFolders(root);
   for (const port of fs.readdirSync(crates)) {
     const dir = path.join(crates, port, 'adapters');
     if (!fs.existsSync(dir)) continue;
     for (const name of fs.readdirSync(dir)) {
       const manifest = path.join(dir, name, 'Cargo.toml');
-      if (fs.existsSync(manifest)) adapters.push({ port, crate: packageName(manifest), source: `path = "../${port}/adapters/${name}"` });
-    }
-  }
-  const external = path.join(crates, 'server', 'adapters.toml');
-  if (fs.existsSync(external)) {
-    for (const block of fs.readFileSync(external, 'utf8').split(/^\[\[adapter\]\]\s*$/m).slice(1)) {
-      const value = (key) => block.match(new RegExp(`^${key}\\s*=\\s*["']([^\\n]*)["']\\s*$`, 'm'))?.[1];
-      if (value('port') && value('crate') && value('source')) adapters.push({ port: value('port'), crate: value('crate'), source: value('source'), external: true });
+      if (fs.existsSync(manifest)) adapters.push({ port, crate: packageName(manifest), source: `path = "../${port}/adapters/${name}"`, external: external.has(`crates/${port}/adapters/${name}`) });
     }
   }
   return adapters.sort((a, b) => `${a.port}/${a.crate}`.localeCompare(`${b.port}/${b.crate}`));
@@ -105,12 +100,27 @@ function rustBody(adapters) {
   const ports = [...new Set(adapters.map((a) => a.port))];
   const lines = [
     '//! The adapters of every port in this build, written by `tools/repo-check --fix` from',
-    '//! `crates/*/adapters/*` and `crates/server/adapters.toml`. Do not edit by hand.',
+    '//! `crates/*/adapters/*`. Do not edit by hand.',
+    '',
+    'use kampus_common::adapter::Registration;',
   ];
   for (const port of ports) {
     const entries = adapters.filter((a) => a.port === port).map((a) => `${a.crate.replace(/-/g, '_')}::ADAPTER`);
     lines.push('', `/// The ${port} adapters of this build.`, rustList(`pub const ${port.toUpperCase()}: &[kampus_${port}::Adapter] =`, entries));
   }
+  lines.push(
+    '',
+    '/// The ports with adapters in this build.',
+    rustList('pub const PORTS: &[&str] =', ports.map((port) => JSON.stringify(port))),
+    '',
+    '/// What every adapter of this build registers, by port.',
+    '#[must_use]',
+    'pub fn registrations() -> Vec<Registration> {',
+    '    let mut found = Vec::new();',
+    ...ports.map((port) => `    found.extend(${port.toUpperCase()}.iter().map(|a| a.registration(${JSON.stringify(port)})));`),
+    '    found',
+    '}',
+  );
   const external = adapters.filter((a) => a.external).map((a) => JSON.stringify(a.crate));
   lines.push('', '/// The packages of the adapters that come from outside the repository.', `pub const EXTERNAL: &[&str] = &[${external.join(', ')}];`);
   return `${lines.join('\n')}\n`;
