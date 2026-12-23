@@ -35,9 +35,10 @@
 //! The ways into a course a person may take by themselves, with what each asks of them, and the requests of theirs
 //! that wait for a decision.
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::CourseId;
+use kampus_courses::permissions::GUEST_VIEW;
 use serde::Serialize;
 use sqlx::Row;
 
@@ -79,6 +80,21 @@ pub struct WayIn {
     pub days: Option<i32>,
 }
 
+/// The way into a course for guests, who read its content without enrolling.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct GuestWay {
+    /// Its name.
+    pub name: String,
+    /// Whether it can be taken now.
+    pub state: WayState,
+    /// When it opens, when that is still to come.
+    pub opens_at: Option<Timestamp>,
+    /// When it closes.
+    pub closes_at: Option<Timestamp>,
+    /// Whether the caller has to sign in first: the campus lets in as guests only people with an account.
+    pub needs_account: bool,
+}
+
 /// A course a person must complete before joining another.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Missing {
@@ -99,6 +115,8 @@ pub struct Door {
     pub missing: Vec<Missing>,
     /// The ways in they may take by themselves; none for someone who takes part or may not enrol themselves.
     pub ways: Vec<WayIn>,
+    /// The way in for guests, when the course has one the caller may use; none for someone who takes part.
+    pub guest: Option<GuestWay>,
 }
 
 /// A request of a person that waits for a decision.
@@ -130,13 +148,21 @@ impl Enrol {
     ///
     /// # Errors
     ///
-    /// `not_found` for a course the actor does not see, `permission_denied` for a visitor.
+    /// `not_found` for a course the actor does not see.
     pub async fn door(&self, actor: &Actor, course: CourseId) -> Result<Door> {
-        let account = person(actor)?;
         let scope = self.courses.course(course).await?.scope;
         if !self.courses.sees(actor, scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
         }
+        let Ok(account) = person(actor) else {
+            return Ok(Door {
+                enrolled: false,
+                request: None,
+                missing: Vec::new(),
+                ways: Vec::new(),
+                guest: self.guest_way(actor, course, scope).await?,
+            });
+        };
         let found = sqlx::query(sql(format!(
             "select exists (select 1 from {enrolment} e join {instance} i on i.id = e.instance_id
                  where i.course_id = $1 and e.account_id = $2 and {active}) as enrolled,
@@ -158,12 +184,18 @@ impl Enrol {
         let request = found
             .get::<Option<uuid::Uuid>, _>("request")
             .map(RequestId::from_uuid);
+        let guest = if enrolled {
+            None
+        } else {
+            self.guest_way(actor, course, scope).await?
+        };
         if enrolled || !self.access.check(actor, SELF, scope).await?.allowed {
             return Ok(Door {
                 enrolled,
                 request,
                 missing: Vec::new(),
                 ways: Vec::new(),
+                guest,
             });
         }
         let mut missing = Vec::new();
@@ -180,7 +212,42 @@ impl Enrol {
             request,
             missing,
             ways: self.ways_into(course).await?,
+            guest,
         })
+    }
+
+    /// The way in for guests of a course, as it is now: one that is open before one still to open; none when the course
+    /// has none or the actor may not come in as a guest, signed in or not.
+    async fn guest_way(&self, actor: &Actor, course: CourseId, scope: ScopeId) -> Result<Option<GuestWay>> {
+        let row = sqlx::query(sql(format!(
+            "select i.name, i.open_from, i.open_until, (i.open_from is not null and i.open_from > $2) as early
+             from {} i where i.course_id = $1 and i.method_code = $3 and i.enabled
+                 and (i.open_until is null or $2 < i.open_until)
+             order by early, i.open_from nulls first, i.name limit 1",
+            self.table("instance")
+        )))
+        .bind(course.as_uuid())
+        .bind(self.now().as_offset_date_time())
+        .bind(crate::Method::Guest.as_str())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let admitted = self.access.check(actor, GUEST_VIEW, scope).await?.allowed;
+        let visitor = matches!(actor, Actor::Visitor(_));
+        if !admitted && !visitor {
+            return Ok(None);
+        }
+        let early: bool = row.get("early");
+        Ok(Some(GuestWay {
+            name: row.get("name"),
+            state: if early { WayState::NotYet } else { WayState::Open },
+            opens_at: instant(&row, "open_from").filter(|_| early),
+            closes_at: instant(&row, "open_until"),
+            needs_account: !admitted,
+        }))
     }
 
     /// The ways into a course people take by themselves, each as it is now; one that closed is left out.

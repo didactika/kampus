@@ -48,6 +48,7 @@ pub mod permissions;
 pub mod ports;
 pub mod privacy;
 pub mod service;
+pub mod settings;
 
 use std::sync::Arc;
 

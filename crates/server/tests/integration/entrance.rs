@@ -77,7 +77,7 @@ struct Course {
 
 impl Site {
     /// Sends a request that must succeed and answers what it says.
-    async fn done(&self, session: &str, method: Method, path: &str, body: Option<Value>) -> Value {
+    pub(crate) async fn done(&self, session: &str, method: Method, path: &str, body: Option<Value>) -> Value {
         let answer = self
             .call(method, &format!("/api/v1{path}"), Some(session), &[], body)
             .await;
@@ -86,7 +86,7 @@ impl Site {
     }
 
     /// The status of a read, signed in or as a visitor.
-    async fn reads(&self, session: Option<&str>, path: &str) -> StatusCode {
+    pub(crate) async fn reads(&self, session: Option<&str>, path: &str) -> StatusCode {
         self.call(Method::GET, &format!("/api/v1{path}"), session, &[], None)
             .await
             .status
@@ -292,9 +292,10 @@ async fn the_content_of_a_course_is_read_by_whoever_enters_it_and_by_nobody_else
                 }
             }
             let status = site.reads(None, &path).await;
-            assert!(
-                shown || refused(status),
-                "{route} of a draft for a visitor: {status}"
+            assert_eq!(
+                status.is_success(),
+                shown,
+                "{route} of a course {state} for a visitor: {status}"
             );
         }
         if shown {
@@ -354,6 +355,27 @@ async fn guests_read_a_course_open_to_them_and_leave_nothing_in_it() {
         way["role"].is_string(),
         "guests come in with the role of guests: {way}"
     );
+    let door = format!("/api/v1/enrol/courses/{}/door", course.id);
+    let at_the_door = async |session: Option<&str>| {
+        let door = site.call(Method::GET, &door, session, &[], None).await;
+        assert_eq!(door.status, StatusCode::OK, "{}", door.body);
+        door.body
+    };
+    let told = at_the_door(Some(&outsider)).await;
+    assert_eq!(told["guest"]["name"], "Open day");
+    assert_eq!(told["guest"]["state"], "open");
+    assert_eq!(told["guest"]["needs_account"], false);
+    let told = at_the_door(None).await;
+    assert_eq!(
+        told["guest"]["needs_account"], true,
+        "a visitor is told to sign in: {told}"
+    );
+    let told = at_the_door(Some(&course.session)).await;
+    assert_eq!(
+        told["guest"],
+        Value::Null,
+        "who takes part needs no way in: {told}"
+    );
     let seen = site.done(&outsider, Method::GET, &card, None).await;
     assert_eq!((&seen["enters"], &seen["guest"]), (&json!(true), &json!(true)));
     for path in &content {
@@ -404,6 +426,7 @@ async fn guests_read_a_course_open_to_them_and_leave_nothing_in_it() {
     for path in &content {
         assert_eq!(site.reads(None, path).await, StatusCode::OK, "{path}");
     }
+    assert_eq!(at_the_door(None).await["guest"]["needs_account"], false);
     let file = site
         .call(Method::POST, &link, None, &[("x-kampus", "1")], None)
         .await;
@@ -424,6 +447,7 @@ async fn guests_read_a_course_open_to_them_and_leave_nothing_in_it() {
         )
         .await;
     assert_eq!(shut.status, StatusCode::OK, "{}", shut.body);
+    assert_eq!(at_the_door(Some(&outsider)).await["guest"], Value::Null);
     for path in &content {
         for who in [Some(outsider.as_str()), None] {
             assert_ne!(site.reads(who, path).await, StatusCode::OK, "{path}");
