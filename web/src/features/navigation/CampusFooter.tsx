@@ -50,7 +50,7 @@ import type { ReactNode } from "react";
 
 import { Icon } from "@kampus/ui";
 
-import client from "../../../package.json";
+import { version } from "../../../package.json";
 import type { MenuItem } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { labelOf } from "./label";
@@ -104,17 +104,13 @@ function Column({ title, links }: { readonly title: string; readonly links: read
 
 /** `<CampusFooter items={footer} administers help={address} />` */
 export function CampusFooter({ items, administers = false, help = null }: CampusFooterProps) {
-  const { t, language } = useI18n();
-  const languageName = (() => {
-    const name = new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language;
-    return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
-  })();
+  const { t, language, languageName } = useI18n();
   const bottom: ReactNode[] = [
     t("footer.copyright", { year: new Date().getFullYear() }),
-    t("footer.version", { version: client.version }),
+    t("footer.version", { version: version }),
     <Box component="span" key="language" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
       <Icon name="translate" size="small" />
-      {languageName}
+      {languageName(language)}
     </Box>,
   ];
   return (
@@ -137,6 +133,8 @@ export function CampusFooter({ items, administers = false, help = null }: Campus
             links={[
               { href: "/", label: t("nav.home") },
               { href: "/courses", label: t("nav.courses") },
+              { href: "/calendar", label: t("nav.calendar") },
+              { href: "/messages", label: t("nav.messages") },
               { href: "/notifications", label: t("nav.notifications") },
             ]}
           />

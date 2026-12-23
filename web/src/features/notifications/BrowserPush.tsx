@@ -43,10 +43,11 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
-import { Button, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useAction } from "../shell/useAction";
 
 /** What this browser does with push notifications. */
 type State = "checking" | "unsupported" | "denied" | "off" | "on";
@@ -77,9 +78,8 @@ function textOf(key: ArrayBuffer | null): string {
 /** `<BrowserPush />` */
 export function BrowserPush() {
   const { t } = useI18n();
-  const toast = useToast();
   const [state, setState] = useState<State>("checking");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction();
 
   useEffect(() => {
     let stale = false;
@@ -102,46 +102,45 @@ export function BrowserPush() {
     };
   }, []);
 
-  async function turnOn() {
-    setBusy(true);
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setState(permission === "denied" ? "denied" : "off");
-        return;
-      }
-      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const key = await browserApi<{ readonly public_key: string }>("/notify/push-key");
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key.public_key) });
-      await browserApi("/notify/push-subscriptions", { method: "POST", body: { endpoint: subscription.endpoint, p256dh: textOf(subscription.getKey("p256dh")), auth: textOf(subscription.getKey("auth")) } });
-      setState("on");
-      toast(t("push.on.done"), "success");
-    } catch {
-      toast(t("push.failed"), "danger");
-    } finally {
-      setBusy(false);
+  const turnOn = async () => {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      setState(permission === "denied" ? "denied" : "off");
+      return;
     }
-  }
+    await run(
+      async () => {
+        const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        const key = await browserApi<{ readonly public_key: string }>("/notify/push-key");
+        const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key.public_key) });
+        try {
+          await browserApi("/notify/push-subscriptions", { method: "POST", body: { endpoint: subscription.endpoint, p256dh: textOf(subscription.getKey("p256dh")), auth: textOf(subscription.getKey("auth")) } });
+        } catch (failure) {
+          // The browser does not keep a subscription the campus does not know, or it would show as on and receive nothing.
+          await subscription.unsubscribe();
+          throw failure;
+        }
+        setState("on");
+      },
+      { done: t("push.on.done"), otherwise: t("push.failed") },
+    );
+  };
 
-  async function turnOff() {
-    setBusy(true);
-    try {
-      const registration = await navigator.serviceWorker.getRegistration("/");
-      const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        const kept = await browserApi<Kept[]>("/notify/push-subscriptions");
-        for (const one of kept) if (one.id && one.endpoint === subscription.endpoint) await browserApi(`/notify/push-subscriptions/${one.id}`, { method: "DELETE" });
-        await subscription.unsubscribe();
-      }
-      setState("off");
-      toast(t("push.off.done"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const turnOff = () =>
+    run(
+      async () => {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          const kept = await browserApi<Kept[]>("/notify/push-subscriptions");
+          for (const one of kept) if (one.id && one.endpoint === subscription.endpoint) await browserApi(`/notify/push-subscriptions/${one.id}`, { method: "DELETE" });
+          await subscription.unsubscribe();
+        }
+        setState("off");
+      },
+      { done: t("push.off.done") },
+    );
 
   if (state === "checking") return null;
   return (

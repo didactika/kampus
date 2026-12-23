@@ -72,6 +72,7 @@ import { SchemeMenu } from "../../theme/SchemeMenu";
 import { CampusFooter } from "./CampusFooter";
 import { LanguageMenu } from "./LanguageMenu";
 import { labelOf } from "./label";
+import { UnreadProvider, useUnread } from "../notifications/Unread";
 import { EditModeProvider, EditModeSwitch } from "../shell/EditMode";
 import { helpAddress } from "./help";
 import { initialsOf, nameOf } from "../account/names";
@@ -105,6 +106,21 @@ function holds(href: string, path: string): boolean {
   return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
 }
 
+/** The bell of the bar, with how many notifications are not read. */
+function Bell() {
+  const { t } = useI18n();
+  const { unread } = useUnread();
+  return (
+    <Tooltip title={t("nav.notifications")}>
+      <IconButton color="inherit" component={Link} href="/notifications" aria-label={unread ? t("nav.notifications.unread", { n: unread }) : t("nav.notifications")}>
+        <Badge badgeContent={unread} max={99} color="error" overlap="circular">
+          <Icon name="notifications" />
+        </Badge>
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 /** The props of `CampusFrame`. */
 export interface CampusFrameProps {
   /** The signed-in account. */
@@ -115,8 +131,8 @@ export interface CampusFrameProps {
   readonly menu: readonly MenuEntry[];
   /** The footer menu the campus set. */
   readonly footer?: readonly MenuEntry[];
-  /** How many notifications the person has not read. */
-  readonly unread?: number;
+  /** How many notifications the person has not read; null for whoever has no inbox. */
+  readonly unread: number | null;
   /** Whether the person administers anything of the campus. */
   readonly administers?: boolean;
   /** The address of the handbook, for the help of each screen; no help link without it. */
@@ -128,7 +144,7 @@ export interface CampusFrameProps {
 }
 
 /** The frame of the pages of a campus. */
-export function CampusFrame({ account, profile, menu, footer = [], unread = 0, administers = false, help, children, brand }: CampusFrameProps) {
+export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, children, brand }: CampusFrameProps) {
   const { t, language } = useI18n();
   const places: Place[] = menu.length
     ? placesOf(menu, language)
@@ -158,11 +174,12 @@ export function CampusFrame({ account, profile, menu, footer = [], unread = 0, a
   }
 
   /** The help and the appearance: on the bar, or in the drawer where the bar has no room for them. */
-  const tools = () => (
+  const guide = helpAddress(help, language, path);
+  const tools = (
     <>
-      {helpAddress(help, language, path) ? (
+      {guide ? (
         <Tooltip title={t("nav.help")}>
-          <IconButton color="inherit" component="a" href={helpAddress(help, language, path) ?? undefined} target="_blank" rel="noopener" aria-label={t("nav.help")}>
+          <IconButton color="inherit" component="a" href={guide} target="_blank" rel="noopener" aria-label={t("nav.help")}>
             <Icon name="help" />
           </IconButton>
         </Tooltip>
@@ -172,199 +189,196 @@ export function CampusFrame({ account, profile, menu, footer = [], unread = 0, a
   );
 
   return (
-    <EditModeProvider>
-      <Box sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}>
-      <Box
-        component="a"
-        href="#content"
-        sx={{
-          position: "absolute",
-          insetInlineStart: 8,
-          top: -48,
-          zIndex: "tooltip",
-          px: 2,
-          py: 1,
-          borderRadius: 1,
-          bgcolor: "background.paper",
-          color: "text.primary",
-          "&:focus": { top: 8 },
-        }}
-      >
-        {t("skip")}
-      </Box>
-      <AppBar
-        position="sticky"
-        sx={{
-          backgroundImage: "var(--k-palette-gradient-bar)",
-          color: "brand.contrastText",
-        }}
-      >
-        <Toolbar sx={{ gap: 1 }}>
-          <IconButton color="inherit" aria-label={t("nav.primary")} onClick={() => setDrawer(true)} sx={{ display: { md: "none" } }}>
-            <Icon name="menu" />
-          </IconButton>
-          <Box component={Link} href="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", mr: 3 }}>
-            {brand?.logo ? (
-              <Box component="img" src={brand.logo} alt={t("app.name")} sx={{ blockSize: 36, maxInlineSize: 200, objectFit: "contain" }} />
-            ) : (
-              <>
-                <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: 1 }} />
-                <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
-                  {t("app.name")}
-                </Typography>
-              </>
-            )}
-          </Box>
-          <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}>
-            {shown.map((place) => {
-              const here = holds(place.href, path) || place.children.some((c) => holds(c.href, path));
-              const look = {
-                color: "inherit",
-                borderRadius: 999,
-                px: 1.75,
-                bgcolor: here ? "color-mix(in srgb, currentColor 18%, transparent)" : "transparent",
-                "&:hover:not(.Mui-disabled)": { bgcolor: "color-mix(in srgb, currentColor 12%, transparent)" },
-              };
-              return place.children.length ? (
-                <Button
-                  key={place.href + place.label}
-                  color="inherit"
-                  variant="text"
-                  aria-haspopup="menu"
-                  startIcon={<Icon name={place.icon} size="small" />}
-                  endIcon={<Icon name="keyboard_arrow_down" size="small" />}
-                  onClick={(event) => setSubmenu({ anchor: event.currentTarget, place })}
-                  sx={look}
-                >
-                  {place.label}
-                </Button>
-              ) : (
-                <Button
-                  key={place.href + place.label}
-                  component={Link}
-                  href={place.href}
-                  color="inherit"
-                  variant="text"
-                  aria-current={here ? "page" : undefined}
-                  startIcon={<Icon name={place.icon} size="small" />}
-                  sx={look}
-                >
-                  {place.label}
-                </Button>
-              );
-            })}
-            <Menu anchorEl={submenu?.anchor} open={Boolean(submenu)} onClose={() => setSubmenu(null)}>
-              {submenu?.place.children.map((child) => (
-                <MenuItem key={child.href + child.label} component={Link} href={child.href} onClick={() => setSubmenu(null)} selected={holds(child.href, path)}>
-                  <ListItemIcon>
-                    <Icon name={child.icon} size="small" />
-                  </ListItemIcon>
-                  {child.label}
-                </MenuItem>
-              ))}
-            </Menu>
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          <EditModeSwitch />
-          <Tooltip title={t("nav.notifications")}>
-            <IconButton color="inherit" component={Link} href="/notifications" aria-label={unread ? t("nav.notifications.unread", { n: unread }) : t("nav.notifications")}>
-              <Badge badgeContent={unread} max={99} color="error" overlap="circular">
-                <Icon name="notifications" />
-              </Badge>
-            </IconButton>
-          </Tooltip>
-          <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1 }}>
-            {tools()}
-          </Box>
-          <IconButton
-            color="inherit"
-            aria-label={t("nav.account")}
-            aria-haspopup="menu"
-            aria-controls={accountMenu ? menuId : undefined}
-            aria-expanded={accountMenu ? true : undefined}
-            onClick={(event) => setAccountMenu(event.currentTarget)}
+    <UnreadProvider initial={unread}>
+      <EditModeProvider>
+        <Box sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}>
+          <Box
+            component="a"
+            href="#content"
+            sx={{
+              position: "absolute",
+              insetInlineStart: 8,
+              top: -48,
+              zIndex: "tooltip",
+              px: 2,
+              py: 1,
+              borderRadius: 1,
+              bgcolor: "background.paper",
+              color: "text.primary",
+              "&:focus": { top: 8 },
+            }}
           >
-            <Avatar sx={{ inlineSize: 34, blockSize: 34, fontSize: "0.8125rem", fontWeight: 700, bgcolor: "color-mix(in srgb, currentColor 20%, transparent)", color: "inherit", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" }}>
-              {initialsOf(profile, account)}
-            </Avatar>
-          </IconButton>
-          <Menu
-            id={menuId}
-            anchorEl={accountMenu}
-            open={Boolean(accountMenu)}
-            onClose={() => setAccountMenu(null)}
-            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-            transformOrigin={{ vertical: "top", horizontal: "right" }}
-            slotProps={{ paper: { sx: { minInlineSize: 260, mt: 1 } } }}
+            {t("skip")}
+          </Box>
+          <AppBar
+            position="sticky"
+            sx={{
+              backgroundImage: "var(--k-palette-gradient-bar)",
+              color: "brand.contrastText",
+            }}
           >
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 1.5, py: 1.25 }}>
-              <Avatar sx={{ inlineSize: 40, blockSize: 40, fontSize: "0.875rem", fontWeight: 700, backgroundImage: "var(--k-palette-gradient-primary)", color: "primary.contrastText" }}>
-                {initialsOf(profile, account)}
-              </Avatar>
-              <Box sx={{ minInlineSize: 0 }}>
-                <Typography variant="subtitle2" noWrap>
-                  {nameOf(profile, account)}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap component="p">
-                  {account.email}
-                </Typography>
+            <Toolbar sx={{ gap: 1 }}>
+              <IconButton color="inherit" aria-label={t("nav.primary")} onClick={() => setDrawer(true)} sx={{ display: { md: "none" } }}>
+                <Icon name="menu" />
+              </IconButton>
+              <Box component={Link} href="/" sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", mr: 3 }}>
+                {brand?.logo ? (
+                  <Box component="img" src={brand.logo} alt={t("app.name")} sx={{ blockSize: 36, maxInlineSize: 200, objectFit: "contain" }} />
+                ) : (
+                  <>
+                    <Box component="img" src={brand?.mark ?? "/kampus-icon.svg"} alt="" sx={{ inlineSize: 32, blockSize: 32, objectFit: "contain", borderRadius: 1 }} />
+                    <Typography component="span" variant="h4" sx={{ fontWeight: 600 }}>
+                      {t("app.name")}
+                    </Typography>
+                  </>
+                )}
               </Box>
-            </Stack>
-            <Divider sx={{ my: 0.5 }} />
-            <MenuItem component={Link} href="/account" onClick={() => setAccountMenu(null)}>
-              <ListItemIcon>
-                <Icon name="person" size="small" />
-              </ListItemIcon>
-              {t("account.title")}
-            </MenuItem>
-            <LanguageMenu profile={profile} onDone={() => setAccountMenu(null)} />
-            <MenuItem component={Link} href="/notifications/preferences" onClick={() => setAccountMenu(null)}>
-              <ListItemIcon>
-                <Icon name="tune" size="small" />
-              </ListItemIcon>
-              {t("nav.preferences")}
-            </MenuItem>
-            <Divider sx={{ my: 0.5 }} />
-            <MenuItem onClick={() => void signOut()}>
-              <ListItemIcon>
-                <Icon name="logout" size="small" />
-              </ListItemIcon>
-              {t("nav.signout")}
-            </MenuItem>
-          </Menu>
-        </Toolbar>
-      </AppBar>
-      <Drawer open={drawer} onClose={() => setDrawer(false)}>
-        <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>
-          <List>
-            {shown.flatMap((place) => [place, ...place.children]).map((place) => (
-              <ListItemButton
-                key={place.href + place.label}
-                component={Link}
-                href={place.href}
-                selected={holds(place.href, path)}
-                aria-current={holds(place.href, path) ? "page" : undefined}
-                onClick={() => setDrawer(false)}
-                sx={{ mx: 1, borderRadius: 999 }}
+              <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}>
+                {shown.map((place) => {
+                  const here = holds(place.href, path) || place.children.some((c) => holds(c.href, path));
+                  const look = {
+                    color: "inherit",
+                    borderRadius: 999,
+                    px: 1.75,
+                    bgcolor: here ? "color-mix(in srgb, currentColor 18%, transparent)" : "transparent",
+                    "&:hover:not(.Mui-disabled)": { bgcolor: "color-mix(in srgb, currentColor 12%, transparent)" },
+                  };
+                  return place.children.length ? (
+                    <Button
+                      key={place.href + place.label}
+                      color="inherit"
+                      variant="text"
+                      aria-haspopup="menu"
+                      aria-expanded={submenu?.place.href === place.href ? true : undefined}
+                      startIcon={<Icon name={place.icon} size="small" />}
+                      endIcon={<Icon name="keyboard_arrow_down" size="small" />}
+                      onClick={(event) => setSubmenu({ anchor: event.currentTarget, place })}
+                      sx={look}
+                    >
+                      {place.label}
+                    </Button>
+                  ) : (
+                    <Button
+                      key={place.href + place.label}
+                      component={Link}
+                      href={place.href}
+                      color="inherit"
+                      variant="text"
+                      aria-current={here ? "page" : undefined}
+                      startIcon={<Icon name={place.icon} size="small" />}
+                      sx={look}
+                    >
+                      {place.label}
+                    </Button>
+                  );
+                })}
+                <Menu anchorEl={submenu?.anchor} open={Boolean(submenu)} onClose={() => setSubmenu(null)}>
+                  {submenu?.place.children.map((child) => (
+                    <MenuItem key={child.href + child.label} component={Link} href={child.href} onClick={() => setSubmenu(null)} selected={holds(child.href, path)}>
+                      <ListItemIcon>
+                        <Icon name={child.icon} size="small" />
+                      </ListItemIcon>
+                      {child.label}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </Box>
+              <Box sx={{ flex: 1 }} />
+              <EditModeSwitch />
+              <Bell />
+              <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1 }}>
+                {tools}
+              </Box>
+              <IconButton
+                color="inherit"
+                aria-label={t("nav.account")}
+                aria-haspopup="menu"
+                aria-controls={accountMenu ? menuId : undefined}
+                aria-expanded={accountMenu ? true : undefined}
+                onClick={(event) => setAccountMenu(event.currentTarget)}
               >
-                <ListItemIcon>
-                  <Icon name={place.icon} />
-                </ListItemIcon>
-                <ListItemText primary={place.label} />
-              </ListItemButton>
-            ))}
-          </List>
-          <Divider sx={{ mx: 2, my: 1, display: { sm: "none" } }} />
-          <Stack direction="row" spacing={1} sx={{ display: { xs: "flex", sm: "none" }, alignItems: "center", px: 2, py: 1 }}>
-            {tools()}
-          </Stack>
+                <Avatar sx={{ inlineSize: 34, blockSize: 34, fontSize: "0.8125rem", fontWeight: 700, bgcolor: "color-mix(in srgb, currentColor 20%, transparent)", color: "inherit", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)" }}>
+                  {initialsOf(profile, account)}
+                </Avatar>
+              </IconButton>
+              <Menu
+                id={menuId}
+                anchorEl={accountMenu}
+                open={Boolean(accountMenu)}
+                onClose={() => setAccountMenu(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+                slotProps={{ paper: { sx: { minInlineSize: 260, mt: 1 } } }}
+              >
+                <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 1.5, py: 1.25 }}>
+                  <Avatar sx={{ inlineSize: 40, blockSize: 40, fontSize: "0.875rem", fontWeight: 700, backgroundImage: "var(--k-palette-gradient-primary)", color: "primary.contrastText" }}>
+                    {initialsOf(profile, account)}
+                  </Avatar>
+                  <Box sx={{ minInlineSize: 0 }}>
+                    <Typography variant="subtitle2" noWrap>
+                      {nameOf(profile, account)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap component="p">
+                      {account.email}
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem component={Link} href="/account" onClick={() => setAccountMenu(null)}>
+                  <ListItemIcon>
+                    <Icon name="person" size="small" />
+                  </ListItemIcon>
+                  {t("account.title")}
+                </MenuItem>
+                <LanguageMenu profile={profile} onDone={() => setAccountMenu(null)} />
+                <MenuItem component={Link} href="/notifications/preferences" onClick={() => setAccountMenu(null)}>
+                  <ListItemIcon>
+                    <Icon name="tune" size="small" />
+                  </ListItemIcon>
+                  {t("nav.preferences")}
+                </MenuItem>
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem onClick={() => void signOut()}>
+                  <ListItemIcon>
+                    <Icon name="logout" size="small" />
+                  </ListItemIcon>
+                  {t("nav.signout")}
+                </MenuItem>
+              </Menu>
+            </Toolbar>
+          </AppBar>
+          <Drawer open={drawer} onClose={() => setDrawer(false)}>
+            <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>
+              <List>
+                {shown.flatMap((place) => [place, ...place.children]).map((place) => (
+                  <ListItemButton
+                    key={place.href + place.label}
+                    component={Link}
+                    href={place.href}
+                    selected={holds(place.href, path)}
+                    aria-current={holds(place.href, path) ? "page" : undefined}
+                    onClick={() => setDrawer(false)}
+                    sx={{ mx: 1, borderRadius: 999 }}
+                  >
+                    <ListItemIcon>
+                      <Icon name={place.icon} />
+                    </ListItemIcon>
+                    <ListItemText primary={place.label} />
+                  </ListItemButton>
+                ))}
+              </List>
+              <Divider sx={{ mx: 2, my: 1, display: { sm: "none" } }} />
+              <Stack direction="row" spacing={1} sx={{ display: { xs: "flex", sm: "none" }, alignItems: "center", px: 2, py: 1 }}>
+                {tools}
+              </Stack>
+            </Box>
+          </Drawer>
+          <Container component="main" id="content" tabIndex={-1} maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, outline: "none", flex: 1 }}>
+            {children}
+          </Container>
+          <CampusFooter items={footer} administers={administers} help={guide} />
         </Box>
-      </Drawer>
-      <Container component="main" id="content" tabIndex={-1} maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, outline: "none", flex: 1 }}>
-        {children}
-      </Container>
-      <CampusFooter items={footer} administers={administers} help={helpAddress(help, language, path)} />
-      </Box>
-    </EditModeProvider>
+      </EditModeProvider>
+    </UnreadProvider>
   );
 }

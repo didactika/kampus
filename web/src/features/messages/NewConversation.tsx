@@ -40,10 +40,6 @@
  */
 
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -52,11 +48,13 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
-import { Button, Icon, TextField, useToast } from "@kampus/ui";
+import { Icon, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { FormDialog } from "../shell/FormDialog";
+import { useAction } from "../shell/useAction";
+import { useRead, useSettled } from "../shell/useRead";
 import type { Conversation, Person } from "./types";
 
 /** The props of `NewConversation`. */
@@ -70,104 +68,75 @@ export interface NewConversationProps {
 /** `<NewConversation open={adding} onOpened={show} onClose={close} />` */
 export function NewConversation({ open, onOpened, onClose }: NewConversationProps) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run } = useAction();
   const [words, setWords] = useState("");
-  const [found, setFound] = useState<readonly Person[] | null>(null);
   const [chosen, setChosen] = useState<readonly Person[]>([]);
   const [title, setTitle] = useState("");
-  const [busy, setBusy] = useState(false);
+  const asked = useSettled(words.trim());
+  const { data: found, reading } = useRead<Person[]>(open ? `/notify/recipients?limit=20&q=${encodeURIComponent(asked)}` : null);
 
+  // Each time it opens it starts empty.
   useEffect(() => {
-    if (!open) return undefined;
-    let stale = false;
-    const timer = window.setTimeout(
-      () => {
-        browserApi<Person[]>(`/notify/recipients?limit=20&q=${encodeURIComponent(words.trim())}`)
-          .then((people) => {
-            if (!stale) setFound(people);
-          })
-          .catch(() => {
-            if (!stale) setFound([]);
-          });
-      },
-      words ? 250 : 0,
-    );
-    return () => {
-      stale = true;
-      window.clearTimeout(timer);
-    };
-  }, [open, words]);
-
-  function close() {
-    if (busy) return;
+    if (!open) return;
     setWords("");
     setChosen([]);
     setTitle("");
-    setFound(null);
-    onClose();
-  }
+  }, [open]);
 
-  async function create() {
-    const first = chosen[0];
-    if (!first) return;
-    setBusy(true);
-    try {
-      const body = chosen.length === 1 ? { kind: "direct", account: first.account } : { kind: "group", title: title.trim(), members: chosen.map((person) => person.account) };
-      const opened = await browserApi<Conversation>("/notify/conversations", { method: "POST", body });
-      setBusy(false);
-      onOpened(opened, chosen);
-      setWords("");
-      setChosen([]);
-      setTitle("");
-      setFound(null);
-    } catch (error) {
-      const code = error instanceof ApiError ? error.code : "";
-      toast(code === "notify.message_not_allowed" ? t("messages.not.allowed") : code === "notify.conversation_invalid" ? t("messages.new.invalid") : t("error.generic"), "danger");
-      setBusy(false);
-    }
-  }
+  const create = () =>
+    run(
+      async () => {
+        const [first] = chosen;
+        const body = chosen.length === 1 ? { kind: "direct", account: first?.account } : { kind: "group", title: title.trim(), members: chosen.map((person) => person.account) };
+        onOpened(await browserApi<Conversation>("/notify/conversations", { method: "POST", body }), chosen);
+      },
+      { words: { "notify.message_not_allowed": t("messages.not.allowed"), "notify.conversation_invalid": t("messages.new.invalid") } },
+    );
 
   const listed = (found ?? []).filter((person) => !chosen.some((c) => c.account === person.account));
+  const choose = (person: Person) => {
+    setChosen([...chosen, person]);
+    setWords("");
+  };
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-      <DialogTitle>{t("messages.new")}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          {chosen.length ? (
-            <Stack direction="row" spacing={0.75} role="group" aria-label={t("messages.new.chosen")} sx={{ flexWrap: "wrap", rowGap: 0.75 }}>
-              {chosen.map((person) => (
-                <Chip key={person.account} label={person.name || t("messages.unnamed")} onDelete={() => setChosen(chosen.filter((c) => c.account !== person.account))} deleteIcon={<Icon name="close" size="small" label={t("messages.new.remove", { name: person.name || t("messages.unnamed") })} />} />
-              ))}
-            </Stack>
-          ) : null}
-          {chosen.length > 1 ? <TextField label={t("messages.new.title")} required value={title} inputProps={{ maxLength: 200 }} onChange={(event) => setTitle(event.target.value)} /> : null}
-          <TextField label={t("messages.new.find")} hint={t("messages.new.find.hint")} autoFocus value={words} onChange={(event) => setWords(event.target.value)} />
-          {found === null ? null : listed.length ? (
-            <List aria-label={t("messages.new.people")} dense disablePadding sx={{ maxBlockSize: 260, overflowY: "auto", border: 1, borderColor: "divider", borderRadius: 2 }}>
-              {listed.map((person) => (
-                <ListItemButton key={person.account} onClick={() => setChosen([...chosen, person])}>
-                  <ListItemIcon sx={{ minInlineSize: 36 }}>
-                    <Icon name="person_add" size="small" />
-                  </ListItemIcon>
-                  <ListItemText primary={person.name || t("messages.unnamed")} />
-                </ListItemButton>
-              ))}
-            </List>
-          ) : (
-            <Typography color="text.secondary" variant="body2" role="status">
-              {words.trim() ? t("messages.new.nobody") : chosen.length ? "" : t("messages.new.type")}
-            </Typography>
-          )}
+    <FormDialog open={open} title={t("messages.new")} submit={t("messages.new.open")} icon="forum" busy={busy} ready={chosen.length > 0 && (chosen.length === 1 || Boolean(title.trim()))} onSubmit={() => void create()} onClose={onClose}>
+      {chosen.length ? (
+        <Stack direction="row" spacing={0.75} role="group" aria-label={t("messages.new.chosen")} sx={{ flexWrap: "wrap", rowGap: 0.75 }}>
+          {chosen.map((person) => (
+            <Chip key={person.account} label={person.name || t("messages.unnamed")} onDelete={() => setChosen(chosen.filter((c) => c.account !== person.account))} deleteIcon={<Icon name="close" size="small" label={t("messages.new.remove", { name: person.name || t("messages.unnamed") })} />} />
+          ))}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="text" disabled={busy} onClick={close}>
-          {t("changes.discard")}
-        </Button>
-        <Button variant="filled" icon="forum" busy={busy} disabled={chosen.length === 0 || (chosen.length > 1 && !title.trim())} onClick={() => void create()}>
-          {t("messages.new.open")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      ) : null}
+      {chosen.length > 1 ? <TextField label={t("messages.new.title")} required value={title} inputProps={{ maxLength: 200 }} onChange={(event) => setTitle(event.target.value)} /> : null}
+      <TextField
+        label={t("messages.new.find")}
+        hint={t("messages.new.find.hint")}
+        autoFocus
+        value={words}
+        onChange={(event) => setWords(event.target.value)}
+        onKeyDown={(event) => {
+          // While looking for someone, Enter takes the first person found rather than sending the form.
+          if (event.key !== "Enter" || !words.trim()) return;
+          event.preventDefault();
+          if (!reading && asked === words.trim() && listed[0]) choose(listed[0]);
+        }}
+      />
+      {found === undefined ? null : listed.length ? (
+        <List aria-label={t("messages.new.people")} dense disablePadding sx={{ maxBlockSize: 260, overflowY: "auto", border: 1, borderColor: "divider", borderRadius: 2 }}>
+          {listed.map((person) => (
+            <ListItemButton key={person.account} onClick={() => choose(person)}>
+              <ListItemIcon sx={{ minInlineSize: 36 }}>
+                <Icon name="person_add" size="small" />
+              </ListItemIcon>
+              <ListItemText primary={person.name || t("messages.unnamed")} />
+            </ListItemButton>
+          ))}
+        </List>
+      ) : (
+        <Typography color="text.secondary" variant="body2" role="status">
+          {asked ? t("messages.new.nobody") : chosen.length ? "" : t("messages.new.type")}
+        </Typography>
+      )}
+    </FormDialog>
   );
 }
