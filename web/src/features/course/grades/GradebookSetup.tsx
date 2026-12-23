@@ -272,12 +272,16 @@ export function GradebookSetup({ course, records, categories, scales, used }: Gr
                             variant="text"
                             size="small"
                             icon="edit"
+                            disabled={Boolean(record.locked_at)}
                             onClick={() => {
                               setDraft({ title: record.title, type: record.grade_type, scale: record.scale ?? "", category: record.category ?? "", min: record.min, max: record.max, pass: record.pass_grade ?? "", weight: record.weight ?? "", extra: record.extra_credit });
                               setEditing({ kind: "record", record });
                             }}
                           >
                             {t("participants.edit")}
+                          </Button>
+                          <Button variant="text" size="small" icon={record.locked_at ? "lock_open" : "lock"} disabled={busy} onClick={() => void run(() => browserApi(`/records/records/${record.id}/lock`, { method: record.locked_at ? "DELETE" : "PUT" }), { done: t(record.locked_at ? "grades.setup.unlock.done" : "grades.setup.lock.done") })}>
+                            {t(record.locked_at ? "grades.unlock" : "grades.lock")}
                           </Button>
                           {record.kind === "manual" ? (
                             <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving({ kind: "record", id: record.id, name: record.title, version: record.version })}>
