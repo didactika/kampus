@@ -83,6 +83,7 @@ export function bring(root, source, expected) {
   if (source.git.startsWith('-')) throw new Refused(`${source.git} is not the address of a repository`);
   if (/^\w+:\/\/[^/@]*:[^/@]*@/.test(source.git)) throw new Refused(`the address carries a password, which ${FILE} would publish; give git its credentials another way`);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'kampus-plugin-'));
+  const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'kampus-plugin-'));
   try {
     const wanted = source.commit ? [] : source.tag ?? source.branch ? ['--depth', '1', '--branch', source.tag ?? source.branch] : ['--depth', '1'];
     git(['clone', '--quiet', ...wanted, '--', source.git, work]);
@@ -102,11 +103,49 @@ export function bring(root, source, expected) {
     const target = path.join(root, folder);
     if (fs.existsSync(target) && !declared(root).some((plugin) => plugin.package === name)) throw new Refused(`${folder} exists and is not of ${FILE}; remove it first`);
     if (fs.existsSync(path.join(target, '.git'))) throw new Refused(`${folder} is a repository somebody works in; it stays as it is`);
+    copy(inside, staged);
     fs.rmSync(target, { recursive: true, force: true });
-    copy(inside, target);
+    fs.cpSync(staged, target, { recursive: true });
     const { git: address, path: at, tag, branch } = source;
     return { package: name, git: address, path: at, tag, branch, commit };
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    for (const folder of [work, staged]) fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** What a change of the plugins writes besides their folders and what is written from them. */
+const FILES = [FILE, 'Cargo.lock', 'package-lock.json'];
+
+/**
+ * Makes a change of the plugins whole or not at all: when it fails, their folders, their file and the lock files are
+ * again what they were.
+ *
+ * @template T
+ * @param {string} root Repository root.
+ * @param {() => T} change The change.
+ * @param {() => void} settle Writes again what is written from the folders.
+ * @returns {T} What the change answers.
+ */
+export function attempt(root, change, settle) {
+  const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'kampus-plugins-'));
+  const folders = () => declared(root).map((plugin) => folderOf(root, plugin.package)).filter((folder) => folder && !fs.existsSync(path.join(root, folder, '.git')));
+  const before = folders();
+  const move = (from, to, names) => {
+    for (const name of names) if (fs.existsSync(path.join(from, name))) fs.cpSync(path.join(from, name), path.join(to, name), { recursive: true });
+  };
+  try {
+    move(root, kept, [...before, ...FILES]);
+    return change();
+  } catch (error) {
+    for (const folder of new Set([...before, ...folders()])) fs.rmSync(path.join(root, folder), { recursive: true, force: true });
+    move(kept, root, [...before, ...FILES]);
+    try {
+      settle();
+    } catch (unsettled) {
+      throw new Error(`${error.message}\nThe registries could not be written again either (run the repository check with --fix): ${unsettled.message}`, { cause: error });
+    }
+    throw error;
+  } finally {
+    fs.rmSync(kept, { recursive: true, force: true });
   }
 }

@@ -40,7 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { declare, declared, externalFolders, folderOf, matches, patches, problems } from '../registry.mjs';
-import { bring } from '../source.mjs';
+import { attempt, bring } from '../source.mjs';
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'kampus-plugins-test-'));
 after(() => fs.rmSync(work, { recursive: true, force: true }));
@@ -122,6 +122,27 @@ test('a plugin of a folder of its repository is brought alone, and one with anot
   assert.throws(() => bring(root, { git: repository, path: '../elsewhere' }, null), /out of the repository/);
   assert.throws(() => bring(root, { git: repository }, 'kampus-widget-clock'), /not kampus-widget-clock/);
   assert.throws(() => bring(root, { git: 'https://ada:secret@example.org/agenda.git' }, null), /carries a password/);
+});
+
+test('a change that fails leaves the plugins as they were', () => {
+  declare(root, [bring(root, { git: repository, tag: 'v1.0.0' }, null)]);
+  write(root, { 'Cargo.lock': 'one' });
+  const before = fs.readFileSync(path.join(root, 'plugins.toml'), 'utf8');
+  write(repository, { 'src/lib.rs': '//! Later.', 'adapters/tape/Cargo.toml': crate('kampus-storage-tape', 'adapter') });
+  git(repository, 'add', '--all');
+  git(repository, 'commit', '--quiet', '--message', 'two');
+  let settled = 0;
+  const change = () => {
+    declare(root, [bring(root, { git: repository }, null), bring(root, { git: repository, path: 'adapters/tape' }, null)]);
+    write(root, { 'Cargo.lock': 'two' });
+    throw new Error('it cannot be resolved');
+  };
+  assert.throws(() => attempt(root, change, () => (settled += 1)), /cannot be resolved/);
+  assert.equal(settled, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'plugins.toml'), 'utf8'), before);
+  assert.equal(fs.readFileSync(path.join(root, 'Cargo.lock'), 'utf8'), 'one');
+  assert.ok(!fs.existsSync(path.join(root, 'crates/widget/plugins/agenda/src')));
+  assert.ok(!fs.existsSync(path.join(root, 'crates/storage/adapters/tape')));
 });
 
 test('a plugin with a workspace of its own is refused, since it is a member of that of Kampus', () => {

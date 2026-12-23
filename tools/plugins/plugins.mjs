@@ -47,7 +47,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILE, declare, declared, folderOf } from './registry.mjs';
-import { Refused, bring, run } from './source.mjs';
+import { Refused, attempt, bring, run } from './source.mjs';
 
 /** Whether a program is there. */
 function has(program) {
@@ -59,11 +59,15 @@ function has(program) {
   }
 }
 
+const say = (line) => process.stdout.write(`${line}\n`);
+
+/** Writes the registries of the server, and answers what the check of the repository says. */
+const registries = (root) => run('node', ['tools/repo-check/check.mjs', '--fix'], { cwd: root });
+
 /** Writes the registries of the server and the lock files for the plugins that are here now. */
 function register(root) {
-  const say = (line) => process.stdout.write(`${line}\n`);
   try {
-    say(run('node', ['tools/repo-check/check.mjs', '--fix'], { cwd: root }));
+    say(registries(root));
   } catch (error) {
     throw new Refused(`the repository check refuses it:\n${String(error.stderr).trim()}`);
   }
@@ -141,9 +145,10 @@ const COMMANDS = {
 const [command, ...rest] = process.argv.slice(2);
 try {
   if (!Object.hasOwn(COMMANDS, command ?? '')) throw new Refused(`say what to do: ${Object.keys(COMMANDS).join(', ')}`);
-  process.stdout.write(`${COMMANDS[command](process.cwd(), rest)}\n`);
+  const root = process.cwd();
+  say(attempt(root, () => COMMANDS[command](root, rest), () => registries(root)));
 } catch (error) {
   if (!(error instanceof Refused)) throw error;
-  process.stderr.write(`plugins: ${error.message}\n`);
+  process.stderr.write(`plugins: ${error.message}\nNothing has changed.\n`);
   process.exitCode = 1;
 }
