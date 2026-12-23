@@ -33,7 +33,8 @@
 // ------------------------------------------------------------------------------
 
 //! What progress does when other modules change things: a grade that changed, or was overridden, re-evaluates
-//! the person on the course module it belongs to; a change of activity progress, of a grade or of a total
+//! the person on the course module it belongs to; a grade record that changed, such as its pass grade, re-evaluates
+//! everyone on its course module and in the courses that ask for a share of it; a change of activity progress, of a grade or of a total
 //! queues the person in their course, and a course completed or revoked queues them in the courses that
 //! require it.
 
@@ -53,6 +54,11 @@ pub const LISTENERS: &[ListenerDeclaration] = &[
         event: kampus_records::events::OVERRIDDEN,
         name: "evaluate_after_override",
         run: evaluate_after_grade,
+    },
+    ListenerDeclaration {
+        event: kampus_records::events::RECORD_UPDATED,
+        name: "evaluate_after_record",
+        run: evaluate_after_record,
     },
     ListenerDeclaration {
         event: crate::events::ACTIVITY_CHANGED,
@@ -143,5 +149,19 @@ fn evaluate_after_grade(run: EventRun<'_>) -> JobFuture<'_> {
             .reevaluate(module, account, "grade")
             .await
             .map(drop)
+    })
+}
+
+/// Re-evaluates everyone who has something on the course module of a grade record that changed, and the people of its
+/// course when it asks for a share of that record.
+fn evaluate_after_record(run: EventRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        let invalid = || Error::validation("progress.event_invalid", vec![]);
+        let record: kampus_records::RecordId =
+            serde_json::from_value(run.event.payload["record"].clone()).map_err(|_| invalid())?;
+        run.services
+            .service::<Progress>()?
+            .queue_after_record(record)
+            .await
     })
 }

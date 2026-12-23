@@ -206,6 +206,39 @@ async fn a_grade_decides_passed_or_failed_and_how_it_ended_follows_the_visibilit
 }
 
 #[tokio::test]
+async fn another_grade_to_pass_decides_again_how_everyone_ended() {
+    let w = world().await;
+    let page = w.page("Exam").await;
+    let passing = |grade: i64| {
+        let mut fields = RecordFields::new("Exam", Decimal::TEN);
+        fields.pass_grade = Some(Decimal::from(grade));
+        w.records.declare_activity_record(page.id, 0, fields)
+    };
+    let record = passing(5).await.unwrap();
+    w.progress
+        .define_rules(&w.admin, page.id, vec![RuleKind::Pass])
+        .await
+        .unwrap();
+    let lea = who(&w.lea);
+    let grade = GradeWrite {
+        account: lea,
+        raw: Some(Decimal::from(6)),
+        text: None,
+        feedback: None,
+    };
+    w.records.submit_activity_grade(record.id, grade).await.unwrap();
+    let passed = w.progress.reevaluate(page.id, lea, "grade").await.unwrap();
+    assert_eq!(passed.state, State::DonePassed);
+
+    passing(7).await.unwrap();
+    w.progress.queue_after_record(record.id).await.unwrap();
+    while w.progress.recalculate().await.unwrap() > 0 {}
+    let failed = w.progress.state_of(&w.lea, page.id, lea).await.unwrap();
+    assert_eq!(failed.state, State::DoneFailed);
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_teacher_decision_wins_over_the_rules_until_it_is_removed() {
     let w = world().await;
     let page = w.page("Lab").await;

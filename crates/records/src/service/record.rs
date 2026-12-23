@@ -43,7 +43,7 @@ use kampus_courses::{Course, Place};
 use rust_decimal::Decimal;
 use sqlx::PgConnection;
 
-use super::{RECORD_COLUMNS, changed, fits_grade, fits_weight, principal, problem, record};
+use super::{Lock, RECORD_COLUMNS, changed, fits_grade, fits_weight, principal, problem, record};
 use crate::permissions::{HIDE, LOCK, MANAGE};
 use crate::{CategoryId, GradeType, Record, RecordFields, RecordId, RecordKind, Records, events, sql};
 
@@ -113,9 +113,9 @@ impl Records {
         if fields.hidden_until.is_some() {
             self.access.require(actor, HIDE, course.scope).await?;
         }
-        let fields = self.prepared(&course, fields).await?;
-        let title = checked(&fields)?;
         let mut tx = self.db.begin().await?;
+        let fields = self.prepared_in(&mut tx, &course, fields).await?;
+        let title = checked(&fields)?;
         let root = self.ensure_root_in(&mut tx, &course).await?;
         let category = category.unwrap_or(root.id);
         let holder = self.category_in(&mut tx, category, true).await?;
@@ -188,45 +188,75 @@ impl Records {
             .course(self.activities.course_of_module(module).await?)
             .await?;
         let mut tx = self.db.begin().await?;
-        let root = self.ensure_root_in(&mut tx, &course).await?;
-        let key = self.next_key_in(&mut tx, root.id).await?;
-        let row = sqlx::query(sql(format!(
-            "insert into {table} (id, course_id, kind, title, course_module_id, item_number, category_id, grade_type,
-             \"min\", \"max\", pass_grade, weight, extra_credit, multiplier, offset_value, sort_key)
-             values ($1, $2, 'activity', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-             on conflict (course_module_id, item_number) do update set title = excluded.title,
-                 \"min\" = excluded.\"min\", \"max\" = excluded.\"max\", pass_grade = excluded.pass_grade,
-                 version = case when {table}.title is distinct from excluded.title
-                     or {table}.\"min\" is distinct from excluded.\"min\"
-                     or {table}.\"max\" is distinct from excluded.\"max\"
-                     or {table}.pass_grade is distinct from excluded.pass_grade
-                     then {table}.version + 1 else {table}.version end
-             returning {RECORD_COLUMNS}, (xmax = 0) as inserted",
-            table = self.table("record"),
+        let root = self.locked_root_in(&mut tx, &course).await?;
+        let existing = sqlx::query(sql(format!(
+            "select {RECORD_COLUMNS} from {} where course_module_id = $1 and item_number = $2 for no key update",
+            self.table("record")
         )))
-        .bind(RecordId::generate().as_uuid())
-        .bind(course.id.as_uuid())
-        .bind(&title)
         .bind(module.as_uuid())
         .bind(item_number)
-        .bind(root.id.as_uuid())
-        .bind(fields.grade_type.code())
-        .bind(fields.min)
-        .bind(fields.max)
-        .bind(fields.pass_grade)
-        .bind(fields.weight)
-        .bind(fields.extra_credit)
-        .bind(fields.multiplier)
-        .bind(fields.offset)
-        .bind(key)
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        let declared = record(&row);
-        if sqlx::Row::get::<bool, _>(&row, "inserted") {
-            self.publish_in(&mut tx, events::RECORD_CREATED, &course, declared.id, None, None)
-                .await?;
-        }
+        let declared = if let Some(row) = &existing {
+            let before = record(row);
+            if (&before.title, before.min, before.max, before.pass_grade)
+                == (&title, fields.min, fields.max, fields.pass_grade)
+            {
+                return Ok(before);
+            }
+            let row = sqlx::query(sql(format!(
+                "update {} set title = $2, \"min\" = $3, \"max\" = $4, pass_grade = $5, version = version + 1
+                 where id = $1 returning {RECORD_COLUMNS}",
+                self.table("record")
+            )))
+            .bind(before.id.as_uuid())
+            .bind(&title)
+            .bind(fields.min)
+            .bind(fields.max)
+            .bind(fields.pass_grade)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            let updated = record(&row);
+            self.recount_in(&mut tx, &course, &updated, None).await?;
+            updated
+        } else {
+            let key = self.next_key_in(&mut tx, root.id).await?;
+            let row = sqlx::query(sql(format!(
+                "insert into {} (id, course_id, kind, title, course_module_id, item_number, category_id, grade_type,
+                 \"min\", \"max\", pass_grade, weight, extra_credit, multiplier, offset_value, sort_key)
+                 values ($1, $2, 'activity', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                 returning {RECORD_COLUMNS}",
+                self.table("record"),
+            )))
+            .bind(RecordId::generate().as_uuid())
+            .bind(course.id.as_uuid())
+            .bind(&title)
+            .bind(module.as_uuid())
+            .bind(item_number)
+            .bind(root.id.as_uuid())
+            .bind(fields.grade_type.code())
+            .bind(fields.min)
+            .bind(fields.max)
+            .bind(fields.pass_grade)
+            .bind(fields.weight)
+            .bind(fields.extra_credit)
+            .bind(fields.multiplier)
+            .bind(fields.offset)
+            .bind(key)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            record(&row)
+        };
+        let code = if existing.is_some() {
+            events::RECORD_UPDATED
+        } else {
+            events::RECORD_CREATED
+        };
+        self.publish_in(&mut tx, code, &course, declared.id, None, None)
+            .await?;
         self.queue_course_in(&mut tx, course.id).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(declared)
@@ -268,11 +298,13 @@ impl Records {
     }
 
     /// Changes the settings of a grade record, on the version it was read at; needs `records.manage` in the
-    /// course, and `records.hide` when the date it is hidden until changes. A locked record is not changed.
+    /// course, and `records.hide` when the date it is hidden until changes. A locked record is not changed. What counts
+    /// of the grades people have already follows the new range, multiplier and offset.
     ///
     /// # Errors
     ///
-    /// `not_found`, `permission_denied`, `validation`, `conflict` (`records.locked`) and
+    /// `not_found`, `permission_denied`, `validation`, `conflict` (`records.locked`, or `records.record_graded` for
+    /// another type of grade or another scale once someone has a grade, which would mean something else) and
     /// `precondition_failed` (`records.record_changed`).
     pub async fn update_record(
         &self,
@@ -282,7 +314,7 @@ impl Records {
         expected_version: Option<i32>,
     ) -> Result<Record> {
         let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, id, true).await?;
+        let stored = self.record_in(&mut tx, id, Lock::Change).await?;
         let course = self.courses.course_in(&mut tx, stored.course).await?;
         self.access
             .require_in(&mut tx, actor, MANAGE, course.scope)
@@ -296,8 +328,12 @@ impl Records {
         if expected_version.is_some_and(|v| v != stored.version) {
             return Err(changed("records.record_changed", stored.version));
         }
-        let fields = self.prepared(&course, fields).await?;
+        let fields = self.prepared_in(&mut tx, &course, fields).await?;
         let title = checked(&fields)?;
+        let regraded = (fields.grade_type, fields.scale) != (stored.grade_type, stored.scale);
+        if regraded && self.graded_in(&mut tx, id).await? {
+            return Err(Error::conflict("records.record_graded"));
+        }
         let derived = matches!(stored.kind, RecordKind::CategoryTotal | RecordKind::CourseTotal);
         let row = sqlx::query(sql(format!(
             "update {} set title = $2, grade_type = $3, \"min\" = $4, \"max\" = $5, pass_grade = $6, weight = $7,
@@ -321,6 +357,84 @@ impl Records {
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let updated = record(&row);
+        if !derived && !self.has_formula_in(&mut tx, id).await? {
+            self.recount_in(&mut tx, &course, &updated, principal(actor))
+                .await?;
+        }
+        self.publish_in(
+            &mut tx,
+            events::RECORD_UPDATED,
+            &course,
+            id,
+            None,
+            principal(actor),
+        )
+        .await?;
+        self.queue_course_in(&mut tx, course.id).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(updated)
+    }
+
+    /// Whether anyone has a grade on a record.
+    async fn graded_in(&self, conn: &mut PgConnection, id: RecordId) -> Result<bool> {
+        sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {} where record_id = $1)",
+            self.table("grade")
+        )))
+        .bind(id.as_uuid())
+        .fetch_one(conn)
+        .await
+        .map_err(kampus_db::classify)
+    }
+
+    /// Moves the record of an activity or a manual one to a place in a category of its course, or in the root of the
+    /// course; needs `records.manage`. The totals it leaves and enters are computed again.
+    ///
+    /// # Errors
+    ///
+    /// `not_found`, `permission_denied`, `conflict` (`records.record_not_movable`) for a total, which goes with its
+    /// category, (`records.locked`), `validation` (`records.formula_cycle`) when the total of the category would read a
+    /// formula that reads that total, and (`courses.sibling_unknown`) for a sibling that is not there.
+    pub async fn move_record(
+        &self,
+        actor: &Actor,
+        id: RecordId,
+        category: Option<CategoryId>,
+        place: Place<RecordId>,
+    ) -> Result<Record> {
+        let course = self.courses.course(self.course_of_record(id).await?).await?;
+        self.access.require(actor, MANAGE, course.scope).await?;
+        let mut tx = self.db.begin().await?;
+        let root = self.locked_root_in(&mut tx, &course).await?;
+        let stored = self.record_in(&mut tx, id, Lock::Change).await?;
+        if stored.total_of.is_some() {
+            return Err(Error::conflict("records.record_not_movable"));
+        }
+        if stored.locked_at.is_some() {
+            return Err(Error::conflict("records.locked"));
+        }
+        let holder = self
+            .category_in(&mut tx, category.unwrap_or(root.id), true)
+            .await?;
+        if holder.course != course.id {
+            return Err(Error::not_found("records.category_not_found"));
+        }
+        let mut siblings = self.record_siblings_in(&mut tx, holder.id).await?;
+        siblings.retain(|(sibling, _)| *sibling != id);
+        let key = sort_key::place(&siblings, place)?;
+        let row = sqlx::query(sql(format!(
+            "update {} set category_id = $2, sort_key = $3, version = version + 1 where id = $1
+             returning {RECORD_COLUMNS}",
+            self.table("record")
+        )))
+        .bind(id.as_uuid())
+        .bind(holder.id.as_uuid())
+        .bind(key)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        self.require_no_cycle_in(&mut tx, course.id, id).await?;
         self.publish_in(
             &mut tx,
             events::RECORD_UPDATED,
@@ -343,7 +457,7 @@ impl Records {
     /// `not_found`, `permission_denied`, `conflict` (`records.record_not_deletable`).
     pub async fn delete_record(&self, actor: &Actor, id: RecordId) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, id, true).await?;
+        let stored = self.record_in(&mut tx, id, Lock::Change).await?;
         let course = self.courses.course_in(&mut tx, stored.course).await?;
         self.access
             .require_in(&mut tx, actor, MANAGE, course.scope)
@@ -383,7 +497,7 @@ impl Records {
     /// `not_found`, `permission_denied`.
     pub async fn set_record_locked(&self, actor: &Actor, id: RecordId, locked: bool) -> Result<Record> {
         let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, id, true).await?;
+        let stored = self.record_in(&mut tx, id, Lock::Change).await?;
         let course = self.courses.course_in(&mut tx, stored.course).await?;
         self.access.require_in(&mut tx, actor, LOCK, course.scope).await?;
         if stored.locked_at.is_some() == locked {
@@ -435,206 +549,5 @@ impl Records {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let stored = self.category_in(&mut conn, id, false).await?;
         self.course_scope(stored.course).await
-    }
-}
-
-/// What a person has on the first grade a course module gives, for the modules that react to it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActivityGrade {
-    /// What counts of the grade; none when the person has none.
-    pub value: Option<Decimal>,
-    /// The lowest grade of the record.
-    pub min: Decimal,
-    /// The highest grade of the record.
-    pub max: Decimal,
-    /// The grade that passes, when the record has one.
-    pub pass_grade: Option<Decimal>,
-}
-
-impl Records {
-    /// What a person has on the first grade a course module gives; none when the course module has no
-    /// grade record. It is meant for modules that react to grades, which show what people may see through
-    /// [`Records::grades_for`].
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn activity_grade(
-        &self,
-        module: ModuleId,
-        account: kampus_access::PrincipalId,
-    ) -> Result<Option<ActivityGrade>> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        self.activity_grade_in(&mut conn, module, account).await
-    }
-
-    /// The grade of a person on a course module read on a connection the caller holds, such as the transaction of
-    /// a module that reacts to grades, so it never waits for another connection of the pool.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn activity_grade_in(
-        &self,
-        conn: &mut PgConnection,
-        module: ModuleId,
-        account: kampus_access::PrincipalId,
-    ) -> Result<Option<ActivityGrade>> {
-        let row = sqlx::query(sql(format!(
-            "select r.\"min\", r.\"max\", r.pass_grade, g.\"final\" from {} r
-             left join {} g on g.record_id = r.id and g.account_id = $2 and not g.excluded
-             where r.course_module_id = $1 order by r.item_number limit 1",
-            self.table("record"),
-            self.table("grade")
-        )))
-        .bind(module.as_uuid())
-        .bind(account.as_uuid())
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(row.map(|r| ActivityGrade {
-            value: sqlx::Row::get::<Option<Decimal>, _>(&r, "final").map(|d| d.normalize()),
-            min: sqlx::Row::get::<Decimal, _>(&r, "min").normalize(),
-            max: sqlx::Row::get::<Decimal, _>(&r, "max").normalize(),
-            pass_grade: sqlx::Row::get::<Option<Decimal>, _>(&r, "pass_grade").map(|d| d.normalize()),
-        }))
-    }
-
-    /// The course of a grade record, whoever asks.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an unknown record.
-    pub async fn course_of_record(&self, record: RecordId) -> Result<kampus_courses::CourseId> {
-        Ok(self.stored_record(record).await?.course)
-    }
-
-    /// The grade of each of some people on a record as a share of its range, from 0 to 100, read as kept whatever they
-    /// may see of it; someone without a grade, or whose grade is excluded, is left out.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn grade_shares(
-        &self,
-        record: RecordId,
-        accounts: &[kampus_access::PrincipalId],
-    ) -> Result<std::collections::HashMap<kampus_access::PrincipalId, Decimal>> {
-        let ids: Vec<uuid::Uuid> = accounts.iter().map(kampus_access::PrincipalId::as_uuid).collect();
-        let rows = sqlx::query(sql(format!(
-            "select g.account_id, r.\"min\", r.\"max\", g.\"final\" from {} r
-             join {} g on g.record_id = r.id and not g.excluded and g.\"final\" is not null
-             where r.id = $1 and g.account_id = any($2)",
-            self.table("record"),
-            self.table("grade")
-        )))
-        .bind(record.as_uuid())
-        .bind(&ids)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .filter_map(|row| {
-                let (low, high): (Decimal, Decimal) =
-                    (sqlx::Row::get(row, "min"), sqlx::Row::get(row, "max"));
-                let value: Decimal = sqlx::Row::get(row, "final");
-                ((value - low) * Decimal::ONE_HUNDRED)
-                    .checked_div(high - low)
-                    .map(|share| {
-                        (
-                            kampus_access::PrincipalId::from_uuid(sqlx::Row::get(row, "account_id")),
-                            share,
-                        )
-                    })
-            })
-            .collect())
-    }
-
-    /// The course module a grade record belongs to, when it is the record of an activity.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn module_of_record(&self, record: RecordId) -> Result<Option<ModuleId>> {
-        let module: Option<Option<uuid::Uuid>> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where id = $1",
-            self.table("record")
-        )))
-        .bind(record.as_uuid())
-        .fetch_optional(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(module.flatten().map(ModuleId::from_uuid))
-    }
-}
-
-impl Records {
-    /// The people with a grade on the first grade a course module gives.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn graded_accounts(&self, module: ModuleId) -> Result<Vec<kampus_access::PrincipalId>> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        self.graded_accounts_in(&mut conn, module).await
-    }
-
-    /// As [`Records::graded_accounts`], on a connection the caller holds, such as the transaction of a change.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn graded_accounts_in(
-        &self,
-        conn: &mut PgConnection,
-        module: ModuleId,
-    ) -> Result<Vec<kampus_access::PrincipalId>> {
-        let people: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select g.account_id from {} g join {} r on r.id = g.record_id where r.course_module_id = $1",
-            self.table("grade"),
-            self.table("record")
-        )))
-        .bind(module.as_uuid())
-        .fetch_all(conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(people
-            .into_iter()
-            .map(kampus_access::PrincipalId::from_uuid)
-            .collect())
-    }
-
-    /// The course modules of a course whose grade a person may see, as the actor may see it: the same rule
-    /// as [`Records::grades_for`], so what depends on a grade is shown only when the grade is.
-    ///
-    /// # Errors
-    ///
-    /// `not_found`, `permission_denied`.
-    pub async fn modules_with_visible_grade(
-        &self,
-        actor: &Actor,
-        course: kampus_courses::CourseId,
-        account: kampus_access::PrincipalId,
-    ) -> Result<std::collections::HashSet<ModuleId>> {
-        let visible: std::collections::HashSet<RecordId> = self
-            .grades_for(actor, course, account)
-            .await?
-            .into_iter()
-            .map(|g| g.record)
-            .collect();
-        let rows = sqlx::query(sql(format!(
-            "select id, course_module_id from {} where course_id = $1 and course_module_id is not null",
-            self.table("record")
-        )))
-        .bind(course.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .filter(|r| visible.contains(&RecordId::from_uuid(sqlx::Row::get(*r, "id"))))
-            .map(|r| ModuleId::from_uuid(sqlx::Row::get(r, "course_module_id")))
-            .collect())
     }
 }

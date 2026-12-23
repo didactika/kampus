@@ -482,6 +482,33 @@ pub struct Tree {
     pub categories: Vec<Category>,
     /// The grade records.
     pub records: Vec<Record>,
+    /// The versions of the scales those records grade with, which may no longer be the ones offered to new records.
+    pub scales: Vec<Scale>,
+    /// The letters that apply in the course, if any scope sets them.
+    pub letters: Option<LetterSet>,
+    /// How the grades of the course are shown.
+    pub display: Display,
+}
+
+/// How a grade is shown: the number kept is always the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DisplayKind {
+    /// The grade as it is, in the range of its record.
+    Points,
+    /// Its share of the range of its record.
+    Percentage,
+    /// The letter of that share, where the course has letters.
+    Letter,
+}
+
+/// How the grades of a course are shown, as its settings say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Display {
+    /// As points, percentages or letters.
+    pub kind: DisplayKind,
+    /// The most decimals a number shows; it is rounded only to be shown.
+    pub decimals: u32,
 }
 
 /// An ordered list of items used instead of numbers; a new version is a new row, and a record keeps the

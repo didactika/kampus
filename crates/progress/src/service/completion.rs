@@ -40,6 +40,7 @@ use std::collections::BTreeMap;
 use kampus_access::PrincipalId;
 use kampus_common::Result;
 use kampus_courses::{Course, CourseId};
+use kampus_records::RecordId;
 use serde_json::json;
 use sqlx::{PgConnection, Row};
 
@@ -114,6 +115,37 @@ impl Progress {
                 .await?;
         }
         tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// Queues what rests on a grade record after it changed: its course module, where a pass grade decides how it ended,
+    /// and everyone followed in its course when a criterion asks for a share of it.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn queue_after_record(&self, record: RecordId) -> Result<()> {
+        if let Some(module) = self.records.module_of_record(record).await? {
+            let mut tx = self.db.begin().await?;
+            self.queue_in(&mut tx, module).await?;
+            tx.commit().await.map_err(kampus_db::classify)?;
+        }
+        let course: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select c.course_id from {} c join {} g on g.criterion_id = c.id where g.record_id = $1 limit 1",
+            self.table("criterion"),
+            self.table("criterion_grade")
+        )))
+        .bind(record.as_uuid())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        if let Some(course) = course {
+            let found = self.courses.course(CourseId::from_uuid(course)).await?;
+            let people = self.tracked(&found).await?;
+            let mut tx = self.db.begin().await?;
+            self.queue_course_in(&mut tx, found.id, &people).await?;
+            tx.commit().await.map_err(kampus_db::classify)?;
+        }
+        Ok(())
     }
 
     /// Queues everyone followed in the courses whose criteria depend on time, for the daily job.
@@ -194,9 +226,14 @@ impl Progress {
         let ids: Vec<uuid::Uuid> = people.iter().map(PrincipalId::as_uuid).collect();
         let queued: Vec<time::OffsetDateTime> = waiting.iter().map(|(_, at)| *at).collect();
         sqlx::query(sql(format!(
-            "delete from {} q using unnest($2::uuid[], $3::timestamptz[]) as done(account_id, queued_at)
-             where q.course_id = $1 and q.account_id = done.account_id and q.queued_at = done.queued_at",
-            self.table("course_pending")
+            "with done as materialized (
+                     select q.account_id from {t} q
+                     join unnest($2::uuid[], $3::timestamptz[]) as d(account_id, queued_at)
+                         on d.account_id = q.account_id and d.queued_at = q.queued_at
+                     where q.course_id = $1 order by q.account_id for update of q
+                 )
+                 delete from {t} q using done where q.course_id = $1 and q.account_id = done.account_id",
+            t = self.table("course_pending")
         )))
         .bind(course.as_uuid())
         .bind(&ids)

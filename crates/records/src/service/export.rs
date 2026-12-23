@@ -35,17 +35,20 @@
 //! Exports of the grades of a course: someone who may see and export them asks, a job writes a CSV file with
 //! what that person may see at that moment, the file is theirs alone, and it goes after a week.
 
+use std::collections::HashMap;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::CourseId;
 use kampus_module::ServiceContext;
+use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use super::principal;
 use crate::permissions::{EXPORT, VIEW_ALL};
-use crate::{Export, ExportId, Records, sql};
+use crate::{Export, ExportId, Grade, Record, RecordId, Records, Scale, sql};
 
 /// How long the file of an export stays.
 pub const EXPORT_LIFETIME: time::Duration = time::Duration::days(7);
@@ -92,6 +95,21 @@ pub fn csv_field(text: &str) -> String {
     } else {
         text
     }
+}
+
+/// What a cell says of a grade: its text, the item of the scale it is, or its number.
+fn cell(grade: &Grade, scale: Option<&Scale>) -> String {
+    if let Some(text) = &grade.text {
+        return csv_field(text);
+    }
+    let Some(value) = grade.final_value else {
+        return String::new();
+    };
+    let item = scale.and_then(|s| {
+        let place = value.to_usize()?.checked_sub(1)?;
+        s.items.get(place)
+    });
+    item.map_or_else(|| value.normalize().to_string(), |item| csv_field(item))
 }
 
 impl Records {
@@ -187,6 +205,11 @@ impl Records {
                 .collect::<Vec<_>>()
                 .join(","),
         ];
+        let columns: Vec<(&Record, Option<&Scale>)> = tree
+            .records
+            .iter()
+            .map(|r| (r, tree.scales.iter().find(|s| Some(s.id) == r.scale)))
+            .collect();
         let users = services.service::<kampus_users::Users>()?;
         let mut after = None;
         loop {
@@ -204,21 +227,14 @@ impl Records {
                     .get(&kampus_identity::AccountId::from_uuid(row.account.as_uuid()))
                     .cloned()
                     .unwrap_or_default();
-                let mut fields = vec![row.account.to_string(), name];
-                for record in &tree.records {
-                    let value = row
-                        .grades
-                        .iter()
-                        .find(|g| g.record == record.id)
-                        .and_then(|g| {
-                            g.text
-                                .clone()
-                                .or_else(|| g.final_value.map(|v| v.normalize().to_string()))
-                        })
-                        .unwrap_or_default();
-                    fields.push(value);
-                }
-                lines.push(fields.iter().map(|f| csv_field(f)).collect::<Vec<_>>().join(","));
+                let grades: HashMap<RecordId, &Grade> = row.grades.iter().map(|g| (g.record, g)).collect();
+                let mut fields = vec![row.account.to_string(), csv_field(&name)];
+                fields.extend(columns.iter().map(|(record, scale)| {
+                    grades
+                        .get(&record.id)
+                        .map_or_else(String::new, |grade| cell(grade, *scale))
+                }));
+                lines.push(fields.join(","));
             }
             match page.next {
                 Some(next) => after = Some(next),
