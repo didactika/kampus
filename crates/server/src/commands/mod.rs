@@ -218,6 +218,7 @@ fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports)
         scanner: ports.scanner.clone(),
         mailer: ports.mailer.clone(),
         pusher: ports.pusher.clone(),
+        client_url: config.client_url.clone(),
         ..Parts::new(db.clone(), site_url, secret_key, Arc::new(LogCourier))
     })))
 }

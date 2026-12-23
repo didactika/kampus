@@ -37,6 +37,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use base64::Engine;
 use kampus_common::{Error, FieldError, Result};
 
 /// The longest subject kept; a longer one is cut.
@@ -45,7 +46,18 @@ pub const MAX_SUBJECT: usize = 200;
 /// The most recipients of one message.
 pub const MAX_RECIPIENTS: usize = 50;
 
-/// A plain text message to one or more addresses.
+/// A picture a message shows in its text, sent inside the message itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picture {
+    /// The name the text refers to it by (`cid:` and this name).
+    pub name: String,
+    /// Its media type, such as `image/png`.
+    pub media_type: String,
+    /// Its content.
+    pub content: Vec<u8>,
+}
+
+/// A message to one or more addresses: its text, and the same dressed as a page for the programs that show one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mail {
     /// Where it goes.
@@ -54,6 +66,10 @@ pub struct Mail {
     subject: String,
     /// Its text.
     text: String,
+    /// The same as a page, when it has one.
+    html: Option<String>,
+    /// The pictures its page shows.
+    pictures: Vec<Picture>,
 }
 
 /// Whether an address can be written in a header as it is: one `@` between a local part and a domain, and
@@ -106,7 +122,19 @@ impl Mail {
             to,
             subject,
             text: text.replace("\r\n", "\n"),
+            html: None,
+            pictures: Vec::new(),
         })
+    }
+
+    /// The same message with its text dressed as a page, and the pictures that page shows.
+    #[must_use]
+    pub fn with_page(self, html: String, pictures: Vec<Picture>) -> Self {
+        Self {
+            html: Some(html),
+            pictures,
+            ..self
+        }
     }
 
     /// Where it goes.
@@ -126,6 +154,59 @@ impl Mail {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// The same as a page, when it has one.
+    #[must_use]
+    pub fn page(&self) -> Option<&str> {
+        self.html.as_deref()
+    }
+
+    /// Its page with the pictures written into it, to show it where nothing is attached; nothing without a page.
+    #[must_use]
+    pub fn standalone(&self) -> String {
+        let mut html = self.html.clone().unwrap_or_default();
+        for picture in &self.pictures {
+            let data = base64::engine::general_purpose::STANDARD.encode(&picture.content);
+            html = html.replace(
+                &format!("cid:{}", picture.name),
+                &format!("data:{};base64,{data}", picture.media_type),
+            );
+        }
+        html
+    }
+
+    /// The pictures its page shows.
+    #[must_use]
+    pub fn pictures(&self) -> &[Picture] {
+        &self.pictures
+    }
+}
+
+/// What a message is told with besides its subject and its text: a button that leads somewhere.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Action {
+    /// What the button says.
+    pub label: String,
+    /// Where it leads.
+    pub url: String,
+}
+
+/// Dresses the messages of a campus with its brand: its name, its colour, its logo and its foot.
+#[async_trait]
+pub trait Letterhead: Send + Sync + fmt::Debug {
+    /// The language a campus, or the installation without one, speaks to whoever chose none.
+    async fn language(&self, campus: Option<uuid::Uuid>) -> String;
+
+    /// The message with its page in a language, for the campus given or for the installation without one; without an
+    /// action its button opens the campus. A mail is never lost to its looks: a brand that cannot be read is
+    /// replaced by that of the product.
+    async fn dress(
+        &self,
+        campus: Option<uuid::Uuid>,
+        language: &str,
+        mail: Mail,
+        action: Option<Action>,
+    ) -> Mail;
 }
 
 /// The mail port.

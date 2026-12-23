@@ -162,6 +162,18 @@ impl Files {
         Ok((found, media_type, data))
     }
 
+    /// A file with its content, whoever asks: for a module that already decided who may have it, such as the logo
+    /// a mail carries.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown file, `unavailable` when storage fails.
+    pub async fn content_for_module(&self, id: FileId) -> Result<(File, Bytes)> {
+        let found = self.stored(id).await?;
+        let data = self.storage()?.get(&self.key_of(id).await?).await?;
+        Ok((found, data))
+    }
+
     /// The storage key of the content of a file.
     pub(super) async fn key_of(&self, id: FileId) -> Result<StorageKey> {
         let key: String = sqlx::query_scalar(sql(format!(

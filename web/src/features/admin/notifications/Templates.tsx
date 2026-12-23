@@ -50,6 +50,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { describe } from "../../notifications/describe";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { useAction } from "../../shell/useAction";
+import { MailPreview } from "./MailPreview";
 import type { NotificationTemplate, TypeChannel } from "./types";
 
 /** The channels a template is written for. */
@@ -75,6 +76,7 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
   const [locale, setLocale] = useState(language);
   const [draft, setDraft] = useState<{ readonly key: string; readonly subject: string; readonly body: string } | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [previewing, setPreviewing] = useState<NotificationTemplate | null>(null);
 
   const key = `${type}/${channel}/${locale}`;
   const kept = written.find((one) => one.type === type && one.channel === channel && one.locale === locale) ?? null;
@@ -126,6 +128,11 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
           <Button variant="filled" icon="save" busy={busy} disabled={!changed || !shown.subject.trim() || !shown.body.trim()} onClick={() => void save()}>
             {t("admin.notifications.templates.save")}
           </Button>
+          {channel === "email" ? (
+            <Button variant="outlined" icon="visibility" onClick={() => setPreviewing({ type, channel, locale, subject: shown.subject, body: shown.body })}>
+              {t("admin.notifications.templates.preview.open")}
+            </Button>
+          ) : null}
           {changed ? (
             <Button variant="text" disabled={busy} onClick={() => setDraft(null)}>
               {t("changes.discard")}
@@ -138,6 +145,7 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
           ) : null}
         </Stack>
       </Stack>
+      {previewing ? <MailPreview campus={campus} template={previewing} onClose={() => setPreviewing(null)} /> : null}
       {guard}
       <ConfirmDialog open={resetting} title={t("admin.notifications.templates.reset")} confirmLabel={t("admin.notifications.templates.reset")} cancelLabel={t("action.cancel")} tone="danger" busy={busy} onClose={() => setResetting(false)} onConfirm={() => void reset()}>
         {t("admin.notifications.templates.reset.lead")}

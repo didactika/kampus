@@ -36,10 +36,10 @@
 import { textOr, type Translate } from "../../i18n/translator";
 
 /**
- * What a notification says: the text of its type (`notification.<type>`, which the module that declares the type
+ * What a notification says: the text of its type (`<type>.notification`, which the module that declares the type
  * brings), or its type in plain words when no language has a text for it yet.
  */
 export function describe(t: Translate, type: string): string {
   const words = type.replace(/[._]/g, " ");
-  return textOr(t, `notification.${type}`, words.charAt(0).toUpperCase() + words.slice(1));
+  return textOr(t, `${type}.notification`, words.charAt(0).toUpperCase() + words.slice(1));
 }

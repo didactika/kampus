@@ -40,7 +40,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kampus_common::Result;
-use kampus_mail::{Mail, Mailer};
+use kampus_mail::{Letterhead, Mail, Mailer};
 use kampus_push::{Device, Outcome, Pusher};
 use serde_json::json;
 
@@ -51,6 +51,10 @@ pub struct Envelope {
     pub channel: String,
     /// The account it is for.
     pub account: uuid::Uuid,
+    /// Its campus, whose brand dresses its mail.
+    pub campus: Option<uuid::Uuid>,
+    /// The language it is written in.
+    pub language: String,
     /// Where it goes: an email address, or the endpoints of the push subscriptions of the account.
     pub to: Vec<String>,
     /// Its subject or title.
@@ -133,13 +137,27 @@ impl Transport for LogTransport {
 pub struct MailTransport {
     /// What sends the messages.
     mailer: Arc<dyn Mailer>,
+    /// What dresses them with the brand of their campus; plain text without one.
+    letterhead: Option<Arc<dyn Letterhead>>,
 }
 
 impl MailTransport {
     /// The email channel over a mailer.
     #[must_use]
     pub fn new(mailer: Arc<dyn Mailer>) -> Self {
-        Self { mailer }
+        Self {
+            mailer,
+            letterhead: None,
+        }
+    }
+
+    /// The same with its messages dressed by a letterhead.
+    #[must_use]
+    pub fn with_letterhead(self, letterhead: Arc<dyn Letterhead>) -> Self {
+        Self {
+            letterhead: Some(letterhead),
+            ..self
+        }
     }
 }
 
@@ -147,6 +165,14 @@ impl MailTransport {
 impl Transport for MailTransport {
     async fn send(&self, envelope: &Envelope) -> Result<Sent> {
         let mail = Mail::new(envelope.to.clone(), &envelope.subject, &envelope.body)?;
+        let mail = match &self.letterhead {
+            Some(letterhead) => {
+                letterhead
+                    .dress(envelope.campus, &envelope.language, mail, None)
+                    .await
+            }
+            None => mail,
+        };
         self.mailer.send(&mail).await?;
         Ok(Sent::default())
     }

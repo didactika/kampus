@@ -78,10 +78,11 @@ Operations: `index`, `remove`, `query` (text, filters, permissions filter, pagin
 
 | Aspect | Contract |
 | --- | --- |
-| Operation | `send(mail)` sends one plain text message in UTF-8; `check()` answers readiness |
+| Operation | `send(mail)` sends one message in UTF-8: its text and, when it has one, the same dressed as a page with the pictures it shows; `check()` answers readiness |
 | Message | Up to 50 plain addresses, a subject folded onto one line and cut to 200 characters, a text; an address that could break a header is refused before anything is sent (`mail.invalid`) |
 | Errors | `mail.rejected` when the server refuses a message for good, so it is not tried again; `mail.failed` when it cannot be sent now |
-| Use | Mail is always sent by a job (RN-149): the email channel of notify sends each delivery through it |
+| Use | Mail is always sent by a job (RN-149): the email channel of notify sends each delivery through it, and identity leaves its notices (invitations, confirmations, recovery, codes) in the queue, sealed with the key of the installation because they carry the secret of a link, so that they wait for a mail server that does not answer |
+| Look | One layout for every mail (`kampus_mail::layout`): the name or the logo of the campus over its primary colour, the subject, the text, one button and a foot. `Letterhead` dresses a message; the server reads the name (`customise.name`), the theme and the logo of the campus and keeps them for a minute. Everything written into the page is escaped |
 | Without a mail server | The email channel writes to the log what it would send |
 | First adapter | SMTP (`kampus-mail-smtp`): `smtp://host:port` in the clear, `?tls=required` for STARTTLS, `smtps://` over TLS; the sender in `KAMPUS_MAIL_FROM`, sign in with `KAMPUS_MAIL_USERNAME` and `KAMPUS_MAIL_PASSWORD`. Next: provider APIs, attachments, and bounces reported back as events (capability) |
 

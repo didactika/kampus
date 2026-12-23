@@ -77,6 +77,10 @@ pub const KEYS: &[Key] = &[
         "The public address of the site, used in links and mail",
     ),
     key(
+        "site.client_url",
+        "The public address of the web client, when it is not served at the address of the site",
+    ),
+    key(
         "server.role",
         "What this process runs: server, worker, scheduler or all",
     ),

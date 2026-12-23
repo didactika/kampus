@@ -32,7 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Internal helpers of identity: secrets, password hashes and one-time passwords.
+//! Internal helpers of identity: secrets, password hashes, one-time passwords and the letters of its notices.
 
+pub mod letters;
 pub mod secret;
 pub mod totp;

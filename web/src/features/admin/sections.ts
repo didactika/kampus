@@ -68,7 +68,7 @@ export const MODULE_ICONS: Readonly<Record<string, string>> = {
 export const METHOD = "method.";
 
 /** The groups of settings managed from a page of their own rather than from the settings of their module. */
-const OWN_PAGES: Readonly<Record<string, string>> = { "page.languages": "/admin/appearance/languages" };
+const OWN_PAGES: Readonly<Record<string, string>> = { "page.languages": "/admin/appearance/languages", "page.theme": "/admin/appearance/theme" };
 
 /** The page of its own a group of settings is managed from, or null when it is shown with the settings of its module. */
 export function ownPageOf(group: string): string | null {

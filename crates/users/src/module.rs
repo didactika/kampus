@@ -62,6 +62,7 @@ pub const MODULE: Module = Module {
     file_areas: crate::settings::files::FILE_AREAS,
     activity_types: &[],
     notification_types: &[],
+    strings: &[],
     privacy_handlers: &[],
     condition_kinds: &[],
     progress_rules: &[],

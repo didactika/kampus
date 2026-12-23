@@ -36,7 +36,7 @@
 "use client";
 
 /**
- * The logo and the mark of a scope: each shown as it applies (set here or above), replaced from an image sent at once,
+ * The name, the logo and the mark of a scope: the name in a field; each picture shown as it applies (set here or above), replaced from an image sent at once,
  * or taken away so the one above, or Kampus's, applies again.
  */
 
@@ -49,19 +49,13 @@ import { useRef, useState } from "react";
 import { Button, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import type { Brand } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { uploadFile, uploadWords } from "../../files/upload";
 import { Failure } from "../../shell/Failure";
 import { useAction } from "../../shell/useAction";
 import { useRead } from "../../shell/useRead";
-
-/** An asset of the brand as the API answers it. */
-interface BrandView {
-  readonly kind: "logo" | "mark";
-  readonly file: string;
-  readonly scope: string;
-  readonly url: string;
-}
+import { BrandName } from "./BrandName";
 
 /** The kinds, in order, with the size they are shown at. */
 const KINDS = [
@@ -75,7 +69,8 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
   const router = useRouter();
   const { busy, run } = useAction();
   const [kindBusy, setKindBusy] = useState<string | null>(null);
-  const { data: assets = [], failure, again } = useRead<readonly BrandView[]>(`/customise/scopes/${scope}/brand`);
+  const { data: brand, failure, again } = useRead<Brand>(`/customise/scopes/${scope}/brand`);
+  const assets = brand?.assets ?? [];
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   /** Sets the asset of a kind, or takes it away; the bar of the campus then shows it. */
@@ -96,6 +91,7 @@ export function BrandAssets({ scope }: { readonly scope: string }) {
   return (
     <SectionCard title={t("admin.brand.title")} lead={t("admin.brand.lead")}>
       <Stack spacing={2.5}>
+        <BrandName scope={scope} />
         {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
         {KINDS.map(({ kind, width, height }) => {
           const asset = assets.find((a) => a.kind === kind);

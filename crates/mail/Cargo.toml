@@ -52,6 +52,8 @@ kind = "port"
 [dependencies]
 kampus-common.workspace = true
 async-trait.workspace = true
+base64.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

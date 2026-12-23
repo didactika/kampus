@@ -80,6 +80,12 @@ const NOTIFY: &[Operation] = &[
     )
     .body::<crate::service::channel::Template>()
     .returns::<crate::service::channel::Template>(),
+    Operation::post(
+        "/campuses/{id}/templates/preview",
+        "How a notification would look by mail, with the brand of the campus",
+    )
+    .body::<crate::service::channel::Template>()
+    .returns::<crate::service::channel::Preview>(),
     Operation::delete(
         "/campuses/{id}/templates/{type_code}/{channel}/{locale}",
         "Go back to the template a module ships",
@@ -131,6 +137,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/preferences", get(preferences))
         .route("/preferences/{type_code}/{channel}", put(set_preference))
         .route("/campuses/{id}/templates", get(templates).put(set_template))
+        .route("/campuses/{id}/templates/preview", post(preview_template))
         .route(
             "/campuses/{id}/templates/{type_code}/{channel}/{locale}",
             axum::routing::delete(remove_template),
@@ -259,6 +266,22 @@ async fn set_template(
         shared
             .notify()?
             .set_template(&caller.actor, id(&campus)?, body)
+            .await?,
+    )
+    .into_response())
+}
+
+/// Shows how a notification would look by mail.
+async fn preview_template(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(campus): Path<String>,
+    Body(body): Body<crate::service::channel::Template>,
+) -> ApiResult<Response> {
+    Ok(Json(
+        shared
+            .notify()?
+            .preview_mail(&caller.actor, id(&campus)?, &body)
             .await?,
     )
     .into_response())

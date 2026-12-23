@@ -491,6 +491,27 @@
         ],
         "type": "object"
       },
+      "Brand": {
+        "description": "The brand that applies in a scope.",
+        "properties": {
+          "assets": {
+            "description": "Its logo and its mark.",
+            "items": {
+              "$ref": "#/components/schemas/BrandView"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The name the campus goes by.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "assets"
+        ],
+        "type": "object"
+      },
       "BrandKind": {
         "description": "A kind of asset of the brand.",
         "oneOf": [
@@ -5694,6 +5715,29 @@
           "course",
           "requires",
           "required_by"
+        ],
+        "type": "object"
+      },
+      "Preview": {
+        "description": "How a notification would look by mail.",
+        "properties": {
+          "html": {
+            "description": "Its page, with its pictures written into it.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Its subject.",
+            "type": "string"
+          },
+          "text": {
+            "description": "Its text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "html"
         ],
         "type": "object"
       },
@@ -19628,10 +19672,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BrandView"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/Brand"
                 }
               }
             },
@@ -19656,7 +19697,7 @@
             "token": []
           }
         ],
-        "summary": "The logo and the mark that apply in a scope, with links to read them",
+        "summary": "The name, the logo and the mark that apply in a scope, with links to read them",
         "tags": [
           "customise"
         ]
@@ -29049,6 +29090,104 @@
           }
         ],
         "summary": "Write the template of a type, channel and locale",
+        "tags": [
+          "notify"
+        ]
+      }
+    },
+    "/notify/campuses/{id}/templates/preview": {
+      "post": {
+        "operationId": "post_notify_campuses_id_templates_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A template of a campus for a type, a channel and a language.",
+                "properties": {
+                  "body": {
+                    "description": "The text, with placeholders taken from the notification.",
+                    "type": "string"
+                  },
+                  "channel": {
+                    "description": "The channel, `email` or `push`.",
+                    "type": "string"
+                  },
+                  "locale": {
+                    "description": "The language, such as `es`.",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "description": "The subject, or the title of a push notification, with placeholders like `{{summary}}`.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "The type.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "channel",
+                  "locale",
+                  "subject",
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "How a notification would look by mail, with the brand of the campus",
         "tags": [
           "notify"
         ]

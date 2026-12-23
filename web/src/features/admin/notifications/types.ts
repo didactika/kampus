@@ -41,6 +41,9 @@ export type TypeChannel = Schema<"Preference">;
 /** What a campus sets for a type on a channel. */
 export type CampusDefault = Schema<"CampusDefault">;
 
+/** How a notification would look by mail. */
+export type MailPreview = Schema<"Preview">;
+
 /** A template of a campus for a type, a channel and a language. */
 export interface NotificationTemplate {
   readonly type: string;

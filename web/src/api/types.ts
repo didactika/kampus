@@ -117,3 +117,5 @@ export type GrantView = Schema<"GrantView">;
 
 /** The decision of a check, with its explanation. */
 export type Decision = Schema<"Decision">;
+/** The brand that applies in a scope: its name, its logo and its mark. */
+export type Brand = Schema<"Brand">;
