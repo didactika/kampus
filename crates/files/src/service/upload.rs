@@ -134,7 +134,7 @@ impl Files {
         self.require_room(&mut conn, scope, Some(uploader), size).await?;
         drop(conn);
         let mut tx = self.db.begin().await?;
-        self.require_pending_room(&mut tx, uploader, size, max_size)
+        self.require_pending_room(&mut tx, (uploader, scope), size, max_size)
             .await?;
         let row = sqlx::query(sql(format!(
             "insert into {} (id, area_code, scope_id, uploader, name, declared_type, max_size, expires_at)

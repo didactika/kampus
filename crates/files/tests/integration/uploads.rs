@@ -286,6 +286,41 @@ async fn a_person_has_only_so_much_waiting_until_it_is_attached_or_a_day_passes(
 }
 
 #[tokio::test]
+async fn a_campus_sets_how_much_a_person_has_waiting() {
+    let w = world().await;
+    let f = &w.files;
+    let opened = async |size: i64| {
+        f.open_upload(&w.ana, ("testing.docs", w.campus), "a.txt", size, None)
+            .await
+    };
+    w.set("files.pending_files", w.campus, 2).await;
+    opened(1).await.unwrap();
+    opened(1).await.unwrap();
+    let full = opened(1).await.unwrap_err();
+    assert_eq!(full.code(), "files.too_many_pending");
+    w.set("files.pending_files", w.campus, 100).await;
+    w.set("files.pending_megabytes", w.campus, 1).await;
+    w.run("update {s}.upload set max_size = 1024 * 1024 - 11").await;
+    w.run("delete from {s}.upload where id <> (select id from {s}.upload limit 1)")
+        .await;
+    let sent = opened(10).await.unwrap();
+    assert_eq!(opened(10).await.unwrap_err().code(), "files.too_many_pending");
+    let deliver = async || {
+        f.send_upload(&w.ana, sent.id, Bytes::from_static(b"0123456789"))
+            .await
+    };
+    deliver().await.unwrap();
+    assert_eq!(
+        deliver().await.unwrap_err().code(),
+        "files.too_many_pending",
+        "content sent again counts besides"
+    );
+    w.set("files.pending_megabytes", w.campus, 2).await;
+    deliver().await.unwrap();
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn the_same_content_is_to_each_file_the_type_it_was_sent_as() {
     let w = world().await;
     let f = &w.files;

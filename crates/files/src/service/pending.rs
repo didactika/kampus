@@ -33,38 +33,44 @@
 // ------------------------------------------------------------------------------
 
 //! What a person sent and nothing uses yet: content waits a day for a module to attach it, and it takes room
-//! meanwhile, so a person has only so many files and so much content waiting at a time. An upload counts what it was
-//! opened for while it is open and everything it stored since, until its file is attached or a day passed.
+//! meanwhile, so a person has only so many files and so much content waiting at a time, as the platform or the
+//! campus sets it. An upload counts what it was opened for while it is open and everything it stored since, until
+//! its file is attached or a day passed.
 
+use kampus_access::ScopeId;
 use kampus_common::{Error, Result};
 use sqlx::{PgConnection, Row};
 
+use crate::settings::PendingLimits;
 use crate::{Files, UploadId, sql};
 
-/// The most files a person has waiting.
-const FILES: i64 = 200;
-
-/// The most content a person has waiting, in bytes, unless an area takes files so large that two do not fit.
-const BYTES: i64 = 2 * 1024 * 1024 * 1024;
-
 /// The error of a person with too much waiting.
-fn too_many() -> Error {
-    Error::conflict("files.too_many_pending").with_param("files", FILES.to_string())
+fn too_many(limits: PendingLimits) -> Error {
+    Error::conflict("files.too_many_pending").with_param("files", limits.files.to_string())
+}
+
+impl PendingLimits {
+    /// Whether some content is more than a person has waiting, for an area that takes files of a largest size: two
+    /// of them always fit.
+    fn exceeded(self, bytes: i64, largest: i64) -> bool {
+        bytes > self.bytes.max(largest.saturating_mul(2))
+    }
 }
 
 impl Files {
-    /// Fails unless a person may have one more upload of a size waiting, for an area that takes files of a largest
-    /// size. Until the transaction ends nobody else counts for that person.
+    /// Fails unless a person may have one more upload of a size waiting, sent to a scope for an area that takes
+    /// files of a largest size. Until the transaction ends nobody else counts for that person.
     pub(super) async fn require_pending_room(
         &self,
         conn: &mut PgConnection,
-        uploader: uuid::Uuid,
+        (uploader, scope): (uuid::Uuid, ScopeId),
         size: i64,
         largest: i64,
     ) -> Result<()> {
+        let limits = self.pending_limits(conn, scope).await?;
         let (files, bytes) = self.pending(conn, uploader).await?;
-        if files >= FILES || bytes.saturating_add(size) > BYTES.max(largest.saturating_mul(2)) {
-            return Err(too_many());
+        if files >= limits.files || limits.exceeded(bytes.saturating_add(size), largest) {
+            return Err(too_many(limits));
         }
         Ok(())
     }
@@ -76,7 +82,8 @@ impl Files {
         self.lock_pending(&mut tx, uploader).await?;
         let row = sqlx::query(sql(format!(
             "update {} u set stored_bytes = stored_bytes + $2 where id = $1
-             returning stored_bytes > max_size as again, (select max_size from {} where code = u.area_code) as largest",
+             returning scope_id, stored_bytes > max_size as again,
+                 (select max_size from {} where code = u.area_code) as largest",
             self.table("upload"),
             self.table("area")
         )))
@@ -87,9 +94,12 @@ impl Files {
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("files.upload_not_found"))?;
         if row.get("again") {
+            let limits = self
+                .pending_limits(&mut tx, ScopeId::from_uuid(row.get("scope_id")))
+                .await?;
             let (_, bytes) = self.pending(&mut tx, uploader).await?;
-            if bytes > BYTES.max(row.get::<i64, _>("largest").saturating_mul(2)) {
-                return Err(too_many());
+            if limits.exceeded(bytes, row.get("largest")) {
+                return Err(too_many(limits));
             }
         }
         tx.commit().await.map_err(kampus_db::classify)
