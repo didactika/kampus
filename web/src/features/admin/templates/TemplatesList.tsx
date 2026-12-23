@@ -39,10 +39,6 @@
  * read only; a template is added empty or from a page as it is now, renamed, moved, deleted and opened.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -50,16 +46,17 @@ import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, moved, OrderButtons, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
-import { codeOf, labelOf, TEMPLATE_KINDS, type TemplateKind, type TemplateSummary } from "./types";
+import { useAction } from "../../shell/useAction";
+import { codeOf } from "../code";
+import { labelOf, TEMPLATE_KINDS, type TemplateKind, type TemplateSummary } from "./types";
 
 /** The props of `TemplatesList`. */
 export interface TemplatesListProps {
@@ -77,38 +74,37 @@ type Start = "empty" | "campus" | "mine";
 /** `<TemplatesList campus={campus} mine={scope} kind="customise.dashboard" templates={…} />` */
 export function TemplatesList({ campus, mine, kind, templates }: TemplatesListProps) {
   const { t, language } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "customise.template_code_taken": t("admin.templates.taken"), "customise.template_in_use": t("admin.templates.inuse") } });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [start, setStart] = useState<Start>("campus");
   const [renaming, setRenaming] = useState<TemplateSummary | null>(null);
   const [removing, setRemoving] = useState<TemplateSummary | null>(null);
-  const [busy, setBusy] = useState(false);
   const own = templates.filter((x) => !x.inherited);
 
-  async function act(run: () => Promise<unknown>, done: string): Promise<boolean> {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      router.refresh();
-      return true;
-    } catch (error) {
-      toast(error instanceof ApiError && error.code === "customise.template_code_taken" ? t("admin.templates.taken") : error instanceof ApiError && error.code === "customise.template_in_use" ? t("admin.templates.inuse") : t("error.generic"), "danger");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+  const move = (index: number, by: number) =>
+    run(() => browserApi(`/customise/scopes/${campus}/templates/order`, { method: "PUT", body: { page_kind: kind, templates: moved(own.map((x) => x.id), index, by) } }), { done: t("admin.templates.moved") });
 
-  function move(index: number, by: number) {
-    const ids = own.map((x) => x.id);
-    const [taken] = ids.splice(index, 1);
-    if (!taken) return;
-    ids.splice(index + by, 0, taken);
-    void act(() => browserApi(`/customise/scopes/${campus}/templates/order`, { method: "PUT", body: { page_kind: kind, templates: ids } }), t("admin.templates.moved"));
-  }
+  const add = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${campus}/templates`, {
+          method: "POST",
+          body: { page_kind: kind, code: codeOf(name, "template"), labels: { [language]: name.trim() }, ...(start === "empty" ? {} : { from: start === "mine" ? mine : campus }) },
+        });
+        setAdding(false);
+      },
+      { done: t("admin.templates.added") },
+    );
+
+  const rename = (template: TemplateSummary) =>
+    run(
+      async () => {
+        await browserApi(`/customise/templates/${template.id}`, { method: "PUT", body: { code: template.code, labels: { ...template.labels, [language]: name.trim() }, version: template.version } });
+        setRenaming(null);
+      },
+      { done: t("admin.templates.renamed") },
+    );
 
   const starts: { readonly value: Start; readonly label: string }[] = [
     { value: "campus", label: t(kind === "customise.dashboard" ? "admin.templates.start.campus" : "admin.templates.start.campus.course") },
@@ -160,20 +156,7 @@ export function TemplatesList({ campus, mine, kind, templates }: TemplatesListPr
                   actions={
                     template.inherited ? null : (
                       <Stack direction="row">
-                        <Tooltip title={t("admin.templates.up")}>
-                          <span>
-                            <IconButton size="small" aria-label={t("admin.templates.up.of", { name: labelOf(template, language) })} disabled={busy || index === 0} onClick={() => move(index, -1)}>
-                              <Icon name="arrow_upward" size="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                        <Tooltip title={t("admin.templates.down")}>
-                          <span>
-                            <IconButton size="small" aria-label={t("admin.templates.down.of", { name: labelOf(template, language) })} disabled={busy || index === own.length - 1} onClick={() => move(index, 1)}>
-                              <Icon name="arrow_downward" size="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
+                        <OrderButtons index={index} count={own.length} disabled={busy} onMove={(by) => void move(index, by)} labels={{ up: t("admin.templates.up"), down: t("admin.templates.down") }} names={{ up: t("admin.templates.up.of", { name: labelOf(template, language) }), down: t("admin.templates.down.of", { name: labelOf(template, language) }) }} />
                         <Tooltip title={t("admin.templates.rename")}>
                           <IconButton
                             size="small"
@@ -202,72 +185,22 @@ export function TemplatesList({ campus, mine, kind, templates }: TemplatesListPr
           <Typography color="text.secondary">{t("admin.templates.none")}</Typography>
         )}
       </SectionCard>
-      <Dialog open={adding} onClose={() => !busy && setAdding(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("admin.templates.add")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label={t("admin.templates.name")} required value={name} onChange={(event) => setName(event.target.value)} />
-            <SelectField label={t("admin.templates.start")} value={start} onChange={(value) => setStart(value as Start)} options={starts} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setAdding(false)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="add"
-            busy={busy}
-            disabled={!name.trim()}
-            onClick={() =>
-              void act(
-                () =>
-                  browserApi(`/customise/scopes/${campus}/templates`, {
-                    method: "POST",
-                    body: { page_kind: kind, code: codeOf(name), labels: { [language]: name.trim() }, ...(start === "empty" ? {} : { from: start === "mine" ? mine : campus }) },
-                  }),
-                t("admin.templates.added"),
-              ).then((ok) => ok && setAdding(false))
-            }
-          >
-            {t("admin.templates.add.one")}
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={renaming !== null} onClose={() => !busy && setRenaming(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t("admin.templates.rename")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label={t("admin.templates.name")} required value={name} onChange={(event) => setName(event.target.value)} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" disabled={busy} onClick={() => setRenaming(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="check"
-            busy={busy}
-            disabled={!name.trim()}
-            onClick={() =>
-              renaming &&
-              void act(() => browserApi(`/customise/templates/${renaming.id}`, { method: "PUT", body: { code: renaming.code, labels: { ...renaming.labels, [language]: name.trim() }, version: renaming.version } }), t("admin.templates.renamed")).then((ok) => ok && setRenaming(null))
-            }
-          >
-            {t("admin.templates.save")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog open={adding} title={t("admin.templates.add")} submit={t("admin.templates.add.one")} icon="add" busy={busy} maxWidth="xs" ready={Boolean(name.trim())} onSubmit={() => void add()} onClose={() => setAdding(false)}>
+        <TextField label={t("admin.templates.name")} required autoFocus value={name} error={problems["labels"] ?? problems["code"]} onChange={(event) => (forget(), setName(event.target.value))} />
+        <SelectField label={t("admin.templates.start")} value={start} onChange={(value) => setStart(value as Start)} options={starts} />
+      </FormDialog>
+      <FormDialog open={renaming !== null} title={t("admin.templates.rename")} submit={t("admin.templates.save")} busy={busy} maxWidth="xs" ready={Boolean(name.trim())} onSubmit={() => renaming && void rename(renaming)} onClose={() => setRenaming(null)}>
+        <TextField label={t("admin.templates.name")} required autoFocus value={name} error={problems["labels"]} onChange={(event) => (forget(), setName(event.target.value))} />
+      </FormDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("admin.templates.delete")}
         confirmLabel={t("admin.templates.delete")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onClose={() => setRemoving(null)}
-        onConfirm={() => removing && void act(() => browserApi(`/customise/templates/${removing.id}`, { method: "DELETE" }), t("admin.templates.deleted")).then((ok) => ok && setRemoving(null))}
+        onConfirm={() => removing && void run(() => browserApi(`/customise/templates/${removing.id}`, { method: "DELETE" }).then(() => setRemoving(null)), { done: t("admin.templates.deleted") })}
       >
         {removing ? t("admin.templates.delete.lead", { name: labelOf(removing, language) }) : null}
       </ConfirmDialog>

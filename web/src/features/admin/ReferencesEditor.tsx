@@ -42,14 +42,13 @@
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, TextField, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useAction } from "../shell/useAction";
 
 /** An identifier a system gives a record. */
 export interface Reference {
@@ -60,24 +59,17 @@ export interface Reference {
 /** `<ReferencesEditor path="/courses/courses/1/references" references={references} />` */
 export function ReferencesEditor({ path, references }: { readonly path: string; readonly references: readonly Reference[] }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "409": t("admin.references.taken") } });
   const [draft, setDraft] = useState({ system: "", id: "" });
-  const [busy, setBusy] = useState(false);
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      setDraft({ system: "", id: "" });
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 409 ? t("admin.references.taken") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const act = (change: () => Promise<unknown>, done: string) =>
+    run(
+      async () => {
+        await change();
+        setDraft({ system: "", id: "" });
+      },
+      { done },
+    );
 
   return (
     <SectionCard title={t("admin.references.title")} lead={t("admin.references.lead")}>
@@ -102,8 +94,8 @@ export function ReferencesEditor({ path, references }: { readonly path: string; 
           <Typography color="text.secondary">{t("admin.references.none")}</Typography>
         )}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-          <TextField label={t("admin.references.system")} hint={t("admin.references.system.hint")} width="short" value={draft.system} onChange={(event) => setDraft({ ...draft, system: event.target.value })} />
-          <TextField label={t("admin.references.id")} width="medium" value={draft.id} onChange={(event) => setDraft({ ...draft, id: event.target.value })} />
+          <TextField label={t("admin.references.system")} hint={t("admin.references.system.hint")} width="short" value={draft.system} error={problems["system"]} onChange={(event) => (forget("system"), setDraft({ ...draft, system: event.target.value }))} />
+          <TextField label={t("admin.references.id")} width="medium" value={draft.id} error={problems["external_id"]} onChange={(event) => (forget("external_id"), setDraft({ ...draft, id: event.target.value }))} />
           <Button
             variant="outlined"
             icon="add_link"

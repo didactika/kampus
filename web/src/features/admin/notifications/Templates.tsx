@@ -43,12 +43,13 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { describe } from "../../notifications/describe";
+import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
 import type { NotificationTemplate, TypeChannel } from "./types";
 
 /** The channels a template is written for. */
@@ -65,8 +66,8 @@ export interface TemplatesProps {
 
 /** `<Templates campus={campus} types={types} templates={templates} />` */
 export function Templates({ campus, types, templates }: TemplatesProps) {
-  const { t, language, languages } = useI18n();
-  const toast = useToast();
+  const { t, or, language, languages, languageName } = useI18n();
+  const { busy, run, problems, forget } = useAction({ words: { "notify.template_invalid": t("admin.notifications.templates.invalid") } });
   const codes = [...new Set(types.map((type) => type.type))];
   const [written, setWritten] = useState(templates);
   const [type, setType] = useState(codes[0] ?? "");
@@ -74,49 +75,35 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
   const [locale, setLocale] = useState(language);
   const [draft, setDraft] = useState<{ readonly key: string; readonly subject: string; readonly body: string } | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const key = `${type}/${channel}/${locale}`;
   const kept = written.find((one) => one.type === type && one.channel === channel && one.locale === locale) ?? null;
   const shown = draft?.key === key ? draft : { key, subject: kept?.subject ?? "", body: kept?.body ?? "" };
   const changed = shown.subject !== (kept?.subject ?? "") || shown.body !== (kept?.body ?? "");
-  const label = (code: string) => (t(`channel.${code}`) === `channel.${code}` ? code : t(`channel.${code}`));
-  const name = (code: string) => {
-    try {
-      return new Intl.DisplayNames([language], { type: "language" }).of(code) ?? code;
-    } catch {
-      return code;
-    }
-  };
+  const label = (code: string) => or(`channel.${code}`, code);
+  const others = (one: NotificationTemplate) => !(one.type === type && one.channel === channel && one.locale === locale);
+  const guard = useLeaveGuard(changed);
 
-  async function save() {
-    setBusy(true);
-    try {
-      const saved = await browserApi<NotificationTemplate>(`/notify/campuses/${campus}/templates`, { method: "PUT", body: { type, channel, locale, subject: shown.subject.trim(), body: shown.body.trim() } });
-      setWritten((list) => [...list.filter((one) => !(one.type === type && one.channel === channel && one.locale === locale)), saved]);
-      setDraft(null);
-      toast(t("admin.notifications.templates.saved"), "success");
-    } catch (error) {
-      toast(error instanceof ApiError && error.code === "notify.template_invalid" ? t("admin.notifications.templates.invalid") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        const saved = await browserApi<NotificationTemplate>(`/notify/campuses/${campus}/templates`, { method: "PUT", body: { type, channel, locale, subject: shown.subject.trim(), body: shown.body.trim() } });
+        setWritten((list) => [...list.filter(others), saved]);
+        setDraft(null);
+      },
+      { done: t("admin.notifications.templates.saved") },
+    );
 
-  async function reset() {
-    setBusy(true);
-    try {
-      await browserApi(`/notify/campuses/${campus}/templates/${type}/${channel}/${locale}`, { method: "DELETE" });
-      setWritten((list) => list.filter((one) => !(one.type === type && one.channel === channel && one.locale === locale)));
-      setDraft(null);
-      toast(t("admin.notifications.templates.reset.done"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-      setResetting(false);
-    }
-  }
+  const reset = () =>
+    run(
+      async () => {
+        await browserApi(`/notify/campuses/${campus}/templates/${type}/${channel}/${locale}`, { method: "DELETE" });
+        setWritten((list) => list.filter(others));
+        setDraft(null);
+        setResetting(false);
+      },
+      { done: t("admin.notifications.templates.reset.done") },
+    );
 
   if (codes.length === 0) return null;
   return (
@@ -125,7 +112,7 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <SelectField label={t("prefs.type")} width="long" value={type} onChange={setType} options={codes.map((code) => ({ value: code, label: describe(t, code) }))} />
           <SelectField label={t("admin.notifications.templates.channel")} width="short" value={channel} onChange={setChannel} options={CHANNELS.map((code) => ({ value: code, label: label(code) }))} />
-          <SelectField label={t("admin.notifications.templates.language")} width="short" value={locale} onChange={setLocale} options={languages.map((code) => ({ value: code, label: name(code) }))} />
+          <SelectField label={t("admin.notifications.templates.language")} width="short" value={locale} onChange={setLocale} options={languages.map((code) => ({ value: code, label: languageName(code) }))} />
         </Stack>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
           <StatusBadge label={kept ? t("admin.notifications.templates.own") : t("admin.notifications.templates.shipped")} tone={kept ? "primary" : "neutral"} />
@@ -133,8 +120,8 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
             {kept ? t("admin.notifications.templates.own.about") : t("admin.notifications.templates.shipped.about")}
           </Typography>
         </Stack>
-        <TextField label={channel === "push" ? t("admin.notifications.templates.heading") : t("admin.notifications.templates.subject")} hint={t("admin.notifications.templates.placeholders", { example: "{{summary}}" })} value={shown.subject} inputProps={{ maxLength: 200 }} onChange={(event) => setDraft({ ...shown, subject: event.target.value })} />
-        <TextField label={t("admin.notifications.templates.body")} multiline minRows={5} value={shown.body} onChange={(event) => setDraft({ ...shown, body: event.target.value })} />
+        <TextField label={channel === "push" ? t("admin.notifications.templates.heading") : t("admin.notifications.templates.subject")} hint={t("admin.notifications.templates.placeholders", { example: "{{summary}}" })} value={shown.subject} inputProps={{ maxLength: 200 }} error={problems["subject"]} onChange={(event) => (forget("subject"), setDraft({ ...shown, subject: event.target.value }))} />
+        <TextField label={t("admin.notifications.templates.body")} multiline minRows={5} value={shown.body} error={problems["body"]} onChange={(event) => (forget("body"), setDraft({ ...shown, body: event.target.value }))} />
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
           <Button variant="filled" icon="save" busy={busy} disabled={!changed || !shown.subject.trim() || !shown.body.trim()} onClick={() => void save()}>
             {t("admin.notifications.templates.save")}
@@ -151,7 +138,8 @@ export function Templates({ campus, types, templates }: TemplatesProps) {
           ) : null}
         </Stack>
       </Stack>
-      <ConfirmDialog open={resetting} title={t("admin.notifications.templates.reset")} confirmLabel={t("admin.notifications.templates.reset")} cancelLabel={t("changes.discard")} tone="danger" busy={busy} onClose={() => setResetting(false)} onConfirm={() => void reset()}>
+      {guard}
+      <ConfirmDialog open={resetting} title={t("admin.notifications.templates.reset")} confirmLabel={t("admin.notifications.templates.reset")} cancelLabel={t("action.cancel")} tone="danger" busy={busy} onClose={() => setResetting(false)} onConfirm={() => void reset()}>
         {t("admin.notifications.templates.reset.lead")}
       </ConfirmDialog>
     </SectionCard>

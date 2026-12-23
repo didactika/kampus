@@ -52,11 +52,12 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Icon, SectionCard, useToast } from "@kampus/ui";
+import { Icon, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { describe } from "../../notifications/describe";
+import { useAction } from "../../shell/useAction";
 import type { CampusDefault, TypeChannel } from "./types";
 
 /** The props of `Defaults`. */
@@ -70,25 +71,22 @@ export interface DefaultsProps {
 
 /** `<Defaults campus={campus} types={types} defaults={defaults} />` */
 export function Defaults({ campus, types, defaults }: DefaultsProps) {
-  const { t } = useI18n();
-  const toast = useToast();
+  const { t, or } = useI18n();
+  const { run } = useAction();
   const [set, setSet] = useState(defaults);
   const codes = [...new Set(types.map((type) => type.type))];
   const channels = [...new Set(types.map((type) => type.channel))];
-  const label = (channel: string) => (t(`channel.${channel}`) === `channel.${channel}` ? channel : t(`channel.${channel}`));
+  const label = (channel: string) => or(`channel.${channel}`, channel);
   const of = (type: string, channel: string) => set.find((d) => d.type === type && d.channel === channel) ?? null;
 
   async function save(type: TypeChannel, change: { readonly enabled: boolean; readonly locked: boolean }) {
-    const before = set;
     const next: CampusDefault = { type: type.type, channel: type.channel, ...change };
-    setSet((list) => [...list.filter((d) => !(d.type === type.type && d.channel === type.channel)), next]);
-    try {
-      await browserApi(`/notify/campuses/${campus}/defaults`, { method: "PUT", body: next });
-      toast(t("admin.notifications.saved"), "success");
-    } catch {
-      setSet(before);
-      toast(t("error.generic"), "danger");
-    }
+    const isIt = (d: CampusDefault) => d.type === type.type && d.channel === type.channel;
+    const before = set.find(isIt);
+    const put = (one: CampusDefault | undefined) => setSet((list) => [...list.filter((d) => !isIt(d)), ...(one ? [one] : [])]);
+    put(next);
+    // Only this one goes back when it could not be saved: others may have changed meanwhile.
+    if (!(await run(() => browserApi(`/notify/campuses/${campus}/defaults`, { method: "PUT", body: next }), { done: t("admin.notifications.saved") }))) put(before);
   }
 
   return (

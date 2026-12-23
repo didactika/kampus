@@ -47,11 +47,13 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { downloadText } from "../../files/download";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
 
 /** The kinds a package holds. */
 const KINDS = ["terms", "flags", "fields", "layouts", "menus", "theme", "rules"] as const;
@@ -66,54 +68,32 @@ interface ImportView {
 /** `<Packages scope={campus} />` */
 export function Packages({ scope }: { readonly scope: string }) {
   const { t } = useI18n();
-  const toast = useToast();
+  const { busy, run } = useAction();
   const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set(KINDS));
-  const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<ImportView | null>(null);
 
-  async function exportPackage() {
-    setBusy(true);
-    try {
-      const exported = await browserApi<{ readonly package: unknown; readonly checksum: string }>(`/customise/scopes/${scope}/packages`, { method: "POST", body: { kinds: [...kinds] } });
-      const blob = new Blob([JSON.stringify(exported.package, null, 2)], { type: "application/json" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `kampus-customisation-${exported.checksum.slice(0, 8)}.json`;
-      link.click();
-      URL.revokeObjectURL(link.href);
-      toast(t("admin.packages.exported"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const exportPackage = () =>
+    run(
+      async () => {
+        const exported = await browserApi<{ readonly package: unknown; readonly checksum: string }>(`/customise/scopes/${scope}/packages`, { method: "POST", body: { kinds: [...kinds] } });
+        downloadText(`kampus-customisation-${exported.checksum.slice(0, 8)}.json`, JSON.stringify(exported.package, null, 2), "application/json");
+      },
+      { done: t("admin.packages.exported") },
+    );
 
-  async function read(file: File) {
-    setBusy(true);
-    try {
-      const body = JSON.parse(await file.text()) as unknown;
-      setPending(await browserApi<ImportView>(`/customise/scopes/${scope}/imports`, { method: "POST", body }));
-    } catch {
-      toast(t("admin.packages.invalid"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const read = (file: File) =>
+    run(async () => setPending(await browserApi<ImportView>(`/customise/scopes/${scope}/imports`, { method: "POST", body: JSON.parse(await file.text()) as unknown })), { otherwise: t("admin.packages.invalid") });
 
-  async function apply() {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      await browserApi(`/customise/imports/${pending.id}/apply`, { method: "POST" });
-      toast(t("admin.packages.applied"), "success");
-      setPending(null);
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const apply = () =>
+    pending &&
+    run(
+      async () => {
+        await browserApi(`/customise/imports/${pending.id}/apply`, { method: "POST" });
+        setPending(null);
+      },
+      // What a package brings, such as a theme or a menu, shows in the page around at once.
+      { done: t("admin.packages.applied"), refresh: true },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -153,7 +133,12 @@ export function Packages({ scope }: { readonly scope: string }) {
           <Box>
             <Button variant="outlined" icon="upload" component="label" busy={busy}>
               {t("admin.packages.import.choose")}
-              <input hidden type="file" accept="application/json,.json" onChange={(event) => event.target.files?.[0] && void read(event.target.files[0])} />
+              <input hidden type="file" accept="application/json,.json" onChange={(event) => {
+                  const [file] = event.target.files ?? [];
+                  // Emptied, so the same file corrected may be chosen again.
+                  event.target.value = "";
+                  if (file) void read(file);
+                }} />
             </Button>
           </Box>
           {pending ? (
@@ -171,7 +156,7 @@ export function Packages({ scope }: { readonly scope: string }) {
                   {t("admin.packages.apply")}
                 </Button>
                 <Button variant="text" onClick={() => setPending(null)}>
-                  {t("changes.discard")}
+                  {t("action.cancel")}
                 </Button>
               </Stack>
             </Stack>
