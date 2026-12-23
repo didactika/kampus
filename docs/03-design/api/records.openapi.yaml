@@ -23,7 +23,7 @@ paths:
   /api/v1/records/records/{record_id}/move:
     post: { summary: 'Move a record to a place of a category (records.manage)', responses: { '200': { description: 'Moved, with its version as ETag' } } }
   /api/v1/records/records/{record_id}/grades:
-    put: { summary: 'Set up to 500 grades, all or none (idempotent upserts on record and person, RN-096); each answer says whether it changed anything', responses: { '200': { description: Set }, '409': { description: Locked } } }
+    put: { summary: 'Set up to 500 grades, all or none (idempotent upserts on record and person, RN-096); one without a number nor a text takes the grade away; each answer says whether it changed anything', responses: { '200': { description: Set }, '409': { description: Locked } } }
   /api/v1/records/records/{record_id}/grades/{account_id}:
     get: { summary: One grade with its entries (history), responses: { '200': { description: Grade and entries } } }
   /api/v1/records/records/{record_id}/grades/{account_id}/override:
@@ -58,7 +58,7 @@ paths:
     delete: { summary: 'Remove the formula of a record', responses: { '204': { description: Removed } } }
   /api/v1/records/scopes/{scope_id}/scales:
     get: { summary: Scales available in a scope (the latest version of each code defined there or above), responses: { '200': { description: Scales } } }
-    post: { summary: Add a scale or the next version of one (records.manage), responses: { '201': { description: Added } } }
+    post: { summary: 'Add a scale by its name, or the next version of the one of a code (records.manage)', responses: { '201': { description: Added } } }
   /api/v1/records/scopes/{scope_id}/scales/{code}:
     delete: { summary: 'Withdraw a scale the scope defines; the records that use it keep it (records.manage)', responses: { '204': { description: Withdrawn } } }
   /api/v1/records/scopes/{scope_id}/letters:

@@ -51,7 +51,9 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 
 use crate::permissions::{GRADE, HIDE, LOCK, MANAGE, OVERRIDE};
-use crate::{Band, CategoryFields, CategoryId, GradeWrite, RecordFields, RecordId, Records, Source};
+use crate::{
+    Band, CategoryFields, CategoryId, GradeWrite, RecordFields, RecordId, Records, ScaleFields, Source,
+};
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[Operation]] = &[RECORDS, GRADES, SCALES];
@@ -171,7 +173,7 @@ const GRADES: &[Operation] = &[
 const SCALES: &[Operation] = &[
     Operation::get("/scopes/{id}/scales", "The scales defined in a scope").returns::<Vec<crate::Scale>>(),
     Operation::post("/scopes/{id}/scales", "Define a scale in a scope")
-        .body::<NewScale>()
+        .body::<ScaleFields>()
         .creates::<crate::Scale>(),
     Operation::delete(
         "/scopes/{id}/scales/{code}",
@@ -771,15 +773,6 @@ async fn excluding(
     Ok(Json(found).into_response())
 }
 
-/// A scale to define.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-struct NewScale {
-    /// Its code.
-    code: String,
-    /// Its items, from the lowest to the highest.
-    items: Vec<String>,
-}
-
 /// A letter set to define.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct NewLetters {
@@ -801,14 +794,11 @@ async fn define_scale(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(scope): Path<String>,
-    Body(body): Body<NewScale>,
+    Body(fields): Body<ScaleFields>,
 ) -> ApiResult<Response> {
     let scope: ScopeId = id(&scope)?;
     let actor = shared.acting(&caller, MANAGE, scope).await?;
-    let created = shared
-        .records()?
-        .define_scale(actor, scope, &body.code, body.items)
-        .await?;
+    let created = shared.records()?.define_scale(actor, scope, fields).await?;
     Ok((StatusCode::CREATED, Json(created)).into_response())
 }
 

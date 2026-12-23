@@ -7618,6 +7618,10 @@
             },
             "type": "array"
           },
+          "name": {
+            "description": "The name people read.",
+            "type": "string"
+          },
           "scope": {
             "description": "The scope it is defined in; it is available there and below.",
             "format": "uuid",
@@ -7633,6 +7637,7 @@
           "id",
           "scope",
           "code",
+          "name",
           "version",
           "items"
         ],
@@ -35643,7 +35648,7 @@
                         },
                         "raw": {
                           "default": null,
-                          "description": "The grade, for a numeric record.",
+                          "description": "The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken\naway.",
                           "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$",
                           "type": [
                             "string",
@@ -36920,11 +36925,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "A scale to define.",
+                "description": "What a scale is defined with.",
                 "properties": {
                   "code": {
-                    "description": "Its code.",
-                    "type": "string"
+                    "default": null,
+                    "description": "The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "items": {
                     "description": "Its items, from the lowest to the highest.",
@@ -36932,10 +36941,14 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "name": {
+                    "default": "",
+                    "description": "The name people read, of 1 to 60 characters.",
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "code",
                   "items"
                 ],
                 "type": "object"

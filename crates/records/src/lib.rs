@@ -56,7 +56,7 @@ use kampus_db::Database;
 pub use model::{
     Band, Category, CategoryFields, CategoryId, Display, DisplayKind, Entry, EntryId, Export, ExportId,
     Grade, GradeChange, GradeType, GradeWrite, LetterSet, LetterSetId, Method, Record, RecordFields,
-    RecordId, RecordKind, Scale, ScaleId, Source, Tree,
+    RecordId, RecordKind, Scale, ScaleFields, ScaleId, Source, Tree,
 };
 pub use module::MODULE;
 pub use service::activity::ActivityGrade;

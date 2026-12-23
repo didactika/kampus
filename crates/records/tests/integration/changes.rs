@@ -42,7 +42,7 @@ use kampus_courses::Place;
 use kampus_records::{CategoryFields, GradeType, GradeWrite, Method, Record, RecordFields, RecordId, Source};
 use rust_decimal::Decimal;
 
-use crate::world::{World, who, world};
+use crate::world::{World, scale_of, who, world};
 
 /// A manual record of the course with a maximum.
 async fn item(w: &World, title: &str, max: i64) -> Record {
@@ -275,10 +275,10 @@ async fn what_a_teacher_says_later_about_the_same_grade_is_kept() {
 #[tokio::test]
 async fn an_override_is_an_item_where_grades_are_items() {
     let w = world().await;
-    let items = ["Poor", "Good", "Excellent"].map(str::to_owned).to_vec();
+    let quality = scale_of("quality", &["Poor", "Good", "Excellent"]);
     let scale = w
         .records
-        .define_scale(&w.admin, w.course.scope, "quality", items)
+        .define_scale(&w.admin, w.course.scope, quality)
         .await
         .unwrap();
     let mut fields = RecordFields::new("Presentation", Decimal::TEN);

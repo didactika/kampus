@@ -455,7 +455,8 @@ pub struct Entry {
 pub struct GradeWrite {
     /// The person.
     pub account: PrincipalId,
-    /// The grade, for a numeric record.
+    /// The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken
+    /// away.
     #[serde(default)]
     pub raw: Option<Decimal>,
     /// The text, for a text record.
@@ -521,8 +522,23 @@ pub struct Scale {
     pub scope: kampus_access::ScopeId,
     /// Its code, the same across versions.
     pub code: String,
+    /// The name people read.
+    pub name: String,
     /// Its version.
     pub version: i32,
+    /// Its items, from the lowest to the highest.
+    pub items: Vec<String>,
+}
+
+/// What a scale is defined with.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+pub struct ScaleFields {
+    /// The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.
+    #[serde(default)]
+    pub code: Option<String>,
+    /// The name people read, of 1 to 60 characters.
+    #[serde(default)]
+    pub name: String,
     /// Its items, from the lowest to the highest.
     pub items: Vec<String>,
 }
