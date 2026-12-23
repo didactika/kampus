@@ -60,7 +60,9 @@ const UnreadContext = createContext<Unread>({ unread: 0, setUnread: () => undefi
 /** Holds the count for the pages under it; `initial` is what the server read, or null for whoever has no inbox. */
 export function UnreadProvider({ initial, children }: { readonly initial: number | null; readonly children: ReactNode }) {
   const [unread, set] = useState(initial ?? 0);
-  useEffect(() => set(initial ?? 0), [initial]);
+  useEffect(() => {
+    set(initial ?? 0);
+  }, [initial]);
   const look = useCallback(async () => set((await browserApi<Inbox>("/notify/inbox?limit=1")).unread), []);
   usePolling(look, initial === null ? null : EVERY);
   const setUnread = useCallback((next: number | ((count: number) => number)) => set((count) => Math.max(0, typeof next === "function" ? next(count) : next)), []);
