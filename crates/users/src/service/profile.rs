@@ -165,6 +165,8 @@ impl Users {
         self.access.require(actor, permission, campus).await?;
         let fields = validate(fields)?;
         let table = self.table("profile");
+        let mut tx = self.db.begin().await?;
+        let before = self.read_profile_in(&mut tx, account).await?;
         let saved = sqlx::query(sql(format!(
             "insert into {table} as p (account_id, campus_id, given_name, family_name, display_name, language_code, time_zone)
              values ($1, $2, $3, $4, $5, $6, $7)
@@ -182,14 +184,29 @@ impl Users {
         .bind(&fields.language_code)
         .bind(&fields.time_zone)
         .bind(expected_version)
-        .fetch_optional(self.db.pool())
+        .fetch_optional(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
         let Some(row) = saved else {
-            let current = self.read_profile(account).await?;
+            let current = self.read_profile_in(&mut tx, account).await?;
             return Err(Error::new(ErrorKind::PreconditionFailed, "users.profile_changed")
                 .with_param("version", current.version.to_string()));
         };
+        let changed: Vec<&str> = [
+            ("given_name", before.given_name != fields.given_name),
+            ("family_name", before.family_name != fields.family_name),
+            ("display_name", before.display_name != fields.display_name),
+            ("language_code", before.language_code != fields.language_code),
+            ("time_zone", before.time_zone != fields.time_zone),
+        ]
+        .into_iter()
+        .filter_map(|(field, changed)| changed.then_some(field))
+        .collect();
+        if !changed.is_empty() {
+            self.tell_profile_in(&mut tx, actor, account, campus, &changed)
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)?;
         Ok(Profile {
             given_name: fields.given_name,
             family_name: fields.family_name,
@@ -241,12 +258,43 @@ impl Users {
 
     /// The stored profile, or an empty one.
     async fn read_profile(&self, account: AccountId) -> Result<Profile> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.read_profile_in(&mut conn, account).await
+    }
+
+    /// Tells the other modules and the audit log which fields of a profile changed, in the transaction of the change.
+    pub(crate) async fn tell_profile_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        actor: &Actor,
+        account: AccountId,
+        campus: ScopeId,
+        fields: &[&str],
+    ) -> Result<()> {
+        let mut event = kampus_events::Publish::new(
+            crate::events::PROFILE_UPDATED,
+            Some(account.as_uuid()),
+            serde_json::json!({ "account": account, "fields": fields }),
+        );
+        event.campus = Some(campus.as_uuid());
+        event.actor = match actor {
+            Actor::Principal(by) => Some(by.as_uuid()),
+            _ => None,
+        };
+        kampus_events::Events::new(self.db.clone())
+            .publish_in(conn, event)
+            .await
+            .map(drop)
+    }
+
+    /// The saved profile of an account on a connection.
+    async fn read_profile_in(&self, conn: &mut sqlx::PgConnection, account: AccountId) -> Result<Profile> {
         let row = sqlx::query(sql(format!(
             "select given_name, family_name, display_name, language_code, time_zone, version from {} where account_id = $1",
             self.table("profile")
         )))
         .bind(account.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(row.map_or_else(Profile::default, |row| Profile {

@@ -39,12 +39,25 @@ use kampus_module::EventDeclaration;
 /// The members of a system group changed, whatever their origin.
 pub const MEMBERS_CHANGED: &str = "users.system_group_members_changed";
 
+/// The profile of a person changed; it names the fields and never what they hold.
+pub const PROFILE_UPDATED: &str = "users.profile_updated";
+
 /// The events of this module.
-pub const EVENTS: &[EventDeclaration] = &[EventDeclaration {
-    code: MEMBERS_CHANGED,
-    version: 1,
-    summary: "The members of a system group changed",
-    fields: &["group"],
-    audited: false,
-    personal_fields: &[],
-}];
+pub const EVENTS: &[EventDeclaration] = &[
+    EventDeclaration {
+        code: MEMBERS_CHANGED,
+        version: 1,
+        summary: "The members of a system group changed",
+        fields: &["group"],
+        audited: false,
+        personal_fields: &[],
+    },
+    EventDeclaration {
+        code: PROFILE_UPDATED,
+        version: 1,
+        summary: "The profile of a person changed: which fields, `picture` among them, without their values",
+        fields: &["account", "fields"],
+        audited: true,
+        personal_fields: &["account"],
+    },
+];
