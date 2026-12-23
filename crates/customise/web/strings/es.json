@@ -15,6 +15,7 @@
   "customise.package.manage.permission": "Exportar e importar la personalización",
   "customise.page_sizes": "Elementos por página",
   "customise.page_sizes.hint": "Los tamaños de página que ofrecen las listas que no fijan los suyos, separados por comas, por ejemplo 12, 24, 48, 96. Solo se ofrecen los menores que la lista, y Todos en las listas de hasta 500 elementos.",
+  "customise.pages.data": "Páginas organizadas para uso propio y menciones en la personalización del campus",
   "customise.rule.manage.permission": "Gestionar reglas automáticas",
   "customise.term.manage.permission": "Renombrar términos",
   "customise.theme.manage.permission": "Cambiar el tema"

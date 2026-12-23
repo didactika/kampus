@@ -149,11 +149,11 @@ impl Records {
         Ok(export(&row))
     }
 
-    /// An export, for the person who asked for it.
+    /// An export, for who asked for it while they hold `records.export` in its course.
     ///
     /// # Errors
     ///
-    /// `not_found` (`records.export_not_found`) for one of someone else.
+    /// `not_found` (`records.export_not_found`) for one of someone else, `permission_denied`.
     pub async fn grades_export(&self, actor: &Actor, id: ExportId) -> Result<Export> {
         let row = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where id = $1 and requested_by = $2",
@@ -165,15 +165,20 @@ impl Records {
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("records.export_not_found"))?;
-        Ok(export(&row))
+        let found = export(&row);
+        let course = self.courses.course(found.course).await?;
+        self.access.require(actor, EXPORT, course.scope).await?;
+        Ok(found)
     }
 
-    /// The exports the actor asked for in a course, newest first.
+    /// The exports the actor asked for in a course, newest first; needs `records.export` there.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails.
+    /// `not_found`, `permission_denied`.
     pub async fn grades_exports(&self, actor: &Actor, course: CourseId) -> Result<Vec<Export>> {
+        let found = self.courses.course(course).await?;
+        self.access.require(actor, EXPORT, found.scope).await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where course_id = $1 and requested_by = $2
              order by created_at desc, id desc limit 50",

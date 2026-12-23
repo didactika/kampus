@@ -40,6 +40,7 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod leaks;
 mod letters;
 mod secret;
 mod totp;

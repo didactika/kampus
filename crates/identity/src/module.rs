@@ -66,7 +66,7 @@ pub const MODULE: Module = Module {
     privacy_handlers: crate::privacy::HANDLERS,
     condition_kinds: &[],
     progress_rules: &[],
-    events: &[],
+    events: crate::events::EVENTS,
     listeners: &[],
     jobs: crate::jobs::JOBS,
     schedules: crate::jobs::SCHEDULES,

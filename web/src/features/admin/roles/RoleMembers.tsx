@@ -36,7 +36,7 @@
 
 /**
  * The people who hold a role in the campus itself: each with since when and whether a module gave it, taken back unless
- * a module did, and a person found by name or email given the role.
+ * a module did, and a person found by name or email given the role. They are read a page at a time.
  */
 
 import Stack from "@mui/material/Stack";
@@ -46,49 +46,70 @@ import { useState } from "react";
 import { Button, RowList, Row, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import type { GrantView, Me, RoleView } from "../../../api/types";
+import type { Me, RoleMember, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { usePages } from "../../lists/ListPager";
 import { useAction } from "../../shell/useAction";
-import { accountName } from "../people/words";
+import { moduleName } from "../names";
+import { statusName } from "../people/words";
 import { AccountPicker } from "./AccountPicker";
-
-/** A grant with the account that holds it, when it could be read. */
-export interface Held {
-  readonly grant: GrantView;
-  readonly account: Me | null;
-}
+import { memberName, membersAddress, type MembersPage } from "./members";
 
 /** The props of `RoleMembers`. */
 export interface RoleMembersProps {
   readonly campus: string;
   readonly role: RoleView;
-  readonly held: readonly Held[];
+  /** The first page of them, as the server read it. */
+  readonly first: MembersPage;
 }
 
-/** `<RoleMembers campus={campus} role={role} held={held} />` */
-export function RoleMembers({ campus, role, held }: RoleMembersProps) {
+/** `<RoleMembers campus={campus} role={role} first={page} />` */
+export function RoleMembers({ campus, role, first }: RoleMembersProps) {
   const { t, day } = useI18n();
   const { busy, run } = useAction({ refresh: true });
   const [person, setPerson] = useState<Me | null>(null);
   const assignable = role.kinds.includes("campus");
 
-  const { shown, pager } = usePages(held);
+  // The pages after the first one; read again from the start when the first one changes.
+  const [further, setFurther] = useState<(MembersPage & { readonly of: MembersPage }) | null>(null);
+  const more = further?.of === first ? further : null;
+  const members = more ? [...first.items, ...more.items] : first.items;
+  const next = more ? more.next : first.next;
+
+  const readMore = () =>
+    run(
+      async () => {
+        const page = await browserApi<MembersPage>(membersAddress(campus, role.id, next));
+        setFurther({ of: first, items: [...(more?.items ?? []), ...page.items], next: page.next });
+      },
+      { refresh: false },
+    );
+
+  /** What tells a person apart, how long they hold the role and who gave it. */
+  const about = (member: RoleMember) =>
+    [
+      member.username && member.username !== member.name ? member.username : null,
+      member.status === "active" ? null : statusName(t, member.status),
+      t("admin.grants.since", { date: day(member.valid_from) }),
+      member.valid_until ? t("admin.grants.until", { date: day(member.valid_until) }) : null,
+      member.origin_module ? t("admin.grants.module", { module: moduleName(t, member.origin_module) }) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <SectionCard title={t("admin.roles.members")} lead={assignable ? t("admin.roles.members.lead") : t("admin.roles.members.elsewhere")}>
       <Stack spacing={2}>
-        {held.length ? (
+        {members.length ? (
           <RowList label={t("admin.roles.members")}>
-            {shown.map(({ grant, account }) => (
+            {members.map((member) => (
               <Row
-                key={grant.id}
+                key={member.grant}
                 icon="person"
-                title={account ? accountName(account) : grant.principal}
-                meta={[t("admin.grants.since", { date: day(grant.valid_from) }), grant.origin_module ? t("admin.grants.module", { module: grant.origin_module }) : null].filter(Boolean).join(" · ")}
+                title={memberName(member)}
+                meta={about(member)}
                 actions={
-                  grant.origin_module ? undefined : (
-                    <Button variant="text" tone="danger" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), { done: t("admin.grants.revoked") })}>
+                  member.origin_module ? undefined : (
+                    <Button variant="text" tone="danger" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${member.grant}`, { method: "DELETE" }), { done: t("admin.grants.revoked") })}>
                       {t("admin.grants.revoke")}
                     </Button>
                   )
@@ -101,7 +122,11 @@ export function RoleMembers({ campus, role, held }: RoleMembersProps) {
             {t("admin.roles.members.none")}
           </Typography>
         )}
-        {pager}
+        {next ? (
+          <Button variant="outlined" icon="keyboard_arrow_down" busy={busy} onClick={() => void readMore()} sx={{ alignSelf: "center" }}>
+            {t("action.more")}
+          </Button>
+        ) : null}
         {assignable ? (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "flex-start" } }}>
             <AccountPicker campus={campus} value={person} onChange={setPerson} />

@@ -39,7 +39,9 @@ use kampus_common::{Error, FieldError, Result, Timestamp};
 use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{GRANT_CREATED, GRANT_REMOVED};
 use crate::permissions::{GRANT_CREATE, GRANT_DELETE};
+use crate::service::history::Told;
 use crate::service::role::principal;
 use crate::{Access, Actor, AllowanceKind, GrantId, PrincipalId, RoleId, ScopeId, sql};
 
@@ -248,6 +250,17 @@ impl Access {
             json!({ "role": role, "scope": scope, "principal": to, "origin": origin_text, "module": module });
         self.record(&mut *tx, by, "grant", &id.to_string(), None, Some(after))
             .await?;
+        let told = Told {
+            code: GRANT_CREATED,
+            scope,
+            actor: by,
+            object: id.as_uuid(),
+            payload: json!({
+                "grant": id, "role": role, "scope": scope, "principal": to, "module": module,
+                "valid_from": from, "valid_until": until,
+            }),
+        };
+        self.tell(&mut *tx, told).await?;
         Ok(id)
     }
 
@@ -271,12 +284,16 @@ impl Access {
     }
 
     /// Whether a principal holds a role now in a scope or in a scope above it, by any origin; for modules
-    /// that ask someone of a role to decide something.
+    /// that ask someone of a role to decide something. An API token carries permissions and never the roles of its
+    /// account.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn holds_role(&self, principal: PrincipalId, role: RoleId, scope: ScopeId) -> Result<bool> {
+        if super::acting::limited(principal) {
+            return Ok(false);
+        }
         sqlx::query_scalar(sql(format!(
             "select exists (select 1 from {} g join {} c on c.ancestor_id = g.scope_id
              where c.descendant_id = $3 and g.principal_id = $1 and g.role_id = $2
@@ -353,9 +370,8 @@ impl Access {
         let owner: Option<String> = row.get("origin_module");
         match (actor, module) {
             (Some(actor), _) => {
-                if owner.is_some() {
-                    return Err(Error::conflict("access.grant_owned_by_module")
-                        .with_param("module", owner.unwrap_or_default()));
+                if let Some(owner) = owner {
+                    return Err(Error::conflict("access.grant_owned_by_module").with_param("module", owner));
                 }
                 if !self
                     .evaluate(&mut *tx, actor, GRANT_DELETE, scope, false)
@@ -381,7 +397,9 @@ impl Access {
             .await
             .map_err(kampus_db::classify)?;
         self.ensure_still_managed(&mut *tx, &managed).await?;
-        let before = json!({ "role": RoleId::from_uuid(row.get("role_id")), "scope": scope, "principal": PrincipalId::from_uuid(row.get("principal_id")) });
+        let role = RoleId::from_uuid(row.get("role_id"));
+        let from = PrincipalId::from_uuid(row.get("principal_id"));
+        let before = json!({ "role": role, "scope": scope, "principal": from });
         self.record(
             &mut *tx,
             actor.and_then(principal),
@@ -391,7 +409,16 @@ impl Access {
             None,
         )
         .await?;
-        Ok(())
+        let told = Told {
+            code: GRANT_REMOVED,
+            scope,
+            actor: actor.and_then(principal),
+            object: grant.as_uuid(),
+            payload: json!({
+                "grant": grant, "role": role, "scope": scope, "principal": from, "module": owner,
+            }),
+        };
+        self.tell(&mut *tx, told).await
     }
 
     /// Requires a permission and an allowance of one of the actor's roles over the target role.

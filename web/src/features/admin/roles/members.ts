@@ -32,36 +32,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The secret of an authenticator app: made here when there is no session to ask the server for one, and how it is written. */
+/** The people who hold a role in a scope, a page at a time, for the server that draws the page and the browser that reads on. */
 
-/** A secret for an authenticator app, and the address the app reads from its QR code. */
-export interface TotpSetup {
-  readonly secret: string;
-  readonly uri: string;
+import type { RoleMember } from "../../../api/types";
+
+/** A page of the people who hold a role. */
+export interface MembersPage {
+  readonly items: readonly RoleMember[];
+  readonly next: string | null;
 }
 
-/** The name the app shows over the account. */
-const ISSUER = "Kampus";
+/** Nobody holds it, or the reader may not know who does. */
+export const NO_MEMBERS: MembersPage = { items: [], next: null };
 
-/** The letters and digits of base32. */
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-/** The characters of a secret: 32 of five bits each are the 160 bits its algorithm uses. */
-const LENGTH = 32;
-
-/** The address an authenticator app reads for an account and its secret. */
-export function totpUri(account: string, secret: string): string {
-  const issuer = encodeURIComponent(ISSUER);
-  return `otpauth://totp/${issuer}:${encodeURIComponent(account)}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+/** `membersAddress(campus, role, page.next)`: where a page of those who hold a role in a scope is read. */
+export function membersAddress(scope: string, role: string, after?: string | null): string {
+  const address = `/users/scopes/${scope}/roles/${role}/members`;
+  return after ? `${address}?after=${encodeURIComponent(after)}` : address;
 }
 
-/** `newTotp("ana.lopez")`: a new secret for an account, from the random source of the browser. */
-export function newTotp(account: string): TotpSetup {
-  const secret = Array.from(crypto.getRandomValues(new Uint8Array(LENGTH)), (byte) => BASE32[byte % BASE32.length]).join("");
-  return { secret, uri: totpUri(account, secret) };
-}
-
-/** The key in groups of four, easier to read and type. */
-export function grouped(secret: string): string {
-  return secret.replace(/(.{4})/g, "$1 ").trim();
+/** `memberName(member)`: the name they show, else the one they sign in with, else their account. */
+export function memberName(member: Pick<RoleMember, "name" | "username" | "account">): string {
+  return member.name || member.username || member.account;
 }

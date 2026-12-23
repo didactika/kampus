@@ -57,12 +57,13 @@ pub const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     }),
 }];
 
-/// Whether someone may read a package: the person who asked for it, until it expires.
+/// Whether someone may read a package: the person who asked for it, until it expires, never through an API token.
 fn readable(read: FileRead<'_>) -> ReadFuture<'_> {
     Box::pin(async move {
+        let person = read.principal.filter(|_| kampus_access::person_only().is_ok());
         read.services
             .service::<Privacy>()?
-            .package_readable(read.file, read.principal)
+            .package_readable(read.file, person)
             .await
     })
 }

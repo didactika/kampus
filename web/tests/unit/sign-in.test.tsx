@@ -54,7 +54,8 @@ vi.mock("qrcode", () => ({ toDataURL: () => Promise.resolve("data:image/png;base
 
 const text = () => document.body.textContent ?? "";
 const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
-const secret = () => /[A-Z2-7]{4}(?: [A-Z2-7]{4}){7}/.exec(text())?.[0];
+/** What the API gives for an authenticator app. */
+const setup = { secret: "ABCDEFGH", uri: "otpauth://totp/x?secret=ABCDEFGH" };
 
 /** The page of the sign-in. */
 async function open() {
@@ -87,11 +88,13 @@ describe("an account that must have a second factor and has none", () => {
   it("sets up its app, reads its recovery codes and goes in", async () => {
     await open();
     api.mockResolvedValueOnce(waiting([]));
+    api.mockResolvedValueOnce(setup);
     await send(credentials);
-    const shown = secret()!.replaceAll(" ", "");
+    expect(api).toHaveBeenLastCalledWith("/identity/auth/second-factor/setup", { method: "POST", body: { challenge: "one-time" } });
+    expect(text()).toContain("ABCD EFGH");
     api.mockResolvedValueOnce({ status: "signed_in", recovery_codes: ["first-code", "second-code"] });
     await send({ code: "123 456" });
-    expect(api).toHaveBeenLastCalledWith("/identity/auth/second-factor", { method: "POST", body: { challenge: "one-time", proof: { kind: "enrol_totp", label: "factor.method.totp", secret: shown, code: "123456" } } });
+    expect(api).toHaveBeenLastCalledWith("/identity/auth/second-factor", { method: "POST", body: { challenge: "one-time", proof: { kind: "enrol_totp", label: "factor.method.totp", secret: "ABCDEFGH", code: "123456" } } });
     expect(text()).toContain("second-code");
     expect(router.replace).not.toHaveBeenCalled();
     const saved = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("codes.done"))!;
@@ -99,25 +102,22 @@ describe("an account that must have a second factor and has none", () => {
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 
-  it("starts again after a wrong code, with its name written and the same key in the app", async () => {
+  it("tries another code of the app after a wrong one, as the sign-in waits for it", async () => {
     await open();
     api.mockResolvedValueOnce(waiting([]));
+    api.mockResolvedValueOnce(setup);
     await send(credentials);
-    const first = secret();
-    api.mockRejectedValueOnce(new ApiError(401, "identity.second_factor_failed"));
+    api.mockRejectedValueOnce(new ApiError(422, "identity.totp_code_wrong"));
     await send({ code: "000000" });
-    expect(text()).toContain("factor.setup.again");
-    expect(field("name").value).toBe("ana.lopez");
-    expect(field("password").value).toBe("");
-    api.mockResolvedValueOnce(waiting([]));
-    await send(credentials);
-    expect(secret()).toBe(first);
+    expect(text()).toContain("totp.failed");
+    expect(text()).toContain("ABCD EFGH");
   });
 
   it("sets it up too when it comes back from a provider", async () => {
     window.history.replaceState(null, "", "/sign-in#challenge=one-time&methods=");
+    api.mockResolvedValueOnce(setup);
     await open();
-    expect(secret()).toBeDefined();
+    expect(text()).toContain("ABCD EFGH");
   });
 });
 
@@ -129,6 +129,17 @@ describe("an account with a second factor", () => {
     api.mockResolvedValueOnce({ status: "signed_in", recovery_codes: null });
     await send({ code: "123456" });
     expect(router.replace).toHaveBeenCalledWith("/");
+  });
+
+  it("starts again after a wrong code, which ends the sign-in, with its name written", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting(["totp"]));
+    await send(credentials);
+    api.mockRejectedValueOnce(new ApiError(401, "identity.second_factor_failed"));
+    await send({ code: "000000" });
+    expect(text()).toContain("factor.again");
+    expect(field("name").value).toBe("ana.lopez");
+    expect(field("password").value).toBe("");
   });
 
   it("starts again when the sign-in waited too long", async () => {

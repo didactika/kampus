@@ -115,12 +115,20 @@ async fn world_with(policy: CampusPolicy) -> World {
     let db = Database::connect(&url, prefix, 4).await.unwrap();
     Upgrader::new(
         &db,
-        &[kampus_access::MODULE.schema(), kampus_identity::MODULE.schema()],
+        &[
+            kampus_events::MODULE.schema(),
+            kampus_access::MODULE.schema(),
+            kampus_identity::MODULE.schema(),
+        ],
         "0.1.0",
     )
     .apply(true)
     .await
     .unwrap();
+    kampus_events::Events::new(db.clone())
+        .sync_declarations(&[&kampus_access::MODULE, &kampus_identity::MODULE])
+        .await
+        .unwrap();
     let clock = Arc::new(FixedClock::new(
         Timestamp::parse_rfc3339("2026-11-18T10:00:00Z").unwrap(),
     ));
@@ -187,7 +195,7 @@ async fn world_with(policy: CampusPolicy) -> World {
 impl World {
     /// Drops the installation.
     async fn drop(self) {
-        for module in ["identity", "access", "db"] {
+        for module in ["identity", "access", "events", "db"] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
                 self.db.prefix().schema(module)
@@ -1925,5 +1933,298 @@ async fn a_provider_that_does_not_answer_is_not_described_to_whoever_signs_in() 
     assert_eq!(failed.kind(), ErrorKind::Unavailable);
     assert_eq!(failed.params(), [], "its address is for the log");
     assert!(failed.with_causes().len() > failed.to_string().len());
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_happens_to_an_account_is_told_and_audited_with_no_personal_data() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let manager = Actor::Principal(w.manager);
+    w.session("ana@example.org").await;
+    assert!(
+        w.sign_in("ana@example.org", "wrong", Some("192.0.2.7"))
+            .await
+            .is_err()
+    );
+    assert!(w.sign_in("nobody@example.org", "wrong", None).await.is_err());
+    let service = w
+        .identity
+        .create_service_account(&w.admin, w.campus, "importer")
+        .await
+        .unwrap();
+    w.access
+        .grant(&w.admin, w.roles["manager"], w.campus, service, None)
+        .await
+        .unwrap();
+    let token = w
+        .identity
+        .create_token_for(
+            &w.admin,
+            service,
+            TokenRequest {
+                name: "nightly import".to_owned(),
+                scopes: vec![TokenScope {
+                    permission: ACCOUNT_READ.to_owned(),
+                    scope: w.campus,
+                }],
+                expires_at: None,
+            },
+        )
+        .await
+        .unwrap();
+    w.identity.revoke_token(&w.admin, token.id).await.unwrap();
+    w.identity.revoke_token(&w.admin, token.id).await.unwrap();
+    w.identity
+        .suspend(&manager, ana, "unpaid fees", None)
+        .await
+        .unwrap();
+    w.identity
+        .reactivate(&manager, ana, "ana@example.org paid", None)
+        .await
+        .unwrap();
+    w.identity
+        .schedule_deletion(&w.admin, ana, "she left", None)
+        .await
+        .unwrap();
+    w.identity.cancel_deletion(&w.admin, ana, None).await.unwrap();
+
+    let events = w.db.prefix().schema("events");
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select e.type_code, e.object, e.actor, e.payload, e.scope,
+                exists (select 1 from {events}.\"audit_entry\" a where a.event_id = e.id) as audited
+         from {events}.\"event\" e where e.type_code like 'identity.%' order by e.occurred_at, e.id offset 2"
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap();
+    let told: Vec<(String, bool, bool)> = rows
+        .iter()
+        .map(|r| {
+            (
+                r.get(0),
+                r.get::<Option<uuid::Uuid>, _>(1) == Some(ana.as_uuid()),
+                r.get("audited"),
+            )
+        })
+        .collect();
+    let expected = [
+        ("identity.account_invited", true),
+        ("identity.account_confirmed", true),
+        ("identity.signed_in", true),
+        ("identity.sign_in_failed", true),
+        ("identity.sign_in_failed", false),
+        ("identity.account_created", false),
+        ("identity.token_created", false),
+        ("identity.token_revoked", false),
+        ("identity.account_suspended", true),
+        ("identity.account_reactivated", true),
+        ("identity.account_suspended", true),
+        ("identity.account_deletion_scheduled", true),
+        ("identity.account_deletion_cancelled", true),
+    ];
+    assert_eq!(
+        told,
+        expected.map(|(code, hers)| (code.to_owned(), hers, true)),
+        "one for each thing that happened, about whom, and audited"
+    );
+    assert_eq!(
+        rows[4].get::<serde_json::Value, _>(3)["account"],
+        serde_json::Value::Null
+    );
+    assert_eq!(rows[8].get::<Option<uuid::Uuid>, _>(2), Some(w.manager.as_uuid()));
+    for row in &rows {
+        assert_eq!(
+            row.get::<Option<uuid::Uuid>, _>("scope"),
+            Some(w.campus.as_uuid())
+        );
+        let payload = row.get::<serde_json::Value, _>(3).to_string();
+        for personal in [
+            "example.org",
+            "192.0.2.7",
+            "unpaid",
+            "importer",
+            "nightly",
+            "she left",
+        ] {
+            assert!(!payload.contains(personal), "{personal} is in {payload}");
+        }
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn second_factors_recoveries_and_deletions_are_told() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    let added = w.identity.add_email_factor(&session, "Mail").await.unwrap();
+    let (challenge, _) = challenge(&w, "ana@example.org").await;
+    assert!(
+        w.identity
+            .complete_sign_in(
+                &challenge,
+                Proof::RecoveryCode("wrong".to_owned()),
+                &Client::default()
+            )
+            .await
+            .is_err()
+    );
+    w.identity
+        .remove_second_factor(&session, added.factor)
+        .await
+        .unwrap();
+    w.identity
+        .start_recovery(w.campus, "ana@example.org")
+        .await
+        .unwrap();
+    let Some(Notice::Recovery { token }) = w.courier.last_to("ana@example.org").map(|m| m.notice) else {
+        panic!("a link was sent")
+    };
+    w.identity
+        .complete_recovery(&token, None, "another-long-and-quiet-river")
+        .await
+        .unwrap();
+    let codes: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select type_code from {}.\"event\" where object = $1 order by occurred_at, id offset 3",
+        w.db.prefix().schema("events")
+    )))
+    .bind(ana.as_uuid())
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        codes,
+        [
+            "identity.second_factor_added",
+            "identity.sign_in_failed",
+            "identity.second_factor_removed",
+            "identity.recovery_used",
+        ]
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_role_that_asks_for_a_second_factor_reaches_the_sessions_already_open() {
+    let w = world().await;
+    let bea = w.person("bea@example.org").await;
+    w.person("leo@example.org").await;
+    let (_, before) = w.session("bea@example.org").await;
+    let (_, other) = w.session("leo@example.org").await;
+    w.access
+        .grant(&w.admin, w.roles["manager"], w.campus, bea, None)
+        .await
+        .unwrap();
+    assert!(w.identity.authenticate(&before).await.is_ok());
+    w.access
+        .set_role_second_factor(&w.admin, w.roles["manager"], true)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.authenticate(&before).await),
+        (
+            ErrorKind::Unauthenticated,
+            "identity.second_factor_demanded".to_owned()
+        ),
+        "she signs in again, with a second factor"
+    );
+    assert!(
+        w.identity.authenticate(&other).await.is_ok(),
+        "nobody without the role signs in again"
+    );
+
+    let (challenge_token, _) = challenge(&w, "bea@example.org").await;
+    let secret = w
+        .identity
+        .totp_secret_for_sign_in(&challenge_token)
+        .await
+        .unwrap()
+        .secret;
+    let with = |code: String| Proof::EnrolTotp {
+        label: "phone".to_owned(),
+        secret: secret.clone(),
+        code,
+    };
+    assert_eq!(
+        error(
+            w.identity
+                .complete_sign_in(&challenge_token, with("000".to_owned()), &Client::default())
+                .await
+        ),
+        (ErrorKind::Validation, "identity.totp_code_wrong".to_owned()),
+        "a code typed wrong while the app is set up does not start the sign-in again"
+    );
+    let completed = w
+        .identity
+        .complete_sign_in(
+            &challenge_token,
+            with(current_code(&w, &secret)),
+            &Client::default(),
+        )
+        .await
+        .unwrap();
+    let (again, _) = challenge(&w, "bea@example.org").await;
+    assert_eq!(
+        error(w.identity.totp_secret_for_sign_in(&again).await).1,
+        "identity.second_factor_present",
+        "the factor she has is the one to give"
+    );
+    assert!(
+        w.identity.authenticate(&completed.session.token).await.is_ok(),
+        "a session with its second factor stays"
+    );
+    w.drop().await;
+}
+
+/// A collection that knows one password.
+struct OneKnown;
+
+#[async_trait::async_trait]
+impl kampus_identity::LeakedPasswords for OneKnown {
+    async fn is_leaked(&self, password: &str) -> Result<bool> {
+        Ok(password == "a-password-of-ours")
+    }
+}
+
+#[tokio::test]
+async fn nobody_chooses_a_password_that_is_known() {
+    let mut w = world().await;
+    let create = async |identity: &Identity, name: &str, password: &str| {
+        identity
+            .create_person(&w.admin, w.campus, &format!("{name}@example.org"), None, password)
+            .await
+    };
+    for (name, common) in [
+        ("one", "qwertyuiop123"),
+        ("two", "Password2026"),
+        ("three", "!!liverpool!!"),
+    ] {
+        let rejected = create(&w.identity, name, common).await.unwrap_err();
+        assert_eq!(rejected.code(), "identity.password_rejected", "{common}");
+        assert_eq!(rejected.fields()[0].rule, "common", "{common}");
+    }
+    create(&w.identity, "four", "liverpool-by-the-river")
+        .await
+        .unwrap();
+    create(&w.identity, "five", "a-password-of-ours").await.unwrap();
+
+    w.identity
+        .start_recovery(w.campus, "four@example.org")
+        .await
+        .unwrap();
+    let Some(Notice::Recovery { token }) = w.courier.last_to("four@example.org").map(|m| m.notice) else {
+        panic!("a link was sent")
+    };
+    let refused = w.identity.complete_recovery(&token, None, "Password2026").await;
+    assert_eq!(refused.unwrap_err().fields()[0].rule, "common");
+    w.identity
+        .complete_recovery(&token, None, "another-long-and-quiet-river")
+        .await
+        .expect("the link still works after a password that is refused");
+
+    let ours = w.identity.clone().with_leaked_passwords(Arc::new(OneKnown));
+    assert!(create(&ours, "six", "a-password-of-ours").await.is_err());
+    w.identity = ours;
     w.drop().await;
 }

@@ -38,7 +38,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
+use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind, person_only};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId, Named};
 use kampus_module::ServiceContext;
@@ -262,6 +262,7 @@ impl Calendar {
     ) -> Result<Vec<Item>> {
         require_window(from, to)?;
         let Some(scope) = scope else {
+            person_only()?;
             let owner = person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
             let reading = Reading {
                 owner: Some(owner),

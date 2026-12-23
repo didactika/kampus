@@ -37,9 +37,13 @@
 //! campus.
 
 use kampus_common::{Error, Result};
+use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{SCOPE_CREATED, SCOPE_DELETED, SCOPE_FROZEN, SCOPE_MOVED};
 use crate::permissions::SCOPE_FREEZE;
+use crate::service::history::Told;
+use crate::service::role::principal;
 use crate::{Access, Actor, PrincipalId, ScopeId, ScopeKind, sql};
 
 /// One scope on the path from a scope up to the root.
@@ -171,10 +175,17 @@ impl Access {
         )))
         .bind(id.as_uuid())
         .bind(parent.map(|p| p.as_uuid()))
-        .execute(conn)
+        .execute(&mut *conn)
         .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: SCOPE_CREATED,
+            scope: id,
+            actor: None,
+            object: id.as_uuid(),
+            payload: json!({ "scope": id, "kind": kind, "parent": parent }),
+        };
+        self.tell(conn, told).await
     }
 
     /// The scopes from `scope` up to the root, nearest first.
@@ -261,21 +272,14 @@ impl Access {
     ///
     /// A `permission_denied` error without the permission.
     pub async fn set_frozen(&self, actor: &Actor, scope: ScopeId, frozen: bool) -> Result<()> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let decision = self.evaluate(&mut conn, actor, SCOPE_FREEZE, scope, true).await?;
+        let mut tx = self.db.begin().await?;
+        let decision = self.evaluate(&mut tx, actor, SCOPE_FREEZE, scope, true).await?;
         if !decision.allowed {
             return Err(Error::permission_denied("access.denied").with_param("permission", SCOPE_FREEZE));
         }
-        sqlx::query(sql(format!(
-            "update {} set frozen = $2, version = version + 1 where id = $1",
-            self.table("scope")
-        )))
-        .bind(scope.as_uuid())
-        .bind(frozen)
-        .execute(&mut *conn)
-        .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        self.write_frozen_in(&mut tx, principal(actor), scope, frozen)
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Freezes or unfreezes a scope inside the caller's transaction, for a module that checked its own
@@ -285,20 +289,38 @@ impl Access {
     ///
     /// `not_found` for an unknown scope.
     pub async fn set_frozen_in(&self, conn: &mut PgConnection, scope: ScopeId, frozen: bool) -> Result<()> {
+        self.write_frozen_in(conn, None, scope, frozen).await
+    }
+
+    /// Freezes or unfreezes a scope and tells it, unless it is already so.
+    async fn write_frozen_in(
+        &self,
+        conn: &mut PgConnection,
+        by: Option<PrincipalId>,
+        scope: ScopeId,
+        frozen: bool,
+    ) -> Result<()> {
         let changed = sqlx::query(sql(format!(
-            "update {} set frozen = $2, version = version + 1 where id = $1",
+            "update {} set frozen = $2, version = version + 1 where id = $1 and frozen <> $2",
             self.table("scope")
         )))
         .bind(scope.as_uuid())
         .bind(frozen)
-        .execute(conn)
+        .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?
         .rows_affected();
         if changed == 0 {
-            return Err(Error::not_found("access.scope_not_found"));
+            return self.campus_of(conn, scope).await.map(drop);
         }
-        Ok(())
+        let told = Told {
+            code: SCOPE_FROZEN,
+            scope,
+            actor: by,
+            object: scope.as_uuid(),
+            payload: json!({ "scope": scope, "frozen": frozen }),
+        };
+        self.tell(conn, told).await
     }
 
     /// Moves a scope and its subtree under another parent of the same campus, inside the caller's
@@ -327,7 +349,7 @@ impl Access {
         .await
         .map_err(kampus_db::classify)?;
         let rows = sqlx::query(sql(format!(
-            "select id, kind, campus_id from {scopes} where id = any($1) order by id for update"
+            "select id, kind, campus_id, parent_id from {scopes} where id = any($1) order by id for update"
         )))
         .bind([scope.as_uuid(), parent.as_uuid()].as_slice())
         .fetch_all(&mut *conn)
@@ -341,6 +363,9 @@ impl Access {
         let (moved, target) = (find(scope)?, find(parent)?);
         let kind: ScopeKind = moved.get::<String, _>("kind").parse()?;
         let parent_kind: ScopeKind = target.get::<String, _>("kind").parse()?;
+        let from = moved
+            .get::<Option<uuid::Uuid>, _>("parent_id")
+            .map(ScopeId::from_uuid);
         let same_campus = moved.get::<Option<uuid::Uuid>, _>("campus_id")
             == target.get::<Option<uuid::Uuid>, _>("campus_id");
         let inside: bool = sqlx::query_scalar(sql(format!(
@@ -382,10 +407,17 @@ impl Access {
         )))
         .bind(scope.as_uuid())
         .bind(parent.as_uuid())
-        .execute(conn)
+        .execute(&mut *conn)
         .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: SCOPE_MOVED,
+            scope,
+            actor: None,
+            object: scope.as_uuid(),
+            payload: json!({ "scope": scope, "from": from, "parent": parent }),
+        };
+        self.tell(conn, told).await
     }
 
     /// Deletes a scope inside the caller's transaction, for the module that owns the entity it belongs to:
@@ -413,6 +445,14 @@ impl Access {
                 vec![kampus_common::FieldError::new("scope", "kind")],
             ));
         }
+        let told = Told {
+            code: SCOPE_DELETED,
+            scope,
+            actor: None,
+            object: scope.as_uuid(),
+            payload: json!({ "scope": scope, "kind": kind }),
+        };
+        self.tell(&mut *conn, told).await?;
         sqlx::query(sql(format!("delete from {} where id = $1", self.table("scope"))))
             .bind(scope.as_uuid())
             .execute(conn)

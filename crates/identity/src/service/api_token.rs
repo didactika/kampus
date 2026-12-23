@@ -41,9 +41,13 @@ use std::collections::BTreeMap;
 use kampus_access::{Acting, Actor, Carried, ScopeId};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use serde::Serialize;
+use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{TOKEN_CREATED, TOKEN_REVOKED};
 use crate::permissions::{TOKEN_MANAGE_ANY, TOKEN_MANAGE_OWN};
+use crate::service::lifecycle::principal;
+use crate::service::tell::Told;
 use crate::support::secret::{new_token, random_hex, same, token_hash};
 use crate::{AccountId, AccountStatus, Identity, Session, TokenId, later, sql};
 
@@ -266,6 +270,14 @@ impl Identity {
             .await
             .map_err(kampus_db::classify)?;
         }
+        let told = Told {
+            code: TOKEN_CREATED,
+            campus: account.campus,
+            account: Some(owner),
+            actor: principal(by),
+            more: json!({ "token": id, "expires_at": expires_at }),
+        };
+        self.tell_in(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(NewToken {
             id,
@@ -437,7 +449,8 @@ impl Identity {
     ///
     /// `not_found` when the account has no such token.
     pub async fn revoke_own_token(&self, session: &Session, id: TokenId) -> Result<()> {
-        self.revoke_token_of(Some(session.account), id).await
+        self.revoke_token_of(Some(session.account), Some(session.account), id)
+            .await
     }
 
     /// Revokes any token of a campus: needs `identity.token.manage_any` there.
@@ -459,26 +472,49 @@ impl Identity {
         self.access
             .require(actor, TOKEN_MANAGE_ANY, ScopeId::from_uuid(campus))
             .await?;
-        self.revoke_token_of(None, id).await
+        self.revoke_token_of(principal(actor), None, id).await
     }
 
-    /// Marks a token revoked, of one account when given.
-    async fn revoke_token_of(&self, owner: Option<AccountId>, id: TokenId) -> Result<()> {
-        let updated = sqlx::query(sql(format!(
-            "update {} set revoked_at = coalesce(revoked_at, $3) where id = $1 and ($2::uuid is null or account_id = $2)",
-            self.table("api_token")
+    /// Marks a token revoked, of one account when given, and tells it the first time.
+    async fn revoke_token_of(
+        &self,
+        by: Option<AccountId>,
+        owner: Option<AccountId>,
+        id: TokenId,
+    ) -> Result<()> {
+        let mut tx = self.db.begin().await?;
+        let row = sqlx::query(sql(format!(
+            "select t.account_id, t.revoked_at, a.campus_id from {} t join {} a on a.id = t.account_id
+             where t.id = $1 and ($2::uuid is null or t.account_id = $2) for update of t",
+            self.table("api_token"),
+            self.table("account")
         )))
         .bind(id.as_uuid())
         .bind(owner.map(|o| o.as_uuid()))
-        .bind(self.now().as_offset_date_time())
-        .execute(self.db.pool())
+        .fetch_optional(&mut *tx)
         .await
         .map_err(kampus_db::classify)?
-        .rows_affected();
-        if updated == 0 {
-            Err(Error::not_found("identity.api_token_not_found"))
-        } else {
-            Ok(())
+        .ok_or_else(|| Error::not_found("identity.api_token_not_found"))?;
+        if row.get::<Option<time::OffsetDateTime>, _>("revoked_at").is_some() {
+            return Ok(());
         }
+        sqlx::query(sql(format!(
+            "update {} set revoked_at = $2 where id = $1",
+            self.table("api_token")
+        )))
+        .bind(id.as_uuid())
+        .bind(self.now().as_offset_date_time())
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: TOKEN_REVOKED,
+            campus: ScopeId::from_uuid(row.get("campus_id")),
+            account: Some(AccountId::from_uuid(row.get("account_id"))),
+            actor: by,
+            more: json!({ "token": id }),
+        };
+        self.tell_in(&mut tx, told).await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 }

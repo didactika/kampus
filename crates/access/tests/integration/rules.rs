@@ -43,10 +43,11 @@ use std::sync::Arc;
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
     Access, Acting, Actor, Carried, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk,
-    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, within_token,
+    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, person_only, within_token,
 };
 use kampus_common::{ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
+use sqlx::Row;
 
 /// Read a course and its content.
 const VIEW: &str = "courses.course.view";
@@ -165,8 +166,16 @@ async fn world() -> World {
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("a{}_", &simple[simple.len() - 6..]).parse().unwrap();
     let db = Database::connect(&url, prefix, 4).await.unwrap();
-    Upgrader::new(&db, &[kampus_access::MODULE.schema()], "0.1.0")
-        .apply(true)
+    Upgrader::new(
+        &db,
+        &[kampus_events::MODULE.schema(), kampus_access::MODULE.schema()],
+        "0.1.0",
+    )
+    .apply(true)
+    .await
+    .unwrap();
+    kampus_events::Events::new(db.clone())
+        .sync_declarations(&[&kampus_access::MODULE])
         .await
         .unwrap();
     let clock = Arc::new(FixedClock::new(
@@ -275,7 +284,7 @@ impl World {
 
     /// Drops the installation.
     async fn drop(self) {
-        for module in ["db", "access"] {
+        for module in ["events", "access", "db"] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
                 self.db.prefix().schema(module)
@@ -1345,6 +1354,46 @@ async fn a_request_with_a_token_does_only_what_the_token_carries() {
 }
 
 #[tokio::test]
+async fn what_a_person_has_as_themselves_is_refused_to_a_token() {
+    let w = world().await;
+    let teacher = w.roles["teacher"];
+    let person = Acting {
+        actor: w.teacher,
+        carried: None,
+    };
+    let token = Acting {
+        actor: w.teacher,
+        carried: Some(vec![Carried {
+            permission: EDIT.to_owned(),
+            scope: w.course,
+        }]),
+    };
+    assert!(person_only().is_ok(), "outside a request");
+    within_token(person, async {
+        assert!(person_only().is_ok(), "with a session");
+        assert!(
+            w.access
+                .holds_role(id(w.teacher), teacher, w.course)
+                .await
+                .unwrap()
+        );
+    })
+    .await;
+    within_token(token, async {
+        assert_eq!(person_only().unwrap_err().code(), "access.token_personal");
+        assert!(
+            !w.access
+                .holds_role(id(w.teacher), teacher, w.course)
+                .await
+                .unwrap(),
+            "a token acts by what it carries, not by the roles of its account"
+        );
+    })
+    .await;
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_check_of_a_scope_that_does_not_exist_is_not_found() {
     let w = world().await;
     let gone = ScopeId::generate();
@@ -1441,5 +1490,203 @@ async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), "access.scope_not_found");
+    w.drop().await;
+}
+
+/// The events told since the one with this many before it, as their code, who made them and what they say.
+async fn told(w: &World, after: i64) -> Vec<(String, Option<uuid::Uuid>, serde_json::Value)> {
+    let events = w.db.prefix().schema("events");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select type_code, actor, payload from {events}.\"event\" order by occurred_at, id offset $1"
+    )))
+    .bind(after)
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap()
+    .iter()
+    .map(|r| (r.get(0), r.get(1), r.get(2)))
+    .collect()
+}
+
+/// How many rows a table of events holds.
+async fn how_many(w: &World, table: &str) -> i64 {
+    let events = w.db.prefix().schema("events");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select count(*) from {events}.\"{table}\""
+    )))
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn every_change_of_who_may_do_what_is_told_and_audited_with_it() {
+    let w = world().await;
+    let (before, audited) = (how_many(&w, "event").await, how_many(&w, "audit_entry").await);
+    let (learner, teacher) = (w.roles["learner"], w.roles["teacher"]);
+    let outsider = id(w.outsider);
+    let grant = w
+        .access
+        .grant(&w.manager, learner, w.other_course, outsider, None)
+        .await
+        .unwrap();
+    w.access.revoke(&w.manager, grant).await.unwrap();
+    w.access
+        .set_override(&w.admin, w.course, learner, EDIT, Some(Value::Allow))
+        .await
+        .unwrap();
+    let role = w
+        .access
+        .create_role(&w.admin, w.campus, "tutor", "teacher", &[ScopeKind::Course])
+        .await
+        .unwrap();
+    w.access.set_role_value(&w.admin, role, EDIT, None).await.unwrap();
+    w.access
+        .set_allowance(&w.admin, role, learner, kampus_access::AllowanceKind::Grant, true)
+        .await
+        .unwrap();
+    w.access
+        .set_role_second_factor(&w.admin, role, true)
+        .await
+        .unwrap();
+    w.access.reset_to_template(&w.admin, role, true).await.unwrap();
+    let session = w
+        .access
+        .start_view_as(id(w.admin), w.course, teacher)
+        .await
+        .unwrap();
+    w.access.end_view_as(id(w.admin), session).await.unwrap();
+    w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
+    w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
+
+    let events = told(&w, before).await;
+    let codes: Vec<&str> = events.iter().map(|e| e.0.as_str()).collect();
+    assert_eq!(
+        codes,
+        [
+            "access.grant_created",
+            "access.grant_removed",
+            "access.override_changed",
+            "access.role_created",
+            "access.role_updated",
+            "access.role_updated",
+            "access.role_updated",
+            "access.role_updated",
+            "access.view_as_started",
+            "access.view_as_ended",
+            "access.scope_frozen",
+        ],
+        "one each, and none for a change that changes nothing"
+    );
+    assert_eq!(
+        how_many(&w, "audit_entry").await - audited,
+        11,
+        "all of them audited"
+    );
+    assert_eq!(events[0].1, Some(id(w.manager).as_uuid()));
+    assert_eq!(events[0].2["principal"], outsider.to_string());
+    assert_eq!(events[1].2["role"], learner.to_string());
+    assert_eq!(
+        (&events[2].2["before"], &events[2].2["value"]),
+        (&serde_json::Value::Null, &serde_json::json!("allow"))
+    );
+    let whats: Vec<_> = events[4..8].iter().map(|e| e.2["what"].clone()).collect();
+    assert_eq!(whats, ["permission", "allowance", "second_factor", "template"]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn grants_given_and_taken_together_are_told_one_by_one() {
+    let w = world().await;
+    let (before, audited) = (how_many(&w, "event").await, how_many(&w, "audit_entry").await);
+    let learner = w.roles["learner"];
+    let from = kampus_common::Timestamp::parse_rfc3339("2027-01-10T09:00:00Z").unwrap();
+    let people = [(id(w.outsider), from, None), (id(w.manager), from, None)];
+    let mut tx = w.db.begin().await.unwrap();
+    let grants = w
+        .access
+        .grant_many_for_module_in(&mut tx, "enrol", learner, w.course, &people)
+        .await
+        .unwrap();
+    w.access
+        .revoke_many_for_module_in(&mut tx, "enrol", &grants)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    let events = told(&w, before).await;
+    assert_eq!(events.len(), 4);
+    assert_eq!(
+        how_many(&w, "audit_entry").await - audited,
+        4,
+        "all of them audited"
+    );
+    for (code, moment) in [
+        ("access.grant_created", &events[..2]),
+        ("access.grant_removed", &events[2..]),
+    ] {
+        assert!(moment.iter().all(|e| e.0 == code));
+        for (grant, (person, _, _)) in grants.iter().zip(&people) {
+            let of = moment.iter().find(|e| e.2["grant"] == grant.to_string()).unwrap();
+            assert_eq!(of.2["principal"], person.to_string());
+            assert_eq!(of.2["scope"], w.course.to_string());
+            assert_eq!(of.2["role"], learner.to_string());
+            assert_eq!(of.2["module"], "enrol");
+        }
+    }
+    assert_eq!(
+        events[0].2["valid_from"].as_str().unwrap()[..19],
+        *"2027-01-10T09:00:00"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_change_that_does_not_happen_tells_nothing() {
+    let w = world().await;
+    let before = how_many(&w, "event").await;
+    let learner = w.roles["learner"];
+    assert!(
+        w.access
+            .grant(&w.outsider, learner, w.course, id(w.outsider), None)
+            .await
+            .is_err()
+    );
+    let mut tx = w.db.begin().await.unwrap();
+    w.access
+        .grant_for_module_in(&mut tx, "enrol", learner, w.course, id(w.outsider), None)
+        .await
+        .unwrap();
+    let extra = w
+        .access
+        .create_scope_in(&mut tx, w.course, ScopeKind::Section)
+        .await
+        .unwrap();
+    w.access.move_scope_in(&mut tx, extra, w.section).await.unwrap();
+    w.access.delete_scope_in(&mut tx, extra).await.unwrap();
+    tx.rollback().await.unwrap();
+    assert_eq!(how_many(&w, "event").await, before);
+
+    let mut tx = w.db.begin().await.unwrap();
+    let extra = w
+        .access
+        .create_scope_in(&mut tx, w.course, ScopeKind::Section)
+        .await
+        .unwrap();
+    w.access.move_scope_in(&mut tx, extra, w.section).await.unwrap();
+    w.access.delete_scope_in(&mut tx, extra).await.unwrap();
+    tx.commit().await.unwrap();
+    let events = told(&w, before).await;
+    let codes: Vec<&str> = events.iter().map(|e| e.0.as_str()).collect();
+    assert_eq!(
+        codes,
+        [
+            "access.scope_created",
+            "access.scope_moved",
+            "access.scope_deleted"
+        ]
+    );
+    assert_eq!(events[1].2["from"], w.course.to_string());
+    assert_eq!(events[1].2["parent"], w.section.to_string());
     w.drop().await;
 }

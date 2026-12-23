@@ -34,9 +34,13 @@
 
 //! What whoever administers the people of a campus does with someone else's account: reads and ends their
 //! sessions, reads the tokens of a service account, finds accounts by id, lists the system groups of the campus
-//! and takes a picture away.
+//! and takes a picture away. And whom the lists of people show: those who hold a role with their names, and never a
+//! deleted account.
 
 use axum::http::{Method, StatusCode};
+use kampus_identity::Identity;
+use kampus_module::PrivacyRun;
+use kampus_server::wiring::registry::MODULES;
 use serde_json::json;
 
 use crate::site::{Site, site};
@@ -308,5 +312,199 @@ async fn a_picture_is_taken_away_only_by_whoever_may_change_the_profiles_of_othe
         )
         .await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    site.drop().await;
+}
+
+/// Erases a person as the end of the days a deletion waits does: what every module keeps, then the account.
+async fn erased(site: &Site, account: &str) {
+    for handler in MODULES.iter().flat_map(|m| m.privacy_handlers) {
+        (handler.erase)(PrivacyRun {
+            account: account.parse().unwrap(),
+            services: &site.context,
+            purge: false,
+        })
+        .await
+        .unwrap();
+    }
+    let identity = site.context.service::<Identity>().unwrap();
+    identity.erase_account(account.parse().unwrap()).await.unwrap();
+}
+
+/// The accounts a list answers, by the id each row has in a field.
+async fn listed(site: &Site, admin: &str, path: &str, field: &str) -> Vec<String> {
+    let read = site.call(Method::GET, path, Some(admin), &[], None).await;
+    assert_eq!(read.status, StatusCode::OK, "{path}: {}", read.body);
+    let rows = read.body.get("items").unwrap_or(&read.body).as_array().unwrap();
+    rows.iter()
+        .map(|row| row[field].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_deleted_account_is_in_no_list_of_people_but_that_of_the_deleted_ones() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus;
+    let (_, course) = site.course(&admin).await;
+    let lin = person(&site, &admin, "park.lin").await;
+    let ada = person(&site, &admin, "park.ada").await;
+    let manager = site.roles["manager"].to_string();
+    let mut groups = Vec::new();
+    for (path, body) in [
+        (
+            format!("/api/v1/users/scopes/{campus}/system-groups"),
+            json!({ "code": "staff", "name": "Staff" }),
+        ),
+        (
+            format!("/api/v1/courses/courses/{course}/groups"),
+            json!({ "name": "Seminar" }),
+        ),
+    ] {
+        let made = site
+            .call(Method::POST, &path, Some(&admin), &[], Some(body))
+            .await;
+        assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+        groups.push(made.body["id"].as_str().unwrap().to_owned());
+    }
+    let of_campus = format!("/api/v1/users/system-groups/{}/members", groups[0]);
+    let of_course = format!("/api/v1/courses/groups/{}/members", groups[1]);
+    for account in [&lin, &ada] {
+        site.enrol(&admin, &course, account, "learner").await;
+        let granted = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/access/scopes/{campus}/grants"),
+                Some(&admin),
+                &[],
+                Some(json!({ "role": manager, "principal": account })),
+            )
+            .await;
+        assert!(granted.status.is_success(), "{}", granted.body);
+        let joined = site
+            .call(
+                Method::PUT,
+                &format!("{of_campus}/{account}"),
+                Some(&admin),
+                &[],
+                None,
+            )
+            .await;
+        assert!(joined.status.is_success(), "{}", joined.body);
+        let joined = site
+            .call(
+                Method::POST,
+                &of_course,
+                Some(&admin),
+                &[],
+                Some(json!({ "account": account })),
+            )
+            .await;
+        assert!(joined.status.is_success(), "{}", joined.body);
+    }
+    let accounts = format!("/api/v1/identity/campuses/{campus}/accounts");
+    let lists = [
+        (accounts.clone(), "id"),
+        (format!("{accounts}?ids={lin},{ada}"), "id"),
+        (format!("{accounts}?q=park"), "id"),
+        (
+            format!("/api/v1/users/scopes/{campus}/roles/{manager}/members"),
+            "account",
+        ),
+        (of_campus, "account"),
+        (of_course, "account"),
+        ("/api/v1/notify/recipients?q=park".to_owned(), "account"),
+    ];
+    for (path, field) in &lists {
+        let there = listed(&site, &admin, path, field).await;
+        assert!(there.contains(&lin) && there.contains(&ada), "{path}: {there:?}");
+    }
+
+    erased(&site, &lin).await;
+    for (path, field) in &lists {
+        let there = listed(&site, &admin, path, field).await;
+        assert!(!there.contains(&lin) && there.contains(&ada), "{path}: {there:?}");
+    }
+    let deleted = listed(&site, &admin, &format!("{accounts}?status=deleted"), "id").await;
+    assert_eq!(deleted, [lin]);
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn the_people_who_hold_a_role_come_with_their_names_a_page_at_a_time() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus;
+    let manager = site.roles["manager"].to_string();
+    let mut people = Vec::new();
+    for username in ["ada", "bob", "cid", "dan"] {
+        let account = person(&site, &admin, username).await;
+        let granted = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/access/scopes/{campus}/grants"),
+                Some(&admin),
+                &[],
+                Some(json!({ "role": manager, "principal": account })),
+            )
+            .await;
+        assert!(granted.status.is_success(), "{}", granted.body);
+        people.push(account);
+    }
+    erased(&site, &people[2]).await;
+    let members = format!("/api/v1/users/scopes/{campus}/roles/{manager}/members");
+
+    let first = site
+        .call(
+            Method::GET,
+            &format!("{members}?limit=2"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let named = |body: &serde_json::Value| -> Vec<String> {
+        let items = body["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|m| m["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(named(&first.body), ["dan", "bob"], "the last to receive it first");
+    let dan = &first.body["items"][0];
+    assert_eq!(dan["account"], people[3]);
+    assert_eq!(dan["username"], "dan");
+    assert_eq!(dan["status"], "active");
+    assert!(dan["grant"].is_string());
+    let after = first.body["next"].as_str().unwrap();
+    let second = site
+        .call(
+            Method::GET,
+            &format!("{members}?limit=2&after={after}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(named(&second.body), ["ada"]);
+    assert!(second.body["next"].is_null());
+
+    let bad = site
+        .call(
+            Method::GET,
+            &format!("{members}?after=bm90LWEtZ3JhbnQ"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", bad.body);
+    let ada = signed_in(&site, "ada").await;
+    person(&site, &admin, "eve").await;
+    let eve = signed_in(&site, "eve").await;
+    let refused = site.call(Method::GET, &members, Some(&eve), &[], None).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    let allowed = site.call(Method::GET, &members, Some(&ada), &[], None).await;
+    assert_eq!(allowed.status, StatusCode::OK, "a manager reviews the access");
     site.drop().await;
 }

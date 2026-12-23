@@ -39,11 +39,14 @@
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, ErrorKind, Result};
+use serde_json::json;
 use sqlx::PgConnection;
 
+use crate::events::{DELETION_CANCELLED, DELETION_SCHEDULED};
 use crate::permissions::{ACCOUNT_DELETE, ACCOUNT_INVITE, ACCOUNT_SUSPEND};
 use crate::service::account::{NewAccount, normalise_email, normalise_username};
 use crate::service::one_time::Purpose;
+use crate::service::tell::Told;
 use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, Message, Notice, later, sql};
 
 /// The template of the role the first administrator of a campus holds.
@@ -86,7 +89,7 @@ impl Identity {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        self.record_transition_in(conn, account.id, Some(account.status), to, reason, actor)
+        self.record_transition_in(conn, account, Some(account.status), to, reason, actor)
             .await?;
         let active = to == AccountStatus::Active;
         self.access
@@ -467,16 +470,25 @@ impl Identity {
             .await?;
         }
         let policy = self.policies.policy_in(&mut tx, account.campus).await?;
+        let due_at = later(self.now(), policy.deletion_grace);
         sqlx::query(sql(format!(
             "update {} set deletion_due_at = $2, status_reason = $3, version = version + 1 where id = $1",
             self.table("account")
         )))
         .bind(id.as_uuid())
-        .bind(later(self.now(), policy.deletion_grace).as_offset_date_time())
+        .bind(due_at.as_offset_date_time())
         .bind(reason)
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: DELETION_SCHEDULED,
+            campus: account.campus,
+            account: Some(id),
+            actor: principal(actor),
+            more: json!({ "due_at": due_at }),
+        };
+        self.tell_in(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.tell(&account, Notice::Suspended).await;
         Ok(())
@@ -509,6 +521,14 @@ impl Identity {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let told = Told {
+            code: DELETION_CANCELLED,
+            campus: account.campus,
+            account: Some(id),
+            actor: principal(actor),
+            more: json!({}),
+        };
+        self.tell_in(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 

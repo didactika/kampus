@@ -32,29 +32,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The secret of an authenticator app made in the browser, and what a sign-in asks of an account by its factors. */
+/** What a sign-in asks of an account by its factors. */
 
 import { describe, expect, it } from "vitest";
 
-import { grouped, newTotp } from "../../src/features/account/totp";
 import { neededBy } from "../../src/features/session/methods";
-
-describe("the secret of an authenticator app", () => {
-  it("has 160 bits in base32 and is never the same", () => {
-    const secrets = Array.from({ length: 20 }, () => newTotp("ana").secret);
-    for (const secret of secrets) expect(secret).toMatch(/^[A-Z2-7]{32}$/);
-    expect(new Set(secrets).size).toBe(secrets.length);
-  });
-
-  it("goes in an address the app reads, with the account as the person writes it", () => {
-    const { secret, uri } = newTotp("ana lopez@example.org");
-    expect(uri).toBe(`otpauth://totp/Kampus:ana%20lopez%40example.org?secret=${secret}&issuer=Kampus&algorithm=SHA1&digits=6&period=30`);
-  });
-
-  it("is written in groups of four", () => {
-    expect(grouped("ABCDEFGHIJ")).toBe("ABCD EFGH IJ");
-  });
-});
 
 describe("what a sign-in asks for", () => {
   it("is the first factor of an account without any, also when a provider sends an empty list", () => {
