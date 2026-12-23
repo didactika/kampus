@@ -43,7 +43,7 @@ use std::sync::Arc;
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
     Access, Acting, Actor, Carried, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk,
-    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, within_token,
+    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, person_only, within_token,
 };
 use kampus_common::{ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
@@ -1273,6 +1273,46 @@ async fn a_request_with_a_token_does_only_what_the_token_carries() {
     })
     .await;
     assert!(w.can(&w.teacher, EDIT, w.course).await.0);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_a_person_has_as_themselves_is_refused_to_a_token() {
+    let w = world().await;
+    let teacher = w.roles["teacher"];
+    let person = Acting {
+        actor: w.teacher,
+        carried: None,
+    };
+    let token = Acting {
+        actor: w.teacher,
+        carried: Some(vec![Carried {
+            permission: EDIT.to_owned(),
+            scope: w.course,
+        }]),
+    };
+    assert!(person_only().is_ok(), "outside a request");
+    within_token(person, async {
+        assert!(person_only().is_ok(), "with a session");
+        assert!(
+            w.access
+                .holds_role(id(w.teacher), teacher, w.course)
+                .await
+                .unwrap()
+        );
+    })
+    .await;
+    within_token(token, async {
+        assert_eq!(person_only().unwrap_err().code(), "access.token_personal");
+        assert!(
+            !w.access
+                .holds_role(id(w.teacher), teacher, w.course)
+                .await
+                .unwrap(),
+            "a token acts by what it carries, not by the roles of its account"
+        );
+    })
+    .await;
     w.drop().await;
 }
 

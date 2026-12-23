@@ -41,7 +41,7 @@ use serde_json::json;
 use crate::site::{Site, site};
 
 /// A tiny PNG: its signature and the start of a header.
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0";
+pub(crate) const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0";
 
 impl Site {
     /// Uploads a picture through the whole pipeline; returns the file.

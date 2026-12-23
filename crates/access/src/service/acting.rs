@@ -38,12 +38,15 @@
 //! The limit goes with the request: while [`within_token`] serves it, every check about the account of the token also
 //! asks for the permission in what the token carries, whichever operation makes the check. A route that forgets
 //! [`Access::acting`] therefore gives a token nothing it does not carry.
+//!
+//! What a person has as themselves, such as their inbox or their personal calendar, has no permission a token could
+//! carry: [`person_only`] refuses it to every token, wherever it is asked.
 
 use std::future::Future;
 
 use kampus_common::{Error, Result};
 
-use crate::{Access, Acting, Actor, ScopeId};
+use crate::{Access, Acting, Actor, PrincipalId, ScopeId};
 
 tokio::task_local! {
     /// What the request being served acts with, when it comes with an API token.
@@ -78,6 +81,27 @@ pub(super) fn carried_by_token(actor: &Actor, permission: &str) -> Option<Vec<Sc
         })
         .ok()
         .flatten()
+}
+
+/// Refuses the request being served when it comes with an API token, for what a person has as themselves and no
+/// permission covers. Outside a request, and with a session, it refuses nothing.
+///
+/// # Errors
+///
+/// `permission_denied` (`access.token_personal`) with a token.
+pub fn person_only() -> Result<()> {
+    if LIMITED.try_with(|_| ()).is_ok() {
+        Err(Error::permission_denied("access.token_personal"))
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether the request being served comes with an API token of a principal.
+pub(super) fn limited(principal: PrincipalId) -> bool {
+    LIMITED
+        .try_with(|acting| acting.actor == Actor::Principal(principal))
+        .unwrap_or(false)
 }
 
 impl Access {

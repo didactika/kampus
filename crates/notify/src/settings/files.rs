@@ -69,10 +69,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     }),
 }];
 
-/// A file of a message is read by whoever takes part in its conversation now.
+/// A file of a message is read by whoever takes part in its conversation now, never through an API token.
 fn message_file_readable(read: FileRead<'_>) -> ReadFuture<'_> {
     Box::pin(async move {
-        let Some(principal) = read.principal else {
+        let Some(principal) = read.principal.filter(|_| kampus_access::person_only().is_ok()) else {
             return Ok(false);
         };
         let notify = read.services.service::<Notify>()?;

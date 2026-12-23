@@ -37,7 +37,7 @@
 //! group of the course; one occurrence of a repeating entry can be cancelled or moved without copying it.
 
 use jiff::tz::TimeZone;
-use kampus_access::{Actor, PrincipalId, ScopeId};
+use kampus_access::{Actor, PrincipalId, ScopeId, person_only};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
 use serde_json::json;
@@ -184,7 +184,7 @@ impl Calendar {
     }
 
     /// Whether an actor sees an entry: in a scope with `calendar.view` there, and for a group as one of its
-    /// members or with `calendar.manage`; a personal one only its owner.
+    /// members or with `calendar.manage`; a personal one only its owner, never through an API token.
     pub(crate) async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
         match (found.scope, found.owner) {
             (Some(scope), _) => {
@@ -203,7 +203,7 @@ impl Calendar {
                 let course = self.courses.group(group).await?.course;
                 Ok(self.courses.groups_of(course, account).await?.contains(&group))
             }
-            (None, Some(owner)) => Ok(person(actor) == Some(owner)),
+            (None, Some(owner)) => Ok(person(actor) == Some(owner) && person_only().is_ok()),
             (None, None) => Ok(false),
         }
     }
@@ -212,7 +212,7 @@ impl Calendar {
     async fn require_changing(&self, actor: &Actor, found: &Entry) -> Result<()> {
         match (found.scope, found.owner) {
             (Some(scope), _) => self.access.require(actor, MANAGE, scope).await,
-            (None, Some(owner)) if person(actor) == Some(owner) => Ok(()),
+            (None, Some(owner)) if person(actor) == Some(owner) => person_only(),
             _ => Err(Error::not_found("calendar.entry_not_found")),
         }
     }
@@ -271,7 +271,10 @@ impl Calendar {
                 self.access.require(actor, MANAGE, scope).await?;
                 None
             }
-            None => Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?),
+            None => {
+                person_only()?;
+                Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?)
+            }
         };
         let ok = checked(&fields)?;
         self.check_group(scope, fields.group).await?;

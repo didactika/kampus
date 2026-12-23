@@ -37,7 +37,7 @@
 
 use std::collections::BTreeMap;
 
-use kampus_access::{Actor, ScopeId, ScopeKind};
+use kampus_access::{Actor, ScopeId, ScopeKind, person_only};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, Named};
 
@@ -265,6 +265,7 @@ impl Calendar {
             self.access.require(actor, VIEW, scope).await?;
             self.entries_in(actor, Some(scope), None, from, to).await
         } else {
+            person_only()?;
             let owner = person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
             self.entries_in(actor, None, Some(owner), from, to).await
         }

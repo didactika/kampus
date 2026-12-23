@@ -54,7 +54,7 @@ pub use model::{
     RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, ViewAsId,
 };
 pub use module::MODULE;
-pub use service::acting::within_token;
+pub use service::acting::{person_only, within_token};
 pub use service::check::{Decision, GrantEvaluation};
 pub use service::granting::Granting;
 pub use service::review::{GrantFilter, GrantView, OverrideView, PermissionInfo, RoleView};

@@ -120,8 +120,12 @@ impl Caller {
     ///
     /// # Errors
     ///
-    /// `unauthenticated` (`identity.sign_in_required`) without a session.
+    /// `permission_denied` (`access.token_personal`) with an API token, `unauthenticated`
+    /// (`identity.sign_in_required`) without a session.
     pub fn session(&self) -> Result<&Session> {
+        if self.token.is_some() {
+            kampus_access::person_only()?;
+        }
         self.session
             .as_ref()
             .ok_or_else(|| Error::unauthenticated("identity.sign_in_required"))

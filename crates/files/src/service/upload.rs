@@ -147,10 +147,13 @@ impl Files {
         Ok(upload(&row))
     }
 
-    /// An upload of the actor's that still accepts work.
+    /// An upload of the actor's that still accepts work, while the actor holds the permission it was opened with.
     async fn own_upload(&self, actor: &Actor, id: UploadId) -> Result<PgRow> {
         let row = sqlx::query(sql(format!(
-            "select {UPLOAD_COLUMNS}, expires_at < now() as expired from {} where id = $1",
+            "select {UPLOAD_COLUMNS}, expires_at < now() as expired,
+                 (select upload_permission from {} where code = area_code) as upload_permission
+             from {} where id = $1",
+            self.table("area"),
             self.table("upload")
         )))
         .bind(id.as_uuid())
@@ -159,6 +162,10 @@ impl Files {
         .map_err(kampus_db::classify)?
         .filter(|r| principal(actor) == Some(r.get("uploader")))
         .ok_or_else(|| Error::not_found("files.upload_not_found"))?;
+        let permission: String = row.get("upload_permission");
+        self.access
+            .require(actor, &permission, ScopeId::from_uuid(row.get("scope_id")))
+            .await?;
         if row.get::<Option<uuid::Uuid>, _>("file_id").is_some() {
             return Err(Error::conflict("files.upload_completed"));
         }

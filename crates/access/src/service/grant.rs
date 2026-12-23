@@ -260,12 +260,16 @@ impl Access {
     }
 
     /// Whether a principal holds a role now in a scope or in a scope above it, by any origin; for modules
-    /// that ask someone of a role to decide something.
+    /// that ask someone of a role to decide something. An API token carries permissions and never the roles of its
+    /// account.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn holds_role(&self, principal: PrincipalId, role: RoleId, scope: ScopeId) -> Result<bool> {
+        if super::acting::limited(principal) {
+            return Ok(false);
+        }
         sqlx::query_scalar(sql(format!(
             "select exists (select 1 from {} g join {} c on c.ancestor_id = g.scope_id
              where c.descendant_id = $3 and g.principal_id = $1 and g.role_id = $2

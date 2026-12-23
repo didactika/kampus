@@ -685,7 +685,7 @@ async fn a_token_gets_nothing_from_the_routes_that_do_not_ask_what_it_carries() 
         (
             "/api/v1/privacy/policies/terms/acceptance",
             acceptance,
-            StatusCode::UNAUTHORIZED,
+            StatusCode::FORBIDDEN,
         ),
     ] {
         let answer = site.call(Method::POST, path, None, &headers, Some(body)).await;

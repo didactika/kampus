@@ -101,6 +101,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Access: an API token that carried nothing could still read and change what its account has as a person: the inbox, the conversations, the preferences and devices of notify, the personal calendar and its feeds, and the approval of a completion criterion by role. All of it is now refused to every token (`access.token_personal`), as the routes that manage credentials are, and a file uploaded and not attached yet asks again for the permission of its area.
 - Dependencies updated within their ranges: `serde_json` 1.0.157, whose reading of hostile JSON could exhaust the stack (RUSTSEC-2026-0649, 0650 and 0659), and `lettre` with its corrections (RUSTSEC-2026-0665 and 0666).
 - Access: a `forbid` could be allowed again by an override in a lower scope, so whoever may override a role in a course could give it back what the campus forbids; it now stays, as the rules of access say.
 - Access: a request with an API token could do whatever its account may on every route that did not ask what the token carries. Every permission check now applies the limit of the token (rule `token_scope`, error `access.token_scope`), and a token created for another account carries only what whoever creates it holds.
@@ -133,6 +134,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Upgrade
 
+- Modules and plugins: a route on what a person has as themselves takes the layer `kampus_access::http::person_only`; `Caller::session()` with an API token answers 403 `access.token_personal` instead of 401.
 - The first start, or `kampus-server upgrade`, applies `identity` step 4 (messages asked for, counted with the attempts to sign in) and `events` step 2 (an index of the deliveries that wait). The job `identity.run_deletions` and the command `kampus-server identity run-deletions` are gone: `privacy.run`, every five minutes, deletes the accounts whose grace period ended. A worker runs a quarter of `database.pool_size` jobs at once, and as many deliveries.
 - For modules: a listener that answers `not_found` closes its delivery; `kampus_module::run` runs work so that a panic is an outcome; `Worker::with_runners` and `Dispatcher::with_runners` say how many run at once; `kampus_access::within_token` serves work under the limit of a token.
 - The first start, or `kampus-server upgrade`, applies `access` step 3 (an index of scopes by kind and frozen state) and `courses` step 5 (the catalogue of a campus: the folded texts of every course and category, written for the existing rows in chunks, the configuration of catalogues and saved searches).
