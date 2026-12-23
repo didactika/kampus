@@ -1138,6 +1138,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "builder.rule.submit": "La persona entrega algo",
   "builder.rule.view": "La persona lo ve",
   "builder.save": "Guardar",
+  "builder.section.access.lead": "Quién puede abrir la sección y todo su contenido. Estas condiciones se suman a las de cada actividad.",
   "builder.section.add": "Añadir una sección",
   "builder.section.added": "Sección añadida.",
   "builder.section.create": "Añadir",

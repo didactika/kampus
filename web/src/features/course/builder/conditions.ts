@@ -117,6 +117,12 @@ export function accessOf(conditions: Conditions | null): Access {
   return conditions ? { listed: listOf(conditions.tree), shown: conditions.show_when_unmet } : { listed: { combine: "all", conditions: [] }, shown: true };
 }
 
+/** What the API keeps of an access: nothing without conditions, and nothing to write for a tree the editor cannot show. */
+export function conditionsOf(access: Access | null): Conditions | null | undefined {
+  if (!access?.listed) return undefined;
+  return access.listed.conditions.length ? { show_when_unmet: access.shown, tree: treeOf(access.listed) } : null;
+}
+
 /** The tree of a list. */
 export function treeOf(listed: Listed): Node {
   return {
