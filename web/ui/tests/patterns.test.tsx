@@ -44,7 +44,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, ProgressRing, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -144,6 +144,24 @@ describe("what may be done with the rows chosen", () => {
     await expect.element(screen.getByRole("toolbar", { name: "Actions on the rows" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Clear the selection" }));
     expect(screen.container.querySelector('[role="toolbar"]')).toBeNull();
+  });
+});
+
+describe("what is wider than its place", () => {
+  it("is reached and scrolled with the keyboard only while something does not show", async () => {
+    const region = (width: number) => (
+      <KampusThemeProvider>
+        <div style={{ inlineSize: 200 }}>
+          <ScrollRegion label="Grades">
+            <div style={{ inlineSize: width }}>Physics</div>
+          </ScrollRegion>
+        </div>
+      </KampusThemeProvider>
+    );
+    const screen = await render(region(600));
+    await expect.element(screen.getByRole("region", { name: "Grades" })).toHaveAttribute("tabindex", "0");
+    await screen.rerender(region(100));
+    await expect.poll(() => screen.container.querySelector('[role="region"]')).toBeNull();
   });
 });
 

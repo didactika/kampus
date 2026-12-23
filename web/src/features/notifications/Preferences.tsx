@@ -53,7 +53,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Icon } from "@kampus/ui";
+import { Icon, ScrollRegion } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import type { Preference } from "../../api/types";
@@ -91,7 +91,7 @@ export function Preferences({ preferences }: { readonly preferences: readonly Pr
         {types.length === 0 ? (
           <EmptyState icon="tune" message={t("prefs.empty")} />
         ) : (
-          <Box sx={{ overflowX: "auto" }}>
+          <ScrollRegion label={t("prefs.title")}>
             <Table>
               <TableHead>
                 <TableRow>
@@ -146,7 +146,7 @@ export function Preferences({ preferences }: { readonly preferences: readonly Pr
                 })}
               </TableBody>
             </Table>
-          </Box>
+          </ScrollRegion>
         )}
       </Card>
     </>

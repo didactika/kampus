@@ -54,7 +54,7 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ConfirmDialog, PillSelect, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
@@ -126,7 +126,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
           {t("participants.remove")}
         </Button>
       </SelectionBar>
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+      <ScrollRegion framed label={t("participants.title")}>
         <Table size="small" aria-label={t("participants.title")}>
           <TableHead>
             <TableRow>
@@ -198,7 +198,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
       {pager}
       <EnrolDialog
         campus={campus}

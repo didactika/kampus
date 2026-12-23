@@ -41,7 +41,6 @@
  * place, overridden, locked, hidden, left out of the totals and read with their history; people found by name.
  */
 
-import Box from "@mui/material/Box";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -55,7 +54,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, TextField } from "@kampus/ui";
+import { Button, Row, RowList, ScrollRegion, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -110,7 +109,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
           {t("grades.hint")}
         </Typography>
       </Stack>
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflow: "auto", maxBlockSize: "70vh", bgcolor: "background.paper" }}>
+      <ScrollRegion framed tall label={t("grades.report")}>
         <Table size="small" stickyHeader aria-label={t("grades.report")}>
           <TableHead>
             <TableRow>
@@ -176,7 +175,7 @@ export function GraderReport({ records, rows, names }: { readonly records: reado
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
       {pager}
       <FormDialog
         open={overriding !== null}

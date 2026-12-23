@@ -39,7 +39,6 @@
  * unless they choose otherwise, and whether they may choose. Each change is saved at once.
  */
 
-import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -52,7 +51,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Icon, SectionCard } from "@kampus/ui";
+import { Icon, ScrollRegion, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -91,7 +90,7 @@ export function Defaults({ campus, types, defaults }: DefaultsProps) {
 
   return (
     <SectionCard icon="notifications" title={t("admin.notifications.defaults")} lead={t("admin.notifications.defaults.lead")}>
-      <Box sx={{ overflowX: "auto" }}>
+      <ScrollRegion label={t("admin.notifications.defaults")}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -135,7 +134,7 @@ export function Defaults({ campus, types, defaults }: DefaultsProps) {
             ))}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
     </SectionCard>
   );
 }

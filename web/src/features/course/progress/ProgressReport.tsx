@@ -42,7 +42,6 @@
  * reader may do is offered, and a criterion that rests on a grade the reader does not see is told as such.
  */
 
-import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -57,7 +56,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
+import { Button, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -129,7 +128,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
           {t("tracking.truncated", { n: rows.length })}
         </Typography>
       ) : null}
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflow: "auto", maxBlockSize: "70vh", bgcolor: "background.paper" }}>
+      <ScrollRegion framed tall label={t("tracking.report")}>
         <Table size="small" stickyHeader aria-label={t("tracking.report")}>
           <TableHead>
             <TableRow>
@@ -199,7 +198,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
       {pager}
       {modules.length === 0 && rows.length ? (
         <Typography variant="body2" color="text.secondary">

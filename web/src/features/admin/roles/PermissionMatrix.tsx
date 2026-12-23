@@ -53,7 +53,7 @@ import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Icon, TextField } from "@kampus/ui";
+import { Icon, ScrollRegion, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
@@ -121,7 +121,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
         }
         width="medium"
       />
-      <Box sx={{ overflow: "auto", maxBlockSize: "70vh", border: 1, borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+      <ScrollRegion framed tall label={t("admin.page.roles")}>
         <Box component="table" sx={{ borderCollapse: "separate", borderSpacing: 0, minInlineSize: "100%", "& th, & td": { borderBottom: 1, borderColor: "divider" } }}>
           <Box component="thead" sx={{ position: "sticky", top: 0, zIndex: 2, bgcolor: "background.paper" }}>
             <tr>
@@ -213,7 +213,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
             ])}
           </tbody>
         </Box>
-      </Box>
+      </ScrollRegion>
       <Menu anchorEl={open?.anchor} open={Boolean(open)} onClose={() => setOpen(null)}>
         {CHOICES.map((choice) => (
           <MenuItem key={choice} selected={choice === current} onClick={() => choose(choice)}>

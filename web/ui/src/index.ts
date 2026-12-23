@@ -59,6 +59,7 @@ export * from "./patterns/Pager";
 export * from "./patterns/PillSelect";
 export * from "./patterns/ProgressRing";
 export * from "./patterns/RowList";
+export * from "./patterns/ScrollRegion";
 export * from "./patterns/SectionCard";
 export * from "./patterns/SelectionBar";
 export * from "./patterns/ViewToggle";

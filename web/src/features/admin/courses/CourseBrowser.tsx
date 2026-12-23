@@ -56,7 +56,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Button, Icon, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, Icon, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
@@ -289,7 +289,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                   {t("admin.courses.move")}
                 </Button>
               </SelectionBar>
-              <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+              <ScrollRegion framed label={t("admin.courses.of", { name: current.name })}>
                 <Table size="small" aria-label={t("admin.courses.of", { name: current.name })}>
                   <TableHead>
                     <TableRow>
@@ -362,7 +362,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
                     ) : null}
                   </TableBody>
                 </Table>
-              </Box>
+              </ScrollRegion>
             </Stack>
           )}
         </Box>
