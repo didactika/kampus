@@ -83,7 +83,7 @@ pub const MODULE: Module = Module {
 | `src/observers/` | `mod.rs` with `LISTENERS` and their handlers, which call the services | when it has any |
 | `src/settings/` | `mod.rs` with `SETTINGS`, kept per scope, and `preferences.rs` with the per-person preferences (type and default) | when it has any |
 | `src/http/` | `mod.rs` with `routes`, and one file per area of routes with their request and response types | when it has any |
-| `src/privacy/` | Its export and erase handlers (DEC-061) | from the privacy module (T-C.12) |
+| `src/privacy/` | `mod.rs` with `HANDLERS`: what personal data it keeps, how it is exported, erased and purged (DEC-061) | when it keeps the id of an account |
 | `tests/` | Integration tests against the real ports, one test per business rule or use case | yes |
 | `web/` | Its part of the web client (DEC-004) | from the web client (T-C.13) |
 | `lang/` | Its messages (DEC-062) | from the i18n module |

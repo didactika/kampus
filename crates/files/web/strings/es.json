@@ -1,3 +1,4 @@
 {
-  "files.quota.manage.permission": "Fijar cuotas de archivos"
+  "files.quota.manage.permission": "Fijar cuotas de archivos",
+  "files.uploads.data": "Archivos subidos y el espacio que ocupan"
 }

@@ -52,6 +52,7 @@ mod courses;
 mod customise;
 mod doors;
 mod enrol;
+mod erasure;
 mod files;
 mod furnished;
 mod http;

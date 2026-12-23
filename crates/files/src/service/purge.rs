@@ -121,7 +121,7 @@ impl Files {
     }
 
     /// Deletes a file unless it was attached, or taken away, since it was listed.
-    async fn remove_unattached(&self, id: uuid::Uuid) -> Result<bool> {
+    pub(crate) async fn remove_unattached(&self, id: uuid::Uuid) -> Result<bool> {
         let mut tx = self.db.begin().await?;
         let held = sqlx::query(sql(format!(
             "select 1 from {} where id = $1 and not attached for update skip locked",
