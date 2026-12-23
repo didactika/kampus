@@ -42,22 +42,27 @@ import Card from "@mui/material/Card";
 
 import { Button } from "@kampus/ui";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { Component, type ReactNode } from "react";
+import { Component, startTransition, type ReactNode } from "react";
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 
-/** `<WidgetFailed />`: what stands in the place of a widget that failed, with a way to ask for the page again. */
-export function WidgetFailed() {
+/** `<WidgetFailed onRetry={…} />`: what stands in the place of a widget that failed, with a way to ask for the page again; `onRetry` goes with it. */
+export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
   const { t } = useI18n();
   const router = useRouter();
+  const again = () =>
+    startTransition(() => {
+      router.refresh();
+      onRetry?.();
+    });
   return (
     <Card role="alert">
       <EmptyState
         icon="error"
         message={t("widget.failed")}
         action={
-          <Button variant="text" size="small" icon="refresh" onClick={() => router.refresh()}>
+          <Button variant="text" size="small" icon="refresh" onClick={again}>
             {t("error.retry")}
           </Button>
         }
@@ -77,6 +82,6 @@ export class WidgetBoundary extends Component<{ readonly children: ReactNode }, 
   }
 
   override render() {
-    return this.state.failed ? <WidgetFailed /> : this.props.children;
+    return this.state.failed ? <WidgetFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }
