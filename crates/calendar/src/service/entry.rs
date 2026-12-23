@@ -339,7 +339,6 @@ impl Calendar {
         fields: EntryFields,
         expected_version: Option<i32>,
     ) -> Result<Entry> {
-        let ok = checked(&fields)?;
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
         self.require_changing(&mut tx, actor, &stored).await?;
@@ -349,6 +348,7 @@ impl Calendar {
                     .with_param("version", stored.version.to_string()),
             );
         }
+        let ok = checked(&fields)?;
         if fields.group != stored.group {
             self.check_group(&mut tx, stored.scope, fields.group).await?;
         }
