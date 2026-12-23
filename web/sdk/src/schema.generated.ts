@@ -1528,7 +1528,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The logo and the mark that apply in a scope, with links to read them */
+        /** The name, the logo and the mark that apply in a scope, with links to read them */
         get: operations["get_customise_scopes_scope_brand"];
         put?: never;
         post?: never;
@@ -3079,6 +3079,23 @@ export type paths = {
         post?: never;
         /** Go back to the template a module ships */
         delete: operations["delete_notify_campuses_id_templates_type_code_channel_locale"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify/campuses/{id}/templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** How a notification would look by mail, with the brand of the campus */
+        post: operations["post_notify_campuses_id_templates_preview"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4811,6 +4828,13 @@ export type components = {
             title: string;
             /** @description Its type. */
             type: string;
+        };
+        /** @description The brand that applies in a scope. */
+        Brand: {
+            /** @description Its logo and its mark. */
+            assets: components["schemas"]["BrandView"][];
+            /** @description The name the campus goes by. */
+            name: string;
         };
         /** @description A kind of asset of the brand. */
         BrandKind: "logo" | "mark";
@@ -7155,6 +7179,15 @@ export type components = {
             required_by: string[];
             /** @description The courses it requires first. */
             requires: string[];
+        };
+        /** @description How a notification would look by mail. */
+        Preview: {
+            /** @description Its page, with its pictures written into it. */
+            html: string;
+            /** @description Its subject. */
+            subject: string;
+            /** @description Its text. */
+            text: string;
         };
         /** @description The problem details (RFC 9457) every error is answered with, as `application/problem+json`. */
         Problem: {
@@ -14253,7 +14286,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BrandView"][];
+                    "application/json": components["schemas"]["Brand"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19473,6 +19506,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_notify_campuses_id_templates_preview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The text, with placeholders taken from the notification. */
+                    body: string;
+                    /** @description The channel, `email` or `push`. */
+                    channel: string;
+                    /** @description The language, such as `es`. */
+                    locale: string;
+                    /** @description The subject, or the title of a push notification, with placeholders like `{{summary}}`. */
+                    subject: string;
+                    /** @description The type. */
+                    type: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

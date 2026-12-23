@@ -59,6 +59,9 @@ pub(crate) const PASSWORD: &str = "a-long-sentence-nobody-guesses";
 /// The address of the site.
 pub(crate) const SITE: &str = "http://kampus.test";
 
+/// The address of its web client.
+pub(crate) const CLIENT: &str = "http://campus.kampus.test";
+
 /// An installed site with its first administrator.
 pub(crate) struct Site {
     /// The router of the process.
@@ -113,6 +116,16 @@ pub(crate) async fn site() -> Site {
 
 /// Installs a site whose pool holds `size` connections.
 pub(crate) async fn site_with_pool(size: u32) -> Site {
+    site_with(size, None).await
+}
+
+/// Installs a site that sends its mail through a mailer.
+pub(crate) async fn site_with_mailer(mailer: Arc<dyn kampus_mail::Mailer>) -> Site {
+    site_with(4, Some(mailer)).await
+}
+
+/// Installs a site on a pool of `size` connections, with a mailer or keeping its notices in memory.
+async fn site_with(size: u32, mailer: Option<Arc<dyn kampus_mail::Mailer>>) -> Site {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("a{}_", &simple[simple.len() - 6..]).parse().unwrap();
@@ -131,6 +144,8 @@ pub(crate) async fn site_with_pool(size: u32) -> Site {
     let courier = Arc::new(MemoryCourier::default());
     let services = Services::build(Parts {
         storage: ports.storage.clone(),
+        mailer,
+        client_url: Some(CLIENT.to_owned()),
         password_cost: Some(PasswordCost {
             memory_kib: 64,
             iterations: 1,

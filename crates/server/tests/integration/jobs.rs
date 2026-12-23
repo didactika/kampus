@@ -54,6 +54,7 @@ async fn the_jobs_of_every_module_run_with_the_services_of_the_server() {
     let declared: Vec<&str> = MODULES
         .iter()
         .flat_map(|m| m.jobs.iter().map(|j| j.code))
+        .filter(|code| *code != kampus_identity::jobs::DELIVER_NOTICE)
         .collect();
     for code in &declared {
         tasks.enqueue(code, &json!({}), None).await.unwrap();

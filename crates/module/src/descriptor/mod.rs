@@ -125,6 +125,9 @@ pub struct Module {
     pub activity_types: &'static [ActivityTypeDeclaration],
     /// The types of notification it declares, from `src/settings/notifications.rs`.
     pub notification_types: &'static [NotificationTypeDeclaration],
+    /// The texts of the module by language, for those the server says itself, as the mail of its notifications:
+    /// the content of the files of `web/strings`, each a JSON object of texts by key.
+    pub strings: &'static [(&'static str, &'static str)],
     /// The personal data it keeps and how to export it, from `src/privacy/mod.rs`.
     pub privacy_handlers: &'static [PrivacyHandlerDeclaration],
     /// The kinds of access condition it provides, from `src/settings/conditions.rs`.

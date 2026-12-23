@@ -140,6 +140,8 @@ pub struct Config {
     pub role: Role,
     /// The public address of the site, used in links and mail; set for roles that serve the API.
     pub site_url: Option<String>,
+    /// The public address of the web client, which the links of mail lead to; that of the site when not set.
+    pub client_url: Option<String>,
     /// The address the HTTP listener binds to.
     pub http_address: SocketAddr,
     /// The connection to the database.
@@ -225,6 +227,17 @@ impl<F: Fn(&str) -> Option<String>> Reader<'_, F> {
                 crate::http::client::TrustedProxies::default()
             }),
         }
+    }
+
+    /// The public address of the web client, when it is not served at the address of the site.
+    fn client_url(&mut self) -> Option<String> {
+        let url = self.value("site.client_url");
+        if let Some(url) = &url
+            && !(url.starts_with("https://") || url.starts_with("http://"))
+        {
+            self.fail("site.client_url", "url");
+        }
+        url
     }
 
     /// The `[server]` section and the site's address.
@@ -433,6 +446,7 @@ impl Config {
             fields,
         };
         let (role, site_url, http_address, upgrade_on_start) = reader.server();
+        let client_url = reader.client_url();
         let trusted_proxies = reader.trusted_proxies();
         let runs_services = matches!(role, Role::Server | Role::Worker | Role::All);
         let (database_url, database_prefix, database_pool_size) = reader.database();
@@ -450,6 +464,7 @@ impl Config {
         Ok(Self {
             role,
             site_url,
+            client_url,
             http_address,
             database_url,
             database_prefix,

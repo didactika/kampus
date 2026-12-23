@@ -62,6 +62,10 @@ pub const MODULE: Module = Module {
     file_areas: &[],
     activity_types: &[],
     notification_types: crate::settings::notifications::TYPES,
+    strings: &[
+        ("en", include_str!("../web/strings/en.json")),
+        ("es", include_str!("../web/strings/es.json")),
+    ],
     privacy_handlers: crate::privacy::HANDLERS,
     condition_kinds: crate::settings::conditions::KINDS,
     progress_rules: &[],

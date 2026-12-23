@@ -55,6 +55,7 @@ docker compose run --rm -it server install
 | Key | Variable | Used by | Default | Description |
 | --- | --- | --- | --- | --- |
 | `site.url` | `KAMPUS_SITE_URL` | server | required | The public address of the site, used in links and mail |
+| `site.client_url` | `KAMPUS_SITE_CLIENT_URL` | server | the address of the site | The public address of the web client, which the links of mail lead to, when it is not served at the address of the site |
 | `server.role` | `KAMPUS_SERVER_ROLE` | all | `all` | `server`, `worker`, `scheduler` or `all` |
 | `server.http_address` | `KAMPUS_SERVER_HTTP_ADDRESS` | all | `0.0.0.0:8080` | The address of the HTTP listener |
 | `server.upgrade_on_start` | `KAMPUS_SERVER_UPGRADE_ON_START` | all | `false` | Apply pending upgrades when the process starts |

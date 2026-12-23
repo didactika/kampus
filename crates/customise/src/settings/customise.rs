@@ -38,7 +38,7 @@ use kampus_module::{
     Grid, MenuKindDeclaration, PageKindDeclaration, ScopeKind, SettingDeclaration, ValueKind,
 };
 
-use crate::permissions::{LANGUAGE_MANAGE, LAYOUT_MANAGE};
+use crate::permissions::{LANGUAGE_MANAGE, LAYOUT_MANAGE, THEME_MANAGE};
 
 /// The languages installed, by tag, separated by commas: only they are spoken and offered. The platform gives them to
 /// every campus, and a campus may offer its own when the platform does not lock them.
@@ -50,6 +50,12 @@ pub const DEFAULT_LANGUAGE: &str = "customise.default_language";
 /// The sizes of page a list offers when it sets none of its own, separated by commas; All is added to lists short
 /// enough for it.
 pub const PAGE_SIZES: &str = "customise.page_sizes";
+
+/// The name a campus goes by where it speaks for itself, as at the top of its mail.
+pub const NAME: &str = "customise.name";
+
+/// The name of a campus that sets none.
+pub const PRODUCT: &str = "Kampus";
 
 /// The sizes of page lists offer when they set none of their own.
 pub const DEFAULT_PAGE_SIZES: &[u32] = &[12, 24, 48, 96];
@@ -79,6 +85,18 @@ pub fn page_sizes(value: &serde_json::Value) -> Vec<u32> {
 /// The settings of customisation: the languages of the site, managed from their own page of the administration, and
 /// the sizes of page of lists.
 pub const SETTINGS: &[SettingDeclaration] = &[
+    SettingDeclaration {
+        key: NAME,
+        summary: "The name of the campus, as its mail and its pages tell it",
+        group: "page.theme",
+        kind: ValueKind::Text {
+            max: 80,
+            default: PRODUCT,
+        },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: THEME_MANAGE,
+        restart_required: false,
+    },
     SettingDeclaration {
         key: PAGE_SIZES,
         summary: "The sizes of page lists offer, separated by commas, when they set none of their own",

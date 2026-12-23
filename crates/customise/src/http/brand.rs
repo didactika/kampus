@@ -56,9 +56,9 @@ use crate::{BrandKind, service::principal};
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/scopes/{scope}/brand",
-        "The logo and the mark that apply in a scope, with links to read them",
+        "The name, the logo and the mark that apply in a scope, with links to read them",
     )
-    .returns::<Vec<BrandView>>(),
+    .returns::<Brand>(),
     Operation::put(
         "/scopes/{scope}/brand/{kind}",
         "Set the logo or the mark of a scope from an uploaded file, or take it away with null",
@@ -72,6 +72,15 @@ pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/scopes/{scope}/brand", get(brand))
         .route("/scopes/{scope}/brand/{kind}", put(set))
+}
+
+/// The brand that applies in a scope.
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+struct Brand {
+    /// The name the campus goes by.
+    name: String,
+    /// Its logo and its mark.
+    assets: Vec<BrandView>,
 }
 
 /// An asset of the brand that applies in a scope.
@@ -126,7 +135,11 @@ async fn brand(
             url: link.url,
         });
     }
-    Ok(Json(views).into_response())
+    Ok(Json(Brand {
+        name: shared.customise()?.name(scope).await?,
+        assets: views,
+    })
+    .into_response())
 }
 
 /// Sets or takes away the logo or the mark of a scope.

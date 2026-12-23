@@ -42,6 +42,9 @@ use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
 use crate::Identity;
 
+/// The job that delivers a notice left in the queue.
+pub const DELIVER_NOTICE: &str = "identity.deliver_notice";
+
 /// The jobs of identity.
 pub const JOBS: &[JobDeclaration] = &[
     JobDeclaration {
@@ -61,6 +64,15 @@ pub const JOBS: &[JobDeclaration] = &[
         timeout_seconds: 1800,
         concurrency: Some("all"),
         run: run_deletions,
+    },
+    JobDeclaration {
+        code: DELIVER_NOTICE,
+        summary: "Deliver a notice to the owner of an account, such as an invitation",
+        max_attempts: 6,
+        backoff_seconds: 30,
+        timeout_seconds: 60,
+        concurrency: None,
+        run: run_notice,
     },
 ];
 
@@ -91,5 +103,15 @@ fn run_deletions(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         run.services.service::<Identity>()?.run_due_deletions().await?;
         Ok(())
+    })
+}
+
+/// Delivers the notice of a job.
+fn run_notice(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services
+            .service::<Identity>()?
+            .deliver_queued(run.payload)
+            .await
     })
 }

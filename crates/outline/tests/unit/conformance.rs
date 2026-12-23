@@ -69,6 +69,7 @@ fn plugin(name: &'static str, outlines: &'static [OutlineDeclaration]) -> Module
         file_areas: &[],
         activity_types: &[],
         notification_types: &[],
+        strings: &[],
         privacy_handlers: &[],
         condition_kinds: &[],
         progress_rules: &[],

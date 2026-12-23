@@ -41,8 +41,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kampus_common::{AdapterSettings, Error, FieldError, Result};
 use kampus_mail::{Mail, Mailer};
-use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
+use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
@@ -103,21 +103,48 @@ impl Smtp {
         })
     }
 
-    /// The message of a mail, from the sender of this server.
+    /// The message of a mail, from the sender of this server: its text alone, or its text and its page as
+    /// alternatives, the page with the pictures it shows.
     fn message(&self, mail: &Mail) -> Result<Message> {
+        let invalid = |_| Error::validation("mail.invalid", vec![FieldError::new("to", "email")]);
         let mut builder = Message::builder()
             .from(self.from.clone())
             .subject(mail.subject())
-            .date_now()
-            .header(ContentType::TEXT_PLAIN);
+            .date_now();
         for to in mail.to() {
             builder = builder.to(to
                 .parse()
                 .map_err(|_| Error::validation("mail.invalid", vec![FieldError::new("to", "email")]))?);
         }
+        let Some(page) = mail.page() else {
+            return builder
+                .header(ContentType::TEXT_PLAIN)
+                .body(mail.text().to_owned())
+                .map_err(invalid);
+        };
+        if mail.pictures().is_empty() {
+            return builder
+                .multipart(MultiPart::alternative_plain_html(
+                    mail.text().to_owned(),
+                    page.to_owned(),
+                ))
+                .map_err(invalid);
+        }
+        let mut related = MultiPart::related().singlepart(SinglePart::html(page.to_owned()));
+        for picture in mail.pictures() {
+            let kind = ContentType::parse(&picture.media_type).map_err(|_| {
+                Error::validation("mail.invalid", vec![FieldError::new("pictures", "media_type")])
+            })?;
+            related = related
+                .singlepart(Attachment::new_inline(picture.name.clone()).body(picture.content.clone(), kind));
+        }
         builder
-            .body(mail.text().to_owned())
-            .map_err(|_| Error::validation("mail.invalid", vec![FieldError::new("to", "email")]))
+            .multipart(
+                MultiPart::alternative()
+                    .singlepart(SinglePart::plain(mail.text().to_owned()))
+                    .multipart(related),
+            )
+            .map_err(invalid)
     }
 }
 
