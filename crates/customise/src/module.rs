@@ -68,7 +68,7 @@ pub const MODULE: Module = Module {
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
     jobs: crate::jobs::JOBS,
-    schedules: &[],
+    schedules: crate::jobs::SCHEDULES,
     routes: Some(crate::http::routes),
     operations: crate::http::OPERATIONS,
 };

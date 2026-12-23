@@ -236,3 +236,37 @@ async fn a_failing_action_is_recorded_and_published_and_the_actions_before_it_st
     assert_eq!(published, 1);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_scope_writes_a_bounded_number_of_rules_and_their_runs_go_with_time() {
+    let w = world().await;
+    let c = &w.customise;
+    for n in 0..100 {
+        c.create_rule(&w.admin, w.course, noting(&n.to_string()))
+            .await
+            .unwrap();
+    }
+    let beyond = c
+        .create_rule(&w.admin, w.course, noting("more"))
+        .await
+        .unwrap_err();
+    assert_eq!(beyond.code(), "customise.rule_limit");
+    let services = ServiceContext::default();
+    let (old, new) = (happened(w.course, "low", 0), happened(w.course, "low", 0));
+    for event in [&old, &new] {
+        assert_eq!(c.run_rules(event, &services).await.unwrap(), 100);
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.rule_run set at = now() - interval '91 days' where event = $1",
+        w.db.prefix().schema("customise")
+    )))
+    .bind(old.id)
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(c.purge().await.unwrap().runs, 100);
+    let rule = c.rules(w.course).await.unwrap()[0].id;
+    let left = c.rule_runs(rule).await.unwrap();
+    assert_eq!(left.iter().map(|r| r.event).collect::<Vec<_>>(), [new.id]);
+    w.drop().await;
+}

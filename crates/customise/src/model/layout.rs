@@ -86,10 +86,11 @@ impl Placement {
     /// Whether it shares a cell with another.
     #[must_use]
     pub fn overlaps(&self, other: &Self) -> bool {
-        self.x < other.x + other.w
-            && other.x < self.x + self.w
-            && self.y < other.y + other.h
-            && other.y < self.y + self.h
+        // Compared before anything is checked, so an end may lie beyond what a cell counts.
+        let meet = |a: u16, along: u16, b: u16, other: u16| {
+            u32::from(a) < u32::from(b) + u32::from(other) && u32::from(b) < u32::from(a) + u32::from(along)
+        };
+        meet(self.x, self.w, other.x, other.w) && meet(self.y, self.h, other.y, other.h)
     }
 }
 

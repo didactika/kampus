@@ -42,8 +42,8 @@ use kampus_module::{Event, RuleActionRun, ServiceContext};
 use serde_json::json;
 use sqlx::Row;
 
-use super::rule::with_defaults;
-use crate::{Customise, Rule, RuleAction, RuleId, sql};
+use super::rule::{COLUMNS, rule, with_defaults};
+use crate::{Customise, Rule, RuleAction, sql};
 
 /// The longest chain of events rules react to: an event further down a chain runs no rule.
 pub const MAX_RULE_DEPTH: u8 = 5;
@@ -60,14 +60,26 @@ impl Customise {
             return Ok(0);
         }
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        // Every event of the installation comes here, and most trigger no rule.
+        let any: bool = sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {} where enabled and trigger = $1)",
+            self.table("rule")
+        )))
+        .bind(&event.code)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if !any {
+            return Ok(0);
+        }
         let depths = match self.depths(&mut conn, ScopeId::from_uuid(scope)).await {
             Ok(depths) => depths,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(0),
             Err(e) => return Err(e),
         };
         let ids: Vec<uuid::Uuid> = depths.keys().copied().collect();
-        let rules: Vec<RuleId> = sqlx::query_scalar(sql(format!(
-            "select id from {} where enabled and trigger = $1 and scope_id = any($2) order by created_at, id",
+        let rules: Vec<Rule> = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where enabled and trigger = $1 and scope_id = any($2) order by created_at, id",
             self.table("rule")
         )))
         .bind(&event.code)
@@ -75,14 +87,13 @@ impl Customise {
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?
-        .into_iter()
-        .map(RuleId::from_uuid)
+        .iter()
+        .map(rule)
         .collect();
         drop(conn);
         let mut evaluated = 0;
-        for id in rules {
-            let rule = self.rule(id).await?;
-            if self.run_rule(&rule, event, services).await? {
+        for rule in &rules {
+            if self.run_rule(rule, event, services).await? {
                 evaluated += 1;
             }
         }

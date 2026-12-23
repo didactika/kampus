@@ -652,3 +652,38 @@ async fn the_vocabulary_of_rules_lists_the_events_of_the_build_with_their_fields
     );
     site.drop().await;
 }
+
+#[tokio::test]
+async fn the_page_of_a_hidden_course_is_read_only_by_who_sees_the_course() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.course(&admin).await;
+    let (_, learner) = site.learner(&admin, "lea@example.org").await;
+    let read = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/courses/courses/{course}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    let path = format!(
+        "/api/v1/customise/scopes/{}/layouts/courses.course",
+        read.body["scope"].as_str().unwrap()
+    );
+    let shown = site.call(Method::GET, &path, Some(&learner), &[], None).await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.course set visibility = 'hidden'",
+        site.db.prefix().schema("courses")
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    let hidden = site.call(Method::GET, &path, Some(&learner), &[], None).await;
+    assert_eq!(hidden.status, StatusCode::NOT_FOUND, "{}", hidden.body);
+    let arranged = site.call(Method::GET, &path, Some(&admin), &[], None).await;
+    assert_eq!(arranged.status, StatusCode::OK, "{}", arranged.body);
+    site.drop().await;
+}
