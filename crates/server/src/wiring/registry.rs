@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 //! The modules of this build, in dependency order, written by `tools/repo-check --fix` from
-//! the module crates and `crates/server/modules.toml`. Do not edit by hand.
+//! the module crates. Do not edit by hand.
 
 /// Every module of this build.
 pub const MODULES: &[&kampus_module::Module] = &[
@@ -63,6 +63,14 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_widget_text::MODULE,
     &kampus_widget_upcoming::MODULE,
     &kampus_widget_welcome::MODULE,
+];
+
+/// The plugin types with a crate of their own.
+pub const TYPES: &[&str] = &[
+    kampus_activity::TYPE,
+    kampus_local::TYPE,
+    kampus_outline::TYPE,
+    kampus_widget::TYPE,
 ];
 
 /// The packages of the modules that come from outside the repository.
