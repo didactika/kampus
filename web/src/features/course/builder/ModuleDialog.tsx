@@ -64,7 +64,7 @@ import { useAction } from "../../shell/useAction";
 import { useRead, type Read } from "../../shell/useRead";
 import { saveModule } from "./builder-api";
 import { ConditionsEditor, type Referable } from "./ConditionsEditor";
-import { listOf, treeOf, type Listed, type Node } from "./conditions";
+import { type Access, accessOf, type Conditions, treeOf } from "./conditions";
 import { typeName, type ModuleType } from "./types";
 
 /** What a course module may require of a person, in order. */
@@ -75,13 +75,6 @@ const MATERIAL_RULES: readonly string[] = ["manual", "view"];
 
 /** The tabs of the dialog. */
 const TABS = ["general", "access", "completion"] as const;
-
-/** Who may open a course module, as the dialog writes it. */
-interface Access {
-  /** The conditions as a list, or null for a tree too deep to show as one. */
-  readonly listed: Listed | null;
-  readonly shown: boolean;
-}
 
 /** The file of a material, or null when it has none. */
 async function fileOf(address: string): Promise<{ readonly name: string } | null> {
@@ -124,10 +117,10 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
 
   const own = module ? `/activities/course-modules/${module.id}` : null;
   const material = Boolean(type?.features.includes("files"));
-  const conditions = useRead<{ readonly show_when_unmet: boolean; readonly tree: Node }>(own && `${own}/conditions`);
+  const conditions = useRead<Conditions | null>(own && `${own}/conditions`);
   const required = useRead<readonly string[]>(module && `/progress/course-modules/${module.id}/rules`);
   const file = useRead(own && material ? `${own}/file` : null, fileOf);
-  const kept = useMemo<Access | null>(() => (conditions.data ? { listed: listOf(conditions.data.tree), shown: conditions.data.show_when_unmet } : null), [conditions.data]);
+  const kept = useMemo(() => (conditions.data === undefined ? null : accessOf(conditions.data)), [conditions.data]);
 
   // Only another course module starts the draft again: a refresh of the page while it is open keeps what is typed.
   useEffect(() => {
