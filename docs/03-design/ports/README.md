@@ -50,6 +50,7 @@ Every piece of infrastructure is a **port** (a Rust trait in a foundation crate)
 | Definitions | Each module declares its caches: name, key type, value type, time to live, and the events that invalidate them |
 | Levels | In-process (moka) in front of a shared cache (Redis or Valkey); without a shared cache only one instance may run, and the start checks it |
 | Invalidation | By event through the bus on every node, never by hand in the code that writes; a value is always recomputable from the database |
+| Health | A cache that does not answer never makes a process unready: every instance shares it, so all of them would leave at once for something they can do without. `/health/ready` answers `200` with `"degraded": ["cache: …"]` and the process says it in its log. A module that uses the cache treats its failure as a miss; what must fail closed keeps its count in the database, as the attempts to sign in do |
 | Extra operations | Counters with expiry (rate limits, RN-198) and short locks with a lease |
 | First adapters | in-process (`kampus-cache-moka`) and Redis or Valkey (`kampus-cache-redis`), composed in two levels by `Layered`. Next: Memcached |
 
