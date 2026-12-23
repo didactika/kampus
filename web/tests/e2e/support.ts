@@ -70,3 +70,51 @@ export async function expectAccessible(page: Page): Promise<void> {
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
+
+/** The pages of the client with an address of their own, for the account of the tests. */
+export const PAGES: readonly string[] = [
+  "/",
+  "/courses",
+  "/calendar",
+  "/calendar?view=week",
+  "/calendar?view=agenda",
+  "/messages",
+  "/admin/communication/notifications",
+  "/notifications",
+  "/notifications/preferences",
+  "/account",
+  "/account?tab=security",
+  "/account?tab=access",
+  "/account?tab=privacy",
+  "/admin/privacy/requests",
+  "/admin/privacy/holds",
+  "/admin/privacy/retention",
+  "/admin/privacy/policies",
+  "/admin",
+  "/admin/settings/identity",
+  "/admin/roles",
+  "/admin/roles/check",
+  "/admin/people",
+  "/admin/courses",
+  "/admin/courses/grading",
+  "/admin/people/methods",
+  "/admin/people/groups",
+  "/admin/settings/courses",
+  "/admin/settings/customise",
+  "/admin/appearance/theme",
+  "/admin/appearance/menus",
+  "/admin/appearance/templates",
+  "/admin/appearance/templates?kind=courses.course",
+  "/admin/appearance/catalogue",
+  "/admin/appearance/terms",
+  "/admin/appearance/features",
+  "/admin/appearance/fields",
+  "/admin/appearance/languages",
+  "/admin/automation/rules",
+  "/admin/automation/packages",
+];
+
+/** The pages of a course that whoever teaches it opens, in every tab. */
+export function coursePages(course: string): readonly string[] {
+  return ["/calendar", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+}

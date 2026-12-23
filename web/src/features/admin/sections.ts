@@ -107,7 +107,10 @@ export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
     {
       id: "courses",
       label: "admin.category.courses",
-      pages: [{ href: "/admin/courses", label: "admin.page.courses", icon: "school" }],
+      pages: [
+        { href: "/admin/courses", label: "admin.page.courses", icon: "school" },
+        { href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading" },
+      ],
     },
     {
       id: "appearance",

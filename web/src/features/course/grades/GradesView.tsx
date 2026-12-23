@@ -49,14 +49,16 @@ import { PageHeader } from "../../shell/PageHeader";
 import { ExportsPanel } from "./ExportsPanel";
 import { GradebookSetup } from "./GradebookSetup";
 import { GraderReport } from "./GraderReport";
+import { GradingPanel, type GradingPanelProps } from "./GradingPanel";
+import type { Showing } from "./show";
 import { type CategoryView, type ExportView, GRADE_TABS, type GradeTab, type RecordView, type ReportRow } from "./types";
 
 /** The icon of each tab. */
-const ICONS: Readonly<Record<GradeTab, string>> = { report: "grading", setup: "account_tree", exports: "download" };
+const ICONS: Readonly<Record<GradeTab, string>> = { report: "grading", setup: "account_tree", scales: "text_fields", exports: "download" };
 
 /** The props of `GradesView`. */
 export interface GradesViewProps {
-  readonly course: { readonly id: string; readonly full_name: string };
+  readonly course: { readonly id: string; readonly full_name: string; readonly scope: string };
   readonly tab: GradeTab;
   readonly records: readonly RecordView[];
   readonly categories: readonly CategoryView[];
@@ -64,10 +66,14 @@ export interface GradesViewProps {
   readonly rows: readonly ReportRow[];
   readonly names: Readonly<Record<string, string>>;
   readonly exports: readonly ExportView[];
+  /** How the course shows its grades, with every version of a scale they were given with. */
+  readonly showing: Showing;
+  /** The scales offered to its records, for the tabs that need them, and the settings of how grades are shown. */
+  readonly grading: Pick<GradingPanelProps, "scales" | "settings" | "installed">;
 }
 
 /** `<GradesView course={course} tab="report" … />` */
-export function GradesView({ course, tab, records, categories, rows, names, exports }: GradesViewProps) {
+export function GradesView({ course, tab, records, categories, rows, names, exports, showing, grading }: GradesViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/grades`;
   return (
@@ -78,8 +84,9 @@ export function GradesView({ course, tab, records, categories, rows, names, expo
           <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`grades.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
         ))}
       </Tabs>
-      {tab === "report" ? <GraderReport records={records} rows={rows} names={names} /> : null}
-      {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} /> : null}
+      {tab === "report" ? <GraderReport records={records} rows={rows} names={names} showing={showing} /> : null}
+      {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} scales={grading.scales} used={showing.scales} /> : null}
+      {tab === "scales" ? <GradingPanel scope={course.scope} name={course.full_name} letters={showing.letters ?? null} {...grading} /> : null}
       {tab === "exports" ? <ExportsPanel course={course.id} exports={exports} /> : null}
     </Stack>
   );

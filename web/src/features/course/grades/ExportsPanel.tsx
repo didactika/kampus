@@ -63,7 +63,7 @@ export function ExportsPanel({ course, exports }: { readonly course: string; rea
   const [inactive, setInactive] = useState(false);
 
   // An export is made in the background: the page is read again until none is on its way.
-  const waiting = exports.some((item) => !item.file && item.state !== "failed");
+  const waiting = exports.some((item) => item.state === "pending");
   usePolling(async () => router.refresh(), waiting ? EVERY : null);
 
   const ask = () => run(() => browserApi(`/records/courses/${course}/exports`, { method: "POST", body: { include_inactive: inactive } }), { done: t("grades.export.asked"), refresh: true });
@@ -101,7 +101,7 @@ export function ExportsPanel({ course, exports }: { readonly course: string; rea
                     {t("grades.export.download")}
                   </Button>
                 ) : (
-                  <StatusBadge label={t(`grades.export.state.${item.state}`)} tone={item.state === "failed" ? "danger" : "info"} />
+                  <StatusBadge label={t(`grades.export.state.${item.state}`)} tone={item.state === "failed" ? "danger" : item.state === "expired" ? "neutral" : "info"} />
                 )
               }
             />

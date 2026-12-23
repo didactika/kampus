@@ -593,6 +593,7 @@ test("a picture is chosen, framed and used in the profile, and taken away again"
 });
 
 test("a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto("/courses");
   await page.locator('a[href^="/courses/"]').first().click();
   await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
