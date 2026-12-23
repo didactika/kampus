@@ -269,6 +269,29 @@ async fn deleting_a_course_gives_back_the_room_its_files_took() {
         "update {}.course set state = 'deletion_scheduled', deletion_due_at = now() - interval '1 hour'",
         site.db.prefix().schema("courses")
     )))
+    let whole = u64::try_from(PNG.len()).unwrap();
+    assert_eq!(served.headers[header::ACCEPT_RANGES], "bytes");
+    assert_eq!(served.headers[header::CONTENT_LENGTH], whole.to_string());
+    let ranged = async |range: &str| {
+        site.call(Method::GET, path, None, &[("range", range)], None)
+            .await
+    };
+    let part = ranged("bytes=1-3").await;
+    assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(part.body, "PNG");
+    assert_eq!(part.headers[header::CONTENT_RANGE], format!("bytes 1-3/{whole}"));
+    assert_eq!(part.headers[header::CONTENT_LENGTH], "3");
+    assert_eq!(part.headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    let beyond = ranged("bytes=100-").await;
+    assert_eq!(beyond.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(beyond.headers[header::CONTENT_RANGE], format!("bytes */{whole}"));
+    let another = [("range", "bytes=1-3"), ("if-range", "\"another\"")];
+    let another = site.call(Method::GET, path, None, &another, None).await;
+    assert_eq!(
+        another.status,
+        StatusCode::OK,
+        "a reader of something else reads it whole"
+    );
     .execute(site.db.pool())
     .await
     .unwrap();

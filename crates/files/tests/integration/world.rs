@@ -39,6 +39,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use bytes::Bytes;
+use futures_util::StreamExt;
 use kampus_access::{
     Access, Actor, PermissionDeclaration, PermissionKind, PrincipalId, ScopeId, ScopeKind, Value,
 };
@@ -355,3 +356,13 @@ impl World {
         }
     }
 }
+    /// Reads some bytes of content behind a link, to the end.
+    pub(crate) async fn read(
+        &self,
+        content: &kampus_files::service::serve::Content,
+        range: std::ops::Range<u64>,
+    ) -> Vec<u8> {
+        let chunks: Vec<_> = self.files.read(content, range).await.unwrap().collect().await;
+        chunks.into_iter().flat_map(Result::unwrap).collect()
+    }
+

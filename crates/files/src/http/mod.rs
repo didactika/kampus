@@ -39,7 +39,7 @@
 mod quota;
 
 use axum::extract::{Path, Query, Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
@@ -48,7 +48,7 @@ use kampus_common::{Error, Result};
 use kampus_identity::http::Caller;
 use kampus_module::Operation;
 use kampus_module::ServiceContext;
-use kampus_module::http::{ApiResult, Body, id};
+use kampus_module::http::{ApiResult, Body, id, problem_as};
 use serde::Deserialize;
 
 use crate::service::principal;
@@ -56,6 +56,7 @@ use crate::service::serve::Part;
 use crate::service::upload::too_large;
 use crate::support::headers;
 use crate::{FileId, Files, UploadId};
+use crate::support::range::{Requested, requested};
 
 /// The routes of files.
 pub fn routes(context: &ServiceContext) -> Router {
@@ -97,8 +98,11 @@ const FILES: &[Operation] = &[
         "A conversion of a file, such as its thumbnail; 202 while it is queued",
     )
     .returns::<crate::service::convert::Conversion>(),
-    Operation::get("/content/{id}", "The content behind a signed link")
-        .returns_media("application/octet-stream"),
+    Operation::get(
+        "/content/{id}",
+        "The content behind a signed link; with Range, 206 and the part asked for",
+    )
+    .returns_media("application/octet-stream"),
 ];
 
 /// What the handlers share.
@@ -209,6 +213,11 @@ async fn read(
     Ok(Json(found).into_response())
 }
 
+/// A header of a request, when it is there and is text.
+fn text<'h>(headers: &'h HeaderMap, name: &header::HeaderName) -> Option<&'h str> {
+    headers.get(name).and_then(|value| value.to_str().ok())
+}
+
 /// A link that reads a file for a few minutes.
 async fn url(
     State(shared): State<Shared>,
@@ -223,8 +232,9 @@ async fn url(
     Ok(Json(link).into_response())
 }
 
-/// The content of a file behind a valid link: never sniffed by the browser, sandboxed, and an attachment
-/// when it could run.
+/// The content of a file behind a valid link, whole or the part `Range` asks for, sent as the reader takes it: never
+/// sniffed by the browser, sandboxed, and an attachment when it could run. What a link reads never changes, so its tag
+/// is the file and the conversion, and a reader that had another (`If-Range`) gets the whole content.
 async fn content(
     State(shared): State<Shared>,
     Path(file): Path<String>,
@@ -232,14 +242,42 @@ async fn content(
 ) -> ApiResult<Response> {
     let file: FileId = id(&file)?;
     let part = link.kind.as_deref().map_or(Part::Original, Part::Conversion);
-    let (found, media_type, data) = shared
-        .files()?
-        .content(file, part, link.expires, &link.signature)
-        .await?;
-    let disposition = headers::disposition(&found.name, &media_type);
+    let files = shared.files()?;
+    let found = files.content(file, part, link.expires, &link.signature).await?;
+    let tag = format!("\"{file}{}\"", link.kind.map_or_default(|k| format!("-{k}")));
+    let same = text(&asked, &header::IF_RANGE).is_none_or(|had| had == tag);
+    let size = found.size;
+    let (status, range) = match text(&asked, &header::RANGE)
+        .filter(|_| same)
+        .map_or(Requested::Whole, |range| requested(range, size))
+    {
+        Requested::Whole => (StatusCode::OK, 0..size),
+        Requested::Part(range) => (StatusCode::PARTIAL_CONTENT, range),
+        Requested::Nothing => {
+            let of = [
+                (header::CONTENT_RANGE, format!("bytes */{size}")),
+                (header::ACCEPT_RANGES, "bytes".to_owned()),
+            ];
+            let error = Error::validation("files.range_invalid", vec![]).with_param("size", size.to_string());
+            let told = problem_as(&error, StatusCode::RANGE_NOT_SATISFIABLE);
+            return Ok((of, told).into_response());
+        }
+    };
+    let length = range.end - range.start;
+    let within = (status == StatusCode::PARTIAL_CONTENT).then(|| {
+        [(
+            header::CONTENT_RANGE,
+            format!("bytes {}-{}/{size}", range.start, range.end - 1),
+        )]
+    });
+    let data = files.read(&found, range).await?;
+    let disposition = headers::disposition(&found.file.name, &found.media_type);
     Ok((
         [
-            (header::CONTENT_TYPE, media_type),
+            (header::CONTENT_TYPE, found.media_type),
+            (header::CONTENT_LENGTH, length.to_string()),
+            (header::ACCEPT_RANGES, "bytes".to_owned()),
+            (header::ETAG, tag),
             (header::CONTENT_DISPOSITION, disposition),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
             (
@@ -248,12 +286,14 @@ async fn content(
             ),
             (header::CACHE_CONTROL, headers::CACHE_CONTROL.to_owned()),
         ],
-        data,
+        within,
+        axum::body::Body::from_stream(data),
     )
         .into_response())
 }
 
 /// A conversion of a file the caller may read: `202` while it is made, and a link to it once done.
+    asked: HeaderMap,
 async fn conversion(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
@@ -263,6 +303,7 @@ async fn conversion(
     let found = shared
         .files()?
         .conversion(principal(&caller.actor), file, &kind, &shared.services)
+        status,
         .await?;
     let status = if found.state == "queued" {
         StatusCode::ACCEPTED
