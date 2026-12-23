@@ -529,3 +529,39 @@ async fn conversations_are_listed_by_the_last_message_the_person_keeps_a_page_at
     assert!(last.next.is_none());
     w.drop().await;
 }
+
+#[tokio::test]
+async fn the_files_of_a_conversation_deleted_by_a_cascade_go_with_the_purge() {
+    let w = world().await;
+    let opened = direct(&w, &w.lea, &w.max).await.unwrap();
+    let notes = upload(&w, &w.lea, "notes.txt").await;
+    w.notify
+        .send_message(&w.lea, opened.id, "", &[notes.id])
+        .await
+        .unwrap();
+    let schema = |module: &str| w.db.prefix().schema(module);
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {}.file set created_at = now() - interval '2 days'",
+        schema("files")
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(w.files.purge().await.unwrap().ownerless, 0, "its message owns it");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "delete from {}.conversation",
+        schema("notify")
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(w.files.purge().await.unwrap().ownerless, 1);
+    let used = w
+        .files
+        .person_quota(&w.admin, who(&w.lea))
+        .await
+        .unwrap()
+        .used_bytes;
+    assert_eq!(used, 0, "and stops counting for whoever sent it");
+    w.drop().await;
+}

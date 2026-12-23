@@ -71,6 +71,7 @@ const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["text/*", "image/png"],
     upload_permission: UPLOAD,
     readable: signed_in,
+    owner: None,
 }];
 
 /// A module that declares the area.

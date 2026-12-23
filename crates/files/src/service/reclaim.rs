@@ -31,8 +31,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
-//! What files a scope leaves behind: a scope that is deleted takes the rows of its files by cascade, which counts
-//! nothing, so whoever deletes one releases them first, and the purge finds the content of those nobody released.
+//! What deletions leave behind. A scope that is deleted takes the rows of its files by cascade, which counts nothing,
+//! so whoever deletes one releases them first, and the purge finds the content of those nobody released. A record
+//! deleted by a cascade takes its link to a file and leaves the file, which the purge finds by the table its module
+//! declares.
 
 use std::collections::BTreeMap;
 
@@ -40,7 +42,7 @@ use kampus_access::{ScopeId, ScopeKind};
 use kampus_common::Result;
 use sqlx::{PgConnection, Row};
 
-use crate::{Files, sql};
+use crate::{FileId, Files, sql};
 
 /// How many scopes or contents are read at a time.
 const CHUNK: u32 = 500;
@@ -120,6 +122,45 @@ impl Files {
         .await
         .map_err(kampus_db::classify)?;
         Ok(u64::try_from(removed.len()).unwrap_or(u64::MAX))
+    }
+
+    /// Deletes the attached files that no record of the module of their area owns any more, a day after they were made
+    /// so none is taken while it is linked; returns how many.
+    pub(super) async fn remove_ownerless(&self) -> Result<u64> {
+        let mut removed = 0;
+        for module in self.modules {
+            for area in module.file_areas {
+                let Some(owner) = area.owner else { continue };
+                let left = format!(
+                    "from {} f where f.area_code = $1 and f.attached and f.created_at < now() - interval '1 day'
+                     and not exists (select 1 from {}.\"{}\" o where o.\"{}\" = f.id)",
+                    self.table("file"),
+                    self.db.prefix().schema(module.name),
+                    owner.table,
+                    owner.column
+                );
+                loop {
+                    let mut tx = self.db.begin().await?;
+                    let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+                        "select f.id {left} limit $2 for update of f skip locked"
+                    )))
+                    .bind(area.code)
+                    .bind(i64::from(CHUNK))
+                    .fetch_all(&mut *tx)
+                    .await
+                    .map_err(kampus_db::classify)?;
+                    if ids.is_empty() {
+                        break;
+                    }
+                    for id in &ids {
+                        self.detach_in(&mut tx, FileId::from_uuid(*id)).await?;
+                    }
+                    tx.commit().await.map_err(kampus_db::classify)?;
+                    removed += u64::try_from(ids.len()).unwrap_or(0);
+                }
+            }
+        }
+        Ok(removed)
     }
 
     /// Counts some uses less of each of several blobs; those no file uses any more go to the trash.

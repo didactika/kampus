@@ -51,13 +51,15 @@ pub struct Purged {
     pub uploads: u64,
     /// Files nobody attached.
     pub files: u64,
+    /// Files whose owner is gone.
+    pub ownerless: u64,
     /// Contents deleted from storage.
     pub blobs: u64,
 }
 
 impl Files {
-    /// Removes expired uploads, files nobody attached within a day, and content kept in the trash past its
-    /// retention, after putting there the content no file uses any more.
+    /// Removes expired uploads, files nobody attached within a day, files whose owner is gone, and content kept in the
+    /// trash past its retention, after putting there the content no file uses any more.
     ///
     /// # Errors
     ///
@@ -89,6 +91,7 @@ impl Files {
                 purged.files += u64::from(self.remove_unattached(id).await?);
             }
         }
+        purged.ownerless = self.remove_ownerless().await?;
         self.reclaim().await?;
         let past = format!(
             "select blob_id from {} where since < now() - interval '7 days' and blob_id > $1

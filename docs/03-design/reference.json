@@ -659,7 +659,7 @@
             "cron": "20 * * * *",
             "time_zone": "UTC"
           },
-          "summary": "Remove expired uploads, files nobody attached, and content past its time in the trash"
+          "summary": "Remove expired uploads, files without an owner, and content past its time in the trash"
         }
       ],
       "name": "files",
@@ -717,6 +717,15 @@
           "max_attempts": 5,
           "schedule": null,
           "summary": "Discard the own arrangements of the pages a page template reaches"
+        },
+        {
+          "code": "customise.purge",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "15 4 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Remove the runs of rules and the imports of packages past their retention"
         }
       ],
       "name": "customise",
@@ -2169,6 +2178,12 @@
             "time_zone": "UTC"
           },
           "summary": "Send the notifications of email and push whose time came"
+        },
+        {
+          "code": "notify.announce_message",
+          "max_attempts": 5,
+          "schedule": null,
+          "summary": "Notify the members of a conversation of a new message"
         },
         {
           "code": "notify.message_purge",

@@ -62,7 +62,7 @@ pub use customise::{
     WidgetSize,
 };
 pub use event::{Event, EventDeclaration, EventRun, ListenerDeclaration};
-pub use file::{FileAreaDeclaration, FileRead, ReadFuture};
+pub use file::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 pub use job::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 pub use notification::NotificationTypeDeclaration;
 pub use operation::{Content, Method, Operation, SchemaOf, schema_of};
