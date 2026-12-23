@@ -35,13 +35,17 @@
 //! The reference the handbook is generated from is what the modules of the build declare.
 
 use kampus_server::commands::reference::reference;
+use kampus_server::wiring::adapters::registrations;
 use kampus_server::wiring::registry::MODULES;
 
 #[test]
 fn the_handbook_reference_is_what_the_build_declares() {
     let snapshot =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/03-design/reference.json");
-    let built = format!("{}\n", serde_json::to_string_pretty(&reference(MODULES)).unwrap());
+    let built = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&reference(MODULES, &registrations())).unwrap()
+    );
     if std::env::var("KAMPUS_UPDATE_REFERENCE").is_ok_and(|v| v == "1") {
         std::fs::write(&snapshot, &built).unwrap();
     }

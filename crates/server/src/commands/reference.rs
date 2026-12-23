@@ -32,12 +32,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The reference of a build: what each of its modules declares (permissions with the role templates that grant
-//! them, settings, features, terms, events, notification types, jobs and their schedules), read from the
-//! descriptors alone, so the handbook is generated from what the code really has.
+//! The reference of a build: what each of its modules declares, from permissions with the role templates that grant them
+//! to widgets, file areas or commands, and the adapters of its ports with their options, read from the descriptors
+//! alone, so the handbook is generated from what the code really has.
 
+use kampus_common::adapter::{OptionKind, Registration};
 use kampus_module::permission::Value as Grant;
-use kampus_module::{Module, ValueKind};
+use kampus_module::{Cells, Module, ValueKind, WidgetDeclaration};
 use serde_json::{Value, json};
 
 /// What a setting accepts, with its default.
@@ -69,9 +70,130 @@ fn granted_by(modules: &[&Module], code: &str) -> Vec<&'static str> {
     roles
 }
 
+/// A size on a grid, as columns by rows.
+fn cells(size: Cells) -> Value {
+    json!([size.w, size.h])
+}
+
+/// The reference of a widget: where it goes, at which sizes, and what is set in it.
+fn widget(w: &WidgetDeclaration) -> Value {
+    json!({
+        "code": w.code,
+        "summary": w.summary,
+        "icon": w.icon,
+        "single": w.single,
+        "required": w.required,
+        "sizes": w.sizes.iter().map(|s| json!({
+            "page_kind": s.page_kind,
+            "min": cells(s.min),
+            "default": cells(s.default),
+            "max": cells(s.max),
+            "resize": s.resize.code(),
+            "grows": s.grows,
+        })).collect::<Vec<_>>(),
+        "settings": w.settings.iter().map(|s| json!({
+            "key": s.key,
+            "accepts": accepts(s.kind),
+            "required": s.required,
+            "translatable": s.translatable,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// The reference of what a module adds to courses: types of activity, kinds of condition and rules of progress.
+fn learning(m: &Module) -> Value {
+    json!({
+        "outlines": m.outlines.iter().map(|o| json!({ "code": o.code, "summary": o.summary, "icon": o.icon })).collect::<Vec<_>>(),
+        "activity_types": m.activity_types.iter().map(|a| json!({
+            "code": a.code,
+            "kind": a.kind.as_str(),
+            "summary": a.summary,
+            "features": a.features,
+            "settings": a.settings.iter().map(|s| json!({ "key": s.key, "accepts": accepts(s.kind) })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "condition_kinds": m.condition_kinds.iter().map(|c| json!({ "code": c.code, "summary": c.summary })).collect::<Vec<_>>(),
+        "progress_rules": m.progress_rules.iter().map(|p| json!({
+            "code": p.code,
+            "activity_type": p.activity_type,
+            "summary": p.summary,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// The reference of what a module adds to the pages and the customisation of a campus.
+fn customisation(m: &Module) -> Value {
+    json!({
+        "widgets": m.widgets.iter().map(widget).collect::<Vec<_>>(),
+        "page_kinds": m.page_kinds.iter().map(|p| json!({
+            "code": p.code,
+            "summary": p.summary,
+            "columns": p.grid.columns,
+            "row": p.grid.row.pixels(),
+            "personal": p.personal,
+        })).collect::<Vec<_>>(),
+        "menu_kinds": m.menu_kinds.iter().map(|k| json!({ "code": k.code, "summary": k.summary })).collect::<Vec<_>>(),
+        "field_kinds": m.field_kinds.iter().map(|k| json!({ "code": k.code, "summary": k.summary })).collect::<Vec<_>>(),
+        "rule_actions": m.rule_actions.iter().map(|a| json!({
+            "code": a.code,
+            "summary": a.summary,
+            "params": a.params.iter().map(|p| json!({ "key": p.key, "accepts": accepts(p.kind), "required": p.required })).collect::<Vec<_>>(),
+            "needs": a.needs,
+            "permission": a.permission,
+            "publishes": a.publishes,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// The reference of what a module keeps and offers besides: files, personal data, preferences and commands.
+fn keeps(m: &Module) -> Value {
+    json!({
+        "file_areas": m.file_areas.iter().map(|a| json!({
+            "code": a.code,
+            "summary": a.summary,
+            "max_size": a.max_size,
+            "allowed_types": a.allowed_types,
+            "upload_permission": a.upload_permission,
+        })).collect::<Vec<_>>(),
+        "privacy_handlers": m.privacy_handlers.iter().map(|h| json!({ "code": h.code, "purpose": h.purpose })).collect::<Vec<_>>(),
+        "preferences": m.preferences.iter().map(|p| json!({ "key": p.key, "summary": p.summary, "accepts": accepts(p.kind) })).collect::<Vec<_>>(),
+        "commands": m.commands.iter().map(|c| json!({ "usage": c.usage(m.name), "summary": c.summary })).collect::<Vec<_>>(),
+    })
+}
+
+/// One object with the members of several.
+fn joined(parts: impl IntoIterator<Item = Value>) -> Value {
+    let mut whole = serde_json::Map::new();
+    for part in parts {
+        if let Value::Object(members) = part {
+            whole.extend(members);
+        }
+    }
+    Value::Object(whole)
+}
+
+/// The reference of an adapter: the addresses it serves and the options it takes.
+fn adapter(a: &Registration) -> Value {
+    json!({
+        "name": a.manifest.component(),
+        "port": a.port,
+        "summary": a.manifest.summary,
+        "schemes": a.schemes,
+        "options": a.options.iter().map(|o| json!({
+            "name": o.name,
+            "summary": o.summary,
+            "kind": match o.kind {
+                OptionKind::Text => "text",
+                OptionKind::Url => "url",
+                OptionKind::Secret => "secret",
+            },
+            "required": o.required,
+        })).collect::<Vec<_>>(),
+    })
+}
+
 /// The reference of one module.
 fn module(modules: &[&Module], m: &Module) -> Value {
-    json!({
+    let base = json!({
         "name": m.name,
         "summary": m.summary,
         "permissions": m.permissions.iter().map(|p| json!({
@@ -114,14 +236,16 @@ fn module(modules: &[&Module], m: &Module) -> Value {
             "max_attempts": j.max_attempts,
             "schedule": m.schedules.iter().find(|s| s.job == j.code).map(|s| json!({ "cron": s.cron, "time_zone": s.time_zone })),
         })).collect::<Vec<_>>(),
-    })
+    });
+    joined([base, customisation(m), learning(m), keeps(m)])
 }
 
-/// The reference of every module of the build, in the order of the build.
+/// The reference of every module of the build, in the order of the build, and of its adapters.
 #[must_use]
-pub fn reference(modules: &[&Module]) -> Value {
+pub fn reference(modules: &[&Module], adapters: &[Registration]) -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "modules": modules.iter().map(|m| module(modules, m)).collect::<Vec<_>>(),
+        "adapters": adapters.iter().map(adapter).collect::<Vec<_>>(),
     })
 }

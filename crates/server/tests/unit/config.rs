@@ -89,7 +89,7 @@ fn an_empty_variable_counts_as_unset() {
         ("KAMPUS_SERVER_ROLE", ""),
     ]);
     let config = load(&vars, None).unwrap();
-    assert_eq!(config.mail_url, None);
+    assert_eq!(config.mail.url, None);
     assert_eq!(config.role, Role::All);
 }
 
@@ -154,7 +154,7 @@ fn a_scheduler_needs_neither_the_site_nor_the_storage_nor_the_key() {
     .unwrap();
     assert_eq!(config.role, Role::Scheduler);
     assert!(config.site_url.is_none());
-    assert!(config.storage_url.is_none());
+    assert!(config.storage.url.is_none());
     assert!(config.secret_key.is_none());
 }
 
@@ -166,9 +166,9 @@ fn variables_take_precedence_over_the_sections_of_the_file() {
     assert_eq!(config.site_url.as_deref(), Some("https://env.example"));
     assert_eq!(config.database_pool_size, 4);
     assert!(config.upgrade_on_start);
-    assert_eq!(config.storage_url.as_deref(), Some("s3://kampus/files"));
+    assert_eq!(config.storage.url.as_deref(), Some("s3://kampus/files"));
     assert_eq!(
-        config.storage_options.get("s3_endpoint").map(String::as_str),
+        config.storage.options.get("s3_endpoint").map(String::as_str),
         Some("http://s3:8333")
     );
     assert_eq!(
@@ -213,7 +213,7 @@ fn the_public_address_of_the_store_reaches_the_adapter_and_is_an_address() {
     vars.push(("KAMPUS_STORAGE_PUBLIC_URL", "https://files.campus.example"));
     let config = load(&vars, None).unwrap();
     assert_eq!(
-        config.storage_options.get("public_url").map(String::as_str),
+        config.storage.options.get("public_url").map(String::as_str),
         Some("https://files.campus.example")
     );
     let mut wrong = BASE.to_vec();
@@ -225,4 +225,72 @@ fn the_public_address_of_the_store_reaches_the_adapter_and_is_an_address() {
         .map(|f| (f.field.as_str(), f.rule.as_str()))
         .collect();
     assert_eq!(fields, [("KAMPUS_STORAGE_PUBLIC_URL", "url")]);
+}
+
+#[test]
+fn the_example_of_the_configuration_is_accepted_but_for_its_secrets() {
+    let example = include_str!("../../../../config.example.toml");
+    let (_, problems) = Values::parse(example);
+    assert_eq!(problems, []);
+    let error = load(&[], Some(example)).unwrap_err();
+    let fields: Vec<_> = error.fields().iter().map(|f| f.field.as_str()).collect();
+    assert_eq!(fields, ["KAMPUS_SECURITY_SECRET_KEY"]);
+}
+
+#[test]
+fn an_adapter_receives_every_option_it_declares_from_the_file_and_the_environment() {
+    let file =
+        "[cache]\nmax_entries = 500\n\n[mail]\nurl = \"smtp://mail.example:25\"\nusername = \"kampus\"\n";
+    let mut vars = BASE.to_vec();
+    vars.push(("KAMPUS_MAIL_FROM", "no-reply@campus.example"));
+    let config = load(&vars, Some(file)).unwrap();
+    assert_eq!(
+        config.cache.options.get("max_entries").map(String::as_str),
+        Some("500")
+    );
+    let mail: Vec<_> = config
+        .mail
+        .options
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    assert_eq!(
+        mail,
+        [("from", "no-reply@campus.example"), ("username", "kampus")]
+    );
+}
+
+#[test]
+fn only_the_options_the_chosen_adapter_needs_are_missed() {
+    let mut vars = BASE.to_vec();
+    vars.extend([
+        ("KAMPUS_MAIL_URL", "smtp://mail.example"),
+        ("KAMPUS_PUSH_URL", "webpush://"),
+    ]);
+    let error = load(&vars, None).unwrap_err();
+    let fields: Vec<_> = error
+        .fields()
+        .iter()
+        .map(|f| (f.field.as_str(), f.rule.as_str()))
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            ("KAMPUS_MAIL_FROM", "required"),
+            ("KAMPUS_PUSH_VAPID_PRIVATE_KEY", "required"),
+            ("KAMPUS_PUSH_SUBJECT", "required"),
+        ]
+    );
+    let mut other = BASE.to_vec();
+    other.push(("KAMPUS_MAIL_URL", "folder:///var/mail"));
+    assert!(load(&other, None).is_ok());
+}
+
+#[test]
+fn the_secrets_of_adapters_are_never_printed() {
+    let secret = |path: &str| KEYS.iter().find(|k| k.path == path).is_some_and(|k| k.secret);
+    assert!(
+        secret("mail.password") && secret("push.vapid_private_key") && secret("storage.s3_secret_access_key")
+    );
+    assert!(!secret("mail.from"));
 }

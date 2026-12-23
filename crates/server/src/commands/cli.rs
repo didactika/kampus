@@ -148,8 +148,11 @@ pub async fn run() -> ExitCode {
     }
     if let Some(Command::Reference) = cli.command {
         print(
-            &serde_json::to_string_pretty(&super::reference::reference(crate::wiring::registry::MODULES))
-                .unwrap_or_default(),
+            &serde_json::to_string_pretty(&super::reference::reference(
+                crate::wiring::registry::MODULES,
+                &crate::wiring::adapters::registrations(),
+            ))
+            .unwrap_or_default(),
         );
         return ExitCode::SUCCESS;
     }
@@ -422,7 +425,7 @@ async fn copy_storage(config: &Config, url: &str) -> kampus_common::Result<()> {
         kampus_common::AdapterSettings {
             url: url.to_owned(),
             prefix: config.database_prefix.as_str().to_owned(),
-            options: config.storage_options.clone(),
+            options: config.storage.options.clone(),
         },
     )
     .await?;

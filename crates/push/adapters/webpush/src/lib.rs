@@ -38,18 +38,32 @@
 pub mod crypto;
 mod store;
 
+use kampus_common::adapter::{AdapterOption, OptionKind};
 use kampus_push::Pusher;
 
 pub use store::WebPush;
 
 /// The registration of this adapter.
-pub const ADAPTER: kampus_push::Adapter = kampus_push::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "webpush",
-    schemes: &["webpush"],
-    open: |settings| {
+pub const ADAPTER: kampus_push::Adapter =
+    kampus_push::Adapter::new(kampus_common::manifest!(), &["webpush"], |settings| {
         Box::pin(
             async move { Ok(std::sync::Arc::new(WebPush::open(&settings)?) as std::sync::Arc<dyn Pusher>) },
         )
-    },
-};
+    })
+    .with_options(OPTIONS);
+
+/// The options of this adapter.
+const OPTIONS: &[AdapterOption] = &[
+    AdapterOption::new(
+        "vapid_private_key",
+        OptionKind::Secret,
+        "The VAPID key of the installation, from kampus-server push-key",
+    )
+    .required(),
+    AdapterOption::new(
+        "subject",
+        OptionKind::Text,
+        "Who push services contact: mailto: or https:",
+    )
+    .required(),
+];
