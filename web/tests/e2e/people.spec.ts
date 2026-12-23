@@ -38,78 +38,10 @@
  * approves. It needs the mailbox of the installation (`KAMPUS_E2E_MAILBOX`) and leaves nothing behind.
  */
 
-import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import crypto from "node:crypto";
+import { expect, test } from "@playwright/test";
 
+import { CHANGE, MAILBOX, SOON, somebody, takeAway } from "./somebody";
 import { expectAccessible, t } from "./support";
-
-const MAILBOX = process.env["KAMPUS_E2E_MAILBOX"];
-/** What every change says to the API. */
-const CHANGE = { "X-Kampus": "1" };
-const SOON = { timeout: 15_000 };
-
-/** Somebody made for the test. */
-interface Somebody {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  readonly password: string;
-  readonly page: Page;
-}
-
-/** The token of the last email sent to an address. */
-async function tokenFor(api: APIRequestContext, email: string): Promise<string> {
-  let token = "";
-  await expect
-    .poll(async () => {
-      const found = (await (await api.get(`${MAILBOX}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json()) as { readonly messages?: readonly { readonly ID: string }[] };
-      const last = found.messages?.[0];
-      if (!last) return "";
-      const message = (await (await api.get(`${MAILBOX}/api/v1/message/${last.ID}`)).json()) as { readonly Text: string };
-      token = /token=([A-Za-z0-9_.-]+)/.exec(message.Text)?.[1] ?? "";
-      return token;
-    }, { timeout: 30_000 })
-    .not.toBe("");
-  return token;
-}
-
-/** Signs somebody in from the page of the sign-in. */
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto("/sign-in");
-  await page.getByRole("textbox", { name: t("signin.name") }).fill(email);
-  await page.getByLabel(t("signin.password")).first().fill(password);
-  await page.getByRole("button", { name: t("signin.submit") }).click();
-  await expect(page).toHaveURL(/\/$/, SOON);
-}
-
-/** Somebody invited by the campus who chooses a password from the email and signs in, in a browser of their own. */
-async function somebody(admin: Page, browser: Browser, campus: string, name: string): Promise<Somebody> {
-  const email = `${name.toLowerCase()}@example.org`;
-  const password = crypto.randomBytes(18).toString("base64url");
-  const invited = await admin.request.post(`/api/v1/identity/campuses/${campus}/accounts`, { headers: CHANGE, data: { email } });
-  expect(invited.status(), "the campus invites").toBe(201);
-  const { id } = (await invited.json()) as { readonly id: string };
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: test.info().project.use.baseURL, locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" } });
-  context.setDefaultTimeout(SOON.timeout);
-  const page = await context.newPage();
-  await page.goto(`/invitation#token=${await tokenFor(admin.request, email)}`);
-  await page.getByRole("textbox", { name: t("password.new"), exact: true }).fill(password);
-  await page.getByRole("textbox", { name: t("password.confirm"), exact: true }).fill(password);
-  await page.getByRole("button", { name: t("password.store") }).click();
-  await expect(page.getByText(t("activate.done"))).toBeVisible(SOON);
-  const profile = await admin.request.get(`/api/v1/users/accounts/${id}/profile`);
-  await admin.request.put(`/api/v1/users/accounts/${id}/profile`, { headers: { ...CHANGE, "If-Match": profile.headers()["etag"] ?? '"0"' }, data: { display_name: name, language_code: "en" } });
-  await signIn(page, email, password);
-  return { id, name, email, password, page };
-}
-
-/** Takes somebody away for good, as the campus does when they ask: a request for the deletion, approved. */
-async function takeAway(admin: Page, id: string): Promise<void> {
-  const asked = await admin.request.post("/api/v1/privacy/requests", { headers: CHANGE, data: { account: id, kind: "deletion", reason: "Made for a test" } });
-  if (!asked.ok()) return;
-  const { id: request } = (await asked.json()) as { readonly id: string };
-  await admin.request.post(`/api/v1/privacy/requests/${request}/decision`, { headers: CHANGE, data: { approve: true, reason: null } });
-}
 
 test("two people accept their invitations, come into a course by its door, talk, and one leaves with a copy of their data", async ({ page, browser }) => {
   test.skip(!MAILBOX, "the mailbox of the installation is not given");
