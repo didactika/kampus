@@ -36,8 +36,10 @@
 //! accept custom fields, the page kinds, widgets and kinds of menu; what no module declares any more is
 //! retired, and the customisations stay.
 
+use std::collections::BTreeMap;
+
 use kampus_common::Result;
-use kampus_module::{Grid, Module, WidgetSize};
+use kampus_module::{Grid, Module, WidgetDeclaration, WidgetSize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -124,7 +126,7 @@ impl Customise {
         let (mut pages, mut widgets, mut menus) = (Vec::new(), Vec::new(), Vec::new());
         // A size is kept only for a page kind of the build whose grid holds it: a widget is never placed where it
         // was not declared, nor larger than the page.
-        let grids: std::collections::BTreeMap<&str, Grid> = modules
+        let grids: BTreeMap<&str, Grid> = modules
             .iter()
             .flat_map(|m| m.page_kinds.iter())
             .map(|p| (p.code, p.grid))
@@ -161,16 +163,7 @@ impl Customise {
                         })
                     })
                     .collect();
-                let sizes: serde_json::Map<String, Value> = widget
-                    .sizes
-                    .iter()
-                    .filter(|size| {
-                        grids
-                            .get(size.page_kind)
-                            .is_some_and(|grid| size.problem(*grid).is_none())
-                    })
-                    .map(|size| (size.page_kind.to_owned(), stored_size(size)))
-                    .collect();
+                let sizes = offered_sizes(widget, &grids);
                 sqlx::query(sql(format!(
                     "insert into {} (code, module, summary, icon, single, required, sizes, settings)
                      values ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -218,6 +211,29 @@ impl Customise {
         }
         Ok(())
     }
+}
+
+/// The sizes of a widget by page kind, as stored: those the grid of a page kind of the build holds, the others told to
+/// the operator, since the widget is not offered there.
+fn offered_sizes(widget: &WidgetDeclaration, grids: &BTreeMap<&str, Grid>) -> serde_json::Map<String, Value> {
+    let mut offered = serde_json::Map::new();
+    for size in widget.sizes {
+        let problem = match grids.get(size.page_kind) {
+            Some(grid) => size.problem(*grid),
+            None => Some("no module of the build declares the page kind"),
+        };
+        if let Some(problem) = problem {
+            tracing::warn!(
+                widget = widget.code,
+                page_kind = size.page_kind,
+                problem,
+                "a widget is not offered on a kind of page"
+            );
+        } else {
+            offered.insert(size.page_kind.to_owned(), stored_size(size));
+        }
+    }
+    offered
 }
 
 /// The sizes of a widget on a page kind, as stored.

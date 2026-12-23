@@ -36,7 +36,7 @@
 
 use kampus_module::Module;
 use kampus_widget::conformance::problems;
-use kampus_widget::{Cells, Resize, WidgetDeclaration, WidgetSize};
+use kampus_widget::{Cells, Resize, ValueKind, WidgetDeclaration, WidgetSetting, WidgetSize};
 
 /// A size of the clock on the home.
 const SIZE: WidgetSize = WidgetSize {
@@ -126,4 +126,84 @@ fn a_plugin_breaks_the_rules_with_no_widget_two_a_wrong_name_or_no_size() {
     ] {
         assert!(!problems(&plugin(name, widgets)).is_empty(), "{name}");
     }
+}
+
+/// A setting of the clock.
+const FACE: WidgetSetting = WidgetSetting {
+    key: "face",
+    kind: ValueKind::Choice {
+        options: &["round", "square"],
+        default: "round",
+    },
+    required: false,
+    translatable: false,
+};
+
+/// The clock with one setting.
+const fn with(settings: &'static [WidgetSetting]) -> WidgetDeclaration {
+    WidgetDeclaration { settings, ..CLOCK }
+}
+
+#[test]
+fn a_setting_is_one_the_editor_writes_with_a_default_of_its_kind() {
+    const FINE: &[WidgetDeclaration] = &[with(&[FACE])];
+    const KEY: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        key: "Face shape",
+        ..FACE
+    }])];
+    const DEFAULT: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        kind: ValueKind::Integer {
+            min: 1,
+            max: 10,
+            default: 20,
+        },
+        ..FACE
+    }])];
+    const OPTION: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        kind: ValueKind::Choice {
+            options: &["round"],
+            default: "oval",
+        },
+        ..FACE
+    }])];
+    const TRANSLATABLE: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        translatable: true,
+        ..FACE
+    }])];
+    const REQUIRED: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        required: true,
+        ..FACE
+    }])];
+    const PLUGIN: &[WidgetDeclaration] = &[with(&[WidgetSetting {
+        kind: ValueKind::Plugin {
+            of: "outline",
+            default: "outline_sections",
+        },
+        ..FACE
+    }])];
+    assert_eq!(problems(&plugin("widget_clock", FINE)), Vec::<String>::new());
+    for (what, widgets) in [
+        ("key", KEY),
+        ("default", DEFAULT),
+        ("option", OPTION),
+        ("translatable", TRANSLATABLE),
+        ("required", REQUIRED),
+        ("plugin", PLUGIN),
+    ] {
+        assert_eq!(problems(&plugin("widget_clock", widgets)).len(), 1, "{what}");
+    }
+}
+
+#[test]
+fn a_widget_gives_each_page_kind_one_size_and_is_named_in_lower_case() {
+    const TWICE: &[WidgetDeclaration] = &[WidgetDeclaration {
+        sizes: &[SIZE, SIZE],
+        ..CLOCK
+    }];
+    const CAPITAL: &[WidgetDeclaration] = &[WidgetDeclaration {
+        code: "widget_Clock",
+        ..CLOCK
+    }];
+    assert_eq!(problems(&plugin("widget_clock", TWICE)).len(), 1);
+    assert_eq!(problems(&plugin("widget_Clock", CAPITAL)).len(), 1);
 }

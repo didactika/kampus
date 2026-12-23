@@ -1,4 +1,5 @@
 {
   "widget_course_content.about": "Secciones y actividades del curso, con el progreso del usuario",
-  "widget_course_content.name": "Contenido del curso"
+  "widget_course_content.name": "Contenido del curso",
+  "widget_course_content.setting.collapsed": "Plegar las secciones"
 }

@@ -349,6 +349,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
 
       {preparing ? (
         <WidgetSettings
+          widget={preparing.code}
           title={t("dashboard.add.widget", { widget: name(preparing.code) })}
           icon={iconOf(preparing.code)}
           applyLabel={t("dashboard.insert")}
@@ -364,6 +365,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
 
       {configured ? (
         <WidgetSettings
+          widget={configured.placement.widget}
           title={t("dashboard.settings.title", { widget: name(configured.placement.widget) })}
           icon={iconOf(configured.placement.widget)}
           declared={settingsOf(declared(configured.placement.widget))}

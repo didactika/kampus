@@ -1,4 +1,5 @@
 {
   "widget_course_grades.about": "Grades of the user in the course",
-  "widget_course_grades.name": "Grades"
+  "widget_course_grades.name": "Grades",
+  "widget_course_grades.setting.heading": "Heading"
 }
