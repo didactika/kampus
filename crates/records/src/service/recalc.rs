@@ -466,12 +466,7 @@ fn category_value(
         keep_highest: usize::try_from(category.keep_highest).unwrap_or(0),
         exclude_empty: category.exclude_empty,
     };
-    let range = if category.method == Method::Natural {
-        natural_range(&children)
-    } else {
-        (total.min, total.max)
-    };
-    aggregate(rule, &children, range)
+    aggregate(rule, &children, (total.min, total.max))
 }
 
 impl Records {
