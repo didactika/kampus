@@ -45,12 +45,14 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Box from "@mui/material/Box";
 import LinearProgress from "@mui/material/LinearProgress";
+import MuiLink from "@mui/material/Link";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import Link from "next/link";
 
 import { Icon, IconTile, StatusBadge } from "@kampus/ui";
 import type { ActivityState, CourseModule, Section } from "../../api/types";
@@ -89,7 +91,7 @@ export function CourseOutline({ sections, modules, progress, marks = [], collaps
   return (
     <Stack spacing={1.5} component="section" aria-label={t("course.tab.content")}>
       {sections.map((section, at) => {
-        const list = modules[at] ?? [];
+        const list = (modules[at] ?? []).filter((m) => m.on_course_page);
         const done = list.filter((m) => isDone(stateOf.get(m.id))).length;
         return (
           <Accordion key={section.id} defaultExpanded={!collapsed && at < 2} disableGutters elevation={0}>
@@ -124,12 +126,21 @@ export function CourseOutline({ sections, modules, progress, marks = [], collaps
                       <ListItem key={module.id} disableGutters sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
                         <ListItemIcon sx={{ minInlineSize: 48 }}>
                           <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: isDone(state) ? "success.container" : "primary.container", color: isDone(state) ? "success.onContainer" : "primary.onContainer" }}>
-                            <Icon name={isDone(state) ? "check" : (TYPE_ICONS[module.type] ?? "auto_stories")} size="small" />
+                            <Icon name={!module.available ? "lock" : isDone(state) ? "check" : (TYPE_ICONS[module.type] ?? "auto_stories")} size="small" />
                           </Box>
                         </ListItemIcon>
                         <Box sx={{ flex: 1, minInlineSize: 0, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}>
-                          <ListItemText primary={module.title} slotProps={{ primary: { variant: "subtitle1" } }} sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }} />
-                          <Activity state={state} mark={marks.find((m) => m.course_module === module.id)} module={module} />
+                          <ListItemText
+                            primary={
+                              <MuiLink component={Link} href={`/courses/${section.course}/modules/${module.id}`} color="inherit" underline="hover">
+                                {module.title}
+                              </MuiLink>
+                            }
+                            secondary={module.available ? undefined : t("activity.locked.short")}
+                            slotProps={{ primary: { variant: "subtitle1" } }}
+                            sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }}
+                          />
+                          <Activity state={state} mark={module.available ? marks.find((m) => m.course_module === module.id) : undefined} module={module} />
                         </Box>
                       </ListItem>
                     );
