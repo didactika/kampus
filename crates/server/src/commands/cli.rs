@@ -109,7 +109,7 @@ enum Command {
     /// A component and one of its commands: `kampus-server identity purge`.
     #[command(external_subcommand)]
     Component(Vec<String>),
-    /// Remove a component that is no longer in the build: its tables and its data.
+    /// Remove a component that is no longer in the build: its tables, its data and its files.
     Uninstall {
         /// The component (`activity_attendance`).
         component: String,
@@ -284,10 +284,11 @@ async fn execute(command: Command, config: &Config) -> kampus_common::Result<()>
                 return Err(kampus_common::Error::conflict("server.confirmation_needed")
                     .with_param("command", format!("uninstall {component} --yes")));
             }
-            let change = super::uninstall(config, &component).await?;
+            let done = super::uninstall(config, &component).await?;
             report(&format!(
-                "kampus-server: {component} {} uninstalled",
-                change.from.unwrap_or_default()
+                "kampus-server: {component} {} uninstalled, with {} file(s)",
+                done.change.from.unwrap_or_default(),
+                done.files
             ));
             Ok(())
         }
