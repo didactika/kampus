@@ -69,7 +69,7 @@ export async function courseData(id: string): Promise<CourseData> {
   const [category, modules, tree, grades, progress, items, marks] = await Promise.all([
     optional<Category | null>(`/courses/categories/${course.category}`, null),
     Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, []))),
-    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
+    optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [], scales: [], letters: null, display: { kind: "points", decimals: 2 } }),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
