@@ -38,6 +38,7 @@ pub mod acting;
 pub mod audience;
 pub mod check;
 pub mod grant;
+pub mod grant_many;
 pub mod granting;
 pub(crate) mod history;
 pub(crate) mod managed;

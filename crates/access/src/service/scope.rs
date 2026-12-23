@@ -427,12 +427,22 @@ impl Access {
     ///
     /// `not_found` (`access.principal_not_found`) for an unknown principal.
     pub async fn principal_campus(&self, id: PrincipalId) -> Result<ScopeId> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.principal_campus_in(&mut conn, id).await
+    }
+
+    /// As [`Access::principal_campus`], on a connection the caller holds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::principal_campus`].
+    pub async fn principal_campus_in(&self, conn: &mut PgConnection, id: PrincipalId) -> Result<ScopeId> {
         let campus: uuid::Uuid = sqlx::query_scalar(sql(format!(
             "select campus_id from {} where id = $1",
             self.table("principal")
         )))
         .bind(id.as_uuid())
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("access.principal_not_found"))?;
