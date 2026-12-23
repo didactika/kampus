@@ -160,6 +160,7 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
         &kampus_events::MODULE,
         &kampus_tasks::MODULE,
         &kampus_access::MODULE,
+        &kampus_settings::MODULE,
         &kampus_files::MODULE,
     ]
     .iter()
@@ -168,15 +169,24 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
     Upgrader::new(&db, &schemas, "0.1.0").apply(true).await.unwrap();
     let access = Access::new(db.clone(), Arc::new(SystemClock));
     access
-        .sync_modules(&[&kampus_access::MODULE, &kampus_files::MODULE, &TESTING])
+        .sync_modules(&[
+            &kampus_access::MODULE,
+            &kampus_settings::MODULE,
+            &kampus_files::MODULE,
+            &TESTING,
+        ])
         .await
         .unwrap();
     kampus_events::Events::new(db.clone())
-        .sync_declarations(&[&kampus_files::MODULE])
+        .sync_declarations(&[&kampus_settings::MODULE, &kampus_files::MODULE])
         .await
         .unwrap();
     kampus_tasks::Tasks::new(db.clone())
         .sync_declarations(&[&kampus_files::MODULE], kampus_common::Clock::now(&SystemClock))
+        .await
+        .unwrap();
+    kampus_settings::Settings::new(db.clone(), access.clone())
+        .sync_declarations(&[&kampus_files::MODULE])
         .await
         .unwrap();
     let storage = kampus_storage::open(&[kampus_storage_opendal::ADAPTER], settings)
@@ -239,7 +249,7 @@ impl World {
 
     /// Drops the installation.
     pub(crate) async fn drop(self) {
-        for module in ["files", "access", "tasks", "events", "db"] {
+        for module in ["files", "settings", "access", "tasks", "events", "db"] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
                 self.db.prefix().schema(module)
@@ -249,6 +259,14 @@ impl World {
             .unwrap();
         }
         self.db.close().await;
+    }
+
+    /// Sets a setting of files in a scope.
+    pub(crate) async fn set(&self, key: &str, scope: ScopeId, value: i64) {
+        kampus_settings::Settings::new(self.db.clone(), self.access.clone())
+            .set_as_operator(key, scope, Some(serde_json::json!(value)), false)
+            .await
+            .unwrap();
     }
 
     /// Uploads content as Ana through the whole pipeline.

@@ -56,16 +56,22 @@ describe("the widgets of a page", () => {
       { code: "widget_fine", render: () => "fine" },
       { code: "widget_broken", render: () => Promise.reject(new Error("no answer")) },
     ]);
-    const widgets = await renderWidgets(["widget_broken", "widget_fine", "widget_gone"].map(placed), { campus: "c" }, "en", plugins);
+    const widgets = await renderWidgets(["widget_broken", "widget_fine", "widget_gone"].map(placed), { campus: "c" }, "en", 72, plugins);
     const kinds = widgets.map((w) => (isValidElement(w.node) ? w.node.type : w.node));
     expect(kinds).toEqual([WidgetFailed, WidgetBoundary, Fragment]);
     expect(said).toHaveBeenCalledOnce();
     said.mockRestore();
   });
 
+  it("know the height of the rows of their page", async () => {
+    const render = vi.fn(() => "fine");
+    await renderWidgets([placed("widget_fine")], { campus: "c" }, "en", 48, registry([{ code: "widget_fine", render }]));
+    expect(render).toHaveBeenCalledWith(expect.objectContaining({ size: { w: 3, h: 2, row: 48 } }));
+  });
+
   it("leave a page that is not found to the page", async () => {
     const plugins = registry([{ code: "widget_lost", render: () => notFound() }]);
-    await expect(renderWidgets([placed("widget_lost")], { campus: "c" }, "en", plugins)).rejects.toThrow();
+    await expect(renderWidgets([placed("widget_lost")], { campus: "c" }, "en", 72, plugins)).rejects.toThrow();
   });
 });
 

@@ -2275,6 +2275,7 @@ dependencies = [
  "kampus-identity",
  "kampus-module",
  "kampus-scan",
+ "kampus-settings",
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",

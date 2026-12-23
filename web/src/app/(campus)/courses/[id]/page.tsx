@@ -103,7 +103,8 @@ export default async function CoursePage({ params }: CoursePageProps) {
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: data, collapsed, language }) : null),
   };
-  const widgets = await renderWidgets(placements, context, language);
+  const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
+  const widgets = await renderWidgets(placements, context, language, grid.row);
   return (
     <>
       <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} />
@@ -111,7 +112,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}
-        grid={layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID}
+        grid={grid}
         widgets={widgets}
         editable={layout?.editable ?? false}
         lockable={layout?.lockable ?? false}

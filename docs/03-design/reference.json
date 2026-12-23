@@ -685,7 +685,40 @@
           ]
         }
       ],
-      "settings": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": 200,
+            "max": 100000,
+            "min": 1,
+            "type": "integer"
+          },
+          "key": "files.pending_files",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "files.quota.manage",
+          "restart_required": false,
+          "summary": "How many files a person may have sent and not used yet, each for a day at most"
+        },
+        {
+          "accepts": {
+            "default": 2048,
+            "max": 1048576,
+            "min": 1,
+            "type": "integer"
+          },
+          "key": "files.pending_megabytes",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "files.quota.manage",
+          "restart_required": false,
+          "summary": "How many megabytes a person may have sent and not used yet; two files of the largest size an area accepts always fit"
+        }
+      ],
       "summary": "Uploads, de-duplicated storage and permission-checked serving of files",
       "terms": []
     },

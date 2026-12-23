@@ -50,18 +50,22 @@ import { WidgetBoundary, WidgetFailed } from "./WidgetBoundary";
 /** What a widget with nothing to show for the person shows, told apart from one still to be rendered. */
 const NOTHING = <></>;
 
-/** `await renderWidgets(placements, { campus }, "es")`, with the plugins of this build unless others are given. */
+/**
+ * `await renderWidgets(placements, { campus }, "es", grid.row)`, with the plugins of this build unless others are given.
+ * `row` is the height in pixels of a row of the page, which a widget is told with its size.
+ */
 export function renderWidgets(
   placements: readonly Placement[],
   context: PageContext,
   language: string,
+  row: number,
   plugins: Readonly<Record<string, WidgetPlugin>> = WIDGETS,
 ): Promise<PlacedWidget[]> {
   return Promise.all(
     placements.map(async (placement) => {
       const plugin = plugins[placement.widget];
       if (!plugin) return { placement, node: NOTHING };
-      const size = { w: placement.w, h: placement.h };
+      const size = { w: placement.w, h: placement.h, row };
       try {
         const node = await plugin.render({ settings: placement.settings, context, size, language });
         if (!node) return { placement, node: NOTHING };

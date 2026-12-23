@@ -40,7 +40,7 @@ import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { GET, POST } from "../../src/app/api/[...path]/route";
+import { GET, POST, PUT } from "../../src/app/api/[...path]/route";
 
 /** What the API was asked last. */
 let asked: { url: string; headers: IncomingMessage["headers"]; body: string } | null = null;
@@ -91,6 +91,13 @@ describe("a request to the API through the client", () => {
     const answer = await POST(...ask(["v1", "files"], { method: "POST", body, duplex: "half", headers: { "content-type": "text/plain" } }));
     expect(answer.status).toBe(200);
     expect(asked?.body).toBe("one two three");
+  });
+
+  it("says which part of a file it sends and which one it reads", async () => {
+    await PUT(...ask(["v1", "files"], { method: "PUT", body: "rest", headers: { "content-range": "bytes 6-9/10" } }));
+    expect(asked?.headers["content-range"]).toBe("bytes 6-9/10");
+    await GET(...ask(["v1", "files"], { headers: { range: "bytes=4-", "if-range": '"a"' } }));
+    expect(asked?.headers).toMatchObject({ range: "bytes=4-", "if-range": '"a"' });
   });
 
   it("never leaves the API", async () => {
