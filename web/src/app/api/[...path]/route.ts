@@ -42,7 +42,7 @@
 import type { NextRequest } from "next/server";
 
 /** The headers of a request the API reads. */
-const FORWARDED = ["accept", "accept-language", "content-type", "content-length", "cookie", "if-match", "if-none-match", "if-modified-since", "idempotency-key", "range", "x-kampus", "origin", "user-agent", "x-forwarded-for"];
+const FORWARDED = ["accept", "accept-language", "content-type", "content-length", "content-range", "cookie", "if-match", "if-none-match", "if-modified-since", "idempotency-key", "range", "if-range", "x-kampus", "origin", "user-agent", "x-forwarded-for"];
 
 /** The headers of an answer that must not be copied, since this server sets them itself. */
 const HOP = new Set(["connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length"]);

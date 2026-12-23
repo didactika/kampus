@@ -1470,6 +1470,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "grades.cell.more": "Más sobre la calificación de {name} en {record}",
   "grades.course.total": "Total del curso",
   "grades.done.excluded.off": "Calificación contada en los totales.",
+  "files.too_many_pending": "Tiene demasiados archivos enviados y sin utilizar. Termine lo que estaba añadiendo o inténtelo de nuevo mañana.",
   "grades.done.excluded.on": "Calificación fuera de los totales.",
   "grades.done.hidden.off": "Calificación visible para la persona.",
   "grades.done.hidden.on": "Calificación oculta a la persona.",
