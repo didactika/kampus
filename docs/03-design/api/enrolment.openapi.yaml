@@ -8,7 +8,7 @@ info:
 paths:
   /api/v1/enrol/courses/{course_id}/enrolment-instances:
     get: { summary: Method instances of a course, responses: { '200': { description: Instances } } }
-    post: { summary: 'Add a method instance (manual, self with an optional key, system group with its group); whoever adds it must be able to grant its role', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Added }, '403': { description: 'Without the permission, or unable to grant the role' } } }
+    post: { summary: 'Add a method instance (manual, self with an optional key, system group with its group, guest without a role); whoever adds it must be able to grant its role', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Added }, '403': { description: 'Without the permission, or unable to grant the role' } } }
   /api/v1/enrol/enrolment-instances/{instance_id}:
     get: { summary: An instance, responses: { '200': { description: 'Instance, with its version as ETag' } } }
     put: { summary: 'Replace role, period, capacity, approval and expiry rule; enable or disable (RN-071)', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated } } }

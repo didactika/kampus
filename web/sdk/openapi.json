@@ -4585,6 +4585,11 @@
             "const": "system_group",
             "description": "The members of a system group, kept in step with it.",
             "type": "string"
+          },
+          {
+            "const": "guest",
+            "description": "Nobody is enrolled: while it is open, people read the course as guests.",
+            "type": "string"
           }
         ]
       },
@@ -9399,9 +9404,17 @@
               "null"
             ]
           },
+          "enters": {
+            "description": "Whether the caller is let in; when they are not, they see this card and the door of the course, and nothing\ninside it.",
+            "type": "boolean"
+          },
           "full_name": {
             "description": "Its full name.",
             "type": "string"
+          },
+          "guest": {
+            "description": "Whether they are let in as a guest, only to read.",
+            "type": "boolean"
           },
           "id": {
             "description": "The course.",
@@ -9492,7 +9505,9 @@
           "sort_key",
           "version",
           "owners",
-          "outline"
+          "outline",
+          "enters",
+          "guest"
         ],
         "type": "object"
       }
@@ -24056,6 +24071,11 @@
                         "const": "system_group",
                         "description": "The members of a system group, kept in step with it.",
                         "type": "string"
+                      },
+                      {
+                        "const": "guest",
+                        "description": "Nobody is enrolled: while it is open, people read the course as guests.",
+                        "type": "string"
                       }
                     ]
                   },
@@ -24087,9 +24107,13 @@
                     "type": "boolean"
                   },
                   "role": {
-                    "description": "The role its enrolments give.",
+                    "default": null,
+                    "description": "The role its enrolments give; required except for guests, who read with the guest role of the campus.",
                     "format": "uuid",
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "source": {
                     "default": null,
@@ -24103,8 +24127,7 @@
                 },
                 "required": [
                   "method",
-                  "name",
-                  "role"
+                  "name"
                 ],
                 "type": "object"
               }
@@ -24497,14 +24520,17 @@
                     "type": "boolean"
                   },
                   "role": {
-                    "description": "The role its enrolments give.",
+                    "default": null,
+                    "description": "The role its enrolments give; required except for guests, who read with the guest role of the campus.",
                     "format": "uuid",
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
-                  "name",
-                  "role"
+                  "name"
                 ],
                 "type": "object"
               }

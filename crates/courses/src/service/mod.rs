@@ -39,6 +39,7 @@ pub mod catalogue;
 pub mod catalogue_config;
 pub mod category;
 pub mod course;
+pub mod entrance;
 pub mod field;
 pub mod group;
 pub mod named;

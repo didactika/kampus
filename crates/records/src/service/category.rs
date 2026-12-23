@@ -74,7 +74,7 @@ fn checked(fields: &CategoryFields) -> Result<String> {
 impl Records {
     /// Fails unless the actor may look at the records of a course: its own grades or everyone's.
     pub(crate) async fn require_view(&self, actor: &Actor, course: &Course) -> Result<()> {
-        if !self.courses.sees(actor, course.scope).await? {
+        if !self.courses.enters(actor, course.scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
         }
         if self.access.check(actor, VIEW_OWN, course.scope).await?.allowed {

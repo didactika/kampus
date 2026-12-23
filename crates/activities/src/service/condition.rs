@@ -323,7 +323,9 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Option<Conditions>> {
         let (scope, _) = self.restricted(target).await?;
-        self.access.require(actor, CONDITIONS_MANAGE, scope).await?;
+        self.access
+            .require_while_frozen(actor, CONDITIONS_MANAGE, scope)
+            .await?;
         self.stored_conditions(target, services).await
     }
 

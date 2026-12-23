@@ -46,7 +46,7 @@ use serde::Deserialize;
 
 use super::{Shared, hidden};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
-use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Place};
+use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Place};
 use kampus_access::PrincipalId;
 
 /// The operations of courses.
@@ -97,6 +97,11 @@ struct WithOwners {
     owners: Vec<PrincipalId>,
     /// The outline it is presented with: the code of an outline plugin, as its settings resolve it.
     outline: String,
+    /// Whether the caller is let in; when they are not, they see this card and the door of the course, and nothing
+    /// inside it.
+    enters: bool,
+    /// Whether they are let in as a guest, only to read.
+    guest: bool,
 }
 
 /// The routes.
@@ -174,6 +179,7 @@ async fn read(
     if !courses.sees(&caller.actor, course.scope).await? {
         return Err(hidden("courses.course_not_found").into());
     }
+    let entrance = courses.entrance(&caller.actor, course.scope).await?;
     let owners = courses.owners(course.id).await?;
     let outline = courses.outline(course.scope).await?;
     let version = course.version;
@@ -182,6 +188,8 @@ async fn read(
             course,
             owners,
             outline,
+            enters: entrance.is_some(),
+            guest: entrance == Some(Entrance::Guest),
         }),
         version,
     ))

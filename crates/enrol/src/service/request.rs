@@ -89,7 +89,9 @@ impl Enrol {
     /// `permission_denied` without the permission.
     pub async fn pending_requests(&self, actor: &Actor, course: CourseId) -> Result<Vec<Request>> {
         let scope = self.courses.course(course).await?.scope;
-        self.access.require(actor, REQUEST_DECIDE, scope).await?;
+        self.access
+            .require_while_frozen(actor, REQUEST_DECIDE, scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select r.id, r.instance_id, r.account_id, r.message, r.group_id, r.state, r.created_at
              from {} r join {} i on i.id = r.instance_id where i.course_id = $1 and r.state = 'pending'

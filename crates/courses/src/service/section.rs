@@ -36,7 +36,7 @@
 //! parent. Moving a section moves its subtree, its permissions and its content; deleting one keeps it
 //! recoverable.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
@@ -156,9 +156,12 @@ impl Courses {
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown course.
+    /// `not_found` for an unknown course or one the actor does not enter.
     pub async fn sections(&self, actor: &Actor, course: CourseId) -> Result<Vec<Section>> {
         let course = self.course(course).await?;
+        if !self.enters(actor, course.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
         self.sections_among(actor, &[course.id]).await
     }
 
@@ -189,13 +192,22 @@ impl Courses {
                 .push(found);
         }
         let scopes: Vec<ScopeId> = children.values().flatten().map(|s| s.scope).collect();
-        let seen = self.seen_among(actor, &scopes).await?;
+        let entered = self.entered_among(actor, &scopes).await?;
+        let mut kept: BTreeSet<SectionId> = BTreeSet::new();
+        let parents: HashMap<SectionId, Option<SectionId>> =
+            children.values().flatten().map(|s| (s.id, s.parent)).collect();
+        for found in children.values().flatten().filter(|s| entered.contains(&s.scope)) {
+            let mut next = Some(found.id);
+            while let Some(id) = next.filter(|id| kept.insert(*id)) {
+                next = parents.get(&id).copied().flatten();
+            }
+        }
         let mut ordered = Vec::with_capacity(rows.len());
         for course in courses {
             let mut stack: Vec<Section> = children.remove(&(*course, None)).unwrap_or_default();
             stack.reverse();
             while let Some(next) = stack.pop() {
-                if !seen.contains(&next.scope) {
+                if !kept.contains(&next.id) {
                     continue;
                 }
                 let nested = children.remove(&(*course, Some(next.id))).unwrap_or_default();

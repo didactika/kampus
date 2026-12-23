@@ -68,6 +68,8 @@ pub enum Method {
     SelfEnrol,
     /// The members of a system group, kept in step with it.
     SystemGroup,
+    /// Nobody is enrolled: while it is open, people read the course as guests.
+    Guest,
 }
 
 impl Method {
@@ -78,6 +80,7 @@ impl Method {
             Self::Manual => "manual",
             Self::SelfEnrol => "self",
             Self::SystemGroup => "system_group",
+            Self::Guest => "guest",
         }
     }
 }
@@ -90,6 +93,7 @@ impl FromStr for Method {
             "manual" => Ok(Self::Manual),
             "self" => Ok(Self::SelfEnrol),
             "system_group" => Ok(Self::SystemGroup),
+            "guest" => Ok(Self::Guest),
             _ => Err(Error::validation(
                 "enrol.method_unknown",
                 vec![FieldError::new("method", "one_of")],
@@ -203,8 +207,9 @@ pub struct Instance {
 pub struct InstanceFields {
     /// Its name.
     pub name: String,
-    /// The role its enrolments give.
-    pub role: RoleId,
+    /// The role its enrolments give; required except for guests, who read with the guest role of the campus.
+    #[serde(default)]
+    pub role: Option<RoleId>,
     /// Whether it gives participation.
     #[serde(default = "enabled")]
     pub enabled: bool,

@@ -272,8 +272,7 @@ impl Courses {
         .map_err(kampus_db::classify)?;
         let parent = self.category(category).await?;
         let all = rows.iter().map(course).collect::<Result<Vec<_>>>()?;
-        self.visible_children(actor, parent.scope, all, |c: &Course| (c.scope, c.visibility))
-            .await
+        self.visible_children(actor, parent.scope, all).await
     }
 
     /// The owners of a course.

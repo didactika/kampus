@@ -182,7 +182,9 @@ impl Records {
     pub async fn formula(&self, actor: &Actor, record: RecordId) -> Result<Option<Formula>> {
         let stored = self.stored_record(record).await?;
         let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, MANAGE, course.scope).await?;
+        self.access
+            .require_while_frozen(actor, MANAGE, course.scope)
+            .await?;
         let expression: Option<String> = sqlx::query_scalar(sql(format!(
             "select expression from {} where record_id = $1",
             self.table("formula")

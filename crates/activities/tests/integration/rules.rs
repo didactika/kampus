@@ -46,8 +46,8 @@ use kampus_activities::{
 };
 use kampus_common::{AdapterSettings, ErrorKind, SystemClock};
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, Courses, GroupFields, GroupVisibility, Place,
-    Section, Visibility,
+    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, GroupFields, GroupVisibility,
+    Place, Section, Visibility,
 };
 use kampus_db::references::ExternalReference;
 use kampus_db::{Database, Prefix, Upgrader};
@@ -228,6 +228,10 @@ pub(crate) async fn world() -> World {
         )
         .await
         .unwrap();
+    let course = courses
+        .transition_course(&admin, course.id, CourseState::Published, None)
+        .await
+        .unwrap();
     let first = courses.sections(&admin, course.id).await.unwrap().remove(0);
     let second = courses
         .add_section(
@@ -241,6 +245,14 @@ pub(crate) async fn world() -> World {
             },
             Place::Last,
         )
+        .await
+        .unwrap();
+    let learner_role = {
+        let mut conn = db.pool().acquire().await.unwrap();
+        access.campus_role_in(&mut conn, campus, "learner").await.unwrap()
+    };
+    access
+        .grant_for_module("enrol", learner_role, course.scope, invited, None)
         .await
         .unwrap();
     let services = ServiceContext::default().with(activities.clone());

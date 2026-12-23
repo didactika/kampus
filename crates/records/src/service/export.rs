@@ -113,6 +113,15 @@ fn cell(grade: &Grade, scale: Option<&Scale>) -> String {
 }
 
 impl Records {
+    /// Whether an actor may still have the grades of a course in a file: whoever stopped running the course does not
+    /// read the exports they asked for.
+    async fn exports_grades(&self, actor: &Actor, course: CourseId) -> Result<bool> {
+        let scope = self.courses.course(course).await?.scope;
+        Ok(self.courses.enters(actor, scope).await?
+            && self.access.check(actor, EXPORT, scope).await?.allowed
+            && self.access.check(actor, VIEW_ALL, scope).await?.allowed)
+    }
+
     /// Asks for an export of the grades of a course; needs `records.export` and `records.view_all` there.
     ///
     /// # Errors
@@ -125,6 +134,9 @@ impl Records {
         include_inactive: bool,
     ) -> Result<Export> {
         let found = self.courses.course(course).await?;
+        if !self.courses.enters(actor, found.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
         self.access.require(actor, EXPORT, found.scope).await?;
         self.access.require(actor, VIEW_ALL, found.scope).await?;
         let by = principal(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
@@ -149,11 +161,11 @@ impl Records {
         Ok(export(&row))
     }
 
-    /// An export, for the person who asked for it.
+    /// An export, for the person who asked for it while they may export the grades of its course.
     ///
     /// # Errors
     ///
-    /// `not_found` (`records.export_not_found`) for one of someone else.
+    /// `not_found` (`records.export_not_found`) for one of someone else or of a course they no longer run.
     pub async fn grades_export(&self, actor: &Actor, id: ExportId) -> Result<Export> {
         let row = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where id = $1 and requested_by = $2",
@@ -165,15 +177,24 @@ impl Records {
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("records.export_not_found"))?;
-        Ok(export(&row))
+        let found = export(&row);
+        if !self.exports_grades(actor, found.course).await? {
+            return Err(Error::not_found("records.export_not_found"));
+        }
+        Ok(found)
     }
 
     /// The exports the actor asked for in a course, newest first.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails.
+    /// `not_found` for a course the actor does not enter, `permission_denied` without `records.export` there.
     pub async fn grades_exports(&self, actor: &Actor, course: CourseId) -> Result<Vec<Export>> {
+        let found = self.courses.course(course).await?;
+        if !self.courses.enters(actor, found.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
+        self.access.require(actor, EXPORT, found.scope).await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where course_id = $1 and requested_by = $2
              order by created_at desc, id desc limit 50",
@@ -367,7 +388,8 @@ impl Records {
         Ok(u64::try_from(ids.len()).unwrap_or(u64::MAX))
     }
 
-    /// Whether a person may read the file of an export: they asked for it and it has not expired.
+    /// Whether a person may read the file of an export: they asked for it, may still export the grades of its course and
+    /// it has not expired.
     ///
     /// # Errors
     ///
@@ -376,14 +398,19 @@ impl Records {
         let Some(principal) = principal else {
             return Ok(false);
         };
-        sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where file_id = $1 and requested_by = $2 and state = 'completed')",
+        let course: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select course_id from {} where file_id = $1 and requested_by = $2 and state = 'completed'",
             self.table("export")
         )))
         .bind(file)
         .bind(principal)
-        .fetch_one(self.db.pool())
+        .fetch_optional(self.db.pool())
         .await
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        let Some(course) = course else {
+            return Ok(false);
+        };
+        let reader = Actor::Principal(PrincipalId::from_uuid(principal));
+        self.exports_grades(&reader, CourseId::from_uuid(course)).await
     }
 }

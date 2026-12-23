@@ -198,8 +198,7 @@ impl Courses {
             None => campus,
         };
         let all = rows.iter().map(category).collect();
-        self.visible_children(actor, parent_scope, all, |c: &Category| (c.scope, c.visibility))
-            .await
+        self.visible_children(actor, parent_scope, all).await
     }
 
     /// Changes the fields of a category; `expected_version` is the version read (`If-Match`).

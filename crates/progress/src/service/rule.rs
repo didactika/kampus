@@ -37,11 +37,11 @@
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::ModuleId;
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, FieldError, Result, Timestamp};
 
 use super::principal;
 use crate::permissions::{MANAGE, MARK_OWN};
-use crate::{ActivityState, Progress, RuleKind, events, sql};
+use crate::{ActivityState, Progress, RuleKind, Source, State, events, sql};
 
 /// A kind of signal a person leaves on a course module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,14 +160,24 @@ impl Progress {
         self.record(module, account, Signal::Submit).await
     }
 
-    /// The actor opens a course module they see.
+    /// The actor opens a course module they see. A guest leaves no trace of it.
     ///
     /// # Errors
     ///
     /// `not_found` for a course module they do not see, `permission_denied` for a visitor.
     pub async fn view(&self, actor: &Actor, module: ModuleId) -> Result<ActivityState> {
         let person = principal(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
-        self.require_module(actor, module).await?;
+        let found = self.opened_module(actor, module).await?;
+        if self.is_guest(actor, &found).await? {
+            return Ok(ActivityState {
+                course_module: module,
+                account: person,
+                state: State::NotStarted,
+                source: Source::Automatic,
+                at: Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc()),
+                version: 0,
+            });
+        }
         self.record(module, person, Signal::View).await
     }
 

@@ -118,7 +118,7 @@ impl Activities {
     /// `not_found` for an unknown section or one the actor does not see.
     pub async fn modules(&self, actor: &Actor, section: SectionId) -> Result<Vec<Module>> {
         let section = self.courses.section(section).await?;
-        if !self.courses.sees(actor, section.scope).await? {
+        if !self.courses.enters(actor, section.scope).await? {
             return Err(Error::not_found("courses.section_not_found"));
         }
         self.modules_among(actor, &[section], false).await
@@ -563,7 +563,9 @@ impl Activities {
     /// `not_found` for an unknown course, `permission_denied` without the permission.
     pub async fn bin(&self, actor: &Actor, course: CourseId) -> Result<Vec<BinItem>> {
         let course = self.courses.course(course).await?;
-        self.access.require(actor, MODULE_MANAGE, course.scope).await?;
+        self.access
+            .require_while_frozen(actor, MODULE_MANAGE, course.scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select m.id, m.title, m.type_code, b.deleted_at, b.expires_at, b.error from {} b
              join {} m on m.id = b.course_module_id where b.course_id = $1 order by b.deleted_at desc",

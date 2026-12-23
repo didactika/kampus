@@ -76,7 +76,7 @@ async fn mine(site: &Site, who: &str, course: &str) -> Value {
 async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stops_holding() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let instance = site
         .call(
@@ -482,7 +482,7 @@ async fn self_instance(site: &Site, admin: &str, course: &str) -> String {
 async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (category, first) = site.course(&admin).await;
+    let (category, first) = site.open_course(&admin).await;
     let second = site
         .call(
             Method::POST,
@@ -493,6 +493,7 @@ async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires(
         )
         .await;
     let second = second.body["id"].as_str().unwrap().to_owned();
+    site.publish(&admin, &second).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
 
     let set = site
@@ -580,7 +581,7 @@ async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires(
 async fn a_course_can_keep_its_people_from_being_told_about_their_progress() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
     let join = format!(
         "/api/v1/enrol/enrolment-instances/{}/self",

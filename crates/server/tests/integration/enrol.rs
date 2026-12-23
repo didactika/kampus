@@ -44,7 +44,7 @@ use crate::site::site;
 async fn people_enrol_themselves_with_a_key() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let instances = format!("/api/v1/enrol/courses/{course}/enrolment-instances");
     let open = site
         .call(
@@ -114,7 +114,7 @@ async fn people_enrol_themselves_with_a_key() {
 async fn a_request_to_join_waits_for_its_approval() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let instances = format!("/api/v1/enrol/courses/{course}/enrolment-instances");
     let participants = format!("/api/v1/enrol/courses/{course}/participants?active=true");
     let asked = site
@@ -176,7 +176,7 @@ async fn a_request_to_join_waits_for_its_approval() {
 async fn a_sync_enrols_people_and_creates_cohorts_by_their_identifiers() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let campus = site.campus.to_string();
     let cohort = site
         .call(

@@ -45,8 +45,8 @@ use sqlx::{PgConnection, Row};
 use super::{check_version, optional, required, taken, valid};
 use crate::permissions::{GROUPS_ACCESS_ALL, GROUPS_MANAGE};
 use crate::{
-    Course, CourseId, Courses, Group, GroupFields, GroupId, GroupSet, GroupSetId, GroupVisibility, Member,
-    MemberOrigin, SectionId, sql,
+    Course, CourseId, Courses, Entrance, Group, GroupFields, GroupId, GroupSet, GroupSetId, GroupVisibility,
+    Member, MemberOrigin, SectionId, sql,
 };
 
 /// The columns of a group, as read.
@@ -176,7 +176,7 @@ impl Courses {
     /// `not_found` for an unknown course or one the actor does not see.
     pub async fn groups(&self, actor: &Actor, course: CourseId) -> Result<Vec<Group>> {
         let course = self.course(course).await?;
-        if !self.sees(actor, course.scope).await? {
+        if self.entrance(actor, course.scope).await? != Some(Entrance::Member) {
             return Err(Error::not_found("courses.course_not_found"));
         }
         let all = self
@@ -428,7 +428,7 @@ impl Courses {
     /// `not_found` for an unknown group or one of a course the actor does not see.
     pub async fn members(&self, actor: &Actor, group: GroupId) -> Result<Vec<Member>> {
         let (group, course) = self.group_and_course(group).await?;
-        if !self.sees(actor, course.scope).await? {
+        if self.entrance(actor, course.scope).await? != Some(Entrance::Member) {
             return Err(Error::not_found("courses.group_not_found"));
         }
         let rows = sqlx::query(sql(format!(
@@ -569,7 +569,9 @@ impl Courses {
     /// `permission_denied` without the permission, `not_found` for an unknown course.
     pub async fn group_sets(&self, actor: &Actor, course: CourseId) -> Result<Vec<GroupSet>> {
         let scope = self.course(course).await?.scope;
-        self.access.require(actor, GROUPS_MANAGE, scope).await?;
+        self.access
+            .require_while_frozen(actor, GROUPS_MANAGE, scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select s.id, s.name, s.code, coalesce(array_agg(g.group_id order by g.group_id)
              filter (where g.group_id is not null), '{{}}') as groups
@@ -723,7 +725,7 @@ impl Courses {
         if let Some(section) = group.section {
             let section = self.read_section_in(&mut *conn, section, false).await?;
             if !self
-                .sees_in(&mut *conn, &Actor::Principal(account), section.scope)
+                .enters_in(&mut *conn, &Actor::Principal(account), section.scope)
                 .await?
             {
                 return Err(not_participant());

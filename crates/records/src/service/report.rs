@@ -252,7 +252,7 @@ impl Records {
         include_inactive: bool,
     ) -> Result<Report> {
         let course = self.courses.course(course).await?;
-        if !self.courses.sees(actor, course.scope).await? {
+        if !self.courses.enters(actor, course.scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.access.require(actor, VIEW_ALL, course.scope).await?;

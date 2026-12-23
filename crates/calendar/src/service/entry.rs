@@ -39,7 +39,7 @@
 use jiff::tz::TimeZone;
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
-use kampus_courses::GroupId;
+use kampus_courses::{Entrance, GroupId};
 use serde_json::json;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
@@ -188,9 +188,12 @@ impl Calendar {
     async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
         match (found.scope, found.owner) {
             (Some(scope), _) => {
-                if !self.access.check(actor, VIEW, scope).await?.allowed
-                    || !self.courses.sees(actor, scope).await?
-                {
+                let reads = match self.courses.entrance(actor, scope).await? {
+                    None => false,
+                    Some(Entrance::Guest) => true,
+                    Some(Entrance::Member) => self.access.check(actor, VIEW, scope).await?.allowed,
+                };
+                if !reads {
                     return Ok(false);
                 }
                 let Some(group) = found.group else {

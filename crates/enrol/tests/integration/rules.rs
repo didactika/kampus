@@ -119,7 +119,7 @@ async fn first_course(courses: &Courses, admin: &Actor, campus: kampus_access::S
         )
         .await
         .unwrap();
-    courses
+    let course = courses
         .create_course(
             admin,
             category.id,
@@ -136,6 +136,10 @@ async fn first_course(courses: &Courses, admin: &Actor, campus: kampus_access::S
             },
             Place::Last,
         )
+        .await
+        .unwrap();
+    courses
+        .transition_course(admin, course.id, CourseState::Published, None)
         .await
         .unwrap()
 }
@@ -234,7 +238,7 @@ impl World {
     pub(crate) fn fields(&self, name: &str, role: &str) -> InstanceFields {
         InstanceFields {
             name: name.to_owned(),
-            role: self.roles[role],
+            role: Some(self.roles[role]),
             enabled: true,
             open_from: None,
             open_until: None,
@@ -798,10 +802,6 @@ async fn courses_hear_who_takes_part() {
     assert!(w.courses.share_a_course(id(&ana), id(&ben)).await.unwrap());
     w.courses.add_member(&w.admin, red.id, id(&ana)).await.unwrap();
     assert_eq!(w.courses.group_members_of(red.id).await.unwrap(), [id(&ana)]);
-    w.courses
-        .transition_course(&w.admin, w.course.id, CourseState::Published, None)
-        .await
-        .unwrap();
     assert_eq!(
         error(
             w.courses

@@ -52,6 +52,7 @@ mod courses;
 mod customise;
 mod doors;
 mod enrol;
+mod entrance;
 mod files;
 mod http;
 mod install;

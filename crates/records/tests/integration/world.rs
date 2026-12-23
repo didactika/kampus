@@ -39,7 +39,9 @@ use std::sync::Arc;
 use kampus_access::{Access, Actor, ScopeKind};
 use kampus_activities::{Activities, Module, ModuleFields};
 use kampus_common::{AdapterSettings, SystemClock};
-use kampus_courses::{CampusMembers, CategoryFields, Course, CourseFields, Courses, Place, Visibility};
+use kampus_courses::{
+    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, Place, Visibility,
+};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
@@ -233,6 +235,10 @@ pub(crate) async fn world() -> World {
             },
             Place::Last,
         )
+        .await
+        .unwrap();
+    let course = courses
+        .transition_course(&admin, course.id, CourseState::Published, None)
         .await
         .unwrap();
     let max = learners.pop().unwrap();

@@ -87,10 +87,10 @@ impl GroupAudiences {
 
 #[async_trait]
 impl Audiences for GroupAudiences {
-    async fn sees(&self, reader: &Actor, scope: ScopeId) -> Result<bool> {
+    async fn enters(&self, reader: &Actor, scope: ScopeId) -> Result<bool> {
         match self.bound.get() {
-            Some((_, courses)) => courses.sees(reader, scope).await,
-            None => NoAudiences.sees(reader, scope).await,
+            Some((_, courses)) => courses.enters(reader, scope).await,
+            None => NoAudiences.enters(reader, scope).await,
         }
     }
 

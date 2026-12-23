@@ -387,6 +387,16 @@ pub struct Section {
     pub version: i32,
 }
 
+/// How someone is inside a course.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Entrance {
+    /// They take part in it or run it.
+    Member,
+    /// It is open to guests: they read its sections, activities and files, and do nothing in it.
+    Guest,
+}
+
 /// The fields of a section its teachers edit.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 pub struct SectionFields {
