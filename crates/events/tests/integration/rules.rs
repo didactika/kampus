@@ -55,14 +55,31 @@ const PANICS: i64 = 666;
 /// An `n` whose object was deleted since.
 const GONE: i64 = 404;
 
-/// An `n` whose listener takes a while.
+/// An `n` whose listener waits for [`SLOW_MAY_END`].
 const SLOW: i64 = 1_000;
 
-/// An `n` whose first run takes a while and then fails, and whose next ones work.
+/// Whether the listener of [`SLOW`] may end.
+static SLOW_MAY_END: AtomicBool = AtomicBool::new(false);
+
+/// An `n` whose first run waits for [`OUTLIVED_MAY_END`] and then fails, and whose next ones work.
 const OUTLIVED: i64 = 50;
+
+/// Whether the first run of [`OUTLIVED`] may end.
+static OUTLIVED_MAY_END: AtomicBool = AtomicBool::new(false);
 
 /// Whether the listener of [`OUTLIVED`] ran already.
 static OUTLIVED_ONCE: AtomicBool = AtomicBool::new(false);
+
+/// Waits until something is so, for half a minute at most.
+async fn until(mut holds: impl AsyncFnMut() -> bool) {
+    for _ in 0..1_500 {
+        if holds().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("it never came to be");
+}
 
 /// The events of these tests.
 const EVENTS: &[EventDeclaration] = &[
@@ -96,10 +113,10 @@ fn record(run: EventRun<'_>) -> JobFuture<'_> {
             return Err(Error::not_found("testing.object_not_found"));
         }
         if n == SLOW {
-            tokio::time::sleep(Duration::from_secs(2)).await;
+            until(async || SLOW_MAY_END.load(Ordering::SeqCst)).await;
         }
         if n == OUTLIVED && !OUTLIVED_ONCE.swap(true, Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_millis(600)).await;
+            until(async || OUTLIVED_MAY_END.load(Ordering::SeqCst)).await;
             return Err(Error::unavailable("testing.too_late"));
         }
         SEEN.lock()
@@ -427,11 +444,12 @@ async fn a_run_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
     w.publish(object, OUTLIVED).await;
     let first = w.dispatcher.clone();
     let first = tokio::spawn(async move { first.run_once().await.unwrap() });
-    tokio::time::sleep(Duration::from_millis(250)).await;
+    until(async || OUTLIVED_ONCE.load(Ordering::SeqCst)).await;
     w.sql("update {schema}.\"delivery\" set lease_until = now() - interval '1 second'")
         .await;
     assert!(w.dispatcher.run_once().await.unwrap());
     assert_eq!(seen(&[object]), [OUTLIVED]);
+    OUTLIVED_MAY_END.store(true, Ordering::SeqCst);
     first.await.unwrap();
     assert_eq!(
         w.events.deliveries("done", 10).await.unwrap().len(),

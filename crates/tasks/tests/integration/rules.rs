@@ -83,16 +83,41 @@ fn panicking(_run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async { panic!("a job with a defect") })
 }
 
+/// Waits until something is so, for half a minute at most.
+async fn until(mut holds: impl AsyncFnMut() -> bool) {
+    for _ in 0..1_500 {
+        if holds().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("it never came to be");
+}
+
+/// Whether the job of [`gated`] may end.
+static GATE: AtomicBool = AtomicBool::new(false);
+
+/// A job that waits for [`GATE`].
+fn gated(_run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async {
+        until(async || GATE.load(Ordering::SeqCst)).await;
+        Ok(())
+    })
+}
+
 /// Whether the job of [`outlived`] ran already.
 static OUTLIVED_ONCE: AtomicBool = AtomicBool::new(false);
 
-/// A job whose first run takes a while and then fails, and whose next ones work.
+/// Whether the first run of [`outlived`] may end.
+static OUTLIVED_MAY_END: AtomicBool = AtomicBool::new(false);
+
+/// A job whose first run waits for [`OUTLIVED_MAY_END`] and then fails, and whose next ones work.
 fn outlived(_run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async {
         if OUTLIVED_ONCE.swap(true, Ordering::SeqCst) {
             return Ok(());
         }
-        tokio::time::sleep(Duration::from_millis(600)).await;
+        until(async || OUTLIVED_MAY_END.load(Ordering::SeqCst)).await;
         Err(Error::unavailable("testing.too_late"))
     })
 }
@@ -122,6 +147,7 @@ const JOBS: &[JobDeclaration] = &[
     job("testing.slow", 2, 1, slow),
     job("testing.panicking", 1, 30, panicking),
     job("testing.outlived", 3, 30, outlived),
+    job("testing.gated", 1, 60, gated),
     JobDeclaration {
         concurrency: Some("course"),
         ..job("testing.keyed", 3, 30, keyed)
@@ -445,10 +471,11 @@ async fn an_attempt_that_outlives_its_lease_does_not_undo_the_one_that_followed(
         .unwrap();
     let first = w.worker.clone();
     let first = tokio::spawn(async move { first.run_once().await.unwrap() });
-    tokio::time::sleep(Duration::from_millis(250)).await;
+    until(async || OUTLIVED_ONCE.load(Ordering::SeqCst)).await;
     w.sql("update {schema}.\"job\" set lease_until = now() - interval '1 second'")
         .await;
     assert!(w.worker.run_once().await.unwrap());
+    OUTLIVED_MAY_END.store(true, Ordering::SeqCst);
     first.await.unwrap();
     assert_eq!(w.state(id).await, (JobState::Succeeded, 2));
     let (_, attempts) = w.tasks.job(id).await.unwrap();
@@ -460,7 +487,7 @@ async fn an_attempt_that_outlives_its_lease_does_not_undo_the_one_that_followed(
 #[tokio::test]
 async fn a_long_job_does_not_hold_the_others() {
     let w = world().await;
-    let long = w.tasks.enqueue("testing.slow", &json!({}), None).await.unwrap();
+    let long = w.tasks.enqueue("testing.gated", &json!({}), None).await.unwrap();
     let (stop, stopped) = tokio::sync::watch::channel(false);
     let running = tokio::spawn(w.worker.clone().with_runners(2).run(stopped));
     let quick = w
@@ -468,14 +495,14 @@ async fn a_long_job_does_not_hold_the_others() {
         .enqueue("testing.succeed", &json!({}), None)
         .await
         .unwrap();
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    assert_eq!(w.state(quick).await.0, JobState::Succeeded);
-    assert_eq!(w.state(long).await.0, JobState::Running);
+    until(async || w.state(quick).await.0 == JobState::Succeeded).await;
+    until(async || w.state(long).await.0 == JobState::Running).await;
     stop.send_replace(true);
+    GATE.store(true, Ordering::SeqCst);
     running.await.unwrap();
-    assert_ne!(
+    assert_eq!(
         w.state(long).await.0,
-        JobState::Running,
+        JobState::Succeeded,
         "the job in hand ends before the process"
     );
     w.drop().await;
