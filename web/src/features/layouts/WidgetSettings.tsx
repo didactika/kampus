@@ -57,7 +57,7 @@ import { useId, useState } from "react";
 
 import type { DeclaredSetting } from "../../api/types";
 import { LanguagePicker, filledIn } from "../editor/LanguagePicker";
-import { RichTextEditor } from "../editor/RichTextEditor";
+import { RichTextEditor } from "../editor/LazyRichTextEditor";
 import { textIn, translated, withText } from "../editor/translated";
 import { useI18n } from "../../i18n/I18nProvider";
 
@@ -118,7 +118,7 @@ function problemOf(setting: DeclaredSetting, value: unknown, t: (key: string, va
 
 /** `<WidgetSettings title="…" declared={…} values={…} onApply={…} onClose={…} />` */
 export function WidgetSettings({ title, icon = "tune", declared, values, applyLabel, onApply, onClose }: WidgetSettingsProps) {
-  const { t, language, languages } = useI18n();
+  const { t, or, language, languages } = useI18n();
   const heading = useId();
   const [draft, setDraft] = useState<Record<string, unknown>>({ ...values });
   const [writing, setWriting] = useState(language);
@@ -126,7 +126,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [tried, setTried] = useState(false);
   const shows = (key: string) => (tried || touched.has(key) ? problems[key] : undefined);
-  const label = (key: string) => (t(`setting.${key}`) === `setting.${key}` ? key : t(`setting.${key}`));
+  const label = (key: string) => or(`setting.${key}`, key);
   const set = (key: string, value: unknown) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setTouched((t) => new Set([...t, key]));
@@ -199,7 +199,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
                       label={label(setting.key)}
                       value={String(value)}
                       onChange={(next) => set(setting.key, next)}
-                      options={setting.kind.options.map((o) => ({ value: o, label: t(`choice.${o}`) === `choice.${o}` ? o : t(`choice.${o}`) }))}
+                      options={setting.kind.options.map((o) => ({ value: o, label: or(`choice.${o}`, o) }))}
                     />
                   );
                 case "integer": {
@@ -225,7 +225,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
                         {label(setting.key)}
                         {setting.required ? " *" : ""}
                       </Typography>
-                                            <RichTextEditor label={label(setting.key)} value={text} onChange={write} />
+                      <RichTextEditor label={label(setting.key)} value={text} onChange={write} />
                       {shows(setting.key) ? (
                         <Typography variant="caption" color="error" role="alert">
                           {shows(setting.key)}
@@ -239,7 +239,7 @@ export function WidgetSettings({ title, icon = "tune", declared, values, applyLa
                   const { text, write } = textOf(setting);
                   return (
                     <Box key={setting.key}>
-                                            <TextField
+                      <TextField
                         label={label(setting.key)}
                         required={Boolean(setting.required)}
                         value={text}

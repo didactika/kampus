@@ -37,51 +37,39 @@
 /**
  * A page of widgets on a grid, such as the home of a campus or the page of a course. For a person who may arrange it,
  * the edit mode of the bar turns it into its editor: widgets are dragged to any cell and resized within the sizes they
- * declare, their settings open at the side, new ones go in the first room that holds them, and the arrangement can go
- * back to the default. Every change is saved as it is made.
+ * declare, their settings open in a dialog, new ones go in the first room that holds them, and the arrangement can go
+ * back to the default. Every change is saved as it is made. What only the editor needs is loaded when it opens.
  */
 
-import Box from "@mui/material/Box";
-import Card from "@mui/material/Card";
-import CardActionArea from "@mui/material/CardActionArea";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Grid from "@mui/material/Grid";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
-
-import { Button, ConfirmDialog, IconTile, useToast } from "@kampus/ui";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+
+import { Button, ConfirmDialog, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import type { AvailableWidget, DeclaredSetting, Placement } from "../../api/types";
+import { explain } from "../../api/explain";
+import type { AvailableWidget, DeclaredSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useOfferEditMode } from "../shell/EditMode";
 import { useLeaveGuard } from "../shell/LeaveGuard";
-import { room, settle, type Item } from "./grid/engine";
-import { GridEditor } from "./GridEditor";
+import { useAction } from "../shell/useAction";
+import { AddWidget } from "./AddWidget";
+import { agrees, fall, filled, keyed, saved, withWidget, type Arranged, type PlacedWidget } from "./arrangement";
+import type { Item } from "./grid/engine";
 import { GridView } from "./GridView";
+import { useAutosave } from "./useAutosave";
 import { WidgetFrame } from "./WidgetFrame";
-import { WidgetSettings } from "./WidgetSettings";
 
-/** A widget placed on the page, with what it shows when it was rendered by the server. */
-export interface PlacedWidget {
-  readonly placement: Placement;
-  readonly node: ReactNode;
-}
+export type { PlacedWidget } from "./arrangement";
 
-/** A widget while the page is arranged; one added or changed since has nothing to show until it is rendered again. */
-interface Draft {
-  readonly key: number;
-  readonly placement: Placement;
-  readonly node: ReactNode | null;
-}
+const GridEditor = lazy(() => import("./GridEditor").then((module) => ({ default: module.GridEditor })));
+const WidgetSettings = lazy(() => import("./WidgetSettings").then((module) => ({ default: module.WidgetSettings })));
 
 /** The grid of a page: its columns and the height of a row, in pixels. */
 export interface PageGrid {
@@ -111,136 +99,119 @@ export interface ArrangedPageProps {
   readonly resettable?: boolean;
 }
 
-let keys = 0;
-
-/** The widgets of a page with every one not pinned risen to the ones above it, as the server keeps them. */
-function fall(items: readonly Draft[]): Draft[] {
-  const settled = settle(items.map((d) => ({ key: d.key, x: d.placement.x, y: d.placement.y, w: d.placement.w, h: d.placement.h, pinned: d.placement.pinned })));
-  return items.map((d) => ({ ...d, placement: { ...d.placement, y: settled.find((s) => s.key === d.key)!.y } }));
-}
-
 /** The settings a widget declares, as the API sends them. */
 const settingsOf = (widget: AvailableWidget | undefined): DeclaredSetting[] => (widget?.settings ?? []) as DeclaredSetting[];
 
 /** `<ArrangedPage scope="…" pageKind="customise.dashboard" grid={{ columns: 12, row: 72 }} widgets={…} … />` */
 export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available, endpoint, resettable = true }: ArrangedPageProps) {
   const address = endpoint ?? `/customise/scopes/${scope}/layouts/${pageKind}`;
-  const { t } = useI18n();
+  const { t, or } = useI18n();
   const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useAction();
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
   const editing = useOfferEditMode(editable);
-  const fresh = () => widgets.map((w) => ({ key: ++keys, placement: w.placement, node: w.node }));
-  const [draft, setDraft] = useState<Draft[]>(fresh);
-  const [preparing, setPreparing] = useState<AvailableWidget | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState(false);
+  // The keys of the first widgets are their places, the same on the server and in the browser.
+  const last = useRef(widgets.length);
+  const nextKey = () => last.current++;
+  const [items, setItems] = useState<readonly Arranged[]>(() => widgets.map((widget, key) => ({ key, ...widget })));
   const [adding, setAdding] = useState(false);
+  const [preparing, setPreparing] = useState<AvailableWidget | null>(null);
   const [configuring, setConfiguring] = useState<number | null>(null);
   const [resetting, setResetting] = useState(false);
-  const [changed, setChanged] = useState(0);
-  const latest = useRef<Draft[]>([]);
-  latest.current = draft;
+  const latest = useRef(items);
+  latest.current = items;
+  /** Whether the person changed something the server has not given back yet. */
+  const ahead = useRef(false);
 
   const declared = (code: string) => available.find((w) => w.code === code);
-  // A widget names and describes itself in the strings of its plugin, and gives its icon in its declaration.
-  const name = (code: string) => (t(`${code}.name`) === `${code}.name` ? code : t(`${code}.name`));
-  const about = (widget: AvailableWidget) => (t(`${widget.code}.about`) === `${widget.code}.about` ? widget.summary : t(`${widget.code}.about`));
+  const name = (code: string) => or(`${code}.name`, code);
   const iconOf = (code: string) => declared(code)?.icon || "widgets";
 
-  // The arrangement follows the page each time the server renders it again, unless a change is waiting to be saved.
+  // The page follows the server each time it renders it again. An answer older than the last change only gives what
+  // the widgets with nothing to show were waiting for.
   useEffect(() => {
-    if (!pending) setDraft(fresh());
+    setItems((known) => {
+      const answer = keyed(widgets, known, nextKey);
+      if (ahead.current && !agrees(known, widgets)) return filled(known, answer);
+      ahead.current = false;
+      return answer;
+    });
   }, [widgets]);
 
   /** Saves the arrangement as it is now; content is asked again only when a widget needs it. */
   const save = useCallback(async () => {
-    const items = latest.current;
-    setPending(false);
+    const now = latest.current;
     try {
-      await browserApi(address, {
-        method: "PUT",
-        body: {
-          // What a scope above locks here is theirs and is never written here.
-          placements: items
-            .filter((d) => !d.placement.held)
-            .map(({ placement: { widget, x, y, w, h, pinned, locked, settings } }) => ({ widget, x, y, w, h, pinned, locked, settings })),
-        },
-      });
-      if (items.some((d) => d.node === null)) router.refresh();
-    } catch {
-      toast(t("dashboard.savefailed"), "danger");
+      // What a scope above locks here is theirs and is never written here.
+      await browserApi(address, { method: "PUT", body: { placements: now.filter((one) => !one.placement.held).map((one) => saved(one.placement)) } });
+      if (now.some((one) => one.node === null)) router.refresh();
+      return true;
+    } catch (failure) {
+      const message = explain(t, failure, {}, t("dashboard.savefailed"));
+      if (message) toast(message, "danger");
+      return false;
     }
   }, [address, router, toast, t]);
-
-  // Every change is saved a moment after it is made, so several quick ones go together.
-  useEffect(() => {
-    if (changed === 0) return undefined;
-    setPending(true);
-    const timer = setTimeout(() => void save(), 400);
-    return () => clearTimeout(timer);
-  }, [changed, save]);
+  const { pending, touch, flush, drop } = useAutosave(save);
 
   // Leaving the mode saves what is still pending at once, then shows the page as it now is, without a reload.
   const wasEditing = useRef(editing);
   useEffect(() => {
-    if (wasEditing.current && !editing) void (pending ? save() : Promise.resolve()).then(() => router.refresh());
+    if (wasEditing.current && !editing) {
+      void flush().then((kept) => {
+        if (!kept) return;
+        ahead.current = false;
+        router.refresh();
+      });
+    }
     wasEditing.current = editing;
-  }, [editing, pending, save, router]);
+  }, [editing, flush, router]);
 
   /** Records a change of the person, to be saved. */
-  const change = (update: (items: Draft[]) => Draft[]) => {
-    setDraft(update);
-    setChanged((n) => n + 1);
+  const change = (update: (items: readonly Arranged[]) => Arranged[]) => {
+    ahead.current = true;
+    setItems(update);
+    touch();
   };
+  /** Records a change of one widget. */
+  const changeOne = (key: number, update: (one: Arranged) => Arranged) => change((all) => all.map((one) => (one.key === key ? update(one) : one)));
 
   /** Moves and resizes the widgets to the rectangles of the editor; a widget whose size changed is rendered again. */
   const arrange = (rectangles: readonly Item[]) =>
-    change((items) =>
-      items.map((d) => {
-        const r = rectangles.find((x) => x.key === d.key);
-        if (!r) return d;
-        const resized = r.w !== d.placement.w || r.h !== d.placement.h;
-        return { ...d, placement: { ...d.placement, x: r.x, y: r.y, w: r.w, h: r.h, pinned: Boolean(r.pinned) }, node: resized ? null : d.node };
+    change((all) =>
+      all.map((one) => {
+        const to = rectangles.find((r) => r.key === one.key);
+        if (!to) return one;
+        const resized = to.w !== one.placement.w || to.h !== one.placement.h;
+        return { ...one, placement: { ...one.placement, x: to.x, y: to.y, w: to.w, h: to.h, pinned: Boolean(to.pinned) }, node: resized ? null : one.node };
       }),
     );
 
-  /** Puts a widget on the page at its default size, in the first room that holds it. */
-  const insert = (widget: AvailableWidget, settings: Record<string, unknown>) =>
-    change((items) => {
-      const size = { w: Math.min(widget.sizes.default.w, grid.columns), h: widget.sizes.default.h };
-      const at = room(items.map((d) => ({ key: d.key, ...d.placement })), size, grid.columns);
-      return fall([...items, { key: ++keys, placement: { widget: widget.code, ...at, ...size, pinned: false, locked: false, held: false, grows: widget.sizes.grows ?? false, settings, permission: null }, node: null }]);
-    });
+  const insert = (widget: AvailableWidget, settings: Record<string, unknown>) => {
+    const key = nextKey();
+    change((all) => withWidget(all, key, widget, settings, grid.columns));
+  };
+  const lock = (key: number) => changeOne(key, (one) => ({ ...one, placement: { ...one.placement, locked: !one.placement.locked } }));
+  const pin = (key: number) => change((all) => fall(all.map((one) => (one.key === key ? { ...one, placement: { ...one.placement, pinned: !one.placement.pinned } } : one))));
+  const remove = (key: number) => change((all) => fall(all.filter((one) => one.key !== key)));
 
-  /** Locks a widget for the scopes below, or frees it. */
-  const lock = (key: number) =>
-    change((items) => items.map((d) => (d.key === key ? { ...d, placement: { ...d.placement, locked: !d.placement.locked } } : d)));
-
-  /** Pins a widget where it is, or lets it rise again with the others. */
-  const pin = (key: number) =>
-    change((items) => fall(items.map((d) => (d.key === key ? { ...d, placement: { ...d.placement, pinned: !d.placement.pinned } } : d))));
-
-  async function reset() {
-    setBusy(true);
-    try {
-      await browserApi(address, { method: "DELETE" });
-      toast(t("dashboard.restored"), "success");
-      setResetting(false);
-      setPending(false);
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const reset = () =>
+    run(
+      async () => {
+        drop();
+        await browserApi(address, { method: "DELETE" });
+        ahead.current = false;
+        setResetting(false);
+      },
+      { done: t("dashboard.restored"), refresh: true },
+    );
 
   // A widget a page holds once is not offered again while it is on the page.
-  const offered = available.filter((w) => !(w.single && draft.some((d) => d.placement.widget === w.code)));
+  const offered = available.filter((w) => !(w.single && items.some((one) => one.placement.widget === w.code)));
   const guard = useLeaveGuard(pending);
-  const configured = draft.find((d) => d.key === configuring);
+  const configured = items.find((one) => one.key === configuring);
   /** The shape of a widget while its content is rendered, never a message. */
   const shape = (
     <Stack spacing={1.25} sx={{ py: 1 }} role="status" aria-label={t("loading")}>
@@ -249,33 +220,34 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
       <Skeleton variant="rounded" height={64} animation="wave" />
     </Stack>
   );
-  const rectangle = (d: Draft) => ({ key: d.key, x: d.placement.x, y: d.placement.y, w: d.placement.w, h: d.placement.h, pinned: d.placement.pinned, grows: d.placement.grows });
-  const remove = (key: number) => change((d) => fall(d.filter((x) => x.key !== key)));
-  const framed = (d: Draft) => ({
-    ...rectangle(d),
-    sizes: declared(d.placement.widget)?.sizes,
-    name: name(d.placement.widget),
-    icon: iconOf(d.placement.widget),
-    node: d.node ?? shape,
-    onSettings: settingsOf(declared(d.placement.widget)).length > 0 && !d.placement.held ? () => setConfiguring(d.key) : undefined,
-    // A widget every page holds is never removed, nor one a scope above locks here.
-    removable: !declared(d.placement.widget)?.required && !d.placement.held,
-    held: d.placement.held,
-    locked: d.placement.locked,
-    onLock: lockable && !d.placement.held ? () => lock(d.key) : undefined,
-    // Its texts are edited on it: each change is a change of its settings, saved as any other.
-    edit: d.placement.held ? undefined : {
-      settings: d.placement.settings,
-      declared: settingsOf(declared(d.placement.widget)),
-      set: (key: string, value: unknown) =>
-        change((items) => items.map((x) => (x.key === d.key ? { ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } } : x))),
-    },
-  });
+  const rectangle = ({ key, placement: { x, y, w, h, pinned, grows } }: Arranged) => ({ key, x, y, w, h, pinned, grows });
+  const framed = (one: Arranged) => {
+    const { widget, held, locked, settings } = one.placement;
+    const own = declared(widget);
+    return {
+      ...rectangle(one),
+      sizes: own?.sizes,
+      name: name(widget),
+      icon: iconOf(widget),
+      node: one.node ?? shape,
+      onSettings: settingsOf(own).length > 0 && !held ? () => setConfiguring(one.key) : undefined,
+      // A widget every page holds is never removed, nor one a scope above locks here.
+      removable: !own?.required && !held,
+      held,
+      locked,
+      onLock: lockable && !held ? () => lock(one.key) : undefined,
+      // Its texts are edited on it: each change is a change of its settings, saved as any other.
+      edit: held
+        ? undefined
+        : { settings, declared: settingsOf(own), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
+    };
+  };
+  const view = <GridView columns={grid.columns} row={grid.row} items={items.map((one) => ({ ...rectangle(one), node: one.node }))} />;
 
   return (
     <>
       {editing ? (
-        <Stack direction="row" spacing={1} role="toolbar" aria-label={t("editmode.label")} sx={{ justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}>
+        <Stack direction="row" role="toolbar" aria-label={t("editmode.label")} sx={{ justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}>
           <Button variant="filled" icon="add_circle" onClick={() => setAdding(true)} disabled={offered.length === 0}>
             {t("dashboard.add")}
           </Button>
@@ -290,9 +262,13 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
           ) : null}
         </Stack>
       ) : null}
-      {editing && wide ? (
-        <GridEditor columns={grid.columns} row={grid.row} items={draft.map(framed)} onChange={arrange} onRemove={remove} onPin={pin} />
-      ) : editing ? (
+      {!editing ? (
+        view
+      ) : wide ? (
+        <Suspense fallback={view}>
+          <GridEditor columns={grid.columns} row={grid.row} items={items.map(framed)} onChange={arrange} onRemove={remove} onPin={pin} />
+        </Suspense>
+      ) : (
         <>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("grid.narrow")}
@@ -300,12 +276,12 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
           <GridView
             columns={grid.columns}
             row={grid.row}
-            items={draft.map((d) => {
-              const f = framed(d);
+            items={items.map((one) => {
+              const f = framed(one);
               return {
-                ...rectangle(d),
+                ...rectangle(one),
                 node: (
-                  <WidgetFrame name={f.name} icon={f.icon} onSettings={f.onSettings} onRemove={f.removable ? () => remove(d.key) : undefined} style={{ cursor: "default", blockSize: 320 }}>
+                  <WidgetFrame name={f.name} icon={f.icon} onSettings={f.onSettings} onRemove={f.removable ? () => remove(one.key) : undefined} style={{ cursor: "default", blockSize: 320 }}>
                     {f.node}
                   </WidgetFrame>
                 ),
@@ -313,78 +289,50 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
             })}
           />
         </>
-      ) : (
-        <GridView columns={grid.columns} row={grid.row} items={draft.map((d) => ({ ...rectangle(d), node: d.node }))} />
       )}
 
-      <Dialog open={adding} onClose={() => setAdding(false)} maxWidth="sm" fullWidth aria-labelledby="add-widget">
-        <DialogTitle id="add-widget">{t("dashboard.add.title")}</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={1.5}>
-            {offered.map((widget) => (
-              <Grid key={widget.code} size={{ xs: 12, sm: 6 }}>
-                <Card sx={{ blockSize: "100%" }}>
-                  <CardActionArea
-                    sx={{ p: 2, blockSize: "100%", display: "flex", alignItems: "flex-start", justifyContent: "flex-start", gap: 1.5 }}
-                    onClick={() => {
-                      setAdding(false);
-                      if (settingsOf(widget).length > 0) setPreparing(widget);
-                      else insert(widget, {});
-                    }}
-                  >
-                    <IconTile name={iconOf(widget.code)} />
-                    <Box>
-                      <Typography variant="subtitle2">{name(widget.code)}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {about(widget)}
-                      </Typography>
-                    </Box>
-                  </CardActionArea>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        </DialogContent>
-      </Dialog>
+      <AddWidget
+        open={adding}
+        widgets={offered}
+        onClose={() => setAdding(false)}
+        onChoose={(widget) => {
+          setAdding(false);
+          if (settingsOf(widget).length > 0) setPreparing(widget);
+          else insert(widget, {});
+        }}
+      />
 
-      {preparing ? (
-        <WidgetSettings
-          title={t("dashboard.add.widget", { widget: name(preparing.code) })}
-          icon={iconOf(preparing.code)}
-          applyLabel={t("dashboard.insert")}
-          declared={settingsOf(preparing)}
-          values={Object.fromEntries(settingsOf(preparing).map((s) => [s.key, s.default]))}
-          onClose={() => setPreparing(null)}
-          onApply={(settings) => {
-            insert(preparing, settings);
-            setPreparing(null);
-          }}
-        />
-      ) : null}
+      <Suspense>
+        {preparing ? (
+          <WidgetSettings
+            title={t("dashboard.add.widget", { widget: name(preparing.code) })}
+            icon={iconOf(preparing.code)}
+            applyLabel={t("dashboard.insert")}
+            declared={settingsOf(preparing)}
+            values={Object.fromEntries(settingsOf(preparing).map((s) => [s.key, s.default]))}
+            onClose={() => setPreparing(null)}
+            onApply={(settings) => {
+              insert(preparing, settings);
+              setPreparing(null);
+            }}
+          />
+        ) : null}
+        {configured ? (
+          <WidgetSettings
+            title={t("dashboard.settings.title", { widget: name(configured.placement.widget) })}
+            icon={iconOf(configured.placement.widget)}
+            declared={settingsOf(declared(configured.placement.widget))}
+            values={configured.placement.settings}
+            onClose={() => setConfiguring(null)}
+            onApply={(settings) => {
+              changeOne(configured.key, (one) => ({ ...one, placement: { ...one.placement, settings }, node: null }));
+              setConfiguring(null);
+            }}
+          />
+        ) : null}
+      </Suspense>
 
-      {configured ? (
-        <WidgetSettings
-          title={t("dashboard.settings.title", { widget: name(configured.placement.widget) })}
-          icon={iconOf(configured.placement.widget)}
-          declared={settingsOf(declared(configured.placement.widget))}
-          values={configured.placement.settings}
-          onClose={() => setConfiguring(null)}
-          onApply={(settings) => {
-            change((d) => d.map((x) => (x.key === configured.key ? { ...x, placement: { ...x.placement, settings }, node: null } : x)));
-            setConfiguring(null);
-          }}
-        />
-      ) : null}
-
-      <ConfirmDialog
-        open={resetting}
-        title={t("dashboard.reset.title")}
-        confirmLabel={t("dashboard.reset")}
-        cancelLabel={t("dashboard.cancel")}
-        busy={busy}
-        onConfirm={() => void reset()}
-        onClose={() => setResetting(false)}
-      >
+      <ConfirmDialog open={resetting} title={t("dashboard.reset.title")} confirmLabel={t("dashboard.reset")} cancelLabel={t("dashboard.cancel")} busy={busy} onConfirm={() => void reset()} onClose={() => setResetting(false)}>
         {t("dashboard.reset.body")}
       </ConfirmDialog>
       {guard}

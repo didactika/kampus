@@ -45,6 +45,8 @@
 import Box from "@mui/material/Box";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { VisuallyHidden } from "@kampus/ui";
+
 import { useI18n } from "../../i18n/I18nProvider";
 import { place, reading, step as past, within, type Item, type Sizes } from "./grid/engine";
 import { GAP } from "./GridView";
@@ -291,12 +293,12 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
 
   return (
     <Box>
-      <Box component="p" id="grid-instructions" sx={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+      <VisuallyHidden component="p" id="grid-instructions">
         {t("grid.instructions")}
-      </Box>
-      <Box aria-live="polite" sx={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
+      </VisuallyHidden>
+      <VisuallyHidden component="div" aria-live="polite">
         {announced}
-      </Box>
+      </VisuallyHidden>
       <Box
         ref={canvas}
         role="list"

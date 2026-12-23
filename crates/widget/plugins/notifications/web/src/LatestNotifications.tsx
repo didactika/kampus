@@ -40,16 +40,18 @@
 import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 
 import { Button, StatusBadge } from "@kampus/ui";
 
 import type { Inbox } from "@kampus/web/host";
-import { EmptyState, NotificationRow, useI18n } from "@kampus/web/host/client";
+import { EmptyState, NotificationRow, useI18n, useUnread } from "@kampus/web/host/client";
 
 /** `<LatestNotifications inbox={…} />` */
 export function LatestNotifications({ inbox }: { readonly inbox: Inbox }) {
   const { t } = useI18n();
+  const { unread, setUnread } = useUnread();
+  useEffect(() => setUnread(inbox.unread), [inbox, setUnread]);
   const heading = useId();
   return (
     <Card component="section" aria-labelledby={heading} sx={{ display: "flex", flexDirection: "column", minBlockSize: 0 }}>
@@ -58,7 +60,7 @@ export function LatestNotifications({ inbox }: { readonly inbox: Inbox }) {
           <Typography id={heading} variant="h4" component="h2">
             {t("widget_notifications.name")}
           </Typography>
-          {inbox.unread > 0 ? <StatusBadge tone="primary" label={String(inbox.unread)} /> : null}
+          {unread > 0 ? <StatusBadge tone="primary" label={String(unread)} /> : null}
         </Stack>
         <Button variant="text" size="small" href="/notifications">
           {t("inbox.all")}
