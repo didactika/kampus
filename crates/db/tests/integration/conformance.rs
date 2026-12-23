@@ -423,3 +423,45 @@ async fn locked_rows_can_be_skipped() {
     first.rollback().await.unwrap();
     drop_installation(&db).await;
 }
+
+#[tokio::test]
+async fn a_value_the_database_cannot_keep_is_invalid_not_a_failure_of_the_database() {
+    let db = installation().await;
+    let mut conn = db.pool().acquire().await.unwrap();
+    sqlx::query("create temporary table small (name varchar(3), amount integer)")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let long = sqlx::query("insert into small (name) values ($1)")
+        .bind("four")
+        .execute(&mut *conn)
+        .await
+        .map_err(classify)
+        .unwrap_err();
+    assert_eq!(
+        (long.kind(), long.code()),
+        (ErrorKind::Validation, "db.value_too_long")
+    );
+    let large = sqlx::query("insert into small (amount) values ($1)")
+        .bind(3_000_000_000_i64)
+        .execute(&mut *conn)
+        .await
+        .map_err(classify)
+        .unwrap_err();
+    assert_eq!(
+        (large.kind(), large.code()),
+        (ErrorKind::Validation, "db.value_out_of_range")
+    );
+    let null = sqlx::query("insert into small (name) values ($1)")
+        .bind("\0")
+        .execute(&mut *conn)
+        .await
+        .map_err(classify)
+        .unwrap_err();
+    assert_eq!(
+        (null.kind(), null.code()),
+        (ErrorKind::Validation, "db.value_not_text")
+    );
+    drop(conn);
+    drop_installation(&db).await;
+}

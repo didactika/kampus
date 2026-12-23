@@ -623,3 +623,29 @@ async fn the_api_describes_the_routes_it_really_serves() {
     );
     site.drop().await;
 }
+
+#[tokio::test]
+async fn what_the_framework_refuses_is_answered_as_problem_details_too() {
+    let site = site().await;
+    let session = site.session("admin").await;
+    let campus = site.campus.as_uuid();
+    let query = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/identity/campuses/{campus}/accounts?limit=many"),
+            Some(&session),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(query.status, StatusCode::BAD_REQUEST);
+    assert_eq!(query.headers["content-type"], "application/problem+json");
+    assert_eq!(query.code(), "server.request_invalid");
+    let method = site
+        .call(Method::DELETE, "/api/v1/identity/me", Some(&session), &[], None)
+        .await;
+    assert_eq!(method.status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(method.code(), "server.method_not_allowed");
+    assert!(method.headers.contains_key("allow"));
+    site.drop().await;
+}
