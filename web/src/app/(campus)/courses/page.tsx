@@ -65,8 +65,7 @@ function paramsOf(search: Record<string, string | string[] | undefined>): string
 
 /** The catalogue of the campus of the person. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
-  const account = (await signedInAccount());
-  const [{ t, language }, search] = await Promise.all([requestI18n(), searchParams]);
+  const [account, { t, language }, search] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const asked = paramsOf(search);
   const found = await searchCatalogue(account.campus, new URLSearchParams(asked), language);
   return (

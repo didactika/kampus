@@ -41,20 +41,16 @@
  */
 
 import Box from "@mui/material/Box";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import QRCode from "qrcode";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 
-import { Button, Loading, TextField } from "@kampus/ui";
+import { Loading, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { explain } from "../../api/explain";
+import { isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
+import { FormDialog } from "../shell/FormDialog";
 
 /** A new secret for an authenticator app. */
 interface Setup {
@@ -86,6 +82,7 @@ function grouped(secret: string): string {
 /** `<TotpDialog open start={…} onAdded={…} onClose={…} />`; a new secret is asked each time it opens. */
 export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
   const { t } = useI18n();
+  const toast = useToast();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [image, setImage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,24 +98,29 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
     let live = true;
     start()
       .then(async (next) => {
-        const data = await QRCode.toDataURL(next.uri, { errorCorrectionLevel: "M", margin: 2, width: 200, color: { dark: "#000000", light: "#ffffff" } });
+        // Only whoever adds an app needs what draws its code.
+        const { toDataURL } = await import("qrcode");
+        const data = await toDataURL(next.uri, { errorCorrectionLevel: "M", margin: 2, width: 200, color: { dark: "#000000", light: "#ffffff" } });
         if (live) {
           setSetup(next);
           setImage(data);
         }
       })
-      .catch(() => {
-        if (live) onClose();
+      .catch((failure: unknown) => {
+        if (!live) return;
+        const message = explain(t, failure);
+        if (message) toast(message, "danger");
+        onClose();
       });
     return () => {
       live = false;
     };
+    // Only opening it asks for a secret: drawing the page again meanwhile keeps the one that shows.
   }, [open]);
 
-  async function confirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function confirm(element: HTMLFormElement) {
     if (!setup) return;
-    const form = new FormData(event.currentTarget);
+    const form = new FormData(element);
     const label = String(form.get("label") ?? "").trim() || t("factor.method.totp");
     const code = String(form.get("code") ?? "").replace(/\s/g, "");
     setBusy(true);
@@ -127,45 +129,31 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
       const added = await browserApi<Added>("/identity/me/second-factors/totp/confirm", { method: "POST", body: { label, secret: setup.secret, code } });
       onAdded(added, label);
     } catch (failure) {
-      setProblem(failure instanceof ApiError && failure.status < 500 ? t("totp.failed") : t("error.generic"));
+      setProblem(isAbsent(failure) ? t("totp.failed") : (explain(t, failure) ?? ""));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} aria-labelledby="totp-title" fullWidth maxWidth="xs">
-      <form onSubmit={(event) => void confirm(event)}>
-        <DialogTitle id="totp-title">{t("factors.add.totp")}</DialogTitle>
-        <DialogContent>
-          {setup && image ? (
-            <Stack spacing={2.5}>
-              <Typography color="text.secondary">{t("totp.scan")}</Typography>
-              <Box sx={{ alignSelf: "center", p: 1, borderRadius: 3, bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
-                <img src={image} width={200} height={200} alt={t("totp.qr")} />
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary" component="p">
-                  {t("totp.secret")}
-                </Typography>
-                <Typography sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", wordBreak: "break-all", userSelect: "all" }}>{grouped(setup.secret)}</Typography>
-              </Box>
-              <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.totp")} inputProps={{ maxLength: 64 }} />
-              <TextField name="code" label={t("totp.code")} autoComplete="one-time-code" inputMode="numeric" required error={problem || undefined} />
-            </Stack>
-          ) : (
-            <Loading label={t("loading")} />
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={onClose}>
-            {t("action.cancel")}
-          </Button>
-          <Button type="submit" variant="filled" busy={busy} disabled={!setup}>
-            {t("totp.confirm")}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+    <FormDialog open={open} title={t("factors.add.totp")} lead={setup ? t("totp.scan") : undefined} submit={t("totp.confirm")} busy={busy} ready={setup !== null} maxWidth="xs" onSubmit={(form) => void confirm(form)} onClose={onClose}>
+      {setup && image ? (
+        <>
+          <Box sx={{ alignSelf: "center", p: 1, borderRadius: 3, bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
+            <img src={image} width={200} height={200} alt={t("totp.qr")} />
+          </Box>
+          <Box>
+            <Typography variant="caption" color="text.secondary" component="p">
+              {t("totp.secret")}
+            </Typography>
+            <Typography sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", wordBreak: "break-all", userSelect: "all" }}>{grouped(setup.secret)}</Typography>
+          </Box>
+          <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.totp")} inputProps={{ maxLength: 64 }} />
+          <TextField name="code" label={t("totp.code")} autoComplete="one-time-code" inputMode="numeric" required error={problem || undefined} onChange={() => setProblem("")} />
+        </>
+      ) : (
+        <Loading label={t("loading")} />
+      )}
+    </FormDialog>
   );
 }

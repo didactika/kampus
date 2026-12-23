@@ -44,14 +44,15 @@ import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Loading, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { ApiError, isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { NewPasswordForm } from "../session/NewPasswordForm";
+import { Failure } from "../shell/Failure";
 import { useLinkToken } from "./link-token";
 import { BackToSignIn, Outcome, StepHeading } from "./Outcome";
 
@@ -59,7 +60,12 @@ import { BackToSignIn, Outcome, StepHeading } from "./Outcome";
 type Method = "totp" | "recovery_code";
 
 /** Where the recovery stands. */
-type Stage = { readonly kind: "reading" } | { readonly kind: "invalid" } | { readonly kind: "ready"; readonly methods: readonly Method[] } | { readonly kind: "done" };
+type Stage =
+  | { readonly kind: "reading" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "unread"; readonly failure: Error }
+  | { readonly kind: "ready"; readonly methods: readonly Method[] }
+  | { readonly kind: "done" };
 
 /** The page that completes a recovery. */
 export function RecoveryComplete() {
@@ -68,22 +74,33 @@ export function RecoveryComplete() {
   const [stage, setStage] = useState<Stage>({ kind: "reading" });
   const [method, setMethod] = useState<Method>("totp");
 
-  useEffect(() => {
+  const read = useCallback(() => {
     if (token === undefined) return;
     if (!token) {
       setStage({ kind: "invalid" });
       return;
     }
+    setStage({ kind: "reading" });
     browserApi<{ methods: string[] }>("/identity/auth/recovery/needs", { method: "POST", body: { token } })
       .then((needs) => {
         const methods: Method[] = needs.methods.length === 0 ? [] : [...(needs.methods.includes("totp") ? (["totp"] as const) : []), "recovery_code"];
         setMethod(methods[0] ?? "totp");
         setStage({ kind: "ready", methods });
       })
-      .catch(() => setStage({ kind: "invalid" }));
+      // The link is told to be of no use only when the API says so; it left the address, so a failure is tried again.
+      .catch((failure: Error) => setStage(isAbsent(failure) ? { kind: "invalid" } : { kind: "unread", failure }));
   }, [token]);
+  useEffect(read, [read]);
 
   if (stage.kind === "reading") return <Loading label={t("loading")} />;
+  if (stage.kind === "unread") {
+    return (
+      <>
+        <StepHeading title={t("recovery.complete.title")} />
+        <Failure error={stage.failure} onRetry={read} />
+      </>
+    );
+  }
   if (stage.kind === "invalid") {
     return (
       <Outcome title={t("recovery.complete.title")} severity="error">
@@ -109,7 +126,7 @@ export function RecoveryComplete() {
         submit={t("password.store")}
         describe={(failure) => {
           if (failure instanceof ApiError && failure.code === "identity.token_invalid") return t("link.invalid");
-          if (failure instanceof ApiError && failure.status < 500) return t("factor.failed");
+          if (failure instanceof ApiError && isAbsent(failure)) return t("factor.failed");
           return undefined;
         }}
         onSubmit={async (password, form) => {

@@ -54,7 +54,8 @@ import { useState, type FormEvent } from "react";
 import { Button, Icon, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { explain } from "../../api/explain";
+import { isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { AuthHeading } from "./AuthHeading";
 import { PasswordField } from "./PasswordField";
@@ -88,10 +89,7 @@ export function SignInForm({ notice }: { readonly notice?: string }) {
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
 
-  function failed(failure: unknown) {
-    if (failure instanceof ApiError && failure.code === "identity.sign_in_throttled") setProblem(t("signin.throttled"));
-    else setProblem(failure instanceof ApiError && failure.status < 500 ? t("signin.failed") : t("error.generic"));
-  }
+  const failed = (failure: unknown) => setProblem(isAbsent(failure) ? t("signin.failed") : (explain(t, failure, { "identity.sign_in_throttled": t("signin.throttled") }) ?? ""));
 
   function enter() {
     router.replace("/");
@@ -179,8 +177,8 @@ function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pendi
     try {
       await browserApi("/identity/auth/second-factor/email-code", { method: "POST", body: { challenge: pending.challenge } });
       setSent(true);
-    } catch {
-      setProblem(t("error.generic"));
+    } catch (failure) {
+      setProblem(explain(t, failure) ?? "");
     } finally {
       setSending(false);
     }
@@ -196,7 +194,7 @@ function SecondFactor({ pending, onSignedIn, onBack }: { readonly pending: Pendi
       await browserApi("/identity/auth/second-factor", { method: "POST", body: { challenge: pending.challenge, proof: { kind: method, code } } });
       onSignedIn();
     } catch (failure) {
-      setProblem(failure instanceof ApiError && failure.status < 500 ? t("factor.failed") : t("error.generic"));
+      setProblem(isAbsent(failure) ? t("factor.failed") : (explain(t, failure) ?? ""));
       setBusy(false);
     }
   }
