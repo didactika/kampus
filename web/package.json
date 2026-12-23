@@ -19,6 +19,7 @@
     "check": "tsc --noEmit",
     "pretest": "npm run strings",
     "test": "vitest run",
+    "budget": "node scripts/check-budget.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
