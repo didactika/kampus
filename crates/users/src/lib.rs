@@ -55,6 +55,7 @@ pub use model::{
     SystemGroup,
 };
 pub use module::MODULE;
+pub use service::role::RoleMember;
 
 /// The users service.
 #[derive(Clone)]

@@ -90,6 +90,32 @@ impl Identity {
             .collect())
     }
 
+    /// The names accounts sign in with and their status, in one read, without the deleted ones: for a module that
+    /// already decided the caller sees these people, such as those who hold a role.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn standing_of(
+        &self,
+        ids: &[AccountId],
+    ) -> Result<std::collections::HashMap<AccountId, (Option<String>, AccountStatus)>> {
+        let rows = sqlx::query(sql(format!(
+            "select id, username, status from {} where id = any($1) and status <> 'deleted'",
+            self.table("account")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        rows.iter()
+            .map(|r| {
+                let status = r.get::<String, _>("status").parse()?;
+                Ok((AccountId::from_uuid(r.get("id")), (r.get("username"), status)))
+            })
+            .collect()
+    }
+
     /// A page of the accounts of a campus, newest first, that a filter keeps.
     ///
     /// # Errors

@@ -34,9 +34,13 @@
 
 //! What whoever administers the people of a campus does with someone else's account: reads and ends their
 //! sessions, reads the tokens of a service account, finds accounts by id, lists the system groups of the campus
-//! and takes a picture away.
+//! and takes a picture away. And whom the lists of people show: those who hold a role with their names, and never a
+//! deleted account.
 
 use axum::http::{Method, StatusCode};
+use kampus_identity::Identity;
+use kampus_module::PrivacyRun;
+use kampus_server::wiring::registry::MODULES;
 use serde_json::json;
 
 use crate::site::{Site, site};
@@ -308,5 +312,100 @@ async fn a_picture_is_taken_away_only_by_whoever_may_change_the_profiles_of_othe
         )
         .await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    site.drop().await;
+}
+
+/// Erases a person as the end of the days a deletion waits does: what every module keeps, then the account.
+async fn erased(site: &Site, account: &str) {
+    for handler in MODULES.iter().flat_map(|m| m.privacy_handlers) {
+        (handler.erase)(PrivacyRun {
+            account: account.parse().unwrap(),
+            services: &site.context,
+            purge: false,
+        })
+        .await
+        .unwrap();
+    }
+    let identity = site.context.service::<Identity>().unwrap();
+    identity.erase_account(account.parse().unwrap()).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_people_who_hold_a_role_come_with_their_names_a_page_at_a_time() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus;
+    let manager = site.roles["manager"].to_string();
+    let mut people = Vec::new();
+    for username in ["ada", "bob", "cid", "dan"] {
+        let account = person(&site, &admin, username).await;
+        let granted = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/access/scopes/{campus}/grants"),
+                Some(&admin),
+                &[],
+                Some(json!({ "role": manager, "principal": account })),
+            )
+            .await;
+        assert!(granted.status.is_success(), "{}", granted.body);
+        people.push(account);
+    }
+    erased(&site, &people[2]).await;
+    let members = format!("/api/v1/users/scopes/{campus}/roles/{manager}/members");
+
+    let first = site
+        .call(
+            Method::GET,
+            &format!("{members}?limit=2"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    let named = |body: &serde_json::Value| -> Vec<String> {
+        let items = body["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|m| m["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(named(&first.body), ["dan", "bob"], "the last to receive it first");
+    let dan = &first.body["items"][0];
+    assert_eq!(dan["account"], people[3]);
+    assert_eq!(dan["username"], "dan");
+    assert_eq!(dan["status"], "active");
+    assert!(dan["grant"].is_string());
+    let after = first.body["next"].as_str().unwrap();
+    let second = site
+        .call(
+            Method::GET,
+            &format!("{members}?limit=2&after={after}"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(named(&second.body), ["ada"]);
+    assert!(second.body["next"].is_null());
+
+    let bad = site
+        .call(
+            Method::GET,
+            &format!("{members}?after=bm90LWEtZ3JhbnQ"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", bad.body);
+    let ada = signed_in(&site, "ada").await;
+    person(&site, &admin, "eve").await;
+    let eve = signed_in(&site, "eve").await;
+    let refused = site.call(Method::GET, &members, Some(&eve), &[], None).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    let allowed = site.call(Method::GET, &members, Some(&ada), &[], None).await;
+    assert_eq!(allowed.status, StatusCode::OK, "a manager reviews the access");
     site.drop().await;
 }
