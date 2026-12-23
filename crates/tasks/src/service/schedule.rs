@@ -148,15 +148,17 @@ impl Tasks {
         tx.commit().await.map_err(kampus_db::classify)
     }
 
-    /// Every schedule, by job type.
+    /// Every schedule of a job the modules of the build declare, by job type.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn schedules(&self) -> Result<Vec<Schedule>> {
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} order by type_code",
-            self.table("schedule")
+            "select {COLUMNS} from {} s where exists
+                 (select 1 from {} t where t.code = s.type_code and t.retired_at is null) order by type_code",
+            self.table("schedule"),
+            self.table("job_type")
         )))
         .fetch_all(self.db.pool())
         .await
@@ -211,7 +213,7 @@ impl Tasks {
 
     /// Fires the schedules that are due: each one records its tick, enqueues its job in the same
     /// transaction, and moves to its next run. A tick that exists already, fired by another scheduler, is
-    /// left alone. Returns how many jobs were enqueued.
+    /// left alone, and so is a schedule whose job no module declares any more. Returns how many jobs were enqueued.
     ///
     /// # Errors
     ///
@@ -221,9 +223,12 @@ impl Tasks {
         loop {
             let mut tx = self.db.begin().await?;
             let due = sqlx::query(sql(format!(
-                "select id, type_code, cron, time_zone, next_run_at, now() as now from {}
-                 where enabled and next_run_at <= now() order by next_run_at, id limit 1 for update skip locked",
-                self.table("schedule")
+                "select s.id, s.type_code, s.cron, s.time_zone, s.next_run_at, now() as now from {} s
+                 join {} t on t.code = s.type_code and t.retired_at is null
+                 where s.enabled and s.next_run_at <= now() order by s.next_run_at, s.id limit 1
+                 for update of s skip locked",
+                self.table("schedule"),
+                self.table("job_type")
             )))
             .fetch_optional(&mut *tx)
             .await

@@ -43,7 +43,7 @@ use openidconnect::reqwest;
 use openidconnect::url::Url;
 use serde_json::json;
 
-use crate::site::{PASSWORD, SITE, site, site_with_pool};
+use crate::site::{CLIENT, PASSWORD, site, site_with_pool};
 
 #[tokio::test]
 async fn a_session_cookie_reads_the_account_and_needs_the_csrf_header_to_change_things() {
@@ -487,7 +487,7 @@ async fn a_provider_signs_a_person_in_through_the_browser_flow() {
     let back = Url::parse(at_provider.headers()["location"].to_str().unwrap()).unwrap();
     assert!(
         back.as_str()
-            .starts_with(&format!("{SITE}/api/v1/identity/auth/oidc/{provider}/callback"))
+            .starts_with(&format!("{CLIENT}/api/v1/identity/auth/oidc/{provider}/callback"))
     );
     let query: BTreeMap<String, String> = back.query_pairs().into_owned().collect();
 
@@ -621,5 +621,79 @@ async fn the_api_describes_the_routes_it_really_serves() {
             .iter()
             .any(|t| t["name"] == "records")
     );
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn what_the_framework_refuses_is_answered_as_problem_details_too() {
+    let site = site().await;
+    let session = site.session("admin").await;
+    let campus = site.campus.as_uuid();
+    let query = site
+        .call(
+            Method::GET,
+            &format!("/api/v1/identity/campuses/{campus}/accounts?limit=many"),
+            Some(&session),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(query.status, StatusCode::BAD_REQUEST);
+    assert_eq!(query.headers["content-type"], "application/problem+json");
+    assert_eq!(query.code(), "server.request_invalid");
+    let method = site
+        .call(Method::DELETE, "/api/v1/identity/me", Some(&session), &[], None)
+        .await;
+    assert_eq!(method.status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(method.code(), "server.method_not_allowed");
+    assert!(method.headers.contains_key("allow"));
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_token_gets_nothing_from_the_routes_that_do_not_ask_what_it_carries() {
+    let site = site().await;
+    let session = site.session("admin").await;
+    let campus = site.campus.as_uuid();
+    let created = site
+        .call(
+            Method::POST,
+            "/api/v1/identity/me/tokens",
+            Some(&session),
+            &[],
+            Some(json!({
+                "name": "reader",
+                "scopes": [{ "permission": "identity.account.read", "scope": campus }],
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let bearer = format!("Bearer {}", created.body["token"].as_str().unwrap());
+    let headers = [("authorization", bearer.as_str())];
+    let accounts = format!("/api/v1/identity/campuses/{campus}/accounts");
+    let read = site.call(Method::GET, &accounts, None, &headers, None).await;
+    assert_eq!(read.status, StatusCode::OK, "what it carries works");
+
+    let policy = json!({ "code": "terms", "title": "Terms", "body": "Words" });
+    let hold = json!({ "reason": "a court order" });
+    let export = json!({ "kind": "export" });
+    let acceptance = json!({ "version": 1 });
+    for (path, body, refused) in [
+        ("/api/v1/privacy/policies", policy, StatusCode::FORBIDDEN),
+        ("/api/v1/privacy/holds", hold, StatusCode::FORBIDDEN),
+        ("/api/v1/privacy/requests", export, StatusCode::FORBIDDEN),
+        (
+            "/api/v1/privacy/policies/terms/acceptance",
+            acceptance,
+            StatusCode::UNAUTHORIZED,
+        ),
+    ] {
+        let answer = site.call(Method::POST, path, None, &headers, Some(body)).await;
+        assert_eq!(answer.status, refused, "{path}: {}", answer.body);
+    }
+    let picture = site
+        .call(Method::DELETE, "/api/v1/users/me/picture", None, &headers, None)
+        .await;
+    assert_eq!(picture.code(), "access.token_scope");
     site.drop().await;
 }

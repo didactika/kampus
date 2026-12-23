@@ -35,7 +35,7 @@
 //! The file area records keeps: the exports of grades, readable only by the person who asked for them while
 //! they have not expired.
 
-use kampus_module::{FileAreaDeclaration, FileRead, ReadFuture};
+use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::Records;
 use crate::permissions::EXPORT;
@@ -52,6 +52,10 @@ pub const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["text/csv"],
     upload_permission: EXPORT,
     readable,
+    owner: Some(FileOwner {
+        table: "export",
+        column: "file_id",
+    }),
 }];
 
 /// Whether someone may read an export: the person who asked for it, until it expires.

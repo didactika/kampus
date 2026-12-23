@@ -49,7 +49,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use kampus_access::{Acting, Actor, ScopeId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, Result, Timestamp};
 use kampus_module::ServiceContext;
 use kampus_module::http::ApiError;
 
@@ -88,6 +88,9 @@ pub struct HttpSettings {
     pub site_url: String,
     /// The public address the routes are served under, for the links of providers.
     pub api_url: String,
+    /// The public address of the web client, which serves the routes under the same path: where a browser that
+    /// signs in through a provider comes back to. None without a client.
+    pub client_url: Option<String>,
 }
 
 impl HttpSettings {
@@ -200,16 +203,18 @@ fn set_cookie(settings: &HttpSettings, name: &str, value: &str, max_age: i64) ->
 
 /// Authenticates a request: the session cookie or a `Bearer` API token becomes its [`Caller`]; without
 /// either, the caller is a visitor of the campus. An invalid token is refused; an expired cookie is a
-/// visitor. Changes made with the cookie need the `X-Kampus` header.
+/// visitor. Changes made with the cookie need the `X-Kampus` header. A request with a token is served under the
+/// limit of what the token carries, whatever the route checks.
 pub async fn authenticate(State(identity): State<Identity>, mut request: Request, next: Next) -> Response {
     let campus = request.extensions().get::<CurrentCampus>().map(|c| c.0);
     let client = client_of(&request);
     let changes = !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     match caller(&identity, campus, client, request.headers().clone(), changes).await {
         Ok(caller) => {
-            request.extensions_mut().insert(caller.as_acting());
+            let acting = caller.as_acting();
+            request.extensions_mut().insert(acting.clone());
             request.extensions_mut().insert(caller);
-            next.run(request).await
+            kampus_access::within_token(acting, next.run(request)).await
         }
         Err(error) => ApiError(error).into_response(),
     }
@@ -260,9 +265,15 @@ async fn caller(
             client,
         });
     }
-    if let Some(value) = cookie(&headers, SESSION_COOKIE)
-        && let Ok(session) = identity.authenticate(value).await
-    {
+    let session = match cookie(&headers, SESSION_COOKIE) {
+        Some(value) => match identity.authenticate(value).await {
+            Ok(session) => Some(session),
+            Err(error) if error.kind() == ErrorKind::Unauthenticated => None,
+            Err(error) => return Err(error),
+        },
+        None => None,
+    };
+    if let Some(session) = session {
         if changes && !headers.contains_key(CSRF_HEADER) {
             return Err(Error::permission_denied("identity.csrf_header_missing"));
         }

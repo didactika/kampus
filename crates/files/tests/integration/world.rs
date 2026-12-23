@@ -71,6 +71,7 @@ const AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
     allowed_types: &["text/*", "image/png"],
     upload_permission: UPLOAD,
     readable: signed_in,
+    owner: None,
 }];
 
 /// A module that declares the area.
@@ -91,6 +92,10 @@ pub(crate) struct World {
     pub(crate) files: Files,
     /// The database.
     pub(crate) db: Database,
+    /// The store itself.
+    pub(crate) storage: Arc<dyn kampus_storage::Storage>,
+    /// Access, for scopes.
+    pub(crate) access: Access,
     /// The campus.
     pub(crate) campus: ScopeId,
     /// Someone who may upload.
@@ -168,7 +173,7 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
     let files = Files::new(
         db.clone(),
         access.clone(),
-        Some(storage),
+        Some(storage.clone()),
         [9; 32],
         "http://kampus.test/api/v1".into(),
     )
@@ -197,6 +202,8 @@ async fn world_on(settings: AdapterSettings, store: Option<tempfile::TempDir>) -
     World {
         files,
         db,
+        storage,
+        access,
         campus,
         ana: Actor::Principal(ana),
         bea: Actor::Principal(bea),
@@ -239,6 +246,45 @@ impl World {
             .await
             .unwrap();
         self.files.complete_upload(&self.ana, upload.id).await.unwrap()
+    }
+
+    /// Uploads content as Ana for a scope and attaches it.
+    pub(crate) async fn attached_in(&self, scope: ScopeId, name: &str, content: &'static [u8]) -> File {
+        let size = i64::try_from(content.len()).unwrap();
+        let upload = self
+            .files
+            .open_upload(&self.ana, ("testing.docs", scope), name, size, None)
+            .await
+            .unwrap();
+        self.files
+            .send_upload(&self.ana, upload.id, Bytes::from_static(content))
+            .await
+            .unwrap();
+        let file = self.files.complete_upload(&self.ana, upload.id).await.unwrap();
+        self.attach(&file).await.unwrap()
+    }
+
+    /// A course in the campus.
+    pub(crate) async fn course(&self) -> ScopeId {
+        let category = self
+            .access
+            .create_scope(self.campus, ScopeKind::Category)
+            .await
+            .unwrap();
+        self.access
+            .create_scope(category, ScopeKind::Course)
+            .await
+            .unwrap()
+    }
+
+    /// Runs some statements on the schema of files.
+    pub(crate) async fn run(&self, statements: &str) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(
+            statements.replace("{s}", &self.db.prefix().schema("files")),
+        ))
+        .execute(self.db.pool())
+        .await
+        .unwrap();
     }
 
     /// Attaches a file in a transaction of its own, kept only when it succeeds.

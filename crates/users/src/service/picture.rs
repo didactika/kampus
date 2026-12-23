@@ -39,6 +39,7 @@ use kampus_access::Actor;
 use kampus_common::{Error, Result};
 use kampus_files::{FileId, Files};
 use kampus_identity::AccountId;
+use sqlx::PgConnection;
 
 use crate::settings::files::PICTURE_AREA;
 use crate::{Users, sql};
@@ -141,12 +142,30 @@ impl Users {
 
     /// Takes away the picture of an account.
     async fn detach_picture(&self, account: AccountId) -> Result<()> {
-        let file = self
-            .picture(account)
-            .await?
-            .ok_or_else(|| Error::not_found("users.picture_not_found"))?;
         let mut tx = self.db.begin().await?;
-        self.files()?.detach_in(&mut tx, file).await?;
+        if !self.detach_picture_in(&mut tx, account).await? {
+            return Err(Error::not_found("users.picture_not_found"));
+        }
         tx.commit().await.map_err(kampus_db::classify)
+    }
+
+    /// Takes away the picture of an account inside a transaction; whether it had one.
+    pub(crate) async fn detach_picture_in(
+        &self,
+        conn: &mut PgConnection,
+        account: AccountId,
+    ) -> Result<bool> {
+        let file: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select file_id from {} where account_id = $1 for update",
+            self.table("profile_picture")
+        )))
+        .bind(account.as_uuid())
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if let Some(file) = file {
+            self.files()?.detach_in(conn, FileId::from_uuid(file)).await?;
+        }
+        Ok(file.is_some())
     }
 }

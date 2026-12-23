@@ -32,11 +32,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The audiences of page templates kept by the modules that own what they name, such as course groups and system
-//! groups: customisation asks them, on its own connection, whom a template reaches.
+//! What customisation asks the modules that own what its scopes stand for: the audiences of page templates in course
+//! groups and system groups, on its own connection, and whether someone sees the page of a scope.
 
 use async_trait::async_trait;
-use kampus_access::{PrincipalId, ScopeId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, FieldError, Result};
 use sqlx::PgConnection;
 
@@ -79,6 +79,12 @@ pub struct AudienceView {
 /// The audiences other modules keep for page templates.
 #[async_trait]
 pub trait Audiences: Send + Sync + std::fmt::Debug {
+    /// Whether someone sees what a scope stands for, such as a course that is hidden from learners; they do unless
+    /// the module that owns it says otherwise.
+    async fn sees(&self, _reader: &Actor, _scope: ScopeId) -> Result<bool> {
+        Ok(true)
+    }
+
     /// Among some templates, those whose groups hold a person.
     async fn reaching_in(
         &self,

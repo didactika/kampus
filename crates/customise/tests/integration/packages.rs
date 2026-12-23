@@ -231,3 +231,120 @@ async fn an_import_that_does_not_fit_the_scope_is_refused_whole() {
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
     w.drop().await;
 }
+
+/// The problems a package is refused with in the course.
+async fn refused(w: &World, package: Package) -> Vec<String> {
+    let error = w
+        .customise
+        .preview_import(&w.admin, w.course, package)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "customise.package_invalid");
+    error
+        .fields()
+        .iter()
+        .map(|f| format!("{} {}", f.field, f.rule))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_package_holds_each_item_once_and_a_bounded_number_of_them() {
+    let w = world().await;
+    let mut twice = Package::empty();
+    twice.flags = serde_json::from_value(json!([
+        { "code": "testing.groups", "enabled": true },
+        { "code": "testing.groups", "enabled": false }
+    ]))
+    .unwrap();
+    assert_eq!(refused(&w, twice).await, ["flags[1] unique"]);
+    let mut large = Package::empty();
+    large.terms = (0..1001)
+        .map(|n| {
+            serde_json::from_value(json!({
+                "code": "testing.course", "language": format!("x-{n}"), "singular": "a", "plural": "b"
+            }))
+            .unwrap()
+        })
+        .collect();
+    assert_eq!(refused(&w, large).await, ["terms length"]);
+    let mut odd = Package::empty();
+    odd.terms = serde_json::from_value(json!([
+        { "code": "testing.course", "language": "not a tag", "singular": "a", "plural": "b" }
+    ]))
+    .unwrap();
+    assert_eq!(refused(&w, odd).await, ["terms[0].language language"]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_rule_is_not_imported_over_several_of_the_scope_that_share_its_name() {
+    let w = world().await;
+    let rule = RuleSpec {
+        name: "Same".to_owned(),
+        trigger: "testing.happened".to_owned(),
+        conditions: None,
+        actions: vec![RuleAction {
+            action: "testing.note".to_owned(),
+            params: serde_json::from_value(json!({ "tag": "a" })).unwrap(),
+        }],
+        enabled: true,
+    };
+    for _ in 0..2 {
+        w.customise
+            .create_rule(&w.admin, w.course, rule.clone())
+            .await
+            .unwrap();
+    }
+    let mut package = Package::empty();
+    package.rules = vec![rule];
+    assert_eq!(refused(&w, package).await, ["rules[0].name ambiguous"]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_layout_is_imported_as_any_layout_is_stored() {
+    let w = world().await;
+    let c = &w.customise;
+    let mut package = Package::empty();
+    package.layouts = serde_json::from_value(json!([{ "page_kind": "testing.page", "placements": [{
+        "widget": "testing.note", "x": 0, "y": 5, "w": 3, "h": 2,
+        "settings": { "title": "Note", "body": "<p onclick=\"x()\">Hello<script>alert(1)</script></p>" }
+    }] }]))
+    .unwrap();
+    let import = c
+        .preview_import(&w.admin, w.course, package.clone())
+        .await
+        .unwrap();
+    c.apply_import(&w.admin, import.id).await.unwrap();
+    let stored = c
+        .export(&w.admin, w.course, &[PackageKind::Layouts])
+        .await
+        .unwrap()
+        .package;
+    let note = &stored.layouts[0].placements[0];
+    assert_eq!(
+        note.settings["body"],
+        json!("<p>Hello</p>"),
+        "sanitised as it is stored"
+    );
+    assert_eq!(note.y, 0, "risen to the top");
+
+    let clock = Placement {
+        widget: "testing.clock".to_owned(),
+        x: 6,
+        y: 0,
+        w: 3,
+        h: 2,
+        pinned: false,
+        locked: true,
+        held: false,
+        grows: false,
+        settings: BTreeMap::new(),
+        permission: None,
+    };
+    c.set_layout(&w.admin, "testing.page", w.campus, vec![clock], true)
+        .await
+        .unwrap();
+    assert_eq!(refused(&w, package).await, ["layouts[0] locked_above"]);
+    w.drop().await;
+}

@@ -107,6 +107,74 @@ async fn recipients(site: &Site, session: &str, words: &str) -> Value {
     found.body
 }
 
+/// Copies a learner of a course as many times as asked: people with accounts, no names and enrolments of their own,
+/// whose ids come before those of everyone else.
+async fn crowd(site: &Site, account: &str, many: u32) {
+    let schema = |module: &str| site.db.prefix().schema(module);
+    let copies = |table: String, key: &str, ids: &str, wanted: &str| {
+        format!(
+            "insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(x) || {ids})).*
+             from {table} x, generate_series(1, {many}) i where x.{key} = {wanted};"
+        )
+    };
+    let id = |kind: u8| format!("('00000000-0000-4000-8000-{kind:04}' || lpad(to_hex(i), 8, '0'))");
+    let account = format!("'{account}'");
+    let accounts = format!("{}.account", schema("identity"));
+    let own_scope = format!("(select scope_id from {accounts} where id = {account})");
+    let statements = [
+        copies(
+            format!("{}.scope", schema("access")),
+            "id",
+            &format!("jsonb_build_object('id', {})", id(1)),
+            &own_scope,
+        ),
+        copies(
+            format!("{}.principal", schema("access")),
+            "id",
+            &format!("jsonb_build_object('id', {})", id(2)),
+            &account,
+        ),
+        copies(
+            accounts,
+            "id",
+            &format!(
+                "jsonb_build_object('id', {}, 'scope_id', {}, 'username', 'crowd' || i, 'email', 'crowd' || i || '@example.org')",
+                id(2),
+                id(1)
+            ),
+            &account,
+        ),
+        copies(
+            format!("{}.enrolment", schema("enrol")),
+            "account_id",
+            &format!("jsonb_build_object('id', {}, 'account_id', {})", id(3), id(2)),
+            &account,
+        ),
+    ];
+    sqlx::raw_sql(sqlx::AssertSqlSafe(statements.concat()))
+        .execute(site.db.pool())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_person_is_found_by_name_however_many_share_a_course_with_whoever_looks() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.course(&admin).await;
+    let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
+    let (zoe_id, zoe) = site.learner(&admin, "zoe@example.org").await;
+    name(&site, &zoe, "Zoe").await;
+    for account in [&lea_id, &zoe_id] {
+        site.enrol(&admin, &course, account, "learner").await;
+    }
+    crowd(&site, &zoe_id, 2100).await;
+    assert_eq!(names(&recipients(&site, &lea, "zoe").await), ["Zoe"]);
+    assert_eq!(names(&recipients(&site, &lea, "crowd2099").await), ["crowd2099"]);
+    assert_eq!(recipients(&site, &lea, "").await.as_array().unwrap().len(), 20);
+    site.drop().await;
+}
+
 #[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn a_person_finds_whom_they_may_write_to_and_reads_the_names_of_those_they_talk_with() {

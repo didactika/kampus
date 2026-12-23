@@ -102,6 +102,8 @@ pub struct Request {
     pub reason: Option<String>,
     /// Who approved a deletion.
     pub approved_by: Option<PrincipalId>,
+    /// Why it was rejected.
+    pub decision_reason: Option<String>,
     /// Its parts.
     pub items: Vec<Item>,
 }

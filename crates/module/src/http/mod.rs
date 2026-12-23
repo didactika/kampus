@@ -128,15 +128,22 @@ pub fn id<T: std::str::FromStr>(segment: &str) -> Result<T, ApiError> {
 }
 
 /// Problem details of an error: kind, code, parameters, fields and the request id; internal errors expose
-/// only the request id.
+/// only the request id. What was too much says when to try again in `Retry-After`. Internal errors and dependencies
+/// that fail go to the log with their causes, which callers never see.
 #[must_use]
 pub fn problem(error: &Error) -> Response {
-    let request_id = REQUEST_ID.try_with(Clone::clone).unwrap_or_default();
     let status =
         StatusCode::from_u16(error.kind().http_status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    problem_as(error, status)
+}
+
+/// Problem details of an error, as [`problem`], with a status of HTTP that its kind does not have, such as 405.
+#[must_use]
+pub fn problem_as(error: &Error, status: StatusCode) -> Response {
+    let request_id = REQUEST_ID.try_with(Clone::clone).unwrap_or_default();
     let internal = error.kind() == ErrorKind::Internal;
-    if internal {
-        tracing::error!(error = %error, request_id, "internal error");
+    if internal || error.kind() == ErrorKind::Unavailable {
+        tracing::error!(error = error.with_causes(), request_id, "{} error", error.kind());
     }
     let body = Problem {
         kind: format!("https://kampus.didactika.org/problems/{}", error.kind()),
@@ -160,6 +167,17 @@ pub fn problem(error: &Error) -> Response {
         axum::http::header::CONTENT_TYPE,
         HeaderValue::from_static("application/problem+json"),
     );
+    if error.kind() == ErrorKind::RateLimited
+        && let Some(wait) = error
+            .params()
+            .iter()
+            .find(|(name, _)| name == "retry_after")
+            .and_then(|(_, seconds)| HeaderValue::from_str(seconds).ok())
+    {
+        response
+            .headers_mut()
+            .insert(axum::http::header::RETRY_AFTER, wait);
+    }
     response
 }
 

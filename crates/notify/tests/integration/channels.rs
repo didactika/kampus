@@ -155,6 +155,63 @@ async fn push_reaches_the_devices_of_a_person_and_waits_for_none_without_them() 
 }
 
 #[tokio::test]
+async fn a_person_keeps_their_latest_devices_and_no_more_than_the_limit() {
+    let w = world().await;
+    let most = usize::try_from(kampus_notify::service::channel::MAX_DEVICES).unwrap();
+    for n in 0..most + 3 {
+        device(&w, &w.notify, &format!("https://push.example.org/{n}")).await;
+    }
+    let kept = w.notify.push_subscriptions(&w.lea).await.unwrap();
+    assert_eq!(kept.len(), most);
+    assert_eq!(kept[0].endpoint, "https://push.example.org/3");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_message_reaches_each_member_on_the_channels_they_receive_it_through() {
+    let w = world().await;
+    device(&w, &w.notify, "https://push.example.org/lea").await;
+    w.notify
+        .set_preference(&w.lea, "notify.message_received", "inbox", false)
+        .await
+        .unwrap();
+    w.notify
+        .set_preference(&w.max, "notify.message_received", "push", false)
+        .await
+        .unwrap();
+    let opened = w
+        .notify
+        .open_conversation(
+            &w.admin,
+            kampus_notify::service::conversation::Opening::Group {
+                title: "Lab".to_owned(),
+                members: vec![who(&w.lea).as_uuid(), who(&w.max).as_uuid()],
+            },
+        )
+        .await
+        .unwrap();
+    let sent = w
+        .notify
+        .send_message(&w.admin, opened.id, "At five", &[])
+        .await
+        .unwrap();
+    assert_eq!(w.notify.announce_message(sent.id).await.unwrap(), 2);
+    w.notify.deliver(&services(&w)).await.unwrap();
+    let pushed: Vec<_> = w.push.sent().iter().flat_map(|e| e.to.clone()).collect();
+    assert_eq!(pushed, ["https://push.example.org/lea"]);
+    let inbox = async |person| {
+        w.notify
+            .inbox(person, false, 10, None)
+            .await
+            .unwrap()
+            .notifications
+            .len()
+    };
+    assert_eq!((inbox(&w.lea).await, inbox(&w.max).await), (0, 1));
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_locked_default_of_the_campus_wins_over_the_person() {
     let w = world().await;
     w.notify

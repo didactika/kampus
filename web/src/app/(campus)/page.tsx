@@ -48,6 +48,7 @@ import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dash
 import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
 import INSTALLED from "../../plugins/installed.generated.json";
+import { WIDGETS } from "../../plugins/widgets.generated";
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,7 +61,7 @@ export default async function HomePage() {
   const [account, { language }] = await Promise.all([signedInAccount(), requestI18n()]);
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
-  const widgets = await renderWidgets(placements, { campus: account.campus }, language);
+  const widgets = await renderWidgets(WIDGETS, placements, { campus: account.campus }, language);
   return (
     <ArrangedPage
       scope={account.scope}

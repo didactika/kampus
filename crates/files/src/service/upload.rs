@@ -79,6 +79,12 @@ fn file_name(name: &str) -> Option<&str> {
     fits.then_some(name)
 }
 
+/// The error of content above the size its upload takes.
+pub(crate) fn too_large(max_size: i64) -> Error {
+    Error::validation("files.too_large", vec![FieldError::new("content", "max")])
+        .with_param("max_size", max_size.to_string())
+}
+
 impl Files {
     /// Opens an upload of one file into an area, for a scope; needs the permission the area asks for there.
     ///
@@ -162,6 +168,17 @@ impl Files {
         Ok(row)
     }
 
+    /// The most content an upload of the actor's still takes, in bytes, so whoever receives it reads no more, and
+    /// nothing from anyone else.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an upload that is not the actor's, `conflict` (`files.upload_expired`,
+    /// `files.upload_completed`).
+    pub async fn upload_limit(&self, actor: &Actor, id: UploadId) -> Result<i64> {
+        Ok(self.own_upload(actor, id).await?.get("max_size"))
+    }
+
     /// Receives the content of an upload: checked against its size and the types of its area, read from
     /// the content, and stored once by its hash.
     ///
@@ -174,10 +191,7 @@ impl Files {
         let row = self.own_upload(actor, id).await?;
         let max_size: i64 = row.get("max_size");
         if i64::try_from(content.len()).unwrap_or(i64::MAX) > max_size {
-            return Err(
-                Error::validation("files.too_large", vec![FieldError::new("content", "max")])
-                    .with_param("max_size", max_size.to_string()),
-            );
+            return Err(too_large(max_size));
         }
         let declared: Option<String> = row.get("declared_type");
         let media_type = sniff::media_type(&content, declared.as_deref());
@@ -231,20 +245,14 @@ impl Files {
     /// new one in storage, which waits in the trash until a file uses it.
     pub(super) async fn store(&self, content: Bytes, media_type: &str, status: &str) -> Result<uuid::Uuid> {
         let hash = kampus_storage::sha256(&content);
-        let existing: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "update {} set scan_status = case when $2 = 'clean' then $2 else scan_status end
-             where hash = $1 returning id",
-            self.table("blob")
-        )))
-        .bind(hash.as_slice())
-        .bind(status)
-        .fetch_optional(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        if let Some(blob) = existing {
+        let key = StorageKey::for_hash(&hash);
+        if let Some((blob, used)) = self.known(&hash, status).await? {
+            // Content no file uses may have left the store in a purge that did not finish.
+            if !used && self.storage()?.head(&key).await?.is_none() {
+                self.storage()?.put(&key, content, hash).await?;
+            }
             return Ok(blob);
         }
-        let key = StorageKey::for_hash(&hash);
         let size = i64::try_from(content.len()).unwrap_or(i64::MAX);
         self.storage()?.put(&key, content, hash).await?;
         let mut tx = self.db.begin().await?;
@@ -276,6 +284,35 @@ impl Files {
         Ok(blob)
     }
 
+    /// The blob already stored with a hash and whether any file uses it, its scan status brought up to date. One in
+    /// the trash starts its time there again, so the purge leaves it to the upload that has just found it.
+    async fn known(&self, hash: &[u8; 32], status: &str) -> Result<Option<(uuid::Uuid, bool)>> {
+        let mut tx = self.db.begin().await?;
+        let found = sqlx::query(sql(format!(
+            "update {} set scan_status = case when $2 = 'clean' then $2 else scan_status end
+             where hash = $1 returning id, ref_count > 0 as used",
+            self.table("blob")
+        )))
+        .bind(hash.as_slice())
+        .bind(status)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?
+        .map(|r| (r.get::<uuid::Uuid, _>("id"), r.get::<bool, _>("used")));
+        if let Some((blob, false)) = found {
+            sqlx::query(sql(format!(
+                "insert into {} (blob_id) values ($1) on conflict (blob_id) do update set since = now()",
+                self.table("trash")
+            )))
+            .bind(blob)
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(found)
+    }
+
     /// Completes an upload whose content arrived: the file is made, with its content counted as used, and
     /// waits for a module to attach it to its owner.
     ///
@@ -289,6 +326,19 @@ impl Files {
             .get::<Option<uuid::Uuid>, _>("blob_id")
             .ok_or_else(|| Error::conflict("files.upload_empty"))?;
         let mut tx = self.db.begin().await?;
+        // Of two that complete it at once, only one makes a file.
+        let open: bool = sqlx::query_scalar(sql(format!(
+            "select file_id is null from {} where id = $1 for update",
+            self.table("upload")
+        )))
+        .bind(id.as_uuid())
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("files.upload_not_found"))?;
+        if !open {
+            return Err(Error::conflict("files.upload_completed"));
+        }
         let created = sqlx::query(sql(format!(
             "with used as (update {blobs} set ref_count = ref_count + 1 where id = $2 returning media_type, size)
              insert into {files} as f (id, blob_id, area_code, scope_id, name, media_type, size, uploader)

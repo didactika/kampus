@@ -42,10 +42,29 @@ use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
 use kampus_identity::AccountId;
 use sqlx::Row;
+use sqlx::postgres::PgRow;
 
 use crate::permissions::GROUP_MANAGE;
 use crate::{GroupId, GroupKind, GroupRule, GroupSummary, Member, Origin, SystemGroup, Users, sql};
 use kampus_db::references::ExternalReference;
+
+/// A system group from its row.
+fn group_of(row: &PgRow) -> Result<SystemGroup> {
+    let kind = match row.get::<Option<serde_json::Value>, _>("rule") {
+        Some(rule) => GroupKind::Rule(
+            serde_json::from_value(rule)
+                .map_err(|e| Error::internal("users.rule_unreadable").with_source(e))?,
+        ),
+        None => GroupKind::Manual,
+    };
+    Ok(SystemGroup {
+        id: GroupId::from_uuid(row.get("id")),
+        scope: ScopeId::from_uuid(row.get("scope_id")),
+        code: row.get("code"),
+        name: row.get("name"),
+        kind,
+    })
+}
 
 impl Users {
     /// Creates a system group in a campus or a category; needs `users.system_group.manage` there.
@@ -146,8 +165,9 @@ impl Users {
     pub async fn groups(&self, actor: &Actor, scope: ScopeId) -> Result<Vec<GroupSummary>> {
         self.access.require(actor, GROUP_MANAGE, scope).await?;
         let rows = sqlx::query(sql(format!(
-            "select g.id, count(distinct m.account_id) as members from {} g left join {} m on m.group_id = g.id
-             where g.scope_id = $1 group by g.id, g.name order by g.name, g.id",
+            "select g.id, g.scope_id, g.code, g.name, g.kind, g.rule, count(distinct m.account_id) as members
+             from {} g left join {} m on m.group_id = g.id
+             where g.scope_id = $1 group by g.id order by g.name, g.id",
             self.table("system_group"),
             self.table("system_group_member")
         )))
@@ -155,15 +175,14 @@ impl Users {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut groups = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let group = self.group(GroupId::from_uuid(row.get("id"))).await?;
-            groups.push(GroupSummary {
-                group,
-                members: u64::try_from(row.get::<i64, _>("members")).unwrap_or_default(),
-            });
-        }
-        Ok(groups)
+        rows.iter()
+            .map(|row| {
+                Ok(GroupSummary {
+                    group: group_of(row)?,
+                    members: u64::try_from(row.get::<i64, _>("members")).unwrap_or_default(),
+                })
+            })
+            .collect()
     }
 
     /// A system group.
@@ -181,20 +200,7 @@ impl Users {
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("users.group_not_found"))?;
-        let kind = match row.get::<Option<serde_json::Value>, _>("rule") {
-            Some(rule) => GroupKind::Rule(
-                serde_json::from_value(rule)
-                    .map_err(|e| Error::internal("users.rule_unreadable").with_source(e))?,
-            ),
-            None => GroupKind::Manual,
-        };
-        Ok(SystemGroup {
-            id,
-            scope: ScopeId::from_uuid(row.get("scope_id")),
-            code: row.get("code"),
-            name: row.get("name"),
-            kind,
-        })
+        group_of(&row)
     }
 
     /// Adds a person to a group by hand; the person must belong to the group's campus.
@@ -381,7 +387,11 @@ impl Users {
     }
 
     /// Publishes that the members of a group changed, in the transaction of the change.
-    async fn members_changed_in(&self, conn: &mut sqlx::PgConnection, group: GroupId) -> Result<()> {
+    pub(crate) async fn members_changed_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        group: GroupId,
+    ) -> Result<()> {
         kampus_events::Events::new(self.db.clone())
             .publish_in(
                 conn,

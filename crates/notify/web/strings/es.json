@@ -12,5 +12,6 @@
   "notify.messaging.course": "Personas que comparten un curso",
   "notify.messaging.hint": "Limita quién puede iniciar una conversación con quién.",
   "notify.messaging.nobody": "Nadie",
+  "notify.notifications.data": "Notificaciones, dispositivos, conversaciones, mensajes y bloqueos",
   "notify.template.manage.permission": "Redactar plantillas de notificación"
 }

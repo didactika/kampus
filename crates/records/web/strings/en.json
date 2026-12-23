@@ -3,6 +3,7 @@
   "records.grade.permission": "Grade",
   "records.grade_posted.mail": "A new grade has been published for you. Open the campus to see it.",
   "records.grade_posted.notification": "New grade published",
+  "records.grades.data": "Grades and the history of their changes",
   "records.hide.permission": "Hide grades",
   "records.lock.permission": "Lock grades",
   "records.manage.permission": "Set up the gradebook",

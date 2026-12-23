@@ -98,7 +98,9 @@ pub struct ListenerDeclaration {
     pub event: &'static str,
     /// Its name, unique in its module.
     pub name: &'static str,
-    /// Runs it; it may run again for the same event, so it does nothing twice.
+    /// Runs it; it may run again for the same event, so it does nothing twice. A `not_found` error says that what
+    /// the event is about was deleted since: there is nothing left to do, and the delivery is closed with that answer.
+    /// Any other error is retried, and the delivery is dead after its last attempt.
     pub run: for<'e> fn(EventRun<'e>) -> JobFuture<'e>,
 }
 

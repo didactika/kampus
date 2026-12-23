@@ -298,7 +298,7 @@ impl Access {
                 .with_param("permission", permission.to_owned()));
         }
         let before = self.role_value(&mut tx, role, permission).await?;
-        let was_managed = self.managed_before(&mut tx, Some(campus)).await?;
+        let managed = self.managed_from(&mut tx, &[campus]).await?;
         let table = self.table("role_permission");
         match value {
             Some(value) => sqlx::query(sql(format!(
@@ -317,8 +317,7 @@ impl Access {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        self.ensure_still_managed(&mut tx, Some(campus), was_managed)
-            .await?;
+        self.ensure_still_managed(&mut tx, &managed).await?;
         let key = format!("{role}/{permission}");
         self.record(
             &mut tx,
@@ -488,7 +487,7 @@ impl Access {
         if !confirm {
             return Ok(differences);
         }
-        let was_managed = self.managed_before(&mut tx, Some(campus)).await?;
+        let managed = self.managed_from(&mut tx, &[campus]).await?;
         let table = self.table("role_permission");
         for difference in &differences {
             match difference.template {
@@ -509,8 +508,7 @@ impl Access {
             .await
             .map_err(kampus_db::classify)?;
         }
-        self.ensure_still_managed(&mut tx, Some(campus), was_managed)
-            .await?;
+        self.ensure_still_managed(&mut tx, &managed).await?;
         self.record(
             &mut tx,
             principal(actor),

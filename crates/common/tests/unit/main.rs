@@ -45,6 +45,7 @@ mod clock;
 mod component;
 mod error;
 mod id;
+mod net;
 mod page;
 mod platform;
 mod request;

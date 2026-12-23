@@ -37,10 +37,11 @@
 //! from browsers, so only public network addresses are reached, without following redirects.
 
 use std::fmt;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kampus_common::net::is_public;
 use kampus_common::{AdapterSettings, Error, FieldError, Result};
 use kampus_push::{Device, Outcome, Pusher, check_payload};
 use p256::PublicKey;
@@ -88,34 +89,6 @@ fn refused(rule: &str) -> Error {
 /// The error of a push service that does not take a message now.
 fn failed(what: &str) -> Error {
     Error::unavailable("push.failed").with_param("cause", what.to_owned())
-}
-
-/// Whether an address is on the public internet: not loopback, private, link-local, shared, documentation,
-/// multicast or unspecified.
-fn public(address: IpAddr) -> bool {
-    match address {
-        IpAddr::V4(v4) => {
-            let [a, b, ..] = v4.octets();
-            !(v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || a == 0
-                || (a == 100 && (64..128).contains(&b)))
-        }
-        IpAddr::V6(v6) => {
-            let first = v6.segments()[0];
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80
-                || v6.to_ipv4_mapped().is_some_and(|v4| !public(IpAddr::V4(v4))))
-        }
-    }
 }
 
 impl WebPush {
@@ -214,7 +187,7 @@ impl WebPush {
             .map_err(|_| failed("resolve"))?
             .collect();
         let address = addresses.first().copied().ok_or_else(|| failed("resolve"))?;
-        if !self.private_addresses && addresses.iter().any(|a| !public(a.ip())) {
+        if !self.private_addresses && addresses.iter().any(|a| !is_public(a.ip())) {
             return Err(refused("public"));
         }
         Ok((host, address))

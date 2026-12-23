@@ -50,9 +50,11 @@ import { CourseHeader } from "../../../../features/course/CourseHeader";
 import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../../../features/layouts/render-widgets";
+import { abilitiesIn } from "../../../../features/session/abilities";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 import { OUTLINES } from "../../../../plugins/outlines.generated";
+import { WIDGETS } from "../../../../plugins/widgets.generated";
 import INSTALLED from "../../../../plugins/installed.generated.json";
 
 /** The page kind of a course. */
@@ -86,20 +88,12 @@ export default async function CoursePage({ params }: CoursePageProps) {
     if (isAbsent(failure)) notFound();
     throw failure;
   };
-  const [account, { language }, data, bin, ways, report, followed] = await Promise.all([
+  const [account, { language }, data] = await Promise.all([
     signedInAccount(),
     requestI18n(),
     courseData(id).catch(absent),
-    // Whoever reads the recycle bin of the course manages its course modules, and is offered its editor.
-    optional<readonly unknown[] | null>(`/activities/courses/${id}/bin`, null),
-    // Whoever reads the ways into the course manages its participants, and is offered their page.
-    optional<readonly unknown[] | null>(`/enrol/courses/${id}/enrolment-instances`, null),
-    // Whoever reads the grader report of the course grades it, and is offered its grades.
-    optional<unknown | null>(`/records/courses/${id}/grader-report?limit=1`, null),
-    // Whoever follows the progress of everyone in the course, or sets what completes it, is offered its progress.
-    optional<{ readonly view_all: boolean; readonly manage: boolean } | null>(`/progress/courses/${id}/abilities`, null),
   ]);
-  const layout = await optional<Layout | null>(`/customise/scopes/${data.course.scope}/layouts/${COURSE_PAGE}`, null);
+  const [layout, may] = await Promise.all([optional<Layout | null>(`/customise/scopes/${data.course.scope}/layouts/${COURSE_PAGE}`, null), abilitiesIn(data.course.scope)]);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_COURSE;
   // The content is presented by the outline the course chooses, or the standard one when it is not installed.
   const outline = OUTLINES[data.course.outline] ?? OUTLINES["outline_sections"];
@@ -108,10 +102,10 @@ export default async function CoursePage({ params }: CoursePageProps) {
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: data, collapsed, language }) : null),
   };
-  const widgets = await renderWidgets(placements, context, language);
+  const widgets = await renderWidgets(WIDGETS, placements, context, language);
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={bin !== null} enrols={ways !== null} grades={report !== null} progress={Boolean(followed?.view_all || followed?.manage)} />
+      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={may("activities.module.manage")} enrols={may("enrol.instance.manage")} grades={may("records.view_all")} progress={may("progress.view_all", "progress.manage")} />
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}

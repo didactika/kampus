@@ -35,19 +35,20 @@
 //! The HTTP routes of privacy: asking for an export or a deletion, deciding on it, following the request and
 //! reading the package, the legal holds, the retention of each kind of data, and the policies of the campus.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::PrincipalId;
-use kampus_common::{Error, Result};
+use kampus_common::{Error, PageRequest, Result};
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
 use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 
 use crate::Privacy;
+use crate::service::officer::{About, RequestFilter};
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[Operation]] = &[PRIVACY];
@@ -56,7 +57,7 @@ pub const OPERATIONS: &[&[Operation]] = &[PRIVACY];
 const PRIVACY: &[Operation] = &[
     Operation::get(
         "/requests",
-        "The privacy requests of the caller, or of everyone for an officer",
+        "The privacy requests about the caller and those they made about others",
     )
     .returns::<Vec<crate::Request>>(),
     Operation::post(
@@ -66,14 +67,24 @@ const PRIVACY: &[Operation] = &[
     .body::<NewRequest>()
     .answers::<crate::Request>(202),
     Operation::get("/requests/{id}", "A privacy request").returns::<crate::Request>(),
-    Operation::get("/requests/awaiting", "The deletions that wait for an approval")
-        .returns::<Vec<crate::Request>>(),
+    Operation::get("/requests/awaiting", "The deletions that wait for an approval, with the names of the people")
+        .returns::<Vec<About<crate::Request>>>(),
+    Operation::get(
+        "/campuses/{id}/requests",
+        "The requests of a campus with the names of the people, a page at a time (query `kind`, `state`, `limit`, `after`)",
+    )
+    .returns::<kampus_common::Page<About<crate::Request>>>(),
+    Operation::get(
+        "/accounts/{id}/holds",
+        "The legal holds that keep the data of an account now, for whoever decides about it",
+    )
+    .returns::<Vec<crate::Hold>>(),
     Operation::get("/requests/{id}/package", "The package of a finished export")
         .returns::<serde_json::Value>(),
     Operation::post("/requests/{id}/decision", "Approve or reject a deletion")
         .body::<Decision>()
         .returns::<crate::Request>(),
-    Operation::get("/holds", "The legal holds").returns::<Vec<crate::Hold>>(),
+    Operation::get("/holds", "The legal holds, with the names of the people").returns::<Vec<About<crate::Hold>>>(),
     Operation::post("/holds", "Place a legal hold that keeps data from deletion")
         .body::<NewHold>()
         .creates::<crate::Hold>(),
@@ -104,11 +115,14 @@ const PRIVACY: &[Operation] = &[
 pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         privacy: context.service::<Privacy>().ok(),
+        identity: context.service::<kampus_identity::Identity>().ok(),
     };
     Router::new()
         .route("/requests", get(list).post(create))
         .route("/requests/{id}", get(read))
         .route("/requests/awaiting", get(awaiting))
+        .route("/campuses/{id}/requests", get(campus_requests))
+        .route("/accounts/{id}/holds", get(holds_over))
         .route("/requests/{id}/package", get(package))
         .route("/requests/{id}/decision", post(decide))
         .route("/holds", get(holds).post(place))
@@ -126,6 +140,8 @@ pub fn routes(context: &ServiceContext) -> Router {
 struct Shared {
     /// The service.
     privacy: Option<Privacy>,
+    /// Identity, for the scopes API tokens carry.
+    identity: Option<kampus_identity::Identity>,
 }
 
 impl Shared {
@@ -135,6 +151,18 @@ impl Shared {
             .as_ref()
             .ok_or_else(|| Error::internal("privacy.service_missing"))
     }
+}
+
+/// The caller of a route about the requests they made, which are theirs whatever roles they hold: with an API token it
+/// needs to carry `privacy.request.manage` in the campus, as no permission stands for one's own data.
+async fn asking<'c>(shared: &Shared, caller: &'c Caller) -> Result<&'c kampus_access::Actor> {
+    let identity = shared
+        .identity
+        .as_ref()
+        .ok_or_else(|| Error::internal("privacy.identity_missing"))?;
+    caller
+        .acting(identity, crate::permissions::REQUEST_MANAGE, caller.campus)
+        .await
 }
 
 /// A request to make.
@@ -153,7 +181,8 @@ struct NewRequest {
 
 /// The requests the caller made.
 async fn list(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.requests(&caller.actor).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.requests(actor).await?).into_response())
 }
 
 /// Asks for an export.
@@ -162,7 +191,8 @@ async fn create(
     Extension(caller): Extension<Caller>,
     Body(body): Body<NewRequest>,
 ) -> ApiResult<Response> {
-    let account = match (body.account, &caller.actor) {
+    let actor = asking(&shared, &caller).await?;
+    let account = match (body.account, actor) {
         (Some(account), _) => account,
         (None, kampus_access::Actor::Principal(p) | kampus_access::Actor::ViewAs(p, _)) => *p,
         (None, kampus_access::Actor::Visitor(_)) => {
@@ -171,10 +201,10 @@ async fn create(
     };
     let privacy = shared.privacy()?;
     let created = match body.kind.as_deref().unwrap_or("export") {
-        "export" => privacy.request_export(&caller.actor, account).await?,
+        "export" => privacy.request_export(actor, account).await?,
         "deletion" => {
             privacy
-                .request_deletion(&caller.actor, account, body.reason.as_deref().unwrap_or_default())
+                .request_deletion(actor, account, body.reason.as_deref().unwrap_or_default())
                 .await?
         }
         _ => {
@@ -194,7 +224,8 @@ async fn read(
     Extension(caller): Extension<Caller>,
     Path(request): Path<String>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.request(&caller.actor, id(&request)?).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.request(actor, id(&request)?).await?).into_response())
 }
 
 /// The exported data.
@@ -203,7 +234,8 @@ async fn package(
     Extension(caller): Extension<Caller>,
     Path(request): Path<String>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.package(&caller.actor, id(&request)?).await?).into_response())
+    let actor = asking(&shared, &caller).await?;
+    Ok(Json(shared.privacy()?.package(actor, id(&request)?).await?).into_response())
 }
 
 /// A version to publish.
@@ -254,6 +286,7 @@ async fn accept(
     Path(code): Path<String>,
     Body(body): Body<Acceptance>,
 ) -> ApiResult<Response> {
+    caller.session()?;
     Ok(Json(
         shared
             .privacy()?
@@ -268,6 +301,9 @@ async fn accept(
 struct Decision {
     /// Whether the deletion goes ahead.
     approve: bool,
+    /// Why it does not, told to the person.
+    #[serde(default)]
+    reason: Option<String>,
 }
 
 /// A hold to place.
@@ -285,7 +321,9 @@ struct NewHold {
 
 /// The deletions waiting for a decision.
 async fn awaiting(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.awaiting_approval(&caller.actor).await?).into_response())
+    let privacy = shared.privacy()?;
+    let waiting = privacy.awaiting_approval(&caller.actor).await?;
+    Ok(Json(privacy.named(waiting).await?).into_response())
 }
 
 /// Approves or rejects a deletion.
@@ -298,7 +336,7 @@ async fn decide(
     Ok(Json(
         shared
             .privacy()?
-            .decide(&caller.actor, id(&request)?, body.approve)
+            .decide(&caller.actor, id(&request)?, body.approve, body.reason.as_deref())
             .await?,
     )
     .into_response())
@@ -306,7 +344,9 @@ async fn decide(
 
 /// The holds of the campus.
 async fn holds(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
-    Ok(Json(shared.privacy()?.holds(&caller.actor).await?).into_response())
+    let privacy = shared.privacy()?;
+    let holds = privacy.holds(&caller.actor).await?;
+    Ok(Json(privacy.named_holds(holds).await?).into_response())
 }
 
 /// Places a hold.
@@ -361,4 +401,47 @@ async fn set_retention(
             .await?,
     )
     .into_response())
+}
+
+/// Which requests of a campus, and which page of them.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct CampusListing {
+    /// `export` or `deletion`.
+    kind: Option<String>,
+    /// Their state.
+    state: Option<String>,
+    /// How many.
+    limit: Option<u32>,
+    /// Where the page starts.
+    after: Option<String>,
+}
+
+/// The requests of a campus.
+async fn campus_requests(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(campus): Path<String>,
+    Query(listing): Query<CampusListing>,
+) -> ApiResult<Response> {
+    let page = PageRequest::new(listing.limit, listing.after.as_deref())?;
+    let filter = RequestFilter {
+        kind: listing.kind,
+        state: listing.state,
+    };
+    Ok(Json(
+        shared
+            .privacy()?
+            .campus_requests(&caller.actor, id(&campus)?, &filter, &page)
+            .await?,
+    )
+    .into_response())
+}
+
+/// The legal holds over an account.
+async fn holds_over(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    Ok(Json(shared.privacy()?.holds_over(&caller.actor, id(&account)?).await?).into_response())
 }

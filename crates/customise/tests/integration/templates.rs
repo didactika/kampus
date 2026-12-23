@@ -704,3 +704,27 @@ async fn a_template_starts_as_a_page_belongs_to_a_scope_that_gathers_others_and_
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_layout_is_not_imported_below_a_template_that_locks_the_page() {
+    let w = world().await;
+    let c = &w.customise;
+    let template = w.template(w.campus, PAGE, "imposed", Vec::new()).await;
+    w.give(
+        template,
+        AudienceSpec {
+            places: vec![w.course],
+            ..AudienceSpec::default()
+        },
+    )
+    .await;
+    c.set_template_layout(&w.admin, template, Vec::new(), true)
+        .await
+        .unwrap();
+    let mut package = kampus_customise::Package::empty();
+    package.layouts =
+        serde_json::from_value(serde_json::json!([{ "page_kind": PAGE, "placements": [] }])).unwrap();
+    let refused = c.preview_import(&w.admin, w.course, package).await.unwrap_err();
+    assert_eq!(refused.fields()[0].rule, "locked_above");
+    w.drop().await;
+}

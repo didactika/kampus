@@ -43,8 +43,10 @@ pub mod field;
 pub mod flag;
 pub mod gravity;
 pub mod import;
+mod import_check;
 pub mod layout;
 pub mod menu;
+pub mod retention;
 pub mod rule;
 pub mod run;
 pub mod template;
@@ -80,6 +82,11 @@ pub(crate) fn is_code(text: &str) -> bool {
         && text
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.')
+}
+
+/// Whether a text may be the tag of a language, such as `es`, `pt-BR` or `es-419`.
+pub(crate) fn is_language_tag(text: &str) -> bool {
+    !text.is_empty() && text.len() <= 35 && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 /// A value set in a scope of a path: how far up it is, the scope, the value and whether it locks.

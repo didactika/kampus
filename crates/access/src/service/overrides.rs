@@ -91,8 +91,7 @@ impl Access {
         {
             return Err(Error::permission_denied("access.denied").with_param("permission", OVERRIDE_RISKY));
         }
-        let campus = self.campus_of(&mut tx, scope).await?;
-        let was_managed = self.managed_before(&mut tx, campus).await?;
+        let managed = self.managed_from(&mut tx, &[scope]).await?;
         let table = self.table("permission_override");
         let before: Option<String> = sqlx::query_scalar(sql(format!(
             "select value from {table} where scope_id = $1 and role_id = $2 and permission_code = $3"
@@ -120,7 +119,7 @@ impl Access {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        self.ensure_still_managed(&mut tx, campus, was_managed).await?;
+        self.ensure_still_managed(&mut tx, &managed).await?;
         let key = format!("{scope}/{role}/{permission}");
         self.record(
             &mut tx,

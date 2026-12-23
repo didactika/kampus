@@ -79,18 +79,6 @@ impl Privacy {
                 vec![FieldError::new("reason", "required")],
             ));
         }
-        let open: bool = sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where account_id = $1 and kind = 'deletion'
-                 and state in ('pending', 'awaiting_approval', 'held'))",
-            self.table("request")
-        )))
-        .bind(account.as_uuid())
-        .fetch_one(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        if open {
-            return Err(Error::conflict("privacy.deletion_open"));
-        }
         let approved = self.may_approve(actor, account).await?;
         self.open_request(
             actor,
@@ -133,14 +121,21 @@ impl Privacy {
         Ok(found)
     }
 
-    /// Approves or rejects a deletion that waits for it. An approved deletion starts: modules erase their
+    /// Approves or rejects a deletion that waits for it; the reason of a rejection is told to the person. An approved deletion starts: modules erase their
     /// data and the account becomes a tombstone.
     ///
     /// # Errors
     ///
     /// `not_found` for an unknown request, `permission_denied` without `privacy.request.approve` in the
-    /// campus of the account, `conflict` (`privacy.request_not_waiting`) when nothing waits for a decision.
-    pub async fn decide(&self, actor: &Actor, id: RequestId, approve: bool) -> Result<Request> {
+    /// campus of the account, `validation` (`privacy.reason_invalid`) for a rejection without a reason, `conflict`
+    /// (`privacy.request_not_waiting`) when nothing waits for a decision.
+    pub async fn decide(
+        &self,
+        actor: &Actor,
+        id: RequestId,
+        approve: bool,
+        reason: Option<&str>,
+    ) -> Result<Request> {
         let by = person(actor)?;
         let row = sqlx::query(sql(format!(
             "select account_id from {} where id = $1 and kind = 'deletion'",
@@ -155,15 +150,23 @@ impl Privacy {
         if !self.may_approve(actor, account).await? {
             return Err(Error::permission_denied("access.denied").with_param("permission", REQUEST_APPROVE));
         }
+        let reason = reason.map(str::trim).filter(|r| !approve && !r.is_empty());
+        if !approve && reason.is_none_or(|r| r.chars().count() > REASON_LIMIT) {
+            return Err(Error::validation(
+                "privacy.reason_invalid",
+                vec![FieldError::new("reason", "required")],
+            ));
+        }
         let mut tx = self.db.begin().await?;
         let changed = sqlx::query(sql(format!(
-            "update {} set state = $2, approved_by = $3, decided_at = now()
+            "update {} set state = $2, approved_by = $3, decided_at = now(), decision_reason = $4
              where id = $1 and state = 'awaiting_approval'",
             self.table("request")
         )))
         .bind(id.as_uuid())
         .bind(if approve { "pending" } else { "rejected" })
         .bind(approve.then(|| by.as_uuid()))
+        .bind(reason)
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?

@@ -219,7 +219,8 @@ impl Services {
             parts.clock.clone(),
             Arc::new(Participation::new(parts.db.clone(), parts.clock.clone())),
         )
-        .with_customise(customise.clone());
+        .with_customise(customise.clone())
+        .with_files(files.clone());
         audiences.bind(users.clone(), courses.clone());
         let learning = Learning::build(&parts.db, &access, &courses, &files);
         let (email, push) = transports(parts.mailer.clone(), &letterhead, parts.pusher.clone());
@@ -232,6 +233,7 @@ impl Services {
             .with_letterhead(letterhead);
         let privacy = kampus_privacy::Privacy::new(parts.db.clone(), access.clone())
             .with_modules(MODULES)
+            .with_users(users.clone())
             .with_files(files.clone());
         let hasher = PasswordHasher::new(parts.password_cost.unwrap_or_default());
         let tasks = Tasks::new(parts.db.clone());
@@ -268,6 +270,7 @@ impl Services {
             .with(HttpSettings {
                 api_url,
                 site_url: parts.site_url,
+                client_url: parts.client_url,
             });
         Self {
             access,

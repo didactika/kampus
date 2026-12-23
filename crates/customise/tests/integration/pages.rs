@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 
 use kampus_common::ErrorKind;
 use kampus_customise::{MenuItem, Origin, Placement};
-use kampus_module::Module;
+use kampus_module::{Module, ValueKind, WidgetDeclaration, WidgetSetting};
 use serde_json::{Value, json};
 
 use crate::world::{TESTING, world};
@@ -716,6 +716,72 @@ async fn a_menu_item_says_its_label_in_each_language_it_has() {
             .await
             .unwrap_err();
         assert_eq!(refused.code(), "customise.menu_invalid", "{language}");
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_value_a_new_version_of_a_widget_no_longer_takes_becomes_its_default() {
+    const NUMBERED: WidgetDeclaration = WidgetDeclaration {
+        settings: &[WidgetSetting {
+            key: "seconds",
+            kind: ValueKind::Integer {
+                min: 1,
+                max: 60,
+                default: 30,
+            },
+            required: false,
+            translatable: false,
+        }],
+        ..TESTING.widgets[0]
+    };
+    let w = world().await;
+    let c = &w.customise;
+    let clock = placement([0, 0, 3, 2], "testing.clock", json!({ "seconds": true }));
+    c.set_layout(&w.admin, "testing.page", w.course, vec![clock], false)
+        .await
+        .unwrap();
+    let upgraded = Module {
+        widgets: &[NUMBERED],
+        ..TESTING
+    };
+    c.sync_declarations(&[&upgraded]).await.unwrap();
+    let read = c.layout(&w.admin, "testing.page", w.course).await.unwrap();
+    assert_eq!(read.placements[0].settings["seconds"], json!(30));
+    c.set_layout(&w.admin, "testing.page", w.course, read.placements, false)
+        .await
+        .expect("what the page gives can be saved again");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_rectangle_beyond_any_grid_is_refused_whatever_its_numbers() {
+    let w = world().await;
+    let far = placement(
+        [u16::MAX, u16::MAX, u16::MAX, u16::MAX],
+        "testing.clock",
+        json!({}),
+    );
+    let refused = w
+        .customise
+        .set_layout(&w.admin, "testing.page", w.course, vec![far.clone(), far], false)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "customise.layout_invalid");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_typeface_with_a_quote_left_open_is_refused() {
+    let w = world().await;
+    for (family, fits) in [
+        ("\"Fira Sans\", serif", true),
+        ("\"Fira Sans, serif", false),
+        ("O'Neil", false),
+    ] {
+        let tokens = BTreeMap::from([("font_family".to_owned(), json!(family))]);
+        let set = w.customise.set_theme(&w.admin, w.course, &tokens, false).await;
+        assert_eq!(set.is_ok(), fits, "{family}");
     }
     w.drop().await;
 }

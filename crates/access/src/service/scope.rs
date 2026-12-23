@@ -93,7 +93,8 @@ impl Access {
     }
 
     /// Creates a scope under a parent inside the caller's transaction, so another module can create it
-    /// together with the entity it belongs to.
+    /// together with the entity it belongs to. A move of scopes of the campus that is going on ends first, so the
+    /// scope gets the ancestors its parent has after it.
     ///
     /// # Errors
     ///
@@ -105,10 +106,12 @@ impl Access {
         kind: ScopeKind,
     ) -> Result<ScopeId> {
         let row = sqlx::query(sql(format!(
-            "select kind, campus_id from {} where id = $1",
+            "select kind, campus_id, pg_advisory_xact_lock_shared(hashtextextended($2 || coalesce(campus_id, id)::text, 0))
+             from {} where id = $1",
             self.table("scope")
         )))
         .bind(parent.as_uuid())
+        .bind(self.tree_lock())
         .fetch_optional(&mut *conn)
         .await
         .map_err(kampus_db::classify)?
@@ -131,6 +134,12 @@ impl Access {
         };
         self.insert_scope(conn, id, kind, Some(parent), campus).await?;
         Ok(id)
+    }
+
+    /// What names the lock of the tree of a campus, with the campus: moves take it alone, and creations share it. It
+    /// is an advisory lock, since a row lock on the campus would also stop every insert that references it.
+    fn tree_lock(&self) -> String {
+        format!("access.tree:{}:", self.db.prefix())
     }
 
     /// Inserts a scope and its rows of the closure table.
@@ -294,7 +303,8 @@ impl Access {
 
     /// Moves a scope and its subtree under another parent of the same campus, inside the caller's
     /// transaction: grants, overrides and descendants move with it, and only the closure rows that cross
-    /// the moved subtree change.
+    /// the moved subtree change. Moves in a campus go one after the other, and never while a scope of it is being
+    /// created: two moves at once could make a cycle, and a new scope would keep ancestors its parent lost.
     ///
     /// # Errors
     ///
@@ -308,8 +318,16 @@ impl Access {
     ) -> Result<()> {
         let scopes = self.table("scope");
         let closure = self.table("scope_closure");
+        sqlx::query(sql(format!(
+            "select pg_advisory_xact_lock(hashtextextended($2 || coalesce(campus_id, id)::text, 0)) from {scopes} where id = $1"
+        )))
+        .bind(scope.as_uuid())
+        .bind(self.tree_lock())
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
         let rows = sqlx::query(sql(format!(
-            "select id, kind, campus_id from {scopes} where id = any($1) for update"
+            "select id, kind, campus_id from {scopes} where id = any($1) order by id for update"
         )))
         .bind([scope.as_uuid(), parent.as_uuid()].as_slice())
         .fetch_all(&mut *conn)
@@ -459,10 +477,12 @@ impl Access {
     ///
     /// # Errors
     ///
-    /// A `not_found` error for an unknown principal.
+    /// `not_found` for an unknown principal, `conflict` (`access.campus_unmanaged`) when it is the last one able to
+    /// manage access in a campus.
     pub async fn set_principal_active(&self, id: PrincipalId, active: bool) -> Result<()> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        self.set_principal_active_in(&mut conn, id, active).await
+        let mut tx = self.db.begin().await?;
+        self.set_principal_active_in(&mut tx, id, active).await?;
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Marks a principal active or not inside the caller's transaction, together with the account change.
@@ -476,20 +496,43 @@ impl Access {
         id: PrincipalId,
         active: bool,
     ) -> Result<()> {
-        let updated = sqlx::query(sql(format!(
+        let was_active: bool = sqlx::query_scalar(sql(format!(
+            "select active from {} where id = $1 for update",
+            self.table("principal")
+        )))
+        .bind(id.as_uuid())
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("access.principal_not_found"))?;
+        if was_active == active {
+            return Ok(());
+        }
+        let held: Vec<uuid::Uuid> = if active {
+            Vec::new()
+        } else {
+            sqlx::query_scalar(sql(format!(
+                "select distinct g.scope_id from {} g join {} s on s.id = g.scope_id
+                 where g.principal_id = $1 and s.kind in ('platform', 'tenant', 'campus')",
+                self.table("grant"),
+                self.table("scope")
+            )))
+            .bind(id.as_uuid())
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?
+        };
+        let held: Vec<ScopeId> = held.into_iter().map(ScopeId::from_uuid).collect();
+        let managed = self.managed_from(&mut *conn, &held).await?;
+        sqlx::query(sql(format!(
             "update {} set active = $2 where id = $1",
             self.table("principal")
         )))
         .bind(id.as_uuid())
         .bind(active)
-        .execute(conn)
+        .execute(&mut *conn)
         .await
-        .map_err(kampus_db::classify)?
-        .rows_affected();
-        if updated == 0 {
-            Err(Error::not_found("access.principal_not_found"))
-        } else {
-            Ok(())
-        }
+        .map_err(kampus_db::classify)?;
+        self.ensure_still_managed(conn, &managed).await
     }
 }

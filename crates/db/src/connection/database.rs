@@ -71,8 +71,9 @@ pub struct Capabilities {
 }
 
 /// Turns a database failure into the error model: violated keys and references are conflicts,
-/// violated checks and missing values are validation errors naming the constraint or column, and
-/// serialisation failures and deadlocks are unavailable, to be retried.
+/// violated checks and missing values are validation errors naming the constraint or column, so are values the
+/// database cannot keep (too long, out of range, or text with a null character), and serialisation failures and
+/// deadlocks are unavailable, to be retried.
 #[must_use]
 pub fn classify(error: sqlx::Error) -> Error {
     let details = error.as_database_error().map(|db| {
@@ -103,6 +104,21 @@ pub fn classify(error: sqlx::Error) -> Error {
         "23502" => Error::validation(
             "db.not_null_violation",
             vec![kampus_common::FieldError::new(column, "required")],
+        )
+        .with_source(error),
+        "22001" => Error::validation(
+            "db.value_too_long",
+            vec![kampus_common::FieldError::new("value", "length")],
+        )
+        .with_source(error),
+        "22003" => Error::validation(
+            "db.value_out_of_range",
+            vec![kampus_common::FieldError::new("value", "range")],
+        )
+        .with_source(error),
+        "22021" | "22P05" => Error::validation(
+            "db.value_not_text",
+            vec![kampus_common::FieldError::new("value", "text")],
         )
         .with_source(error),
         "40001" | "40P01" => Error::unavailable("db.retry").with_source(error),

@@ -38,8 +38,8 @@
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, Result, Timestamp};
 use serde_json::{Value, json};
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{PgConnection, Row};
 
 use crate::permissions::REQUEST_MANAGE;
 use crate::{ANSWER_WITHIN, Item, Privacy, Request, RequestId, events, sql};
@@ -53,7 +53,7 @@ pub(crate) fn person(actor: &Actor) -> Result<PrincipalId> {
 }
 
 /// A request from its row, without its parts.
-fn request(row: &PgRow) -> Request {
+pub(super) fn read(row: &PgRow) -> Request {
     let stamp = |column: &str| {
         row.get::<Option<time::OffsetDateTime>, _>(column)
             .map(Timestamp::from_offset_date_time)
@@ -71,6 +71,7 @@ fn request(row: &PgRow) -> Request {
         approved_by: row
             .get::<Option<uuid::Uuid>, _>("approved_by")
             .map(PrincipalId::from_uuid),
+        decision_reason: row.get("decision_reason"),
         items: Vec::new(),
     }
 }
@@ -101,7 +102,7 @@ impl Opening<'_> {
 }
 
 /// The columns of a request.
-const COLUMNS: &str = "id, account_id, requester, kind, state, created_at, due_at, completed_at, expires_at, reason, approved_by";
+pub(super) const COLUMNS: &str = "id, account_id, requester, kind, state, created_at, due_at, completed_at, expires_at, reason, approved_by, decision_reason";
 
 impl Privacy {
     /// Whether the actor may act on the requests about an account: it is their own, or the actor holds
@@ -137,45 +138,9 @@ impl Privacy {
         opening: Opening<'_>,
     ) -> Result<Request> {
         let by = person(actor)?;
-        let id = RequestId::generate();
-        let due = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc() + ANSWER_WITHIN);
         let mut tx = self.db.begin().await?;
-        sqlx::query(sql(format!(
-            "insert into {} (id, account_id, requester, kind, state, reason, approved_by, due_at)
-             values ($1, $2, $3, $4, $5, $6, $7, $8)",
-            self.table("request")
-        )))
-        .bind(id.as_uuid())
-        .bind(account.as_uuid())
-        .bind(by.as_uuid())
-        .bind(opening.kind)
-        .bind(opening.state)
-        .bind(opening.reason)
-        .bind(opening.approved_by.map(|a| a.as_uuid()))
-        .bind(due.as_offset_date_time())
-        .execute(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        for handler in self.modules.iter().flat_map(|m| m.privacy_handlers.iter()) {
-            sqlx::query(sql(format!(
-                "insert into {} (request_id, category) values ($1, $2)",
-                self.table("request_item")
-            )))
-            .bind(id.as_uuid())
-            .bind(handler.code)
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
-        }
-        let mut event = kampus_events::Publish::new(
-            events::REQUEST_CREATED,
-            Some(id.as_uuid()),
-            json!({ "request": id, "account": account }),
-        );
-        event.actor = Some(by.as_uuid());
-        event.summary = Some(format!("{} {id}", events::REQUEST_CREATED));
-        kampus_events::Events::new(self.db.clone())
-            .publish_in(&mut tx, event)
+        let id = self
+            .insert_request_in(&mut tx, account, Some(by), opening)
             .await?;
         if opening.state == "pending" {
             kampus_tasks::Tasks::new(self.db.clone())
@@ -184,6 +149,80 @@ impl Privacy {
         }
         tx.commit().await.map_err(kampus_db::classify)?;
         self.request(actor, id).await
+    }
+
+    /// Stores a request with one part per data category and its event, made by a person or, without one, by the end of
+    /// the grace period of the account. An account has one deletion open at most.
+    pub(crate) async fn insert_request_in(
+        &self,
+        conn: &mut PgConnection,
+        account: PrincipalId,
+        by: Option<PrincipalId>,
+        opening: Opening<'_>,
+    ) -> Result<RequestId> {
+        if opening.kind == "deletion" {
+            sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+                .bind(format!("privacy.deletion:{}:{account}", self.db.prefix()))
+                .execute(&mut *conn)
+                .await
+                .map_err(kampus_db::classify)?;
+            let open: bool = sqlx::query_scalar(sql(format!(
+                "select exists (select 1 from {} where account_id = $1 and kind = 'deletion'
+                     and state in ('pending', 'awaiting_approval', 'held'))",
+                self.table("request")
+            )))
+            .bind(account.as_uuid())
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?;
+            if open {
+                return Err(Error::conflict("privacy.deletion_open"));
+            }
+        }
+        let id = RequestId::generate();
+        let due = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc() + ANSWER_WITHIN);
+        sqlx::query(sql(format!(
+            "insert into {} (id, account_id, requester, kind, state, reason, approved_by, due_at)
+             values ($1, $2, $3, $4, $5, $6, $7, $8)",
+            self.table("request")
+        )))
+        .bind(id.as_uuid())
+        .bind(account.as_uuid())
+        .bind(by.map(|b| b.as_uuid()))
+        .bind(opening.kind)
+        .bind(opening.state)
+        .bind(opening.reason)
+        .bind(opening.approved_by.map(|a| a.as_uuid()))
+        .bind(due.as_offset_date_time())
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let categories: Vec<&str> = self
+            .modules
+            .iter()
+            .flat_map(|m| m.privacy_handlers.iter())
+            .map(|h| h.code)
+            .collect();
+        sqlx::query(sql(format!(
+            "insert into {} (request_id, category) select $1, unnest($2::text[])",
+            self.table("request_item")
+        )))
+        .bind(id.as_uuid())
+        .bind(&categories)
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut event = kampus_events::Publish::new(
+            events::REQUEST_CREATED,
+            Some(id.as_uuid()),
+            json!({ "request": id, "account": account }),
+        );
+        event.actor = by.map(|b| b.as_uuid());
+        event.summary = Some(format!("{} {id}", events::REQUEST_CREATED));
+        kampus_events::Events::new(self.db.clone())
+            .publish_in(conn, event)
+            .await?;
+        Ok(id)
     }
 
     /// A request with its parts, for whoever may handle it.
@@ -201,7 +240,7 @@ impl Privacy {
         .await
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("privacy.request_not_found"))?;
-        let mut found = request(&row);
+        let mut found = read(&row);
         let requester: Option<uuid::Uuid> = row.get("requester");
         let own = person(actor).is_ok_and(|p| Some(p.as_uuid()) == requester);
         if !own && !self.may_handle(actor, found.account).await.unwrap_or(false) {
@@ -226,7 +265,7 @@ impl Privacy {
         Ok(found)
     }
 
-    /// The requests the actor made, newest first.
+    /// The requests about the actor and those they made about others, newest first.
     ///
     /// # Errors
     ///
@@ -234,14 +273,14 @@ impl Privacy {
     pub async fn requests(&self, actor: &Actor) -> Result<Vec<Request>> {
         let me = person(actor)?;
         let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where requester = $1 order by created_at desc, id desc limit 100",
+            "select {COLUMNS} from {} where requester = $1 or account_id = $1 order by created_at desc, id desc limit 100",
             self.table("request")
         )))
         .bind(me.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows.iter().map(request).collect())
+        Ok(rows.iter().map(read).collect())
     }
 
     /// The exported data, by category, for the person who asked, while it is available.

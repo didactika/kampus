@@ -83,19 +83,30 @@ struct PictureBody {
     file: FileId,
 }
 
+/// The caller, who changes their own picture: an API token needs to carry the change of one's own profile.
+async fn own_picture<'c>(
+    shared: &Shared,
+    caller: &'c Caller,
+) -> kampus_common::Result<&'c kampus_access::Actor> {
+    let own = crate::permissions::PROFILE_UPDATE_OWN;
+    shared.on_account(caller, caller.account()?, own, own).await
+}
+
 /// Makes an uploaded file the caller's profile picture.
 async fn set(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Body(body): Body<PictureBody>,
 ) -> ApiResult<StatusCode> {
-    shared.users()?.set_picture(&caller.actor, body.file).await?;
+    let actor = own_picture(&shared, &caller).await?;
+    shared.users()?.set_picture(actor, body.file).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Removes the caller's profile picture.
 async fn remove(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<StatusCode> {
-    shared.users()?.remove_picture(&caller.actor).await?;
+    let actor = own_picture(&shared, &caller).await?;
+    shared.users()?.remove_picture(actor).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

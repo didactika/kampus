@@ -59,13 +59,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolePage({ params }: RoleProps) {
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
-  const [role, permissions, granted] = await Promise.all([
+  const [role, permissions, grants] = await Promise.all([
     optional<RoleView | null>(`/access/roles/${id}`, null),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
-    optional<GrantView[]>(`/access/scopes/${campus}/grants`, []),
+    optional<GrantView[]>(`/access/scopes/${campus}/grants?role=${id}`, []),
   ]);
   if (!role) notFound();
-  const grants = granted.filter((g) => g.role === role.id);
   const accounts = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));
   const held = grants.map((grant) => ({ grant, account: accounts.get(grant.principal) ?? null }));
   return <RoleEditor campus={campus} role={role} permissions={permissions} held={held} />;
