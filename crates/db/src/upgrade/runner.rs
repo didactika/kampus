@@ -44,7 +44,7 @@ use std::fmt;
 use kampus_common::{Error, Result, Timestamp};
 use semver::Version;
 use sha2::{Digest, Sha256};
-use sqlx::Row;
+use sqlx::{ConnectOptions, Connection, Row};
 
 use super::registry::{self, ComponentChange, ComponentRecord, Run};
 use crate::schema::Change;
@@ -463,23 +463,26 @@ impl<'a> Upgrader<'a> {
         self.locked(self.apply_locked(new_installation)).await
     }
 
-    /// Runs work while holding the upgrade lock of the installation.
+    /// Runs work while holding the upgrade lock of the installation, on a connection of its own: one of the pool would
+    /// leave none for the work in a pool of one, and would go back to the pool with the lock if the work were dropped.
     pub(super) async fn locked<T>(&self, work: impl Future<Output = Result<T>>) -> Result<T> {
         let key = lock_key(self.db.prefix().as_str());
-        let mut lock = self.db.pool().acquire().await.map_err(unavailable)?;
+        let mut lock = self
+            .db
+            .pool()
+            .connect_options()
+            .connect()
+            .await
+            .map_err(unavailable)?;
         // A session advisory lock serialises upgrades started by several replicas: the ledger may not exist
         // yet, so no row or table lock is available, and the lock dies with the connection if the process does.
         sqlx::query("select pg_advisory_lock($1)")
             .bind(key)
-            .execute(&mut *lock)
+            .execute(&mut lock)
             .await
             .map_err(unavailable)?;
         let result = work.await;
-        sqlx::query("select pg_advisory_unlock($1)")
-            .bind(key)
-            .execute(&mut *lock)
-            .await
-            .map_err(unavailable)?;
+        lock.close().await.map_err(unavailable)?;
         result
     }
 

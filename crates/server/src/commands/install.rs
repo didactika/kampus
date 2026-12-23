@@ -34,8 +34,8 @@
 
 //! Installing Kampus: the configuration file first, asked for interactively or taken from the file and
 //! the environment, then the database, the first campus and its administrator. An installation that
-//! exists is left as it is, except that one without a campus yet, such as one created by an upgrade, gets
-//! its first campus and administrator; so a filled `config.toml` pointing at an installed database is all a
+//! exists is left as it is, except that one without a campus yet, such as one created by an upgrade, or whose campus
+//! has nobody yet, because installing it stopped halfway, gets its first campus and administrator; so a filled `config.toml` pointing at an installed database is all a
 //! new server needs.
 
 use std::io::{BufRead, IsTerminal, Write};
@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kampus_access::{Access, ScopeKind};
-use kampus_common::{Error, FieldError, PLATFORM, Result, SystemClock};
+use kampus_common::{Error, ErrorKind, FieldError, PLATFORM, Result, SystemClock};
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, SecretKey};
 
 use super::{connect, upgrader};
@@ -208,8 +208,29 @@ pub async fn install(
     let upgrader = upgrader(&db)?;
     let plan = upgrader.plan().await?;
     let access = Access::new(db.clone(), Arc::new(SystemClock));
-    if plan.installed && !(plan.is_current() && access.campuses().await?.is_empty()) {
-        let current = plan.is_current();
+    let key = config
+        .secret_key
+        .clone()
+        .ok_or_else(|| Error::internal("server.install_without_key"))?;
+    let identity = Identity::new(
+        db.clone(),
+        access.clone(),
+        Arc::new(SystemClock),
+        Arc::new(FixedPolicies::default()),
+        Arc::new(MemoryCourier::default()),
+        key,
+    );
+    let current = plan.is_current();
+    let started = if current {
+        access.campuses().await?.first().copied()
+    } else {
+        None
+    };
+    let finished = match started {
+        Some(campus) => identity.has_accounts(campus).await?,
+        None => !current,
+    };
+    if plan.installed && finished {
         db.close().await;
         return Ok(Installed::Existing {
             config: path,
@@ -217,6 +238,7 @@ pub async fn install(
         });
     }
     let username = administrator(&terminal)?;
+    let password = terminal.password()?;
     if !plan.installed {
         upgrader.apply(true).await?;
     }
@@ -225,22 +247,25 @@ pub async fn install(
         Some(platform) => platform,
         None => access.create_platform().await?,
     };
-    let campus = access.create_scope(platform, ScopeKind::Campus).await?;
-    access.install_campus_roles(campus).await?;
-    let key = config
-        .secret_key
-        .clone()
-        .ok_or_else(|| Error::internal("server.install_without_key"))?;
-    let identity = Identity::new(
-        db.clone(),
-        access,
-        Arc::new(SystemClock),
-        Arc::new(FixedPolicies::default()),
-        Arc::new(MemoryCourier::default()),
-        key,
-    );
+    let campus = match started {
+        Some(campus) => campus,
+        None => access.create_scope(platform, ScopeKind::Campus).await?,
+    };
+    let roles = {
+        let mut conn = db.pool().acquire().await.map_err(kampus_db::classify)?;
+        access
+            .campus_role_in(&mut conn, campus, "campus_administrator")
+            .await
+    };
+    match roles {
+        Ok(_) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            access.install_campus_roles(campus).await?;
+        }
+        Err(error) => return Err(error),
+    }
     identity
-        .install_administrator(campus, &username.0, &username.1, &terminal.password()?)
+        .install_administrator(campus, &username.0, &username.1, &password)
         .await?;
     db.close().await;
     Ok(Installed::New {
@@ -326,18 +351,26 @@ fn complete(terminal: &Terminal, values: &mut Values) -> Result<bool> {
     }
 }
 
-/// Writes the configuration file, readable only by its owner where the system allows it.
+/// Writes the configuration file, which holds secrets, readable only by its owner from the moment it exists where the
+/// system allows it.
 fn write(path: &Path, text: &str) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)
             .map_err(|e| Error::unavailable("server.config_write").with_source(e))?;
     }
-    std::fs::write(path, text).map_err(|e| Error::unavailable("server.config_write").with_source(e))?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| Error::unavailable("server.config_write").with_source(e))?;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(0o600);
+        if path.exists() {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| Error::unavailable("server.config_write").with_source(e))?;
+        }
     }
-    Ok(())
+    options
+        .open(path)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .map_err(|e| Error::unavailable("server.config_write").with_source(e))
 }

@@ -237,6 +237,22 @@ impl Identity {
             .await
     }
 
+    /// Whether a campus has any account, so an installation that stopped before its administrator can go on.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn has_accounts(&self, campus: ScopeId) -> Result<bool> {
+        sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {} where campus_id = $1)",
+            self.table("account")
+        )))
+        .bind(campus.as_uuid())
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+    }
+
     /// Creates the first administrator of a campus when it is installed: an active person with the
     /// password given and the campus administrator role. Refused once the campus has any account, so it
     /// never gives anyone power over an existing campus.

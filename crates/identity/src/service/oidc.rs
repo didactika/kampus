@@ -169,7 +169,8 @@ fn invalid_flow() -> Error {
     )
 }
 
-/// The error of a provider that cannot be reached or answers wrongly.
+/// The error of a provider that cannot be reached or answers wrongly. Why goes to the log only: whoever signs in is not
+/// told the addresses and answers of a system of the campus.
 fn provider_failed(error: &(dyn std::error::Error + 'static)) -> Error {
     let mut cause = error.to_string();
     let mut source = error.source();
@@ -178,7 +179,7 @@ fn provider_failed(error: &(dyn std::error::Error + 'static)) -> Error {
         cause.push_str(&inner.to_string());
         source = inner.source();
     }
-    Error::unavailable("identity.oidc_provider_failed").with_param("cause", cause)
+    Error::unavailable("identity.oidc_provider_failed").with_source(std::io::Error::other(cause))
 }
 
 /// The answer to an identity that finds no account.
@@ -480,7 +481,7 @@ impl Identity {
             .map_err(|e| provider_failed(&e))?;
         let id_token = token.id_token().ok_or_else(|| {
             Error::unavailable("identity.oidc_provider_failed")
-                .with_param("cause", "the provider sent no ID token")
+                .with_source(std::io::Error::other("the provider sent no ID token"))
         })?;
         let claims = id_token
             .claims(&client.id_token_verifier(), &Nonce::new(flow.nonce.clone()))
