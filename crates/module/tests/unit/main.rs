@@ -42,4 +42,5 @@
 
 mod command;
 mod permission;
+mod problem;
 mod widget_size;

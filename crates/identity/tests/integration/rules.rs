@@ -41,8 +41,9 @@ use std::sync::Arc;
 
 use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeId, ScopeKind};
 use kampus_common::{ErrorKind, FixedClock, Result, Timestamp};
+use kampus_db::references::ExternalReference;
 use kampus_db::{Database, Prefix, Upgrader};
-use kampus_identity::permissions::{ACCOUNT_READ, TOKEN_MANAGE_OWN};
+use kampus_identity::permissions::{ACCOUNT_DELETE, ACCOUNT_READ, TOKEN_MANAGE_ANY, TOKEN_MANAGE_OWN};
 use kampus_identity::service::account::SignUp;
 use kampus_identity::service::api_token::{TokenRequest, TokenScope};
 use kampus_identity::service::oidc::{OidcOutcome, ProviderConfig};
@@ -817,17 +818,52 @@ async fn api_tokens_are_scoped_expiring_and_hashed() {
 async fn deletion_erases_personal_data_and_leaves_a_tombstone() {
     let w = world().await;
     let ana = w.person("ana@example.org").await;
-    w.session("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    w.identity
+        .change_email(&session, "ana.new@example.org")
+        .await
+        .unwrap();
+    let reference = ExternalReference::new("sis", "100001").unwrap();
+    w.identity
+        .set_account_reference(&w.admin, ana, &reference)
+        .await
+        .unwrap();
     w.identity
         .schedule_deletion(&w.admin, ana, "asked by the person", None)
         .await
         .unwrap();
     w.advance(time::Duration::days(15));
-    assert_eq!(w.identity.run_due_deletions().await.unwrap(), 1);
+    assert_eq!(w.identity.due_deletions(10).await.unwrap(), [ana]);
+    w.identity.erase_account(ana).await.unwrap();
+    assert_eq!(w.identity.due_deletions(10).await.unwrap(), []);
     let tombstone = w.account(ana).await;
     assert_eq!(tombstone.status, AccountStatus::Deleted);
-    assert_eq!((tombstone.username, tombstone.email), (None, None));
-    assert!(tombstone.pseudonym.is_some_and(|p| p.starts_with("deleted-")));
+    assert_eq!(
+        (&tombstone.username, &tombstone.email, &tombstone.pending_email),
+        (&None, &None, &None)
+    );
+    assert!(
+        tombstone
+            .pseudonym
+            .as_ref()
+            .is_some_and(|p| p.starts_with("deleted-"))
+    );
+    assert_eq!(
+        w.identity.account_references(&w.admin, ana).await.unwrap(),
+        [],
+        "the identifier of another system names the person too"
+    );
+    w.identity.erase_account(ana).await.unwrap();
+    assert_eq!(
+        w.account(ana).await.pseudonym,
+        tombstone.pseudonym,
+        "erasing it again changes nothing"
+    );
+    assert_eq!(
+        w.identity.usernames(&[ana]).await.unwrap()[&ana],
+        tombstone.pseudonym.unwrap(),
+        "what they made keeps a name"
+    );
     for table in ["password", "session", "sign_in_attempt", "one_time_token"] {
         assert_eq!(w.count(table, ana).await, 0, "{table}");
     }
@@ -859,10 +895,10 @@ async fn deletion_waits_for_the_grace_period_and_can_be_cancelled() {
         ErrorKind::Unauthenticated
     );
     w.advance(time::Duration::days(13));
-    assert_eq!(w.identity.run_due_deletions().await.unwrap(), 0);
+    assert_eq!(w.identity.due_deletions(10).await.unwrap(), []);
     w.identity.cancel_deletion(&w.admin, ana, None).await.unwrap();
     w.advance(time::Duration::days(2));
-    assert_eq!(w.identity.run_due_deletions().await.unwrap(), 0);
+    assert_eq!(w.identity.due_deletions(10).await.unwrap(), []);
     assert_eq!(w.account(ana).await.status, AccountStatus::Suspended);
     w.identity
         .reactivate(&w.admin, ana, "changed their mind", None)
@@ -1554,5 +1590,336 @@ async fn an_account_is_found_by_the_identifier_a_system_gives_it() {
         error(w.identity.remove_account_reference(&w.admin, ana, "sis").await).1,
         "references.not_found"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn guesses_sent_at_once_count_one_by_one() {
+    let w = world().await;
+    w.person("ana@example.org").await;
+    let guesses = (0..12).map(|_| {
+        let (identity, campus) = (w.identity.clone(), w.campus);
+        tokio::spawn(async move {
+            identity
+                .sign_in(
+                    campus,
+                    SignIn {
+                        name: "ana@example.org".to_owned(),
+                        credential: Credential::Password("a wrong password".to_owned()),
+                        client: Client::default(),
+                    },
+                )
+                .await
+                .unwrap_err()
+                .kind()
+        })
+    });
+    let mut looked_at = 0;
+    for guess in guesses.collect::<Vec<_>>() {
+        looked_at += u32::from(guess.await.unwrap() == ErrorKind::Unauthenticated);
+    }
+    assert_eq!(
+        looked_at,
+        CampusPolicy::default().throttle.slow_after,
+        "the others wait, as if they had come one after the other"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_open_session_gives_no_endless_guesses_at_the_password() {
+    let w = world().await;
+    w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    w.advance(time::Duration::seconds(1));
+    let throttle = CampusPolicy::default().throttle;
+    for _ in 0..throttle.slow_after {
+        assert_eq!(
+            error(w.identity.step_up(&session, "a wrong password").await).1,
+            "identity.password_wrong"
+        );
+    }
+    assert_eq!(
+        error(w.identity.step_up(&session, PASSWORD).await).0,
+        ErrorKind::RateLimited
+    );
+    assert_eq!(
+        error(
+            w.identity
+                .change_password(&session, "a wrong password", "another-quiet-river")
+                .await
+        )
+        .0,
+        ErrorKind::RateLimited
+    );
+    w.advance(time::Duration::minutes(1));
+    w.identity.step_up(&session, PASSWORD).await.unwrap();
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_address_is_written_to_a_few_times_an_hour_whoever_asks() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    for email in ["ana@example.org", "new@example.org"] {
+        let before = w.courier.sent().len();
+        for _ in 0..6 {
+            w.identity
+                .sign_up(
+                    w.campus,
+                    SignUp {
+                        email: email.to_owned(),
+                        accepted_terms: true,
+                    },
+                )
+                .await
+                .unwrap();
+        }
+        assert_eq!(w.courier.sent().len() - before, 3, "{email}");
+    }
+    let address = Some("203.0.113.9");
+    for _ in 0..CampusPolicy::default().throttle.address_lock_after {
+        w.identity.count_message_request(w.campus, address).await.unwrap();
+    }
+    assert_eq!(
+        error(w.identity.count_message_request(w.campus, address).await).1,
+        "identity.messages_throttled"
+    );
+    assert_eq!(w.account(ana).await.status, AccountStatus::Active);
+    w.session("ana@example.org").await;
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_links_of_a_recovery_stop_working_once_the_password_or_the_email_changes() {
+    let w = world().await;
+    w.person("ana@example.org").await;
+    let link = |w: &World| match w.courier.last_to("ana@example.org").map(|m| m.notice) {
+        Some(Notice::Recovery { token }) => token,
+        other => panic!("a recovery link was expected: {other:?}"),
+    };
+    let invalid = (ErrorKind::Validation, "identity.token_invalid".to_owned());
+
+    w.identity
+        .start_recovery(w.campus, "ana@example.org")
+        .await
+        .unwrap();
+    let first = link(&w);
+    let (session, _) = w.session("ana@example.org").await;
+    w.identity
+        .change_password(&session, PASSWORD, "another-quiet-river")
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.complete_recovery(&first, None, PASSWORD).await),
+        invalid
+    );
+
+    w.identity
+        .start_recovery(w.campus, "ana@example.org")
+        .await
+        .unwrap();
+    let second = link(&w);
+    let session = match w
+        .sign_in("ana@example.org", "another-quiet-river", None)
+        .await
+        .unwrap()
+    {
+        SignInOutcome::SignedIn(new) => new.session,
+        SignInOutcome::SecondFactorRequired { .. } => unreachable!(),
+    };
+    w.identity
+        .change_email(&session, "ana.new@example.org")
+        .await
+        .unwrap();
+    let Some(Notice::ConfirmNewEmail { token }) = w.courier.last_to("ana.new@example.org").map(|m| m.notice)
+    else {
+        panic!("the new address receives its link");
+    };
+    w.identity.confirm_email_change(&token).await.unwrap();
+    assert_eq!(
+        error(w.identity.complete_recovery(&second, None, PASSWORD).await),
+        invalid,
+        "a link in the old mailbox opens nothing"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn nobody_hands_out_a_token_with_more_than_they_hold() {
+    let w = world().await;
+    let robot = w
+        .identity
+        .create_service_account(&w.admin, w.campus, "robot")
+        .await
+        .unwrap();
+    w.access
+        .grant(&w.admin, w.roles["campus_administrator"], w.campus, robot, None)
+        .await
+        .unwrap();
+    w.access
+        .set_role_value(
+            &w.admin,
+            w.roles["manager"],
+            TOKEN_MANAGE_ANY,
+            Some(kampus_access::Value::Allow),
+        )
+        .await
+        .unwrap();
+    let token = |permission: &str| TokenRequest {
+        name: "integration".to_owned(),
+        scopes: vec![TokenScope {
+            permission: permission.to_owned(),
+            scope: w.campus,
+        }],
+        expires_at: None,
+    };
+    let manager = Actor::Principal(w.manager);
+    let refused = w
+        .identity
+        .create_token_for(&manager, robot, token(ACCOUNT_DELETE))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.fields()[0].rule, "not_held");
+    w.identity
+        .create_token_for(&manager, robot, token(ACCOUNT_READ))
+        .await
+        .unwrap();
+    w.identity
+        .create_token_for(&w.admin, robot, token(ACCOUNT_DELETE))
+        .await
+        .unwrap();
+    let listed = w.identity.tokens_of(&w.admin, robot).await.unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(listed.iter().all(|t| t.scopes.len() == 1));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_account_that_alone_manages_the_campus_is_not_suspended() {
+    let w = world().await;
+    let boss = w.person("boss@example.org").await;
+    w.access
+        .grant(&w.admin, w.roles["campus_administrator"], w.campus, boss, None)
+        .await
+        .unwrap();
+    let Actor::Principal(admin) = w.admin else {
+        unreachable!()
+    };
+    w.access.set_principal_active(admin, false).await.unwrap();
+    w.access
+        .set_role_value(
+            &Actor::Principal(boss),
+            w.roles["manager"],
+            kampus_access::permissions::GRANT_CREATE,
+            None,
+        )
+        .await
+        .unwrap();
+    let manager = Actor::Principal(w.manager);
+    assert_eq!(
+        error(w.identity.suspend(&manager, boss, "a mistake", None).await),
+        (ErrorKind::Conflict, "access.campus_unmanaged".to_owned())
+    );
+    assert_eq!(
+        w.identity.account(&manager, boss).await.unwrap().status,
+        AccountStatus::Active
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_export_of_an_account_holds_what_identifies_it_and_no_secret() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    let setup = w.identity.new_totp_secret(&session).await.unwrap();
+    w.identity
+        .confirm_totp(&session, "phone", &setup.secret, &current_code(&w, &setup.secret))
+        .await
+        .unwrap();
+    let data = w.identity.personal_data(ana).await.unwrap();
+    assert_eq!(data["account"][0]["email"], "ana@example.org");
+    assert_eq!(data["session"].as_array().unwrap().len(), 1);
+    assert_eq!(data["second_factor"][0]["label"], "phone");
+    let text = data.to_string();
+    for secret in ["hash", "encrypted"] {
+        assert!(!text.contains(secret), "{secret} in {text}");
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn no_change_waits_for_a_second_connection() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    let setup = w.identity.new_totp_secret(&session).await.unwrap();
+    w.identity
+        .confirm_totp(&session, "phone", &setup.secret, &current_code(&w, &setup.secret))
+        .await
+        .unwrap();
+    w.advance(time::Duration::minutes(1));
+    let url = std::env::var("KAMPUS_TEST_DATABASE_URL").unwrap();
+    let one = Database::connect(&url, w.db.prefix().clone(), 1).await.unwrap();
+    let access = Access::new(one.clone(), w.clock.clone());
+    let identity = Identity::new(
+        one.clone(),
+        access,
+        w.clock.clone(),
+        Arc::new(FixedPolicies(policy())),
+        w.courier.clone(),
+        SecretKey::generate().unwrap(),
+    )
+    .with_password_cost(PasswordCost {
+        memory_kib: 64,
+        iterations: 1,
+        parallelism: 1,
+    });
+    let work = async {
+        let (challenge, _) = challenge(&w, "ana@example.org").await;
+        identity
+            .complete_sign_in(
+                &challenge,
+                Proof::RecoveryCode("wrong".to_owned()),
+                &Client::default(),
+            )
+            .await
+            .unwrap_err();
+        identity.step_up(&session, PASSWORD).await.unwrap();
+        identity
+            .start_recovery(w.campus, "ana@example.org")
+            .await
+            .unwrap();
+        let Some(Notice::Recovery { token }) = w.courier.last_to("ana@example.org").map(|m| m.notice) else {
+            panic!("a recovery link was sent");
+        };
+        identity
+            .complete_recovery(&token, None, "another-quiet-river")
+            .await
+            .unwrap_err();
+        identity.suspend(&w.admin, ana, "a test", None).await.unwrap();
+        identity.reactivate(&w.admin, ana, "a test", None).await.unwrap();
+        identity
+            .schedule_deletion(&w.admin, ana, "a test", None)
+            .await
+            .unwrap();
+        identity.erase_account(ana).await.unwrap();
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(20), work)
+        .await
+        .expect("with one connection every change ends at once or never");
+    one.close().await;
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_provider_that_does_not_answer_is_not_described_to_whoever_signs_in() {
+    let w = world().await;
+    let provider = provider(&w, "http://127.0.0.1:9/", LinkingPolicy::SubjectOnly).await;
+    let failed = w.identity.oidc_start(provider, REDIRECT, false).await.unwrap_err();
+    assert_eq!(failed.kind(), ErrorKind::Unavailable);
+    assert_eq!(failed.params(), [], "its address is for the log");
+    assert!(failed.with_causes().len() > failed.to_string().len());
     w.drop().await;
 }

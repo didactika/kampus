@@ -5405,7 +5405,7 @@ export type components = {
             permission: string;
             /**
              * @description Why: `allowed`, `no_allow`, `forbidden`, `guest_limit`, `frozen_scope`, `inactive_account`,
-             *     `view_as_limit` or `unknown_permission`.
+             *     `view_as_limit`, `token_scope` or `unknown_permission`.
              */
             rule: string;
         };

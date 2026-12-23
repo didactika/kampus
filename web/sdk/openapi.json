@@ -1949,7 +1949,7 @@
             "type": "string"
           },
           "rule": {
-            "description": "Why: `allowed`, `no_allow`, `forbidden`, `guest_limit`, `frozen_scope`, `inactive_account`,\n`view_as_limit` or `unknown_permission`.",
+            "description": "Why: `allowed`, `no_allow`, `forbidden`, `guest_limit`, `frozen_scope`, `inactive_account`,\n`view_as_limit`, `token_scope` or `unknown_permission`.",
             "type": "string"
           }
         },

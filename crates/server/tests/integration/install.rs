@@ -226,3 +226,67 @@ async fn an_installation_created_by_an_upgrade_gets_its_first_campus_from_instal
     }
     db.close().await;
 }
+
+#[tokio::test]
+async fn an_install_that_stopped_before_its_administrator_goes_on_where_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    let simple = uuid::Uuid::now_v7().simple().to_string();
+    let prefix = format!("w{}_", &simple[simple.len() - 6..]);
+    let files = format!("file://{}", dir.path().join("files").display());
+    let mut vars = variables(&prefix, &files);
+    vars.insert("KAMPUS_ADMIN_PASSWORD".to_owned(), "short".to_owned());
+    let refused = install(&path, &|name| vars.get(name).cloned(), false)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "identity.password_rejected");
+
+    vars.insert(
+        "KAMPUS_ADMIN_PASSWORD".to_owned(),
+        "a-long-and-quiet-river".to_owned(),
+    );
+    let env = |name: &str| vars.get(name).cloned();
+    let installed = install(&path, &env, false).await.unwrap();
+    assert!(
+        matches!(&installed, Installed::New { administrator, .. } if administrator == "admin"),
+        "a campus without anyone is not an installation that is done: {installed:?}"
+    );
+    let again = install(&path, &env, false).await.unwrap();
+    assert!(matches!(again, Installed::Existing { current: true, .. }));
+
+    let text = std::fs::read_to_string(&path).unwrap();
+    let config = Config::load(env, Some(&text)).unwrap();
+    let db = Database::connect(&config.database_url, prefix.parse::<Prefix>().unwrap(), 2)
+        .await
+        .unwrap();
+    let access = Access::new(db.clone(), Arc::new(SystemClock));
+    assert_eq!(access.campuses().await.unwrap().len(), 1);
+    for module in [
+        "enrol",
+        "privacy",
+        "notify",
+        "calendar",
+        "progress",
+        "records",
+        "activities",
+        "courses",
+        "customise",
+        "users",
+        "files",
+        "identity",
+        "settings",
+        "access",
+        "tasks",
+        "events",
+        "db",
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "drop schema if exists {} cascade",
+            db.prefix().schema(module)
+        )))
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    db.close().await;
+}

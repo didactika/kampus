@@ -69,7 +69,7 @@ pub struct JobDeclaration {
     pub max_attempts: u16,
     /// The wait before the first retry, in seconds; it doubles at each retry.
     pub backoff_seconds: u32,
-    /// How long one run may take, in seconds, before its lease lets another worker take it.
+    /// How long one run may take, in seconds, before it is stopped and counts as failed.
     pub timeout_seconds: u32,
     /// The payload field whose value keeps jobs of this type one at a time, such as a course.
     pub concurrency: Option<&'static str>,

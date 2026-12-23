@@ -59,7 +59,8 @@ const fn own(
 }
 
 /// The upgrade steps of this module.
-pub const STEPS: &[Step] = &[Step {
+pub const STEPS: &[Step] = &[
+    Step {
     sequence: 1,
     name: "event types, events, outbox, listeners, deliveries and the audit log",
     revert: &[],
@@ -216,4 +217,18 @@ create trigger \"audit_entry_append_only\" before update or delete on {schema}.\
             reason: "the neutral schema has no partial index and no trigger; the audit log refuses updates and deletes outside its retention",
         },
     ],
-}];
+},
+    Step {
+        sequence: 2,
+        name: "deliveries that wait, found by their object",
+        revert: &[Change::Postgres {
+            sql: "drop index {schema}.\"delivery_waiting_index\";",
+            reason: "the neutral schema has no partial index",
+        }],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "create index \"delivery_waiting_index\" on {schema}.\"delivery\" (\"listener_id\", \"object\", \"occurred_at\", \"event_id\") where \"state\" = 'pending';",
+            reason: "the neutral schema has no partial index: a claim looks only at the deliveries that wait, among those of an object kept for their retention",
+        }],
+    },
+];

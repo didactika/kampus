@@ -43,20 +43,12 @@ use kampus_module::{Command, CommandContext, CommandFuture};
 use crate::{FixedPolicies, Identity, MemoryCourier, SecretKey};
 
 /// The commands of identity.
-pub const COMMANDS: &[Command] = &[
-    Command {
-        name: "purge",
-        summary: "Remove expired one-time tokens and sessions, and sign-in attempts past their retention",
-        arguments: &[],
-        run: purge,
-    },
-    Command {
-        name: "run-deletions",
-        summary: "Delete the accounts whose grace period ended, leaving their tombstones",
-        arguments: &[],
-        run: run_deletions,
-    },
-];
+pub const COMMANDS: &[Command] = &[Command {
+    name: "purge",
+    summary: "Remove expired one-time tokens and sessions, and sign-in attempts past their retention",
+    arguments: &[],
+    run: purge,
+}];
 
 /// The service, for a command.
 fn identity(context: &CommandContext) -> Result<Identity> {
@@ -84,13 +76,5 @@ fn purge<'c>(context: &'c CommandContext, _arguments: &'c [String]) -> CommandFu
             "{} one-time token(s), {} session(s) and {} sign-in attempt(s) removed",
             purged.tokens, purged.sessions, purged.attempts
         )])
-    })
-}
-
-/// Runs the deletions that are due.
-fn run_deletions<'c>(context: &'c CommandContext, _arguments: &'c [String]) -> CommandFuture<'c> {
-    Box::pin(async move {
-        let deleted = identity(context)?.run_due_deletions().await?;
-        Ok(vec![format!("{deleted} account(s) deleted")])
     })
 }

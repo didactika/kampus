@@ -93,7 +93,7 @@ time = { version = "0.3.55", features = ["serde", "formatting", "parsing", "macr
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync"] }
 toml = { version = "1.2.1", default-features = false, features = ["parse", "serde"] }
 tower = { version = "0.5.3", features = ["util"] }
-tower-http = { version = "0.7.1", features = ["trace", "request-id", "timeout"] }
+tower-http = { version = "0.7.1", features = ["catch-panic", "trace", "request-id"] }
 tracing = "0.1.44"
 metrics = "0.24.6"
 metrics-exporter-prometheus = { version = "0.18.3", default-features = false }

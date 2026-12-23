@@ -35,7 +35,7 @@
 //! Secrets: random tokens from the operating system, their hashes, and Argon2id password hashes.
 //! Tokens are stored only as SHA-256 hashes; they carry enough entropy for a fast hash.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::Engine;
@@ -44,6 +44,7 @@ use chacha20poly1305::aead::{Aead, Key, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use kampus_common::{Error, Result};
 use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
 
 /// Random bytes from the operating system.
 ///
@@ -185,8 +186,17 @@ impl PasswordHasher {
     }
 }
 
-/// Runs CPU-bound work on the blocking pool.
+/// How many hashes a process works on at once, one for each processor: each one takes tens of megabytes by design, so
+/// a flood of sign-ins must wait here instead of taking all the memory.
+static HASHING: LazyLock<Semaphore> =
+    LazyLock::new(|| Semaphore::new(std::thread::available_parallelism().map_or(1, std::num::NonZero::get)));
+
+/// Runs a hash on the blocking pool, once its turn comes.
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    let _turn = HASHING
+        .acquire()
+        .await
+        .map_err(|error| Error::internal("identity.hash_failed").with_source(error))?;
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| Error::internal("identity.hash_failed").with_source(error))?

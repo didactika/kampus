@@ -115,7 +115,9 @@ impl Identity {
         expected_version: Option<i32>,
     ) -> Result<Account> {
         let account = self.lock_account_in(conn, id).await?;
-        self.access.require(actor, permission, account.campus).await?;
+        self.access
+            .require_in(conn, actor, permission, account.campus)
+            .await?;
         if principal(actor) == Some(id) {
             return Err(Error::conflict("identity.own_account"));
         }
@@ -266,6 +268,22 @@ impl Identity {
             .await
     }
 
+    /// Whether a campus has any account, so an installation that stopped before its administrator can go on.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn has_accounts(&self, campus: ScopeId) -> Result<bool> {
+        sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {} where campus_id = $1)",
+            self.table("account")
+        )))
+        .bind(campus.as_uuid())
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+    }
+
     /// Creates the first administrator of a campus when it is installed: an active person with the
     /// password given and the campus administrator role. Refused once the campus has any account, so it
     /// never gives anyone power over an existing campus.
@@ -360,7 +378,8 @@ impl Identity {
     /// # Errors
     ///
     /// `permission_denied` without `identity.account.suspend`, `precondition_failed` for a stale version,
-    /// `conflict` for a transition the lifecycle does not allow or for one's own account.
+    /// `conflict` for a transition the lifecycle does not allow, for one's own account, or for the last one able to
+    /// manage access in the campus (`access.campus_unmanaged`).
     pub async fn suspend(
         &self,
         actor: &Actor,

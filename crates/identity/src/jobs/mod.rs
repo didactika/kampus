@@ -32,8 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The jobs of identity, run by the task runner: deletions whose grace period ended, and the purge of
-//! expired tokens, sessions and old sign-in attempts.
+//! The jobs of identity, run by the task runner: the purge of expired tokens, sessions and old sign-in attempts.
 
 pub mod delete_account;
 pub mod purge;
@@ -57,15 +56,6 @@ pub const JOBS: &[JobDeclaration] = &[
         run: run_purge,
     },
     JobDeclaration {
-        code: "identity.run_deletions",
-        summary: "Delete the accounts whose grace period ended, leaving their tombstones",
-        max_attempts: 5,
-        backoff_seconds: 300,
-        timeout_seconds: 1800,
-        concurrency: Some("all"),
-        run: run_deletions,
-    },
-    JobDeclaration {
         code: DELIVER_NOTICE,
         summary: "Deliver a notice to the owner of an account, such as an invitation",
         max_attempts: 6,
@@ -77,31 +67,16 @@ pub const JOBS: &[JobDeclaration] = &[
 ];
 
 /// The schedules of identity.
-pub const SCHEDULES: &[ScheduleDeclaration] = &[
-    ScheduleDeclaration {
-        job: "identity.purge",
-        cron: "0 3 * * *",
-        time_zone: "UTC",
-    },
-    ScheduleDeclaration {
-        job: "identity.run_deletions",
-        cron: "15 * * * *",
-        time_zone: "UTC",
-    },
-];
+pub const SCHEDULES: &[ScheduleDeclaration] = &[ScheduleDeclaration {
+    job: "identity.purge",
+    cron: "0 3 * * *",
+    time_zone: "UTC",
+}];
 
 /// Runs the purge.
 fn run_purge(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         run.services.service::<Identity>()?.purge().await?;
-        Ok(())
-    })
-}
-
-/// Runs the deletions that are due.
-fn run_deletions(run: JobRun<'_>) -> JobFuture<'_> {
-    Box::pin(async move {
-        run.services.service::<Identity>()?.run_due_deletions().await?;
         Ok(())
     })
 }

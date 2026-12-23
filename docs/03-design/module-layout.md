@@ -114,7 +114,7 @@ Before any handler the server runs two layers:
 | Authentication | `kampus-identity` (`http/mod.rs`) | `Caller`: the actor, the session or API token, the campus and where the request comes from |
 | Authentication | `kampus-identity` (`http/mod.rs`) | `Acting` (of `kampus-access`): the actor and the permissions its API token carries, for the modules below identity, which cannot see a `Caller` |
 
-`Caller` gives what each kind of route needs: `session()` for routes that manage credentials, which API tokens never do; `account()` for the person signed in; and `acting(identity, permission, scope)` for an operation that needs a permission, which also limits an API token to the permissions it carries. The service still checks the permission itself. A module below identity (settings, access) reads `Acting` instead and calls `Access::acting` or `Access::carries`, the same limit `Caller::acting` applies, so an API token is limited alike wherever a route lives.
+`Caller` gives what each kind of route needs: `session()` for routes that manage credentials, which API tokens never do; `account()` for the person signed in; and `acting(identity, permission, scope)` for an operation that needs a permission, which also limits an API token to the permissions it carries. The service still checks the permission itself. A module below identity (settings, access) reads `Acting` instead and calls `Access::acting` or `Access::carries`, the same limit `Caller::acting` applies, so an API token is limited alike wherever a route lives. The limit does not depend on it: every permission check made while a request with a token is served asks for what the token carries too. What no permission guards, such as reading one's own data, does depend on the route, which asks for `session()` or for a permission of its own.
 
 A browser authenticates with the `kampus_session` cookie (HttpOnly, SameSite=Lax, Secure over HTTPS), and every request that changes something with it carries the `X-Kampus` header, which other sites cannot send. An integration sends an API token as `Authorization: Bearer kmp_...`.
 
@@ -181,6 +181,8 @@ Events::new(self.db.clone()).publish_in(&mut tx, event).await?;
 | Declared payload | Every field of `fields` is in the payload, or publishing fails; a change that breaks listeners is a new `version` |
 | After commit | Listeners run after the transaction commits, never inside it, so a failing listener never undoes the change |
 | At least once | A listener may receive an event twice: it uses the event's id or the state it finds, and does nothing twice |
+| Deleted since | What an event is about may be gone when its listener runs. A listener answers `not_found` for it, usually the error of the service it calls, and the delivery is closed without retries; any other error is retried up to eight times, and then the delivery is dead |
+| Side by side | A process runs several deliveries and several jobs at once, and a panic of one is its own failure: nothing in a listener or a job may count on being alone, except jobs that share a `concurrency` key |
 | In order per object | Events about one `object` reach a listener in the order they happened; a delivery that keeps failing holds the next ones of that object until it is dead |
 | Retries and dead letters | A failing delivery is retried with a wait that doubles, eight times, then it is dead and an operator replays it |
 | Chains | A listener that publishes passes the event it handles as `cause`; a chain stops after ten events |

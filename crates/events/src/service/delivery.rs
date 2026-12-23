@@ -50,7 +50,11 @@ pub const MAX_ATTEMPTS: i32 = 8;
 const LONGEST_WAIT: f64 = 3600.0;
 
 /// How long one run of a listener may take, in seconds.
-pub const TIMEOUT_SECONDS: i32 = 60;
+pub const TIMEOUT_SECONDS: u32 = 60;
+
+/// How long a runner holds a delivery, in seconds: longer than a run may take, so that a run that ends at its limit
+/// still records how, and no one else takes the delivery of a process that is alive.
+const LEASE_SECONDS: u32 = TIMEOUT_SECONDS + 30;
 
 /// A delivery a runner claimed.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +69,19 @@ pub(crate) struct Claimed {
     pub(crate) event: Event,
     /// This attempt's number, from 1.
     pub(crate) attempt: i32,
+}
+
+/// How a run of a delivery ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Ended {
+    /// The listener did its work.
+    Done,
+    /// What the event is about was deleted since, as the listener answered: nothing is left to do.
+    Obsolete(String),
+    /// The listener failed with this error.
+    Failed(String),
+    /// The process stopped before the listener ended; the run does not count.
+    Interrupted,
 }
 
 /// A delivery as operators see it.
@@ -82,7 +99,7 @@ pub struct Delivery {
     pub state: String,
     /// How many times it ran.
     pub attempts: i32,
-    /// The error of its last attempt.
+    /// The error of its last attempt; of a `done` one, why there was nothing left to do.
     pub last_error: Option<String>,
 }
 
@@ -138,7 +155,7 @@ impl Events {
         let mut tx = self.db.begin().await?;
         let row = sqlx::query(sql(format!(
             "update {deliveries} d set attempts = d.attempts + 1,
-                 lease_until = now() + make_interval(secs => {TIMEOUT_SECONDS})
+                 lease_until = now() + make_interval(secs => {LEASE_SECONDS})
              where (d.listener_id, d.event_id) = (
                  select q.listener_id, q.event_id from {deliveries} q
                  join {listeners} l on l.id = q.listener_id and l.enabled
@@ -192,44 +209,43 @@ impl Events {
         }))
     }
 
-    /// Records how a delivery ended: done, retried after a wait that doubles, or dead after its last
-    /// attempt.
-    pub(crate) async fn finish(&self, delivery: &Claimed, error: Option<String>) -> Result<()> {
-        let deliveries = self.table("delivery");
-        let statement = match &error {
-            None => format!(
-                "update {deliveries} set state = 'done', done_at = now(), lease_until = null, last_error = null
-                 where listener_id = $1 and event_id = $2"
+    /// Records how a run of a delivery ended: done, retried after a wait that doubles, or dead after its last
+    /// attempt. A run whose lease expired, so that the delivery was taken again, changes nothing.
+    pub(crate) async fn finish(&self, delivery: &Claimed, ended: &Ended) -> Result<()> {
+        let dead = delivery.attempt >= MAX_ATTEMPTS;
+        let (change, error) = match ended {
+            Ended::Done => ("state = 'done', done_at = now(), last_error = $4", None),
+            Ended::Obsolete(answer) => ("state = 'done', done_at = now(), last_error = $4", Some(answer)),
+            Ended::Failed(error) if dead => ("state = 'dead', last_error = $4", Some(error)),
+            Ended::Failed(error) => (
+                "last_error = $4, next_attempt_at = now() + make_interval(secs => $5::double precision)",
+                Some(error),
             ),
-            Some(_) if delivery.attempt >= MAX_ATTEMPTS => format!(
-                "update {deliveries} set state = 'dead', lease_until = null, last_error = $3
-                 where listener_id = $1 and event_id = $2"
-            ),
-            Some(_) => format!(
-                "update {deliveries} set lease_until = null, last_error = $3,
-                 next_attempt_at = now() + make_interval(secs => $4::double precision)
-                 where listener_id = $1 and event_id = $2"
+            Ended::Interrupted => (
+                "attempts = attempts - 1, last_error = coalesce($4, last_error)",
+                None,
             ),
         };
         let wait = 2_f64.powi(delivery.attempt).min(LONGEST_WAIT);
-        sqlx::query(sql(statement))
-            .bind(delivery.listener)
-            .bind(delivery.event.id)
-            .bind(&error)
-            .bind(wait)
-            .execute(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-        if delivery.attempt >= MAX_ATTEMPTS
-            && let Some(error) = error
-        {
-            tracing::error!(
-                module = delivery.module,
-                listener = delivery.name,
-                event = %delivery.event.id,
-                error,
-                "a delivery is dead after its last attempt"
-            );
+        let recorded = sqlx::query(sql(format!(
+            "update {} set {change}, lease_until = null
+             where listener_id = $1 and event_id = $2 and attempts = $3 and state = 'pending'",
+            self.table("delivery")
+        )))
+        .bind(delivery.listener)
+        .bind(delivery.event.id)
+        .bind(delivery.attempt)
+        .bind(error)
+        .bind(wait)
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .rows_affected();
+        let (module, listener, event) = (&delivery.module, &delivery.name, delivery.event.id);
+        if recorded == 0 {
+            tracing::warn!(module, listener, %event, "a delivery was taken again before its run ended");
+        } else if let (Ended::Failed(error), true) = (ended, dead) {
+            tracing::error!(module, listener, %event, error, "a delivery is dead after its last attempt");
         }
         Ok(())
     }

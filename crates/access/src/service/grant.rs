@@ -363,14 +363,13 @@ impl Access {
                 }
             }
         }
-        let campus = self.campus_of(&mut *tx, scope).await?;
-        let was_managed = self.managed_before(&mut *tx, campus).await?;
+        let managed = self.managed_from(&mut *tx, &[scope]).await?;
         sqlx::query(sql(format!("delete from {} where id = $1", self.table("grant"))))
             .bind(grant.as_uuid())
             .execute(&mut *tx)
             .await
             .map_err(kampus_db::classify)?;
-        self.ensure_still_managed(&mut *tx, campus, was_managed).await?;
+        self.ensure_still_managed(&mut *tx, &managed).await?;
         let before = json!({ "role": RoleId::from_uuid(row.get("role_id")), "scope": scope, "principal": PrincipalId::from_uuid(row.get("principal_id")) });
         self.record(
             &mut *tx,
@@ -416,66 +415,5 @@ impl Access {
         } else {
             Err(Error::permission_denied("access.no_allowance").with_param("kind", kind.as_str()))
         }
-    }
-
-    /// Refuses a change that leaves a campus, managed before it, without an active principal able to grant
-    /// roles in it.
-    pub(crate) async fn ensure_still_managed(
-        &self,
-        conn: &mut PgConnection,
-        campus: Option<ScopeId>,
-        was_managed: bool,
-    ) -> Result<()> {
-        match campus {
-            Some(campus) if was_managed && !self.managed(conn, campus).await? => {
-                Err(Error::conflict("access.campus_unmanaged").with_param("campus", campus.to_string()))
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// Whether a campus has an active principal able to grant roles in it.
-    pub(crate) async fn managed_before(
-        &self,
-        conn: &mut PgConnection,
-        campus: Option<ScopeId>,
-    ) -> Result<bool> {
-        match campus {
-            Some(campus) => self.managed(conn, campus).await,
-            None => Ok(false),
-        }
-    }
-
-    /// Whether a campus has an active principal able to grant roles in it.
-    async fn managed(&self, conn: &mut PgConnection, campus: ScopeId) -> Result<bool> {
-        let path = self.path(conn, campus).await?;
-        let ids: Vec<uuid::Uuid> = path.iter().map(|s| s.id.as_uuid()).collect();
-        let candidates: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select distinct g.principal_id from {} g join {} p on p.id = g.principal_id
-             where g.scope_id = any($1) and p.active and g.valid_from <= $2 and (g.valid_until is null or g.valid_until > $2)",
-            self.table("grant"),
-            self.table("principal")
-        )))
-        .bind(&ids)
-        .bind(self.now().as_offset_date_time())
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        for candidate in candidates {
-            if self
-                .evaluate(
-                    conn,
-                    &Actor::Principal(PrincipalId::from_uuid(candidate)),
-                    GRANT_CREATE,
-                    campus,
-                    true,
-                )
-                .await?
-                .allowed
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 }

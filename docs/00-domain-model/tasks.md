@@ -26,7 +26,7 @@ Module `kampus-tasks` (level 0, [architecture](../03-design/architecture.md#modu
 | ID | Rule |
 | --- | --- |
 | RN-170 | A job is enqueued in the transaction that needs it (DEC-016); a job of an undeclared type or with an invalid payload fails that transaction. |
-| RN-171 | Workers claim jobs with `FOR UPDATE SKIP LOCKED` and hold a **lease** they renew while working; a job whose lease expires (the worker died) becomes available again. |
+| RN-171 | Workers claim jobs with `FOR UPDATE SKIP LOCKED` and hold a **lease** they renew while working; a job whose lease expires (the worker died) becomes available again, and fails once it used all its attempts that way. A worker that is told to stop gives back the job it cannot finish in time, and that attempt does not count. |
 | RN-172 | Jobs are idempotent by id; a failed attempt is retried with exponential back-off up to the type's maximum, then the job becomes **failed** with its error and an alert; nothing fails silently. |
 | RN-173 | Jobs sharing a concurrency key run one at a time (for example one recalculation per course); others wait without being claimed. |
 | RN-174 | A schedule fires once per instant across the whole cluster: the tick is unique per schedule and instant, so several schedulers never enqueue the same run twice. |

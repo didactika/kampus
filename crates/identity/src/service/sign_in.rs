@@ -36,12 +36,16 @@
 //! status, verifies the credential, asks for the second factor when required, then opens the session.
 //! Each method is one kind of [`Credential`]; none can skip a step.
 //!
-//! Failures give one answer whatever went wrong, and unknown names are throttled like real ones.
+//! Failures give one answer whatever went wrong, and unknown names are throttled like real ones. An attempt is recorded
+//! as a failure before its credential is looked at, one at a time for each account and address, and corrected once it is
+//! known: a hundred guesses sent at once count as a hundred failures, not as the first one.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD_NO_PAD;
 use kampus_access::ScopeId;
 use kampus_common::{Error, ErrorKind, Result};
 use sha2::{Digest, Sha256};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 
 use crate::service::one_time::Purpose;
 use crate::service::session::{Client, NewSession};
@@ -87,6 +91,24 @@ pub enum SignInOutcome {
     },
 }
 
+/// Who an attempt is about and where it comes from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Tried<'a> {
+    /// The campus.
+    pub(crate) campus: ScopeId,
+    /// The account, when what was tried has one.
+    pub(crate) account: Option<crate::AccountId>,
+    /// The hash of the name tried.
+    pub(crate) hash: &'a [u8],
+    /// The address it comes from.
+    pub(crate) address: Option<&'a str>,
+}
+
+/// An attempt throttling let through: a failure until it is known otherwise.
+#[derive(Debug)]
+#[must_use = "an attempt that is not settled stays a failure"]
+pub(crate) struct Attempt(uuid::Uuid);
+
 /// The outcome of an attempt, as recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outcome {
@@ -98,6 +120,8 @@ pub(crate) enum Outcome {
     Throttled,
     /// The credential passed; the second factor is pending.
     SecondFactorRequired,
+    /// Not a sign-in: someone asked for a message to an address, which is counted here too.
+    Message,
 }
 
 impl Outcome {
@@ -108,6 +132,7 @@ impl Outcome {
             Self::Failure => "failure",
             Self::Throttled => "throttled",
             Self::SecondFactorRequired => "second_factor_required",
+            Self::Message => "message",
         }
     }
 }
@@ -139,26 +164,22 @@ impl Identity {
         let policy = self.policies.policy(campus).await?;
         let name = request.name.trim().to_lowercase();
         let hash = name_hash(campus, &name);
-        let address = request.client.address.as_deref();
 
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let account = self.find_in(&mut conn, campus, &name).await?;
         drop(conn);
-        let id = account.as_ref().map(|a| a.id);
 
-        if let Some(retry_after) = self.throttled(campus, &policy, id, &hash, address).await? {
-            self.record_attempt(campus, id, &hash, address, Outcome::Throttled)
-                .await?;
-            return Err(throttled_error(retry_after));
-        }
-
+        let tried = Tried {
+            campus,
+            account: account.as_ref().map(|a| a.id),
+            hash: &hash,
+            address: request.client.address.as_deref(),
+        };
+        let attempt = self.begin_attempt(&policy, tried).await?;
         let Some(account) = self.verify(account, &request.credential).await? else {
-            self.record_attempt(campus, id, &hash, address, Outcome::Failure)
-                .await?;
             return Err(failed());
         };
-
-        self.conclude(&account, &policy, &request.client, &hash).await
+        self.conclude(&account, &policy, &request.client, &attempt).await
     }
 
     /// The last steps of every method, once the credential passed: the second factor when required,
@@ -168,9 +189,8 @@ impl Identity {
         account: &Account,
         policy: &CampusPolicy,
         client: &Client,
-        hash: &[u8],
+        attempt: &Attempt,
     ) -> Result<SignInOutcome> {
-        let address = client.address.as_deref();
         if self.second_factor_needed(account, policy).await? {
             let mut tx = self.db.begin().await?;
             let challenge = self
@@ -178,19 +198,11 @@ impl Identity {
                 .await?;
             let methods = self.factor_kinds_in(&mut tx, account.id).await?;
             tx.commit().await.map_err(kampus_db::classify)?;
-            self.record_attempt(
-                account.campus,
-                Some(account.id),
-                hash,
-                address,
-                Outcome::SecondFactorRequired,
-            )
-            .await?;
+            self.settle(attempt, Outcome::SecondFactorRequired).await?;
             return Ok(SignInOutcome::SecondFactorRequired { challenge, methods });
         }
         let session = self.open(account, MfaLevel::None, client, policy).await?;
-        self.record_attempt(account.campus, Some(account.id), hash, address, Outcome::Success)
-            .await?;
+        self.settle(attempt, Outcome::Success).await?;
         Ok(SignInOutcome::SignedIn(session))
     }
 
@@ -239,15 +251,56 @@ impl Identity {
         Ok(session)
     }
 
+    /// Starts an attempt to prove who someone is: refused while throttled, otherwise recorded as a failure until
+    /// [`Identity::settle`] or [`Identity::forget`] says otherwise. Attempts on one account, or on one name without
+    /// an account, are taken one at a time, and so are those from one address.
+    ///
+    /// # Errors
+    ///
+    /// `rate_limited` (`identity.sign_in_throttled`, with `retry_after` in seconds) while throttled.
+    pub(crate) async fn begin_attempt(&self, policy: &CampusPolicy, tried: Tried<'_>) -> Result<Attempt> {
+        let mut tx = self.db.begin().await?;
+        let who = match tried.account {
+            Some(account) => account.to_string(),
+            None => STANDARD_NO_PAD.encode(tried.hash),
+        };
+        self.one_at_a_time_in(&mut tx, &format!("attempt:{}:{who}", tried.campus))
+            .await?;
+        if let Some(address) = tried.address {
+            self.one_at_a_time_in(&mut tx, &format!("address:{}:{address}", tried.campus))
+                .await?;
+        }
+        let wait = self.throttled_in(&mut tx, policy, tried).await?;
+        let outcome = if wait.is_some() {
+            Outcome::Throttled
+        } else {
+            Outcome::Failure
+        };
+        let attempt = self.record_attempt_in(&mut tx, tried, outcome).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        match wait {
+            Some(retry_after) => Err(throttled_error(retry_after)),
+            None => Ok(attempt),
+        }
+    }
+
+    /// Waits for its turn on something named by a key, and keeps it until the transaction ends.
+    pub(crate) async fn one_at_a_time_in(&self, conn: &mut PgConnection, key: &str) -> Result<()> {
+        sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("identity:{}:{key}", self.db.prefix()))
+            .execute(conn)
+            .await
+            .map(drop)
+            .map_err(kampus_db::classify)
+    }
+
     /// The seconds to wait before trying again, when throttled: failures since the last success
     /// first slow down, doubling the wait, then lock; an address with too many failures locks too.
-    pub(crate) async fn throttled(
+    async fn throttled_in(
         &self,
-        campus: ScopeId,
+        conn: &mut PgConnection,
         policy: &CampusPolicy,
-        account: Option<crate::AccountId>,
-        hash: &[u8],
-        address: Option<&str>,
+        tried: Tried<'_>,
     ) -> Result<Option<i64>> {
         let table = self.table("sign_in_attempt");
         let now = self.now().as_offset_date_time();
@@ -258,11 +311,11 @@ impl Identity {
              and (case when $2::uuid is null then f.account_id is null and f.name_tried_hash = $3 else f.account_id = $2 end)
              and f.at > coalesce((select max(s.at) from {table} s where s.account_id = $2 and s.outcome = 'success'), '-infinity')"
         )))
-        .bind(campus.as_uuid())
-        .bind(account.map(|a| a.as_uuid()))
-        .bind(hash)
+        .bind(tried.campus.as_uuid())
+        .bind(tried.account.map(|a| a.as_uuid()))
+        .bind(tried.hash)
         .bind(since)
-        .fetch_one(self.db.pool())
+        .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         let failures = u32::try_from(row.get::<i64, _>("failures")).unwrap_or(u32::MAX);
@@ -279,15 +332,15 @@ impl Identity {
             }
             _ => 0,
         };
-        if let Some(address) = address {
+        if let Some(address) = tried.address {
             let row = sqlx::query(sql(format!(
                 "select count(*) as failures, max(at) as last from {table}
                  where campus_id = $1 and address = $2 and outcome = 'failure' and at > $3"
             )))
-            .bind(campus.as_uuid())
+            .bind(tried.campus.as_uuid())
             .bind(address)
             .bind(since)
-            .fetch_one(self.db.pool())
+            .fetch_one(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
             let failures = u32::try_from(row.get::<i64, _>("failures")).unwrap_or(u32::MAX);
@@ -301,43 +354,55 @@ impl Identity {
         Ok((wait > 0).then_some(wait))
     }
 
-    /// Records a failed second factor of an account, so it counts for throttling.
-    pub(crate) async fn record_failure(&self, account: &Account, address: Option<&str>) -> Result<()> {
-        let hash = name_hash(account.campus, account.username.as_deref().unwrap_or_default());
-        self.record_attempt(account.campus, Some(account.id), &hash, address, Outcome::Failure)
-            .await
-    }
-
-    /// Records a sign-in of an account completed with its second factor.
-    pub(crate) async fn record_success(&self, account: &Account, address: Option<&str>) -> Result<()> {
-        let hash = name_hash(account.campus, account.username.as_deref().unwrap_or_default());
-        self.record_attempt(account.campus, Some(account.id), &hash, address, Outcome::Success)
-            .await
-    }
-
-    /// Records an attempt, for throttling and the account's security log.
-    pub(crate) async fn record_attempt(
-        &self,
-        campus: ScopeId,
-        account: Option<crate::AccountId>,
-        hash: &[u8],
-        address: Option<&str>,
-        outcome: Outcome,
-    ) -> Result<()> {
+    /// Records how an attempt that did not fail ended.
+    pub(crate) async fn settle(&self, attempt: &Attempt, outcome: Outcome) -> Result<()> {
         sqlx::query(sql(format!(
-            "insert into {} (id, campus_id, account_id, name_tried_hash, address, outcome, at) values ($1, $2, $3, $4, $5, $6, $7)",
+            "update {} set outcome = $2 where id = $1",
             self.table("sign_in_attempt")
         )))
-        .bind(uuid::Uuid::now_v7())
-        .bind(campus.as_uuid())
-        .bind(account.map(|a| a.as_uuid()))
-        .bind(hash)
-        .bind(address)
+        .bind(attempt.0)
         .bind(outcome.as_str())
-        .bind(self.now().as_offset_date_time())
         .execute(self.db.pool())
         .await
         .map(drop)
         .map_err(kampus_db::classify)
+    }
+
+    /// Forgets an attempt that proved who the person is without signing them in, so it counts for nothing.
+    pub(crate) async fn forget(&self, attempt: &Attempt) -> Result<()> {
+        sqlx::query(sql(format!(
+            "delete from {} where id = $1",
+            self.table("sign_in_attempt")
+        )))
+        .bind(attempt.0)
+        .execute(self.db.pool())
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
+    }
+
+    /// Records an attempt, for throttling and the account's security log.
+    pub(crate) async fn record_attempt_in(
+        &self,
+        conn: &mut PgConnection,
+        tried: Tried<'_>,
+        outcome: Outcome,
+    ) -> Result<Attempt> {
+        let id = uuid::Uuid::now_v7();
+        sqlx::query(sql(format!(
+            "insert into {} (id, campus_id, account_id, name_tried_hash, address, outcome, at) values ($1, $2, $3, $4, $5, $6, $7)",
+            self.table("sign_in_attempt")
+        )))
+        .bind(id)
+        .bind(tried.campus.as_uuid())
+        .bind(tried.account.map(|a| a.as_uuid()))
+        .bind(tried.hash)
+        .bind(tried.address)
+        .bind(outcome.as_str())
+        .bind(self.now().as_offset_date_time())
+        .execute(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(Attempt(id))
     }
 }

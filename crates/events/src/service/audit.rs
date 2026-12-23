@@ -116,7 +116,8 @@ impl Events {
             .collect())
     }
 
-    /// Removes audit entries and events past their retention; events still waiting for a delivery stay.
+    /// Removes audit entries and events past their retention; events still waiting for a delivery stay, unless its
+    /// listener is gone from the build.
     ///
     /// # Errors
     ///
@@ -139,11 +140,13 @@ impl Events {
         let events = sqlx::query(sql(format!(
             "delete from {events} e where e.occurred_at < now() - make_interval(days => $1)
              and not exists (select 1 from {audit} a where a.event_id = e.id)
-             and not exists (select 1 from {deliveries} d where d.event_id = e.id and d.state = 'pending')
+             and not exists (select 1 from {deliveries} d join {listeners} l on l.id = d.listener_id
+                 where d.event_id = e.id and d.state = 'pending' and l.retired_at is null)
              and not exists (select 1 from {outbox} o where o.event_id = e.id and o.dispatched_at is null)",
             events = self.table("event"),
             audit = self.table("audit_entry"),
             deliveries = self.table("delivery"),
+            listeners = self.table("listener"),
             outbox = self.table("outbox")
         )))
         .bind(EVENT_RETENTION_DAYS)
