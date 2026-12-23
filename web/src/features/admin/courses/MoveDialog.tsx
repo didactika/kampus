@@ -44,30 +44,36 @@ import { useEffect, useState } from "react";
 
 import { useToast } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { FormDialog } from "../../shell/FormDialog";
 import { CategoryPicker, TOP } from "./CategoryPicker";
 
+/** One of what is moved, at the version the person sees. */
+export interface Moved {
+  readonly id: string;
+  readonly version: number;
+}
+
 /** What is moved. */
 export interface Moving {
   readonly kind: "course" | "category";
-  readonly ids: readonly string[];
+  readonly items: readonly Moved[];
   /** Its name when it is one, for the title. */
   readonly name?: string;
 }
 
-/** `move({ kind: "course", ids }, category)`: moves each; answers how many could not. */
+/** `move({ kind: "course", items }, category)`: moves each; answers how many could not. */
 export async function move(subject: Moving, to: string): Promise<number> {
   const place = { at: "last" };
   // One after another, so they keep their order among their new siblings.
   const failed = await each(
-    subject.ids,
-    (id) =>
+    subject.items,
+    ({ id, version }) =>
       subject.kind === "course"
-        ? browserApi(`/courses/courses/${id}/move`, { method: "POST", body: { category: to, place } })
-        : browserApi(`/courses/categories/${id}/move`, { method: "POST", body: { parent: to === TOP ? null : to, place } }),
+        ? browserApi(`/courses/courses/${id}/move`, { method: "POST", headers: versioned(version), body: { category: to, place } })
+        : browserApi(`/courses/categories/${id}/move`, { method: "POST", headers: versioned(version), body: { parent: to === TOP ? null : to, place } }),
     { atOnce: 1 },
   );
   return failed.length;
@@ -89,14 +95,14 @@ export function MoveDialog({ campus, subject, onClose, onDone }: { readonly camp
     setBusy(true);
     const failed = await move(subject, to);
     setBusy(false);
-    toast(failed ? t("admin.courses.move.partial", { n: failed }) : t(`admin.courses.move.done.${subject.kind}`, { n: subject.ids.length }), failed ? "danger" : "success");
+    toast(failed ? t("admin.courses.move.partial", { n: failed }) : t(`admin.courses.move.done.${subject.kind}`, { n: subject.items.length }), failed ? "danger" : "success");
     onDone();
   }
 
-  const title = subject ? (subject.name ? t("admin.courses.move.title.one", { name: subject.name }) : t(`admin.courses.move.title.${subject.kind}`, { n: subject.ids.length })) : "";
+  const title = subject ? (subject.name ? t("admin.courses.move.title.one", { name: subject.name }) : t(`admin.courses.move.title.${subject.kind}`, { n: subject.items.length })) : "";
   return (
     <FormDialog open={subject !== null} title={title} lead={subject?.kind === "category" ? t("admin.courses.move.lead.category") : t("admin.courses.move.lead.course")} submit={t("admin.courses.move.do")} icon="drive_file_move" busy={busy} ready={to !== null} onSubmit={() => void confirm()} onClose={onClose}>
-      {subject ? <CategoryPicker campus={campus} value={to} onChange={setTo} top={subject.kind === "category"} excluded={subject.kind === "category" ? subject.ids : []} /> : null}
+      {subject ? <CategoryPicker campus={campus} value={to} onChange={setTo} top={subject.kind === "category"} excluded={subject.kind === "category" ? subject.items.map((item) => item.id) : []} /> : null}
     </FormDialog>
   );
 }

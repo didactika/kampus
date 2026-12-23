@@ -8,6 +8,7 @@
   "records.display.points": "Puntos",
   "records.export.permission": "Exportar calificaciones",
   "records.grade.permission": "Calificar",
+  "records.grade_changed.event": "Cambió la calificación de una persona",
   "records.grade_posted.mail": "Se ha publicado una calificación nueva para usted. Abra el campus para consultarla.",
   "records.grade_posted.notification": "Nueva calificación publicada",
   "records.grades.data": "Calificaciones y el historial de sus cambios",
@@ -15,7 +16,9 @@
   "records.hide.permission": "Ocultar calificaciones",
   "records.lock.permission": "Bloquear calificaciones",
   "records.manage.permission": "Configurar el libro de calificaciones",
+  "records.overridden.event": "Se sustituyó una calificación o se retiró su sustitución",
   "records.override.permission": "Sustituir calificaciones",
+  "records.total_changed.event": "Cambió un total de una persona",
   "records.view_all.permission": "Ver las calificaciones de todos",
   "records.view_hidden.permission": "Ver calificaciones ocultas",
   "records.view_own.permission": "Ver sus propias calificaciones"

@@ -36,15 +36,16 @@
 
 /**
  * A course of the campus as its administration changes it: its names, code, summary, language and dates, whether it is
- * shown, saved from the floating bar; its state changed from the head; and a way to open it.
+ * shown, saved from the floating bar; its state changed from the head, where it is also deleted, after a grace period in which it can be kept; and a way to
+ * open it.
  */
 
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
+import { Button, ChangesBar, ConfirmDialog, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import type { Course } from "../../../api/types";
@@ -85,7 +86,7 @@ export interface FieldValue {
 
 /** `<CourseEditor campus={campus} course={course} category="Sciences" fields={fields} tab="details" data={data} />` */
 export function CourseEditor({ campus, course, category, fields, references, tab, data }: CourseEditorProps) {
-  const { t, languages, languageName } = useI18n();
+  const { t, languages, languageName, calendarDay } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("admin.courses.failed") });
   const start = useMemo(
     () => ({
@@ -139,7 +140,15 @@ export function CourseEditor({ campus, course, category, fields, references, tab
       { done: t("admin.courses.saved") },
     );
 
-  const move = (to: string) => run(() => browserApi(`/courses/courses/${course.id}/state`, { method: "PUT", headers: versioned(course.version), body: { to } }), { done: t(`admin.courses.state.done.${to}`) });
+  const [deleting, setDeleting] = useState(false);
+  const move = (to: string) =>
+    run(
+      async () => {
+        await browserApi(`/courses/courses/${course.id}/state`, { method: "PUT", headers: versioned(course.version), body: { to } });
+        setDeleting(false);
+      },
+      { done: t(`admin.courses.state.done.${to}`) },
+    );
 
   return (
     <Stack spacing={3}>
@@ -147,15 +156,15 @@ export function CourseEditor({ campus, course, category, fields, references, tab
         title={course.full_name}
         lead={t("admin.courses.in", { name: category })}
         back={{ href: `/admin/courses?category=${course.category}`, label: t("admin.page.courses") }}
-        meta={<StatusBadge label={t(`admin.courses.state.${course.state}`)} tone={stateTone(course.state)} />}
+        meta={<StatusBadge label={course.deletion_due_at ? t("admin.courses.state.deletion.on", { date: calendarDay(course.deletion_due_at) }) : t(`admin.courses.state.${course.state}`)} tone={stateTone(course.state)} />}
         actions={
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
             <Button variant="outlined" icon="open_in_new" href={`/courses/${course.id}`}>
               {t("admin.courses.open.course")}
             </Button>
             {nextStates(course.state).map((to) => (
-              <Button key={to} variant="tonal" busy={busy} onClick={() => void move(to)}>
-                {t(`admin.courses.state.to.${to}`)}
+              <Button key={to} variant={to === "deletion_scheduled" ? "outlined" : "tonal"} tone={to === "deletion_scheduled" ? "danger" : "primary"} busy={busy} onClick={() => (to === "deletion_scheduled" ? setDeleting(true) : void move(to))}>
+                {course.state === "deletion_scheduled" ? t("admin.courses.keep") : t(`admin.courses.state.to.${to}`)}
               </Button>
             ))}
           </Stack>
@@ -205,6 +214,17 @@ export function CourseEditor({ campus, course, category, fields, references, tab
         </>
       )}
       <ChangesBar open={dirty} label={course.full_name} message={t("changes.unsaved")} saveLabel={t("admin.courses.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
+      <ConfirmDialog
+        open={deleting}
+        title={t("admin.courses.delete.title", { name: course.full_name })}
+        confirmLabel={t("admin.courses.state.to.deletion_scheduled")}
+        cancelLabel={t("action.cancel")}
+        busy={busy}
+        onConfirm={() => void move("deletion_scheduled")}
+        onClose={() => setDeleting(false)}
+      >
+        {t("admin.courses.delete.lead")}
+      </ConfirmDialog>
       {guard}
     </Stack>
   );

@@ -1,4 +1,5 @@
 {
+  "courses.add_to_group.action": "Añadir a la persona a un grupo",
   "courses.catalogue_size": "Cursos por página del catálogo",
   "courses.catalogue_size.hint": "Cuántos cursos muestra cada página del catálogo cuando el lector no elige otro número.",
   "courses.catalogue_view": "Presentación del catálogo",
