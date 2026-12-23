@@ -49,6 +49,9 @@ export type GradeView = Schema<"Grade">;
 /** A row of the grader report. */
 export type ReportRow = Schema<"ReportRow">;
 
+/** A page of the grader report. */
+export type ReportPage = Schema<"ReportPage">;
+
 /** An export of the grades of a course. */
 export type ExportView = Schema<"Export">;
 

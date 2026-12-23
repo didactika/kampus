@@ -71,7 +71,7 @@ export default async function CourseModulePage({ params }: ModuleProps) {
   ]);
   const section = sections.find((s) => s.id === module?.section);
   if (!course || !module || !section) notFound();
-  const [lists, attached] = await Promise.all([modulesOf(sections), module.available && module.type === "activities.file" ? optional<{ readonly file: string } | null>(`/activities/course-modules/${module.id}/file`, null) : null]);
+  const [lists, attached] = await Promise.all([modulesOf(id, sections), module.available && module.type === "activities.file" ? optional<{ readonly file: string } | null>(`/activities/course-modules/${module.id}/file`, null) : null]);
   const file = attached ? await optional<FileView | null>(`/files/files/${attached.file}`, null) : null;
   return (
     <ModulePage

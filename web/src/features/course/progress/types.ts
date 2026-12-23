@@ -85,10 +85,20 @@ export interface CriteriaView {
 /** A person of the progress report: where they stand in the course and in each course module. */
 export interface ProgressRow {
   readonly account: string;
+  readonly name: string;
+  /** Whether they take part now. */
+  readonly active: boolean;
   readonly state: "in_progress" | "completed" | "not_tracked";
   readonly completed_at: string | null;
   readonly criteria: readonly CriterionState[];
   readonly states: readonly StateView[];
+}
+
+/** A page of the progress report. */
+export interface ProgressPage {
+  readonly rows: readonly ProgressRow[];
+  readonly next: string | null;
+  readonly total: number;
 }
 
 /** A course module of the course, with the section it is in. */
