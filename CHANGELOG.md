@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Every component and pattern of the design system is compared with a picture of it, in light and in dark, so a change of its look is seen before it is merged. Two defects they showed are fixed: the text of an elevated button could not be read, and closing one of several results told at once closed them all.
 - The account of a person, completed in the web client (`/account`): the email changed from a link confirmed in the new address, the identities of other providers linked and unlinked, the tokens a person makes for their own programs, and their privacy: the policies they accepted, a copy of their data and the deletion of the account asked for and followed. Visitors create an account where the campus allows it, sign in through the providers of the campus, and accept the policies in force before going on.
 - The door of a course in the web client: whoever does not take part in a course reads what it is about and enters with each way it offers (by themselves, with a key, asking for a place, as a guest), told what is missing first.
 - Privacy in the administration: the requests of the campus with their approval or a reason to reject them, the policies written and published by version, how long each kind of data is kept, and the legal holds.

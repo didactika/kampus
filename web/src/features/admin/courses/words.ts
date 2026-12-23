@@ -54,11 +54,13 @@ export function stateTone(state: string): "success" | "info" | "warning" | "dang
 export function nextStates(state: string): readonly string[] {
   switch (state) {
     case "draft":
-      return ["published"];
+      return ["published", "deletion_scheduled"];
     case "published":
-      return ["archived", "draft"];
+      return ["archived", "draft", "deletion_scheduled"];
     case "archived":
-      return ["published"];
+      return ["published", "deletion_scheduled"];
+    case "deletion_scheduled":
+      return ["draft"];
     default:
       return [];
   }

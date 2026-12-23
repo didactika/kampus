@@ -1,8 +1,13 @@
 {
   "enrol.enrolment.manage.permission": "Enrol and unenrol people",
   "enrol.enrolment.read.permission": "See enrolments",
+  "enrol.enrolment_created.event": "Someone was enrolled in a course",
+  "enrol.enrolment_removed.event": "An enrolment was removed",
+  "enrol.enrolment_updated.event": "An enrolment was suspended, resumed or given other dates",
   "enrol.enrolments.data": "The courses the person takes or took part in, and how they asked to join them",
   "enrol.instance.manage.permission": "Manage enrolment methods",
   "enrol.request.decide.permission": "Decide on enrolment requests",
+  "enrol.request_created.event": "Someone asked to join a course",
+  "enrol.request_decided.event": "A request to join a course was answered",
   "enrol.self.permission": "Enrol oneself"
 }

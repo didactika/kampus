@@ -182,7 +182,8 @@ export function ToastProvider({ closeLabel, lifetime = 5000, children }: ToastPr
   const [queue, setQueue] = useState<Toast[]>([]);
   const show = useCallback<ShowToast>((message, tone = "info") => {
     next += 1;
-    setQueue((current) => [...current, { id: next, message, tone }]);
+    const id = next;
+    setQueue((current) => [...current, { id, message, tone }]);
   }, []);
   const close = useCallback((id: number) => setQueue((current) => current.filter((t) => t.id !== id)), []);
   const value = useMemo(() => show, [show]);
