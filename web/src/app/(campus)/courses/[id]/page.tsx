@@ -102,14 +102,15 @@ export default async function CoursePage({ params }: CoursePageProps) {
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: data, collapsed, language }) : null),
   };
-  const widgets = await renderWidgets(WIDGETS, placements, context, language);
+  const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
+  const widgets = await renderWidgets(WIDGETS, placements, context, language, grid.row);
   return (
     <>
       <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={may("activities.module.manage")} enrols={may("enrol.instance.manage")} grades={may("records.view_all")} progress={may("progress.view_all", "progress.manage")} />
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}
-        grid={layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID}
+        grid={grid}
         widgets={widgets}
         editable={layout?.editable ?? false}
         lockable={layout?.lockable ?? false}
