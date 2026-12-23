@@ -43,6 +43,7 @@ export interface ModuleType {
   readonly code: string;
   readonly kind: "activity" | "material" | string;
   readonly summary: string;
+  readonly icon?: string | null;
   readonly features: readonly string[];
   readonly enabled: boolean;
   readonly settings: readonly { readonly key: string; readonly kind: StoredKind }[];
@@ -57,14 +58,12 @@ export interface BinItem {
   readonly expires_at: string;
 }
 
-/** The icon of a type. */
-export function typeIcon(type: ModuleType | undefined): string {
-  if (!type) return "extension";
-  if (type.features.includes("files")) return "attach_file";
-  return type.kind === "material" ? "article" : "assignment";
+/** The icon of a type, as its module declares it; the one of any plugin without it. */
+export function typeIcon(type: Pick<ModuleType, "icon"> | undefined): string {
+  return type?.icon ?? "extension";
 }
 
-/** `typeName(t, type)`: the name of a type in the language of the reader, or what it is. */
+/** `typeName(t, type)`: the name of a type, `<type>.type`, or that of the plugin that is the type; otherwise what it is. */
 export function typeName(t: Translate, type: Pick<ModuleType, "code" | "summary">): string {
-  return textOr(t, `${type.code}.type`, type.summary);
+  return textOr(t, `${type.code}.type`, textOr(t, `${type.code}.name`, type.summary));
 }

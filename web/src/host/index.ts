@@ -39,6 +39,7 @@
  */
 
 export type { OutlinePlugin, OutlineProps, PageContext, Widget, WidgetPlugin, WidgetProps, WidgetSize } from "./widget";
+export type { ActivityPlugin, ActivityProps } from "./activity";
 export { fitting, heightOf, number, text } from "./widget";
 export { translated } from "../features/editor/translated";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
@@ -57,4 +58,5 @@ export { CourseCatalogue } from "../features/courses/CourseCatalogue";
 export { CourseOutline } from "../features/course/CourseOutline";
 export { CalendarCard, GradesCard, ProgressCard, SummaryCard } from "../features/course/CourseCards";
 export { DAYS_AHEAD } from "../features/course/course-data";
+export { EmptyState } from "../features/shell/EmptyState";
 export { isDone } from "../features/course/activity-look";

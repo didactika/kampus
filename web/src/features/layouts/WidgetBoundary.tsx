@@ -48,15 +48,15 @@ import { Component, type ReactNode } from "react";
 
 import { useI18n } from "../../i18n/I18nProvider";
 
-/** `<WidgetFailed />`: a widget that could not be loaded, with a way to ask for the page again. */
-export function WidgetFailed() {
+/** `<WidgetFailed />`: a widget, or what `message` says, that could not be loaded, with a way to ask for the page again. */
+export function WidgetFailed({ message = "widget.failed" }: { readonly message?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   return (
     <Card role="alert">
       <CardContent sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          {t("widget.failed")}
+          {t(message)}
         </Typography>
         <Button variant="text" size="small" icon="refresh" onClick={() => router.refresh()}>
           {t("error.retry")}
@@ -67,7 +67,7 @@ export function WidgetFailed() {
 }
 
 /** `<WidgetBoundary>{…}</WidgetBoundary>`: shows `WidgetFailed` when what it holds fails to render. */
-export class WidgetBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+export class WidgetBoundary extends Component<{ readonly children: ReactNode; readonly message?: string }, { readonly failed: boolean }> {
   override state = { failed: false };
 
   /** Marks it failed; a redirection or a page that is not found is not a failure and goes on its way. */
@@ -77,6 +77,6 @@ export class WidgetBoundary extends Component<{ readonly children: ReactNode }, 
   }
 
   override render() {
-    return this.state.failed ? <WidgetFailed /> : this.props.children;
+    return this.state.failed ? <WidgetFailed {...(this.props.message ? { message: this.props.message } : {})} /> : this.props.children;
   }
 }

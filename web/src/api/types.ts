@@ -65,6 +65,10 @@ export type Grade = Schema<"Grade">;
 export type Tree = Schema<"Tree">;
 /** The state of the person on a course module. */
 export type ActivityState = Schema<"ActivityState">;
+/** The dates and limits of a course module as they apply to a person. */
+export type ActivityValues = Schema<"Values">;
+/** What a person must meet to open a course module, with whether they meet it. */
+export type Requirement = Schema<"Requirement">;
 /** One thing a calendar shows. */
 export type CalendarItem = Schema<"Item">;
 /** A page of the inbox. */

@@ -36,8 +36,8 @@
 
 /**
  * The content of a course by section: each section folds, with how many activities it has and how far the person has
- * gone in it; each activity has the icon of its type and the state of the person on it, or a button to mark it done
- * where the person marks it themselves.
+ * gone in it; each activity has the icon of its type, leads to its page, and says the state of the person on it, with a
+ * button to mark it done where the person marks it themselves, or that they may not open it yet.
  */
 
 import Accordion from "@mui/material/Accordion";
@@ -45,17 +45,19 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Box from "@mui/material/Box";
 import LinearProgress from "@mui/material/LinearProgress";
+import Link from "@mui/material/Link";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import NextLink from "next/link";
 
 import { Icon, IconTile, StatusBadge } from "@kampus/ui";
 import type { ActivityState, CourseModule, Section } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { STATE_TONES, TYPE_ICONS, isDone } from "./activity-look";
+import { STATE_TONES, isDone } from "./activity-look";
 import { MarkDone } from "./MarkDone";
 
 /** The props of `CourseOutline`. */
@@ -65,6 +67,8 @@ export interface CourseOutlineProps {
   readonly progress: readonly ActivityState[];
   /** The activities the person marks done themselves, each with whether they marked it, offered a button for it. */
   readonly marks?: readonly { readonly course_module: string; readonly marked: boolean }[];
+  /** The icon of each type of activity, by its code. */
+  readonly icons?: Readonly<Record<string, string>>;
   /** Whether every section starts folded. */
   readonly collapsed?: boolean;
 }
@@ -72,6 +76,7 @@ export interface CourseOutlineProps {
 /** The state of the person on an activity, and the button to mark it done where they mark it themselves. */
 function Activity({ state, mark, module }: { readonly state: string | undefined; readonly mark: { readonly marked: boolean } | undefined; readonly module: CourseModule }) {
   const { t } = useI18n();
+  if (!module.available) return <StatusBadge tone="neutral" label={t("activity.restricted")} />;
   const badge = state ? <StatusBadge tone={STATE_TONES[state] ?? "neutral"} label={t(`state.${state}`)} /> : null;
   if (!mark) return badge;
   return (
@@ -83,7 +88,7 @@ function Activity({ state, mark, module }: { readonly state: string | undefined;
 }
 
 /** `<CourseOutline sections={…} modules={…} progress={…} />` */
-export function CourseOutline({ sections, modules, progress, marks = [], collapsed = false }: CourseOutlineProps) {
+export function CourseOutline({ sections, modules, progress, marks = [], icons = {}, collapsed = false }: CourseOutlineProps) {
   const { t } = useI18n();
   const stateOf = new Map(progress.map((p) => [p.course_module, p.state as string]));
   return (
@@ -124,11 +129,11 @@ export function CourseOutline({ sections, modules, progress, marks = [], collaps
                       <ListItem key={module.id} disableGutters sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
                         <ListItemIcon sx={{ minInlineSize: 48 }}>
                           <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: 2, bgcolor: isDone(state) ? "success.container" : "primary.container", color: isDone(state) ? "success.onContainer" : "primary.onContainer" }}>
-                            <Icon name={isDone(state) ? "check" : (TYPE_ICONS[module.type] ?? "auto_stories")} size="small" />
+                            <Icon name={isDone(state) ? "check" : (icons[module.type] ?? "auto_stories")} size="small" />
                           </Box>
                         </ListItemIcon>
                         <Box sx={{ flex: 1, minInlineSize: 0, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}>
-                          <ListItemText primary={module.title} slotProps={{ primary: { variant: "subtitle1" } }} sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }} />
+                          <ListItemText primary={<Link component={NextLink} href={`/courses/${section.course}/activities/${module.id}`} color="inherit" underline="hover">{module.title}</Link>} slotProps={{ primary: { variant: "subtitle1" } }} sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }} />
                           <Activity state={state} mark={marks.find((m) => m.course_module === module.id)} module={module} />
                         </Box>
                       </ListItem>

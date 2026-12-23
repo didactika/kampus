@@ -41,10 +41,17 @@
  */
 
 import { optional, serverApi } from "../../api/server";
+import { typeIcon, type ModuleType } from "./builder/types";
 import type { ActivityState, CalendarItem, Category, CourseModule, CourseWithOwners, Grade, Section, Tree } from "../../api/types";
 
 /** The days of dates read ahead, the most a widget may show. */
 export const DAYS_AHEAD = 90;
+
+/** An activity the person marks done themselves, with whether they marked it. */
+export interface Mark {
+  readonly course_module: string;
+  readonly marked: boolean;
+}
 
 /** What the page of a course read. */
 export interface CourseData {
@@ -54,7 +61,9 @@ export interface CourseData {
   readonly modules: readonly (readonly CourseModule[])[];
   readonly progress: readonly ActivityState[];
   /** The activities the person marks done themselves, each with whether they marked it. */
-  readonly marks: readonly { readonly course_module: string; readonly marked: boolean }[];
+  readonly marks: readonly Mark[];
+  /** The icon of each type of activity, by its code. */
+  readonly icons: Readonly<Record<string, string>>;
   readonly grades: readonly Grade[];
   readonly recordTitles: Readonly<Record<string, string>>;
   readonly items: readonly CalendarItem[];
@@ -65,6 +74,11 @@ export function modulesOf(sections: readonly Section[]): Promise<CourseModule[][
   return Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
 }
 
+/** The course modules the content of a course lists: one kept out of its page is opened by its address. */
+export async function listedOf(sections: readonly Section[]): Promise<CourseModule[][]> {
+  return (await modulesOf(sections)).map((list) => list.filter((m) => m.on_course_page));
+}
+
 /** Reads what the page of a course shows. */
 export async function courseData(id: string): Promise<CourseData> {
   const from = new Date();
@@ -72,16 +86,17 @@ export async function courseData(id: string): Promise<CourseData> {
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
   const reading = serverApi<CourseWithOwners>(`/courses/courses/${id}`);
   const listing = serverApi<Section[]>(`/courses/courses/${id}/sections`);
-  const [course, sections, category, modules, tree, grades, progress, items, marks] = await Promise.all([
+  const [course, sections, category, modules, tree, grades, progress, items, marks, types] = await Promise.all([
     reading,
     listing,
     reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
-    listing.then((all) => modulesOf(all)),
+    listing.then(listedOf),
     optional<Tree>(`/records/courses/${id}/records`, { categories: [], records: [] }),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
-    optional<{ readonly course_module: string; readonly marked: boolean }[]>(`/progress/courses/${id}/my-marks`, []),
+    optional<Mark[]>(`/progress/courses/${id}/my-marks`, []),
+    optional<ModuleType[]>("/activities/types", []),
   ]);
   return {
     course,
@@ -90,6 +105,7 @@ export async function courseData(id: string): Promise<CourseData> {
     modules,
     progress,
     marks,
+    icons: Object.fromEntries(types.map((type) => [type.code, typeIcon(type)])),
     grades,
     recordTitles: Object.fromEntries(tree.records.map((r) => [r.id, r.title])),
     items,

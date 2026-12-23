@@ -56,6 +56,7 @@ import { browserApi } from "../../../api/browser";
 import { isAbsent } from "../../../api/problem";
 import type { CourseModule } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { settingName } from "../../../i18n/names";
 import { SettingControl } from "../../admin/settings/SettingControl";
 import { UploadField } from "../../files/UploadField";
 import { Failure } from "../../shell/Failure";
@@ -112,7 +113,7 @@ export interface ModuleDialogProps {
 
 /** `<ModuleDialog module={module} type={type} refer={…} onClose={close} onSaved={refresh} />` */
 export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDialogProps) {
-  const { t, or } = useI18n();
+  const { t } = useI18n();
   const { busy, run, problems, forget } = useAction({ otherwise: t("builder.failed") });
   const id = useId();
   const [tab, setTab] = useState<(typeof TABS)[number]>("general");
@@ -165,7 +166,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
   const shownAccess = access ?? kept;
   const shownRules = rules ?? required.data ?? null;
   const offered = type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
-  const label = (key: string) => or(`${module?.type}.${key}`, key);
+  const label = (key: string) => settingName(t, `${module?.type}.${key}`, key);
 
   return (
     <FormDialog open={module !== null} title={module ? t("builder.module.edit", { name: module.title }) : ""} submit={t("builder.module.save")} busy={busy} ready={Boolean(draft.title.trim())} maxWidth="md" onSubmit={() => void save()} onClose={onClose}>
