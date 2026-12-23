@@ -216,24 +216,25 @@ impl Activities {
             .iter()
             .map(|r| {
                 let code: String = r.get("code");
-                let settings = self
+                let declared = self
                     .modules
                     .iter()
                     .flat_map(|m| m.activity_types.iter())
-                    .find(|t| t.code == code)
-                    .map_or_else(Vec::new, |t| {
-                        t.settings
-                            .iter()
-                            .map(|s| crate::TypeSetting {
-                                key: s.key.to_owned(),
-                                kind: s.kind.into(),
-                            })
-                            .collect()
-                    });
+                    .find(|t| t.code == code);
+                let settings = declared.map_or_else(Vec::new, |t| {
+                    t.settings
+                        .iter()
+                        .map(|s| crate::TypeSetting {
+                            key: s.key.to_owned(),
+                            kind: s.kind.into(),
+                        })
+                        .collect()
+                });
                 ActivityType {
                     code,
                     kind: r.get("kind"),
                     summary: r.get("summary"),
+                    icon: declared.map(|t| t.icon.to_owned()),
                     features: serde_json::from_value(r.get("features")).unwrap_or_default(),
                     enabled: r.get("enabled"),
                     settings,

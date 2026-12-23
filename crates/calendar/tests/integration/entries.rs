@@ -242,6 +242,7 @@ pub(crate) static QUIZ_MODULE: Module = Module {
         code: "quiz.quiz",
         kind: ActivityKind::Activity,
         summary: "A quiz with dates",
+        icon: "timer",
         features: &["exceptions"],
         settings: &[
             ActivitySetting {

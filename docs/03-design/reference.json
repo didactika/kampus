@@ -1891,6 +1891,7 @@
           "features": [
             "copy"
           ],
+          "icon": "description",
           "kind": "material",
           "settings": [
             {
@@ -1910,6 +1911,7 @@
             "copy",
             "files"
           ],
+          "icon": "attach_file",
           "kind": "material",
           "settings": [],
           "summary": "A file to download"

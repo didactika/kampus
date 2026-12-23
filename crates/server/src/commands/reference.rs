@@ -108,6 +108,7 @@ fn learning(m: &Module) -> Value {
             "code": a.code,
             "kind": a.kind.as_str(),
             "summary": a.summary,
+            "icon": a.icon,
             "features": a.features,
             "settings": a.settings.iter().map(|s| json!({ "key": s.key, "accepts": accepts(s.kind) })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),

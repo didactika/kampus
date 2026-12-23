@@ -52,7 +52,8 @@ use sqlx::{PgConnection, Row};
 
 use crate::permissions::{CONDITIONS_IGNORE, CONDITIONS_MANAGE};
 use crate::{
-    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, Operator, Restricted, events, sql,
+    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, Operator, Requirement, Restricted,
+    events, sql,
 };
 
 /// The most nodes a tree may have.
@@ -93,6 +94,17 @@ fn shape(rule: &str) -> Error {
         "activities.conditions_invalid",
         vec![FieldError::new("tree", rule)],
     )
+}
+
+/// The nodes under each node of a tree given root first.
+fn by_parent(nodes: &[Stored]) -> BTreeMap<uuid::Uuid, Vec<Stored>> {
+    let mut children: BTreeMap<uuid::Uuid, Vec<Stored>> = BTreeMap::new();
+    for node in nodes.iter().skip(1) {
+        if let Some(parent) = node.parent {
+            children.entry(parent).or_default().push(node.clone());
+        }
+    }
+    children
 }
 
 /// Checks the shape of a tree: leaves name a kind and have no children, `not` has one child, `all` and `any`
@@ -319,13 +331,7 @@ impl Activities {
         let Some(root) = nodes.first().cloned() else {
             return Ok(None);
         };
-        let mut children: BTreeMap<uuid::Uuid, Vec<Stored>> = BTreeMap::new();
-        for node in nodes.iter().skip(1) {
-            if let Some(parent) = node.parent {
-                children.entry(parent).or_default().push(node.clone());
-            }
-        }
-        let tree = self.build(&root, &children, services).await?;
+        let tree = self.build(&root, &by_parent(&nodes), services).await?;
         Ok(Some(Conditions {
             show_when_unmet: root.show_when_unmet,
             tree,
@@ -421,6 +427,91 @@ impl Activities {
         })
     }
 
+    /// Builds a node and its children with whether a person meets each: every leaf is asked, so they are told
+    /// all they miss and not only the first of it.
+    fn required<'a>(
+        &'a self,
+        node: &'a Stored,
+        children: &'a BTreeMap<uuid::Uuid, Vec<Stored>>,
+        account: uuid::Uuid,
+        services: &'a ServiceContext,
+    ) -> Boxed<'a, Requirement> {
+        Box::pin(async move {
+            if node.operator == Operator::Leaf {
+                let code = node.kind.clone().unwrap_or_default();
+                let (params, met) = match self.condition_kind(&code) {
+                    Some(kind) => {
+                        let check = ConditionCheck {
+                            condition: node.id,
+                            account,
+                            services,
+                        };
+                        ((kind.params)(check).await?, (kind.met)(check).await?)
+                    }
+                    None => (None, false),
+                };
+                return Ok(Requirement {
+                    operator: Operator::Leaf,
+                    children: Vec::new(),
+                    kind: Some(code),
+                    params,
+                    met,
+                });
+            }
+            let mut kids = Vec::new();
+            for child in children.get(&node.id).map_or(&[][..], Vec::as_slice) {
+                kids.push(self.required(child, children, account, services).await?);
+            }
+            let met = match node.operator {
+                Operator::All => !kids.is_empty() && kids.iter().all(|k| k.met),
+                Operator::Any => kids.iter().any(|k| k.met),
+                _ => matches!(&kids[..], [only] if !only.met),
+            };
+            Ok(Requirement {
+                operator: node.operator,
+                children: kids,
+                kind: None,
+                params: None,
+                met,
+            })
+        })
+    }
+
+    /// What the actor must meet to open a course module they see: the tree on it, then those on its section
+    /// and on the sections above, each node with whether they meet it now. Empty when nothing restricts it.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` when the actor does not see the course module.
+    pub async fn requirements(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<Vec<Requirement>> {
+        let module = self.available_module(actor, id, services).await?;
+        let account = principal_of(actor).map_or_else(uuid::Uuid::nil, |p| p.as_uuid());
+        let mut found = Vec::new();
+        for target in self.restricting(&module).await? {
+            let nodes = self.nodes(target).await?;
+            if let Some(root) = nodes.first() {
+                found.push(self.required(root, &by_parent(&nodes), account, services).await?);
+            }
+        }
+        Ok(found)
+    }
+
+    /// What may restrict a course module: itself, its section and the sections above.
+    async fn restricting(&self, module: &Module) -> Result<Vec<Restricted>> {
+        let mut targets = vec![Restricted::Module(module.id)];
+        let mut section: Option<SectionId> = Some(module.section);
+        while let Some(id) = section {
+            targets.push(Restricted::Section(id));
+            section = self.courses.section(id).await?.parent;
+        }
+        Ok(targets)
+    }
+
     /// Whether a person meets the tree on something, and whether that tree shows it when they do not; true
     /// when there is no tree.
     async fn meets(
@@ -433,13 +524,7 @@ impl Activities {
         let Some(root) = nodes.first() else {
             return Ok((true, true));
         };
-        let mut children: BTreeMap<uuid::Uuid, Vec<Stored>> = BTreeMap::new();
-        for node in nodes.iter().skip(1) {
-            if let Some(parent) = node.parent {
-                children.entry(parent).or_default().push(node.clone());
-            }
-        }
-        let met = self.holds(root, &children, account, services).await?;
+        let met = self.holds(root, &by_parent(&nodes), account, services).await?;
         Ok((met, root.show_when_unmet))
     }
 
@@ -467,17 +552,11 @@ impl Activities {
             });
         }
         let account = principal_of(actor).map_or_else(uuid::Uuid::nil, |p| p.as_uuid());
-        let mut targets = vec![Restricted::Module(module.id)];
-        let mut section: Option<SectionId> = Some(module.section);
-        while let Some(id) = section {
-            targets.push(Restricted::Section(id));
-            section = self.courses.section(id).await?.parent;
-        }
         let mut availability = Availability {
             available: true,
             shown: true,
         };
-        for target in targets {
+        for target in self.restricting(module).await? {
             let (met, show) = self.meets(target, account, services).await?;
             if !met {
                 availability.available = false;

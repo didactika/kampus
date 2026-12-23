@@ -62,6 +62,9 @@ pub fn problems(plugin: &Module) -> Vec<String> {
     if activity.summary.is_empty() {
         problems.push(format!("{} has no summary", activity.code));
     }
+    if activity.icon.is_empty() {
+        problems.push(format!("{} has no icon", activity.code));
+    }
     let mut keys = BTreeSet::new();
     for setting in activity.settings {
         if !keys.insert(setting.key) {

@@ -467,6 +467,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/course-modules/{id}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller must meet to open a course module they see, with whether they meet each part now */
+        get: operations["get_activities_course_modules_id_requirements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/course-modules/{id}/restore": {
         parameters: {
             query?: never;
@@ -4928,6 +4945,8 @@ export type components = {
             enabled: boolean;
             /** @description What it supports. */
             features: string[];
+            /** @description The name of its icon in the client; none when the build no longer has the type. */
+            icon: string | null;
             /** @description `activity` or `material`. */
             kind: string;
             /** @description The settings each of its course modules keeps, with their kinds, to build their fields. */
@@ -7831,6 +7850,22 @@ export type components = {
         };
         /** @description The state of a request to join. */
         RequestState: "pending" | "approved" | "rejected" | "withdrawn";
+        /** @description A node of what a person must meet to open a course module, with whether they meet it now. */
+        Requirement: {
+            /** @description Its children, for `all`, `any` and `not`. */
+            children: components["schemas"]["Requirement"][];
+            /** @description The kind of a leaf, such as `activities.date`. */
+            kind: string | null;
+            /** @description Whether the person meets it. */
+            met: boolean;
+            /** @description How it combines its children, or `leaf`. */
+            operator: components["schemas"]["Operator"];
+            /**
+             * @description The parameters of a leaf; none when its kind is unknown or lost what it depends on, and then it is
+             *     never met.
+             */
+            params: unknown;
+        };
         /** @description How a widget may be resized. */
         Resize: "none" | "horizontal" | "vertical" | "both";
         /** @description A kind of personal data and how long the campus keeps it after the account is deleted. */
@@ -10223,6 +10258,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_course_modules_id_requirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requirement"][];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

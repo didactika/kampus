@@ -119,6 +119,11 @@ const MODULES: &[Operation] = &[
     )
     .body::<Option<crate::Conditions>>()
     .returns::<Option<crate::Conditions>>(),
+    Operation::get(
+        "/course-modules/{id}/requirements",
+        "What the caller must meet to open a course module they see, with whether they meet each part now",
+    )
+    .returns::<Vec<crate::Requirement>>(),
     Operation::get("/sections/{id}/conditions", "The access conditions of a section")
         .returns::<Option<crate::Conditions>>(),
     Operation::put(
@@ -211,6 +216,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/course-modules/{id}/conditions",
             get(module_conditions).put(set_module_conditions),
         )
+        .route("/course-modules/{id}/requirements", get(requirements))
         .route(
             "/sections/{id}/conditions",
             get(section_conditions).put(set_section_conditions),
@@ -457,6 +463,19 @@ async fn set_module_conditions(
         .set_conditions(actor, Restricted::Module(module), body, &shared.context)
         .await?;
     Ok(Json(set).into_response())
+}
+
+/// What the caller must meet to open a course module.
+async fn requirements(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+) -> ApiResult<Response> {
+    let found = shared
+        .activities()?
+        .requirements(&caller.actor, id(&module)?, &shared.context)
+        .await?;
+    Ok(Json(found).into_response())
 }
 
 /// The access conditions of a section.

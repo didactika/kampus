@@ -52,6 +52,7 @@ const fn poll(code: &'static str, settings: &'static [ActivitySetting]) -> Activ
         code,
         kind: ActivityKind::Activity,
         summary: "A question with one answer",
+        icon: "ballot",
         features: &["copy"],
         settings,
     }
@@ -77,12 +78,18 @@ fn a_plugin_with_one_type_named_as_itself_keeps_the_rules() {
 }
 
 #[test]
-fn a_plugin_breaks_the_rules_with_no_type_two_another_name_or_a_setting_twice() {
+fn a_plugin_breaks_the_rules_with_no_type_two_another_name_a_setting_twice_or_no_icon() {
     for types in [
         &[][..],
         const { &[poll("activity_poll", &[]), poll("activity_poll", &[])] },
         const { &[poll("activity_quiz", &[])] },
         const { &[poll("activity_poll", &[QUESTION, QUESTION])] },
+        const {
+            &[ActivityTypeDeclaration {
+                icon: "",
+                ..poll("activity_poll", &[])
+            }]
+        },
     ] {
         assert_eq!(problems(&plugin(types)).len(), 1, "{types:?}");
     }

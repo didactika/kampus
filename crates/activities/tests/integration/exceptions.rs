@@ -56,6 +56,7 @@ pub(crate) static QUIZ_MODULE: Module = Module {
         code: QUIZ,
         kind: ActivityKind::Activity,
         summary: "A timed quiz",
+        icon: "timer",
         features: &["exceptions"],
         settings: &[
             ActivitySetting {

@@ -407,6 +407,13 @@
             },
             "type": "array"
           },
+          "icon": {
+            "description": "The name of its icon in the client; none when the build no longer has the type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "description": "`activity` or `material`.",
             "type": "string"
@@ -427,6 +434,7 @@
           "code",
           "kind",
           "summary",
+          "icon",
           "features",
           "enabled",
           "settings"
@@ -6867,6 +6875,44 @@
           }
         ]
       },
+      "Requirement": {
+        "description": "A node of what a person must meet to open a course module, with whether they meet it now.",
+        "properties": {
+          "children": {
+            "description": "Its children, for `all`, `any` and `not`.",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "The kind of a leaf, such as `activities.date`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "met": {
+            "description": "Whether the person meets it.",
+            "type": "boolean"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/Operator",
+            "description": "How it combines its children, or `leaf`."
+          },
+          "params": {
+            "description": "The parameters of a leaf; none when its kind is unknown or lost what it depends on, and then it is\nnever met."
+          }
+        },
+        "required": [
+          "operator",
+          "children",
+          "kind",
+          "params",
+          "met"
+        ],
+        "type": "object"
+      },
       "Resize": {
         "description": "How a widget may be resized.",
         "oneOf": [
@@ -11956,6 +12002,58 @@
           }
         ],
         "summary": "Give a course module the identifier a system uses for it",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/course-modules/{id}/requirements": {
+      "get": {
+        "operationId": "get_activities_course_modules_id_requirements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Requirement"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller must meet to open a course module they see, with whether they meet each part now",
         "tags": [
           "activities"
         ]
