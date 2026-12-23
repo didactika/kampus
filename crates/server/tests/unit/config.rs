@@ -282,7 +282,7 @@ fn only_the_options_the_chosen_adapter_needs_are_missed() {
         ]
     );
     let mut other = BASE.to_vec();
-    other.push(("KAMPUS_MAIL_URL", "folder:///var/mail"));
+    other.push(("KAMPUS_MAIL_URL", "unserved://mail.example"));
     assert!(load(&other, None).is_ok());
 }
 
