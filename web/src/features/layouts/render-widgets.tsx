@@ -32,8 +32,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The widgets of a page, each rendered by its plugin on the server. One that fails, now or while its parts arrive,
- * shows that it could not be loaded in its place; the page and the other widgets stay.
+ * The widgets of a page rendered on the server for the person, all at once. A widget no plugin of this build brings is
+ * left out, and one that fails, now or while its parts arrive, says so in its place, so a page never breaks for one of
+ * its widgets.
  */
 
 import Skeleton from "@mui/material/Skeleton";
@@ -42,23 +43,32 @@ import { Suspense } from "react";
 
 import type { Placement } from "../../api/types";
 import { heightOf, type PageContext, type WidgetPlugin } from "../../host/widget";
-import type { PlacedWidget } from "./ArrangedPage";
+import { WIDGETS } from "../../plugins/widgets.generated";
+import type { PlacedWidget } from "./arrangement";
 import { WidgetBoundary, WidgetFailed } from "./WidgetBoundary";
 
-/** Renders the placements of a page with the plugins of a registry; one of a widget no plugin renders shows nothing. */
-export async function renderWidgets(
-  registry: Readonly<Record<string, WidgetPlugin>>,
+/** What a widget with nothing to show for the person shows, told apart from one still to be rendered. */
+const NOTHING = <></>;
+
+/**
+ * `await renderWidgets(placements, { campus }, "es", grid.row)`, with the plugins of this build unless others are given.
+ * `row` is the height in pixels of a row of the page, which a widget is told with its size.
+ */
+export function renderWidgets(
   placements: readonly Placement[],
   context: PageContext,
   language: string,
+  row: number,
+  plugins: Readonly<Record<string, WidgetPlugin>> = WIDGETS,
 ): Promise<PlacedWidget[]> {
   return Promise.all(
     placements.map(async (placement) => {
-      const plugin = registry[placement.widget];
-      if (!plugin) return { placement, node: null };
-      const size = { w: placement.w, h: placement.h };
+      const plugin = plugins[placement.widget];
+      if (!plugin) return { placement, node: NOTHING };
+      const size = { w: placement.w, h: placement.h, row };
       try {
         const node = await plugin.render({ settings: placement.settings, context, size, language });
+        if (!node) return { placement, node: NOTHING };
         return {
           placement,
           node: (

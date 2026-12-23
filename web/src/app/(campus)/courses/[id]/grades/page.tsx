@@ -39,10 +39,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseWithOwners } from "../../../../../api/types";
+import type { CourseWithOwners, Scale, ScopeSetting, Tree } from "../../../../../api/types";
 import { GradesView } from "../../../../../features/course/grades/GradesView";
-import { type CategoryView, type ExportView, GRADE_TABS, type RecordView, type ReportRow, ordered } from "../../../../../features/course/grades/types";
+import { NO_RECORDS } from "../../../../../features/course/course-data";
+import { showsGrades } from "../../../../../features/course/grades/show";
+import { type ExportView, GRADE_TABS, type ReportRow, ordered } from "../../../../../features/course/grades/types";
 import { requestI18n } from "../../../../../i18n/server";
+import INSTALLED from "../../../../../plugins/installed.generated.json";
 
 /** The props of the page. */
 interface GradesProps {
@@ -66,7 +69,7 @@ async function everyGraded(course: string, first: { readonly rows: readonly Repo
   const rows = [...first.rows];
   let next = first.next;
   while (next && rows.length < MOST) {
-    const page = await optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null }>(`/records/courses/${course}/grader-report?limit=${PAGE}&after=${next}`, { rows: [], next: null });
+    const page = await optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null }>(`/records/courses/${course}/grader-report?limit=${PAGE}&after=${encodeURIComponent(next)}`, { rows: [], next: null });
     rows.push(...page.rows);
     next = page.next;
   }
@@ -83,18 +86,21 @@ export default async function GradesPage({ params, searchParams }: GradesProps) 
     optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null } | null>(`/records/courses/${id}/grader-report?limit=${PAGE}`, null),
   ]);
   if (!course || report === null) notFound();
-  const [tree, participants, exports, graded] = await Promise.all([
-    optional<{ readonly records: readonly RecordView[]; readonly categories: readonly CategoryView[] }>(`/records/courses/${id}/records`, { records: [], categories: [] }),
+  const [tree, participants, exports, graded, scales, settings] = await Promise.all([
+    optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
     tab === "report" ? optional<{ readonly account: string; readonly name: string }[]>(`/enrol/courses/${id}/participants`, []) : Promise.resolve([]),
     tab === "exports" ? optional<ExportView[]>(`/records/courses/${id}/exports`, []) : Promise.resolve([] as ExportView[]),
     tab === "report" ? everyGraded(id, report) : Promise.resolve([] as ReportRow[]),
+    tab === "setup" || tab === "scales" ? optional<Scale[]>(`/records/courses/${id}/scales`, []) : Promise.resolve([] as Scale[]),
+    tab === "scales" ? optional<ScopeSetting[]>(`/settings/scopes/${course.scope}`, []) : Promise.resolve([] as ScopeSetting[]),
   ]);
   const names = Object.fromEntries(participants.map((p) => [p.account, p.name]));
   // A row for every participant, graded or not yet, then the people who have grades but no longer take part.
-  const people = [...new Set(participants.map((p) => p.account))];
+  const people = new Set(participants.map((p) => p.account));
+  const known = new Map(graded.map((r) => [r.account, r]));
   const rows: ReportRow[] = [
-    ...people.map((account) => graded.find((r) => r.account === account) ?? { account, active: true, grades: [] }),
-    ...graded.filter((r) => !people.includes(r.account)).map((r) => ({ ...r, active: false })),
+    ...[...people].map((account) => known.get(account) ?? { account, active: true, grades: [] }),
+    ...graded.filter((r) => !people.has(r.account)).map((r) => ({ ...r, active: false })),
   ].sort((a, b) => Number(b.active) - Number(a.active) || (names[a.account] ?? a.account).localeCompare(names[b.account] ?? b.account));
-  return <GradesView course={{ id, full_name: course.full_name }} tab={tab} records={ordered(tree.records, tree.categories)} categories={tree.categories} rows={rows} names={names} exports={exports} />;
+  return <GradesView course={{ id, full_name: course.full_name, scope: course.scope }} tab={tab} records={ordered(tree.records, tree.categories)} categories={tree.categories} rows={rows} names={names} exports={exports} showing={tree} grading={{ scales, settings: settings.filter(showsGrades), installed: INSTALLED }} />;
 }

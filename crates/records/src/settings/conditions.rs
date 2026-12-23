@@ -35,9 +35,11 @@
 //! The kind of access condition records provides: a grade of the course, as a share of its range, at least
 //! a minimum, below a maximum, or both.
 
+use std::collections::HashMap;
+
 use kampus_common::{Error, FieldError, Result};
 use kampus_module::{
-    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionWrite, nothing_depends,
+    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionRead, ConditionWrite, nothing_depends,
 };
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -149,7 +151,7 @@ async fn leaf(
 }
 
 /// The parameters of a leaf.
-fn params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
+fn params(check: ConditionRead<'_>) -> ConditionFuture<'_, Option<Value>> {
     Box::pin(async move {
         let records = check.services.service::<Records>()?;
         Ok(leaf(&records, check.condition)
@@ -158,35 +160,39 @@ fn params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
     })
 }
 
-/// Whether the person has a grade on the record whose share of its range is at least the minimum and below
-/// the maximum; no grade never holds. The grade is read as it is kept, whatever the person may see of it.
-fn met(check: ConditionCheck<'_>) -> ConditionFuture<'_, bool> {
+/// Whether the person has a grade on the record of each leaf whose share of its range is at least the minimum and
+/// below the maximum; no grade never holds. The grade is read as it is kept, whatever the person may see of it.
+fn met(check: ConditionCheck<'_>) -> ConditionFuture<'_, HashMap<uuid::Uuid, bool>> {
     Box::pin(async move {
         let records = check.services.service::<Records>()?;
-        let Some((record, min, max)) = leaf(&records, check.condition).await? else {
-            return Ok(false);
-        };
-        let row = sqlx::query(sql(format!(
-            "select r.\"min\", r.\"max\", g.\"final\" from {} r
-             join {} g on g.record_id = r.id and g.account_id = $2 and not g.excluded
-             where r.id = $1",
+        let rows = sqlx::query(sql(format!(
+            "select l.condition_id, l.min_percent, l.max_percent, r.\"min\", r.\"max\", g.\"final\"
+             from {} l join {} r on r.id = l.record_id
+             left join {} g on g.record_id = r.id and g.account_id = $2 and not g.excluded
+             where l.condition_id = any($1)",
+            records.table("condition_grade"),
             records.table("record"),
             records.table("grade")
         )))
-        .bind(record)
+        .bind(check.conditions)
         .bind(check.account)
-        .fetch_optional(records.db.pool())
+        .fetch_all(records.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let Some(row) = row else { return Ok(false) };
-        let Some(value) = row.get::<Option<Decimal>, _>("final") else {
-            return Ok(false);
-        };
-        let (low, high): (Decimal, Decimal) = (row.get("min"), row.get("max"));
-        if high <= low {
-            return Ok(false);
-        }
-        let share = (value - low) / (high - low) * Decimal::ONE_HUNDRED;
-        Ok(min.is_none_or(|m| share >= m) && max.is_none_or(|m| share < m))
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let (low, high): (Decimal, Decimal) = (row.get("min"), row.get("max"));
+                let share = row
+                    .get::<Option<Decimal>, _>("final")
+                    .filter(|_| high > low)
+                    .map(|value| (value - low) / (high - low) * Decimal::ONE_HUNDRED);
+                let (min, max): (Option<Decimal>, Option<Decimal>) =
+                    (row.get("min_percent"), row.get("max_percent"));
+                let met = share
+                    .is_some_and(|share| min.is_none_or(|m| share >= m) && max.is_none_or(|m| share < m));
+                (row.get("condition_id"), met)
+            })
+            .collect())
     })
 }

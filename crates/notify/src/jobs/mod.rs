@@ -34,13 +34,16 @@
 
 //! The jobs of notify: sending the deliveries of email and push, when something is queued and every minute
 //! for those to try again, telling the members of a conversation about a new message, and purging the messages nobody
-//! keeps, every night.
+//! keeps and the notifications past their time, every night.
 
 use kampus_common::{Error, FieldError};
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
 use crate::service::announce::ANNOUNCE_JOB;
 use crate::{MessageId, Notify};
+
+/// How long one run sends deliveries before it leaves the rest to the next minute's: well below the time it may take.
+const DELIVER_FOR: std::time::Duration = std::time::Duration::from_mins(4);
 
 /// The jobs of this module.
 pub const JOBS: &[JobDeclaration] = &[
@@ -71,6 +74,15 @@ pub const JOBS: &[JobDeclaration] = &[
         concurrency: Some("all"),
         run: purge,
     },
+    JobDeclaration {
+        code: "notify.notification_purge",
+        summary: "Remove the notifications older than their campus keeps, with their deliveries",
+        max_attempts: 3,
+        backoff_seconds: 600,
+        timeout_seconds: 3600,
+        concurrency: Some("all"),
+        run: purge_notifications,
+    },
 ];
 
 /// The schedules of this module.
@@ -85,13 +97,26 @@ pub const SCHEDULES: &[ScheduleDeclaration] = &[
         cron: "40 3 * * *",
         time_zone: "UTC",
     },
+    ScheduleDeclaration {
+        job: "notify.notification_purge",
+        cron: "10 4 * * *",
+        time_zone: "UTC",
+    },
 ];
+
+/// Removes the notifications past their time.
+fn purge_notifications(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services.service::<Notify>()?.purge_notifications().await?;
+        Ok(())
+    })
+}
 
 /// Sends what is due.
 fn deliver(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let notify = run.services.service::<Notify>()?;
-        while notify.deliver(run.services).await? > 0 {}
+        notify.deliver_due(run.services, DELIVER_FOR).await?;
         Ok(())
     })
 }

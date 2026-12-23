@@ -36,12 +36,12 @@
 
 /** What every page sits in: the theme of its scope, its language and the region of toasts. */
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { KampusThemeProvider, ToastProvider, type ScopeTheme } from "@kampus/ui";
 
-import { I18nProvider } from "../../i18n/I18nProvider";
-import { translator } from "../../i18n/translator";
+import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
 
 /** The props of `Providers`. */
 export interface ProvidersProps {
@@ -49,18 +49,26 @@ export interface ProvidersProps {
   readonly language: string;
   /** The languages the site speaks. */
   readonly languages: readonly string[];
+  /** The time zone of the profile of the person, when they chose one. */
+  readonly timeZone: string | null;
   /** The theme of the scope of the page. */
   readonly theme: ScopeTheme;
   /** The page. */
   readonly children: ReactNode;
 }
 
-/** Wraps a page in its theme, its language and its toasts. */
-export function Providers({ language, languages, theme, children }: ProvidersProps) {
+/** The region of toasts, in the language of the page. */
+function Toasts({ children }: { readonly children: ReactNode }) {
+  const { t } = useI18n();
+  return <ToastProvider closeLabel={t("toast.close")}>{children}</ToastProvider>;
+}
+
+/** Wraps a page in its theme, its language and its toasts; the addresses of its buttons open with the router. */
+export function Providers({ language, languages, timeZone, theme, children }: ProvidersProps) {
   return (
-    <KampusThemeProvider theme={theme}>
-      <I18nProvider language={language} languages={languages}>
-        <ToastProvider closeLabel={translator(language)("toast.close")}>{children}</ToastProvider>
+    <KampusThemeProvider theme={theme} link={Link}>
+      <I18nProvider language={language} languages={languages} timeZone={timeZone}>
+        <Toasts>{children}</Toasts>
       </I18nProvider>
     </KampusThemeProvider>
   );

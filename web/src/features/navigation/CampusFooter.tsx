@@ -50,7 +50,7 @@ import type { ReactNode } from "react";
 
 import { Icon } from "@kampus/ui";
 
-import client from "../../../package.json";
+import { version } from "../../../package.json";
 import type { MenuItem } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { labelOf } from "./label";
@@ -108,23 +108,19 @@ function Column({ title, links }: { readonly title: string; readonly links: read
 
 /** `<CampusFooter items={footer} administers help={address} />` */
 export function CampusFooter({ items, administers = false, help = null, name, mark = "/kampus-icon.svg" }: CampusFooterProps) {
-  const { t, language } = useI18n();
-  const languageName = (() => {
-    const name = new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language;
-    return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
-  })();
+  const { t, language, languageName } = useI18n();
   const bottom: ReactNode[] = [
     t("footer.copyright", { year: new Date().getFullYear() }),
-    t("footer.version", { version: client.version }),
+    t("footer.version", { version: version }),
     <Box component="span" key="language" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
       <Icon name="translate" size="small" />
-      {languageName}
+      {languageName(language)}
     </Box>,
   ];
   return (
     <Box component="footer" sx={{ mt: 8, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
       <Container maxWidth="lg" sx={{ pt: { xs: 4, md: 5 }, pb: 3 }}>
-        <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "1fr 1fr", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
+        <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
           <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
             <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
               <Box component="img" src={mark} alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
@@ -141,6 +137,8 @@ export function CampusFooter({ items, administers = false, help = null, name, ma
             links={[
               { href: "/", label: t("nav.home") },
               { href: "/courses", label: t("nav.courses") },
+              { href: "/calendar", label: t("nav.calendar") },
+              { href: "/messages", label: t("nav.messages") },
               { href: "/notifications", label: t("nav.notifications") },
             ]}
           />

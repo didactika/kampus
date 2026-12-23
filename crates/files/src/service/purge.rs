@@ -31,7 +31,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
-//! Purging: uploads that expired, files nobody attached within a day, and content that stayed in the trash
+//! Purging: uploads that expired with the parts that arrived, files nobody attached within a day, and content that stayed in the trash
 //! past its retention, which is deleted from storage with its conversions, whose results are used once less.
 //! Each file and each content is locked and looked at again before it goes, so one that is attached or used
 //! again meanwhile stays.
@@ -39,7 +39,7 @@
 use kampus_common::Result;
 use kampus_storage::StorageKey;
 
-use crate::{FileId, Files, sql};
+use crate::{FileId, Files, UploadId, sql};
 
 /// How many files or contents are listed at a time.
 const CHUNK: i64 = 500;
@@ -47,7 +47,7 @@ const CHUNK: i64 = 500;
 /// What a purge removed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Purged {
-    /// Uploads that expired.
+    /// Uploads that expired: those that stored nothing at once, the others once they stop counting for their sender.
     pub uploads: u64,
     /// Files nobody attached.
     pub files: u64,
@@ -65,8 +65,10 @@ impl Files {
     ///
     /// `unavailable` when the database or storage fails; what was removed before stays removed.
     pub async fn purge(&self) -> Result<Purged> {
+        self.purge_parts().await?;
         let uploads = sqlx::query(sql(format!(
-            "delete from {} where expires_at < now() and file_id is null",
+            "delete from {} where expires_at < now()
+                 and (stored_bytes = 0 and file_id is null or expires_at < now() - interval '1 day')",
             self.table("upload")
         )))
         .execute(self.db.pool())
@@ -108,6 +110,25 @@ impl Files {
             }
         }
         Ok(purged)
+    }
+
+    /// Deletes the parts of the uploads that expired before their content was whole.
+    async fn purge_parts(&self) -> Result<()> {
+        let expired = format!(
+            "select distinct p.upload_id from {} p join {} u on u.id = p.upload_id
+             where u.expires_at < now() and p.upload_id > $1 order by p.upload_id limit $2",
+            self.table("upload_part"),
+            self.table("upload")
+        );
+        let mut after = uuid::Uuid::nil();
+        loop {
+            let ids = self.listed(&expired, after).await?;
+            let Some(last) = ids.last() else { return Ok(()) };
+            after = *last;
+            for id in ids {
+                self.remove_parts(UploadId::from_uuid(id)).await?;
+            }
+        }
     }
 
     /// The next chunk of ids a query lists after one.

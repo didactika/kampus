@@ -1,4 +1,9 @@
 {
+  "files.group.uploads": "Envío de archivos",
+  "files.pending_files": "Archivos enviados y sin utilizar por persona",
+  "files.pending_files.hint": "Un archivo espera hasta un día al contenido para el que se envió. Quien alcanza este número no puede enviar más hasta entonces.",
+  "files.pending_megabytes": "Megabytes enviados y sin utilizar por persona",
+  "files.pending_megabytes.hint": "Siempre caben dos archivos del mayor tamaño admitido, aunque este valor sea menor.",
   "files.quota.manage.permission": "Fijar cuotas de archivos",
   "files.uploads.data": "Archivos subidos y el espacio que ocupan"
 }

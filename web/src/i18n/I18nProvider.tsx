@@ -34,49 +34,76 @@
 
 "use client";
 
-/** The language of the page for the components of the browser, chosen once by the server. */
+/** The language and the time zone of the page for the components of the browser, chosen once by the server. */
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, use, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
-import { formatCalendarDay, formatDate, formatDay, formatNumber, formatRelative, translator, type Translate } from "./translator";
+import { LOADERS } from "./generated/loaders";
+import { deviceZone } from "./moments";
+import { formatsOf, textOr, translatorOf, type Formats, type Texts, type Translate } from "./translator";
 
 /** What a component needs to speak the language of the page. */
-export interface I18n {
+export interface I18n extends Formats {
   /** The language. */
   readonly language: string;
   /** The languages installed on the site the client speaks: the only ones offered to choose or to write in. */
   readonly languages: readonly string[];
+  /** The time zone moments are told and written in: the one of the profile of the person, or the one of their device. */
+  readonly timeZone: string;
   /** Its messages. */
   readonly t: Translate;
-  /** A date and time in it. */
-  readonly date: (iso: string) => string;
-  /** A day in it. */
-  readonly day: (iso: string) => string;
-  /** A day of the calendar kept as its midnight in UTC, the same day wherever it is read. */
-  readonly calendarDay: (iso: string) => string;
-  /** How long ago a moment was, in it. */
-  readonly relative: (iso: string) => string;
-  /** A number in it. */
-  readonly number: (value: string | number) => string;
+  /** The message of a key that may have none, or a fallback. */
+  readonly or: (key: string, fallback: string) => string;
 }
 
 const I18nContext = createContext<I18n | null>(null);
 
-/** Gives the language of the page to everything inside. */
-export function I18nProvider({ language, languages, children }: { readonly language: string; readonly languages: readonly string[]; readonly children: ReactNode }) {
-  const value = useMemo<I18n>(
-    () => ({
-      language,
-      languages,
-      t: translator(language),
-      date: (iso) => formatDate(language, iso),
-      day: (iso) => formatDay(language, iso),
-      calendarDay: (iso) => formatCalendarDay(language, iso),
-      relative: (iso) => formatRelative(language, iso),
-      number: (n) => formatNumber(language, n),
-    }),
-    [language, languages],
+const loaded = new Map<string, Promise<Texts>>();
+
+/** The texts of a language, loaded once; those of English for a language with none, and asked for again after a failure. */
+function textsOf(language: string): Promise<Texts> {
+  const known = loaded.get(language);
+  if (known) return known;
+  const load = LOADERS[language] ?? LOADERS["en"]!;
+  const loading = load().catch((failure: unknown) => {
+    loaded.delete(language);
+    throw failure;
+  });
+  loaded.set(language, loading);
+  return loading;
+}
+
+// The texts are asked for as soon as this runs, before the page needs them.
+if (typeof document !== "undefined") void textsOf(document.documentElement.lang).catch(() => undefined);
+
+/** The time zone of the device never changes while a page is open. */
+const never = () => () => undefined;
+
+/** The props of `I18nProvider`. */
+export interface I18nProviderProps {
+  readonly language: string;
+  readonly languages: readonly string[];
+  /** The time zone of the profile of the person, when they chose one. */
+  readonly timeZone: string | null;
+  readonly children: ReactNode;
+}
+
+/**
+ * Gives the language of the page to everything inside. The server cannot know the time zone of the device, so without
+ * one in the profile the page is first told in UTC, the same in the server and in the browser, and at once in the time
+ * of the device.
+ */
+export function I18nProvider({ language, languages, timeZone: chosen, children }: I18nProviderProps) {
+  const texts = use(textsOf(language));
+  const timeZone = useSyncExternalStore(
+    never,
+    () => chosen ?? deviceZone(),
+    () => chosen ?? "UTC",
   );
+  const value = useMemo<I18n>(() => {
+    const t = translatorOf(language, texts);
+    return { language, languages, timeZone, t, or: (key, fallback) => textOr(t, key, fallback), ...formatsOf(language, timeZone) };
+  }, [language, languages, timeZone, texts]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

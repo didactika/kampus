@@ -47,10 +47,13 @@ import { useEffect, useState } from "react";
 import { Button, Loading, RowList, Row, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
+import { each } from "../../../api/each";
 import type { Me, ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { formatDate } from "../../../i18n/translator";
+import { Failure } from "../../shell/Failure";
+import { useRead } from "../../shell/useRead";
 import { settingName } from "../names";
+import { accountName } from "../people/words";
 import { formatValue } from "./format";
 
 /** A change as the server answers it. */
@@ -60,6 +63,21 @@ interface Change {
   readonly after: unknown;
   readonly locked: boolean;
   readonly at: string;
+}
+
+/** The changes of a setting, with the names of those who made them. */
+interface History {
+  readonly changes: readonly Change[];
+  readonly names: ReadonlyMap<string, string>;
+}
+
+/** Reads the changes, and once each whoever made them; one that cannot be read is told by its id. */
+async function read(address: string): Promise<History> {
+  const changes = await browserApi<Change[]>(address);
+  const actors = [...new Set(changes.flatMap((change) => (change.actor ? [change.actor] : [])))];
+  const names = new Map<string, string>();
+  await each(actors, async (id) => names.set(id, accountName(await browserApi<Me>(`/identity/accounts/${id}`))));
+  return { changes, names };
 }
 
 /** The props of `HistoryDialog`. */
@@ -72,42 +90,26 @@ export interface HistoryDialogProps {
 
 /** `<HistoryDialog scope={campus} setting={open} onClose={close} />` */
 export function HistoryDialog({ scope, setting: open, onClose }: HistoryDialogProps) {
-  const { t, language } = useI18n();
+  const { t, date } = useI18n();
   // The setting last opened, kept while the dialog closes, so its content does not change as it fades.
   const [setting, setSetting] = useState<ScopeSetting | null>(open);
   useEffect(() => {
     if (open) setSetting(open);
   }, [open]);
-  const [changes, setChanges] = useState<readonly Change[] | null>(null);
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  useEffect(() => {
-    if (!open) return;
-    setChanges(null);
-    let live = true;
-    void (async () => {
-      const found = await browserApi<Change[]>(`/settings/scopes/${scope}/${encodeURIComponent(open.key)}/history`).catch(() => []);
-      const actors = [...new Set(found.map((c) => c.actor).filter((a): a is string => Boolean(a)))];
-      const read = await Promise.all(actors.map(async (id) => [id, await browserApi<Me>(`/identity/accounts/${id}`).then((a) => a.username ?? a.email ?? id).catch(() => id)] as const));
-      if (live) {
-        setNames(new Map(read));
-        setChanges(found);
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [scope, open]);
+  const { data, failure, again } = useRead(open && `/settings/scopes/${scope}/${encodeURIComponent(open.key)}/history`, read);
   return (
     <Dialog open={Boolean(open)} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{setting ? t("admin.history.of", { name: settingName(t, setting) }) : null}</DialogTitle>
       <DialogContent>
-        {!changes || !setting ? (
+        {failure ? (
+          <Failure error={failure as Error} onRetry={again} />
+        ) : !data || !setting ? (
           <Loading label={t("admin.loading")} />
-        ) : changes.length === 0 ? (
+        ) : data.changes.length === 0 ? (
           <Typography color="text.secondary">{t("admin.history.none")}</Typography>
         ) : (
           <RowList label={t("admin.history")}>
-            {changes.map((change, index) => (
+            {data.changes.map((change, index) => (
               <Row
                 key={`${change.at}-${index}`}
                 icon={change.after === null ? "restart_alt" : "edit"}
@@ -122,8 +124,8 @@ export function HistoryDialog({ scope, setting: open, onClose }: HistoryDialogPr
                 }
                 meta={
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                    <span>{formatDate(language, change.at)}</span>
-                    <span>{change.actor ? names.get(change.actor) ?? change.actor : t("admin.history.operator")}</span>
+                    <span>{date(change.at)}</span>
+                    <span>{change.actor ? data.names.get(change.actor) ?? change.actor : t("admin.history.operator")}</span>
                     {change.locked ? <StatusBadge label={t("admin.locked.here")} tone="accent" /> : null}
                   </Stack>
                 }
@@ -134,7 +136,7 @@ export function HistoryDialog({ scope, setting: open, onClose }: HistoryDialogPr
       </DialogContent>
       <DialogActions>
         <Button variant="text" onClick={onClose}>
-          {t("admin.close")}
+          {t("action.close")}
         </Button>
       </DialogActions>
     </Dialog>

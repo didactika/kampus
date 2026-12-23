@@ -70,7 +70,7 @@ export function FileThumbnail({ file, name, size = 56 }: { readonly file: string
     };
   }, [file]);
   return (
-    <Box sx={{ inlineSize: size, blockSize: size, borderRadius: 2, overflow: "hidden", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
+    <Box sx={{ inlineSize: size, blockSize: size, borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden", display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
       {url ? <Box component="img" src={url} alt={name} sx={{ inlineSize: "100%", blockSize: "100%", objectFit: "cover" }} /> : <Icon name="description" />}
     </Box>
   );

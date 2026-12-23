@@ -85,10 +85,10 @@ function above(course: CatalogueItem, card: readonly CatalogueLabel[]): string {
 
 /** What a course says about its dates, its language and its custom fields. */
 function Facts({ course, card }: CourseCardProps) {
-  const { t, day } = useI18n();
+  const { t, calendarDay } = useI18n();
   const from = shows(card, "starts") ? course.starts_at : null;
   const to = shows(card, "ends") ? course.ends_at : null;
-  const dates = from && to ? t("course.dates", { from: day(from), to: day(to) }) : from ? t("course.starts", { date: day(from) }) : to ? t("course.ends", { date: day(to) }) : null;
+  const dates = from && to ? t("course.dates", { from: calendarDay(from), to: calendarDay(to) }) : from ? t("course.starts", { date: calendarDay(from) }) : to ? t("course.ends", { date: calendarDay(to) }) : null;
   const language = shows(card, "language") ? course.language_code : null;
   const custom = card
     .filter((field) => field.code.startsWith("field."))
@@ -166,8 +166,8 @@ export function CourseCard({ course, card }: CourseCardProps) {
 export function CourseRow({ course, card }: CourseCardProps) {
   const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
   return (
-    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: 2 }}>
-      <Box sx={{ inlineSize: 72, flex: "none", borderRadius: 2, overflow: "hidden" }}>
+    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: "var(--k-shape-borderRadius)" }}>
+      <Box sx={{ inlineSize: 72, flex: "none", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
         <CoverArt seed={course.id} height={56} />
       </Box>
       <Box sx={{ flex: 1, minInlineSize: 0 }}>

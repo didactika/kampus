@@ -40,5 +40,5 @@ import { GradesCard, type WidgetProps } from "@kampus/web/host";
 /** The grades of the reader in the course. */
 export function GradesWidget({ settings, context }: WidgetProps) {
   const course = context.course;
-  return course ? <GradesCard heading={settings["heading"]} grades={course.grades} titles={course.recordTitles} /> : null;
+  return course ? <GradesCard heading={settings["heading"]} grades={course.grades} records={course.records} /> : null;
 }

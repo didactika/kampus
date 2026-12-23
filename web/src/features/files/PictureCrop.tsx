@@ -65,11 +65,15 @@ const STEP = 12;
 export function PictureCrop({ file, busy, onCancel, onCrop }: { readonly file: File | null; readonly busy: boolean; readonly onCancel: () => void; readonly onCrop: (picture: Blob) => void }) {
   const { t } = useI18n();
   const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [broken, setBroken] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [at, setAt] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
 
   useEffect(() => {
+    // The picture before is of an address no longer valid.
+    setImage(null);
+    setBroken(false);
     if (!file) return undefined;
     const url = URL.createObjectURL(file);
     const loaded = new Image();
@@ -78,8 +82,13 @@ export function PictureCrop({ file, busy, onCancel, onCrop }: { readonly file: F
       setZoom(1);
       setAt({ x: 0, y: 0 });
     };
+    loaded.onerror = () => setBroken(true);
     loaded.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      loaded.onload = null;
+      loaded.onerror = null;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   // The image covers the window at zoom 1, by its shorter side.
@@ -107,8 +116,8 @@ export function PictureCrop({ file, busy, onCancel, onCrop }: { readonly file: F
       <DialogTitle>{t("files.picture.frame")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ alignItems: "center", pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {t("files.picture.frame.lead")}
+          <Typography variant="body2" color={broken ? "error" : "text.secondary"} role={broken ? "alert" : undefined}>
+            {broken ? t("files.picture.broken") : t("files.picture.frame.lead")}
           </Typography>
           <Box
             role="img"
@@ -129,6 +138,7 @@ export function PictureCrop({ file, busy, onCancel, onCrop }: { readonly file: F
               if (start) setAt(clamp({ x: start.from.x + event.clientX - start.x, y: start.from.y + event.clientY - start.y }));
             }}
             onPointerUp={() => (drag.current = null)}
+            onPointerCancel={() => (drag.current = null)}
             sx={{ position: "relative", inlineSize: WINDOW, blockSize: WINDOW, overflow: "hidden", borderRadius: "50%", cursor: "grab", touchAction: "none", bgcolor: "action.hover", outlineOffset: 3, "&:focus-visible": { outline: 2, outlineColor: "primary.main", outlineStyle: "solid" } }}
           >
             {image ? <Box component="img" src={image.src} alt="" draggable={false} sx={{ position: "absolute", insetInlineStart: 0, insetBlockStart: 0, inlineSize: width, blockSize: height, maxInlineSize: "none", transform: `translate(${placed.x}px, ${placed.y}px)`, userSelect: "none", pointerEvents: "none" }} /> : null}
@@ -142,7 +152,7 @@ export function PictureCrop({ file, busy, onCancel, onCrop }: { readonly file: F
       </DialogContent>
       <DialogActions>
         <Button variant="text" disabled={busy} onClick={onCancel}>
-          {t("changes.discard")}
+          {t("action.cancel")}
         </Button>
         <Button variant="filled" icon="check" busy={busy} disabled={!image} onClick={crop}>
           {t("files.picture.use")}

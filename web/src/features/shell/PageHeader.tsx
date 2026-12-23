@@ -89,7 +89,7 @@ export function PageHeader({ title, lead, back, actions, leading, meta }: PageHe
           ) : null}
           </Box>
         </Stack>
-        {actions ? <Stack direction="row" spacing={1.5}>{actions}</Stack> : null}
+        {actions ? <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", flexShrink: { sm: 0 }, "& > .MuiStack-root": { flexWrap: "wrap" } }}>{actions}</Stack> : null}
       </Stack>
     </Box>
   );

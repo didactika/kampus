@@ -33,8 +33,8 @@
 // ------------------------------------------------------------------------------
 
 //! The upgrade steps of the `files` schema: blobs stored once by their hash with the count of the files
-//! that use them, the areas modules declare, files, uploads, the trash of blobs no file uses, the
-//! quotas of scopes and people, and conversions.
+//! that use them, the areas modules declare, files, uploads and the parts of those that arrive little by
+//! little, the trash of blobs no file uses, the quotas of scopes and people, and conversions.
 
 use kampus_db::Step;
 use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, Index, OnDelete, Table, Type};
@@ -266,5 +266,50 @@ pub const STEPS: &[Step] = &[
             ],
             ..Table::EMPTY
         })],
+    },
+    Step {
+        sequence: 4,
+        name: "uploads that go on where they stopped",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddColumn {
+                table: "upload",
+                column: Column::new("media_type", Type::Text).nullable(),
+            },
+            Change::AddColumn {
+                table: "upload",
+                column: Column::new("received_bytes", Type::BigInt).default(ColumnDefault::Int(0)),
+            },
+            Change::AddColumn {
+                table: "upload",
+                column: Column::new("total_bytes", Type::BigInt).nullable(),
+            },
+            Change::AddColumn {
+                table: "upload",
+                column: Column::new("stored_bytes", Type::BigInt).default(ColumnDefault::Int(0)),
+            },
+            Change::AddIndex {
+                table: "upload",
+                index: Index {
+                    columns: &["uploader", "created_at"],
+                    unique: false,
+                },
+            },
+            Change::CreateTable(Table {
+                name: "upload_part",
+                columns: &[
+                    Column::new("upload_id", Type::Uuid),
+                    Column::new("start", Type::BigInt),
+                    Column::new("size", Type::BigInt),
+                    Column::new("storage_key", Type::Text),
+                ],
+                primary_key: &["upload_id", "start"],
+                foreign_keys: &[own(&["upload_id"], "upload", &["id"], OnDelete::Cascade)],
+                checks: &[Check::NonNegative("start"), Check::NonNegative("size")],
+                without_natural_key: Some("a part is known by where it starts in its upload"),
+                ..Table::EMPTY
+            }),
+        ],
     },
 ];

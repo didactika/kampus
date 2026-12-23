@@ -238,6 +238,24 @@ impl Site {
         self.exchange(request).await
     }
 
+    /// Sends a range of the content of an upload, signed in with a session.
+    pub(crate) async fn send_range(
+        &self,
+        upload: &str,
+        session: &str,
+        range: &str,
+        content: &'static [u8],
+    ) -> Answer {
+        let request = Request::put(upload)
+            .header(header::COOKIE, format!("kampus_session={session}"))
+            .header("x-kampus", "1")
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .header(header::CONTENT_RANGE, range)
+            .body(Body::from(content))
+            .unwrap();
+        self.exchange(request).await
+    }
+
     /// Sends a request to the router and reads its answer.
     async fn exchange(&self, request: Request<Body>) -> Answer {
         let response = self.router.clone().oneshot(request).await.unwrap();

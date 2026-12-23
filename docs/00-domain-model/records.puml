@@ -37,6 +37,7 @@ class Grade {
   locked_at
 }
 class Scale {
+  name
   items
   version
 }

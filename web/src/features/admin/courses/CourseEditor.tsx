@@ -42,16 +42,17 @@
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { Button, ChangesBar, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
+import { browserApi, versioned } from "../../../api/browser";
 import type { Course } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { dayInput, dayStart } from "../../../i18n/moments";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 import { type Reference, ReferencesEditor } from "../ReferencesEditor";
 import { FieldInput, type FieldOfRecord } from "./FieldInput";
 import type { ScopeData } from "./scope-data";
@@ -60,11 +61,6 @@ import { ScopePanel } from "./ScopePanel";
 import { ScopeTabs } from "./ScopeTabs";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { nextStates, stateTone } from "./words";
-
-/** A date of a course as a date field holds it. */
-function day(iso: string | null): string {
-  return iso ? iso.slice(0, 10) : "";
-}
 
 /** The props of `CourseEditor`. */
 export interface CourseEditorProps {
@@ -89,9 +85,8 @@ export interface FieldValue {
 
 /** `<CourseEditor campus={campus} course={course} category="Sciences" fields={fields} tab="details" data={data} />` */
 export function CourseEditor({ campus, course, category, fields, references, tab, data }: CourseEditorProps) {
-  const { t, languages } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, languages, languageName } = useI18n();
+  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("admin.courses.failed") });
   const start = useMemo(
     () => ({
       full_name: course.full_name,
@@ -99,70 +94,52 @@ export function CourseEditor({ campus, course, category, fields, references, tab
       code: course.code ?? "",
       summary: course.summary ?? "",
       language_code: course.language_code ?? "",
-      starts_at: day(course.starts_at),
-      ends_at: day(course.ends_at),
+      starts_at: dayInput(course.starts_at),
+      ends_at: dayInput(course.ends_at),
       shown: course.visibility.mode !== "hidden",
       fields: Object.fromEntries(fields.map((f) => [f.field.code, f.value ?? null])) as Record<string, unknown>,
     }),
     [course, fields],
   );
-  const [values, setValues] = useState(start);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(values) !== JSON.stringify(start);
+  const { draft: values, change: setValues, dirty, discard, settle } = useDraft(start);
   const guard = useLeaveGuard(dirty);
-  const set = <K extends keyof typeof start>(field: K, value: (typeof start)[K]) => setValues((current) => ({ ...current, [field]: value }));
+  const set = <K extends keyof typeof start>(field: K, value: (typeof start)[K]) => {
+    forget(field);
+    setValues((current) => ({ ...current, [field]: value }));
+  };
   const text = (v: string) => (v.trim() === "" ? null : v.trim());
-  const instant = (v: string) => (v ? `${v}T00:00:00Z` : null);
 
-  async function save() {
-    setBusy(true);
-    try {
-      const { fields: _own, ...base } = values;
-      const { fields: _start, ...was } = start;
-      for (const [code, value] of Object.entries(values.fields)) {
-        if (JSON.stringify(value) !== JSON.stringify(start.fields[code])) await browserApi(`/courses/courses/${course.id}/fields/${encodeURIComponent(code)}`, { method: "PUT", body: { value } });
-      }
-      if (JSON.stringify(base) === JSON.stringify(was)) {
-        toast(t("admin.courses.saved"), "success");
-        router.refresh();
-        return;
-      }
-      await browserApi<Course>(`/courses/courses/${course.id}`, {
-        method: "PUT",
-        headers: { "If-Match": `"${course.version}"` },
-        body: {
-          full_name: values.full_name.trim(),
-          short_name: values.short_name.trim(),
-          code: text(values.code),
-          summary: text(values.summary),
-          layout: course.layout,
-          language_code: text(values.language_code),
-          starts_at: instant(values.starts_at),
-          ends_at: instant(values.ends_at),
-          visibility: values.shown ? { mode: "shown" } : { mode: "hidden" },
-        },
-      });
-      toast(t("admin.courses.saved"), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 412 ? t("profile.conflict") : t("admin.courses.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        const { fields: own, ...base } = values;
+        const { fields: ownBefore, ...before } = start;
+        for (const [code, value] of Object.entries(own)) {
+          if (JSON.stringify(value) !== JSON.stringify(ownBefore[code])) await browserApi(`/courses/courses/${course.id}/fields/${encodeURIComponent(code)}`, { method: "PUT", body: { value } });
+        }
+        if (JSON.stringify(base) !== JSON.stringify(before)) {
+          await browserApi(`/courses/courses/${course.id}`, {
+            method: "PUT",
+            headers: versioned(course.version),
+            body: {
+              full_name: values.full_name.trim(),
+              short_name: values.short_name.trim(),
+              code: text(values.code),
+              summary: text(values.summary),
+              layout: course.layout,
+              language_code: text(values.language_code),
+              starts_at: dayStart(values.starts_at),
+              ends_at: dayStart(values.ends_at),
+              visibility: values.shown ? { mode: "shown" } : { mode: "hidden" },
+            },
+          });
+        }
+        settle(values);
+      },
+      { done: t("admin.courses.saved") },
+    );
 
-  async function move(to: string) {
-    setBusy(true);
-    try {
-      await browserApi<Course>(`/courses/courses/${course.id}/state`, { method: "PUT", headers: { "If-Match": `"${course.version}"` }, body: { to } });
-      toast(t(`admin.courses.state.done.${to}`), "success");
-      router.refresh();
-    } catch {
-      toast(t("admin.courses.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const move = (to: string) => run(() => browserApi(`/courses/courses/${course.id}/state`, { method: "PUT", headers: versioned(course.version), body: { to } }), { done: t(`admin.courses.state.done.${to}`) });
 
   return (
     <Stack spacing={3}>
@@ -189,45 +166,45 @@ export function CourseEditor({ campus, course, category, fields, references, tab
         <ScopePanel campus={campus} scope={course.scope} kind="course" name={course.full_name} tab={tab} data={data} />
       ) : (
         <>
-      <SectionCard title={t("admin.courses.section.identity")}>
-        <Stack spacing={2.5}>
-          <TextField label={t("admin.courses.field.full_name")} width="long" required value={values.full_name} onChange={(event) => set("full_name", event.target.value)} />
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField label={t("admin.courses.field.short_name")} width="medium" required value={values.short_name} onChange={(event) => set("short_name", event.target.value)} />
-            <TextField label={t("admin.courses.field.code")} width="short" value={values.code} onChange={(event) => set("code", event.target.value)} />
-          </Stack>
-          <TextField label={t("admin.courses.field.summary")} multiline minRows={3} value={values.summary} onChange={(event) => set("summary", event.target.value)} />
-        </Stack>
-      </SectionCard>
-      <SectionCard title={t("admin.courses.section.when")}>
-        <Stack spacing={2.5}>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField label={t("admin.courses.field.starts_at")} type="date" width="short" value={values.starts_at} onChange={(event) => set("starts_at", event.target.value)} />
-            <TextField label={t("admin.courses.field.ends_at")} type="date" width="short" value={values.ends_at} onChange={(event) => set("ends_at", event.target.value)} />
-          </Stack>
-          <SelectField
-            label={t("admin.courses.field.language")}
-            width="medium"
-            value={values.language_code}
-            onChange={(value) => set("language_code", value)}
-            options={[{ value: "", label: t("admin.courses.field.language.any") }, ...languages.map((l) => ({ value: l, label: new Intl.DisplayNames([l], { type: "language" }).of(l) ?? l }))]}
-          />
-          <FormControlLabel control={<Switch checked={values.shown} onChange={(event) => set("shown", event.target.checked)} />} label={t("admin.courses.field.shown")} />
-        </Stack>
-      </SectionCard>
-      {fields.length ? (
-        <SectionCard title={t("admin.courses.section.fields")} lead={t("admin.courses.section.fields.lead")}>
-          <Stack spacing={2.5}>
-            {fields.map(({ field }) => (
-              <FieldInput key={field.code} campus={campus} field={field as FieldOfRecord} value={values.fields[field.code]} onChange={(value) => set("fields", { ...values.fields, [field.code]: value })} />
-            ))}
-          </Stack>
-        </SectionCard>
-      ) : null}
-      <ReferencesEditor path={`/courses/courses/${course.id}/references`} references={references} />
+          <SectionCard title={t("admin.courses.section.identity")}>
+            <Stack spacing={2.5}>
+              <TextField label={t("admin.courses.field.full_name")} width="long" required value={values.full_name} error={problems["full_name"]} onChange={(event) => set("full_name", event.target.value)} />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField label={t("admin.courses.field.short_name")} width="medium" required value={values.short_name} error={problems["short_name"]} onChange={(event) => set("short_name", event.target.value)} />
+                <TextField label={t("admin.courses.field.code")} width="short" value={values.code} error={problems["code"]} onChange={(event) => set("code", event.target.value)} />
+              </Stack>
+              <TextField label={t("admin.courses.field.summary")} multiline minRows={3} value={values.summary} error={problems["summary"]} onChange={(event) => set("summary", event.target.value)} />
+            </Stack>
+          </SectionCard>
+          <SectionCard title={t("admin.courses.section.when")}>
+            <Stack spacing={2.5}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <TextField label={t("admin.courses.field.starts_at")} type="date" width="short" value={values.starts_at} error={problems["starts_at"]} onChange={(event) => set("starts_at", event.target.value)} />
+                <TextField label={t("admin.courses.field.ends_at")} type="date" width="short" value={values.ends_at} error={problems["ends_at"]} onChange={(event) => set("ends_at", event.target.value)} />
+              </Stack>
+              <SelectField
+                label={t("admin.courses.field.language")}
+                width="medium"
+                value={values.language_code}
+                onChange={(value) => set("language_code", value)}
+                options={[{ value: "", label: t("admin.courses.field.language.any") }, ...languages.map((l) => ({ value: l, label: languageName(l) }))]}
+              />
+              <FormControlLabel control={<Switch checked={values.shown} onChange={(event) => set("shown", event.target.checked)} />} label={t("admin.courses.field.shown")} />
+            </Stack>
+          </SectionCard>
+          {fields.length ? (
+            <SectionCard title={t("admin.courses.section.fields")} lead={t("admin.courses.section.fields.lead")}>
+              <Stack spacing={2.5}>
+                {fields.map(({ field }) => (
+                  <FieldInput key={field.code} campus={campus} field={field as FieldOfRecord} value={values.fields[field.code]} onChange={(value) => set("fields", { ...values.fields, [field.code]: value })} />
+                ))}
+              </Stack>
+            </SectionCard>
+          ) : null}
+          <ReferencesEditor path={`/courses/courses/${course.id}/references`} references={references} />
         </>
       )}
-      <ChangesBar open={dirty} label={course.full_name} message={t("changes.unsaved")} saveLabel={t("admin.courses.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues(start)} />
+      <ChangesBar open={dirty} label={course.full_name} message={t("changes.unsaved")} saveLabel={t("admin.courses.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
       {guard}
     </Stack>
   );

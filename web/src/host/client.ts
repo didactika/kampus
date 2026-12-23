@@ -41,8 +41,14 @@
 export { useI18n } from "../i18n/I18nProvider";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { RichText } from "../features/editor/RichText";
-export { RichTextEditor } from "../features/editor/RichTextEditor";
+export { RichTextEditor } from "../features/editor/LazyRichTextEditor";
 export { registerEditorExtension, type EditorButton, type EditorExtension } from "../features/editor/registry";
 export { translated } from "../features/editor/translated";
 export { EmptyState } from "../features/shell/EmptyState";
+export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
+export { useAction, type Action, type Ending } from "../features/shell/useAction";
+export { useRead, type Read } from "../features/shell/useRead";
+export { usePolling } from "../features/shell/usePolling";
+export { browserApi } from "../api/browser";
 export { NotificationRow } from "../features/notifications/NotificationRow";
+export { useUnread } from "../features/notifications/Unread";

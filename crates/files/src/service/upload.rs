@@ -35,7 +35,8 @@
 //! Uploads: the one pipeline every file goes through. An upload is opened for an area and a scope with the
 //! permission the area asks for, its content is checked against the size and the types the area accepts
 //! (read from the content, not from what the sender says) and stored once by its hash, and completing it
-//! makes the file, which waits for a module to attach it to its owner.
+//! makes the file, which waits for a module to attach it to its owner. The type is kept with the file, since the
+//! same content may be a type for one sender and another for the next.
 
 use bytes::Bytes;
 use kampus_access::{Actor, ScopeId};
@@ -54,7 +55,8 @@ const MAX_NAME: usize = 255;
 
 /// The columns of an upload.
 const UPLOAD_COLUMNS: &str =
-    "id, area_code, scope_id, uploader, name, declared_type, max_size, blob_id, file_id, expires_at";
+    "id, area_code, scope_id, uploader, name, declared_type, max_size, blob_id, file_id, expires_at,
+     media_type, received_bytes, total_bytes";
 
 /// An upload from its row.
 fn upload(row: &PgRow) -> Upload {
@@ -65,6 +67,7 @@ fn upload(row: &PgRow) -> Upload {
         name: row.get("name"),
         max_size: row.get("max_size"),
         received: row.get::<Option<uuid::Uuid>, _>("blob_id").is_some(),
+        received_bytes: row.get("received_bytes"),
         file: row.get::<Option<uuid::Uuid>, _>("file_id").map(FileId::from_uuid),
         expires_at: Timestamp::from_offset_date_time(row.get("expires_at")),
     }
@@ -92,7 +95,8 @@ impl Files {
     ///
     /// `not_found` (`files.area_unknown`) for an area no module declares, `permission_denied` without the
     /// permission or for a visitor, `validation` (`files.upload_invalid`) for a name that is not one or a
-    /// size above what the area accepts, `conflict` (`files.quota_exceeded`) when it would not fit a quota.
+    /// size above what the area accepts, `conflict` (`files.quota_exceeded`) when it would not fit a quota, or
+    /// (`files.too_many_pending`) when the person has too much sent that nothing uses yet.
     pub async fn open_upload(
         &self,
         actor: &Actor,
@@ -129,6 +133,9 @@ impl Files {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.require_room(&mut conn, scope, Some(uploader), size).await?;
         drop(conn);
+        let mut tx = self.db.begin().await?;
+        self.require_pending_room(&mut tx, (uploader, scope), size, max_size)
+            .await?;
         let row = sqlx::query(sql(format!(
             "insert into {} (id, area_code, scope_id, uploader, name, declared_type, max_size, expires_at)
              values ($1, $2, $3, $4, $5, $6, $7, now() + interval '1 hour') returning {UPLOAD_COLUMNS}",
@@ -141,14 +148,25 @@ impl Files {
         .bind(name)
         .bind(declared_type)
         .bind(size)
-        .fetch_one(self.db.pool())
+        .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        tx.commit().await.map_err(kampus_db::classify)?;
         Ok(upload(&row))
     }
 
-    /// An upload of the actor's that still accepts work, while the actor holds the permission it was opened with.
-    async fn own_upload(&self, actor: &Actor, id: UploadId) -> Result<PgRow> {
+    /// An upload of the actor's, with how much of its content arrived.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an upload that is not the actor's, `permission_denied` for one who no longer holds the
+    /// permission it was opened with.
+    pub async fn upload(&self, actor: &Actor, id: UploadId) -> Result<Upload> {
+        self.any_upload(actor, id).await.map(|row| upload(&row))
+    }
+
+    /// An upload of the actor's, whatever became of it, while the actor holds the permission it was opened with.
+    async fn any_upload(&self, actor: &Actor, id: UploadId) -> Result<PgRow> {
         let row = sqlx::query(sql(format!(
             "select {UPLOAD_COLUMNS}, expires_at < now() as expired,
                  (select upload_permission from {} where code = area_code) as upload_permission
@@ -166,6 +184,12 @@ impl Files {
         self.access
             .require(actor, &permission, ScopeId::from_uuid(row.get("scope_id")))
             .await?;
+        Ok(row)
+    }
+
+    /// An upload of the actor's that still accepts work.
+    pub(super) async fn own_upload(&self, actor: &Actor, id: UploadId) -> Result<PgRow> {
+        let row = self.any_upload(actor, id).await?;
         if row.get::<Option<uuid::Uuid>, _>("file_id").is_some() {
             return Err(Error::conflict("files.upload_completed"));
         }
@@ -175,29 +199,19 @@ impl Files {
         Ok(row)
     }
 
-    /// The most content an upload of the actor's still takes, in bytes, so whoever receives it reads no more, and
-    /// nothing from anyone else.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an upload that is not the actor's, `conflict` (`files.upload_expired`,
-    /// `files.upload_completed`).
-    pub async fn upload_limit(&self, actor: &Actor, id: UploadId) -> Result<i64> {
-        Ok(self.own_upload(actor, id).await?.get("max_size"))
-    }
-
-    /// Receives the content of an upload: checked against its size and the types of its area, read from
+    /// Receives the whole content of an upload: checked against its size and the types of its area, read from
     /// the content, and stored once by its hash.
     ///
     /// # Errors
     ///
     /// `not_found` for an upload that is not the actor's, `conflict` (`files.upload_expired`,
-    /// `files.upload_completed`), `validation` (`files.too_large`, `files.type_not_allowed`), and
-    /// `unavailable` when storage fails.
+    /// `files.upload_completed`, `files.too_many_pending`), `validation` (`files.too_large`,
+    /// `files.type_not_allowed`), and `unavailable` when storage fails.
     pub async fn send_upload(&self, actor: &Actor, id: UploadId, content: Bytes) -> Result<Upload> {
         let row = self.own_upload(actor, id).await?;
         let max_size: i64 = row.get("max_size");
-        if i64::try_from(content.len()).unwrap_or(i64::MAX) > max_size {
+        let size = i64::try_from(content.len()).unwrap_or(i64::MAX);
+        if size > max_size {
             return Err(too_large(max_size));
         }
         let declared: Option<String> = row.get("declared_type");
@@ -219,13 +233,23 @@ impl Files {
             .with_param("media_type", media_type));
         }
         let status = self.scan(&content).await?;
-        let blob = self.store(content, &media_type, status).await?;
+        self.count_pending(id, row.get("uploader"), size).await?;
+        let blob = match self.store(content, &media_type, status).await {
+            Ok(blob) => blob,
+            Err(error) => {
+                self.uncount_pending(id, size).await?;
+                return Err(error);
+            }
+        };
         let row = sqlx::query(sql(format!(
-            "update {} set blob_id = $2 where id = $1 returning {UPLOAD_COLUMNS}",
+            "update {} set blob_id = $2, media_type = $3, received_bytes = $4, total_bytes = $4 where id = $1
+             returning {UPLOAD_COLUMNS}",
             self.table("upload")
         )))
         .bind(id.as_uuid())
         .bind(blob)
+        .bind(&media_type)
+        .bind(size)
         .fetch_one(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
@@ -321,14 +345,21 @@ impl Files {
     }
 
     /// Completes an upload whose content arrived: the file is made, with its content counted as used, and
-    /// waits for a module to attach it to its owner.
+    /// waits for a module to attach it to its owner. Content that arrived whole and was not put together yet, since
+    /// whoever sent its end left before the answer, is put together now.
     ///
     /// # Errors
     ///
     /// `not_found` for an upload that is not the actor's, `conflict` (`files.upload_empty`,
-    /// `files.upload_expired`, `files.upload_completed`).
+    /// `files.upload_expired`, `files.upload_completed`), and those of [`Files::send_upload`] when the content is
+    /// put together now.
     pub async fn complete_upload(&self, actor: &Actor, id: UploadId) -> Result<File> {
-        let row = self.own_upload(actor, id).await?;
+        let mut row = self.own_upload(actor, id).await?;
+        let missing = row.get::<Option<uuid::Uuid>, _>("blob_id").is_none();
+        if missing && row.get::<Option<i64>, _>("total_bytes") == Some(row.get("received_bytes")) {
+            self.put_together(actor, id).await?;
+            row = self.own_upload(actor, id).await?;
+        }
         let blob: uuid::Uuid = row
             .get::<Option<uuid::Uuid>, _>("blob_id")
             .ok_or_else(|| Error::conflict("files.upload_empty"))?;
@@ -349,7 +380,7 @@ impl Files {
         let created = sqlx::query(sql(format!(
             "with used as (update {blobs} set ref_count = ref_count + 1 where id = $2 returning media_type, size)
              insert into {files} as f (id, blob_id, area_code, scope_id, name, media_type, size, uploader)
-             select $1, $2, $3, $4, $5, used.media_type, used.size, $6 from used returning {COLUMNS}",
+             select $1, $2, $3, $4, $5, coalesce($7, used.media_type), used.size, $6 from used returning {COLUMNS}",
             blobs = self.table("blob"),
             files = self.table("file")
         )))
@@ -359,6 +390,7 @@ impl Files {
         .bind(row.get::<uuid::Uuid, _>("scope_id"))
         .bind(row.get::<String, _>("name"))
         .bind(row.get::<uuid::Uuid, _>("uploader"))
+        .bind(row.get::<Option<String>, _>("media_type"))
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;

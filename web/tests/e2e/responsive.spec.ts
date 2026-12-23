@@ -1,0 +1,91 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   web
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+/** Every page is read and used in a narrow window: nothing is wider than it, except what scrolls inside its own region. */
+
+import { expect, type Page, test } from "@playwright/test";
+
+import { coursePages, PAGES } from "./support";
+
+/** The narrowest window a page is used in, and the one of a tablet. */
+const WIDTHS = [320, 768] as const;
+/** The folder where a picture of each page is kept to be looked at; none unless it is asked for. */
+const SHOTS = process.env["KAMPUS_E2E_SHOTS"];
+
+/** What sticks out of the window, or is a control nobody can reach, at the width the page has now. */
+function outside(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const scrolls = (element: Element | null): boolean => {
+      for (let at = element; at && at !== document.body; at = at.parentElement) {
+        const { overflowX, position } = getComputedStyle(at);
+        if (overflowX !== "visible" || position === "fixed") return true;
+      }
+      return false;
+    };
+    const found = [...document.querySelectorAll("body *")]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 1 && box.height > 1 && (box.right > width + 1 || box.left < -1) && !scrolls(element);
+      })
+      .map((element) => `${element.tagName.toLowerCase()} "${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 40)}"`);
+    if (document.documentElement.scrollWidth > width + 1) found.unshift(`the page is ${document.documentElement.scrollWidth} wide in ${width}`);
+    return found.slice(0, 5);
+  });
+}
+
+/** Opens a page at every width and checks that all of it is within reach. */
+async function fits(page: Page, path: string): Promise<void> {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    const answer = await page.goto(path);
+    if (answer?.status() === 404) return;
+    await page.waitForLoadState("networkidle");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}${path.replace(/[0-9a-f-]{36}/g, "id").replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true });
+    expect.soft(await outside(page), `${path} at ${width}`).toEqual([]);
+  }
+}
+
+for (const path of PAGES) {
+  test(`${path} fits a narrow window`, async ({ page }) => fits(page, path));
+}
+
+test("the pages of a course fit a narrow window", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = page.url().split("/courses/")[1]!;
+  for (const path of [`/courses/${course}`, ...coursePages(course)]) await fits(page, path);
+});

@@ -38,7 +38,10 @@
 //! signature of the file and the moment the link stops working, with the headers that keep content from
 //! running, which a store cannot set.
 
+use std::ops::Range;
+
 use bytes::Bytes;
+use futures_util::stream::{self, BoxStream, StreamExt};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_module::ServiceContext;
 use kampus_storage::{ReadHeaders, StorageKey};
@@ -46,6 +49,22 @@ use sqlx::Row;
 
 use crate::support::{headers, sign, sniff};
 use crate::{File, FileId, Files, LINK_LIFETIME, SignedUrl, sql};
+
+/// How much of some content is read from the store at a time, in bytes: what a reader keeps in memory.
+const CHUNK: u64 = 2 * 1024 * 1024;
+
+/// Content behind a link, ready to be read whole or in part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Content {
+    /// The file.
+    pub file: File,
+    /// The media type of what is read: the file's, or that of the conversion.
+    pub media_type: String,
+    /// Its size in bytes.
+    pub size: u64,
+    /// Where the store keeps it.
+    key: StorageKey,
+}
 
 /// What a link reads: the original, or a conversion of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +138,10 @@ impl Files {
         };
         let (key, media_type) = match part {
             Part::Original => (self.key_of(found.id).await?, found.media_type.clone()),
-            Part::Conversion(kind) => self.converted_key(found.id, kind).await?,
+            Part::Conversion(kind) => {
+                let (key, media_type, _) = self.converted(found.id, kind).await?;
+                (key, media_type)
+            }
         };
         if !sniff::inert(&media_type) {
             return Ok(None);
@@ -134,32 +156,74 @@ impl Files {
             .await
     }
 
-    /// The content behind a link that is valid and has not expired: the file, its media type and its
-    /// content, or those of the conversion the link names.
+    /// The content behind a link that is valid and has not expired: that of the file, or of the conversion the link
+    /// names, to read with [`Files::read`].
     ///
     /// # Errors
     ///
     /// `not_found` (`files.link_invalid`) for a link that was changed or expired, or a file or conversion
-    /// that is gone; `unavailable` when storage fails.
+    /// that is gone.
     pub async fn content(
         &self,
         id: FileId,
         part: Part<'_>,
         expires: i64,
         signature: &str,
-    ) -> Result<(File, String, Bytes)> {
+    ) -> Result<Content> {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         if expires < now || !sign::verify(&self.signing_key, id.as_uuid(), part.name(), expires, signature) {
             return Err(Error::not_found("files.link_invalid"));
         }
         let invalid = |_| Error::not_found("files.link_invalid");
         let found = self.stored(id).await.map_err(invalid)?;
-        let (key, media_type) = match part {
-            Part::Original => (self.key_of(id).await?, found.media_type.clone()),
-            Part::Conversion(kind) => self.converted_key(id, kind).await.map_err(invalid)?,
+        let (key, media_type, size) = match part {
+            Part::Original => (self.key_of(id).await?, found.media_type.clone(), found.size),
+            Part::Conversion(kind) => self.converted(id, kind).await.map_err(invalid)?,
         };
-        let data = self.storage()?.get(&key).await?;
-        Ok((found, media_type, data))
+        Ok(Content {
+            file: found,
+            media_type,
+            size: u64::try_from(size).unwrap_or(0),
+            key,
+        })
+    }
+
+    /// Some bytes of content behind a link, read from the store as the reader takes them, a chunk at a time. The
+    /// first chunk is read before it answers, so a store that fails is told and not a stream that breaks.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when storage fails; one that fails later ends the stream with its error.
+    pub async fn read(
+        &self,
+        content: &Content,
+        range: Range<u64>,
+    ) -> Result<BoxStream<'static, Result<Bytes>>> {
+        let storage = self.storage()?.clone();
+        let key = content.key.clone();
+        let next = move |at: u64| {
+            let (storage, key) = (storage.clone(), key.clone());
+            let end = range.end.min(at.saturating_add(CHUNK));
+            async move {
+                if at >= end {
+                    return Ok(None);
+                }
+                let chunk = storage.get_range(&key, at..end).await?;
+                if chunk.is_empty() {
+                    return Err(
+                        Error::unavailable("files.content_truncated").with_param("key", key.to_string())
+                    );
+                }
+                let after = at.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
+                Ok(Some((chunk, after)))
+            }
+        };
+        let Some((first, after)) = next(range.start).await? else {
+            return Ok(stream::empty().boxed());
+        };
+        Ok(stream::iter([Ok(first)])
+            .chain(stream::try_unfold(after, next))
+            .boxed())
     }
 
     /// A file with its content, whoever asks: for a module that already decided who may have it, such as the logo
@@ -189,10 +253,10 @@ impl Files {
         StorageKey::new(key)
     }
 
-    /// The storage key and media type of a finished conversion of a file.
-    async fn converted_key(&self, id: FileId, kind: &str) -> Result<(StorageKey, String)> {
+    /// The storage key, the media type and the size of a finished conversion of a file.
+    async fn converted(&self, id: FileId, kind: &str) -> Result<(StorageKey, String, i64)> {
         let row = sqlx::query(sql(format!(
-            "select r.storage_key, r.media_type from {} f join {} c on c.source_blob_id = f.blob_id
+            "select r.storage_key, r.media_type, r.size from {} f join {} c on c.source_blob_id = f.blob_id
              join {} r on r.id = c.result_blob_id where f.id = $1 and c.kind = $2 and c.state = 'done'",
             self.table("file"),
             self.table("conversion"),
@@ -207,6 +271,7 @@ impl Files {
         Ok((
             StorageKey::new(row.get::<String, _>("storage_key"))?,
             row.get("media_type"),
+            row.get("size"),
         ))
     }
 }

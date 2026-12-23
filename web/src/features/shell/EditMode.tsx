@@ -102,7 +102,7 @@ export function EditModeSwitch() {
   if (!mode?.offered) return null;
   return (
     <FormControlLabel
-      control={<Switch checked={mode.on} onChange={(event) => mode.turn(event.target.checked)} color="default" size="small" />}
+      control={<Switch checked={mode.on} onChange={(event) => mode.turn(event.target.checked)} color="default" size="small" slotProps={{ input: { "aria-label": t("editmode.label") } }} />}
       label={t("editmode.label")}
       sx={{
         mr: 1,

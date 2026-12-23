@@ -32,37 +32,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Grades: written by idempotent upserts on a record and a person, each change kept as an entry, overridden
-//! and locked by those who may, and read through one visibility rule that every consumer shares.
-
-use std::collections::{HashMap, HashSet};
+//! Writing grades: idempotent upserts on a record and a person, each change kept as an entry, and overrides, locks,
+//! hiding and exclusion by those who may. A change of a grade queues its person for the totals after it holds the rows
+//! it changes, and the recalculation leaves the queue the same way, so neither ever waits for the other in a circle.
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, Result, Timestamp};
-use kampus_courses::{Course, CourseId};
+use kampus_courses::Course;
 use rust_decimal::Decimal;
-use serde::Serialize;
 use sqlx::PgConnection;
 
-use super::{
-    CATEGORY_COLUMNS, GRADE_COLUMNS, RECORD_COLUMNS, category, entry, fits_grade, grade, principal, problem,
-    record,
-};
-use crate::permissions::{GRADE, HIDE, LOCK, OVERRIDE, VIEW_ALL, VIEW_HIDDEN, VIEW_OWN};
+use super::{GRADE_COLUMNS, Lock, fits_grade, grade, principal, problem};
+use crate::permissions::{GRADE, HIDE, LOCK, OVERRIDE};
 use crate::{
-    Category, CategoryId, Entry, Grade, GradeChange, GradeType, GradeWrite, Record, RecordId, RecordKind,
-    Records, Source, events, sql,
+    Grade, GradeChange, GradeType, GradeWrite, Record, RecordId, RecordKind, Records, Source, events, sql,
 };
-
-/// The grades a person has in a course that a reader may not see: by grade record, and by the course module each
-/// one ends. A record on which the person has no grade hides nothing.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct HiddenGrades {
-    /// The grade records whose grade of the person the reader does not see.
-    pub records: HashSet<RecordId>,
-    /// The course modules those grade records end.
-    pub modules: HashSet<kampus_activities::ModuleId>,
-}
 
 /// The most grades one call sets.
 const BATCH_LIMIT: usize = 500;
@@ -70,78 +54,51 @@ const BATCH_LIMIT: usize = 500;
 /// The most characters of a text grade or of feedback.
 const TEXT_LIMIT: usize = 2000;
 
-/// The most people in a page of a report.
-const PAGE_LIMIT: i64 = 200;
-
-/// A grade with the entries that made it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct Detail {
-    /// The grade.
-    pub grade: Grade,
-    /// Its history, oldest first.
-    pub entries: Vec<Entry>,
-}
-
-/// The grades of one person in a report.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct ReportRow {
-    /// The person.
-    pub account: PrincipalId,
-    /// Whether they take part in the course now; the grades of those who left stay, out of the report
-    /// unless asked for.
-    pub active: bool,
-    /// Their grades, those the viewer may see.
-    pub grades: Vec<Grade>,
-}
-
-/// A page of the grader report.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-pub struct Report {
-    /// The people of the page, in the order of their ids.
-    pub rows: Vec<ReportRow>,
-    /// Where the next page starts, when there is one.
-    pub next: Option<PrincipalId>,
-}
-
-/// What the viewer of a course may see.
-#[derive(Debug, Clone, Copy)]
-struct Viewer {
-    /// The person, when it is one.
-    me: Option<uuid::Uuid>,
-    /// Whether they see their own grades.
-    own: bool,
-    /// Whether they see everyone's.
-    all: bool,
-    /// Whether they see what is hidden.
-    hidden: bool,
-}
-
-impl Viewer {
-    /// Whether the viewer sees the grade of a person on a record.
-    fn sees(&self, record: &Record, grade: &Grade) -> bool {
-        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
-        let hidden = record.hidden_until.is_some_and(|until| until > now)
-            || grade.hidden_until.is_some_and(|until| until > now);
-        if hidden && !self.hidden {
-            return false;
-        }
-        self.all || (self.own && self.me == Some(grade.account.as_uuid()))
-    }
-}
-
 /// What counts of a raw grade: multiplied, offset and kept inside the range of the record.
-fn counted(record: &Record, raw: Decimal) -> Decimal {
+pub(super) fn counted(record: &Record, raw: Decimal) -> Decimal {
     (raw * record.multiplier + record.offset)
         .clamp(record.min, record.max)
         .round_dp(5)
 }
 
-/// A grade the record accepts: a number inside its range or a text, and the feedback cleaned up.
+/// What a grader says about a grade, cleaned up; none when it is empty.
+fn feedback_of(feedback: Option<&str>, problems: &mut Vec<kampus_common::FieldError>) -> Option<String> {
+    let feedback = feedback.map(str::trim).filter(|f| !f.is_empty());
+    if feedback.is_some_and(|f| f.chars().count() > TEXT_LIMIT) {
+        problems.push(problem("feedback", "length"));
+    }
+    feedback.map(str::to_owned)
+}
+
+/// Whether a write takes the grade away: it gives neither a number nor a text.
+fn takes_away(write: &GradeWrite) -> bool {
+    write.raw.is_none() && write.text.as_deref().is_none_or(|t| t.trim().is_empty())
+}
+
+/// The grade of a person who has none.
+fn ungraded(record: RecordId, account: PrincipalId) -> Grade {
+    Grade {
+        record,
+        account,
+        raw: None,
+        final_value: None,
+        text: None,
+        overridden: false,
+        excluded: false,
+        hidden_until: None,
+        locked_at: None,
+        version: 0,
+    }
+}
+
+/// A grade the record accepts: a number inside its range, a text, or nothing to take the grade away, and the feedback
+/// cleaned up.
 fn checked(record: &Record, write: &GradeWrite) -> Result<(Option<Decimal>, Option<String>, Option<String>)> {
     let mut problems = Vec::new();
     let mut raw = None;
     let mut text = None;
     match record.grade_type {
+        _ if takes_away(write) => {}
         GradeType::Value => match write.raw {
             Some(value) if fits_grade(value) && value >= record.min && value <= record.max => {
                 raw = Some(value.round_dp(5));
@@ -159,15 +116,7 @@ fn checked(record: &Record, write: &GradeWrite) -> Result<(Option<Decimal>, Opti
             _ => problems.push(problem("text", "length")),
         },
     }
-    let feedback = write
-        .feedback
-        .as_deref()
-        .map(str::trim)
-        .filter(|f| !f.is_empty())
-        .map(str::to_owned);
-    if feedback.as_ref().is_some_and(|f| f.chars().count() > TEXT_LIMIT) {
-        problems.push(problem("feedback", "length"));
-    }
+    let feedback = feedback_of(write.feedback.as_deref(), &mut problems);
     if problems.is_empty() {
         Ok((raw, text, feedback))
     } else {
@@ -176,16 +125,6 @@ fn checked(record: &Record, write: &GradeWrite) -> Result<(Option<Decimal>, Opti
 }
 
 impl Records {
-    /// What the actor may see in a course.
-    async fn viewer(&self, actor: &Actor, course: &Course) -> Result<Viewer> {
-        Ok(Viewer {
-            me: principal(actor),
-            own: self.access.check(actor, VIEW_OWN, course.scope).await?.allowed,
-            all: self.access.check(actor, VIEW_ALL, course.scope).await?.allowed,
-            hidden: self.access.check(actor, VIEW_HIDDEN, course.scope).await?.allowed,
-        })
-    }
-
     /// The grade of a person on a record, locked for the change.
     async fn grade_in(
         &self,
@@ -236,19 +175,10 @@ impl Records {
         Ok(())
     }
 
-    /// Writes one grade: an upsert on the record and the person that changes nothing when the same grade
-    /// arrives again, and otherwise keeps an entry and publishes one event.
-    async fn write_in(
-        &self,
-        conn: &mut PgConnection,
-        course: &Course,
-        stored: &Record,
-        write: &GradeWrite,
-        source: Source,
-        actor: Option<uuid::Uuid>,
-    ) -> Result<GradeChange> {
+    /// Fails unless grades may be written on a record: it is not derived, nor locked.
+    async fn require_writable_in(&self, conn: &mut PgConnection, stored: &Record) -> Result<()> {
         if matches!(stored.kind, RecordKind::CategoryTotal | RecordKind::CourseTotal)
-            || self.has_formula_in(&mut *conn, stored.id).await?
+            || self.has_formula_in(conn, stored.id).await?
         {
             return Err(Error::validation(
                 "records.record_derived",
@@ -258,27 +188,104 @@ impl Records {
         if stored.locked_at.is_some() {
             return Err(Error::conflict("records.locked"));
         }
-        let (raw, text, feedback) = checked(stored, write)?;
-        let counts = raw.map(|r| counted(stored, r));
-        let row = sqlx::query(sql(format!(
-            "insert into {t} (record_id, account_id, raw, \"final\", \"text\") values ($1, $2, $3, $4, $5)
-             on conflict (record_id, account_id) do update set raw = excluded.raw, \"text\" = excluded.\"text\",
-                 \"final\" = case when {t}.overridden then {t}.\"final\" else excluded.\"final\" end,
-                 version = {t}.version + 1, updated_at = now()
-             where {t}.locked_at is null
-                 and ({t}.raw is distinct from excluded.raw or {t}.\"text\" is distinct from excluded.\"text\")
-             returning {GRADE_COLUMNS}",
-            t = self.table("grade")
+        Ok(())
+    }
+
+    /// Whether a grader says something about the grade of a person that they did not say last.
+    async fn says_more_in(
+        &self,
+        conn: &mut PgConnection,
+        record: RecordId,
+        account: PrincipalId,
+        feedback: Option<&str>,
+    ) -> Result<bool> {
+        let Some(feedback) = feedback else {
+            return Ok(false);
+        };
+        let last: Option<String> = sqlx::query_scalar(sql(format!(
+            "select feedback from {} where record_id = $1 and account_id = $2 and feedback is not null
+             order by \"at\" desc, id desc limit 1",
+            self.table("entry")
         )))
-        .bind(stored.id.as_uuid())
-        .bind(write.account.as_uuid())
-        .bind(raw)
-        .bind(counts)
-        .bind(text.as_deref())
-        .fetch_optional(&mut *conn)
+        .bind(record.as_uuid())
+        .bind(account.as_uuid())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?;
-        if let Some(row) = row {
+        Ok(last.as_deref() != Some(feedback))
+    }
+
+    /// Writes grades on a record that takes them, each an upsert on the record and the person that changes nothing when
+    /// the same grade arrives again, and otherwise keeps an entry and publishes one event. New feedback on the same
+    /// grade is a change of its own. A write without a grade takes away the one there is, never an override.
+    async fn write_in(
+        &self,
+        conn: &mut PgConnection,
+        course: &Course,
+        stored: &Record,
+        writes: &[GradeWrite],
+        source: Source,
+        actor: Option<uuid::Uuid>,
+    ) -> Result<Vec<GradeChange>> {
+        self.require_writable_in(&mut *conn, stored).await?;
+        let mut changes = Vec::with_capacity(writes.len());
+        for write in writes {
+            let (raw, text, feedback) = checked(stored, write)?;
+            if takes_away(write)
+                && feedback.is_none()
+                && self
+                    .grade_in(conn, stored.id, write.account, true)
+                    .await?
+                    .is_none()
+            {
+                changes.push(GradeChange {
+                    grade: ungraded(stored.id, write.account),
+                    changed: false,
+                });
+                continue;
+            }
+            let counts = raw.map(|r| counted(stored, r));
+            let row = sqlx::query(sql(format!(
+                "insert into {t} (record_id, account_id, raw, \"final\", \"text\") values ($1, $2, $3, $4, $5)
+                 on conflict (record_id, account_id) do update set raw = excluded.raw, \"text\" = excluded.\"text\",
+                     \"final\" = case when {t}.overridden then {t}.\"final\" else excluded.\"final\" end,
+                     version = {t}.version + 1, updated_at = now()
+                 where {t}.locked_at is null
+                     and ({t}.raw is distinct from excluded.raw or {t}.\"text\" is distinct from excluded.\"text\")
+                 returning {GRADE_COLUMNS}",
+                t = self.table("grade")
+            )))
+            .bind(stored.id.as_uuid())
+            .bind(write.account.as_uuid())
+            .bind(raw)
+            .bind(counts)
+            .bind(text.as_deref())
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?;
+            let written = if let Some(row) = row {
+                grade(&row)
+            } else {
+                let current = self
+                    .grade_in(conn, stored.id, write.account, true)
+                    .await?
+                    .ok_or_else(|| Error::internal("records.grade_missing"))?;
+                let said = self
+                    .says_more_in(conn, stored.id, write.account, feedback.as_deref())
+                    .await?;
+                let differs = current.raw != raw || current.text != text;
+                if current.locked_at.is_some() && (differs || said) {
+                    return Err(Error::conflict("records.locked"));
+                }
+                if !said {
+                    changes.push(GradeChange {
+                        grade: current,
+                        changed: false,
+                    });
+                    continue;
+                }
+                current
+            };
             self.add_entry_in(
                 conn,
                 stored.id,
@@ -288,36 +295,25 @@ impl Records {
                 actor,
             )
             .await?;
-            self.publish_in(
-                conn,
-                events::GRADE_CHANGED,
-                course,
-                stored.id,
-                Some(write.account),
-                actor,
-            )
-            .await?;
-            self.queue_in(conn, course.id, &[write.account]).await?;
-            return Ok(GradeChange {
-                grade: grade(&row),
+            changes.push(GradeChange {
+                grade: written,
                 changed: true,
             });
         }
-        let current = self
-            .grade_in(conn, stored.id, write.account, false)
-            .await?
-            .ok_or_else(|| Error::internal("records.grade_missing"))?;
-        if current.locked_at.is_some() && (current.raw != raw || current.text != text) {
-            return Err(Error::conflict("records.locked"));
-        }
-        Ok(GradeChange {
-            grade: current,
-            changed: false,
-        })
+        let people: Vec<PrincipalId> = changes
+            .iter()
+            .filter(|c| c.changed)
+            .map(|c| c.grade.account)
+            .collect();
+        let about: Vec<(RecordId, PrincipalId)> = people.iter().map(|p| (stored.id, *p)).collect();
+        self.publish_grades_in(conn, events::GRADE_CHANGED, course, &about, actor)
+            .await?;
+        self.queue_in(conn, course.id, &people).await?;
+        Ok(changes)
     }
 
     /// Sets the grades of people on a record, all or none; needs `records.grade` in the course. The same
-    /// grade sent twice changes nothing.
+    /// grade sent twice changes nothing, and one without a number nor a text takes away the grade given.
     ///
     /// # Errors
     ///
@@ -336,25 +332,34 @@ impl Records {
                 vec![problem("grades", "max")],
             ));
         }
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, GRADE, course.scope).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, GRADE).await?;
         let source = if source == Source::Import {
             Source::Import
         } else {
             Source::Teacher
         };
-        let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, record, true).await?;
-        let mut changes = Vec::with_capacity(writes.len());
-        for write in &writes {
-            changes.push(
-                self.write_in(&mut tx, &course, &stored, write, source, principal(actor))
-                    .await?,
-            );
-        }
+        let changes = self
+            .write_in(&mut tx, &course, &stored, &writes, source, principal(actor))
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(changes)
+    }
+
+    /// Starts a change of the grades of a record by someone who holds a permission in its course. The record stays as
+    /// it is until the change ends, while others may still grade on it.
+    async fn grading(
+        &self,
+        actor: &Actor,
+        record: RecordId,
+        permission: &str,
+    ) -> Result<(kampus_db::Transaction, Record, Course)> {
+        let mut tx = self.db.begin().await?;
+        let stored = self.record_in(&mut tx, record, Lock::Keep).await?;
+        let course = self.courses.course_in(&mut tx, stored.course).await?;
+        self.access
+            .require_in(&mut tx, actor, permission, course.scope)
+            .await?;
+        Ok((tx, stored, course))
     }
 
     /// Sets the grade an activity gives to a person. It is meant for the module that provides the
@@ -364,14 +369,16 @@ impl Records {
     ///
     /// `not_found`, `validation`, `conflict` (`records.locked`).
     pub async fn submit_activity_grade(&self, record: RecordId, write: GradeWrite) -> Result<GradeChange> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
         let mut tx = self.db.begin().await?;
-        let change = self
-            .write_in(&mut tx, &course, &stored, &write, Source::Activity, None)
+        let stored = self.record_in(&mut tx, record, Lock::Keep).await?;
+        let course = self.courses.course_in(&mut tx, stored.course).await?;
+        let mut changes = self
+            .write_in(&mut tx, &course, &stored, &[write], Source::Activity, None)
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(change)
+        changes
+            .pop()
+            .ok_or_else(|| Error::internal("records.grade_missing"))
     }
 
     /// Overrides the grade of a person with a value that wins over later activity grades until it is
@@ -389,18 +396,20 @@ impl Records {
         value: Decimal,
         feedback: Option<&str>,
     ) -> Result<GradeChange> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, OVERRIDE, course.scope).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
         let counted_value = value.round_dp(5);
-        if !fits_grade(value) || counted_value < stored.min || counted_value > stored.max {
-            return Err(Error::validation(
-                "records.grade_invalid",
-                vec![problem("value", "range")],
-            ));
+        let mut problems = Vec::new();
+        let fits = fits_grade(value) && counted_value >= stored.min && counted_value <= stored.max;
+        match stored.grade_type {
+            GradeType::Value if !fits => problems.push(problem("value", "range")),
+            GradeType::Scale if !fits || !value.fract().is_zero() => problems.push(problem("value", "item")),
+            GradeType::Text => problems.push(problem("value", "text")),
+            GradeType::Value | GradeType::Scale => {}
         }
-        let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, record, true).await?;
+        let feedback = feedback_of(feedback, &mut problems);
+        if !problems.is_empty() {
+            return Err(Error::validation("records.grade_invalid", problems));
+        }
         if stored.locked_at.is_some() {
             return Err(Error::conflict("records.locked"));
         }
@@ -409,7 +418,10 @@ impl Records {
             if current.locked_at.is_some() {
                 return Err(Error::conflict("records.locked"));
             }
-            if current.overridden && current.final_value == Some(counted_value) {
+            let said = self
+                .says_more_in(&mut tx, record, account, feedback.as_deref())
+                .await?;
+            if current.overridden && current.final_value == Some(counted_value) && !said {
                 return Ok(GradeChange {
                     grade: current.clone(),
                     changed: false,
@@ -429,12 +441,11 @@ impl Records {
         .fetch_one(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        let feedback = feedback.map(str::trim).filter(|f| !f.is_empty());
         self.add_entry_in(
             &mut tx,
             record,
             account,
-            (Some(counted_value), None, feedback),
+            (Some(counted_value), None, feedback.as_deref()),
             Source::Teacher,
             principal(actor),
         )
@@ -468,11 +479,7 @@ impl Records {
         record: RecordId,
         account: PrincipalId,
     ) -> Result<GradeChange> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, OVERRIDE, course.scope).await?;
-        let mut tx = self.db.begin().await?;
-        let stored = self.record_in(&mut tx, record, true).await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
@@ -486,7 +493,13 @@ impl Records {
         if stored.locked_at.is_some() || current.locked_at.is_some() {
             return Err(Error::conflict("records.locked"));
         }
-        let counts = current.raw.map(|r| counted(&stored, r));
+        // The raw grade of a total or of a formula is what the recalculation computed, already within its range.
+        let derived = stored.total_of.is_some() || self.has_formula_in(&mut tx, record).await?;
+        let counts = if derived {
+            current.raw
+        } else {
+            current.raw.map(|r| counted(&stored, r))
+        };
         let row = sqlx::query(sql(format!(
             "update {} set \"final\" = $3, overridden = false, version = version + 1, updated_at = now()
              where record_id = $1 and account_id = $2 returning {GRADE_COLUMNS}",
@@ -537,10 +550,7 @@ impl Records {
         account: PrincipalId,
         locked: bool,
     ) -> Result<Grade> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, LOCK, course.scope).await?;
-        let mut tx = self.db.begin().await?;
+        let (mut tx, _, course) = self.grading(actor, record, LOCK).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
@@ -607,7 +617,7 @@ impl Records {
     ///
     /// # Errors
     ///
-    /// `not_found` (`records.grade_not_found`), `permission_denied`.
+    /// `not_found` (`records.grade_not_found`), `permission_denied`, `conflict` (`records.locked`).
     pub async fn set_grade_excluded(
         &self,
         actor: &Actor,
@@ -615,16 +625,16 @@ impl Records {
         account: PrincipalId,
         excluded: bool,
     ) -> Result<Grade> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.access.require(actor, OVERRIDE, course.scope).await?;
-        let mut tx = self.db.begin().await?;
+        let (mut tx, stored, course) = self.grading(actor, record, OVERRIDE).await?;
         let current = self
             .grade_in(&mut tx, record, account, true)
             .await?
             .ok_or_else(|| Error::not_found("records.grade_not_found"))?;
         if current.excluded == excluded {
             return Ok(current);
+        }
+        if stored.locked_at.is_some() || current.locked_at.is_some() {
+            return Err(Error::conflict("records.locked"));
         }
         let row = sqlx::query(sql(format!(
             "update {} set excluded = $3, version = version + 1, updated_at = now()
@@ -650,278 +660,4 @@ impl Records {
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(grade(&row))
     }
-
-    /// The grades of some people in a course, all of them.
-    async fn grades_in_course(&self, course: CourseId, accounts: &[uuid::Uuid]) -> Result<Vec<Grade>> {
-        let rows = sqlx::query(sql(format!(
-            "select g.record_id, g.account_id, g.raw, g.\"final\", g.\"text\", g.overridden, g.excluded,
-             g.hidden_until, g.locked_at, g.version from {} g join {} r on r.id = g.record_id
-             where r.course_id = $1 and g.account_id = any($2) order by g.account_id, r.sort_key, g.record_id",
-            self.table("grade"),
-            self.table("record")
-        )))
-        .bind(course.as_uuid())
-        .bind(accounts)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows.iter().map(grade).collect())
-    }
-
-    /// The grades the viewer may see out of those of some people: what is hidden from them is left out, and
-    /// so is a total that adds up something hidden, so a hidden grade never leaks through a total. The
-    /// grades must be all those of each person in the course.
-    async fn visible_grades(&self, viewer: &Viewer, course: CourseId, all: Vec<Grade>) -> Result<Vec<Grade>> {
-        let rows = sqlx::query(sql(format!(
-            "select {RECORD_COLUMNS} from {} where course_id = $1",
-            self.table("record")
-        )))
-        .bind(course.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let records: HashMap<RecordId, Record> = rows.iter().map(record).map(|r| (r.id, r)).collect();
-        let hidden_totals = if viewer.hidden {
-            HashSet::new()
-        } else {
-            let categories = sqlx::query(sql(format!(
-                "select {CATEGORY_COLUMNS} from {} where course_id = $1",
-                self.table("category")
-            )))
-            .bind(course.as_uuid())
-            .fetch_all(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            let categories: Vec<Category> = categories.iter().map(category).collect();
-            totals_with_hidden(&categories, &records, &all)
-        };
-        Ok(all
-            .into_iter()
-            .filter(|g| {
-                records.get(&g.record).is_some_and(|r| viewer.sees(r, g))
-                    && !hidden_totals.contains(&(g.account, g.record))
-            })
-            .collect())
-    }
-
-    /// One grade with its entries, as the actor may see it: their own when it is shown, anyone's with
-    /// `records.view_all`, hidden ones only with `records.view_hidden`.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` (`records.grade_not_found`) for a grade that does not exist or that the actor may not see.
-    pub async fn grade_detail(
-        &self,
-        actor: &Actor,
-        record: RecordId,
-        account: PrincipalId,
-    ) -> Result<Detail> {
-        let stored = self.stored_record(record).await?;
-        let course = self.courses.course(stored.course).await?;
-        self.require_view(actor, &course).await?;
-        let viewer = self.viewer(actor, &course).await?;
-        let all = self.grades_in_course(course.id, &[account.as_uuid()]).await?;
-        let found = self
-            .visible_grades(&viewer, course.id, all)
-            .await?
-            .into_iter()
-            .find(|g| g.record == record)
-            .ok_or_else(|| Error::not_found("records.grade_not_found"))?;
-        let rows = sqlx::query(sql(format!(
-            "select id, record_id, account_id, raw, \"text\", feedback, source, actor, \"at\" from {}
-             where record_id = $1 and account_id = $2 order by \"at\", id",
-            self.table("entry")
-        )))
-        .bind(record.as_uuid())
-        .bind(account.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(Detail {
-            grade: found,
-            entries: rows.iter().map(entry).collect(),
-        })
-    }
-
-    /// The grades a person has in a course that the actor may not see, for modules that tell what a grade
-    /// decides and must keep quiet about what is hidden: someone who may read no grades there sees none of them.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an unknown course, `unavailable` when the database fails.
-    pub async fn hidden_grades(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        account: PrincipalId,
-    ) -> Result<HiddenGrades> {
-        let found = self.courses.course(course).await?;
-        let viewer = self.viewer(actor, &found).await?;
-        let all = self.grades_in_course(found.id, &[account.as_uuid()]).await?;
-        let graded: HashSet<RecordId> = all.iter().map(|g| g.record).collect();
-        let seen: HashSet<RecordId> = self
-            .visible_grades(&viewer, found.id, all)
-            .await?
-            .into_iter()
-            .map(|g| g.record)
-            .collect();
-        let records: HashSet<RecordId> = graded.difference(&seen).copied().collect();
-        let ids: Vec<uuid::Uuid> = records.iter().map(RecordId::as_uuid).collect();
-        let modules: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where id = any($1) and course_module_id is not null",
-            self.table("record")
-        )))
-        .bind(&ids)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(HiddenGrades {
-            records,
-            modules: modules
-                .into_iter()
-                .map(kampus_activities::ModuleId::from_uuid)
-                .collect(),
-        })
-    }
-
-    /// The grades of a person in a course that the actor may see; a person sees their own, and someone with
-    /// `records.view_all` sees anyone's.
-    ///
-    /// # Errors
-    ///
-    /// `not_found`, `permission_denied`.
-    pub async fn grades_for(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        account: PrincipalId,
-    ) -> Result<Vec<Grade>> {
-        let course = self.courses.course(course).await?;
-        self.require_view(actor, &course).await?;
-        let viewer = self.viewer(actor, &course).await?;
-        let all = self.grades_in_course(course.id, &[account.as_uuid()]).await?;
-        self.visible_grades(&viewer, course.id, all).await
-    }
-
-    /// A page of the grader report: the people with grades in a course, each with the grades the actor may
-    /// see, ordered by person; needs `records.view_all`. The grades of people who no longer take part stay,
-    /// and they are left out unless `include_inactive` asks for them, marked as not active.
-    ///
-    /// # Errors
-    ///
-    /// `not_found`, `permission_denied`.
-    pub async fn grader_report(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        limit: i64,
-        after: Option<PrincipalId>,
-        include_inactive: bool,
-    ) -> Result<Report> {
-        let course = self.courses.course(course).await?;
-        if !self.courses.sees(actor, course.scope).await? {
-            return Err(Error::not_found("courses.course_not_found"));
-        }
-        self.access.require(actor, VIEW_ALL, course.scope).await?;
-        let viewer = self.viewer(actor, &course).await?;
-        let limit = usize::try_from(limit.clamp(1, PAGE_LIMIT)).unwrap_or(1);
-        let mut chosen: Vec<(uuid::Uuid, bool)> = Vec::new();
-        let mut cursor = after.map(|a| a.as_uuid());
-        let mut exhausted = false;
-        while chosen.len() <= limit && !exhausted {
-            let candidates: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                "select distinct g.account_id from {} g join {} r on r.id = g.record_id
-                 where r.course_id = $1 and ($2::uuid is null or g.account_id > $2) order by g.account_id limit $3",
-                self.table("grade"),
-                self.table("record")
-            )))
-            .bind(course.id.as_uuid())
-            .bind(cursor)
-            .bind(i64::try_from(limit + 1).unwrap_or(PAGE_LIMIT))
-            .fetch_all(self.db.pool())
-            .await
-            .map_err(kampus_db::classify)?;
-            exhausted = candidates.len() <= limit;
-            cursor = candidates.last().copied();
-            for id in candidates {
-                let active = self
-                    .courses
-                    .takes_part(course.id, PrincipalId::from_uuid(id))
-                    .await?;
-                if active || include_inactive {
-                    chosen.push((id, active));
-                }
-            }
-        }
-        let more = chosen.len() > limit;
-        chosen.truncate(limit);
-        let page: Vec<uuid::Uuid> = chosen.iter().map(|(id, _)| *id).collect();
-        let all = self.grades_in_course(course.id, &page).await?;
-        let mut report: Vec<ReportRow> = chosen
-            .iter()
-            .map(|(id, active)| ReportRow {
-                account: PrincipalId::from_uuid(*id),
-                active: *active,
-                grades: Vec::new(),
-            })
-            .collect();
-        for found in self.visible_grades(&viewer, course.id, all).await? {
-            if let Some(row) = report.iter_mut().find(|r| r.account == found.account) {
-                row.grades.push(found);
-            }
-        }
-        let next = if more {
-            report.last().map(|r| r.account)
-        } else {
-            None
-        };
-        Ok(Report { rows: report, next })
-    }
-}
-
-/// The totals each person may not see because they add up a record or a grade that is hidden: a total
-/// contains every record of its category and of the categories below it.
-fn totals_with_hidden(
-    categories: &[Category],
-    records: &HashMap<RecordId, Record>,
-    grades: &[Grade],
-) -> HashSet<(PrincipalId, RecordId)> {
-    let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
-    let hidden_grades: HashSet<(PrincipalId, RecordId)> = grades
-        .iter()
-        .filter(|g| g.hidden_until.is_some_and(|until| until > now))
-        .map(|g| (g.account, g.record))
-        .collect();
-    let mut below: HashMap<CategoryId, Vec<CategoryId>> = HashMap::new();
-    for category in categories {
-        if let Some(parent) = category.parent {
-            below.entry(parent).or_default().push(category.id);
-        }
-    }
-    let people: HashSet<PrincipalId> = grades.iter().map(|g| g.account).collect();
-    let mut hidden = HashSet::new();
-    for total in records.values().filter(|r| r.total_of.is_some()) {
-        let Some(root) = total.total_of else { continue };
-        let mut inside = vec![root];
-        let mut next = 0;
-        while next < inside.len() {
-            if let Some(children) = below.get(&inside[next]) {
-                inside.extend(children.iter().copied());
-            }
-            next += 1;
-        }
-        let contained: Vec<&Record> = records
-            .values()
-            .filter(|r| r.category.is_some_and(|c| inside.contains(&c)))
-            .collect();
-        let hidden_for_all = contained
-            .iter()
-            .any(|r| r.hidden_until.is_some_and(|until| until > now));
-        for person in &people {
-            if hidden_for_all || contained.iter().any(|r| hidden_grades.contains(&(*person, r.id))) {
-                hidden.insert((*person, total.id));
-            }
-        }
-    }
-    hidden
 }

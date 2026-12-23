@@ -445,3 +445,84 @@ async fn the_grader_report_pages_through_the_people_with_grades() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_grade_given_by_mistake_is_taken_away() {
+    let w = world().await;
+    let quiz = record(&w, 10).await;
+    let empty = GradeWrite {
+        raw: None,
+        ..write(&w, &w.lea, 0)
+    };
+    let set = async |write: GradeWrite| {
+        w.records
+            .set_grades(&w.admin, quiz.id, vec![write], Source::Teacher)
+            .await
+            .map(|mut changes| changes.remove(0))
+    };
+    let total = async || {
+        w.records.recalculate().await.unwrap();
+        let grades = w
+            .records
+            .grades_for(&w.lea, w.course.id, who(&w.lea))
+            .await
+            .unwrap();
+        grades
+            .iter()
+            .find(|g| g.record != quiz.id)
+            .and_then(|g| g.final_value)
+    };
+    let nothing = set(empty.clone()).await.unwrap();
+    assert!(!nothing.changed, "there was no grade to take away");
+    assert!(
+        w.records
+            .grade_detail(&w.admin, quiz.id, who(&w.lea))
+            .await
+            .is_err(),
+        "nor is one kept"
+    );
+
+    set(write(&w, &w.lea, 7)).await.unwrap();
+    assert!(total().await.is_some());
+    let taken = set(empty.clone()).await.unwrap();
+    assert!(taken.changed);
+    assert_eq!((taken.grade.raw, taken.grade.final_value), (None, None));
+    assert_eq!(total().await, None, "the totals count without it");
+    assert!(!set(empty.clone()).await.unwrap().changed);
+    let detail = w
+        .records
+        .grade_detail(&w.admin, quiz.id, who(&w.lea))
+        .await
+        .unwrap();
+    assert_eq!(
+        detail.entries.iter().map(|e| e.raw).collect::<Vec<_>>(),
+        [Some(Decimal::from(7)), None],
+        "the history says it was taken away"
+    );
+
+    set(write(&w, &w.lea, 6)).await.unwrap();
+    w.records
+        .override_grade(&w.admin, quiz.id, who(&w.lea), Decimal::from(9), None)
+        .await
+        .unwrap();
+    let under = set(empty.clone()).await.unwrap();
+    assert_eq!(
+        (under.grade.raw, under.grade.final_value),
+        (None, Some(Decimal::from(9))),
+        "an override counts until it is removed"
+    );
+    let cleared = w
+        .records
+        .clear_override(&w.admin, quiz.id, who(&w.lea))
+        .await
+        .unwrap();
+    assert_eq!(cleared.grade.final_value, None);
+
+    set(write(&w, &w.lea, 5)).await.unwrap();
+    w.records
+        .set_grade_locked(&w.admin, quiz.id, who(&w.lea), true)
+        .await
+        .unwrap();
+    assert_eq!(set(empty).await.unwrap_err().code(), "records.locked");
+    w.drop().await;
+}

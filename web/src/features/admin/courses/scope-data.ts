@@ -37,13 +37,10 @@
 
 import { optional } from "../../../api/server";
 import type { GrantView, Me, PermissionInfo, RoleView, ScopeSetting } from "../../../api/types";
-import { OUTLINES } from "../../../plugins/outlines.generated";
-import { WIDGETS } from "../../../plugins/widgets.generated";
+import INSTALLED from "../../../plugins/installed.generated.json";
+import { accountsById, NOBODY } from "../people/by-id";
 import type { OverrideView } from "../roles/ScopeOverrides";
 import type { ScopeTab } from "./scope-tabs";
-
-/** How many accounts are asked for by id at once. */
-const BY_IDS = 200;
 
 /** The data of a tab other than the details. */
 export interface ScopeData {
@@ -60,7 +57,7 @@ export interface ScopeData {
 export async function scopeData(campus: string, scope: string, tab: ScopeTab): Promise<ScopeData> {
   const none: ScopeData = { roles: [], grants: [], people: {}, overrides: [], permissions: [], settings: [], installed: {} };
   if (tab === "settings") {
-    return { ...none, settings: await optional<ScopeSetting[]>(`/settings/scopes/${scope}`, []), installed: { outline: Object.keys(OUTLINES), widget: Object.keys(WIDGETS) } };
+    return { ...none, settings: await optional<ScopeSetting[]>(`/settings/scopes/${scope}`, []), installed: INSTALLED };
   }
   if (tab === "permissions") {
     const [roles, overrides, permissions] = await Promise.all([
@@ -72,13 +69,8 @@ export async function scopeData(campus: string, scope: string, tab: ScopeTab): P
   }
   if (tab === "roles") {
     const [roles, grants] = await Promise.all([optional<RoleView[]>(`/access/scopes/${campus}/roles`, []), optional<GrantView[]>(`/access/scopes/${scope}/grants`, [])]);
-    const ids = [...new Set(grants.map((g) => g.principal))];
-    const pages = await Promise.all(
-      Array.from({ length: Math.ceil(ids.length / BY_IDS) }, (_, i) =>
-        optional<{ readonly items: readonly Me[] }>(`/identity/campuses/${campus}/accounts?limit=${BY_IDS}&ids=${ids.slice(i * BY_IDS, (i + 1) * BY_IDS).join(",")}`, { items: [] }),
-      ),
-    );
-    return { ...none, roles, grants, people: Object.fromEntries(pages.flatMap((page) => page.items).map((person) => [person.id, person])) };
+    const people = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));
+    return { ...none, roles, grants, people: Object.fromEntries(people) };
   }
   return none;
 }

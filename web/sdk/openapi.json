@@ -2008,6 +2008,46 @@
         ],
         "type": "object"
       },
+      "Display": {
+        "description": "How the grades of a course are shown, as its settings say.",
+        "properties": {
+          "decimals": {
+            "description": "The most decimals a number shows; it is rounded only to be shown.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DisplayKind",
+            "description": "As points, percentages or letters."
+          }
+        },
+        "required": [
+          "kind",
+          "decimals"
+        ],
+        "type": "object"
+      },
+      "DisplayKind": {
+        "description": "How a grade is shown: the number kept is always the same.",
+        "oneOf": [
+          {
+            "const": "points",
+            "description": "The grade as it is, in the range of its record.",
+            "type": "string"
+          },
+          {
+            "const": "percentage",
+            "description": "Its share of the range of its record.",
+            "type": "string"
+          },
+          {
+            "const": "letter",
+            "description": "The letter of that share, where the course has letters.",
+            "type": "string"
+          }
+        ]
+      },
       "Door": {
         "description": "What a person finds at the door of a course.",
         "properties": {
@@ -3992,6 +4032,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "time_zone": {
+            "description": "The time zone whose days it lasts, for whole days.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title": {
             "description": "Its title: the title of the entry or of the activity.",
             "type": "string"
@@ -5526,7 +5573,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Account"
+              "$ref": "#/components/schemas/Participant"
             },
             "type": "array"
           },
@@ -5550,7 +5597,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Conversation"
+              "$ref": "#/components/schemas/Account"
             },
             "type": "array"
           },
@@ -5574,7 +5621,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Message"
+              "$ref": "#/components/schemas/Conversation"
             },
             "type": "array"
           },
@@ -5593,6 +5640,30 @@
         "type": "object"
       },
       "Page4": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "Page5": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
           "items": {
@@ -7632,6 +7703,10 @@
             },
             "type": "array"
           },
+          "name": {
+            "description": "The name people read.",
+            "type": "string"
+          },
           "scope": {
             "description": "The scope it is defined in; it is available there and below.",
             "format": "uuid",
@@ -7647,6 +7722,7 @@
           "id",
           "scope",
           "code",
+          "name",
           "version",
           "items"
         ],
@@ -8488,11 +8564,18 @@
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "skipped": {
+            "description": "Members the course cannot take, such as an account of another campus.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "added",
-          "removed"
+          "removed",
+          "skipped"
         ],
         "type": "object"
       },
@@ -8954,17 +9037,42 @@
             },
             "type": "array"
           },
+          "display": {
+            "$ref": "#/components/schemas/Display",
+            "description": "How the grades of the course are shown."
+          },
+          "letters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterSet"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The letters that apply in the course, if any scope sets them."
+          },
           "records": {
             "description": "The grade records.",
             "items": {
               "$ref": "#/components/schemas/Record"
             },
             "type": "array"
+          },
+          "scales": {
+            "description": "The versions of the scales those records grade with, which may no longer be the ones offered to new records.",
+            "items": {
+              "$ref": "#/components/schemas/Scale"
+            },
+            "type": "array"
           }
         },
         "required": [
           "categories",
-          "records"
+          "records",
+          "scales",
+          "letters",
+          "display"
         ],
         "type": "object"
       },
@@ -9045,8 +9153,13 @@
             "type": "string"
           },
           "received": {
-            "description": "Whether the content arrived.",
+            "description": "Whether the content arrived whole and was accepted.",
             "type": "boolean"
+          },
+          "received_bytes": {
+            "description": "How much of the content arrived, in bytes: where the rest goes on from.",
+            "format": "int64",
+            "type": "integer"
           },
           "scope": {
             "description": "The scope it is for.",
@@ -9061,6 +9174,7 @@
           "name",
           "max_size",
           "received",
+          "received_bytes",
           "file",
           "expires_at"
         ],
@@ -24229,6 +24343,55 @@
         ]
       }
     },
+    "/enrol/courses/{id}/people": {
+      "get": {
+        "operationId": "get_enrol_courses_id_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the enrolments of a course by name (query `search`, `active`, `limit`, `after`)",
+        "tags": [
+          "enrol"
+        ]
+      }
+    },
     "/enrol/enrolment-instances/{id}": {
       "delete": {
         "operationId": "delete_enrol_enrolment_instances_id",
@@ -25551,7 +25714,7 @@
             "token": []
           }
         ],
-        "summary": "The content behind a signed link",
+        "summary": "The content behind a signed link; with Range, 206 and the part asked for",
         "tags": [
           "files"
         ]
@@ -26069,6 +26232,53 @@
       }
     },
     "/files/uploads/{id}": {
+      "get": {
+        "operationId": "get_files_uploads_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "An upload of the caller, with how much of its content arrived",
+        "tags": [
+          "files"
+        ]
+      },
       "post": {
         "operationId": "post_files_uploads_id",
         "parameters": [
@@ -26187,7 +26397,7 @@
             "token": []
           }
         ],
-        "summary": "Send the content of an open upload",
+        "summary": "Send the content of an open upload, or with Content-Range the part that goes on where the upload is",
         "tags": [
           "files"
         ]
@@ -28021,7 +28231,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/Page2"
                 }
               }
             },
@@ -30157,7 +30367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page2"
+                  "$ref": "#/components/schemas/Page3"
                 }
               }
             },
@@ -30431,7 +30641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page3"
+                  "$ref": "#/components/schemas/Page4"
                 }
               }
             },
@@ -31372,7 +31582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page4"
+                  "$ref": "#/components/schemas/Page5"
                 }
               }
             },
@@ -34374,7 +34584,7 @@
             "token": []
           }
         ],
-        "summary": "The tree of categories and grade records of a course",
+        "summary": "The categories and grade records of a course, with the scales and letters they use and how grades are shown",
         "tags": [
           "records"
         ]
@@ -35576,7 +35786,7 @@
                         },
                         "raw": {
                           "default": null,
-                          "description": "The grade, for a numeric record.",
+                          "description": "The grade, for a record graded with numbers or with a scale. Without it nor a text, the grade given is taken\naway.",
                           "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$",
                           "type": [
                             "string",
@@ -36427,7 +36637,203 @@
         ]
       }
     },
+    "/records/records/{id}/move": {
+      "post": {
+        "operationId": "post_records_records_id_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Where a grade record goes.",
+                "properties": {
+                  "category": {
+                    "default": null,
+                    "description": "The category; the root of the course when left out.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "description": "Where among the records of the category.",
+                    "oneOf": [
+                      {
+                        "description": "First.",
+                        "properties": {
+                          "at": {
+                            "const": "first",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Last.",
+                        "properties": {
+                          "at": {
+                            "const": "last",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Right after a sibling.",
+                        "properties": {
+                          "at": {
+                            "const": "after",
+                            "type": "string"
+                          },
+                          "sibling": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "sibling"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Right before a sibling.",
+                        "properties": {
+                          "at": {
+                            "const": "before",
+                            "type": "string"
+                          },
+                          "sibling": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "sibling"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Move a grade record to another category and/or place",
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/records/scopes/{id}/letters": {
+      "delete": {
+        "operationId": "delete_records_scopes_id_letters",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Remove the letters of a scope, so those of the scope above apply",
+        "tags": [
+          "records"
+        ]
+      },
       "get": {
         "operationId": "get_records_scopes_id_letters",
         "parameters": [
@@ -36657,11 +37063,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "A scale to define.",
+                "description": "What a scale is defined with.",
                 "properties": {
                   "code": {
-                    "description": "Its code.",
-                    "type": "string"
+                    "default": null,
+                    "description": "The code of the scale this is a new version of; without one, the scale is new and its code comes from its name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "items": {
                     "description": "Its items, from the lowest to the highest.",
@@ -36669,10 +37079,14 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "name": {
+                    "default": "",
+                    "description": "The name people read, of 1 to 60 characters.",
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "code",
                   "items"
                 ],
                 "type": "object"
@@ -36712,6 +37126,65 @@
           }
         ],
         "summary": "Define a scale in a scope",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/records/scopes/{id}/scales/{code}": {
+      "delete": {
+        "operationId": "delete_records_scopes_id_scales_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Stop offering a scale a scope defines; what is graded with it keeps it",
         "tags": [
           "records"
         ]

@@ -36,11 +36,11 @@
 //! categories, and taken through their lifecycle, draft, published, archived and deletion scheduled.
 
 use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, ErrorKind, FieldError, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
-use super::{check_version, instant, optional, required, taken, valid, visibility_of, window_of};
+use super::{arrange_in, check_version, instant, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
 use crate::support::fold::folded;
 use crate::support::sort_key;
@@ -489,7 +489,8 @@ impl Courses {
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails; a course that fails is retried on the next run.
+    /// `unavailable` when the database fails, or the error of the last course that failed once the others are done; it
+    /// is tried again on the next run.
     pub async fn run_due_deletions(&self) -> Result<usize> {
         let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select id from {} where state = 'deletion_scheduled' and deletion_due_at <= now() order by deletion_due_at, id",
@@ -499,36 +500,48 @@ impl Courses {
         .await
         .map_err(kampus_db::classify)?;
         let mut deleted = 0;
+        let mut failed: Option<Error> = None;
         for id in due {
-            let mut tx = self.db.begin().await?;
-            let course = self
-                .read_course_in(&mut tx, CourseId::from_uuid(id), true)
-                .await?;
-            if course.state != CourseState::DeletionScheduled {
-                continue;
+            match self.delete_due(CourseId::from_uuid(id)).await {
+                Ok(done) => deleted += usize::from(done),
+                Err(error) => {
+                    tracing::error!(course = %id, %error, "a course whose deletion is due could not be deleted");
+                    failed = Some(error);
+                }
             }
-            // The rows of its files go with its scope by cascade, which counts nothing.
-            if let Some(files) = &self.files {
-                files.detach_within_in(&mut tx, course.scope).await?;
-            }
-            sqlx::query(sql(format!("delete from {} where id = $1", self.table("course"))))
-                .bind(id)
-                .execute(&mut *tx)
-                .await
-                .map_err(kampus_db::classify)?;
-            self.access.delete_scope_in(&mut tx, course.scope).await?;
-            self.publish_in(
-                &mut tx,
-                crate::events::COURSE_DELETED,
-                &course,
-                None,
-                serde_json::json!({ "course": course.id }),
-            )
-            .await?;
-            tx.commit().await.map_err(kampus_db::classify)?;
-            deleted += 1;
         }
-        Ok(deleted)
+        failed.map_or(Ok(deleted), Err)
+    }
+
+    /// Deletes a course whose scheduled deletion is due; false when someone cancelled it or it is gone meanwhile.
+    async fn delete_due(&self, id: CourseId) -> Result<bool> {
+        let mut tx = self.db.begin().await?;
+        let course = match self.read_course_in(&mut tx, id, true).await {
+            Ok(course) if course.state == CourseState::DeletionScheduled => course,
+            Ok(_) => return Ok(false),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error),
+        };
+        // The rows of its files go with its scope by cascade, which counts nothing.
+        if let Some(files) = &self.files {
+            files.detach_within_in(&mut tx, course.scope).await?;
+        }
+        sqlx::query(sql(format!("delete from {} where id = $1", self.table("course"))))
+            .bind(id.as_uuid())
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+        self.access.delete_scope_in(&mut tx, course.scope).await?;
+        self.publish_in(
+            &mut tx,
+            crate::events::COURSE_DELETED,
+            &course,
+            None,
+            serde_json::json!({ "course": course.id }),
+        )
+        .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(true)
     }
 
     /// Requires `courses.course.delete`, which the owners of the course hold as owners.
@@ -540,7 +553,7 @@ impl Courses {
             )))
             .bind(course.id.as_uuid())
             .bind(p.as_uuid())
-            .fetch_one(conn)
+            .fetch_one(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
             if owner {
@@ -548,7 +561,7 @@ impl Courses {
             }
         }
         self.access
-            .require_while_frozen(actor, COURSE_DELETE, course.scope)
+            .require_while_frozen_in(conn, actor, COURSE_DELETE, course.scope)
             .await
     }
 
@@ -579,6 +592,7 @@ impl Courses {
         category: CategoryId,
         moving: Option<CourseId>,
     ) -> Result<Vec<(CourseId, String)>> {
+        arrange_in(&mut *conn, category).await?;
         let rows = sqlx::query(sql(format!(
             "select id, sort_key from {} where category_id = $1 and id is distinct from $2 order by sort_key",
             self.table("course")

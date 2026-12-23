@@ -45,6 +45,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkAdapters } from './adapters.mjs';
 import { checkArchitecture } from './architecture.mjs';
+import { checkBoundary } from './boundary.mjs';
 import { checkConnections } from './connections.mjs';
 import { checkDesign } from './design.mjs';
 import { checkHeaders } from './headers.mjs';
@@ -55,7 +56,7 @@ import { checkVersions, workspaceVersion } from './versions.mjs';
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const root = process.cwd();
-const ignored = new Set(['.git', 'node_modules', 'target', '.svelte-kit']);
+const ignored = new Set(['.git', 'node_modules', 'target', '.next', '.e2e-results', '.svelte-kit']);
 
 /**
  * Lists every file of the tree, relative to the root.
@@ -100,6 +101,7 @@ const results = [
   checkConnections(root),
   checkPlugins(root),
   checkDesign(root),
+  checkBoundary(root),
   checkAdapters(root, { fix: args.includes('--fix'), author: option('--author') ?? process.env.KAMPUS_AUTHOR ?? 'unknown', since: workspaceVersion(root) ?? '0.1.0' }),
   checkModules(root, { fix: args.includes('--fix'), author: option('--author') ?? process.env.KAMPUS_AUTHOR ?? 'unknown', since: workspaceVersion(root) ?? '0.1.0' }),
 ];

@@ -183,12 +183,14 @@ impl Calendar {
         Ok(entry(&row))
     }
 
-    /// Whether an actor sees an entry: in a scope with `calendar.view` there, and for a group as one of its
+    /// Whether an actor sees an entry: in a scope they see with `calendar.view` there, and for a group as one of its
     /// members or with `calendar.manage`; a personal one only its owner, never through an API token.
-    pub(crate) async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
+    async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
         match (found.scope, found.owner) {
             (Some(scope), _) => {
-                if !self.access.check(actor, VIEW, scope).await?.allowed {
+                if !self.access.check(actor, VIEW, scope).await?.allowed
+                    || !self.courses.sees(actor, scope).await?
+                {
                     return Ok(false);
                 }
                 let Some(group) = found.group else {
@@ -200,25 +202,30 @@ impl Calendar {
                 let Some(account) = person(actor) else {
                     return Ok(false);
                 };
-                let course = self.courses.group(group).await?.course;
-                Ok(self.courses.groups_of(course, account).await?.contains(&group))
+                let mine = self.courses.memberships_of(account).await?;
+                Ok(mine.iter().any(|(g, _)| *g == group))
             }
             (None, Some(owner)) => Ok(person(actor) == Some(owner) && person_only().is_ok()),
             (None, None) => Ok(false),
         }
     }
 
-    /// Fails unless the actor may change an entry.
-    async fn require_changing(&self, actor: &Actor, found: &Entry) -> Result<()> {
+    /// Fails unless the actor may change an entry, checked on the connection of the change.
+    async fn require_changing(&self, conn: &mut PgConnection, actor: &Actor, found: &Entry) -> Result<()> {
         match (found.scope, found.owner) {
-            (Some(scope), _) => self.access.require(actor, MANAGE, scope).await,
+            (Some(scope), _) => self.access.require_in(conn, actor, MANAGE, scope).await,
             (None, Some(owner)) if person(actor) == Some(owner) => person_only(),
             _ => Err(Error::not_found("calendar.entry_not_found")),
         }
     }
 
     /// Checks that a group is of the course the entry is in.
-    async fn check_group(&self, scope: Option<ScopeId>, group: Option<GroupId>) -> Result<()> {
+    async fn check_group(
+        &self,
+        conn: &mut PgConnection,
+        scope: Option<ScopeId>,
+        group: Option<GroupId>,
+    ) -> Result<()> {
         let Some(group) = group else { return Ok(()) };
         let wrong = || {
             Error::validation(
@@ -227,8 +234,8 @@ impl Calendar {
             )
         };
         let Some(scope) = scope else { return Err(wrong()) };
-        let found = self.courses.group(group).await.map_err(|_| wrong())?;
-        if self.courses.course(found.course).await?.scope == scope {
+        let found = self.courses.group_in(conn, group).await.map_err(|_| wrong())?;
+        if self.courses.course_in(conn, found.course).await?.scope == scope {
             Ok(())
         } else {
             Err(wrong())
@@ -274,8 +281,8 @@ impl Calendar {
             Some(person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?)
         };
         let ok = checked(&fields)?;
-        self.check_group(scope, fields.group).await?;
         let mut tx = self.db.begin().await?;
+        self.check_group(&mut tx, scope, fields.group).await?;
         let row = sqlx::query(sql(format!(
             "insert into {} (id, scope_id, owner_id, author, title, description, starts_at, ends_at, time_zone,
              all_day, recurrence, group_id)
@@ -332,17 +339,19 @@ impl Calendar {
         fields: EntryFields,
         expected_version: Option<i32>,
     ) -> Result<Entry> {
+        let ok = checked(&fields)?;
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
-        self.require_changing(actor, &stored).await?;
+        self.require_changing(&mut tx, actor, &stored).await?;
         if expected_version.is_some_and(|v| v != stored.version) {
             return Err(
                 Error::new(ErrorKind::PreconditionFailed, "calendar.entry_changed")
                     .with_param("version", stored.version.to_string()),
             );
         }
-        let ok = checked(&fields)?;
-        self.check_group(stored.scope, fields.group).await?;
+        if fields.group != stored.group {
+            self.check_group(&mut tx, stored.scope, fields.group).await?;
+        }
         let row = sqlx::query(sql(format!(
             "update {} set title = $2, description = $3, starts_at = $4, ends_at = $5, time_zone = $6,
              all_day = $7, recurrence = $8, group_id = $9, version = version + 1 where id = $1 returning {COLUMNS}",
@@ -375,7 +384,7 @@ impl Calendar {
     pub async fn delete_entry(&self, actor: &Actor, id: EntryId) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
-        self.require_changing(actor, &stored).await?;
+        self.require_changing(&mut tx, actor, &stored).await?;
         sqlx::query(sql(format!("delete from {} where id = $1", self.table("entry"))))
             .bind(id.as_uuid())
             .execute(&mut *tx)
@@ -402,7 +411,7 @@ impl Calendar {
     ) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
-        self.require_changing(actor, &stored).await?;
+        self.require_changing(&mut tx, actor, &stored).await?;
         let wrong = |field: &str| {
             Error::validation(
                 "calendar.occurrence_invalid",
@@ -463,7 +472,7 @@ impl Calendar {
     pub async fn restore_occurrence(&self, actor: &Actor, id: EntryId, occurrence: Timestamp) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let stored = self.stored(&mut tx, id, true).await?;
-        self.require_changing(actor, &stored).await?;
+        self.require_changing(&mut tx, actor, &stored).await?;
         sqlx::query(sql(format!(
             "delete from {} where entry_id = $1 and occurrence_at = $2",
             self.table("entry_exception")

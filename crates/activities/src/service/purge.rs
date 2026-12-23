@@ -52,7 +52,8 @@ pub struct Purged {
 }
 
 impl Activities {
-    /// Removes the course modules whose time in the recycle bin ended.
+    /// Removes the course modules whose time in the recycle bin ended, those that failed before last, so they never keep
+    /// the others from going.
     ///
     /// # Errors
     ///
@@ -60,7 +61,8 @@ impl Activities {
     /// returned.
     pub async fn purge(&self) -> Result<Purged> {
         let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where expires_at < now() order by expires_at limit 200",
+            "select course_module_id from {} where expires_at < now()
+             order by error is not null, expires_at limit 200",
             self.table("bin_item")
         )))
         .fetch_all(self.db.pool())

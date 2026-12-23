@@ -43,15 +43,19 @@
 import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, MultiSelectField, SectionCard, SelectField, type SelectOption, useToast } from "@kampus/ui";
+import { Button, ChangesBar, MultiSelectField, SectionCard, SelectField, type SelectOption } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import type { CatalogueItem } from "../../courses/catalogue";
+import { useCourseSearch } from "../../courses/useCourseSearch";
+import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
+import { useRead } from "../../shell/useRead";
 import { AccountPicker } from "../roles/AccountPicker";
 import type { AudienceLabel, RoleAudience, TemplateView } from "./types";
 
@@ -63,12 +67,8 @@ export interface AudienceEditorProps {
   readonly personal: boolean;
   /** The roles of the campus that may be held in its courses or above. */
   readonly roles: readonly { readonly id: string; readonly name: string }[];
-  /** The places a template may reach: the categories and the courses of the campus, by their scopes. */
-  readonly places: readonly SelectOption[];
-  /** The categories of the campus, by their scopes, where a role may be held. */
+  /** The categories of the campus, by their scopes: places a template reaches, and where a role may be held. */
   readonly categories: readonly SelectOption[];
-  /** The courses of the campus, whose groups and group sets may be chosen. */
-  readonly courses: readonly SelectOption[];
   readonly systemGroups: readonly SelectOption[];
 }
 
@@ -94,66 +94,61 @@ function draftOf(template: TemplateView): Draft {
   };
 }
 
-/** A comparable form of an audience. */
-const keyOf = (d: Draft) =>
-  JSON.stringify([d.accounts.map((a) => a.id).sort(), d.roles.map((r) => `${r.role}:${r.within ?? ""}`).sort(), [...d.places].sort(), d.groups.map((g) => g.id).sort(), d.groupSets.map((g) => g.id).sort(), [...d.systemGroups].sort()]);
+/** What a template reaches of a course: the scope it is. */
+const scopeOf = (course: CatalogueItem) => course.scope;
 
-/** `<AudienceEditor campus={campus} template={template} personal roles={…} places={…} … />` */
-export function AudienceEditor({ campus, template, personal, roles, places, categories, courses, systemGroups }: AudienceEditorProps) {
+/** The groups and the group sets of a course, as options; none of those the person may not see. */
+async function groupsOf(course: string): Promise<{ readonly groups: readonly SelectOption[]; readonly sets: readonly SelectOption[] }> {
+  const read = (what: string) =>
+    browserApi<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${course}/${what}`)
+      .then((list) => list.map((one) => ({ value: one.id, label: one.name })))
+      .catch(() => []);
+  const [groups, sets] = await Promise.all([read("groups"), read("group-sets")]);
+  return { groups, sets };
+}
+
+/** `<AudienceEditor campus={campus} template={template} personal roles={…} categories={…} … />` */
+export function AudienceEditor({ campus, template, personal, roles, categories, systemGroups }: AudienceEditorProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [base, setBase] = useState<Draft>(() => draftOf(template));
-  const [draft, setDraft] = useState<Draft>(base);
+  const { busy, run } = useAction({ refresh: true, words: { "422": t("admin.templates.audience.invalid") } });
+  const kept = useMemo(() => draftOf(template), [template]);
+  const { draft, change: setDraft, dirty, discard, settle } = useDraft<Draft>(kept);
+  const guard = useLeaveGuard(dirty);
   const [person, setPerson] = useState<Me | null>(null);
   const [role, setRole] = useState("");
   const [within, setWithin] = useState("");
-  const [course, setCourse] = useState("");
-  const [inCourse, setInCourse] = useState<{ readonly groups: readonly SelectOption[]; readonly sets: readonly SelectOption[] }>({ groups: [], sets: [] });
-  const [busy, setBusy] = useState(false);
-  const dirty = keyOf(draft) !== keyOf(base);
+  const [course, setCourse] = useState<SelectOption | null>(null);
+  const [found, setFound] = useState<readonly SelectOption[]>([]);
+  const { data: inCourse } = useRead(course ? course.value : null, groupsOf);
+  // The places the template already reaches carry their names; any other course is found as the person looks for it.
+  const known = useMemo(() => {
+    const own = new Set(categories.map((one) => one.value));
+    return [...categories, ...template.audiences.places.filter((place) => !own.has(place.id)).map((place) => ({ value: place.id, label: place.label, group: place.detail ?? undefined })), ...found];
+  }, [categories, template, found]);
+  const places = useCourseSearch({ campus, chosen: draft.places, known, valueFor: scopeOf });
+  const courses = useCourseSearch(useMemo(() => ({ campus, chosen: course ? [course.value] : [], known: course ? [course] : [] }), [campus, course]));
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? t("tracking.unknown");
-  const placeName = (id: string | null) => (id ? (categories.find((c) => c.value === id)?.label ?? places.find((p) => p.value === id)?.label ?? t("tracking.unknown")) : t("admin.templates.audience.anywhere"));
-  const courseName = courses.find((c) => c.value === course)?.label ?? "";
+  const placeName = (id: string | null) => (id ? (categories.find((c) => c.value === id)?.label ?? places.options.find((p) => p.value === id)?.label ?? t("tracking.unknown")) : t("admin.templates.audience.anywhere"));
+  const courseName = course?.label ?? "";
 
-  // The groups and group sets of the course chosen, to add to the audience.
-  useEffect(() => {
-    if (!course) return undefined;
-    let current = true;
-    Promise.all([
-      browserApi<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${course}/groups`).catch(() => []),
-      browserApi<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${course}/group-sets`).catch(() => []),
-    ]).then(([groups, sets]) => current && setInCourse({ groups: groups.map((g) => ({ value: g.id, label: g.name })), sets: sets.map((s) => ({ value: s.id, label: s.name })) }));
-    return () => {
-      current = false;
-    };
-  }, [course]);
-
-  async function save() {
-    setBusy(true);
-    try {
-      const saved = await browserApi<TemplateView>(`/customise/templates/${template.id}/audiences`, {
-        method: "PUT",
-        body: {
-          accounts: draft.accounts.map((a) => a.id),
-          roles: draft.roles.map((r) => ({ role: r.role, within: r.within })),
-          places: draft.places,
-          groups: draft.groups.map((g) => g.id),
-          group_sets: draft.groupSets.map((g) => g.id),
-          system_groups: draft.systemGroups,
-        },
-      });
-      const next = draftOf(saved);
-      setBase(next);
-      setDraft(next);
-      toast(t("admin.templates.audience.saved"), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 422 ? t("admin.templates.audience.invalid") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/templates/${template.id}/audiences`, {
+          method: "PUT",
+          body: {
+            accounts: draft.accounts.map((a) => a.id),
+            roles: draft.roles.map((r) => ({ role: r.role, within: r.within })),
+            places: draft.places,
+            groups: draft.groups.map((g) => g.id),
+            group_sets: draft.groupSets.map((g) => g.id),
+            system_groups: draft.systemGroups,
+          },
+        });
+        settle(draft);
+      },
+      { done: t("admin.templates.audience.saved") },
+    );
 
   /** Puts a labelled item in a list once. */
   const added = (list: readonly AudienceLabel[], item: AudienceLabel) => (list.some((x) => x.id === item.id) ? list : [...list, item]);
@@ -174,7 +169,11 @@ export function AudienceEditor({ campus, template, personal, roles, places, cate
   return (
     <Stack spacing={2.5} sx={{ pb: 10 }}>
       <SectionCard icon="category" title={t(personal ? "admin.templates.audience.places" : "admin.templates.audience.courses")} lead={t(personal ? "admin.templates.audience.places.lead" : "admin.templates.audience.courses.lead")}>
-        <MultiSelectField label={t("admin.templates.audience.places.field")} width="long" options={places} value={draft.places} onChange={(value) => setDraft({ ...draft, places: value })} placeholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
+        <MultiSelectField label={t("admin.templates.audience.places.field")} width="long" {...places} value={draft.places} onChange={(value) => {
+            // A course chosen is offered with its name from then on, whatever is searched next.
+            setFound((names) => [...names, ...places.options.filter((one) => value.includes(one.value) && !known.some((k) => k.value === one.value))]);
+            setDraft({ ...draft, places: value });
+          }} placeholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
       </SectionCard>
       {personal ? (
         <>
@@ -225,8 +224,8 @@ export function AudienceEditor({ campus, template, personal, roles, places, cate
           <SectionCard icon="workspaces" title={t("admin.templates.audience.groups")} lead={t("admin.templates.audience.groups.lead")}>
             <Stack spacing={1.5}>
               {chips([...draft.groups, ...draft.groupSets], (id) => setDraft({ ...draft, groups: draft.groups.filter((g) => g.id !== id), groupSets: draft.groupSets.filter((g) => g.id !== id) }))}
-              <SelectField label={t("admin.templates.audience.course")} width="long" value={course} onChange={setCourse} options={[{ value: "", label: t("tracking.field.choose") }, ...courses]} searchPlaceholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
-              {course ? (
+              <SelectField label={t("admin.templates.audience.course")} width="long" value={course?.value ?? ""} onChange={(value) => setCourse(courses.options.find((one) => one.value === value) ?? null)} {...courses} searchPlaceholder={t("tracking.prerequisites.search")} noMatch={t("tracking.prerequisites.none.found")} />
+              {course && inCourse ? (
                 <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
                   {inCourse.groups.map((g) => (
                     <Chip key={g.value} icon={undefined} variant="outlined" label={g.label} onClick={() => setDraft({ ...draft, groups: added(draft.groups, { id: g.value, label: g.label, detail: courseName }) })} />
@@ -248,7 +247,8 @@ export function AudienceEditor({ campus, template, personal, roles, places, cate
           </SectionCard>
         </>
       ) : null}
-      <ChangesBar open={dirty} label={t("admin.templates.tab.audience")} message={t("changes.unsaved")} saveLabel={t("admin.templates.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setDraft(base)} />
+      <ChangesBar open={dirty} label={t("admin.templates.tab.audience")} message={t("changes.unsaved")} saveLabel={t("admin.templates.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
+      {guard}
     </Stack>
   );
 }

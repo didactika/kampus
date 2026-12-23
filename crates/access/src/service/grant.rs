@@ -172,6 +172,41 @@ impl Access {
         Ok(id)
     }
 
+    /// Fails unless a role may be granted in a scope: in its kind, and in a scope of the campus of the role.
+    pub(super) async fn require_assignable_in(
+        &self,
+        conn: &mut PgConnection,
+        role: RoleId,
+        scope: ScopeId,
+    ) -> Result<()> {
+        let path = self.path(&mut *conn, scope).await?;
+        let kind = path[0].kind;
+        let assignable: bool = sqlx::query_scalar(sql(format!(
+            "select exists (select 1 from {} where role_id = $1 and kind = $2)",
+            self.table("role_scope_kind")
+        )))
+        .bind(role.as_uuid())
+        .bind(kind.as_str())
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if !assignable {
+            return Err(Error::validation(
+                "access.role_not_assignable",
+                vec![FieldError::new("scope", "kind")],
+            )
+            .with_param("kind", kind.as_str()));
+        }
+        let role_campus = self.role_campus(&mut *conn, role).await?;
+        if !path.iter().any(|s| s.id == role_campus) {
+            return Err(Error::validation(
+                "access.role_of_another_campus",
+                vec![FieldError::new("role", "campus")],
+            ));
+        }
+        Ok(())
+    }
+
     /// Inserts a grant after its checks, inside the caller's transaction, valid from the first instant of the
     /// period (now when absent) until its second.
     async fn insert_grant_in(
@@ -183,8 +218,6 @@ impl Access {
         to: PrincipalId,
         (from, until): (Option<Timestamp>, Option<Timestamp>),
     ) -> Result<GrantId> {
-        let path = self.path(&mut *tx, scope).await?;
-        let kind = path[0].kind;
         let (origin_text, module, by) = match origin {
             Origin::Manual(actor) => {
                 self.require_with_allowance(&mut *tx, actor, GRANT_CREATE, scope, role, AllowanceKind::Grant)
@@ -193,29 +226,7 @@ impl Access {
             }
             Origin::Module(module) => ("module", Some(module), None),
         };
-        let assignable: bool = sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where role_id = $1 and kind = $2)",
-            self.table("role_scope_kind")
-        )))
-        .bind(role.as_uuid())
-        .bind(kind.as_str())
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        if !assignable {
-            return Err(Error::validation(
-                "access.role_not_assignable",
-                vec![FieldError::new("scope", "kind")],
-            )
-            .with_param("kind", kind.as_str()));
-        }
-        let role_campus = self.role_campus(&mut *tx, role).await?;
-        if !path.iter().any(|s| s.id == role_campus) {
-            return Err(Error::validation(
-                "access.role_of_another_campus",
-                vec![FieldError::new("role", "campus")],
-            ));
-        }
+        self.require_assignable_in(&mut *tx, role, scope).await?;
         let id = GrantId::generate();
         let from = from.unwrap_or_else(|| self.now());
         sqlx::query(sql(format!(

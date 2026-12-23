@@ -43,67 +43,47 @@
 import Avatar from "@mui/material/Avatar";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
-import { Button, SectionCard, useToast } from "@kampus/ui";
+import { Button, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { PictureCrop } from "../files/PictureCrop";
-import { uploadFile } from "../files/upload";
+import { uploadFile, uploadWords } from "../files/upload";
+import { useAccountPicture } from "../files/useAccountPicture";
+import { useAction } from "../shell/useAction";
 
 /** The area of profile pictures. */
 const AREA = "users.picture";
 
 /** `<PictureEditor account={id} campus={campus} initials="AL" />` */
 export function PictureEditor({ account, campus, initials }: { readonly account: string; readonly campus: string; readonly initials: string }) {
-  const { t } = useI18n();
-  const toast = useToast();
+  const { t, language } = useI18n();
   const input = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
+  const { url, again } = useAccountPicture(account);
   const [chosen, setChosen] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [version, setVersion] = useState(0);
+  const { busy, run } = useAction();
 
-  useEffect(() => {
-    let current = true;
-    browserApi<{ readonly file: string }>(`/users/accounts/${account}/picture`)
-      .then((picture) => browserApi<{ readonly url: string }>(`/files/files/${picture.file}/url`, { method: "POST" }))
-      .then((signed) => current && setUrl(signed.url))
-      .catch(() => current && setUrl(null));
-    return () => {
-      current = false;
-    };
-  }, [account, version]);
+  const send = (picture: Blob) =>
+    run(
+      async () => {
+        const file = await uploadFile(picture, { area: AREA, scope: campus }, () => undefined, "picture.png").done;
+        await browserApi("/users/me/picture", { method: "PUT", body: { file: file.id } });
+        setChosen(null);
+        again();
+      },
+      { done: t("files.picture.saved"), words: { ...uploadWords(t, language), "files.too_large": t("files.picture.too_large") }, otherwise: t("files.failed") },
+    );
 
-  async function send(picture: Blob) {
-    setBusy(true);
-    try {
-      const file = await uploadFile(picture, { area: AREA, scope: campus }, () => undefined, "picture.png").done;
-      await browserApi("/users/me/picture", { method: "PUT", body: { file: file.id } });
-      toast(t("files.picture.saved"), "success");
-      setChosen(null);
-      setVersion((v) => v + 1);
-    } catch (error) {
-      toast(error instanceof ApiError && error.code === "files.quota_exceeded" ? t("files.quota_exceeded") : error instanceof ApiError && error.code === "files.too_large" ? t("files.picture.too_large") : t("files.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    setBusy(true);
-    try {
-      await browserApi("/users/me/picture", { method: "DELETE" });
-      toast(t("files.picture.removed"), "success");
-      setUrl(null);
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const remove = () =>
+    run(
+      async () => {
+        await browserApi("/users/me/picture", { method: "DELETE" });
+        again();
+      },
+      { done: t("files.picture.removed") },
+    );
 
   return (
     <SectionCard title={t("files.picture.title")}>

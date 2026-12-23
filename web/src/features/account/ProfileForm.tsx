@@ -32,7 +32,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
@@ -44,16 +43,16 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Grid from "@mui/material/Grid";
 import Stack from "@mui/material/Stack";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 
-import { ChangesBar, SelectField, TextField, useToast } from "@kampus/ui";
+import { ChangesBar, SelectField, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../api/browser";
-import { ApiError } from "../../api/problem";
+import { browserApi, versioned } from "../../api/browser";
 import type { Me, Profile } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useLeaveGuard } from "../shell/LeaveGuard";
+import { useAction } from "../shell/useAction";
+import { useDraft } from "../shell/useDraft";
 
 /** The props of `ProfileForm`. */
 export interface ProfileFormProps {
@@ -61,113 +60,85 @@ export interface ProfileFormProps {
   readonly profile: Profile;
 }
 
+/** The fields of the profile the person changes. */
+const FIELDS = ["given_name", "family_name", "display_name", "language_code", "time_zone"] as const;
+
+/** A field of the profile. */
+type Field = (typeof FIELDS)[number];
+
 /** `<ProfileForm account={…} profile={…} />` */
 export function ProfileForm({ account, profile }: ProfileFormProps) {
-  const { t, languages } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [version, setVersion] = useState(profile.version);
-  const [busy, setBusy] = useState(false);
+  const { t, languages, languageName } = useI18n();
+  const saved = useMemo(() => Object.fromEntries(FIELDS.map((field) => [field, profile[field] ?? ""])) as Record<Field, string>, [profile]);
+  const { draft, change, dirty, discard, settle } = useDraft(saved);
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "412": t("profile.conflict") } });
+  const [stored, setStored] = useState(0);
   const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
-  const form = useRef<HTMLFormElement>(null);
-  const saved = useRef("");
-  const [dirty, setDirty] = useState(false);
-  const snapshot = () => (form.current ? JSON.stringify([...new FormData(form.current).entries()]) : "");
-  // Compared after the fields render their new value, since a list sets its hidden input a moment later.
-  const check = useCallback(() => setTimeout(() => setDirty(snapshot() !== saved.current), 0), []);
-  useEffect(() => {
-    saved.current = snapshot();
-  }, []);
   const guard = useLeaveGuard(dirty);
+  const set = (field: Field) => (value: string) => {
+    forget(field);
+    change((current) => ({ ...current, [field]: value }));
+  };
+  const text = (field: Field, autoComplete: string) => ({ name: field, value: draft[field], autoComplete, error: problems[field], onChange: (event: { target: { value: string } }) => set(field)(event.target.value) });
 
-  /** What the form holds now becomes what is saved. */
-  function savedValues() {
-    saved.current = snapshot();
-    setDirty(false);
-  }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const value = (name: string) => {
-      const text = String(form.get(name) ?? "").trim();
-      return text === "" ? null : text;
-    };
-    setBusy(true);
-    try {
-      const stored = await browserApi<Profile>("/users/me/profile", {
-        method: "PUT",
-        headers: { "If-Match": `"${version}"` },
-        body: {
-          given_name: value("given_name"),
-          family_name: value("family_name"),
-          display_name: value("display_name"),
-          language_code: value("language_code"),
-          time_zone: value("time_zone"),
-        },
-      });
-      setVersion(stored.version);
-      savedValues();
-      toast(t("profile.saved"), "success");
-      router.refresh();
-    } catch (failure) {
-      toast(failure instanceof ApiError && failure.status === 412 ? t("profile.conflict") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        const kept = await browserApi<Profile>("/users/me/profile", {
+          method: "PUT",
+          // The version just stored, until the page is read again with it or with a later one.
+          headers: versioned(Math.max(profile.version, stored)),
+          body: Object.fromEntries(FIELDS.map((field) => [field, draft[field].trim() || null])),
+        });
+        setStored(kept.version);
+        settle(draft);
+      },
+      { done: t("profile.saved") },
+    );
 
   return (
     <Card>
       <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
-        <Stack component="form" ref={form} spacing={3} onSubmit={(event) => void save(event)} onInput={check} onReset={check}>
+        <Stack
+          component="form"
+          spacing={3}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (dirty) void save();
+          }}
+        >
           <Grid container spacing={2.5}>
             <Grid size={{ xs: 12, md: 6 }}>
-              <TextField label={t("profile.username")} value={account.username} disabled />
+              <TextField label={t("profile.username")} value={account.username ?? ""} disabled />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
-              <TextField label={t("profile.email")} value={account.email} disabled />
+              <TextField label={t("profile.email")} value={account.email ?? ""} disabled />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
-              <TextField name="given_name" label={t("profile.given")} defaultValue={profile.given_name ?? ""} autoComplete="given-name" />
+              <TextField label={t("profile.given")} {...text("given_name", "given-name")} />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
-              <TextField name="family_name" label={t("profile.family")} defaultValue={profile.family_name ?? ""} autoComplete="family-name" />
+              <TextField label={t("profile.family")} {...text("family_name", "family-name")} />
             </Grid>
             <Grid size={12}>
-              <TextField name="display_name" label={t("profile.display")} hint={t("profile.display.hint")} defaultValue={profile.display_name ?? ""} autoComplete="nickname" />
+              <TextField label={t("profile.display")} hint={t("profile.display.hint")} {...text("display_name", "nickname")} />
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <SelectField label={t("profile.language")} value={draft.language_code} error={problems["language_code"]} onChange={set("language_code")} options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: languageName(l) }))]} />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <SelectField
-                name="language_code"
-                onChange={check}
-                label={t("profile.language")}
-                defaultValue={profile.language_code ?? ""}
-                options={[{ value: "", label: t("profile.language.auto") }, ...languages.map((l) => ({ value: l, label: t(`language.${l}`) === `language.${l}` ? l : t(`language.${l}`) }))]}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <SelectField
-                name="time_zone"
-                onChange={check}
                 label={t("profile.timezone")}
                 searchPlaceholder={t("select.search")}
                 noMatch={t("select.nomatch")}
-                defaultValue={profile.time_zone ?? ""}
+                value={draft.time_zone}
+                error={problems["time_zone"]}
+                onChange={set("time_zone")}
                 options={[{ value: "", label: t("profile.timezone.auto") }, ...zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))]}
               />
             </Grid>
           </Grid>
-          <ChangesBar
-            open={dirty}
-            label={t("account.tab.profile")}
-            message={t("changes.unsaved")}
-            saveLabel={t("profile.save")}
-            discardLabel={t("changes.discard")}
-            busy={busy}
-            onSave={() => form.current?.requestSubmit()}
-            onDiscard={() => form.current?.reset()}
-          />
+          <ChangesBar open={dirty} label={t("account.tab.profile")} message={t("changes.unsaved")} saveLabel={t("profile.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
           {guard}
         </Stack>
       </CardContent>

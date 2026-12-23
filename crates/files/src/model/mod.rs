@@ -85,8 +85,10 @@ pub struct Upload {
     pub name: String,
     /// The largest content it accepts, in bytes.
     pub max_size: i64,
-    /// Whether the content arrived.
+    /// Whether the content arrived whole and was accepted.
     pub received: bool,
+    /// How much of the content arrived, in bytes: where the rest goes on from.
+    pub received_bytes: i64,
     /// The file it became, once completed.
     pub file: Option<FileId>,
     /// When it stops accepting content.

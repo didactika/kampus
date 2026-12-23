@@ -47,7 +47,7 @@ import { renderWidgets } from "../../features/layouts/render-widgets";
 import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dashboard/default-layout";
 import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
-import { WIDGETS } from "../../plugins/widgets.generated";
+import INSTALLED from "../../plugins/installed.generated.json";
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -57,19 +57,20 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The home of the person: their own arrangement, or the one of their campus until they make one. */
 export default async function HomePage() {
-  const [account, { language }] = [(await signedInAccount()), await requestI18n()];
+  const [account, { language }] = await Promise.all([signedInAccount(), requestI18n()]);
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
-  const widgets = await renderWidgets(WIDGETS, placements, { campus: account.campus }, language);
+  const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
+  const widgets = await renderWidgets(placements, { campus: account.campus }, language, grid.row);
   return (
     <ArrangedPage
       scope={account.scope}
       pageKind={DASHBOARD}
-      grid={layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID}
+      grid={grid}
       widgets={widgets}
       editable={layout?.editable ?? false}
       lockable={layout?.lockable ?? false}
-      available={(layout?.widgets ?? []).filter((w) => w.code in WIDGETS)}
+      available={(layout?.widgets ?? []).filter((w) => INSTALLED.widget.includes(w.code))}
     />
   );
 }

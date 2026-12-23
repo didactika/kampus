@@ -35,11 +35,13 @@
 //! The kinds of access condition activities provides itself: a window of dates, and belonging to a group, to
 //! one of the groups of a set, or to any group of the course.
 
+use std::collections::HashMap;
+
 use kampus_access::PrincipalId;
 use kampus_common::{Error, FieldError, Result, Timestamp};
-use kampus_courses::{CourseId, GroupId, GroupSetId};
+use kampus_courses::{CourseId, GroupId, GroupSetId, SectionId};
 use kampus_module::{
-    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionWrite, nothing_depends,
+    ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionRead, ConditionWrite, nothing_depends,
 };
 use serde_json::{Value, json};
 use sqlx::Row;
@@ -161,7 +163,7 @@ async fn window(
 }
 
 /// The parameters of a window.
-fn date_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
+fn date_params(check: ConditionRead<'_>) -> ConditionFuture<'_, Option<Value>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
         Ok(window(&activities, check.condition)
@@ -170,15 +172,24 @@ fn date_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> 
     })
 }
 
-/// Whether now is inside the window: from its start included, until its end excluded.
-fn date_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, bool> {
+/// Whether now is inside each window: from its start included, until its end excluded.
+fn date_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, HashMap<uuid::Uuid, bool>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
-        let Some((opens, closes)) = window(&activities, check.condition).await? else {
-            return Ok(false);
-        };
-        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
-        Ok(opens.is_none_or(|o| now >= o) && closes.is_none_or(|c| now < c))
+        let rows = sqlx::query(sql(format!(
+            "select condition_id, (opens_at is null or opens_at <= $2) and (closes_at is null or $2 < closes_at) as met
+             from {} where condition_id = any($1)",
+            activities.table("condition_date")
+        )))
+        .bind(check.conditions)
+        .bind(time::OffsetDateTime::now_utc())
+        .fetch_all(activities.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .iter()
+            .map(|r| (r.get("condition_id"), r.get("met")))
+            .collect())
     })
 }
 
@@ -195,7 +206,7 @@ fn store_group(write: ConditionWrite<'_>) -> ConditionFuture<'_, ()> {
         if let Some(group) = group {
             let found = activities
                 .courses
-                .group(GroupId::from_uuid(group))
+                .group_in(&mut *write.conn, GroupId::from_uuid(group))
                 .await
                 .map_err(|_| wrong("group", "exists"))?;
             if found.course != course {
@@ -205,7 +216,7 @@ fn store_group(write: ConditionWrite<'_>) -> ConditionFuture<'_, ()> {
         if let Some(set) = set {
             let found = activities
                 .courses
-                .group_set(GroupSetId::from_uuid(set))
+                .group_set_in(&mut *write.conn, GroupSetId::from_uuid(set))
                 .await
                 .map_err(|_| wrong("group_set", "exists"))?;
             if found.course != course {
@@ -243,7 +254,7 @@ async fn group_leaf(
 }
 
 /// The parameters of a group condition.
-fn group_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
+fn group_params(check: ConditionRead<'_>) -> ConditionFuture<'_, Option<Value>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
         Ok(group_leaf(&activities, check.condition)
@@ -252,24 +263,55 @@ fn group_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>>
     })
 }
 
-/// Whether the person belongs to the group, to a group of the set, or to any group of the course.
-fn group_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, bool> {
+/// Whether the person belongs to the group of each leaf, to a group of its set, or to any group of its course.
+fn group_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, HashMap<uuid::Uuid, bool>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
-        let Some((group, set)) = group_leaf(&activities, check.condition).await? else {
-            return Ok(false);
-        };
-        let account = PrincipalId::from_uuid(check.account);
-        let course = activities.course_of_condition(check.condition).await?;
-        let mine = activities.courses.groups_of(course, account).await?;
-        Ok(match (group, set) {
-            (Some(group), _) => mine.contains(&GroupId::from_uuid(group)),
-            (None, Some(set)) => {
-                let set = activities.courses.group_set(GroupSetId::from_uuid(set)).await?;
-                set.groups.iter().any(|g| mine.contains(g))
+        let rows = sqlx::query(sql(format!(
+            "select condition_id, group_id, group_set_id from {} where condition_id = any($1)",
+            activities.table("condition_group")
+        )))
+        .bind(check.conditions)
+        .fetch_all(activities.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mine = activities
+            .courses
+            .memberships_of(PrincipalId::from_uuid(check.account))
+            .await?;
+        let mut any_group = Vec::new();
+        let mut sets = Vec::new();
+        for row in &rows {
+            match (
+                row.get::<Option<uuid::Uuid>, _>("group_id"),
+                row.get::<Option<uuid::Uuid>, _>("group_set_id"),
+            ) {
+                (None, Some(set)) => sets.push(GroupSetId::from_uuid(set)),
+                (None, None) => any_group.push(row.get("condition_id")),
+                (Some(_), _) => {}
             }
-            (None, None) => !mine.is_empty(),
-        })
+        }
+        let in_sets = activities.courses.groups_of_sets(&sets).await?;
+        let courses = activities.courses_of_conditions(&any_group).await?;
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let leaf: uuid::Uuid = row.get("condition_id");
+                let met = match (
+                    row.get::<Option<uuid::Uuid>, _>("group_id"),
+                    row.get::<Option<uuid::Uuid>, _>("group_set_id"),
+                ) {
+                    (Some(group), _) => mine.iter().any(|(g, _)| g.as_uuid() == group),
+                    (None, Some(set)) => in_sets
+                        .iter()
+                        .any(|(s, group)| s.as_uuid() == set && mine.iter().any(|(g, _)| g == group)),
+                    (None, None) => courses
+                        .get(&leaf)
+                        .is_some_and(|course| mine.iter().any(|(_, c)| c == course)),
+                };
+                (leaf, met)
+            })
+            .collect())
     })
 }
 
@@ -340,7 +382,7 @@ async fn profile_leaf(
 }
 
 /// The parameters of a profile condition.
-fn profile_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value>> {
+fn profile_params(check: ConditionRead<'_>) -> ConditionFuture<'_, Option<Value>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
         Ok(profile_leaf(&activities, check.condition)
@@ -349,77 +391,100 @@ fn profile_params(check: ConditionCheck<'_>) -> ConditionFuture<'_, Option<Value
     })
 }
 
-/// Whether the field of the profile of the person compares as asked, ignoring case.
-fn profile_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, bool> {
+/// How a field of a profile compares with what a condition asks, ignoring case.
+fn compares(actual: Option<&str>, operator: &str, wanted: &str) -> bool {
+    match (operator, actual) {
+        ("empty", actual) => actual.is_none(),
+        ("not_empty", actual) => actual.is_some(),
+        (_, None) => operator == "is_not",
+        ("is", Some(actual)) => actual == wanted,
+        ("is_not", Some(actual)) => actual != wanted,
+        ("contains", Some(actual)) => actual.contains(wanted),
+        ("starts_with", Some(actual)) => actual.starts_with(wanted),
+        ("ends_with", Some(actual)) => actual.ends_with(wanted),
+        _ => false,
+    }
+}
+
+/// Whether the field of the profile of the person each leaf names compares as it asks, ignoring case.
+fn profile_met(check: ConditionCheck<'_>) -> ConditionFuture<'_, HashMap<uuid::Uuid, bool>> {
     Box::pin(async move {
         let activities = check.services.service::<Activities>()?;
-        let Some((field, operator, value)) = profile_leaf(&activities, check.condition).await? else {
-            return Ok(false);
-        };
+        let rows = sqlx::query(sql(format!(
+            "select condition_id, field, operator, value from {} where condition_id = any($1)",
+            activities.table("condition_profile")
+        )))
+        .bind(check.conditions)
+        .fetch_all(activities.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
         let users = check.services.service::<kampus_users::Users>()?;
-        let account = kampus_identity::AccountId::from_uuid(check.account);
-        let Ok(profile) = users
+        let profile = users
             .profile(
                 &kampus_access::Actor::Principal(PrincipalId::from_uuid(check.account)),
-                account,
+                kampus_identity::AccountId::from_uuid(check.account),
             )
             .await
-        else {
-            return Ok(false);
-        };
-        let actual = match field.as_str() {
-            "given_name" => profile.given_name,
-            "family_name" => profile.family_name,
-            "display_name" => profile.display_name,
-            "language_code" => profile.language_code,
-            "time_zone" => profile.time_zone,
-            _ => None,
-        }
-        .map(|v| v.trim().to_lowercase())
-        .filter(|v| !v.is_empty());
-        let wanted = value.unwrap_or_default().to_lowercase();
-        Ok(match (operator.as_str(), actual) {
-            ("empty", actual) => actual.is_none(),
-            ("not_empty", actual) => actual.is_some(),
-            (_, None) => operator == "is_not",
-            ("is", Some(actual)) => actual == wanted,
-            ("is_not", Some(actual)) => actual != wanted,
-            ("contains", Some(actual)) => actual.contains(&wanted),
-            ("starts_with", Some(actual)) => actual.starts_with(&wanted),
-            ("ends_with", Some(actual)) => actual.ends_with(&wanted),
-            _ => false,
-        })
+            .ok();
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let met = profile.as_ref().is_some_and(|profile| {
+                    let actual = match row.get::<String, _>("field").as_str() {
+                        "given_name" => profile.given_name.as_deref(),
+                        "family_name" => profile.family_name.as_deref(),
+                        "display_name" => profile.display_name.as_deref(),
+                        "language_code" => profile.language_code.as_deref(),
+                        "time_zone" => profile.time_zone.as_deref(),
+                        _ => None,
+                    }
+                    .map(|v| v.trim().to_lowercase())
+                    .filter(|v| !v.is_empty());
+                    let wanted = row
+                        .get::<Option<String>, _>("value")
+                        .unwrap_or_default()
+                        .to_lowercase();
+                    compares(actual.as_deref(), &row.get::<String, _>("operator"), &wanted)
+                });
+                (row.get("condition_id"), met)
+            })
+            .collect())
     })
 }
 
 impl Activities {
-    /// The course a leaf belongs to, through the root of its tree.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` (`activities.condition_not_found`) for an unknown leaf.
-    pub async fn course_of_condition(&self, condition: uuid::Uuid) -> Result<CourseId> {
-        let row = sqlx::query(sql(format!(
-            "with recursive up as (
-                 select id, parent_id, course_module_id, section_id from {c} where id = $1
-                 union all
-                 select c.id, c.parent_id, c.course_module_id, c.section_id from {c} c join up on c.id = up.parent_id
-             ) select course_module_id, section_id from up where parent_id is null",
-            c = self.table("condition")
-        )))
-        .bind(condition)
-        .fetch_optional(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?
-        .ok_or_else(|| Error::not_found("activities.condition_not_found"))?;
-        if let Some(module) = row.get::<Option<uuid::Uuid>, _>("course_module_id") {
-            return self.course_of_module(crate::ModuleId::from_uuid(module)).await;
+    /// The course each of some leaves belongs to, through the root of its tree; an unknown leaf is left out.
+    async fn courses_of_conditions(&self, leaves: &[uuid::Uuid]) -> Result<HashMap<uuid::Uuid, CourseId>> {
+        if leaves.is_empty() {
+            return Ok(HashMap::new());
         }
-        let section: uuid::Uuid = row.get("section_id");
-        Ok(self
-            .courses
-            .section(kampus_courses::SectionId::from_uuid(section))
-            .await?
-            .course)
+        let rows = sqlx::query(sql(format!(
+            "with recursive up as (
+                 select id as leaf, id, parent_id, course_module_id, section_id from {c} where id = any($1)
+                 union all
+                 select up.leaf, c.id, c.parent_id, c.course_module_id, c.section_id
+                 from {c} c join up on c.id = up.parent_id
+             ) select up.leaf, coalesce(m.section_id, up.section_id) as section_id
+             from up left join {m} m on m.id = up.course_module_id where up.parent_id is null",
+            c = self.table("condition"),
+            m = self.table("course_module")
+        )))
+        .bind(leaves)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let sections: Vec<SectionId> = rows
+            .iter()
+            .map(|r| SectionId::from_uuid(r.get("section_id")))
+            .collect();
+        let courses = self.courses.courses_of_sections(&sections).await?;
+        Ok(rows
+            .iter()
+            .filter_map(|r| {
+                courses
+                    .get(&SectionId::from_uuid(r.get("section_id")))
+                    .map(|course| (r.get("leaf"), *course))
+            })
+            .collect())
     }
 }

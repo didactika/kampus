@@ -35,10 +35,14 @@
 
 /** Every course of the campus: the catalogue as a page, with what the person asks kept in the address. */
 
+import Box from "@mui/material/Box";
 import type { Metadata } from "next";
 
+import { optional } from "../../../api/server";
+import type { OwnRequest } from "../../../api/types";
 import { searchCatalogue } from "../../../features/courses/catalogue";
 import { CourseCatalogue } from "../../../features/courses/CourseCatalogue";
+import { WaitingRequests } from "../../../features/courses/WaitingRequests";
 import { signedInAccount } from "../../../features/session/current-account";
 import { PageHeader } from "../../../features/shell/PageHeader";
 import { requestI18n } from "../../../i18n/server";
@@ -65,13 +69,17 @@ function paramsOf(search: Record<string, string | string[] | undefined>): string
 
 /** The catalogue of the campus of the person. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
-  const account = (await signedInAccount());
-  const [{ t, language }, search] = await Promise.all([requestI18n(), searchParams]);
+  const [account, { t, language }, search] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const asked = paramsOf(search);
-  const found = await searchCatalogue(account.campus, new URLSearchParams(asked), language);
+  const [found, waiting] = await Promise.all([searchCatalogue(account.campus, new URLSearchParams(asked), language), optional<OwnRequest[]>("/enrol/me/requests", [])]);
   return (
     <>
       <PageHeader title={t("courses.title")} lead={t("courses.page.lead")} />
+      {waiting.length ? (
+        <Box sx={{ mb: 3 }}>
+          <WaitingRequests requests={waiting} />
+        </Box>
+      ) : null}
       <CourseCatalogue campus={account.campus} first={found} initial={asked} titleless />
     </>
   );

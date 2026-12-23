@@ -63,8 +63,8 @@ interface Figure {
 export interface WelcomeFigures {
   /** How many courses the catalogue has. */
   readonly courses: number;
-  /** How many categories it has. */
-  readonly categories: number;
+  /** How many categories hold them, when the catalogue tells it. */
+  readonly categories: number | null;
   /** How many notifications are unread, when the person may see them. */
   readonly unread: number | null;
 }
@@ -87,7 +87,7 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
   const figures: Figure[] = counts
     ? [
         { icon: "school", label: t("stats.courses"), value: counts.courses, href: "/courses" },
-        { icon: "category", label: t("stats.categories"), value: counts.categories },
+        ...(counts.categories === null ? [] : [{ icon: "category", label: t("stats.categories"), value: counts.categories }]),
         ...(counts.unread === null ? [] : [{ icon: "notifications", label: t("stats.unread"), value: counts.unread, href: "/notifications" }]),
       ]
     : [];
@@ -126,45 +126,45 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
         {t("home.lead")}
       </Typography>
       {figures.length ? (
-      <Box sx={{ position: "relative", display: "grid", gridTemplateColumns: { xs: "repeat(3, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 170px))" }, gap: 1.5, mt: 4 }}>
-        {figures.map((figure) => {
-          const tile = (
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={{ xs: 0.5, sm: 1.5 }}
-              sx={{
-                alignItems: { xs: "flex-start", sm: "center" },
-                px: { xs: 1.5, sm: 2 },
-                py: 1.5,
-                blockSize: "100%",
-                borderRadius: 3,
-                bgcolor: "color-mix(in srgb, currentColor 12%, transparent)",
-                border: "1px solid color-mix(in srgb, currentColor 18%, transparent)",
-                backdropFilter: "blur(6px)",
-                transition: "background-color 200ms",
-                ...(figure.href ? { "&:hover": { bgcolor: "color-mix(in srgb, currentColor 20%, transparent)" } } : {}),
-              }}
-            >
-              <Icon name={figure.icon} />
-              <Box>
-                <Typography variant="h3" component="span" sx={{ display: "block", lineHeight: 1.1 }}>
-                  {number(figure.value)}
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.85 }}>
-                  {figure.label}
-                </Typography>
+        <Box sx={{ position: "relative", display: "grid", gridTemplateColumns: { xs: "repeat(3, minmax(0, 1fr))", sm: "repeat(3, minmax(0, 170px))" }, gap: 1.5, mt: 4 }}>
+          {figures.map((figure) => {
+            const tile = (
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={{ xs: 0.5, sm: 1.5 }}
+                sx={{
+                  alignItems: { xs: "flex-start", sm: "center" },
+                  px: { xs: 1, sm: 2 },
+                  py: 1.5,
+                  blockSize: "100%",
+                  borderRadius: "var(--k-shape-large)",
+                  bgcolor: "color-mix(in srgb, currentColor 12%, transparent)",
+                  border: "1px solid color-mix(in srgb, currentColor 18%, transparent)",
+                  backdropFilter: "blur(6px)",
+                  transition: "background-color 200ms",
+                  ...(figure.href ? { "&:hover": { bgcolor: "color-mix(in srgb, currentColor 20%, transparent)" } } : {}),
+                }}
+              >
+                <Icon name={figure.icon} />
+                <Box>
+                  <Typography variant="h3" component="span" sx={{ display: "block", lineHeight: 1.1 }}>
+                    {number(figure.value)}
+                  </Typography>
+                  <Typography variant="caption" sx={{ opacity: 0.85 }}>
+                    {figure.label}
+                  </Typography>
+                </Box>
+              </Stack>
+            );
+            return figure.href ? (
+              <Box key={figure.label} component={Link} href={figure.href} sx={{ color: "inherit", textDecoration: "none", borderRadius: "var(--k-shape-large)" }}>
+                {tile}
               </Box>
-            </Stack>
-          );
-          return figure.href ? (
-            <Box key={figure.label} component={Link} href={figure.href} sx={{ color: "inherit", textDecoration: "none", borderRadius: 3 }}>
-              {tile}
-            </Box>
-          ) : (
-            <Box key={figure.label}>{tile}</Box>
-          );
-        })}
-      </Box>
+            ) : (
+              <Box key={figure.label}>{tile}</Box>
+            );
+          })}
+        </Box>
       ) : null}
     </Box>
   );

@@ -63,29 +63,29 @@ const COST: PasswordCost = PasswordCost {
 };
 
 /// A campus with a course, its administrator and its roles.
-struct World {
+pub(crate) struct World {
     /// The service.
-    enrol: Enrol,
+    pub(crate) enrol: Enrol,
     /// Courses.
-    courses: Courses,
+    pub(crate) courses: Courses,
     /// Users.
-    users: Users,
+    pub(crate) users: Users,
     /// Access.
-    access: Access,
+    pub(crate) access: Access,
     /// Identity.
-    identity: Identity,
+    pub(crate) identity: Identity,
     /// The messages identity sent.
-    courier: Arc<MemoryCourier>,
+    pub(crate) courier: Arc<MemoryCourier>,
     /// The database.
-    db: Database,
+    pub(crate) db: Database,
     /// The campus.
-    campus: kampus_access::ScopeId,
+    pub(crate) campus: kampus_access::ScopeId,
     /// The roles of the campus.
-    roles: std::collections::BTreeMap<&'static str, RoleId>,
+    pub(crate) roles: std::collections::BTreeMap<&'static str, RoleId>,
     /// The administrator.
-    admin: Actor,
+    pub(crate) admin: Actor,
     /// A course of the campus.
-    course: Course,
+    pub(crate) course: Course,
 }
 
 /// The error kind and code of a result.
@@ -95,7 +95,7 @@ fn error<T: std::fmt::Debug>(result: Result<T>) -> (ErrorKind, String) {
 }
 
 /// The principal of an actor.
-fn id(actor: &Actor) -> PrincipalId {
+pub(crate) fn id(actor: &Actor) -> PrincipalId {
     match actor {
         Actor::Principal(p) => *p,
         _ => unreachable!("a person"),
@@ -141,7 +141,7 @@ async fn first_course(courses: &Courses, admin: &Actor, campus: kampus_access::S
 }
 
 /// Builds the world in an installation of its own prefix.
-async fn world() -> World {
+pub(crate) async fn world() -> World {
     let url = std::env::var("KAMPUS_TEST_DATABASE_URL").expect("KAMPUS_TEST_DATABASE_URL is set");
     let simple = uuid::Uuid::now_v7().simple().to_string();
     let prefix: Prefix = format!("e{}_", &simple[simple.len() - 6..]).parse().unwrap();
@@ -195,7 +195,6 @@ async fn world() -> World {
         db.clone(),
         access.clone(),
         courses.clone(),
-        identity.clone(),
         users.clone(),
         clock,
         PasswordHasher::new(COST),
@@ -218,7 +217,7 @@ async fn world() -> World {
 
 impl World {
     /// Invites a person to the campus and accepts the invitation.
-    async fn person(&self, email: &str) -> Actor {
+    pub(crate) async fn person(&self, email: &str) -> Actor {
         let id = self
             .identity
             .invite(&self.admin, self.campus, email, None)
@@ -232,7 +231,7 @@ impl World {
     }
 
     /// The fields of an instance giving a role.
-    fn fields(&self, name: &str, role: &str) -> InstanceFields {
+    pub(crate) fn fields(&self, name: &str, role: &str) -> InstanceFields {
         InstanceFields {
             name: name.to_owned(),
             role: self.roles[role],
@@ -247,7 +246,7 @@ impl World {
     }
 
     /// Whether an actor may edit the course, which the teacher role allows.
-    async fn teaches(&self, actor: &Actor) -> bool {
+    pub(crate) async fn teaches(&self, actor: &Actor) -> bool {
         self.access
             .check(actor, "courses.course.update", self.course.scope)
             .await
@@ -256,7 +255,7 @@ impl World {
     }
 
     /// Drops the installation.
-    async fn drop(self) {
+    pub(crate) async fn drop(self) {
         for module in [
             "enrol",
             "courses",

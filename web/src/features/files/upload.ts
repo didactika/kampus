@@ -35,12 +35,14 @@
 
 /**
  * Sending a file to the API from the browser: an upload is opened into an area of a scope, its content is sent with
- * its progress, and it is completed into a file. An upload stays open for a while, so content that could not arrive is
- * sent again into the same upload.
+ * its progress, and it is completed into a file. The API keeps what arrived of an upload, so when the connection fails
+ * the rest is sent from there.
  */
 
 import { browserApi } from "../../api/browser";
+import type { Words } from "../../api/explain";
 import { ApiError, answer } from "../../api/problem";
+import type { Translate } from "../../i18n/translator";
 
 /** A file as the API answers it. */
 export interface FileView {
@@ -68,8 +70,29 @@ export interface Sending {
   readonly abort: () => void;
 }
 
-/** Sends the content of an open upload, telling its progress from 0 to 1. */
-function send(upload: string, file: Blob, onProgress: (share: number) => void, signal: { aborted: boolean; xhr?: XMLHttpRequest }): Promise<void> {
+/** How far an upload got. */
+interface Progress {
+  readonly id: string;
+  /** Whether the whole content arrived and was accepted. */
+  readonly received: boolean;
+  /** How much of it arrived, in bytes. */
+  readonly received_bytes: number;
+}
+
+/** How long to wait before each new attempt, in milliseconds; an upload that got further starts them over. */
+const WAITS = [500, 2_000, 5_000, 10_000];
+
+/** The answers that say the API could not be reached. */
+const UNREACHED = new Set([0, 502, 503, 504]);
+
+/** The answers that say the content stopped on its way, or goes on from somewhere else. */
+const STOPPED = new Set(["files.upload_offset", "files.upload_interrupted"]);
+
+/** Whether what remains may be sent again. */
+const passing = (failure: unknown) => failure instanceof ApiError && (UNREACHED.has(failure.status) || STOPPED.has(failure.code));
+
+/** Sends the content of an open upload from a byte on, telling its progress from 0 to 1. */
+function send(upload: string, file: Blob, from: number, onProgress: (share: number) => void, signal: { aborted: boolean; xhr?: XMLHttpRequest }): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     signal.xhr = xhr;
@@ -78,7 +101,8 @@ function send(upload: string, file: Blob, onProgress: (share: number) => void, s
     xhr.setRequestHeader("X-Kampus", "1");
     xhr.setRequestHeader("Accept", "application/json");
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    if (from > 0) xhr.setRequestHeader("Content-Range", `bytes ${from}-${file.size - 1}/${file.size}`);
+    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress((from + event.loaded) / file.size);
     xhr.onerror = () => reject(new ApiError(0, "files.network"));
     xhr.onabort = () => reject(new ApiError(0, "files.aborted"));
     xhr.onload = () => {
@@ -89,30 +113,51 @@ function send(upload: string, file: Blob, onProgress: (share: number) => void, s
       }
       answer(new Response(xhr.responseText, { status: xhr.status, headers: { "Content-Type": "application/json" } })).then(() => resolve(), reject);
     };
-    xhr.send(file);
+    xhr.send(from > 0 ? file.slice(from) : file);
   });
 }
 
 /**
- * `uploadFile(file, { area, scope }, setShare)`: sends a file and answers it once complete. Content that could not
- * arrive is sent again, up to twice, into the same upload; a refusal of the API (too large, a type not allowed, a full
- * quota) is not.
+ * `uploadFile(file, { area, scope }, setShare)`: sends a file and answers it once complete. When the connection
+ * fails it asks how much arrived and sends the rest, waiting a little longer each time until it gives up; when all of it
+ * had arrived and only the answer was lost, completing the upload says what became of it. A refusal of the API (too
+ * large, a type not allowed, a full quota) is told at once.
  */
 export function uploadFile(file: File | Blob, destination: Destination, onProgress: (share: number) => void, name = file instanceof File ? file.name : "file"): Sending {
   const signal: { aborted: boolean; xhr?: XMLHttpRequest } = { aborted: false };
   const done = (async () => {
-    const upload = await browserApi<{ readonly id: string }>("/files/uploads", {
+    const stopped = () => {
+      if (signal.aborted) throw new ApiError(0, "files.aborted");
+    };
+    const upload = await browserApi<Progress>("/files/uploads", {
       method: "POST",
       body: { area: destination.area, scope: destination.scope, name, media_type: file.type || null, size: file.size },
     });
+    stopped();
+    let from = 0;
+    let known = true;
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await send(upload.id, file, onProgress, signal);
+        if (!known) {
+          const now = await browserApi<Progress>(`/files/uploads/${upload.id}`);
+          stopped();
+          if (now.received || now.received_bytes === file.size) break;
+          if (now.received_bytes > from) attempt = 0;
+          from = now.received_bytes;
+          known = true;
+        }
+        await send(upload.id, file, from, onProgress, signal);
         break;
-      } catch (error) {
-        if (signal.aborted || !(error instanceof ApiError) || error.status !== 0 || attempt >= 2) throw error;
+      } catch (failure) {
+        const wait = WAITS[attempt];
+        if (signal.aborted || !passing(failure) || wait === undefined) throw failure;
+        known = false;
+        await new Promise((resume) => setTimeout(resume, wait));
+        stopped();
       }
     }
+    onProgress(1);
+    stopped();
     return browserApi<FileView>(`/files/uploads/${upload.id}`, { method: "POST" });
   })();
   return {
@@ -121,6 +166,21 @@ export function uploadFile(file: File | Blob, destination: Destination, onProgre
       signal.aborted = true;
       signal.xhr?.abort();
     },
+  };
+}
+
+/**
+ * `uploadWords(t, language, failure)`: the words for a file that could not be sent, to tell with `explain`; the
+ * failure says the largest size its area takes.
+ */
+export function uploadWords(t: Translate, language: string, failure?: unknown): Words {
+  const most = failure instanceof ApiError ? Number(failure.params["max_size"] ?? 0) : 0;
+  return {
+    "files.too_large": t("files.too_large", { size: sizeText(most, language) }),
+    "files.type_not_allowed": t("files.type_not_allowed"),
+    "files.quota_exceeded": t("files.quota_exceeded"),
+    "files.too_many_pending": t("files.too_many_pending"),
+    "files.network": t("files.network"),
   };
 }
 

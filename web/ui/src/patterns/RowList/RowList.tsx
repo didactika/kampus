@@ -88,7 +88,7 @@ export function Row({ icon, tone, title, meta, actions, marked = false }: RowPro
         alignItems: { sm: "center" },
         px: 1.5,
         py: 1.25,
-        borderRadius: 3,
+        borderRadius: "var(--k-shape-large)",
         bgcolor: marked ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent",
         transition: "background-color 120ms",
         "&:hover": { bgcolor: "action.hover" },

@@ -95,7 +95,7 @@ export function ChangesBar({ open, message, label, saveLabel, discardLabel, onSa
             pl: 2.5,
             pr: 1,
             py: 1,
-            borderRadius: 999,
+            borderRadius: "var(--k-shape-full)",
             bgcolor: "background.paper",
             color: "text.primary",
             border: 1,
@@ -115,7 +115,7 @@ export function ChangesBar({ open, message, label, saveLabel, discardLabel, onSa
               {discardLabel}
             </Button>
             {dirty ? (
-              <Button variant="filled" icon="save" busy={busy} onClick={onSave} sx={{ borderRadius: 999 }}>
+              <Button variant="filled" icon="save" busy={busy} onClick={onSave} sx={{ borderRadius: "var(--k-shape-full)" }}>
                 {saveLabel}
               </Button>
             ) : null}

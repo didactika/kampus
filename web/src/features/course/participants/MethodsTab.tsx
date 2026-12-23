@@ -42,35 +42,28 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, RowList, Row, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, RowList, Row, SectionCard, StatusBadge } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useAction } from "../../shell/useAction";
 import { InstanceDialog } from "./InstanceDialog";
+import { KeysDialog } from "./KeysDialog";
 import type { InstanceView, ParticipantView, RoleChoice } from "./types";
 
 /** `<MethodsTab course={id} instances={instances} participants={list} roles={roles} groups={systemGroups} />` */
 export function MethodsTab({ course, instances, participants, roles, groups }: { readonly course: string; readonly instances: readonly InstanceView[]; readonly participants: readonly ParticipantView[]; readonly roles: readonly RoleChoice[]; readonly groups: readonly { readonly id: string; readonly name: string }[] }) {
   const { t } = useI18n();
   const router = useRouter();
-  const toast = useToast();
+  const { busy, run } = useAction({ refresh: true });
   const [editing, setEditing] = useState<InstanceView | null | undefined>(undefined);
   const [removing, setRemoving] = useState<InstanceView | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [keys, setKeys] = useState<InstanceView | null>(null);
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  // How many came in by each way, counted once rather than for every row.
+  const counts = new Map<string, number>();
+  for (const { instance } of participants) counts.set(instance, (counts.get(instance) ?? 0) + 1);
 
   return (
     <SectionCard
@@ -85,7 +78,6 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
       {instances.length ? (
         <RowList label={t("participants.methods")}>
           {instances.map((instance) => {
-            const count = participants.filter((p) => p.instance === instance.id).length;
             return (
               <Row
                 key={instance.id}
@@ -95,7 +87,7 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
                     <span>{t(`participants.method.${instance.method}`)}</span>
                     <span>{roleName.get(instance.role) ?? ""}</span>
-                    <span>{t("participants.method.count", { n: count })}</span>
+                    <span>{t("participants.method.count", { n: counts.get(instance.id) ?? 0 })}</span>
                     {instance.enabled ? null : <StatusBadge label={t("participants.method.off")} tone="neutral" />}
                     {instance.has_key ? <StatusBadge label={t("participants.method.keyed")} tone="info" /> : null}
                     {instance.requires_approval ? <StatusBadge label={t("participants.method.approved")} tone="info" /> : null}
@@ -104,8 +96,13 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
                 actions={
                   <Stack direction="row" spacing={0.5}>
                     {instance.method === "system_group" ? (
-                      <Button variant="text" size="small" icon="sync" busy={busy} onClick={() => void act(() => browserApi(`/enrol/enrolment-instances/${instance.id}/sync`, { method: "POST" }), t("participants.method.synced"))}>
+                      <Button variant="text" size="small" icon="sync" busy={busy} onClick={() => void run(() => browserApi(`/enrol/enrolment-instances/${instance.id}/sync`, { method: "POST" }), { done: t("participants.method.synced") })}>
                         {t("participants.method.sync")}
+                      </Button>
+                    ) : null}
+                    {instance.method === "self" ? (
+                      <Button variant="text" size="small" icon="key" onClick={() => setKeys(instance)}>
+                        {t("participants.keys")}
                       </Button>
                     ) : null}
                     <Button variant="text" size="small" icon="edit" onClick={() => setEditing(instance)}>
@@ -134,17 +131,23 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
           router.refresh();
         }}
       />
+      <KeysDialog course={course} instance={keys} onClose={() => setKeys(null)} />
       <ConfirmDialog
         open={removing !== null}
         title={t("participants.method.delete.title", { name: removing?.name ?? "" })}
         confirmLabel={t("participants.method.delete")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => {
-          const instance = removing;
-          setRemoving(null);
-          if (instance) void act(() => browserApi(`/enrol/enrolment-instances/${instance.id}`, { method: "DELETE", headers: { "If-Match": `"${instance.version}"` } }), t("participants.method.deleted"));
+          if (!removing) return;
+          void run(
+            async () => {
+              await browserApi(`/enrol/enrolment-instances/${removing.id}`, { method: "DELETE", headers: versioned(removing.version) });
+              setRemoving(null);
+            },
+            { done: t("participants.method.deleted") },
+          );
         }}
         onClose={() => setRemoving(null)}
       >

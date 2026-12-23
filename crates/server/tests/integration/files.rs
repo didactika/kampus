@@ -37,6 +37,7 @@
 
 use axum::http::{Method, StatusCode, header};
 use serde_json::json;
+use tokio::io::AsyncWriteExt;
 
 use crate::site::{Site, site};
 
@@ -162,6 +163,60 @@ async fn content_is_taken_only_from_the_person_who_opened_the_upload() {
 }
 
 #[tokio::test]
+async fn an_upload_whose_connection_is_cut_says_how_far_it_got_and_takes_the_rest() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let opened = site
+        .call(
+            Method::POST,
+            "/api/v1/files/uploads",
+            Some(&admin),
+            &[],
+            Some(json!({ "area": "users.picture", "scope": site.campus.to_string(), "name": "me.png", "size": PNG.len() })),
+        )
+        .await;
+    let path = format!("/api/v1/files/uploads/{}", opened.body["id"].as_str().unwrap());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(axum::serve(listener, site.router.clone()).into_future());
+    let mut connection = tokio::net::TcpStream::connect(address).await.unwrap();
+    let head = format!(
+        "PUT {path} HTTP/1.1\r\nhost: example.org\r\ncookie: kampus_session={admin}\r\nx-kampus: 1\r\n\
+         content-type: application/octet-stream\r\ncontent-length: {}\r\n\r\n",
+        PNG.len()
+    );
+    connection.write_all(head.as_bytes()).await.unwrap();
+    connection.write_all(&PNG[..10]).await.unwrap();
+    connection.flush().await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    drop(connection);
+    let mut received = 0;
+    for _ in 0..50 {
+        let upload = site.call(Method::GET, &path, Some(&admin), &[], None).await;
+        assert_eq!(upload.status, StatusCode::OK, "{}", upload.body);
+        assert_eq!(upload.body["received"], false);
+        received = usize::try_from(upload.body["received_bytes"].as_u64().unwrap()).unwrap();
+        if received > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    server.abort();
+    assert_eq!(received, 10, "what arrived stays");
+    let range = format!("bytes 10-{}/{}", PNG.len() - 1, PNG.len());
+    let rest = site.send_range(&path, &admin, &range, &PNG[10..]).await;
+    assert_eq!(rest.status, StatusCode::OK, "{}", rest.body);
+    assert_eq!(rest.body["received"], true, "{}", rest.body);
+    let again = site.send_range(&path, &admin, &range, &PNG[10..]).await;
+    assert_eq!(again.status, StatusCode::CONFLICT, "{}", again.body);
+    assert_eq!(again.body["code"], "files.upload_offset", "{}", again.body);
+    let completed = site.call(Method::POST, &path, Some(&admin), &[], None).await;
+    assert_eq!(completed.status, StatusCode::CREATED, "{}", completed.body);
+    assert_eq!(completed.body["size"], PNG.len());
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn a_profile_picture_is_uploaded_attached_and_served_through_a_signed_link() {
     let site = site().await;
     let admin = site.session("admin").await;
@@ -213,6 +268,29 @@ async fn a_profile_picture_is_uploaded_attached_and_served_through_a_signed_link
             .to_str()
             .unwrap()
             .contains("sandbox")
+    );
+    let whole = u64::try_from(PNG.len()).unwrap();
+    assert_eq!(served.headers[header::ACCEPT_RANGES], "bytes");
+    assert_eq!(served.headers[header::CONTENT_LENGTH], whole.to_string());
+    let ranged = async |range: &str| {
+        site.call(Method::GET, path, None, &[("range", range)], None)
+            .await
+    };
+    let part = ranged("bytes=1-3").await;
+    assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(part.body, "PNG");
+    assert_eq!(part.headers[header::CONTENT_RANGE], format!("bytes 1-3/{whole}"));
+    assert_eq!(part.headers[header::CONTENT_LENGTH], "3");
+    assert_eq!(part.headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    let beyond = ranged("bytes=100-").await;
+    assert_eq!(beyond.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(beyond.headers[header::CONTENT_RANGE], format!("bytes */{whole}"));
+    let another = [("range", "bytes=1-3"), ("if-range", "\"another\"")];
+    let another = site.call(Method::GET, path, None, &another, None).await;
+    assert_eq!(
+        another.status,
+        StatusCode::OK,
+        "a reader of something else reads it whole"
     );
     let tampered = site
         .call(

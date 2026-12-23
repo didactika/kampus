@@ -39,13 +39,13 @@
 
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { MultiSelectField, SelectField, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
 import type { Me } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useRead } from "../../shell/useRead";
 import { AccountPicker } from "../roles/AccountPicker";
 
 /** A custom field as a record reads it. */
@@ -60,24 +60,16 @@ export interface FieldOfRecord {
 
 /** The person a field of a person holds, read once. */
 function PersonField({ campus, field, value, onChange }: { readonly campus: string; readonly field: FieldOfRecord; readonly value: unknown; readonly onChange: (value: unknown) => void }) {
-  const [person, setPerson] = useState<Me | null>(null);
-  useEffect(() => {
-    if (typeof value !== "string" || person?.id === value) return undefined;
-    let current = true;
-    browserApi<Me>(`/identity/accounts/${value}`)
-      .then((found) => current && setPerson(found))
-      .catch(() => current && setPerson(null));
-    return () => {
-      current = false;
-    };
-  }, [value, person]);
+  const [chosen, setChosen] = useState<Me | null>(null);
+  const id = typeof value === "string" ? value : null;
+  const { data } = useRead<Me>(id && chosen?.id !== id ? `/identity/accounts/${id}` : null);
   return (
     <AccountPicker
       campus={campus}
-      value={typeof value === "string" ? person : null}
-      onChange={(chosen) => {
-        setPerson(chosen);
-        onChange(chosen?.id ?? null);
+      value={id ? (chosen?.id === id ? chosen : (data ?? null)) : null}
+      onChange={(person) => {
+        setChosen(person);
+        onChange(person?.id ?? null);
       }}
       label={field.name}
     />

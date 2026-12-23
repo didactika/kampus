@@ -868,6 +868,74 @@ async fn lists_filter_by_the_scopes_where_a_permission_is_allowed() {
 }
 
 #[tokio::test]
+async fn many_checks_at_once_answer_what_each_check_answers() {
+    let w = world().await;
+    for (scope, role, permission, value) in [
+        (w.subsection, "teacher", VIEW, Value::Deny),
+        (w.category, "manager", UPDATE, Value::Allow),
+        (w.course, "manager", UPDATE, Value::Forbid),
+        (w.activity, "learner", EDIT, Value::Allow),
+        (w.section, "guest", VIEW, Value::Deny),
+        (w.activity, "guest", VIEW, Value::Allow),
+    ] {
+        w.access
+            .set_override(&w.admin, scope, w.roles[role], permission, Some(value))
+            .await
+            .unwrap();
+    }
+    w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
+    w.access
+        .set_principal_active(id(w.outsider), false)
+        .await
+        .unwrap();
+    let session = w
+        .access
+        .start_view_as(id(w.teacher), w.section, w.roles["learner"])
+        .await
+        .unwrap();
+    let scopes = [
+        w.campus,
+        w.category,
+        w.course,
+        w.other_course,
+        w.section,
+        w.subsection,
+        w.activity,
+    ];
+    let people = [w.admin, w.manager, w.teacher, w.learner, w.outsider];
+    let mut actors = people.to_vec();
+    actors.push(Actor::Visitor(w.campus));
+    actors.push(Actor::ViewAs(id(w.teacher), session));
+    for permission in [VIEW, UPDATE, EDIT, SCRIPT, "courses.unknown"] {
+        for actor in &actors {
+            let mut one_by_one = BTreeSet::new();
+            for scope in scopes {
+                if w.can(actor, permission, scope).await.0 {
+                    one_by_one.insert(scope);
+                }
+            }
+            let at_once = w.access.allowed_among(actor, permission, &scopes).await.unwrap();
+            assert_eq!(at_once, one_by_one, "{permission} for {actor:?}");
+        }
+        for scope in scopes {
+            let mut one_by_one = BTreeSet::new();
+            for person in people {
+                if w.can(&person, permission, scope).await.0 {
+                    one_by_one.insert(id(person));
+                }
+            }
+            let at_once = w
+                .access
+                .holding_among(&people.map(id), permission, scope)
+                .await
+                .unwrap();
+            assert_eq!(at_once, one_by_one, "{permission} in {scope}");
+        }
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn granting_takes_only_the_grants_whose_role_allows_or_forbids() {
     let w = world().await;
     let teacher = w.granting(&w.teacher, UPDATE).await;

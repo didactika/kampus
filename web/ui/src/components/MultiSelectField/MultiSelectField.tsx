@@ -38,8 +38,8 @@
 /**
  * A list to choose several from, with its label above it like a text field. The options chosen show in the field as
  * chips, each taken away with its cross or with Backspace; the list opens under it with a search, stays open while
- * options are chosen, marks those chosen and lists the options of a group together under its name. A hidden input per
- * value carries them in the form around it.
+ * options are chosen, marks those chosen and lists the options of a group together under its name. A value with no
+ * option is never dropped by choosing others. A hidden input per value carries them in the form around it.
  */
 
 import Autocomplete from "@mui/material/Autocomplete";
@@ -52,7 +52,7 @@ import OutlinedInput from "@mui/material/OutlinedInput";
 import { useId, useState } from "react";
 
 import { Icon } from "../Icon/index";
-import type { SelectOption } from "../SelectField/SelectField";
+import { searchedElsewhere, type SelectOption } from "../SelectField/SelectField";
 import { FIELD_WIDTHS, type FieldWidth } from "../TextField/TextField";
 
 /** The props of `MultiSelectField`. */
@@ -75,6 +75,9 @@ export interface MultiSelectFieldProps {
   readonly hint?: string;
   /** An error to show. */
   readonly error?: string;
+  /** Told what is typed, for options that are searched elsewhere: those given are then shown as they are, but the ones
+   * chosen, which show only when they match. */
+  readonly onSearch?: (words: string) => void;
   /** What the search says while nothing is chosen. */
   readonly placeholder?: string;
   /** What a search that finds nothing says. */
@@ -86,13 +89,15 @@ export interface MultiSelectFieldProps {
 
 /** `<MultiSelectField label="Groups" name="groups" options={[…]} placeholder="Search" />` */
 export function MultiSelectField(props: MultiSelectFieldProps) {
-  const { label, options, name, hint, error, id, required, disabled, onChange, placeholder, noMatch, width = "full" } = props;
+  const { label, options, name, hint, error, id, required, disabled, onChange, placeholder, noMatch, onSearch, width = "full" } = props;
   const own = useId();
   const field = id ?? own;
   const [inner, setInner] = useState<readonly string[]>(props.defaultValue ?? []);
   const value = props.value ?? inner;
   // The chips keep the order the options were chosen in, so the last one chosen is the one Backspace takes away.
   const chosen = value.map((one) => options.find((option) => option.value === one)).filter((option): option is SelectOption => option !== undefined);
+  // A value with no option, such as something the reader may not see, is kept as it is: only what shows is taken away.
+  const unseen = value.filter((one) => !options.some((option) => option.value === one));
   const choose = (next: string[]) => {
     if (props.value === undefined) setInner(next);
     onChange?.(next);
@@ -109,12 +114,13 @@ export function MultiSelectField(props: MultiSelectFieldProps) {
         id={field}
         options={options}
         value={chosen}
-        onChange={(_, next) => choose(next.map((option) => option.value))}
+        onChange={(_, next) => choose([...unseen, ...next.map((option) => option.value)])}
         getOptionLabel={(option) => option.label}
         getOptionDisabled={(option) => Boolean(option.disabled)}
         isOptionEqualToValue={(option, other) => option.value === other.value}
         groupBy={options.some((o) => o.group !== undefined) ? (option) => option.group ?? "" : undefined}
         disableCloseOnSelect
+        {...(onSearch ? searchedElsewhere(value, onSearch) : {})}
         disabled={disabled}
         noOptionsText={noMatch}
         popupIcon={<Icon name="keyboard_arrow_down" />}

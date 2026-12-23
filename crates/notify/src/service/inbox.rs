@@ -50,6 +50,13 @@ pub(super) const DELIVER_JOB: &str = "notify.deliver";
 /// The most notifications in a page.
 const PAGE_LIMIT: i64 = 100;
 
+/// When an id was made, which a time-ordered one tells.
+fn time_of(id: uuid::Uuid) -> Option<time::OffsetDateTime> {
+    let (seconds, nanos) = id.get_timestamp()?.to_unix();
+    let seconds = time::OffsetDateTime::from_unix_timestamp(i64::try_from(seconds).ok()?).ok()?;
+    Some(seconds + time::Duration::nanoseconds(i64::from(nanos)))
+}
+
 /// A notification from its row.
 fn notification(row: &PgRow) -> Notification {
     Notification {
@@ -154,7 +161,8 @@ impl Notify {
             .map(drop)
     }
 
-    /// A page of the inbox of the actor, newest first.
+    /// A page of the inbox of the actor, newest first; it goes on after a notification that is gone since, by the time
+    /// its id tells.
     ///
     /// # Errors
     ///
@@ -171,7 +179,8 @@ impl Notify {
         let rows = sqlx::query(sql(format!(
             "select id, type_code, recipient_id, payload, created_at, read_at from {t}
              where recipient_id = $1 and in_inbox and ($2 = false or read_at is null)
-             and ($3::uuid is null or (created_at, id) < (select created_at, id from {t} where id = $3))
+             and ($3::uuid is null
+                  or (created_at, id) < (coalesce((select created_at from {t} where id = $3), $5), $3))
              order by created_at desc, id desc limit $4",
             t = self.table("notification")
         )))
@@ -179,6 +188,7 @@ impl Notify {
         .bind(unread_only)
         .bind(after.map(|a| a.as_uuid()))
         .bind(limit + 1)
+        .bind(after.and_then(|a| time_of(a.as_uuid())))
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

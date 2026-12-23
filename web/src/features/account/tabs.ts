@@ -34,7 +34,7 @@
 
 
 /** The tabs of the account, as the address names them. */
-export const ACCOUNT_TABS = ["profile", "security"] as const;
+export const ACCOUNT_TABS = ["profile", "security", "access", "privacy"] as const;
 
 /** A tab of the account. */
 export type AccountTab = (typeof ACCOUNT_TABS)[number];

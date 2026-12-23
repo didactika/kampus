@@ -72,7 +72,7 @@ export function ItemButton({ item, colour, time, label, shape = "line", onOpen }
         minInlineSize: 0,
         px: 0.75,
         py: 0.25,
-        borderRadius: 1,
+        borderRadius: "var(--k-shape-small)",
         textAlign: "start",
         borderInlineStart: 3,
         borderColor: colour,

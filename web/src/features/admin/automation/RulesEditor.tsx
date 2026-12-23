@@ -48,15 +48,17 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Icon, Loading, RowList, Row, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, Loading, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { formatDate } from "../../../i18n/translator";
+import { Failure } from "../../shell/Failure";
+import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
+import { useRead } from "../../shell/useRead";
 
 /** A rule as the server answers it. */
 export interface RuleView {
@@ -85,44 +87,35 @@ interface RunView {
 
 /** `<RulesEditor scope={campus} rules={rules} vocabulary={vocabulary} />` */
 export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: string; readonly rules: readonly RuleView[]; readonly vocabulary: Vocabulary }) {
-  const { t, language } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, date } = useI18n();
+  const { busy, run, problems, forget } = useAction({ refresh: true });
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<RuleView | null>(null);
-  const [runs, setRuns] = useState<{ readonly rule: RuleView; readonly list: readonly RunView[] | null } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState<RuleView | null>(null);
+  const runs = useRead<readonly RunView[]>(asked && `/customise/rules/${asked.id}/runs`);
   const [draft, setDraft] = useState({ name: "", trigger: vocabulary.triggers[0]?.code ?? "", action: vocabulary.actions[0]?.code ?? "" });
   const summary = (code: string) => vocabulary.triggers.find((tr) => tr.code === code)?.summary ?? code;
-
-  async function run(work: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await work();
-      toast(t(done), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const toggle = (rule: RuleView, enabled: boolean) =>
     run(
       () =>
         browserApi(`/customise/rules/${rule.id}`, {
           method: "PUT",
-          headers: { "If-Match": `"${rule.version}"` },
+          headers: versioned(rule.version),
           body: { name: rule.name, trigger: rule.trigger, conditions: rule.conditions ?? null, actions: rule.actions, enabled },
         }),
-      enabled ? "admin.rules.on" : "admin.rules.off",
+      { done: enabled ? t("admin.rules.on") : t("admin.rules.off") },
     );
 
-  async function showRuns(rule: RuleView) {
-    setRuns({ rule, list: null });
-    setRuns({ rule, list: await browserApi<RunView[]>(`/customise/rules/${rule.id}/runs`).catch(() => []) });
-  }
+  const add = () =>
+    run(
+      async () => {
+        await browserApi(`/customise/scopes/${scope}/rules`, { method: "POST", body: { name: draft.name.trim(), trigger: draft.trigger, actions: [{ action: draft.action, params: {} }], enabled: true } });
+        setOpen(false);
+        setDraft({ ...draft, name: "" });
+      },
+      { done: t("admin.rules.added") },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -136,7 +129,7 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
         }
       />
       {!vocabulary.actions.length ? (
-        <Typography color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: 3 }}>
+        <Typography color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-large)" }}>
           {t("admin.rules.no.actions")}
         </Typography>
       ) : null}
@@ -153,7 +146,7 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
                     <Switch checked={rule.enabled} disabled={busy} onChange={(event) => void toggle(rule, event.target.checked)} slotProps={{ input: { "aria-label": t("admin.rules.enabled.of", { name: rule.name }) } }} />
                     <Tooltip title={t("admin.rules.runs")}>
-                      <IconButton aria-label={t("admin.rules.runs")} onClick={() => void showRuns(rule)}>
+                      <IconButton aria-label={t("admin.rules.runs")} onClick={() => setAsked(rule)}>
                         <Icon name="history" size="small" />
                       </IconButton>
                     </Tooltip>
@@ -171,48 +164,26 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
           <Typography color="text.secondary">{t("admin.rules.none")}</Typography>
         )}
       </SectionCard>
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("admin.rules.add")}</DialogTitle>
+      <FormDialog open={open} title={t("admin.rules.add")} submit={t("admin.rules.add")} icon="add" busy={busy} ready={Boolean(draft.name.trim() && draft.trigger && draft.action)} onSubmit={() => void add()} onClose={() => setOpen(false)}>
+        <TextField label={t("admin.rules.name")} required autoFocus value={draft.name} error={problems["name"]} onChange={(event) => (forget("name"), setDraft({ ...draft, name: event.target.value }))} />
+        <SelectField label={t("admin.rules.trigger")} value={draft.trigger} onChange={(trigger) => setDraft({ ...draft, trigger })} options={vocabulary.triggers.map((tr) => ({ value: tr.code, label: tr.summary }))} />
+        <SelectField label={t("admin.rules.action")} value={draft.action} onChange={(action) => setDraft({ ...draft, action })} options={vocabulary.actions.map((a) => ({ value: a.code, label: a.summary }))} />
+      </FormDialog>
+      <Dialog open={asked !== null} onClose={() => setAsked(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{t("admin.rules.runs.of", { name: asked?.name ?? "" })}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label={t("admin.rules.name")} required autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            <SelectField label={t("admin.rules.trigger")} value={draft.trigger} onChange={(trigger) => setDraft({ ...draft, trigger })} options={vocabulary.triggers.map((tr) => ({ value: tr.code, label: tr.summary }))} />
-            <SelectField label={t("admin.rules.action")} value={draft.action} onChange={(action) => setDraft({ ...draft, action })} options={vocabulary.actions.map((a) => ({ value: a.code, label: a.summary }))} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setOpen(false)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="add"
-            busy={busy}
-            disabled={!draft.name.trim() || !draft.trigger || !draft.action}
-            onClick={() =>
-              void run(
-                () => browserApi(`/customise/scopes/${scope}/rules`, { method: "POST", body: { name: draft.name.trim(), trigger: draft.trigger, actions: [{ action: draft.action, params: {} }], enabled: true } }).then(() => setOpen(false)),
-                "admin.rules.added",
-              )
-            }
-          >
-            {t("admin.rules.add")}
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={runs !== null} onClose={() => setRuns(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("admin.rules.runs.of", { name: runs?.rule.name ?? "" })}</DialogTitle>
-        <DialogContent>
-          {!runs?.list ? (
+          {runs.failure ? (
+            <Failure error={runs.failure as Error} onRetry={runs.again} />
+          ) : !runs.data ? (
             <Loading label={t("admin.loading")} />
-          ) : runs.list.length ? (
+          ) : runs.data.length ? (
             <RowList label={t("admin.rules.runs")}>
-              {runs.list.map((r, index) => (
+              {runs.data.map((r, index) => (
                 <Row
                   key={`${r.at}-${index}`}
                   icon={r.error ? "error" : "check_circle"}
                   tone={r.error ? "error" : "success"}
-                  title={formatDate(language, r.at)}
+                  title={date(r.at)}
                   meta={r.error ?? t("admin.rules.done", { n: r.actions_done })}
                   actions={<StatusBadge label={r.outcome} tone={r.error ? "danger" : "success"} />}
                 />
@@ -223,8 +194,8 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
           )}
         </DialogContent>
         <DialogActions>
-          <Button variant="text" onClick={() => setRuns(null)}>
-            {t("admin.close")}
+          <Button variant="text" onClick={() => setAsked(null)}>
+            {t("action.close")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -232,9 +203,9 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
         open={removing !== null}
         title={t("admin.rules.remove.title", { name: removing?.name ?? "" })}
         confirmLabel={t("admin.rules.remove")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         busy={busy}
-        onConfirm={() => removing && void run(() => browserApi(`/customise/rules/${removing.id}`, { method: "DELETE" }).then(() => setRemoving(null)), "admin.rules.removed")}
+        onConfirm={() => removing && void run(() => browserApi(`/customise/rules/${removing.id}`, { method: "DELETE" }).then(() => setRemoving(null)), { done: t("admin.rules.removed") })}
         onClose={() => setRemoving(null)}
       >
         {t("admin.rules.remove.lead")}

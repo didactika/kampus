@@ -2057,6 +2057,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2125,6 +2126,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2166,6 +2168,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tracing",
  "unicode-normalization",
  "uuid",
 ]
@@ -2234,6 +2237,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2262,6 +2266,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "bytes",
+ "futures-util",
  "hmac 0.13.0",
  "image",
  "kampus-access",
@@ -2271,6 +2276,7 @@ dependencies = [
  "kampus-identity",
  "kampus-module",
  "kampus-scan",
+ "kampus-settings",
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",
@@ -2376,6 +2382,7 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
@@ -2432,6 +2439,7 @@ dependencies = [
  "kampus-courses",
  "kampus-customise",
  "kampus-db",
+ "kampus-enrol",
  "kampus-events",
  "kampus-files",
  "kampus-identity",
@@ -2477,6 +2485,7 @@ dependencies = [
  "kampus-storage",
  "kampus-storage-opendal",
  "kampus-tasks",
+ "kampus-users",
  "rust_decimal",
  "schemars 1.2.3",
  "serde",

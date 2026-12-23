@@ -132,6 +132,9 @@ pub struct Item {
     pub ends_at: Option<Timestamp>,
     /// Whether it lasts whole days.
     pub all_day: bool,
+    /// The time zone whose days it lasts, for whole days.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
     /// For an occurrence of a recurring entry, when it was due to start by the rule.
     pub occurrence: Option<Timestamp>,
     /// The entry, for an entry.

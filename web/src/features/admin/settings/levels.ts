@@ -39,8 +39,7 @@
 
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
-import { OUTLINES } from "../../../plugins/outlines.generated";
-import { WIDGETS } from "../../../plugins/widgets.generated";
+import INSTALLED from "../../../plugins/installed.generated.json";
 import type { Level } from "./ModuleSettings";
 
 /** A scope of the path of the campus. */
@@ -73,6 +72,6 @@ export async function leveled(campus: string, module: string, asked: unknown): P
     level: { kind, scope: kind === "platform" ? platform! : campus },
     levels,
     settings: own(kind === "platform" ? atPlatform : atCampus),
-    installed: { outline: Object.keys(OUTLINES), widget: Object.keys(WIDGETS) },
+    installed: INSTALLED,
   };
 }

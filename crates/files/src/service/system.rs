@@ -87,9 +87,9 @@ impl Files {
         let id = FileId::generate();
         let mut tx = self.db.begin().await?;
         sqlx::query(sql(format!(
-            "with used as (update {blobs} set ref_count = ref_count + 1 where id = $2 returning media_type, size)
+            "with used as (update {blobs} set ref_count = ref_count + 1 where id = $2 returning size)
              insert into {files} as f (id, blob_id, area_code, scope_id, name, media_type, size, uploader)
-             select $1, $2, $3, $4, $5, used.media_type, used.size, $6 from used",
+             select $1, $2, $3, $4, $5, $7, used.size, $6 from used",
             blobs = self.table("blob"),
             files = self.table("file")
         )))
@@ -99,6 +99,7 @@ impl Files {
         .bind(scope.as_uuid())
         .bind(name)
         .bind(owner.as_uuid())
+        .bind(media_type)
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;

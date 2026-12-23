@@ -34,16 +34,19 @@
 
 //! The installation the tests of records run in: a campus with a course, a teacher and two learners.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, ScopeKind};
-use kampus_activities::Activities;
+use kampus_activities::{Activities, Module, ModuleFields};
 use kampus_calendar::Calendar;
 use kampus_common::{AdapterSettings, SystemClock};
 use kampus_courses::{CampusMembers, CategoryFields, Course, CourseFields, Courses, Place, Visibility};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
+use kampus_module::ServiceContext;
+use serde_json::json;
 
 /// The password of every account of these tests.
 const PASSWORD: &str = "a-long-and-quiet-river";
@@ -59,6 +62,8 @@ pub(crate) struct World {
     pub(crate) courses: Courses,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
+    /// The services, for the access conditions of activities.
+    pub(crate) services: ServiceContext,
     /// The database.
     pub(crate) db: Database,
     /// The course.
@@ -220,6 +225,7 @@ pub(crate) async fn world() -> World {
             .unwrap();
     }
     World {
+        services: ServiceContext::default().with(activities.clone()),
         calendar,
         courses,
         activities,
@@ -233,6 +239,68 @@ pub(crate) async fn world() -> World {
 }
 
 impl World {
+    /// Another course of the same category, followed by a learner.
+    pub(crate) async fn another_course(&self, short_name: &str, learner: &Actor) -> Course {
+        let course = self
+            .courses
+            .create_course(
+                &self.admin,
+                self.course.category,
+                CourseFields {
+                    short_name: short_name.to_owned(),
+                    full_name: format!("Course {short_name}"),
+                    code: None,
+                    summary: None,
+                    layout: None,
+                    language_code: None,
+                    starts_at: None,
+                    ends_at: None,
+                    visibility: Visibility::Shown,
+                },
+                Place::Last,
+            )
+            .await
+            .unwrap();
+        let access = Access::new(self.db.clone(), Arc::new(SystemClock));
+        let role = {
+            let mut conn = self.db.pool().acquire().await.unwrap();
+            access
+                .campus_role_in(&mut conn, course.campus, "learner")
+                .await
+                .unwrap()
+        };
+        access
+            .grant_for_module("enrol", role, course.scope, who(learner), None)
+            .await
+            .unwrap();
+        course
+    }
+
+    /// A quiz due at a moment in the first section of a course.
+    pub(crate) async fn quiz(&self, course: &Course, title: &str, due_at: &str) -> Module {
+        let section = self
+            .courses
+            .sections(&self.admin, course.id)
+            .await
+            .unwrap()
+            .remove(0);
+        self.activities
+            .create_module(
+                &self.admin,
+                section.id,
+                "quiz.quiz",
+                ModuleFields {
+                    title: title.to_owned(),
+                    on_course_page: true,
+                    visibility: Visibility::Shown,
+                    settings: BTreeMap::from([("due_at".to_owned(), json!(due_at))]),
+                },
+                Place::Last,
+            )
+            .await
+            .unwrap()
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in [

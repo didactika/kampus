@@ -56,6 +56,7 @@ kampus-courses = { path = "../courses" }
 kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
 kampus-tasks = { path = "../tasks" }
+kampus-settings = { path = "../settings" }
 kampus-files = { path = "../files" }
 kampus-users = { path = "../users" }
 bytes.workspace = true
@@ -71,7 +72,6 @@ uuid.workspace = true
 [dev-dependencies]
 kampus-events = { path = "../events" }
 kampus-tasks = { path = "../tasks" }
-kampus-settings = { path = "../settings" }
 kampus-customise = { path = "../customise" }
 kampus-identity = { path = "../identity" }
 kampus-files = { path = "../files" }

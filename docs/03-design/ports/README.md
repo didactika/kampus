@@ -37,7 +37,7 @@ Every piece of infrastructure is a **port** (a Rust trait in a foundation crate)
 
 | Aspect | Contract |
 | --- | --- |
-| Operations | `put` (streamed, with expected hash), `get` (streamed, ranges), `head`, `delete`, `copy`, `presign_read` (capability), later `presign_put` (capability) |
+| Operations | `put` (streamed, with expected hash), `get` (streamed, ranges), `head`, `list` (the blobs under a key, with their size and when they were written), `delete`, `copy`, `presign_read` (capability), later `presign_put` (capability) |
 | Signed reads | `presign_read` signs a link at the address browsers reach the store at, answered with the `Content-Type`, `Content-Disposition` and `Cache-Control` the caller asks for in place of those kept with the blob; an adapter has the capability only when it knows that address (`KAMPUS_STORAGE_PUBLIC_URL`). A store cannot add `nosniff` or a content security policy, so `kampus-files` asks for these links only for content that cannot run (RN-131, RN-132) |
 | Guarantees | A `put` is visible only once complete; keys are content hashes chosen by `kampus-files` (DEC-053), so overwrites never happen |
 | First adapters | Local disk and S3-compatible, both through Apache OpenDAL (`kampus-storage-opendal`). Next: Azure Blob, Google Cloud Storage, WebDAV, SFTP, through the same adapter |

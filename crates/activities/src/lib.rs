@@ -59,6 +59,7 @@ pub use model::{
     ModuleState, Operator, Restricted, TypeSetting,
 };
 pub use module::MODULE;
+pub use service::dates::Dated;
 pub use service::exception::{Exception, ExceptionId, Target, Values};
 
 /// How long a course module stays in the recycle bin.
