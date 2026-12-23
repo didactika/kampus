@@ -2144,6 +2144,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "unicode-normalization",
  "uuid",
 ]
 
@@ -2169,7 +2170,6 @@ dependencies = [
  "time",
  "tokio",
  "tracing",
- "unicode-normalization",
  "uuid",
 ]
 
@@ -2528,6 +2528,7 @@ dependencies = [
 name = "kampus-records"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "bytes",
  "kampus-access",
@@ -2553,6 +2554,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

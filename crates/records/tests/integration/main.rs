@@ -43,6 +43,8 @@
 mod changes;
 mod formulas;
 mod grades;
+mod queries;
+mod report;
 mod scales;
 mod structure;
 mod totals;

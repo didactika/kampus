@@ -258,7 +258,7 @@ async fn a_browser_links_an_identity_from_the_account_signs_in_with_it_and_takes
 async fn the_door_of_a_course_says_what_each_way_in_asks_and_who_is_already_in() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let door = format!("/api/v1/enrol/courses/{course}/door");
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
     assert_eq!(

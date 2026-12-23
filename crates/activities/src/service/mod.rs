@@ -138,7 +138,7 @@ impl Activities {
             return Ok(false);
         }
         let section = self.courses.section(module.section).await?;
-        if !self.courses.sees(actor, section.scope).await? {
+        if !self.courses.enters(actor, section.scope).await? {
             return Ok(false);
         }
         if module

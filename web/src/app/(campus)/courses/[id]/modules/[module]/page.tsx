@@ -35,7 +35,7 @@
 /** An activity or a material of a course, opened by a person who may see it. */
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { optional } from "../../../../../../api/server";
 import type { ActivityState, CourseModule, CourseWithOwners, Section } from "../../../../../../api/types";
@@ -69,6 +69,7 @@ export default async function CourseModulePage({ params }: ModuleProps) {
     optional<{ readonly course_module: string; readonly marked: boolean }[]>(`/progress/courses/${id}/my-marks`, []),
     optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
   ]);
+  if (course && !course.enters) redirect(`/courses/${id}`);
   const section = sections.find((s) => s.id === module?.section);
   if (!course || !module || !section) notFound();
   const [lists, attached] = await Promise.all([modulesOf(id, sections), module.available && module.type === "activities.file" ? optional<{ readonly file: string } | null>(`/activities/course-modules/${module.id}/file`, null) : null]);

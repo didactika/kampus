@@ -233,7 +233,7 @@ async fn a_course_page_is_arranged_and_the_theme_reaches_the_client_as_css() {
 async fn a_rule_adds_who_enrols_to_a_group() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let read = site
         .call(
             Method::GET,
@@ -663,8 +663,9 @@ async fn the_vocabulary_of_rules_lists_the_events_of_the_build_with_their_fields
 async fn the_page_of_a_hidden_course_is_read_only_by_who_sees_the_course() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
-    let (_, learner) = site.learner(&admin, "lea@example.org").await;
+    let (_, course) = site.open_course(&admin).await;
+    let (lea, learner) = site.learner(&admin, "lea@example.org").await;
+    site.enrol(&admin, &course, &lea, "learner").await;
     let read = site
         .call(
             Method::GET,

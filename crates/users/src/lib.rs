@@ -56,6 +56,7 @@ pub use model::{
 };
 pub use module::MODULE;
 pub use service::role::RoleMember;
+pub use service::listing::{Line, NamedLine, NamedPage};
 
 /// The users service.
 #[derive(Clone)]

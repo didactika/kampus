@@ -50,7 +50,7 @@ export type GradeView = Schema<"Grade">;
 export type ReportRow = Schema<"ReportRow">;
 
 /** A page of the grader report. */
-export type ReportPage = Schema<"ReportPage">;
+export type ReportPage = Schema<"Report">;
 
 /** An export of the grades of a course. */
 export type ExportView = Schema<"Export">;

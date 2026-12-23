@@ -38,12 +38,12 @@
 mod references;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Error, PageRequest, Result};
+use kampus_common::{Error, FieldError, PageRequest, Result};
 use kampus_courses::{CourseId, Courses, GroupId};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
@@ -52,6 +52,7 @@ use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 
 use crate::permissions::{ENROLMENT_MANAGE, ENROLMENT_READ, INSTANCE_MANAGE, REQUEST_DECIDE, SELF};
+use crate::service::roster::ROSTER_LIMIT;
 use crate::{Enrol, EnrolmentChange, InstanceFields, InstanceId, Joined, Method, Period};
 
 /// The operations of the routes, one list per file of routes.
@@ -111,14 +112,14 @@ const ENROL: &[Operation] = &[
     .creates::<crate::Joined>(),
     Operation::get(
         "/courses/{id}/participants",
-        "The enrolments of a course (query `active`)",
+        "The enrolments of a course in the order they were made (query `active`, `limit` up to 500, `after`); the `Link` header leads to the next ones",
     )
     .returns::<Vec<crate::Participant>>(),
     Operation::get(
         "/courses/{id}/people",
         "A page of the enrolments of a course by name (query `search`, `active`, `limit`, `after`)",
     )
-    .returns::<kampus_common::Page<crate::Participant>>(),
+    .returns::<crate::People>(),
     Operation::get("/enrolments/{id}", "An enrolment, with its version as ETag")
         .returns::<crate::Enrolment>(),
     Operation::put("/enrolments/{id}", "Change the period or status of an enrolment")
@@ -304,6 +305,12 @@ struct Filter {
     /// Only those who take part now.
     #[serde(default)]
     active: bool,
+    /// How many to give.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// Where to go on, as the `Link` header of the read before says.
+    #[serde(default)]
+    after: Option<String>,
 }
 
 /// Which page of the people of a course to read.
@@ -510,13 +517,33 @@ async fn participants(
 ) -> ApiResult<Response> {
     let course: CourseId = id(&course)?;
     let actor = shared.acting(&caller, ENROLMENT_READ, course).await?;
-    Ok(Json(
-        shared
-            .enrol()?
-            .named_participants(actor, course, filter.active)
-            .await?,
-    )
-    .into_response())
+    let limit = filter.limit.unwrap_or(ROSTER_LIMIT);
+    if !(1..=ROSTER_LIMIT).contains(&limit) {
+        return Err(
+            Error::validation("common.page_invalid", vec![FieldError::new("limit", "range")])
+                .with_param("max", ROSTER_LIMIT.to_string())
+                .into(),
+        );
+    }
+    let after =
+        filter.after.as_deref().map(str::parse).transpose().map_err(|_| {
+            Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")])
+        })?;
+    let (people, next) = shared
+        .enrol()?
+        .named_participants(actor, course, filter.active, limit, after)
+        .await?;
+    let mut answer = Json(people).into_response();
+    if let Some(next) = next {
+        let link = format!(
+            "</api/v1/enrol/courses/{course}/participants?active={}&limit={limit}&after={next}>; rel=\"next\"",
+            filter.active
+        );
+        let link = HeaderValue::from_str(&link)
+            .map_err(|e| Error::internal("enrol.link_unwritable").with_source(e))?;
+        answer.headers_mut().insert(header::LINK, link);
+    }
+    Ok(answer)
 }
 
 /// A page of the people of a course.

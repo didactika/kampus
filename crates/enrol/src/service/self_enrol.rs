@@ -74,7 +74,8 @@ impl Enrol {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without the permission or for a visitor, `validation` for a wrong key or an
+    /// `permission_denied` without the permission or for a visitor, `not_found` for a course the actor does not see,
+    /// `validation` for a wrong key or an
     /// instance that is not a self one, `rate_limited` after too many wrong keys, `conflict` for a closed
     /// or full instance, an enrolment or a request that exists, and (`enrol.prerequisites_missing`) while courses the
     /// course requires first are not completed.
@@ -92,6 +93,9 @@ impl Enrol {
         let stored = self.instance(instance).await?;
         let scope = self.courses.course(stored.course).await?.scope;
         self.access.require(actor, SELF, scope).await?;
+        if !self.courses.sees(actor, scope).await? {
+            return Err(Error::not_found("enrol.instance_not_found"));
+        }
         if stored.method != Method::SelfEnrol {
             return Err(Error::validation(
                 "enrol.method_not_self",

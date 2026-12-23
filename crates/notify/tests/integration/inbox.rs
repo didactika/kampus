@@ -141,6 +141,7 @@ async fn a_person_turns_types_off_except_the_required_ones() {
     assert_eq!(
         codes,
         [
+            ("enrol.request_decided", true, false),
             (ANNOUNCEMENT, true, true),
             ("notify.message_received", true, false),
             ("progress.course_completed", true, false),

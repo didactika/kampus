@@ -42,9 +42,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseModule, CourseWithOwners, Section } from "../../../../../api/types";
+import type { CourseWithOwners, Section } from "../../../../../api/types";
 import { CourseBuilder } from "../../../../../features/course/builder/CourseBuilder";
 import type { BinItem, ModuleType } from "../../../../../features/course/builder/types";
+import { modulesOf } from "../../../../../features/course/course-data";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */

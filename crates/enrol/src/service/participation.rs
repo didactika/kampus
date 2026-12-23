@@ -37,7 +37,7 @@
 //! the enrolment its start, so one that starts now takes part at once. Every module asks the same
 //! question here, and courses through its participants port.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -203,6 +203,26 @@ impl Participants for Participation {
         .fetch_one(conn)
         .await
         .map_err(kampus_db::classify)
+    }
+
+    async fn open_to_guests_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        courses: &[CourseId],
+    ) -> Result<BTreeSet<CourseId>> {
+        let ids: Vec<uuid::Uuid> = courses.iter().map(CourseId::as_uuid).collect();
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select distinct i.course_id from {} i where i.course_id = any($1) and i.method_code = $2 and i.enabled
+             and (i.open_from is null or i.open_from <= $3) and (i.open_until is null or $3 < i.open_until)",
+            table(&self.db, "instance")
+        )))
+        .bind(&ids)
+        .bind(crate::Method::Guest.as_str())
+        .bind(self.now())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(CourseId::from_uuid).collect())
     }
 
     async fn accounts(&self, course: CourseId) -> Result<Vec<PrincipalId>> {

@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   kampus-courses
+// @package   kampus-common
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -34,7 +34,7 @@
 
 //! Folded texts: a search finds a word whatever its case and accents, and its wildcards are taken as they are.
 
-use kampus_courses::support::fold::{fold, folded, pattern, words};
+use kampus_common::text::fold::{fold, folded, pattern, words};
 
 #[test]
 fn a_text_folds_to_lower_case_without_accents() {

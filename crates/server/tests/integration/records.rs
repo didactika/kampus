@@ -45,7 +45,7 @@ use crate::site::site;
 async fn a_teacher_grades_and_a_learner_reads_only_their_own() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let (max_id, _) = site.learner(&admin, "max@example.org").await;
     let instance = site
@@ -166,8 +166,10 @@ async fn a_teacher_grades_and_a_learner_reads_only_their_own() {
         )
         .await;
     assert_eq!(report.status, StatusCode::OK, "{}", report.body);
+    let rows = report.body["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{}", report.body);
     assert_eq!(
-        report.body["rows"].as_array().unwrap().len(),
+        rows.iter().filter(|row| row["active"] == false).count(),
         1,
         "max has a grade but does not take part"
     );
@@ -231,7 +233,7 @@ async fn a_teacher_grades_and_a_learner_reads_only_their_own() {
 async fn grades_survive_the_end_of_a_participation_and_come_back_with_it() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let instance = site
         .call(
@@ -304,21 +306,17 @@ async fn grades_survive_the_end_of_a_participation_and_come_back_with_it() {
     let report = site
         .call(
             Method::GET,
-            &format!("{base}/grader-report"),
+            &format!("{base}/grader-report?active=true"),
             Some(&admin),
             &[],
             None,
         )
         .await;
-    assert_eq!(
-        rows(&report).len(),
-        0,
-        "out of the report while they do not take part"
-    );
+    assert_eq!(rows(&report).len(), 0, "not among those who take part");
     let all = site
         .call(
             Method::GET,
-            &format!("{base}/grader-report?include_inactive=true"),
+            &format!("{base}/grader-report?active=false"),
             Some(&admin),
             &[],
             None,
@@ -353,7 +351,7 @@ async fn grades_survive_the_end_of_a_participation_and_come_back_with_it() {
 async fn a_course_is_graded_with_a_scale_and_shown_with_letters() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, _) = site.learner(&admin, "lea@example.org").await;
     let read = site
         .call(
@@ -467,7 +465,7 @@ async fn a_course_is_graded_with_a_scale_and_shown_with_letters() {
 async fn a_teacher_exports_the_grades_of_a_course_as_a_file_only_they_read() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let instance = site
         .call(
@@ -621,5 +619,50 @@ async fn a_teacher_exports_the_grades_of_a_course_as_a_file_only_they_read() {
         .await;
     assert_eq!(gone.body["state"], "expired");
     assert_eq!(gone.body["file"], serde_json::Value::Null);
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_stops_teaching_a_course_no_longer_reads_the_grades_they_exported() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.open_course(&admin).await;
+    let (max_id, max) = site.learner(&admin, "max@example.org").await;
+    site.enrol(&admin, &course, &max_id, "teacher").await;
+    let exports = format!("/api/v1/records/courses/{course}/exports");
+    let asked = site
+        .call(Method::POST, &exports, Some(&max), &[], Some(json!({})))
+        .await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
+    let records = site.context.service::<kampus_records::Records>().unwrap();
+    assert_eq!(records.run_exports(&site.context).await.unwrap(), 1);
+    let export = format!("/api/v1/records/exports/{}", asked.body["id"].as_str().unwrap());
+    let done = site.call(Method::GET, &export, Some(&max), &[], None).await;
+    let file = format!("/api/v1/files/files/{}", done.body["file"].as_str().unwrap());
+    let reads = [exports, export, file];
+    for path in &reads {
+        let read = site.call(Method::GET, path, Some(&max), &[], None).await;
+        assert_eq!(read.status, StatusCode::OK, "{path}: {}", read.body);
+    }
+    let people = format!("/api/v1/enrol/courses/{course}/people");
+    let people = site.call(Method::GET, &people, Some(&admin), &[], None).await;
+    let enrolment = people.body["items"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{}", people.body))
+        .to_owned();
+    let removed = site
+        .call(
+            Method::DELETE,
+            &format!("/api/v1/enrol/enrolments/{enrolment}"),
+            Some(&admin),
+            &[("if-match", "\"1\"")],
+            None,
+        )
+        .await;
+    assert!(removed.status.is_success(), "{}", removed.body);
+    for path in &reads {
+        let read = site.call(Method::GET, path, Some(&max), &[], None).await;
+        assert_eq!(read.status, StatusCode::NOT_FOUND, "{path}: {}", read.body);
+    }
     site.drop().await;
 }

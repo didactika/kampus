@@ -69,7 +69,9 @@ impl Activities {
         id: ModuleId,
     ) -> Result<Vec<ExternalReference>> {
         let (_, scope) = self.module_place(id).await?;
-        self.access.require(actor, MODULE_MANAGE, scope).await?;
+        self.access
+            .require_while_frozen(actor, MODULE_MANAGE, scope)
+            .await?;
         self.module_references().of(id.as_uuid()).await
     }
 

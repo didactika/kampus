@@ -369,6 +369,105 @@ async fn a_record_moves_between_categories_unless_it_would_be_computed_from_itse
 }
 
 #[tokio::test]
+async fn a_category_moves_with_its_total_and_never_into_itself() {
+    let w = world().await;
+    let define = async |name: &str, parent| {
+        let fields = CategoryFields {
+            name: name.to_owned(),
+            method: Method::Mean,
+            drop_lowest: 0,
+            keep_highest: 0,
+            exclude_empty: true,
+        };
+        w.records
+            .define_category(&w.admin, w.course.id, parent, fields, Place::Last)
+            .await
+            .unwrap()
+    };
+    let term = define("Term", None).await;
+    let exams = define("Exams", None).await;
+    let oral = define("Oral", Some(exams.id)).await;
+    let page = w.page("Quiz").await;
+    let quiz = w
+        .records
+        .declare_activity_record(page.id, 0, RecordFields::new("Quiz", Decimal::TEN))
+        .await
+        .unwrap();
+    w.records
+        .move_record(&w.admin, quiz.id, Some(exams.id), Place::Last)
+        .await
+        .unwrap();
+    grade(&w, quiz.id, &w.lea, 5).await;
+    let totals = async || {
+        let tree = w.records.tree(&w.admin, w.course.id).await.unwrap();
+        let of = |category| {
+            let total = tree.records.iter().find(|r| r.total_of == Some(category));
+            total.map(|r| (r.id, r.category)).unwrap()
+        };
+        (of(term.id), of(exams.id), tree)
+    };
+    let shift =
+        async |category, parent, place| w.records.move_category(&w.admin, category, parent, place).await;
+
+    let moved = shift(exams.id, Some(term.id), Place::Last).await.unwrap();
+    assert_eq!((moved.parent, moved.version), (Some(term.id), exams.version + 1));
+    let ((term_total, _), (exams_total, holder), _) = totals().await;
+    assert_eq!(holder, Some(term.id), "its total counts where the category is");
+    run_queue(&w).await;
+    assert_eq!(
+        seen(&w, &w.admin, &w.lea, term_total).await,
+        Some(Decimal::from(50)),
+        "the category it entered counts it"
+    );
+    for parent in [exams.id, oral.id] {
+        let refused = shift(exams.id, Some(parent), Place::Last).await.unwrap_err();
+        assert_eq!(refused.code(), "records.category_in_itself");
+    }
+    let root = root_of(&w).await;
+    assert_eq!(
+        shift(root, None, Place::Last).await.unwrap_err().code(),
+        "records.category_is_root"
+    );
+
+    shift(exams.id, None, Place::Before(term.id)).await.unwrap();
+    let (_, _, tree) = totals().await;
+    let order: Vec<&str> = tree
+        .categories
+        .iter()
+        .filter(|c| c.parent == Some(root))
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(order, ["Exams", "Term"]);
+
+    let mark = item(&w, "Mark", 10).await;
+    w.records
+        .move_record(&w.admin, mark.id, Some(exams.id), Place::Last)
+        .await
+        .unwrap();
+    w.records
+        .set_formula(&w.admin, mark.id, &format!("[[{term_total}]] / 10"))
+        .await
+        .unwrap();
+    let refused = shift(exams.id, Some(term.id), Place::Last).await.unwrap_err();
+    assert_eq!(refused.code(), "records.formula_cycle");
+    let unmoved = totals().await.1;
+    assert_eq!(unmoved, (exams_total, Some(root)), "nothing changed");
+    let denied = w
+        .records
+        .move_category(&w.lea, exams.id, None, Place::Last)
+        .await
+        .unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    w.drop().await;
+}
+
+/// The root category of the course.
+async fn root_of(w: &World) -> kampus_records::CategoryId {
+    let tree = w.records.tree(&w.admin, w.course.id).await.unwrap();
+    tree.categories.iter().find(|c| c.parent.is_none()).unwrap().id
+}
+
+#[tokio::test]
 async fn grading_and_recalculating_at_once_never_fail_and_end_right() {
     let w = world().await;
     let quiz = item(&w, "Quiz", 100).await;

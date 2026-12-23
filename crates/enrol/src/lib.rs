@@ -48,6 +48,7 @@ pub mod permissions;
 pub mod ports;
 pub mod privacy;
 pub mod service;
+pub mod settings;
 
 use std::sync::Arc;
 
@@ -60,7 +61,8 @@ use kampus_users::Users;
 
 pub use model::{
     Enrolment, EnrolmentChange, EnrolmentId, Expired, ExpiryAction, Instance, InstanceFields, InstanceId,
-    Joined, Method, NamedRequest, Participant, Period, Request, RequestId, RequestState, Status, Synced,
+    Joined, Method, NamedRequest, Participant, People, Period, Request, RequestId, RequestState, Status,
+    Synced,
 };
 pub use module::MODULE;
 pub use service::participation::Participation;
