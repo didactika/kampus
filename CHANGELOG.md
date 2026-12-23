@@ -128,6 +128,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- An upgrade during which the clock of the database was set back, as after a machine wakes up, failed once its steps were done (`upgrade_run_finished_at_started_at_check`).
 - Web client: a wrong second factor ended the sign-in while the form kept asking for the code, so the right one failed too. The sign-in now starts again and says so.
 - Access: grants given or taken in bulk, as enrolling many people does, were neither told nor audited.
 - Identity: a new password could be one of the most used ones, such as `password2026`. They are refused (rule `common`) with a list that comes with the build, so nothing is sent anywhere; an installation may give another collection (`Identity::with_leaked_passwords`). Passwords already set go on working.
