@@ -42,6 +42,9 @@ use serde_json::json;
 
 use crate::site::site;
 
+/// The head of the smallest picture.
+pub(crate) const PIXEL: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0";
+
 #[tokio::test]
 async fn a_campus_renames_terms_adds_course_fields_and_turns_groups_off() {
     let site = site().await;
@@ -509,7 +512,6 @@ async fn the_sizes_of_page_of_lists_are_read_by_anyone_and_only_sensible_ones_ke
 
 #[tokio::test]
 async fn the_logo_of_a_campus_is_set_from_an_upload_read_by_anyone_and_taken_away() {
-    const PIXEL: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0";
     let site = site().await;
     let admin = site.session("admin").await;
     let opened = site
@@ -560,9 +562,13 @@ async fn the_logo_of_a_campus_is_set_from_an_upload_read_by_anyone_and_taken_awa
         "anyone reads the brand: {}",
         read.body
     );
-    assert_eq!(read.body[0]["kind"], "logo");
+    assert_eq!(read.body["name"], "Kampus");
+    assert_eq!(read.body["assets"][0]["kind"], "logo");
     assert!(
-        read.body[0]["url"].as_str().unwrap().contains("/files/"),
+        read.body["assets"][0]["url"]
+            .as_str()
+            .unwrap()
+            .contains("/files/"),
         "{}",
         read.body
     );
@@ -577,7 +583,7 @@ async fn the_logo_of_a_campus_is_set_from_an_upload_read_by_anyone_and_taken_awa
         .await;
     assert_eq!(gone.status, StatusCode::NO_CONTENT);
     let read = site.call(Method::GET, &brand, None, &[], None).await;
-    assert_eq!(read.body, json!([]));
+    assert_eq!(read.body["assets"], json!([]));
     site.drop().await;
 }
 

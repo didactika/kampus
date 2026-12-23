@@ -3,6 +3,8 @@
   "notify.group.messaging": "Mensajería",
   "notify.message.anyone.permission": "Escribir a cualquier persona",
   "notify.message.attach.permission": "Adjuntar archivos a los mensajes",
+  "notify.message_received.mail": "Ha recibido un mensaje nuevo. Abra el campus para leerlo y responder.",
+  "notify.message_received.notification": "Nuevo mensaje recibido",
   "notify.message_retention_days": "Días que se conservan los mensajes",
   "notify.message_retention_days.hint": "Con 0 se conservan hasta que todos los participantes los eliminan.",
   "notify.messaging": "Quién puede escribir a quién",

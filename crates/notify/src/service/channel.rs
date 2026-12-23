@@ -38,13 +38,14 @@
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, FieldError, Result};
+use kampus_mail::Mail;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
 use super::person;
 use crate::db::steps::SENT_CHANNELS;
 use crate::permissions::{DEFAULTS_MANAGE, TEMPLATE_MANAGE};
-use crate::{CHANNELS, Notify, sql};
+use crate::{CHANNELS, EMAIL, Notify, sql};
 
 /// The longest subject of a template, in characters.
 const SUBJECT_LIMIT: usize = 200;
@@ -66,6 +67,17 @@ pub struct Template {
     pub subject: String,
     /// The text, with placeholders taken from the notification.
     pub body: String,
+}
+
+/// How a notification would look by mail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Preview {
+    /// Its subject.
+    pub subject: String,
+    /// Its text.
+    pub text: String,
+    /// Its page, with its pictures written into it.
+    pub html: String,
 }
 
 /// What a campus sets for a type on a channel.
@@ -166,6 +178,55 @@ impl Notify {
         .await
         .map_err(kampus_db::classify)?;
         Ok(Template { locale, ..template })
+    }
+
+    /// How a notification of a type would look by mail in a language, with the subject and the text given or, when
+    /// both are empty, with those that would be sent now. Placeholders other than the summary stay as they are
+    /// written, since they depend on each notification. Needs `notify.template.manage` in the campus.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied`, `not_found` (`notify.type_unknown`), `unavailable` without a letterhead.
+    pub async fn preview_mail(&self, actor: &Actor, campus: ScopeId, template: &Template) -> Result<Preview> {
+        self.require_in(actor, TEMPLATE_MANAGE, campus).await?;
+        self.require_type(&template.type_code).await?;
+        let letterhead = self
+            .letterhead
+            .as_ref()
+            .ok_or_else(|| Error::unavailable("notify.letterhead_unavailable"))?;
+        let summary: String = sqlx::query_scalar(sql(format!(
+            "select summary from {} where code = $1",
+            self.table("notification_type")
+        )))
+        .bind(&template.type_code)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let (subject, body) = if template.subject.trim().is_empty() && template.body.trim().is_empty() {
+            self.words(
+                Some(campus),
+                &template.type_code,
+                EMAIL,
+                &template.locale,
+                &summary,
+            )
+            .await?
+        } else {
+            (template.subject.clone(), template.body.clone())
+        };
+        let mail = Mail::new(
+            vec!["preview@kampus.invalid".to_owned()],
+            &subject.replace("{{summary}}", &summary),
+            &body.replace("{{summary}}", &summary),
+        )?;
+        let mail = letterhead
+            .dress(Some(campus.as_uuid()), &template.locale, mail, None)
+            .await;
+        Ok(Preview {
+            subject: mail.subject().to_owned(),
+            text: mail.text().to_owned(),
+            html: mail.standalone(),
+        })
     }
 
     /// The templates of a campus.

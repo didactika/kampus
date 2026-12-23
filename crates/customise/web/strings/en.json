@@ -10,6 +10,8 @@
   "customise.layout.manage.permission": "Arrange the pages of others",
   "customise.layout.own.permission": "Arrange one's own home",
   "customise.menu.manage.permission": "Edit menus",
+  "customise.name": "Name of the campus",
+  "customise.name.hint": "How the campus is called at the top of its mail and wherever it names itself.",
   "customise.package.manage.permission": "Export and import customisation",
   "customise.page_sizes": "Items per page",
   "customise.page_sizes.hint": "The sizes of page offered by lists that set none of their own, separated by commas, such as 12, 24, 48, 96. Only sizes smaller than the list are offered, and All for lists of up to 500 items.",

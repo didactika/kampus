@@ -39,6 +39,7 @@ pub mod api_token;
 pub mod directory;
 pub mod email;
 pub mod lifecycle;
+pub mod notice;
 pub mod oidc;
 pub mod one_time;
 pub mod password;

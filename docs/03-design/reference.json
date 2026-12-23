@@ -213,6 +213,12 @@
             "time_zone": "UTC"
           },
           "summary": "Delete the accounts whose grace period ended, leaving their tombstones"
+        },
+        {
+          "code": "identity.deliver_notice",
+          "max_attempts": 6,
+          "schedule": null,
+          "summary": "Deliver a notice to the owner of an account, such as an invitation"
         }
       ],
       "name": "identity",
@@ -883,6 +889,21 @@
         }
       ],
       "settings": [
+        {
+          "accepts": {
+            "default": "Kampus",
+            "max": 80,
+            "type": "text"
+          },
+          "key": "customise.name",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "customise.theme.manage",
+          "restart_required": false,
+          "summary": "The name of the campus, as its mail and its pages tell it"
+        },
         {
           "accepts": {
             "default": "12, 24, 48, 96",

@@ -39,8 +39,9 @@
 
 #[cfg(feature = "conformance")]
 pub mod conformance;
+pub mod layout;
 mod port;
 mod registry;
 
-pub use port::{MAX_RECIPIENTS, MAX_SUBJECT, Mail, Mailer};
+pub use port::{Action, Letterhead, MAX_RECIPIENTS, MAX_SUBJECT, Mail, Mailer, Picture};
 pub use registry::{Adapter, Opening, open};

@@ -84,6 +84,7 @@ fn plugin(name: &'static str, widgets: &'static [WidgetDeclaration]) -> Module {
         file_areas: &[],
         activity_types: &[],
         notification_types: &[],
+        strings: &[],
         privacy_handlers: &[],
         condition_kinds: &[],
         progress_rules: &[],

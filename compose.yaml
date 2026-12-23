@@ -120,6 +120,7 @@ services:
     environment:
       KAMPUS_SERVER_ROLE: all
       KAMPUS_SITE_URL: http://localhost:8100
+      KAMPUS_SITE_CLIENT_URL: http://localhost:8101
       KAMPUS_DATABASE_URL: postgres://kampus:kampus@postgres:5432/kampus
       KAMPUS_SERVER_UPGRADE_ON_START: "true"
       KAMPUS_SECURITY_SECRET_KEY: a2FtcHVzIGRldmVsb3BtZW50IGtleSwgbm90IHJlYWw

@@ -38,10 +38,12 @@
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, Result};
 use kampus_files::FileId;
+use kampus_settings::Settings;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
 use crate::permissions::THEME_MANAGE;
+use crate::settings::customise::{NAME, PRODUCT};
 use crate::settings::files::BRAND_AREA;
 use crate::{Customise, sql};
 
@@ -80,6 +82,21 @@ pub struct BrandAsset {
 }
 
 impl Customise {
+    /// The name a scope goes by: that of its campus, or the one above it.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown scope, `unavailable` when the database fails.
+    pub async fn name(&self, scope: ScopeId) -> Result<String> {
+        let found = Settings::new(self.db.clone(), self.access.clone())
+            .resolve(NAME, scope)
+            .await?;
+        Ok(match found.value.as_str().map(str::trim) {
+            Some(name) if !name.is_empty() => name.to_owned(),
+            _ => PRODUCT.to_owned(),
+        })
+    }
+
     /// The assets of the brand that apply in a scope: for each kind, the one of the nearest scope that sets it.
     ///
     /// # Errors

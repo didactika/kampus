@@ -39,3 +39,13 @@ The first part of notify (step 1) creates `notification_type` (code, module, sum
 | Mail sent inside the sender's request | One delivery job per recipient and channel |
 | One-to-one conversations de-duplicated by read-then-insert on a non-unique hash | Unique key on the ordered pair |
 | Messages kept forever after every member deleted them | Purge job and retention policy |
+
+## The words of a notification
+
+A delivery takes its subject and its text from the first of these that has them:
+
+1. the template of the campus of the person, for the type, the channel and their language, or in English;
+2. the texts the module of the type brings in `web/strings/<language>.json`: `<type>.notification`, the title, and `<type>.mail`, the text of its mail; the module lists those files in `Module::strings`;
+3. the summary of the type.
+
+The language is the one the person chose or, when they chose none, the default one of their campus (`customise.default_language`). `POST /notify/campuses/{id}/templates/preview` answers how a mail would look with the brand of the campus, with the words being written or with those that would be sent now.

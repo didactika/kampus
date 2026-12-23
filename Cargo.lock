@@ -2282,6 +2282,7 @@ dependencies = [
  "kampus-db",
  "kampus-module",
  "kampus-settings",
+ "kampus-tasks",
  "openidconnect",
  "schemars 1.2.3",
  "serde",
@@ -2307,7 +2308,9 @@ name = "kampus-mail"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "kampus-common",
+ "uuid",
 ]
 
 [[package]]
