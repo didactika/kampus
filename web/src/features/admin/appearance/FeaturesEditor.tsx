@@ -40,14 +40,14 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
 
 /** A feature as the server answers it. */
 export interface FlagView {
@@ -58,23 +58,14 @@ export interface FlagView {
 
 /** `<FeaturesEditor scope={campus} flags={flags} />` */
 export function FeaturesEditor({ scope, flags }: { readonly scope: string; readonly flags: readonly FlagView[] }) {
-  const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { t, or } = useI18n();
+  const { run } = useAction({ refresh: true });
   const [busy, setBusy] = useState<string | null>(null);
-  const text = (key: string, fallback: string) => (t(key) === key ? fallback : t(key));
 
   async function toggle(flag: FlagView, enabled: boolean) {
     setBusy(flag.code);
-    try {
-      await browserApi(`/customise/scopes/${scope}/flags/${encodeURIComponent(flag.code)}`, { method: "PUT", body: { enabled, locked: false } });
-      toast(enabled ? t("admin.features.on") : t("admin.features.off"), "success");
-      router.refresh();
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(null);
-    }
+    await run(() => browserApi(`/customise/scopes/${scope}/flags/${encodeURIComponent(flag.code)}`, { method: "PUT", body: { enabled, locked: false } }), { done: enabled ? t("admin.features.on") : t("admin.features.off") });
+    setBusy(null);
   }
 
   return (
@@ -87,10 +78,10 @@ export function FeaturesEditor({ scope, flags }: { readonly scope: string; reado
             <Box key={flag.code} sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.75, "& + &": { borderTop: 1, borderColor: "divider" } }}>
               <Box sx={{ flex: 1, minInlineSize: 0 }}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }} id={`flag-${flag.code}`}>
-                  {text(`${flag.code}.flag`, flag.code)}
+                  {or(`${flag.code}.flag`, flag.code)}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {text(`${flag.code}.flag.hint`, "")}
+                  {or(`${flag.code}.flag.hint`, "")}
                 </Typography>
                 {held ? <StatusBadge label={t("admin.locked.above")} tone="warning" /> : null}
               </Box>

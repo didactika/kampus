@@ -63,14 +63,13 @@ export default async function PreviewPage({ params, searchParams }: PreviewProps
   const { id } = await params;
   const person = (await searchParams)["for"];
   if (typeof person !== "string") notFound();
-  const { t, language } = await requestI18n();
+  const { t, or, language } = await requestI18n();
   const [template, account] = await Promise.all([optional<TemplateView | null>(`/customise/templates/${id}`, null), optional<Me | null>(`/identity/accounts/${person}`, null)]);
   if (!template || !account) notFound();
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}?for=${person}`, null);
   if (!layout) notFound();
   const origin = layout.origin as { readonly from: string; readonly template?: string };
-  const named = (code: string) => (t(`${code}.name`) === `${code}.name` ? code : t(`${code}.name`));
-  const widgets = layout.placements.map((placement) => ({ placement, node: <WidgetPlaceholder icon="widgets" name={named(placement.widget)} about="" /> }));
+  const widgets = layout.placements.map((placement) => ({ placement, node: <WidgetPlaceholder icon="widgets" name={or(`${placement.widget}.name`, placement.widget)} about="" /> }));
   const why = origin.from === "template" ? (origin.template === id ? t("admin.templates.preview.this") : t("admin.templates.preview.other")) : origin.from === "scope" ? t("admin.templates.preview.scope") : t("admin.templates.preview.declared");
   return (
     <>

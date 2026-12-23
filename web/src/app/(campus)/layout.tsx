@@ -56,7 +56,7 @@ export default async function CampusLayout({ children }: { readonly children: Re
     optional<Brand | null>(`/customise/scopes/${account.campus}/brand`, null),
   ]);
   return (
-    <CampusFrame account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? 0} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ name: brand?.name ?? null, logo: brand?.assets.find((b) => b.kind === "logo")?.url ?? null, mark: brand?.assets.find((b) => b.kind === "mark")?.url ?? null }}>
+    <CampusFrame account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? null} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ name: brand?.name ?? null, logo: brand?.assets.find((b) => b.kind === "logo")?.url ?? null, mark: brand?.assets.find((b) => b.kind === "mark")?.url ?? null }}>
       {children}
     </CampusFrame>
   );

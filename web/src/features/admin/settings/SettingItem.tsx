@@ -181,7 +181,7 @@ export function SettingItem({ setting, scope, draft, failed, busy, onChange, onR
           </Typography>
         ) : failed ? (
           <Typography variant="caption" color="error" role="alert" sx={{ display: "block", mt: 0.5 }}>
-            {t("admin.failed.one")}
+            {failed}
           </Typography>
         ) : null}
       </Box>

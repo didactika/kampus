@@ -73,7 +73,7 @@ export function GradesView({ course, tab, records, categories, rows, names, expo
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("grades.title")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Tabs value={tab} aria-label={t("grades.title")}>
+      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("grades.title")}>
         {GRADE_TABS.map((value) => (
           <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`grades.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
         ))}

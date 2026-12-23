@@ -34,7 +34,7 @@
 /** The widgets of a page: one that fails never takes the page with it, and each names its settings in its plugin. */
 
 import { notFound } from "next/navigation";
-import { isValidElement } from "react";
+import { Fragment, isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Placement } from "../../src/api/types";
@@ -58,7 +58,7 @@ describe("the widgets of a page", () => {
     ]);
     const widgets = await renderWidgets(plugins, ["widget_broken", "widget_fine", "widget_gone"].map(placed), { campus: "c" }, "en");
     const kinds = widgets.map((w) => (isValidElement(w.node) ? w.node.type : w.node));
-    expect(kinds).toEqual([WidgetFailed, WidgetBoundary, null]);
+    expect(kinds).toEqual([WidgetFailed, WidgetBoundary, Fragment]);
     expect(said).toHaveBeenCalledOnce();
     said.mockRestore();
   });

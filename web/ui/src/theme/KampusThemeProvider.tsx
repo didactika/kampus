@@ -38,7 +38,7 @@
 
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type ElementType, type ReactNode } from "react";
 
 import { createKampusTheme } from "./create-theme";
 import { DIDACTIKA, type ScopeTheme } from "./scope-theme";
@@ -47,13 +47,15 @@ import { DIDACTIKA, type ScopeTheme } from "./scope-theme";
 export interface KampusThemeProviderProps {
   /** The theme of the scope of the page; Didactika's when none is given. */
   readonly theme?: ScopeTheme;
+  /** What an address of a button or a tab is opened with, such as the link of the router; the link of the browser otherwise. */
+  readonly link?: ElementType;
   /** The page. */
   readonly children: ReactNode;
 }
 
 /** Applies the theme of a scope: light, dark or the system's, as the scope prefers until the person chooses. */
-export function KampusThemeProvider({ theme = DIDACTIKA, children }: KampusThemeProviderProps) {
-  const mui = useMemo(() => createKampusTheme(theme), [theme]);
+export function KampusThemeProvider({ theme = DIDACTIKA, link, children }: KampusThemeProviderProps) {
+  const mui = useMemo(() => createKampusTheme(theme, link), [theme, link]);
   const mode = theme.tokens.scheme ?? "system";
   return (
     <ThemeProvider theme={mui} defaultMode={mode} modeStorageKey="kampus-scheme">

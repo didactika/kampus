@@ -42,8 +42,11 @@ import { Suspense } from "react";
 
 import type { Placement } from "../../api/types";
 import { heightOf, type PageContext, type WidgetPlugin } from "../../host/widget";
-import type { PlacedWidget } from "./ArrangedPage";
+import type { PlacedWidget } from "./arrangement";
 import { WidgetBoundary, WidgetFailed } from "./WidgetBoundary";
+
+/** What a widget with nothing to show for the person shows, told apart from one still to be rendered. */
+const NOTHING = <></>;
 
 /** Renders the placements of a page with the plugins of a registry; one of a widget no plugin renders shows nothing. */
 export async function renderWidgets(
@@ -55,10 +58,11 @@ export async function renderWidgets(
   return Promise.all(
     placements.map(async (placement) => {
       const plugin = registry[placement.widget];
-      if (!plugin) return { placement, node: null };
+      if (!plugin) return { placement, node: NOTHING };
       const size = { w: placement.w, h: placement.h };
       try {
         const node = await plugin.render({ settings: placement.settings, context, size, language });
+        if (!node) return { placement, node: NOTHING };
         return {
           placement,
           node: (

@@ -184,14 +184,14 @@ export function CalendarCard({ items, days, href }: { readonly items: readonly C
 
 /** The summary of the course, its dates, language and owners. */
 export function SummaryCard({ course }: { readonly course: CourseWithOwners }) {
-  const { t, day } = useI18n();
+  const { t, calendarDay } = useI18n();
   return (
     <SideCard fallback={t("card.summary")} icon="info">
       <Stack spacing={1.25}>
         {course.summary ? <Typography variant="body2">{course.summary}</Typography> : null}
         {course.starts_at ? (
           <Typography variant="body2" color="text.secondary">
-            {course.ends_at ? t("course.dates", { from: day(course.starts_at), to: day(course.ends_at) }) : t("course.starts", { date: day(course.starts_at) })}
+            {course.ends_at ? t("course.dates", { from: calendarDay(course.starts_at), to: calendarDay(course.ends_at) }) : t("course.starts", { date: calendarDay(course.starts_at) })}
           </Typography>
         ) : null}
         {!course.summary && !course.starts_at ? (

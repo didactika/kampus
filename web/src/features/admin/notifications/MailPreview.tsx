@@ -39,19 +39,19 @@
  * where nothing it holds can run or leave the frame.
  */
 
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
 
 import { Button, Loading } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { Failure } from "../../shell/Failure";
+import { useRead } from "../../shell/useRead";
 import type { MailPreview as Preview, NotificationTemplate } from "./types";
 
 /** The props of `MailPreview`. */
@@ -65,26 +65,17 @@ export interface MailPreviewProps {
 /** `<MailPreview campus={campus} template={draft} onClose={close} />` */
 export function MailPreview({ campus, template, onClose }: MailPreviewProps) {
   const { t } = useI18n();
-  const [shown, setShown] = useState<Preview | "failed" | null>(null);
-  useEffect(() => {
-    let current = true;
-    browserApi<Preview>(`/notify/campuses/${campus}/templates/preview`, { method: "POST", body: template })
-      .then((found) => current && setShown(found))
-      .catch(() => current && setShown("failed"));
-    return () => {
-      current = false;
-    };
-  }, [campus, template]);
+  const { data: shown, failure, again } = useRead(`/notify/campuses/${campus}/templates/preview`, (address) => browserApi<Preview>(address, { method: "POST", body: template }));
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>{t("admin.notifications.templates.preview")}</DialogTitle>
       <DialogContent>
-        {shown === null ? (
+        {failure ? (
+          <Failure error={failure as Error} onRetry={again} />
+        ) : !shown ? (
           <Box sx={{ display: "grid", placeItems: "center", minBlockSize: 240 }}>
             <Loading label={t("loading")} />
           </Box>
-        ) : shown === "failed" ? (
-          <Alert severity="error">{t("error.generic")}</Alert>
         ) : (
           <>
             <Typography sx={{ mb: 1.5 }}>
@@ -96,7 +87,7 @@ export function MailPreview({ campus, template, onClose }: MailPreviewProps) {
       </DialogContent>
       <DialogActions>
         <Button variant="text" onClick={onClose}>
-          {t("calendar.close")}
+          {t("action.close")}
         </Button>
       </DialogActions>
     </Dialog>

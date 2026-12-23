@@ -32,101 +32,114 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 /**
- * Choosing the language of a request, and the texts and formatters of a language. The texts come from the strings
- * folders of the shell and of every UI module (see `scripts/collect-strings.ts`); a text a language lacks is the
- * English one, and a key with no text at all shows as itself.
+ * The messages and the formats of a language, from the texts it is given: nothing here holds the texts of a language, so
+ * the browser loads only those of the page (see `generated`).
  */
 
-import { BUNDLES } from "./strings.generated";
+/** The texts of a language, by key. */
+export type Texts = Readonly<Record<string, string>>;
 
-/**
- * The languages the client has texts for: every language with a file in a strings folder. A site speaks only those of
- * them it has installed (see `spokenOf`).
- */
-export const AVAILABLE = Object.keys(BUNDLES);
-
-/** The languages a site speaks: those installed on it that the client has texts for; English when it has none of them. */
-export function spokenOf(installed: readonly string[]): readonly string[] {
-  const spoken = AVAILABLE.filter((language) => installed.includes(language));
-  return spoken.length ? spoken : ["en"];
-}
-
-/** How much of the client a language translates, from 0 to 1: its texts against the English ones. */
-export function completenessOf(language: string): number {
-  const english = Object.keys(BUNDLES["en"] ?? {});
-  const own = BUNDLES[language] ?? {};
-  return english.length ? english.filter((key) => key in own).length / english.length : 0;
+/** The texts of a language, and the keys of those it takes from English. */
+export interface Bundle {
+  readonly texts: Texts;
+  readonly missing: readonly string[];
 }
 
 /** The languages written right to left. */
 const RIGHT_TO_LEFT = new Set(["ar", "fa", "he", "ur"]);
-
-/**
- * The language of a request from its `Accept-Language`: the first of the languages spoken, the fallback otherwise (or
- * the first spoken when the fallback is not).
- */
-export function languageOf(acceptLanguage: string | null | undefined, spoken: readonly string[] = AVAILABLE, fallback = "en"): string {
-  const asked = (acceptLanguage ?? "")
-    .split(",")
-    .map((part) => part.trim().split(";")[0]!.toLowerCase().slice(0, 2))
-    .filter(Boolean);
-  return asked.find((code) => spoken.includes(code)) ?? (spoken.includes(fallback) ? fallback : (spoken[0] ?? "en"));
-}
 
 /** The direction of a language. */
 export function directionOf(language: string): "ltr" | "rtl" {
   return RIGHT_TO_LEFT.has(language) ? "rtl" : "ltr";
 }
 
+/** What fills the `{name}` placeholders of a message. */
+export type Values = Readonly<Record<string, string | number>>;
+
 /** Gives a message of a language with `{name}` placeholders filled in. */
-export type Translate = (key: string, values?: Readonly<Record<string, string | number>>) => string;
+export interface Translate {
+  (key: string, values?: Values): string;
+}
 
 /**
- * The texts of a language: a missing one falls back to English, then to its key. When the values carry a count `n`
- * and the key has plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count
- * is used.
+ * The messages of a language: a key with no text shows as itself. When the values carry a count `n` and the key has
+ * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used.
  */
-export function translator(language: string): Translate {
+export function translatorOf(language: string, texts: Texts): Translate {
   const rules = new Intl.PluralRules(language);
-  const lookup = (key: string) => BUNDLES[language]?.[key] ?? BUNDLES["en"]?.[key];
   return (key, values = {}) => {
     const count = values["n"];
-    const plural = typeof count === "number" ? lookup(`${key}.${rules.select(count)}`) ?? lookup(`${key}.other`) : undefined;
-    const text = plural ?? lookup(key) ?? key;
+    const plural = typeof count === "number" ? (texts[`${key}.${rules.select(count)}`] ?? texts[`${key}.other`]) : undefined;
+    const text = plural ?? texts[key] ?? key;
     return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
   };
 }
 
-/** A date and time in a language. */
-export function formatDate(language: string, iso: string): string {
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+/**
+ * `textOr(t, "widget_text.name", "Text")`: the message of a key that may have none, such as the name of something a
+ * plugin or a campus declares, or a fallback.
+ */
+export function textOr(t: Translate, key: string, fallback: string): string {
+  const text = t(key);
+  return text === key ? fallback : text;
 }
 
-/** A day in a language. */
-export function formatDay(language: string, iso: string): string {
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
+/** The formats of a language in a time zone. */
+export interface Formats {
+  /** A date and time. */
+  readonly date: (iso: string) => string;
+  /** A day. */
+  readonly day: (iso: string) => string;
+  /** A day of the calendar chosen as such and kept as its midnight in UTC, the same day wherever it is read. */
+  readonly calendarDay: (iso: string) => string;
+  /** How long ago a moment was ("2 hours ago"), or its date and time after a week. */
+  readonly relative: (iso: string, now?: number) => string;
+  /** A number. */
+  readonly number: (value: string | number) => string;
+  /** The name of a language, with a capital, or its code. */
+  readonly languageName: (code: string) => string;
 }
 
-/** A day of the calendar chosen as such and kept as its midnight in UTC, read as the same day wherever it is read. */
-export function formatCalendarDay(language: string, iso: string): string {
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
-}
+/** The units a moment is told in, with how many of each make the next. */
+const STEPS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [["second", 60], ["minute", 60], ["hour", 24], ["day", 7]];
 
-/** How long ago a moment was, in a language ("2 hours ago"), or its date and time after a week. */
-export function formatRelative(language: string, iso: string, now = Date.now()): string {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  const steps: [Intl.RelativeTimeFormatUnit, number][] = [["second", 60], ["minute", 60], ["hour", 24], ["day", 7]];
-  let value = seconds;
-  for (const [unit, size] of steps) {
-    if (Math.abs(value) < size) return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(value, unit);
-    value = Math.round(value / size);
+/** The name of a language in another, or in itself, with its first letter in capitals; its code when it has no name. */
+export function languageNameOf(code: string, language = code): string {
+  try {
+    const name = new Intl.DisplayNames([language], { type: "language" }).of(code) ?? code;
+    return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
+  } catch {
+    return code;
   }
-  return formatDate(language, iso);
 }
 
-/** A number in a language. */
-export function formatNumber(language: string, value: string | number): string {
-  return new Intl.NumberFormat(language, { maximumFractionDigits: 5 }).format(Number(value));
+/** The formats of a language, telling moments in a time zone; each is made once and used for every value. */
+export function formatsOf(language: string, timeZone: string): Formats {
+  const dates = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short", timeZone });
+  const days = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone });
+  const calendar = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
+  const relatives = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  const numbers = new Intl.NumberFormat(language, { maximumFractionDigits: 5 });
+  const names = new Map<string, string>();
+  const date = (iso: string) => dates.format(new Date(iso));
+  return {
+    date,
+    day: (iso) => days.format(new Date(iso)),
+    calendarDay: (iso) => calendar.format(new Date(iso)),
+    relative: (iso, now = Date.now()) => {
+      let value = Math.round((new Date(iso).getTime() - now) / 1000);
+      for (const [unit, size] of STEPS) {
+        if (Math.abs(value) < size) return relatives.format(value, unit);
+        value = Math.round(value / size);
+      }
+      return date(iso);
+    },
+    number: (value) => numbers.format(Number(value)),
+    languageName: (code) => {
+      const known = names.get(code) ?? languageNameOf(code, language);
+      names.set(code, known);
+      return known;
+    },
+  };
 }

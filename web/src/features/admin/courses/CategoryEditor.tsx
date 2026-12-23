@@ -46,14 +46,15 @@ import Switch from "@mui/material/Switch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, SectionCard, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, SectionCard, StatusBadge, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
+import { browserApi, versioned } from "../../../api/browser";
 import type { Category } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 import { type Reference, ReferencesEditor } from "../ReferencesEditor";
 import { MoveDialog, type Moving } from "./MoveDialog";
 import type { ScopeData } from "./scope-data";
@@ -77,31 +78,25 @@ export interface CategoryEditorProps {
 export function CategoryEditor({ campus, category, path, references, tab, data }: CategoryEditorProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true });
   const start = useMemo(() => ({ name: category.name, code: category.code ?? "", description: category.description ?? "", shown: category.visibility.mode !== "hidden" }), [category]);
-  const [values, setValues] = useState(start);
-  const [busy, setBusy] = useState(false);
+  const { draft: values, change: setValues, dirty, discard, settle } = useDraft(start);
   const [moving, setMoving] = useState<Moving | null>(null);
-  const dirty = JSON.stringify(values) !== JSON.stringify(start);
   const guard = useLeaveGuard(dirty);
   const text = (v: string) => (v.trim() === "" ? null : v.trim());
 
-  async function save() {
-    setBusy(true);
-    try {
-      await browserApi<Category>(`/courses/categories/${category.id}`, {
-        method: "PUT",
-        headers: { "If-Match": `"${category.version}"` },
-        body: { name: values.name.trim(), code: text(values.code), description: text(values.description), visibility: values.shown ? { mode: "shown" } : { mode: "hidden" } },
-      });
-      toast(t("admin.courses.category.saved"), "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 412 ? t("profile.conflict") : t("admin.courses.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(`/courses/categories/${category.id}`, {
+          method: "PUT",
+          headers: versioned(category.version),
+          body: { name: values.name.trim(), code: text(values.code), description: text(values.description), visibility: values.shown ? { mode: "shown" } : { mode: "hidden" } },
+        });
+        settle(values);
+      },
+      { done: t("admin.courses.category.saved"), otherwise: t("admin.courses.failed") },
+    );
 
   return (
     <Stack spacing={3}>
@@ -122,15 +117,15 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
       ) : (
         <SectionCard title={t("admin.courses.section.identity")}>
           <Stack spacing={2.5}>
-            <TextField label={t("admin.courses.field.name")} width="long" required value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} />
-            <TextField label={t("admin.courses.field.code")} width="short" value={values.code} onChange={(event) => setValues({ ...values, code: event.target.value })} />
-            <TextField label={t("admin.courses.field.description")} multiline minRows={3} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} />
+            <TextField label={t("admin.courses.field.name")} width="long" required value={values.name} error={problems["name"]} onChange={(event) => (forget("name"), setValues({ ...values, name: event.target.value }))} />
+            <TextField label={t("admin.courses.field.code")} width="short" value={values.code} error={problems["code"]} onChange={(event) => (forget("code"), setValues({ ...values, code: event.target.value }))} />
+            <TextField label={t("admin.courses.field.description")} multiline minRows={3} value={values.description} error={problems["description"]} onChange={(event) => setValues({ ...values, description: event.target.value })} />
             <FormControlLabel control={<Switch checked={values.shown} onChange={(event) => setValues({ ...values, shown: event.target.checked })} />} label={t("admin.courses.field.category.shown")} />
           </Stack>
         </SectionCard>
       )}
       {tab === "details" ? <ReferencesEditor path={`/courses/categories/${category.id}/references`} references={references} /> : null}
-      <ChangesBar open={dirty} label={category.name} message={t("changes.unsaved")} saveLabel={t("admin.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={() => setValues(start)} />
+      <ChangesBar open={dirty} label={category.name} message={t("changes.unsaved")} saveLabel={t("admin.save")} discardLabel={t("changes.discard")} busy={busy} onSave={() => void save()} onDiscard={discard} />
       <MoveDialog
         campus={campus}
         subject={moving}

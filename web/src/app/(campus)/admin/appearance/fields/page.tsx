@@ -55,8 +55,7 @@ interface FieldsProps {
 /** The custom fields of the campus. */
 export default async function FieldsPage({ searchParams }: FieldsProps) {
   const asked = (await searchParams)["kind"];
-  const campus = (await signedInAccount()).campus;
-  const kinds = await optional<FieldKind[]>("/customise/field-kinds", []);
+  const [{ campus }, kinds] = await Promise.all([signedInAccount(), optional<FieldKind[]>("/customise/field-kinds", [])]);
   const kind = kinds.find((k) => k.code === asked)?.code ?? kinds[0]?.code ?? "";
   const fields = kind ? await optional<FieldView[]>(`/customise/scopes/${campus}/fields?kind=${encodeURIComponent(kind)}`, []) : [];
   return <FieldsEditor key={kind} scope={campus} kinds={kinds} kind={kind} fields={fields} />;

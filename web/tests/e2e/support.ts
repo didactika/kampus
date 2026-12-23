@@ -43,7 +43,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 
-import { translator } from "../../src/i18n/translator";
+import { translator } from "../../src/i18n/bundles";
 
 /** The texts of the pages before signing in, in English. */
 export const t = translator("en");

@@ -40,7 +40,9 @@
  */
 
 import { browserApi } from "../../api/browser";
+import type { Words } from "../../api/explain";
 import { ApiError, answer } from "../../api/problem";
+import type { Translate } from "../../i18n/translator";
 
 /** A file as the API answers it. */
 export interface FileView {
@@ -101,10 +103,14 @@ function send(upload: string, file: Blob, onProgress: (share: number) => void, s
 export function uploadFile(file: File | Blob, destination: Destination, onProgress: (share: number) => void, name = file instanceof File ? file.name : "file"): Sending {
   const signal: { aborted: boolean; xhr?: XMLHttpRequest } = { aborted: false };
   const done = (async () => {
+    const stopped = () => {
+      if (signal.aborted) throw new ApiError(0, "files.aborted");
+    };
     const upload = await browserApi<{ readonly id: string }>("/files/uploads", {
       method: "POST",
       body: { area: destination.area, scope: destination.scope, name, media_type: file.type || null, size: file.size },
     });
+    stopped();
     for (let attempt = 0; ; attempt += 1) {
       try {
         await send(upload.id, file, onProgress, signal);
@@ -113,6 +119,7 @@ export function uploadFile(file: File | Blob, destination: Destination, onProgre
         if (signal.aborted || !(error instanceof ApiError) || error.status !== 0 || attempt >= 2) throw error;
       }
     }
+    stopped();
     return browserApi<FileView>(`/files/uploads/${upload.id}`, { method: "POST" });
   })();
   return {
@@ -121,6 +128,20 @@ export function uploadFile(file: File | Blob, destination: Destination, onProgre
       signal.aborted = true;
       signal.xhr?.abort();
     },
+  };
+}
+
+/**
+ * `uploadWords(t, language, failure)`: the words for a file that could not be sent, to tell with `explain`; the
+ * failure says the largest size its area takes.
+ */
+export function uploadWords(t: Translate, language: string, failure?: unknown): Words {
+  const most = failure instanceof ApiError ? Number(failure.params["max_size"] ?? 0) : 0;
+  return {
+    "files.too_large": t("files.too_large", { size: sizeText(most, language) }),
+    "files.type_not_allowed": t("files.type_not_allowed"),
+    "files.quota_exceeded": t("files.quota_exceeded"),
+    "files.network": t("files.network"),
   };
 }
 

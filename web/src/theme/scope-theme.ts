@@ -38,8 +38,6 @@
  * theme cannot be read shows Didactika's.
  */
 
-import { cache } from "react";
-
 import { DIDACTIKA, type ScopeTheme } from "@kampus/ui";
 
 import { optional } from "../api/server";
@@ -56,8 +54,8 @@ export function completed(answer: Answer | null): ScopeTheme {
   };
 }
 
-/** The theme of a scope, once per request. */
-export const scopeTheme = cache(async (scope: string | null | undefined): Promise<ScopeTheme> => {
+/** The theme of a scope. */
+export async function scopeTheme(scope: string | null | undefined): Promise<ScopeTheme> {
   if (!scope) return DIDACTIKA;
   return completed(await optional<Answer | null>(`/customise/scopes/${encodeURIComponent(scope)}/theme`, null));
-});
+}

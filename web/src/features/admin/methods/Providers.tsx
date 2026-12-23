@@ -39,20 +39,17 @@
  * person signing in through it is linked to an account; a provider added in a dialog.
  */
 
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, SelectField, TextField, useToast } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
+import { useAction } from "../../shell/useAction";
 
 /** A provider as the server answers it. */
 export interface Provider {
@@ -64,30 +61,29 @@ export interface Provider {
 /** How a person signing in through a provider is linked to an account. */
 const POLICIES = ["subject_only", "verified_email", "confirm"] as const;
 
+/** An empty form. */
+const EMPTY = { issuer: "", client: "", client_secret: "", linking_policy: "verified_email" };
+
 /** `<Providers campus={campus} providers={providers} />` */
 export function Providers({ campus, providers }: { readonly campus: string; readonly providers: readonly Provider[] }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("admin.providers.failed") });
   const [open, setOpen] = useState(false);
-  const [fields, setFields] = useState({ issuer: "", client: "", client_secret: "", linking_policy: "verified_email" });
-  const [busy, setBusy] = useState(false);
-  const set = (field: keyof typeof fields, value: string) => setFields((current) => ({ ...current, [field]: value }));
+  const [fields, setFields] = useState(EMPTY);
+  const set = (field: keyof typeof fields, value: string) => {
+    forget(field);
+    setFields((current) => ({ ...current, [field]: value }));
+  };
 
-  async function add() {
-    setBusy(true);
-    try {
-      await browserApi(`/identity/campuses/${campus}/identity-providers`, { method: "POST", body: { ...fields, issuer: fields.issuer.trim(), client: fields.client.trim() } });
-      toast(t("admin.providers.added"), "success");
-      setOpen(false);
-      setFields({ issuer: "", client: "", client_secret: "", linking_policy: "verified_email" });
-      router.refresh();
-    } catch {
-      toast(t("admin.providers.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const add = () =>
+    run(
+      async () => {
+        await browserApi(`/identity/campuses/${campus}/identity-providers`, { method: "POST", body: { ...fields, issuer: fields.issuer.trim(), client: fields.client.trim() } });
+        setOpen(false);
+        setFields(EMPTY);
+      },
+      { done: t("admin.providers.added") },
+    );
 
   return (
     <Stack spacing={2.5}>
@@ -112,31 +108,18 @@ export function Providers({ campus, providers }: { readonly campus: string; read
           <Typography color="text.secondary">{t("admin.providers.none")}</Typography>
         )}
       </SectionCard>
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t("admin.providers.add")}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label={t("admin.providers.issuer")} hint={t("admin.providers.issuer.hint")} type="url" required autoFocus value={fields.issuer} onChange={(event) => set("issuer", event.target.value)} />
-            <TextField label={t("admin.providers.client")} required width="long" value={fields.client} onChange={(event) => set("client", event.target.value)} />
-            <TextField label={t("admin.providers.secret")} type="password" required width="long" autoComplete="off" value={fields.client_secret} onChange={(event) => set("client_secret", event.target.value)} />
-            <SelectField
-              label={t("admin.providers.policy")}
-              width="long"
-              value={fields.linking_policy}
-              onChange={(value) => set("linking_policy", value)}
-              options={POLICIES.map((p) => ({ value: p, label: t(`admin.providers.policy.${p}`) }))}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setOpen(false)}>
-            {t("changes.discard")}
-          </Button>
-          <Button variant="filled" icon="add" busy={busy} disabled={!fields.issuer.startsWith("http") || !fields.client.trim() || !fields.client_secret} onClick={() => void add()}>
-            {t("admin.providers.add")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog open={open} title={t("admin.providers.add")} submit={t("admin.providers.add")} icon="add" busy={busy} ready={/^https?:\/\//.test(fields.issuer.trim()) && Boolean(fields.client.trim() && fields.client_secret)} onSubmit={() => void add()} onClose={() => setOpen(false)}>
+        <TextField label={t("admin.providers.issuer")} hint={t("admin.providers.issuer.hint")} type="url" required autoFocus value={fields.issuer} error={problems["issuer"]} onChange={(event) => set("issuer", event.target.value)} />
+        <TextField label={t("admin.providers.client")} required width="long" value={fields.client} error={problems["client"]} onChange={(event) => set("client", event.target.value)} />
+        <TextField label={t("admin.providers.secret")} type="password" required width="long" autoComplete="off" value={fields.client_secret} error={problems["client_secret"]} onChange={(event) => set("client_secret", event.target.value)} />
+        <SelectField
+          label={t("admin.providers.policy")}
+          width="long"
+          value={fields.linking_policy}
+          onChange={(value) => set("linking_policy", value)}
+          options={POLICIES.map((p) => ({ value: p, label: t(`admin.providers.policy.${p}`) }))}
+        />
+      </FormDialog>
     </Stack>
   );
 }

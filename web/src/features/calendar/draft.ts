@@ -34,9 +34,10 @@
 
 /**
  * What the form of an entry holds, and how it becomes what the server keeps: days for an entry that lasts whole days,
- * moments for the others, both in the reader's own time.
+ * moments for the others, both as a clock of the time zone of the reader shows them.
  */
 
+import { fromWallClock, wallClock } from "../../i18n/moments";
 import { addDays, dayKey, dayOf, readRule, ruleOf, toLocalInput, type Repeat } from "./dates";
 import { OWN, type CalendarEntry, type CalendarItem } from "./types";
 
@@ -79,15 +80,15 @@ export function draftOfNew(day: Date, calendar: string, now = new Date()): Draft
 }
 
 /** The start and the end of something for the form. */
-function span(startsAt: string, endsAt: string, allDay: boolean): { readonly starts: string; readonly ends: string } {
-  const starts = new Date(startsAt);
-  const ends = new Date(endsAt);
+function span(startsAt: string, endsAt: string, allDay: boolean, timeZone: string): { readonly starts: string; readonly ends: string } {
+  const starts = wallClock(startsAt, timeZone);
+  const ends = wallClock(endsAt, timeZone);
   if (!allDay) return { starts: toLocalInput(starts), ends: toLocalInput(ends) };
   return { starts: dayKey(starts), ends: dayKey(new Date(Math.max(starts.getTime(), ends.getTime() - 1))) };
 }
 
 /** An entry as the form changes it. */
-export function draftOfEntry(entry: CalendarEntry): Draft {
+export function draftOfEntry(entry: CalendarEntry, timeZone: string): Draft {
   const rule = readRule(entry.recurrence);
   return {
     kind: "entry",
@@ -98,7 +99,7 @@ export function draftOfEntry(entry: CalendarEntry): Draft {
     title: entry.title,
     description: entry.description ?? "",
     allDay: entry.all_day,
-    ...span(entry.starts_at, entry.ends_at, entry.all_day),
+    ...span(entry.starts_at, entry.ends_at, entry.all_day, timeZone),
     repeat: rule.repeat,
     until: rule.until,
     rule: rule.simple ? null : (entry.recurrence ?? null),
@@ -107,7 +108,7 @@ export function draftOfEntry(entry: CalendarEntry): Draft {
 }
 
 /** One occurrence of an entry that repeats as the form changes it. */
-export function draftOfOccurrence(item: CalendarItem): Draft {
+export function draftOfOccurrence(item: CalendarItem, timeZone: string): Draft {
   return {
     kind: "occurrence",
     entry: item.entry ?? null,
@@ -117,7 +118,7 @@ export function draftOfOccurrence(item: CalendarItem): Draft {
     title: item.title,
     description: "",
     allDay: item.all_day,
-    ...span(item.starts_at, item.ends_at ?? item.starts_at, item.all_day),
+    ...span(item.starts_at, item.ends_at ?? item.starts_at, item.all_day, timeZone),
     repeat: "",
     until: "",
     rule: null,
@@ -125,7 +126,7 @@ export function draftOfOccurrence(item: CalendarItem): Draft {
   };
 }
 
-/** The moments a draft starts and ends at, or none when its fields do not hold them. */
+/** When a draft starts and ends, as its fields have it, or none when they do not hold it. */
 export function momentsOf(draft: Draft): { readonly starts: Date; readonly ends: Date } | null {
   const starts = draft.allDay ? dayOf(draft.starts, new Date(Number.NaN)) : new Date(draft.starts);
   const last = draft.allDay ? dayOf(draft.ends, new Date(Number.NaN)) : new Date(draft.ends);
@@ -139,15 +140,20 @@ export function complete(draft: Draft): boolean {
   return draft.title.trim().length > 0 && moments !== null && moments.ends.getTime() > moments.starts.getTime();
 }
 
+/** The moments a draft starts and ends at in a time zone, as the server takes them. */
+export function instantsOf(draft: Draft, timeZone: string): { readonly starts_at: string; readonly ends_at: string } | null {
+  const moments = momentsOf(draft);
+  return moments && { starts_at: fromWallClock(moments.starts, timeZone), ends_at: fromWallClock(moments.ends, timeZone) };
+}
+
 /** The fields of an entry as the server takes them, in a time zone. */
 export function fieldsOf(draft: Draft, timeZone: string): Record<string, unknown> | null {
-  const moments = momentsOf(draft);
+  const moments = instantsOf(draft, timeZone);
   if (!moments) return null;
   return {
     title: draft.title.trim(),
     description: draft.description.trim() || null,
-    starts_at: moments.starts.toISOString(),
-    ends_at: moments.ends.toISOString(),
+    ...moments,
     all_day: draft.allDay,
     time_zone: timeZone,
     recurrence: draft.rule ?? ruleOf(draft.repeat, draft.until),

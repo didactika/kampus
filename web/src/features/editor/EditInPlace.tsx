@@ -50,7 +50,7 @@ import type { DeclaredSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { LanguagePicker, filledIn } from "./LanguagePicker";
 import { RichText } from "./RichText";
-import { RichTextEditor } from "./RichTextEditor";
+import { RichTextEditor } from "./LazyRichTextEditor";
 import { textIn, translated, withText } from "./translated";
 
 /** The settings of a widget being arranged, and how to change one. */

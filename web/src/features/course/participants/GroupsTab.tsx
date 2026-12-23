@@ -43,19 +43,16 @@
 
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, SectionCard, SelectField, TextField, useToast } from "@kampus/ui";
+import { Button, Icon, SectionCard, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FormDialog } from "../../shell/FormDialog";
+import { useAction } from "../../shell/useAction";
 import type { GroupSetView, GroupView, ParticipantView } from "./types";
 
 /** The kind of what a participant carries when dragged. */
@@ -64,27 +61,15 @@ const DRAGGED = "application/x-kampus-participant";
 /** `<GroupsTab course={id} groups={groups} sets={sets} participants={list} />` */
 export function GroupsTab({ course, groups, sets, participants }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly participants: readonly ParticipantView[] }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
+  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("participants.groups.failed") });
   const [creating, setCreating] = useState<"group" | "set" | null>(null);
   const [name, setName] = useState("");
   const [over, setOver] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const nameOf = new Map(participants.map((p) => [p.account, p.name]));
   const people = [...new Map(participants.map((p) => [p.account, p])).values()];
 
-  async function act(run: () => Promise<unknown>, done: string) {
-    setBusy(true);
-    try {
-      await run();
-      toast(done, "success");
-      router.refresh();
-    } catch {
-      toast(t("participants.groups.failed"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
+  const taken = { deleteIcon: <Icon name="close" size="small" label={t("list.remove")} /> };
 
   const join = (group: GroupView, account: string) =>
     group.members.some((m) => m.account === account) ? undefined : act(() => browserApi(`/courses/groups/${group.id}/members`, { method: "POST", body: { account } }), t("participants.groups.joined"));
@@ -144,6 +129,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
                       <Chip
                         key={`${member.account}-${member.origin}`}
                         label={nameOf.get(member.account) ?? member.account}
+                        {...taken}
                         onDelete={member.origin === "manual" ? () => void act(() => browserApi(`/courses/groups/${group.id}/members/${member.account}`, { method: "DELETE" }), t("participants.groups.left")) : undefined}
                       />
                     ))}
@@ -166,7 +152,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
               <Stack spacing={1.5}>
                 <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                   {set.groups.map((id) => (
-                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
+                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} {...taken} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
                   ))}
                 </Stack>
                 <SelectField
@@ -181,32 +167,28 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
           ))}
         </Stack>
       </Box>
-      <Dialog open={creating !== null} onClose={() => setCreating(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{creating === "set" ? t("participants.sets.add") : t("participants.groups.add")}</DialogTitle>
-        <DialogContent>
-          <Stack sx={{ pt: 1 }}>
-            <TextField label={t("participants.groups.name")} required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setCreating(null)}>
-            {t("changes.discard")}
-          </Button>
-          <Button
-            variant="filled"
-            icon="add"
-            busy={busy}
-            disabled={!name.trim()}
-            onClick={() => {
-              const kind = creating;
+      <FormDialog
+        open={creating !== null}
+        title={creating === "set" ? t("participants.sets.add") : t("participants.groups.add")}
+        submit={t("participants.groups.create")}
+        icon="add"
+        maxWidth="xs"
+        busy={busy}
+        ready={Boolean(name.trim())}
+        onSubmit={() =>
+          void act(
+            async () => {
+              await browserApi(`/courses/courses/${course}/${creating === "set" ? "group-sets" : "groups"}`, { method: "POST", body: { name: name.trim() } });
               setCreating(null);
-              void act(() => browserApi(`/courses/courses/${course}/${kind === "set" ? "group-sets" : "groups"}`, { method: "POST", body: { name: name.trim() } }), kind === "set" ? t("participants.sets.added") : t("participants.groups.added")).then(() => setName(""));
-            }}
-          >
-            {t("participants.groups.create")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+              setName("");
+            },
+            creating === "set" ? t("participants.sets.added") : t("participants.groups.added"),
+          )
+        }
+        onClose={() => setCreating(null)}
+      >
+        <TextField label={t("participants.groups.name")} required autoFocus value={name} error={problems["name"]} onChange={(event) => (forget("name"), setName(event.target.value))} />
+      </FormDialog>
     </Stack>
   );
 }

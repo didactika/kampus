@@ -302,7 +302,7 @@ test("the administration is found from the bar, searched, and a setting is saved
     await row.getByRole("button", { name: t("admin.actions.of", { name: "Shortest password" }) }).click();
     await page.getByRole("menuitem", { name: t("admin.history") }).click();
     await expect(page.getByRole("dialog").getByText(t("admin.history.set", { value: String(Number(before) + 1) })).first()).toBeVisible();
-    await page.getByRole("button", { name: t("admin.close") }).click();
+    await page.getByRole("button", { name: t("action.close") }).click();
     await row.getByRole("button", { name: t("admin.actions.of", { name: "Shortest password" }) }).click();
     await page.getByRole("menuitem", { name: t("admin.reset") }).click();
     await expect(defaulted).toBeHidden();
@@ -406,7 +406,7 @@ test("the dialog to create an account asks for what it needs before creating", a
   await dialog.getByLabel(t("admin.people.email")).fill("someone@example.org");
   await dialog.getByLabel(t("admin.people.password")).fill("a-long-enough-password-1");
   await expect(create).toBeEnabled();
-  await dialog.getByRole("button", { name: t("changes.discard") }).click();
+  await dialog.getByRole("button", { name: t("action.cancel") }).click();
   await expect(dialog).toBeHidden();
 });
 
@@ -439,7 +439,7 @@ test("the page of an account shows where the person is signed in, and several pe
   await expect(dialog.getByText(t("admin.people.many.count", { n: 2 }))).toBeVisible();
   await expect(dialog.getByText(t("admin.people.many.invalid", { n: 1, first: "not an email" }))).toBeVisible();
   await expect(dialog.getByRole("button", { name: t("admin.people.many.send", { n: 2 }) })).toBeEnabled();
-  await dialog.getByRole("button", { name: t("changes.discard") }).click();
+  await dialog.getByRole("button", { name: t("action.cancel") }).click();
   await expect(dialog).toBeHidden();
 });
 
@@ -507,7 +507,7 @@ test("a role and a permission are given in a category and taken back, and course
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("list", { name: t("admin.courses.tree") })).toBeVisible();
     await expect(dialog.getByRole("button", { name: t("admin.courses.move.do") })).toBeDisabled();
-    await dialog.getByRole("button", { name: t("changes.discard") }).click();
+    await dialog.getByRole("button", { name: t("action.cancel") }).click();
   }
 
   try {
@@ -577,7 +577,7 @@ test("a picture is chosen, framed and used in the profile, and taken away again"
     await expect(dialog.getByRole("img", { name: t("files.picture.window") })).toBeVisible();
     await dialog.getByRole("img", { name: t("files.picture.window") }).press("ArrowLeft");
     if (had) {
-      await dialog.getByRole("button", { name: t("changes.discard") }).click();
+      await dialog.getByRole("button", { name: t("action.cancel") }).click();
       await expect(dialog).toBeHidden();
       return;
     }
@@ -1051,7 +1051,7 @@ test("the messages open, a new conversation looks for people by name, and the pr
   await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(`nobody-${Date.now().toString(36)}`, soon);
   await expect(dialog.getByRole("status")).toHaveText(t("messages.new.nobody"), soon);
   await expect(dialog.getByRole("button", { name: t("messages.new.open") })).toBeDisabled();
-  await dialog.getByRole("button", { name: t("changes.discard") }).click(soon);
+  await dialog.getByRole("button", { name: t("action.cancel") }).click(soon);
   await expect(dialog).toBeHidden(soon);
 
   await page.goto("/notifications/preferences", soon);

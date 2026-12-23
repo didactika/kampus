@@ -1,0 +1,10 @@
+{
+  "pages": {
+    "/": 355,
+    "/sign-in": 310,
+    "/recovery": 310,
+    "/invitation": 310,
+    "/sign-up": 310,
+    "/email": 310
+  }
+}

@@ -44,12 +44,13 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, RowList, Row, SectionCard, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, RowList, Row, SectionCard } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import type { SessionSummary } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
+import { useAction } from "../shell/useAction";
 import { deviceOf } from "./device";
 
 /** How many sessions show before the rest are asked for. */
@@ -69,40 +70,34 @@ export interface SessionListProps {
 /** `<SessionList sessions={…} path="/identity/me/sessions" lead={…} />` */
 export function SessionList({ sessions, path, lead, everywhere = false }: SessionListProps) {
   const { t, date, relative } = useI18n();
-  const toast = useToast();
   const [items, setItems] = useState(sessions);
   const [all, setAll] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAction();
   const name = (client: string | null | undefined) => {
     const device = deviceOf(client);
     if (!device) return t("sessions.unknown");
     return device.system ? t("sessions.device", { browser: device.browser, system: device.system }) : device.browser;
   };
 
-  async function close(id: string) {
-    try {
-      await browserApi(`${path}/${id}`, { method: "DELETE" });
-      setItems((list) => list.filter((s) => s.id !== id));
-      toast(t("sessions.closed"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    }
-  }
+  const close = (id: string) =>
+    run(
+      async () => {
+        await browserApi(`${path}/${id}`, { method: "DELETE" });
+        setItems((list) => list.filter((s) => s.id !== id));
+      },
+      { done: t("sessions.closed") },
+    );
 
-  async function closeAll() {
-    setBusy(true);
-    try {
-      await browserApi(path, { method: "DELETE" });
-      setItems([]);
-      toast(t("sessions.everywhere.done"), "success");
-    } catch {
-      toast(t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
-  }
+  const closeAll = () =>
+    run(
+      async () => {
+        await browserApi(path, { method: "DELETE" });
+        setItems([]);
+        setAsking(false);
+      },
+      { done: t("sessions.everywhere.done") },
+    );
 
   return (
     <SectionCard
@@ -135,7 +130,7 @@ export function SessionList({ sessions, path, lead, everywhere = false }: Sessio
                   </span>
                 }
                 actions={
-                  <Button variant="text" tone="danger" icon="logout" size="small" onClick={() => void close(session.id)}>
+                  <Button variant="text" tone="danger" icon="logout" size="small" disabled={busy} aria-label={t("sessions.close.of", { device: name(session.client) })} onClick={() => void close(session.id)}>
                     {t("sessions.close")}
                   </Button>
                 }
@@ -155,7 +150,7 @@ export function SessionList({ sessions, path, lead, everywhere = false }: Sessio
         open={asking}
         title={t("sessions.everywhere.title")}
         confirmLabel={t("sessions.everywhere")}
-        cancelLabel={t("changes.discard")}
+        cancelLabel={t("action.cancel")}
         tone="danger"
         busy={busy}
         onConfirm={() => void closeAll()}

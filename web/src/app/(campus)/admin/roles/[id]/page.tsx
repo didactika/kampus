@@ -38,7 +38,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { GrantView, Me, PermissionInfo, RoleView } from "../../../../../api/types";
+import type { GrantView, PermissionInfo, RoleView } from "../../../../../api/types";
+import { accountsById, NOBODY } from "../../../../../features/admin/people/by-id";
 import { RoleEditor } from "../../../../../features/admin/roles/RoleEditor";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
@@ -58,12 +59,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolePage({ params }: RoleProps) {
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
-  const [role, permissions] = await Promise.all([
+  const [role, permissions, granted] = await Promise.all([
     optional<RoleView | null>(`/access/roles/${id}`, null),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
+    optional<GrantView[]>(`/access/scopes/${campus}/grants`, []),
   ]);
   if (!role) notFound();
-  const grants = (await optional<GrantView[]>(`/access/scopes/${campus}/grants`, [])).filter((g) => g.role === role.id);
-  const held = await Promise.all(grants.map(async (grant) => ({ grant, account: await optional<Me | null>(`/identity/accounts/${grant.principal}`, null) })));
+  const grants = granted.filter((g) => g.role === role.id);
+  const accounts = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));
+  const held = grants.map((grant) => ({ grant, account: accounts.get(grant.principal) ?? null }));
   return <RoleEditor campus={campus} role={role} permissions={permissions} held={held} />;
 }

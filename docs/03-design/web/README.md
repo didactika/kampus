@@ -82,7 +82,7 @@ A module uses the components and patterns of `@kampus/ui`, or MUI directly with 
 | Navigation | Menus from data (DEC-071), filtered by permissions |
 | Session | Signed-in account, current scope, language and time zone; reacts to revocation (DEC-031) |
 | Theme | Turns the theme of the scope of the page into the MUI theme, in light and dark; the scheme of the person; direction from the language (RN-192) |
-| Strings | Loads message bundles per module and language (RN-191), with terms applied; speaks only the languages installed on the site, from the profile, the browser and the default of the campus |
+| Strings | Loads the messages of the language of the page (RN-191), with terms applied; speaks only the languages installed on the site, from the profile, the browser and the default of the campus |
 | Help | Opens the help topic of the current screen and runs guided tours (DEC-077) |
 | Error boundary | One per extension point: a failing UI module shows an error card and reports it, the rest of the page works |
 
@@ -140,10 +140,16 @@ The look and behaviour of every screen, its principles (Didactika prevails, late
 | --- | --- |
 | API client | Generated from the OpenAPI document (RN-195); typed requests and problem details (DEC-018) |
 | Caching | Per resource, revalidated with ETag; changes send `If-Match` and show conflicts to the person (DEC-026) |
+| Reading on the server | A page reads what it shows in parallel (`serverApi`, or `optional` for a part the person may not see), and the same address is asked for once per request however many parts of the page need it |
+| Reading in the browser | `useRead(address)`: the answer to an earlier question never shows under a later one; `useSettled` waits until the person stops typing |
+| Changing | `useAction()`: whether it runs, what the API says of each field, the message at its end and reading the page again. The words of each failure are said once, in `explain`; a place adds only those of the failures it expects, by code. The same change of several goes through `each`, a few at a time, and says which failed |
+| Forms over what the server keeps | `useDraft(saved)`: follows the server field by field without losing what the person is changing |
+| Asking again | `usePolling`: only while the page is in sight and connected, less often while it fails. The messages ask every ten seconds and the count of the bell every minute, until live updates replace them |
+| The API through the client | The browser asks `/api/…` of the same origin; bodies pass as they arrive, so an upload of any size takes no memory of the server of the client |
 | Repeated actions | Mutations carry an `Idempotency-Key`, so a double click never creates twice |
 | Live updates | WebSocket subscription to the events the viewer may see, for notifications, messages and activity states |
 | Offline | Out of scope for the first release (RF-117) |
 
 ## Quality
 
-Playwright end-to-end tests per use case, automated accessibility scans on every page (axe) plus a manual audit per release (RNF-003), visual regression of the design system, and bundle budgets per UI module. Wireframes of each use case are in its requirements card.
+Playwright end-to-end tests per use case, automated accessibility scans on every page (axe) plus a manual audit per release (RNF-003), visual regression of the design system, and a budget for the JavaScript each page loads before it can be used (`web/bundle-budget.json`, checked in CI after the build with `npm run budget -w @kampus/web`; `-- --report` only tells the sizes). What is heavy and not needed at once, such as the rich editor, the editor of the grid or a code to scan, loads when it is shown (`next/dynamic`). Hooks and plain functions have unit tests (`web/tests/unit`), and the design system is tested in a real browser (`web/ui/tests`). Wireframes of each use case are in its requirements card.

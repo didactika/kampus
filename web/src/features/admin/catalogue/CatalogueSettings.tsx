@@ -46,14 +46,15 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-import { Button, ChangesBar, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, useToast } from "@kampus/ui";
+import { Button, ChangesBar, Icon, moved, OrderButtons, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
-import { ApiError } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { useLeaveGuard } from "../../shell/LeaveGuard";
+import { useAction } from "../../shell/useAction";
+import { useDraft } from "../../shell/useDraft";
 import { LISTS, type CatalogueConfigView, type ConfigEntry, type ListName, type PublicField } from "./types";
 
 /** The attributes of a course each list takes, in the order they are offered. */
@@ -96,41 +97,33 @@ function draftOf(config: CatalogueConfigView): Draft {
 /** `<CatalogueSettings campus={campus} config={config} fields={fields} />` */
 export function CatalogueSettings({ campus, config, fields }: CatalogueSettingsProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const toast = useToast();
-  const [base, setBase] = useState<Draft>(() => draftOf(config));
-  const [draft, setDraft] = useState<Draft>(base);
+  const { busy, run } = useAction({ refresh: true, words: { "422": t("admin.catalogue.invalid") } });
+  const { draft, change: setDraft, dirty, discard, settle } = useDraft<Draft>(useMemo(() => draftOf(config), [config]));
+  const guard = useLeaveGuard(dirty);
   const [adding, setAdding] = useState<Readonly<Record<ListName, string>>>({ facets: "", card: "", sorts: "" });
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(base);
   const own = LISTS.some((name) => config[name].from === campus);
   const address = `/courses/campuses/${campus}/catalogue/config`;
   const named = (entry: ConfigEntry) => (entry.field ? (fields.find((f) => f.id === entry.field)?.name ?? t("tracking.unknown")) : t(`admin.catalogue.attribute.${entry.attribute}`));
 
-  async function act(run: () => Promise<CatalogueConfigView>, done: string) {
-    setBusy(true);
-    try {
-      const next = draftOf(await run());
-      setBase(next);
-      setDraft(next);
-      toast(done, "success");
-      router.refresh();
-    } catch (error) {
-      toast(error instanceof ApiError && error.status === 422 ? t("admin.catalogue.invalid") : t("error.generic"), "danger");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        await browserApi(address, { method: "PUT", body: draft });
+        settle(draft);
+      },
+      { done: t("admin.catalogue.saved") },
+    );
+
+  const restore = () =>
+    run(
+      async () => {
+        await browserApi(address, { method: "DELETE" });
+        discard();
+      },
+      { done: t("admin.catalogue.restored") },
+    );
 
   const set = (name: ListName, entries: readonly ConfigEntry[]) => setDraft({ ...draft, [name]: entries });
-
-  function move(name: ListName, index: number, by: number) {
-    const next = [...draft[name]];
-    const [taken] = next.splice(index, 1);
-    if (!taken) return;
-    next.splice(index + by, 0, taken);
-    set(name, next);
-  }
 
   return (
     <Stack spacing={2.5} sx={{ pb: 10 }}>
@@ -161,20 +154,7 @@ export function CatalogueSettings({ campus, config, fields }: CatalogueSettingsP
                               sx={{ mr: 1 }}
                             />
                           ) : null}
-                          <Tooltip title={t("admin.templates.up")}>
-                            <span>
-                              <IconButton size="small" aria-label={t("admin.templates.up.of", { name: named(entry) })} disabled={index === 0} onClick={() => move(name, index, -1)}>
-                                <Icon name="arrow_upward" size="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                          <Tooltip title={t("admin.templates.down")}>
-                            <span>
-                              <IconButton size="small" aria-label={t("admin.templates.down.of", { name: named(entry) })} disabled={index === list.length - 1} onClick={() => move(name, index, 1)}>
-                                <Icon name="arrow_downward" size="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
+                          <OrderButtons index={index} count={list.length} onMove={(by) => set(name, moved(list, index, by))} labels={{ up: t("admin.templates.up"), down: t("admin.templates.down") }} names={{ up: t("admin.templates.up.of", { name: named(entry) }), down: t("admin.templates.down.of", { name: named(entry) }) }} />
                           <Tooltip title={t("admin.catalogue.remove")}>
                             <IconButton size="small" aria-label={t("admin.catalogue.remove.of", { name: named(entry) })} onClick={() => set(name, list.filter((_, i) => i !== index))}>
                               <Icon name="delete" size="small" />
@@ -211,7 +191,7 @@ export function CatalogueSettings({ campus, config, fields }: CatalogueSettingsP
       })}
       {own ? (
         <Stack direction="row">
-          <Button variant="text" icon="restart_alt" disabled={busy} onClick={() => void act(() => browserApi<CatalogueConfigView>(address, { method: "DELETE" }), t("admin.catalogue.restored"))}>
+          <Button variant="text" icon="restart_alt" disabled={busy} onClick={() => void restore()}>
             {t("admin.catalogue.restore")}
           </Button>
         </Stack>
@@ -223,9 +203,10 @@ export function CatalogueSettings({ campus, config, fields }: CatalogueSettingsP
         saveLabel={t("admin.templates.save")}
         discardLabel={t("changes.discard")}
         busy={busy}
-        onSave={() => void act(() => browserApi<CatalogueConfigView>(address, { method: "PUT", body: draft }), t("admin.catalogue.saved"))}
-        onDiscard={() => setDraft(base)}
+        onSave={() => void save()}
+        onDiscard={discard}
       />
+      {guard}
     </Stack>
   );
 }
