@@ -50,7 +50,7 @@ import Typography from "@mui/material/Typography";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { Button, ConfirmDialog, Icon, Loading, ViewToggle } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, Loading, ScrollRegion, ViewToggle } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../api/browser";
 import { explain } from "../../api/explain";
@@ -312,7 +312,7 @@ export function Calendar({ course }: CalendarProps) {
             <Loading label={t("calendar.loading")} />
           </Box>
         ) : layout === "month" ? (
-          <Box sx={{ overflowX: "auto" }}>
+          <ScrollRegion label={t("calendar.layout.month")}>
             <Box sx={{ minInlineSize: { md: 560 } }}>
               <MonthGrid
                 days={days}
@@ -327,7 +327,7 @@ export function Calendar({ course }: CalendarProps) {
                 onDay={(day) => show("week", dayKey(day))}
               />
             </Box>
-          </Box>
+          </ScrollRegion>
         ) : nothing && layout === "agenda" ? (
           <EmptyState icon="calendar_month" message={t("calendar.empty")} />
         ) : (

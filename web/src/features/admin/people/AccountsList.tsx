@@ -59,7 +59,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { Button, ConfirmDialog, Icon, PillSelect, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import type { Me } from "../../../api/types";
@@ -256,7 +256,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
         </Button>
       </SelectionBar>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+      <ScrollRegion framed label={t("admin.page.people")}>
         <Table size="small" aria-label={t("admin.page.people")} aria-busy={reading}>
           <TableHead>
             <TableRow>
@@ -321,7 +321,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
       {next ? (
         <Box sx={{ textAlign: "center" }}>
           <Button variant="outlined" icon="keyboard_arrow_down" busy={busy} onClick={() => void readMore()}>

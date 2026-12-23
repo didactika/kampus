@@ -54,7 +54,7 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Button, ConfirmDialog, PillSelect, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
@@ -62,17 +62,20 @@ import { explain } from "../../../api/explain";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { dayEnd, dayInput, dayStart } from "../../../i18n/moments";
 import { usePages } from "../../lists/ListPager";
+import { useAddress } from "../../lists/useAddress";
 import { FormDialog } from "../../shell/FormDialog";
 import { EnrolDialog } from "./EnrolDialog";
 import type { InstanceView, ParticipantView } from "./types";
+
+/** What the list shows when nobody asks anything. */
+const EVERYONE = { q: "", status: "all" } as const;
 
 /** `<PeopleTab campus={campus} participants={list} instances={instances} />` */
 export function PeopleTab({ campus, participants, instances }: { readonly campus: string; readonly participants: readonly ParticipantView[]; readonly instances: readonly InstanceView[] }) {
   const { t, calendarDay: when } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
+  const [{ q: query, status }, ask] = useAddress(EVERYONE);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
   const [editing, setEditing] = useState<ParticipantView | null>(null);
@@ -108,8 +111,8 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "flex-end" } }}>
-        <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={setStatus} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
+        <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
+        <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
         <Box sx={{ flex: 1 }} />
         <Button variant="filled" icon="person_add" onClick={() => setEnrolling(true)}>
           {t("participants.enrol")}
@@ -126,7 +129,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
           {t("participants.remove")}
         </Button>
       </SelectionBar>
-      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 3, overflowX: "auto", bgcolor: "background.paper" }}>
+      <ScrollRegion framed label={t("participants.title")}>
         <Table size="small" aria-label={t("participants.title")}>
           <TableHead>
             <TableRow>
@@ -198,7 +201,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
             ) : null}
           </TableBody>
         </Table>
-      </Box>
+      </ScrollRegion>
       {pager}
       <EnrolDialog
         campus={campus}

@@ -76,7 +76,9 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
     cache: "no-store",
     // A person who leaves, or takes back an upload, stops it at the API too.
     signal: request.signal,
-    ...(bodied ? { body: request.body, duplex: "half" } : {}),
+    // A request that may be sent again, to follow a redirect, keeps a copy of its body: one with neither redirect nor
+    // window is sent once, so an upload of any size takes no memory here. Only reading answers with a redirect.
+    ...(bodied ? { body: request.body, duplex: "half", redirect: "error", window: null } : {}),
   };
   let answer: Response;
   try {

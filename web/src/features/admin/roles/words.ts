@@ -45,9 +45,9 @@ export const CHOICES: readonly Choice[] = ["allow", "deny", "forbid", "none"];
 
 /** The icon and the tone of a value. */
 export const LOOK: Readonly<Record<Choice, { readonly icon: string; readonly color: string; readonly bg: string }>> = {
-  allow: { icon: "check", color: "success.main", bg: "color-mix(in srgb, var(--k-palette-success-main) 14%, transparent)" },
+  allow: { icon: "check", color: "var(--k-palette-success-onContainer)", bg: "var(--k-palette-success-container)" },
   deny: { icon: "close", color: "text.secondary", bg: "action.hover" },
-  forbid: { icon: "block", color: "error.main", bg: "color-mix(in srgb, var(--k-palette-error-main) 12%, transparent)" },
+  forbid: { icon: "block", color: "var(--k-palette-error-onContainer)", bg: "var(--k-palette-error-container)" },
   none: { icon: "remove", color: "text.primary", bg: "action.selected" },
 };
 
