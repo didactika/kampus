@@ -32,12 +32,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The limit of an API token: a request with one may do only what the token carries in the scope or above
-//! it, besides what its actor holds.
+//! The limit of an API token: a request with one may do only what the token carries in the scope or above it, besides
+//! what its actor holds.
+//!
+//! The limit goes with the request: while [`within_token`] serves it, every check about the account of the token also
+//! asks for the permission in what the token carries, whichever operation makes the check. A route that forgets
+//! [`Access::acting`] therefore gives a token nothing it does not carry.
+
+use std::future::Future;
 
 use kampus_common::{Error, Result};
 
 use crate::{Access, Acting, Actor, ScopeId};
+
+tokio::task_local! {
+    /// What the request being served acts with, when it comes with an API token.
+    static LIMITED: Acting;
+}
+
+/// Serves a request under the limit of its API token, if it comes with one.
+pub async fn within_token<F: Future>(acting: Acting, request: F) -> F::Output {
+    if acting.carried.is_some() {
+        LIMITED.scope(acting, request).await
+    } else {
+        request.await
+    }
+}
+
+/// The scopes where the token of the request being served carries a permission for an actor; `None` without a token,
+/// and for any actor but the account of the token.
+pub(super) fn carried_by_token(actor: &Actor, permission: &str) -> Option<Vec<ScopeId>> {
+    LIMITED
+        .try_with(|acting| {
+            acting
+                .carried
+                .as_ref()
+                .filter(|_| acting.actor == *actor)
+                .map(|carried| {
+                    carried
+                        .iter()
+                        .filter(|c| c.permission == permission)
+                        .map(|c| c.scope)
+                        .collect()
+                })
+        })
+        .ok()
+        .flatten()
+}
 
 impl Access {
     /// Whether what a request acts with lets it use a permission in a scope: always without a token; with
