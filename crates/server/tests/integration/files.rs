@@ -137,6 +137,31 @@ async fn an_upload_takes_content_up_to_the_size_of_its_area_beyond_the_usual_lim
 }
 
 #[tokio::test]
+async fn content_is_taken_only_from_the_person_who_opened_the_upload() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let opened = site
+        .call(
+            Method::POST,
+            "/api/v1/files/uploads",
+            Some(&admin),
+            &[],
+            Some(json!({ "area": "users.picture", "scope": site.campus.to_string(), "name": "me.png", "size": PNG.len() })),
+        )
+        .await;
+    let path = format!("/api/v1/files/uploads/{}", opened.body["id"].as_str().unwrap());
+    let nobody = site.send_bytes(Method::PUT, &path, "not-a-session", PNG).await;
+    assert!(nobody.status.is_client_error(), "{}", nobody.status);
+    let longer: &'static [u8] = Box::leak([PNG, PNG].concat().into_boxed_slice());
+    let beyond = site.send_bytes(Method::PUT, &path, &admin, longer).await;
+    assert_eq!(beyond.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", beyond.body);
+    assert_eq!(beyond.body["code"], "files.too_large", "{}", beyond.body);
+    let received = site.send_bytes(Method::PUT, &path, &admin, PNG).await;
+    assert_eq!(received.status, StatusCode::OK, "{}", received.body);
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn a_profile_picture_is_uploaded_attached_and_served_through_a_signed_link() {
     let site = site().await;
     let admin = site.session("admin").await;
@@ -209,5 +234,45 @@ async fn a_profile_picture_is_uploaded_attached_and_served_through_a_signed_link
         )
         .await;
     assert_eq!(removed.status, StatusCode::NO_CONTENT);
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn deleting_a_course_gives_back_the_room_its_files_took() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.course(&admin).await;
+    let courses = site.context.service::<kampus_courses::Courses>().unwrap();
+    let files = site.context.service::<kampus_files::Files>().unwrap();
+    let id: kampus_courses::CourseId = serde_json::from_value(json!(course)).unwrap();
+    let scope = courses.course(id).await.unwrap().scope;
+    let owner = courses.owners(id).await.unwrap()[0];
+    files
+        .store_for(
+            "customise.brand",
+            scope,
+            owner,
+            "logo.png",
+            (axum::body::Bytes::from_static(PNG), "image/png"),
+        )
+        .await
+        .unwrap();
+    let taken = || async {
+        files
+            .person_quota(&kampus_access::Actor::Principal(owner), owner)
+            .await
+            .unwrap()
+            .used_bytes
+    };
+    assert_eq!(taken().await, i64::try_from(PNG.len()).unwrap());
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.course set state = 'deletion_scheduled', deletion_due_at = now() - interval '1 hour'",
+        site.db.prefix().schema("courses")
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(courses.run_due_deletions().await.unwrap(), 1);
+    assert_eq!(taken().await, 0);
     site.drop().await;
 }

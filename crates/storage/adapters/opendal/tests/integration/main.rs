@@ -42,3 +42,4 @@
 )]
 
 mod signed_links;
+mod silent_store;

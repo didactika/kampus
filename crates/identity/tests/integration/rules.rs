@@ -1917,7 +1917,11 @@ async fn no_change_waits_for_a_second_connection() {
 async fn a_provider_that_does_not_answer_is_not_described_to_whoever_signs_in() {
     let w = world().await;
     let provider = provider(&w, "http://127.0.0.1:9/", LinkingPolicy::SubjectOnly).await;
-    let failed = w.identity.oidc_start(provider, REDIRECT, false).await.unwrap_err();
+    let failed = w
+        .identity
+        .oidc_start(provider, REDIRECT, false)
+        .await
+        .unwrap_err();
     assert_eq!(failed.kind(), ErrorKind::Unavailable);
     assert_eq!(failed.params(), [], "its address is for the log");
     assert!(failed.with_causes().len() > failed.to_string().len());

@@ -61,7 +61,7 @@ pub use descriptor::{
     WidgetSize,
 };
 pub use descriptor::{Content, Method, Operation, SchemaOf, schema_of};
-pub use descriptor::{FileAreaDeclaration, FileRead, ReadFuture};
+pub use descriptor::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 pub use descriptor::{RuleActionDeclaration, RuleActionRun, RuleParameter};
 pub use permission::{
     PermissionDeclaration, PermissionKind, Risk, RoleTemplateDeclaration, ScopeKind, Value,

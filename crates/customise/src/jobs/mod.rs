@@ -33,24 +33,50 @@
 // ------------------------------------------------------------------------------
 
 //! The jobs of customisation, run by the task runner: discarding the own arrangements of the pages a page template
-//! reaches.
+//! reaches, and removing the runs of rules and the imports past their retention, every night.
 
 use kampus_common::{Error, FieldError};
-use kampus_module::{JobDeclaration, JobFuture, JobRun};
+use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
 use crate::service::template::APPLY_JOB;
 use crate::{Customise, TemplateId};
 
 /// The jobs of customisation.
-pub const JOBS: &[JobDeclaration] = &[JobDeclaration {
-    code: APPLY_JOB,
-    summary: "Discard the own arrangements of the pages a page template reaches",
-    max_attempts: 5,
-    backoff_seconds: 60,
-    timeout_seconds: 1800,
-    concurrency: Some("template"),
-    run: apply_template,
+pub const JOBS: &[JobDeclaration] = &[
+    JobDeclaration {
+        code: APPLY_JOB,
+        summary: "Discard the own arrangements of the pages a page template reaches",
+        max_attempts: 5,
+        backoff_seconds: 60,
+        timeout_seconds: 1800,
+        concurrency: Some("template"),
+        run: apply_template,
+    },
+    JobDeclaration {
+        code: "customise.purge",
+        summary: "Remove the runs of rules and the imports of packages past their retention",
+        max_attempts: 3,
+        backoff_seconds: 300,
+        timeout_seconds: 1800,
+        concurrency: Some("all"),
+        run: purge,
+    },
+];
+
+/// The schedules of customisation.
+pub const SCHEDULES: &[ScheduleDeclaration] = &[ScheduleDeclaration {
+    job: "customise.purge",
+    cron: "15 4 * * *",
+    time_zone: "UTC",
 }];
+
+/// Removes what is past its retention.
+fn purge(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        run.services.service::<Customise>()?.purge().await?;
+        Ok(())
+    })
+}
 
 /// Discards the own arrangements of the pages the template of the payload reaches; a retry does again only what is
 /// left, and a payload that names no template has nothing to do.

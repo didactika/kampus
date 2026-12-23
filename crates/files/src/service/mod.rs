@@ -40,6 +40,7 @@ pub mod copy;
 pub mod file;
 pub mod purge;
 pub mod quota;
+pub mod reclaim;
 pub mod serve;
 pub mod system;
 pub mod upload;

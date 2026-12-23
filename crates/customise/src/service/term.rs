@@ -40,12 +40,15 @@ use kampus_common::{Error, FieldError, Result};
 use serde_json::{Value, json};
 use sqlx::Row;
 
-use super::{SetIn, choose, principal};
+use super::{SetIn, choose, is_language_tag, principal};
 use crate::permissions::TERM_MANAGE;
 use crate::{Customise, Origin, Term, sql};
 
 /// The longest form of a term, in characters.
 const MAX_FORM: usize = 100;
+
+/// The words a scope of the path sets for a term.
+type SetForms = SetIn<(String, String)>;
 
 /// The declared forms of a term in a language, or in its first language.
 fn declared(forms: &Value, language: &str) -> Option<(String, String)> {
@@ -68,55 +71,10 @@ impl Customise {
     /// `not_found` (`customise.term_unknown`) for a term no module declares, `not_found` for an unknown
     /// scope.
     pub async fn term(&self, code: &str, scope: ScopeId, language: &str) -> Result<Term> {
-        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let forms: Value = sqlx::query_scalar(sql(format!(
-            "select forms from {} where code = $1 and retired_at is null",
-            self.table("term")
-        )))
-        .bind(code)
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?
-        .ok_or_else(|| Error::not_found("customise.term_unknown").with_param("code", code.to_owned()))?;
-        let depths = self.depths(&mut conn, scope).await?;
-        let ids: Vec<uuid::Uuid> = depths.keys().copied().collect();
-        let rows = sqlx::query(sql(format!(
-            "select scope_id, singular, plural, locked from {} where term_code = $1 and language_code = $2
-             and scope_id = any($3)",
-            self.table("term_override")
-        )))
-        .bind(code)
-        .bind(language)
-        .bind(&ids)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let set: Vec<SetIn<(String, String)>> = rows
-            .iter()
-            .map(|r| {
-                let id: uuid::Uuid = r.get("scope_id");
-                (
-                    depths.get(&id).copied().unwrap_or(i32::MAX),
-                    ScopeId::from_uuid(id),
-                    (r.get("singular"), r.get("plural")),
-                    r.get("locked"),
-                )
-            })
-            .collect();
-        let ((singular, plural), origin) = match choose(set) {
-            Some(found) => found,
-            None => (
-                declared(&forms, language).ok_or_else(|| Error::internal("customise.term_without_forms"))?,
-                Origin::Declared,
-            ),
-        };
-        Ok(Term {
-            code: code.to_owned(),
-            language: language.to_owned(),
-            singular,
-            plural,
-            origin,
-        })
+        self.terms_where(scope, language, Some(code))
+            .await?
+            .pop()
+            .ok_or_else(|| Error::not_found("customise.term_unknown").with_param("code", code.to_owned()))
     }
 
     /// Every declared term in a scope and a language, by code, each with the word that applies there and
@@ -126,25 +84,70 @@ impl Customise {
     ///
     /// `not_found` for an unknown scope.
     pub async fn terms(&self, scope: ScopeId, language: &str) -> Result<Vec<Term>> {
-        let codes: Vec<String> = sqlx::query_scalar(sql(format!(
-            "select code from {} where retired_at is null order by code",
-            self.table("term")
+        self.terms_where(scope, language, None).await
+    }
+
+    /// The terms a code selects, or all, resolved in a scope and a language in one read.
+    async fn terms_where(&self, scope: ScopeId, language: &str, code: Option<&str>) -> Result<Vec<Term>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let depths = self.depths(&mut conn, scope).await?;
+        let ids: Vec<uuid::Uuid> = depths.keys().copied().collect();
+        let rows = sqlx::query(sql(format!(
+            "select t.code, t.forms, o.scope_id, o.singular, o.plural, o.locked from {} t
+             left join {} o on o.term_code = t.code and o.language_code = $1 and o.scope_id = any($2)
+             where t.retired_at is null and ($3::text is null or t.code = $3) order by t.code",
+            self.table("term"),
+            self.table("term_override")
         )))
-        .fetch_all(self.db.pool())
+        .bind(language)
+        .bind(&ids)
+        .bind(code)
+        .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut terms = Vec::with_capacity(codes.len());
-        for code in codes {
-            terms.push(self.term(&code, scope, language).await?);
+        let mut terms: Vec<(String, Value, Vec<SetForms>)> = Vec::new();
+        for row in &rows {
+            let code: String = row.get("code");
+            if terms.last().is_none_or(|(c, ..)| *c != code) {
+                terms.push((code, row.get("forms"), Vec::new()));
+            }
+            if let (Some(id), Some(last)) = (row.get::<Option<uuid::Uuid>, _>("scope_id"), terms.last_mut()) {
+                last.2.push((
+                    depths.get(&id).copied().unwrap_or(i32::MAX),
+                    ScopeId::from_uuid(id),
+                    (row.get("singular"), row.get("plural")),
+                    row.get("locked"),
+                ));
+            }
         }
-        Ok(terms)
+        terms
+            .into_iter()
+            .map(|(code, forms, set)| {
+                let ((singular, plural), origin) = match choose(set) {
+                    Some(found) => found,
+                    None => (
+                        declared(&forms, language)
+                            .ok_or_else(|| Error::internal("customise.term_without_forms"))?,
+                        Origin::Declared,
+                    ),
+                };
+                Ok(Term {
+                    code,
+                    language: language.to_owned(),
+                    singular,
+                    plural,
+                    origin,
+                })
+            })
+            .collect()
     }
 
     /// Renames a term in a scope and a language, locked or not; needs `customise.term.manage` there.
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown term, `validation` (`customise.term_invalid`) for empty or long forms,
+    /// `not_found` for an unknown term, `validation` (`customise.term_invalid`) for empty or long forms or a language
+    /// that is not a tag,
     /// `permission_denied` without the permission, `conflict` (`customise.locked_above`) below a scope
     /// that locks it.
     pub async fn rename_term(
@@ -158,6 +161,9 @@ impl Customise {
     ) -> Result<Term> {
         let (singular, plural) = (singular.trim(), plural.trim());
         let mut problems = Vec::new();
+        if !is_language_tag(language) {
+            problems.push(FieldError::new("language", "language"));
+        }
         for (name, form) in [("singular", singular), ("plural", plural)] {
             if form.is_empty() || form.chars().count() > MAX_FORM {
                 problems.push(FieldError::new(name, "length"));

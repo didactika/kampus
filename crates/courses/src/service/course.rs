@@ -507,6 +507,10 @@ impl Courses {
             if course.state != CourseState::DeletionScheduled {
                 continue;
             }
+            // The rows of its files go with its scope by cascade, which counts nothing.
+            if let Some(files) = &self.files {
+                files.detach_within_in(&mut tx, course.scope).await?;
+            }
             sqlx::query(sql(format!("delete from {} where id = $1", self.table("course"))))
                 .bind(id)
                 .execute(&mut *tx)

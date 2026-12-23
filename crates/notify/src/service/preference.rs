@@ -48,7 +48,28 @@ use super::person;
 use crate::{CHANNELS, INBOX, Notify, Preference, sql};
 
 /// What a campus sets for a type and a channel: whether it is on, and whether people may change it.
-type CampusSetting = (bool, bool);
+pub(super) type CampusSetting = (bool, bool);
+
+/// Whether a type reaches a person on a channel: always the inbox of a required one, then what a campus locks, the
+/// choice of the person, what the campus gives, and the channels the type declares.
+pub(super) fn reaches(
+    channel: &str,
+    (required, declared): (bool, &Value),
+    campus: Option<CampusSetting>,
+    chosen: Option<bool>,
+) -> bool {
+    if required && channel == INBOX {
+        return true;
+    }
+    match campus {
+        Some((on, true)) => on,
+        given => chosen.or(given.map(|(on, _)| on)).unwrap_or_else(|| {
+            declared
+                .as_array()
+                .is_some_and(|c| c.iter().any(|v| v == channel))
+        }),
+    }
+}
 
 impl Notify {
     /// Access, for the campus of a person and the permissions of the settings of a campus.
@@ -107,22 +128,14 @@ impl Notify {
             let required: bool = row.get("required");
             for channel in CHANNELS {
                 let key = (code.clone(), (*channel).to_owned());
-                let by_type = declared
-                    .as_array()
-                    .is_some_and(|c| c.iter().any(|v| v == channel));
                 let campus_value = campus_set.get(&key).copied();
                 let locked = campus_value.is_some_and(|(_, l)| l) || (required && *channel == INBOX);
-                let enabled = if required && *channel == INBOX {
-                    true
-                } else if let Some((on, true)) = campus_value {
-                    on
-                } else {
-                    chosen
-                        .get(&key)
-                        .copied()
-                        .or(campus_value.map(|(on, _)| on))
-                        .unwrap_or(by_type)
-                };
+                let enabled = reaches(
+                    channel,
+                    (required, &declared),
+                    campus_value,
+                    chosen.get(&key).copied(),
+                );
                 found.push(Preference {
                     type_code: code.clone(),
                     summary: row.get("summary"),

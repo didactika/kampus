@@ -65,7 +65,10 @@ fn fitted(kind: TokenKind, value: &Value) -> Option<Value> {
             n.as_i64().filter(|n| (min..=max).contains(n)).map(|n| json!(n))
         }
         (TokenKind::FontFamily, Value::String(text)) => {
-            let fits = !text.trim().is_empty()
+            // A quote left open would take the custom properties after it with it.
+            let closed = ['"', '\''].iter().all(|q| text.matches(*q).count() % 2 == 0);
+            let fits = closed
+                && !text.trim().is_empty()
                 && text.chars().count() <= MAX_FONT_FAMILY
                 && text.chars().all(|c| c.is_alphanumeric() || " ,-'\"".contains(c));
             fits.then(|| json!(text.trim()))
