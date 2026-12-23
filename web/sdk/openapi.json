@@ -5616,6 +5616,30 @@
         ],
         "type": "object"
       },
+      "Page5": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/RoleMember"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageGrid": {
         "description": "The grid of a page kind.",
         "properties": {
@@ -7003,6 +7027,67 @@
         "required": [
           "role",
           "within"
+        ],
+        "type": "object"
+      },
+      "RoleMember": {
+        "description": "Someone who holds a role in a scope.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "grant": {
+            "description": "The grant, which is what is taken back.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          },
+          "origin_module": {
+            "description": "The module that gave the role, which is the only one to take it back; none when a person did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus",
+            "description": "The status of the account: the role of one that is not active counts for nothing until it is."
+          },
+          "username": {
+            "description": "The name they sign in with, which tells apart two people with the same name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from": {
+            "description": "From when they hold it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "valid_until": {
+            "description": "Until when, when it ends.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "grant",
+          "account",
+          "name",
+          "username",
+          "status",
+          "origin_module",
+          "valid_from",
+          "valid_until"
         ],
         "type": "object"
       },
@@ -27961,7 +28046,7 @@
             "token": []
           }
         ],
-        "summary": "The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `limit`, `after`)",
+        "summary": "The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted`",
         "tags": [
           "identity"
         ]
@@ -37598,6 +37683,63 @@
           }
         ],
         "summary": "Replace the profile of the caller",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/scopes/{scope}/roles/{role}/members": {
+      "get": {
+        "operationId": "get_users_scopes_scope_roles_role_members",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page5"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The people who hold a role in a scope, with their names, the last to receive it first, a page at a time (query `limit`, `after`)",
         "tags": [
           "users"
         ]
