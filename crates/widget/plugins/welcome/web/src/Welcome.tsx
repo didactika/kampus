@@ -134,7 +134,7 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
                 spacing={{ xs: 0.5, sm: 1.5 }}
                 sx={{
                   alignItems: { xs: "flex-start", sm: "center" },
-                  px: { xs: 1.5, sm: 2 },
+                  px: { xs: 1, sm: 2 },
                   py: 1.5,
                   blockSize: "100%",
                   borderRadius: "var(--k-shape-large)",
