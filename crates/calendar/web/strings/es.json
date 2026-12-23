@@ -1,4 +1,5 @@
 {
+  "calendar.entries.data": "Entradas propias del calendario",
   "calendar.manage.permission": "Gestionar eventos del calendario",
   "calendar.view.permission": "Ver el calendario"
 }

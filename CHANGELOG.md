@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- What a person may do in a scope, asked at once (`GET /api/v1/access/scopes/{scope}/abilities`): the permissions a check there would allow, read in two queries however many there are, so a client offers only what the person may do.
 - How people come into a campus, told to its client: `GET /api/v1/identity/auth/options` says whether visitors may sign up and the providers they sign in through, each with a name; a browser that comes back from a provider goes on to the page of the web client that continues (the campus, the second factor, the confirmation of a link). A person reads the identities linked to their account, starts a link from it and takes one away, never the last way in. An invitation is sent again with a new link (`POST /api/v1/identity/accounts/{id}/invitation`).
 - The door of a course (`GET /api/v1/enrol/courses/{id}/door`): whether the caller takes part in it, their request that waits, the courses to complete first and each way in they may take with what it asks; and their requests everywhere (`GET /api/v1/enrol/me/requests`).
 - Privacy for its officer: the requests of a campus by pages, kind and state with the names of the people (`GET /api/v1/privacy/campuses/{id}/requests`), the legal holds over an account, and a reason for every rejection, which the person reads; a person also sees the requests others made about them. Visitors read the policies of the campus, whose text is kept in the format of user content.

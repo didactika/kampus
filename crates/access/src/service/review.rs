@@ -41,6 +41,7 @@ use std::collections::BTreeMap;
 use kampus_common::{Error, Result, Timestamp};
 use serde::Serialize;
 use sqlx::Row;
+use sqlx::postgres::PgRow;
 
 use crate::permissions::REVIEW;
 use crate::{
@@ -126,6 +127,21 @@ fn word<T: serde::de::DeserializeOwned>(text: String) -> Result<T> {
         .map_err(|_| Error::internal("access.stored_value_invalid"))
 }
 
+/// A permission from its row.
+pub(super) fn permission_info(row: &PgRow) -> Result<PermissionInfo> {
+    Ok(PermissionInfo {
+        code: row.get("code"),
+        module: row.get("module"),
+        kind: word(row.get("kind"))?,
+        risks: row
+            .get::<Vec<String>, _>("risks")
+            .into_iter()
+            .map(word)
+            .collect::<Result<_>>()?,
+        lowest_kind: word(row.get("lowest_kind"))?,
+    })
+}
+
 impl Access {
     /// Fails unless the request may review access in a scope.
     ///
@@ -151,21 +167,7 @@ impl Access {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        rows.into_iter()
-            .map(|r| {
-                Ok(PermissionInfo {
-                    code: r.get("code"),
-                    module: r.get("module"),
-                    kind: word(r.get("kind"))?,
-                    risks: r
-                        .get::<Vec<String>, _>("risks")
-                        .into_iter()
-                        .map(word)
-                        .collect::<Result<_>>()?,
-                    lowest_kind: word(r.get("lowest_kind"))?,
-                })
-            })
-            .collect()
+        rows.iter().map(permission_info).collect()
     }
 
     /// The roles of the campus of a scope, by short name, with their values.

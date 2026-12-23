@@ -9746,6 +9746,58 @@
         ]
       }
     },
+    "/access/scopes/{scope}/abilities": {
+      "get": {
+        "operationId": "get_access_scopes_scope_abilities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller may do in a scope: the permissions a check there would allow",
+        "tags": [
+          "access"
+        ]
+      }
+    },
     "/access/scopes/{scope}/explain": {
       "get": {
         "operationId": "get_access_scopes_scope_explain",
