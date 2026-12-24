@@ -82,9 +82,9 @@ fn nothing_of_the_sample_is_left_but_its_code() {
 fn it_takes_the_kit_from_a_release_or_from_a_folder() {
     let mut plugin = new(PluginType::Widget, "notes");
     let released = file(&plugin.files().unwrap(), "Cargo.toml");
-    assert!(
-        released.contains(r#"kampus-sdk = { git = "https://github.com/didactika/kampus", branch = "release/0.1.0" }"#)
-    );
+    assert!(released.contains(
+        r#"kampus-sdk = { git = "https://github.com/didactika/kampus", branch = "release/0.1.0" }"#
+    ));
     plugin.source = Source::Folder("/work".into());
     let near = file(&plugin.files().unwrap(), "Cargo.toml");
     assert!(near.contains("kampus-sdk = { path = ") && near.contains("sdk-tools"));
