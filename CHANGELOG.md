@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: whoever runs a course without taking part in it is no longer told that it has no way in; the language of a course is told by its name and not by its code; the filters of the progress of a course say what each one filters; and the head of the tables that scroll is one colour.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
