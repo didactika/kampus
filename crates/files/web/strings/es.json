@@ -1,10 +1,17 @@
 {
+  "files.attached.event": "Un archivo se colocó en su lugar",
+  "files.convert.job": "Generar la miniatura u otra versión de un archivo",
+  "files.converted.event": "Se generó una miniatura u otra versión de un archivo",
+  "files.detached.event": "Un archivo se retiró de su lugar",
   "files.group.uploads": "Envío de archivos",
   "files.name": "Archivos",
+  "files.purge.job": "Eliminar los archivos sin uso y lo que ha cumplido su plazo en la papelera",
   "files.quota.manage.permission": "Fijar cuotas de archivos",
   "files.setting.pending_files": "Archivos enviados y sin utilizar por persona",
   "files.setting.pending_files.hint": "Un archivo espera hasta un día al contenido para el que se envió. Quien alcanza este número no puede enviar más hasta entonces.",
   "files.setting.pending_megabytes": "Megabytes enviados y sin utilizar por persona",
   "files.setting.pending_megabytes.hint": "Siempre caben dos archivos del mayor tamaño admitido, aunque este valor sea menor.",
+  "files.sweep.job": "Buscar contenido almacenado que ningún archivo usa",
+  "files.uploaded.event": "Se subió un archivo",
   "files.uploads.data": "Archivos subidos y el espacio que ocupan"
 }

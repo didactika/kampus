@@ -243,3 +243,27 @@ fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+#[test]
+fn every_event_and_every_job_is_told_in_each_language() {
+    use kampus_server::wiring::registry::MODULES;
+    let mut problems = Vec::new();
+    for module in MODULES {
+        let keys: Vec<String> = module
+            .events
+            .iter()
+            .map(|e| format!("{}.event", e.code))
+            .chain(module.jobs.iter().map(|j| format!("{}.job", j.code)))
+            .collect();
+        for language in languages(module) {
+            let path = folder(module.name).join(format!("web/strings/{language}.json"));
+            let texts: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
+                    .unwrap();
+            for key in keys.iter().filter(|key| !texts.contains_key(*key)) {
+                problems.push(format!("{key} has no text in {}", path.display()));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

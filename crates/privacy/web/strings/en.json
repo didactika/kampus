@@ -2,15 +2,20 @@
   "privacy.acceptances.data": "The policies accepted, and when",
   "privacy.account_erased.event": "The personal data of an account was erased",
   "privacy.data_purged.event": "The data of a deleted account was purged",
+  "privacy.expire.job": "Remove the exported personal data whose time ended",
   "privacy.hold.manage.permission": "Manage legal holds",
   "privacy.hold_placed.event": "A legal hold was placed",
+  "privacy.hold_released.event": "A legal hold was released",
   "privacy.name": "Privacy",
   "privacy.policy.manage.permission": "Publish policies",
   "privacy.policy_accepted.event": "Someone accepted a policy",
+  "privacy.policy_published.event": "A version of a policy was published",
   "privacy.request.approve.permission": "Approve deletion requests",
   "privacy.request.manage.permission": "Handle privacy requests",
   "privacy.request_completed.event": "A request for personal data was completed",
   "privacy.request_created.event": "A request for personal data was made",
   "privacy.request_decided.event": "A deletion of personal data was approved or rejected",
-  "privacy.retention.manage.permission": "Set how long data is kept"
+  "privacy.retain.job": "Purge the data of deleted accounts",
+  "privacy.retention.manage.permission": "Set how long data is kept",
+  "privacy.run.job": "Answer the privacy requests"
 }

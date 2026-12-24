@@ -1,8 +1,13 @@
 {
   "calendar.entries.data": "Entradas propias del calendario",
+  "calendar.entry_created.event": "Se creó una entrada de calendario",
+  "calendar.entry_deleted.event": "Se eliminó una entrada de calendario",
+  "calendar.entry_updated.event": "Cambió una entrada de calendario",
   "calendar.feed_created.event": "Se creó una dirección de calendario",
   "calendar.feed_revoked.event": "Se revocó una dirección de calendario",
   "calendar.manage.permission": "Gestionar eventos del calendario",
   "calendar.name": "Calendario",
+  "calendar.refresh.job": "Volver a leer los calendarios de otros sistemas",
+  "calendar.subscription_refreshed.event": "Se volvió a leer un calendario de otro sistema",
   "calendar.view.permission": "Ver el calendario"
 }

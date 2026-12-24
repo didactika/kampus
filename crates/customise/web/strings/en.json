@@ -1,5 +1,7 @@
 {
   "customise.about": "How the lists of the campus page their items.",
+  "customise.apply_template.job": "Apply a page template to the pages it reaches",
+  "customise.changed.event": "The customisation of a place changed",
   "customise.field.edit.permission": "Fill in custom fields",
   "customise.field.manage.permission": "Define custom fields",
   "customise.field.view.permission": "See custom fields",
@@ -12,7 +14,9 @@
   "customise.name": "Customisation",
   "customise.package.manage.permission": "Export and import customisation",
   "customise.pages.data": "Pages arranged for oneself and mentions in the customisation of the campus",
+  "customise.purge.job": "Clean up old runs of rules and imports of packages",
   "customise.rule.manage.permission": "Manage automatic rules",
+  "customise.rule_failed.event": "A rule could not do its actions",
   "customise.setting.default_language": "Default language",
   "customise.setting.languages": "Installed languages",
   "customise.setting.name": "Name of the campus",

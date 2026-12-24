@@ -1,10 +1,17 @@
 {
+  "files.attached.event": "A file was put in its place",
+  "files.convert.job": "Make the thumbnail or another version of a file",
+  "files.converted.event": "A thumbnail or another version of a file was made",
+  "files.detached.event": "A file was removed from its place",
   "files.group.uploads": "Uploads",
   "files.name": "Files",
+  "files.purge.job": "Remove files without a use and what has been in the bin long enough",
   "files.quota.manage.permission": "Set file quotas",
   "files.setting.pending_files": "Files sent and not used yet, per person",
   "files.setting.pending_files.hint": "A file waits up to one day for the content it was sent for. A person who reaches this number cannot send more until then.",
   "files.setting.pending_megabytes": "Megabytes sent and not used yet, per person",
   "files.setting.pending_megabytes.hint": "Two files of the largest size accepted always fit, even when this is lower.",
+  "files.sweep.job": "Find stored content that no file uses",
+  "files.uploaded.event": "A file was uploaded",
   "files.uploads.data": "Files uploaded and the room they take"
 }
