@@ -45,7 +45,7 @@ import type { PluginDetail, PluginInfo } from "../../src/api/types";
 import { refusalOf } from "../../src/features/admin/plugins/InstallDialog";
 import { PluginPage } from "../../src/features/admin/plugins/PluginPage";
 import { PluginsList } from "../../src/features/admin/plugins/PluginsList";
-import { capabilityWords, needsReview, pluginName, standingOf } from "../../src/features/admin/plugins/words";
+import { byType, capabilityWords, needsReview, pluginIcon, pluginName, standingOf } from "../../src/features/admin/plugins/words";
 import { translatorOf } from "../../src/i18n/translator";
 import en from "../../../crates/plugins/web/strings/en.json";
 import "./support/render";
@@ -64,7 +64,7 @@ const t = translatorOf("en", { ...en, "widget_text.name": "Text", "widget_text.a
 i18n.now = { t, language: "en", number: String, date: (at: string) => `at ${at}`, relative: (at: string) => `ago ${at}`, calendarDay: String };
 
 /** A plugin installed from a package. */
-const installed: PluginInfo = { component: "local_minutes", kind: "installed", type: "local", version: "1.0.0", state: "enabled", reason: null, problem: null, waiting: null, publisher: "org.example", signed: true, name: { en: "Minutes", es: "Actas" }, about: { en: "Minutes of meetings" }, icon: null };
+const installed: PluginInfo = { component: "local_minutes", kind: "installed", type: "local", version: "1.0.0", state: "enabled", reason: null, problem: null, waiting: null, publisher: "org.example", signed: true, name: { en: "Minutes", es: "Actas" }, about: { en: "Minutes of meetings" }, icon: null, symbol: null };
 /** A plugin the campus was built with. */
 const native: PluginInfo = { ...installed, component: "widget_text", kind: "native", type: "widget", publisher: null, signed: false, name: {}, about: {} };
 /** Everything there is to know of the installed one. */
@@ -115,6 +115,16 @@ describe("how a plugin is told", () => {
     expect(pluginName(t, "es", native)).toBe("Text");
   });
 
+  it("has the icon it says of what it adds when it draws none", () => {
+    expect(pluginIcon({ ...native, symbol: "notes" })).toBe("notes");
+    expect(pluginIcon(native)).toBe("extension");
+  });
+
+  it("goes with those of its type, the types that are looked for the most first and the others after them", () => {
+    const groups = byType([installed, { ...native, component: "report_marks", type: "report" }, native, { ...native, component: "activity_quiz", type: "activity" }, { ...native, component: "widget_a" }]);
+    expect(groups.map((group) => [group.type, group.plugins.length])).toEqual([["activity", 1], ["widget", 2], ["local", 1], ["report", 1]]);
+  });
+
   it("stands where it matters to whoever looks after it", () => {
     expect(standingOf(installed)).toBe("enabled");
     expect(standingOf({ ...installed, problem: "plugins.package_changed" })).toBe("stopped");
@@ -151,10 +161,12 @@ describe("the list of plugins", () => {
   it("puts first the ones to look at, and keeps to what is written in its address", async () => {
     window.history.replaceState(null, "", "/?origin=native");
     await draw(<PluginsList plugins={[native, { ...installed, waiting: "1.1.0" }]} />);
-    const [review, all] = [...place.querySelectorAll("ul")];
+    const [review, widgets, ...others] = [...place.querySelectorAll("ul")];
     expect(review!.textContent).toContain("Minutes");
     expect(review!.textContent).toContain("Version 1.1.0 to be reviewed");
-    expect(all!.textContent).toContain("Text");
+    expect(widgets!.getAttribute("aria-label")).toBe("Widgets");
+    expect(widgets!.textContent).toContain("Text");
+    expect(others).toHaveLength(0);
   });
 });
 

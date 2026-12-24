@@ -36,7 +36,7 @@
 
 /**
  * The plugins of the campus in one list, those it was built with and those installed: first the ones somebody has to
- * look at, then every one, found by name and kept by type, state and origin. A package is brought from the head.
+ * look at, then those of each type, found by name and kept by type, state and origin. A package is brought from the head.
  */
 
 import Stack from "@mui/material/Stack";
@@ -53,7 +53,7 @@ import { EmptyState } from "../../shell/EmptyState";
 import { PageHeader } from "../../shell/PageHeader";
 import { InstallDialog } from "./InstallDialog";
 import { PluginShapes } from "./PluginShapes";
-import { needsReview, pluginAbout, pluginHref, pluginIcon, pluginName, type Standing, STANDING_TONES, standingOf, typeName } from "./words";
+import { byType, needsReview, pluginAbout, pluginHref, pluginIcon, pluginName, type Standing, STANDING_TONES, standingOf, typeName, typesName } from "./words";
 
 /** What is asked of the list when nobody asked for anything. */
 const EVERY = { q: "", type: "", state: "", origin: "" } as const;
@@ -67,8 +67,8 @@ const BY = { type: (plugin: PluginInfo) => plugin.type as string, state: (plugin
 /** The values on of a filter, as the address keeps them. */
 const chosen = (text: string): readonly string[] => text.split(",").filter(Boolean);
 
-/** A plugin in the list. */
-function PluginRow({ plugin }: { readonly plugin: PluginInfo }) {
+/** A plugin in the list; among those of its type, its type is not told again. */
+function PluginRow({ plugin, grouped = false }: { readonly plugin: PluginInfo; readonly grouped?: boolean }) {
   const { t, language } = useI18n();
   const standing = standingOf(plugin);
   const about = pluginAbout(t, language, plugin);
@@ -83,15 +83,11 @@ function PluginRow({ plugin }: { readonly plugin: PluginInfo }) {
       meta={
         <Stack spacing={0.25}>
           {about ? <span>{about}</span> : null}
-          <span>{[typeName(t, plugin.type), t("plugins.admin.version", { version: plugin.version }), t(`plugins.origin.${plugin.kind}`)].join(" · ")}</span>
+          <span>{[...(grouped ? [] : [typeName(t, plugin.type)]), t("plugins.admin.version", { version: plugin.version }), t(`plugins.origin.${plugin.kind}`)].join(" · ")}</span>
         </Stack>
       }
-      actions={
-        <>
-          {plugin.waiting ? <StatusBadge label={t("plugins.admin.waiting", { version: plugin.waiting })} tone="info" /> : null}
-          <StatusBadge label={t(`plugins.standing.${standing}`)} tone={STANDING_TONES[standing]} />
-        </>
-      }
+      status={<StatusBadge label={t(`plugins.standing.${standing}`)} tone={STANDING_TONES[standing]} />}
+      actions={plugin.waiting ? <StatusBadge label={t("plugins.admin.waiting", { version: plugin.waiting })} tone="info" /> : undefined}
     />
   );
 }
@@ -103,9 +99,10 @@ export function PluginsList({ plugins }: { readonly plugins: readonly PluginInfo
   const [installing, setInstalling] = useState(false);
   const order = useMemo(() => {
     const { compare } = new Intl.Collator(language);
-    return [...plugins].sort((a, b) => compare(pluginName(t, language, a), pluginName(t, language, b)));
+    const named = [...plugins].sort((a, b) => compare(pluginName(t, language, a), pluginName(t, language, b)));
+    return byType(named).flatMap((group) => group.plugins);
   }, [plugins, t, language]);
-  const types = useMemo(() => [...new Set(plugins.map((p) => p.type))], [plugins]);
+  const types = useMemo(() => byType(plugins).map((group) => group.type), [plugins]);
   const on = useMemo(() => ({ type: chosen(asked.type), state: chosen(asked.state), origin: chosen(asked.origin) }), [asked]);
   const found = useMemo(() => {
     const words = asked.q.toLocaleLowerCase(language).split(/\s+/).filter(Boolean);
@@ -142,8 +139,7 @@ export function PluginsList({ plugins }: { readonly plugins: readonly PluginInfo
           </RowList>
         </SectionCard>
       ) : null}
-      <SectionCard title={t("plugins.admin.list")}>
-        <ListToolbar
+      <ListToolbar
           search={asked.q}
           onSearch={(q) => ask({ q })}
           searchLabel={t("plugins.admin.search")}
@@ -159,17 +155,17 @@ export function PluginsList({ plugins }: { readonly plugins: readonly PluginInfo
             </>
           }
         />
-        {shown.length ? (
-          <RowList label={t("plugins.admin.list")}>
-            {shown.map((plugin) => (
-              <PluginRow key={plugin.component} plugin={plugin} />
+      {byType(shown).map(({ type, plugins: ofType }) => (
+        <SectionCard key={type} title={typesName(t, type)}>
+          <RowList label={typesName(t, type)}>
+            {ofType.map((plugin) => (
+              <PluginRow key={plugin.component} plugin={plugin} grouped />
             ))}
           </RowList>
-        ) : (
-          <EmptyState icon="search" message={t("plugins.admin.none")} />
-        )}
-        {pager}
-      </SectionCard>
+        </SectionCard>
+      ))}
+      {shown.length ? null : <EmptyState icon="search" message={t("plugins.admin.none")} />}
+      {pager}
       <InstallDialog open={installing} onClose={() => setInstalling(false)} />
     </Stack>
     </PluginShapes>

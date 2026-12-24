@@ -464,6 +464,19 @@ async fn native_and_installed_plugins_are_one_list() {
     sorted.sort_unstable();
     sorted.dedup();
     assert_eq!(names, sorted);
+    let symbol = |name: &str| &found.iter().find(|p| p["component"] == name).unwrap()["symbol"];
+    for (name, icon) in [
+        ("activity_folder", "folder"),
+        ("widget_welcome", "home"),
+        ("outline_sections", "view_agenda"),
+    ] {
+        assert_eq!(symbol(name), icon);
+    }
+    assert_eq!(
+        symbol("local_register"),
+        &Value::Null,
+        "it brings its own drawing"
+    );
     let kind = |name: &str| {
         let at = names.iter().position(|n| *n == name).unwrap();
         (&found[at]["kind"], &found[at]["type"], &found[at]["state"])
