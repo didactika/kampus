@@ -43,6 +43,7 @@
 mod adapter;
 mod clock;
 mod component;
+mod content;
 mod error;
 mod fold;
 mod id;

@@ -334,6 +334,7 @@ impl World {
                     settings: std::collections::BTreeMap::from([("content".to_owned(), json!("words"))]),
                 },
                 Place::Last,
+                &kampus_module::ServiceContext::default(),
             )
             .await
             .unwrap()

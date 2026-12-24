@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 //! The events activities publishes: course modules created, changed, moved, deleted to the recycle bin,
-//! restored from it, and removed for good; exceptions and access conditions changed.
+//! restored from it, started again and removed for good; exceptions and access conditions changed.
 
 use kampus_module::EventDeclaration;
 
@@ -51,6 +51,9 @@ pub const MODULE_DELETED: &str = "activities.module_deleted";
 
 /// A course module came back from the recycle bin.
 pub const MODULE_RESTORED: &str = "activities.module_restored";
+
+/// What people did in a course module was taken away, to start again.
+pub const MODULE_RESET: &str = "activities.module_reset";
 
 /// A course module was removed for good when its time in the bin ended.
 pub const MODULE_PURGED: &str = "activities.module_purged";
@@ -80,6 +83,14 @@ pub const EVENTS: &[EventDeclaration] = &[
     declared(MODULE_MOVED, "A course module moved to another place"),
     declared(MODULE_DELETED, "A course module went to the recycle bin"),
     declared(MODULE_RESTORED, "A course module came back from the recycle bin"),
+    EventDeclaration {
+        code: MODULE_RESET,
+        version: 1,
+        summary: "What people did in a course module was taken away, to start again",
+        fields: &["module", "section", "type"],
+        audited: true,
+        personal_fields: &[],
+    },
     declared(MODULE_PURGED, "A course module was removed for good"),
     declared(
         EXCEPTION_CHANGED,

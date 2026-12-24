@@ -240,24 +240,72 @@ impl Files {
         if !source.attached {
             return Err(Error::conflict("files.not_attached"));
         }
+        let (copy, blob) = self.duplicate_as_in(&mut *conn, id, scope, true).await?;
+        self.use_blob_in(conn, blob).await?;
+        self.count_in(conn, copy.scope, copy.uploader, copy.size).await?;
+        let payload = json!({ "file": copy.id, "area": copy.area });
+        self.publish_in(conn, crate::events::ATTACHED, &copy, payload)
+            .await?;
+        Ok(copy)
+    }
+
+    /// Makes a file of its own out of another, sharing the content and attached to nothing yet: what is brought into a
+    /// course attaches it as if it had been uploaded there, and it goes away if nothing does.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown file.
+    pub async fn duplicate_in(
+        &self,
+        conn: &mut PgConnection,
+        id: FileId,
+        scope: kampus_access::ScopeId,
+    ) -> Result<File> {
+        self.stored_in(&mut *conn, id).await?;
+        let (copy, blob) = self.duplicate_as_in(&mut *conn, id, scope, false).await?;
+        self.use_blob_in(conn, blob).await?;
+        Ok(copy)
+    }
+
+    /// The files with some identifiers, whoever asks, for a module that takes out what it keeps with them; one that is
+    /// gone is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn stored_among_in(&self, conn: &mut PgConnection, ids: &[uuid::Uuid]) -> Result<Vec<File>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} f where f.id = any($1) order by f.id",
+            self.table("file")
+        )))
+        .bind(ids)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows.iter().map(file).collect())
+    }
+
+    /// Writes the row of a file with the content of another, and tells which content it is.
+    async fn duplicate_as_in(
+        &self,
+        conn: &mut PgConnection,
+        id: FileId,
+        scope: kampus_access::ScopeId,
+        attached: bool,
+    ) -> Result<(File, uuid::Uuid)> {
         let row = sqlx::query(sql(format!(
             "insert into {t} as f (id, blob_id, area_code, scope_id, name, media_type, size, uploader, attached)
-             select $2, blob_id, area_code, $3, name, media_type, size, uploader, true from {t} where id = $1
+             select $2, blob_id, area_code, $3, name, media_type, size, uploader, $4 from {t} where id = $1
              returning {COLUMNS}, f.blob_id",
             t = self.table("file")
         )))
         .bind(id.as_uuid())
         .bind(FileId::generate().as_uuid())
         .bind(scope.as_uuid())
+        .bind(attached)
         .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let copy = file(&row);
-        self.use_blob_in(conn, row.get("blob_id")).await?;
-        self.count_in(conn, copy.scope, copy.uploader, copy.size).await?;
-        let payload = json!({ "file": copy.id, "area": copy.area });
-        self.publish_in(conn, crate::events::ATTACHED, &copy, payload)
-            .await?;
-        Ok(copy)
+        Ok((file(&row), row.get("blob_id")))
     }
 }

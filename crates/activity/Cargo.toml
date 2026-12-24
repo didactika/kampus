@@ -47,10 +47,24 @@ kind = "type"
 
 [dependencies]
 kampus-common.workspace = true
+kampus-db.workspace = true
 kampus-module.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
-kampus-db.workspace = true
+axum.workspace = true
+http-body-util.workspace = true
+kampus-access.workspace = true
+kampus-activities = { path = "../activities" }
+kampus-courses = { path = "../courses" }
+kampus-events = { path = "../events" }
+kampus-identity = { path = "../identity" }
+kampus-server = { path = "../server" }
+tempfile.workspace = true
+tokio.workspace = true
+tower.workspace = true
 
 [lints]
 workspace = true

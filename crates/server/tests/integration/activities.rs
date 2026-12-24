@@ -214,3 +214,48 @@ async fn a_teacher_builds_a_section_with_a_page_and_a_file_and_a_learner_reads_t
     assert_eq!(again.status, StatusCode::OK, "{}", again.body);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_course_module_starts_again_and_a_course_tells_what_there_is_to_do() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.open_course(&admin).await;
+    let (lea, learner) = site.learner(&admin, "lea@example.org").await;
+    site.enrol(&admin, &course, &lea, "learner").await;
+    let sections = site
+        .get(&admin, &format!("/courses/courses/{course}/sections"))
+        .await;
+    let section = sections.body[0]["id"].as_str().unwrap().to_owned();
+    let page = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/activities/sections/{section}/course-modules"),
+            Some(&admin),
+            &[],
+            Some(
+                json!({ "type": "activities.page", "title": "Guide", "settings": { "content": "Read it" } }),
+            ),
+        )
+        .await;
+    let page = page.body["id"].as_str().unwrap().to_owned();
+
+    let overview = format!("/activities/courses/{course}/overview");
+    let told = site.get(&learner, &overview).await;
+    assert_eq!(told.status, StatusCode::OK, "{}", told.body);
+    assert_eq!(told.body[0]["module"], json!(page));
+    assert!(told.body[0]["handed_in"].is_null(), "{}", told.body);
+    let unknown = format!("/activities/courses/{}/overview", uuid::Uuid::now_v7());
+    assert_eq!(site.get(&learner, &unknown).await.status, StatusCode::NOT_FOUND);
+
+    let reset = format!("/api/v1/activities/course-modules/{page}/reset");
+    let post =
+        async |session: Option<&str>, path: &str| site.call(Method::POST, path, session, &[], None).await;
+    assert_eq!(post(None, &reset).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(post(Some(&learner), &reset).await.status, StatusCode::FORBIDDEN);
+    let done = post(Some(&admin), &reset).await;
+    assert_eq!(done.status, StatusCode::OK, "{}", done.body);
+    assert_eq!(done.body["settings"]["content"], "Read it");
+    let unknown = format!("/api/v1/activities/course-modules/{}/reset", uuid::Uuid::now_v7());
+    assert_eq!(post(Some(&admin), &unknown).await.status, StatusCode::NOT_FOUND);
+    site.drop().await;
+}

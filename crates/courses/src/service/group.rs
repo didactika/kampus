@@ -662,6 +662,27 @@ impl Courses {
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
+    /// The members of some groups, once each, whoever asks; for modules where groups work apart.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn members_of_groups(&self, groups: &[GroupId]) -> Result<Vec<PrincipalId>> {
+        if groups.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<uuid::Uuid> = groups.iter().map(GroupId::as_uuid).collect();
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select distinct account_id from {} where group_id = any($1) order by account_id",
+            self.table("group_member")
+        )))
+        .bind(&ids)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
+    }
+
     /// The people, among those given, who take part in a course now, each with since when without a break when it is
     /// known; for modules that ask about a page of people at once.
     ///

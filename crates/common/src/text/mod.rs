@@ -33,15 +33,17 @@
 // ------------------------------------------------------------------------------
 
 //! The one rich-text format of user content: a small subset of HTML, sanitised on write and again on render,
-//! and its plain text for previews, email and push.
+//! and its plain text for previews, email and push. What teachers write, with pictures and files inside, has the format
+//! of [`content`], which contains this one.
 
+pub mod content;
 pub mod fold;
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
 /// The elements rich text keeps; everything else is removed and its text kept.
-const TAGS: &[&str] = &[
+pub(crate) const TAGS: &[&str] = &[
     "p",
     "br",
     "strong",
@@ -58,7 +60,7 @@ const TAGS: &[&str] = &[
 ];
 
 /// The schemes a link may use.
-const SCHEMES: &[&str] = &["https", "http", "mailto"];
+pub(crate) const SCHEMES: &[&str] = &["https", "http", "mailto"];
 
 /// The cleaner of rich text, built once.
 static CLEANER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {

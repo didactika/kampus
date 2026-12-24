@@ -34,6 +34,7 @@
 
 //! The service API of settings, one file per area.
 
+pub mod carry;
 pub mod change;
 pub mod declarations;
 pub mod resolve;

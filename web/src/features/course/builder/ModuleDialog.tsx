@@ -56,8 +56,6 @@ import { browserApi } from "../../../api/browser";
 import { isAbsent } from "../../../api/problem";
 import type { CourseModule } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { settingHint, settingName } from "../../../i18n/names";
-import { SettingControl } from "../../admin/settings/SettingControl";
 import { UploadField } from "../../files/UploadField";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
@@ -66,19 +64,24 @@ import { AccessFields, Unread } from "./AccessFields";
 import { saveModule } from "./builder-api";
 import type { Referable } from "./ConditionsEditor";
 import { type Access, conditionsOf } from "./conditions";
+import { rulesOf } from "./type-settings";
+import { TypeSettings } from "./TypeSettings";
 import { typeName, type ModuleType } from "./types";
-
-/** What a course module may require of a person, in order. */
-const RULES = ["manual", "view", "submit", "grade", "pass"] as const;
-
-/** The rules that mean something for a material: it is only seen. */
-const MATERIAL_RULES: readonly string[] = ["manual", "view"];
 
 /** The tabs of the dialog. */
 const TABS = ["general", "access", "completion"] as const;
 
 /** A tab of the dialog. */
 export type ModuleTab = (typeof TABS)[number];
+
+/** The rules a type adds to those of every course module: those this one requires, and all it offers. */
+interface TypeRules {
+  readonly required: readonly string[];
+  readonly offered: readonly { readonly code: string; readonly summary: string }[];
+}
+
+/** The key of the text of a rule of a type: `activity_poll.answered` is `activity_poll.rule.answered`. */
+const ruleText = (code: string) => code.replace(".", ".rule.");
 
 /** The file of a material, or null when it has none. */
 async function fileOf(address: string): Promise<{ readonly name: string } | null> {
@@ -105,7 +108,7 @@ export interface ModuleDialogProps {
 
 /** `<ModuleDialog module={module} type={type} refer={…} onClose={close} onSaved={refresh} />` */
 export function ModuleDialog({ module, type, refer, start = "general", onClose, onSaved }: ModuleDialogProps) {
-  const { t } = useI18n();
+  const { t, or } = useI18n();
   const { busy, run, problems, forget } = useAction({ otherwise: t("builder.failed") });
   const id = useId();
   const [tab, setTab] = useState<ModuleTab>(start);
@@ -114,10 +117,12 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
   /** What the person changed of the access and of the rules; nothing while they are as the course has them. */
   const [access, setAccess] = useState<Access | null>(null);
   const [rules, setRules] = useState<readonly string[] | null>(null);
+  const [ownRules, setOwnRules] = useState<readonly string[] | null>(null);
 
   const own = module ? `/activities/course-modules/${module.id}` : null;
   const material = Boolean(type?.features.includes("files"));
   const required = useRead<readonly string[]>(module && `/progress/course-modules/${module.id}/rules`);
+  const typed = useRead<TypeRules>(module && `/progress/course-modules/${module.id}/type-rules`);
   const file = useRead(own && material ? `${own}/file` : null, fileOf);
 
   // Only another course module starts the draft again: a refresh of the page while it is open keeps what is typed.
@@ -128,6 +133,7 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
     setVersion(module.version);
     setAccess(null);
     setRules(null);
+    setOwnRules(null);
     forget();
   }, [module?.id]);
 
@@ -138,6 +144,7 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
         // What is saved first has a new version, for another try when what follows fails.
         setVersion((await saveModule({ ...module, version }, draft)).version);
         if (rules) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
+        if (ownRules) await browserApi(`/progress/course-modules/${module.id}/type-rules`, { method: "PUT", body: { rules: ownRules } });
         const conditions = conditionsOf(access);
         if (conditions !== undefined) await browserApi(`${own}/conditions`, { method: "PUT", body: conditions });
         onSaved();
@@ -155,9 +162,7 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
     );
 
   const shownRules = rules ?? required.data ?? null;
-  const offered = type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
-  const label = (key: string) => settingName(t, `${module?.type}.${key}`, key);
-  const hint = (key: string) => settingHint(t, `${module?.type}.${key}`);
+  const ownRequired = ownRules ?? typed.data?.required ?? [];
 
   return (
     <FormDialog open={module !== null} title={module ? t("builder.module.edit", { name: module.title }) : ""} submit={t("builder.module.save")} busy={busy} ready={Boolean(draft.title.trim())} maxWidth="md" onSubmit={() => void save()} onClose={onClose}>
@@ -177,29 +182,7 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
               <FormControlLabel control={<Switch checked={draft.shown} onChange={(event) => setDraft({ ...draft, shown: event.target.checked })} />} label={t("builder.module.shown")} />
               <FormControlLabel control={<Switch checked={draft.listed} onChange={(event) => setDraft({ ...draft, listed: event.target.checked })} />} label={t("builder.module.listed")} />
             </Stack>
-            {(type?.settings ?? []).map((setting) => (
-              <Stack key={setting.key} spacing={0.75}>
-                <Typography variant="subtitle2" id={`${id}-${setting.key}`}>
-                  {label(setting.key)}
-                </Typography>
-                {hint(setting.key) ? (
-                  <Typography variant="body2" color="text.secondary" id={`${id}-${setting.key}-hint`}>
-                    {hint(setting.key)}
-                  </Typography>
-                ) : null}
-                <SettingControl
-                  setting={{ key: `${module?.type}.${setting.key}`, kind: setting.kind, summary: label(setting.key) }}
-                  value={draft.settings[setting.key] ?? ""}
-                  onChange={(value) => setDraft({ ...draft, settings: { ...draft.settings, [setting.key]: value } })}
-                  disabled={busy}
-                  labelledBy={`${id}-${setting.key}`}
-                  describedBy={hint(setting.key) ? `${id}-${setting.key}-hint` : `${id}-${setting.key}`}
-                  invalid={false}
-                  installed={{}}
-                  lines
-                />
-              </Stack>
-            ))}
+            {module && type ? <TypeSettings type={type} scope={module.scope} values={draft.settings} disabled={busy} onChange={(settings) => setDraft({ ...draft, settings })} /> : null}
             {module && material ? (
               <Stack spacing={1}>
                 <Typography variant="subtitle2">{t("builder.module.file")}</Typography>
@@ -219,18 +202,25 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
             </Typography>
             {shownRules ? (
               <FormGroup>
-                {offered.map((rule) => (
+                {rulesOf(type).map((rule) => (
                   <FormControlLabel
                     key={rule}
                     control={<Checkbox checked={shownRules.includes(rule)} onChange={(event) => setRules(event.target.checked ? [...shownRules, rule] : shownRules.filter((r) => r !== rule))} />}
                     label={t(`builder.rule.${rule}`)}
                   />
                 ))}
+                {(typed.data?.offered ?? []).map((rule) => (
+                  <FormControlLabel
+                    key={rule.code}
+                    control={<Checkbox checked={ownRequired.includes(rule.code)} onChange={(event) => setOwnRules(event.target.checked ? [...ownRequired, rule.code] : ownRequired.filter((r) => r !== rule.code))} />}
+                    label={or(ruleText(rule.code), rule.summary)}
+                  />
+                ))}
               </FormGroup>
             ) : (
               <Unread read={required} />
             )}
-            {shownRules?.length === 0 ? (
+            {shownRules?.length === 0 && ownRequired.length === 0 ? (
               <Typography variant="caption" color="text.secondary">
                 {t("builder.module.completion.none")}
               </Typography>

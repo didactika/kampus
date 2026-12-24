@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Start an activity again" as uc {
+  state "Tells what goes and what stays, and asks for confirmation" as S1
+  state "Takes away, in one transaction, what its type keeps of people, their grades in it and thei" as S2
+  [*] --> S1 : Chooses to start the activity again
+  S1 --> S2 : Confirms
+  S2 --> [*]
+  state "Refuses it and says so; nothing is taken away" as A1
+  S2 --> A1 : A grade of the activity is locked
+  A1 --> [*]
+  state "Nothing is taken away" as A2
+  S2 --> A2 : The type fails to take away what it keeps
+  A2 --> [*]
+}
+
+@enduml

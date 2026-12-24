@@ -32,7 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The places where activities keeps files: the file of a material.
+//! The places where activities keeps files: the file of a material, and the pictures and files inside what a teacher
+//! writes in any course module.
 
 use kampus_access::Actor;
 use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
@@ -43,8 +44,28 @@ use crate::permissions::MODULE_MANAGE;
 /// The area of the files of materials.
 pub const MATERIAL_AREA: &str = "activities.material";
 
+/// The area of the files inside what teachers write.
+pub const CONTENT_AREA: &str = "activities.content";
+
 /// The file areas of this module.
-pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
+pub const FILE_AREAS: &[FileAreaDeclaration] = &[MATERIAL, CONTENT];
+
+/// The files inside what teachers write.
+const CONTENT: FileAreaDeclaration = FileAreaDeclaration {
+    code: CONTENT_AREA,
+    summary: "The pictures and files inside the text of an activity or a material",
+    max_size: 100 * 1024 * 1024,
+    allowed_types: &["*/*"],
+    upload_permission: MODULE_MANAGE,
+    readable,
+    owner: Some(FileOwner {
+        table: "content_file",
+        column: "file_id",
+    }),
+};
+
+/// The files of materials.
+const MATERIAL: FileAreaDeclaration = FileAreaDeclaration {
     code: MATERIAL_AREA,
     summary: "The file of a material",
     max_size: 100 * 1024 * 1024,
@@ -55,9 +76,9 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
         table: "module_file",
         column: "file_id",
     }),
-}];
+};
 
-/// A file of a material is read by whoever sees the course module that owns it, visitors too while the course is open
+/// A file is read by whoever may open the course module that owns it, visitors too while the course is open
 /// to them.
 fn readable(read: FileRead<'_>) -> ReadFuture<'_> {
     Box::pin(async move {

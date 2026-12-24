@@ -51,6 +51,7 @@ rectangle "Kampus" {
     usecase "Grant an exception" as UC_grantException
     usecase "Copy or move an activity" as UC_copyActivity
     usecase "Delete and restore an activity" as UC_deleteActivity
+    usecase "Start an activity again" as UC_resetActivity
   }
   package "records" {
     usecase "Receive a grade from an activity" as UC_receiveGrade
@@ -194,5 +195,6 @@ A_Manager --> UC_switchFeature
 A_Campus_administrator --> UC_shareCustomisation
 A_Authenticated_user --> UC_openHelp
 A_Authenticated_user --> UC_takeGuidedTour
+A_Teacher --> UC_resetActivity
 
 @enduml

@@ -247,13 +247,14 @@ pub(crate) static QUIZ_MODULE: Module = Module {
         settings: &[
             ActivitySetting {
                 key: "opens_at",
-                kind: ValueKind::Text { max: 40, default: "" },
+                kind: ValueKind::Instant,
             },
             ActivitySetting {
                 key: "due_at",
-                kind: ValueKind::Text { max: 40, default: "" },
+                kind: ValueKind::Instant,
             },
         ],
+        ..ActivityTypeDeclaration::EMPTY
     }],
     ..kampus_activities::MODULE
 };
@@ -278,6 +279,7 @@ async fn the_calendar_of_a_course_shows_the_dates_of_its_activities_as_they_appl
                 ]),
             },
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();

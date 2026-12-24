@@ -2569,9 +2569,11 @@
       "activity_types": [
         {
           "code": "activities.page",
+          "contract": 1,
           "features": [
             "copy"
           ],
+          "grades": [],
           "icon": "description",
           "kind": "material",
           "settings": [
@@ -2579,7 +2581,7 @@
               "accepts": {
                 "default": "",
                 "max": 100000,
-                "type": "rich_text"
+                "type": "content"
               },
               "key": "content"
             }
@@ -2588,10 +2590,12 @@
         },
         {
           "code": "activities.file",
+          "contract": 1,
           "features": [
             "copy",
             "files"
           ],
+          "grades": [],
           "icon": "attach_file",
           "kind": "material",
           "settings": [],
@@ -2675,6 +2679,18 @@
           "version": 1
         },
         {
+          "audited": true,
+          "code": "activities.module_reset",
+          "fields": [
+            "module",
+            "section",
+            "type"
+          ],
+          "personal_fields": [],
+          "summary": "What people did in a course module was taken away, to start again",
+          "version": 1
+        },
+        {
           "audited": false,
           "code": "activities.module_purged",
           "fields": [
@@ -2719,6 +2735,15 @@
           "code": "activities.material",
           "max_size": 104857600,
           "summary": "The file of a material",
+          "upload_permission": "activities.module.manage"
+        },
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activities.content",
+          "max_size": 104857600,
+          "summary": "The pictures and files inside the text of an activity or a material",
           "upload_permission": "activities.module.manage"
         }
       ],

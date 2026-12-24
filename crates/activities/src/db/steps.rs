@@ -352,6 +352,31 @@ pub const STEPS: &[Step] = &[
             reason: "the plain text written before becomes the same text in the format of rich text, inside a JSON value",
         }],
     },
+    Step {
+        sequence: 6,
+        name: "the files inside what teachers write",
+        revert: &[],
+        action: None,
+        changes: &[Change::CreateTable(Table {
+            name: "content_file",
+            columns: &[
+                Column::new("file_id", Type::Uuid),
+                Column::new("place", Type::Text),
+                Column::new("course_module_id", Type::Uuid),
+            ],
+            primary_key: &["file_id", "place"],
+            foreign_keys: &[
+                own(&["course_module_id"], "course_module", OnDelete::Cascade),
+                other(&["file_id"], "files", "file", OnDelete::Cascade),
+            ],
+            indexes: &[Index {
+                columns: &["course_module_id", "place"],
+                unique: false,
+            }],
+            without_natural_key: Some("a file and the place that names it are the key"),
+            ..Table::EMPTY
+        })],
+    },
 ];
 
 /// How the nodes of a tree of conditions combine: every child, any child, the opposite of its only child, or

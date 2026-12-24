@@ -46,10 +46,15 @@ pub(super) fn write(files: &mut Crate<'_>) {
     } else {
         "the upgrade steps of its schema. Its queries live with the service that runs them"
     };
+    let life = if files.hooks.is_some() {
+        "pub mod kept;\n"
+    } else {
+        ""
+    };
     files.rust(
         "src/db/mod.rs",
         &format!("The database of the plugin: {kept}"),
-        "pub mod steps;\n\npub use steps::STEPS;\n",
+        &format!("{life}pub mod steps;\n\npub use steps::STEPS;\n"),
     );
     if model.tables.is_empty() && model.steps.is_empty() {
         files.rust(

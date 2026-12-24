@@ -28,13 +28,16 @@ kind = "module"
 kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
+kampus-activity.workspace = true
 kampus-access.workspace = true
 kampus-courses = { path = "../../../../../../crates/courses" }
+serde_json.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kampus-activity.workspace = true
+kampus-activities = { path = "../../../../../../crates/activities" }
+kampus-identity = { path = "../../../../../../crates/identity" }
 
 [lints]
 workspace = true

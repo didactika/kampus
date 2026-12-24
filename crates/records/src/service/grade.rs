@@ -382,6 +382,30 @@ impl Records {
             .ok_or_else(|| Error::internal("records.grade_missing"))
     }
 
+    /// The grades a course module gives several people on one of the grades its type declares, in the transaction that
+    /// keeps what they are for. It is meant for the module that provides the activity.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`records.record_not_found`) for a course module that is not graded, and the errors of writing a
+    /// grade.
+    pub async fn submit_activity_grades_in(
+        &self,
+        conn: &mut PgConnection,
+        module: kampus_activities::ModuleId,
+        item_number: i32,
+        writes: &[GradeWrite],
+    ) -> Result<Vec<GradeChange>> {
+        let record = self
+            .item_in(&mut *conn, module, item_number)
+            .await?
+            .ok_or_else(|| Error::not_found("records.record_not_found"))?;
+        let stored = self.record_in(&mut *conn, record.id, Lock::Keep).await?;
+        let course = self.courses.course_in(&mut *conn, stored.course).await?;
+        self.write_in(conn, &course, &stored, writes, Source::Activity, None)
+            .await
+    }
+
     /// Overrides the grade of a person with a value that wins over later activity grades until it is
     /// removed; needs `records.override` in the course.
     ///

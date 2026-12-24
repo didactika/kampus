@@ -46,6 +46,12 @@ pub mod run;
 pub mod strings;
 
 pub use context::ServiceContext;
+pub use descriptor::ROW_ID;
+pub use descriptor::{
+    ACTIVITY_CONTRACT, ActivityFuture, ActivitySummary, CourseModuleHooks, GradeItemDeclaration, Identities,
+    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, Reviewed, SummaryAsk,
+    SummaryDeclaration, feature,
+};
 pub use descriptor::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, ConditionCheck, ConditionFuture,
     ConditionKindDeclaration, ConditionRead, ConditionTarget, ConditionWrite, NotificationTypeDeclaration,
@@ -54,7 +60,7 @@ pub use descriptor::{
 pub use descriptor::{
     Argument, Command, CommandContext, CommandFuture, Event, EventDeclaration, EventRun, JobDeclaration,
     JobFuture, JobRun, ListenerDeclaration, Module, PreferenceDeclaration, ProgressRuleDeclaration,
-    ScheduleDeclaration, SettingDeclaration, StoredKind, ValueKind,
+    ScheduleDeclaration, SettingDeclaration, StoredField, StoredKind, ValueKind,
 };
 pub use descriptor::{
     Band, Cells, FieldKindDeclaration, FlagDeclaration, Gender, Grid, MenuKindDeclaration,
