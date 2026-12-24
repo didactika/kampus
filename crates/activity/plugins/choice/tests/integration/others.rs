@@ -48,10 +48,16 @@ async fn the_people_of_a_choice_are_found_by_what_they_chose() {
     let learners = learners(&site, &course, &["ana", "bea", "cris"]).await;
     let module = choice(&site, &course, 0, json!({})).await;
     choose(&site, &module, &learners[0].session, &[MONDAY]).await.ok();
-    choose(&site, &module, &learners[1].session, &[TUESDAY]).await.ok();
+    choose(&site, &module, &learners[1].session, &[TUESDAY])
+        .await
+        .ok();
     let seen = async |query: &str| {
         let page = people(&site, &module, &site.admin, query).await;
-        assert_eq!((&page["expected"], &page["answered"]), (&json!(3), &json!(2)), "{query}");
+        assert_eq!(
+            (&page["expected"], &page["answered"]),
+            (&json!(3), &json!(2)),
+            "{query}"
+        );
         names(&page).into_iter().map(str::to_owned).collect::<Vec<_>>()
     };
     assert_eq!(seen("").await, ["ana", "bea", "cris"]);
@@ -60,7 +66,10 @@ async fn the_people_of_a_choice_are_found_by_what_they_chose() {
     assert_eq!(seen(&format!("?option={TUESDAY}")).await, ["bea"]);
     assert_eq!(seen("?search=cr").await, ["cris"]);
     let refused = site
-        .get(&learners[0].session, &format!("/activity_choice/choices/{module}/people"))
+        .get(
+            &learners[0].session,
+            &format!("/activity_choice/choices/{module}/people"),
+        )
         .await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN);
     site.drop().await;
@@ -76,11 +85,21 @@ async fn a_teacher_chooses_for_others_at_any_time_and_takes_it_away() {
     let more = json!({ "closes_at": "2020-01-01T00:00:00Z", "change": false });
     let module = choice(&site, &course, 0, more).await;
     let all: Vec<_> = learners.iter().collect();
-    choose_for(&site, &module, &tess.session, &all, &[FRIDAY]).await.ok();
+    choose_for(&site, &module, &tess.session, &all, &[FRIDAY])
+        .await
+        .ok();
     let found = read(&site, &module, &learners[0].session).await;
-    assert_eq!((&found["mine"], &found["by_other"]), (&json!([FRIDAY]), &json!(true)));
-    choose_for(&site, &module, &tess.session, &all[..1], &[]).await.ok();
-    assert_eq!(read(&site, &module, &learners[0].session).await["mine"], json!([]));
+    assert_eq!(
+        (&found["mine"], &found["by_other"]),
+        (&json!([FRIDAY]), &json!(true))
+    );
+    choose_for(&site, &module, &tess.session, &all[..1], &[])
+        .await
+        .ok();
+    assert_eq!(
+        read(&site, &module, &learners[0].session).await["mine"],
+        json!([])
+    );
 
     let mine = choose_for(&site, &module, &learners[0].session, &all[1..], &[MONDAY]).await;
     assert_eq!(mine.status, StatusCode::FORBIDDEN);
@@ -88,7 +107,10 @@ async fn a_teacher_chooses_for_others_at_any_time_and_takes_it_away() {
         let refused = choose_for(&site, &module, &tess.session, &[person], &[MONDAY]).await;
         assert_eq!(
             (refused.status, refused.code()),
-            (StatusCode::UNPROCESSABLE_ENTITY, "activity_choice.person_cannot_answer")
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "activity_choice.person_cannot_answer"
+            )
         );
     }
     let nobody = choose_for(&site, &module, &tess.session, &[], &[MONDAY]).await;
@@ -106,7 +128,12 @@ async fn who_chose_what_is_taken_to_a_file() {
     let learners = learners(&site, &course, &["ana", "bea"]).await;
     for (several, chosen, head, line) in [
         (false, &[MONDAY][..], "name,answered_at,option", ",Monday"),
-        (true, &[MONDAY, FRIDAY][..], "name,answered_at,Monday,Tuesday,Friday", ",1,0,1"),
+        (
+            true,
+            &[MONDAY, FRIDAY][..],
+            "name,answered_at,Monday,Tuesday,Friday",
+            ",1,0,1",
+        ),
     ] {
         let module = choice(&site, &course, 0, json!({ "several": several })).await;
         choose(&site, &module, &learners[1].session, chosen).await.ok();
@@ -117,7 +144,10 @@ async fn who_chose_what_is_taken_to_a_file() {
         let text = String::from_utf8(text.to_vec()).unwrap();
         let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
         assert_eq!((lines.len(), lines[0]), (2, head));
-        assert!(lines[1].starts_with("bea,") && lines[1].ends_with(line), "{lines:?}");
+        assert!(
+            lines[1].starts_with("bea,") && lines[1].ends_with(line),
+            "{lines:?}"
+        );
         let refused = site.get(&learners[0].session, &path).await;
         assert_eq!(refused.status, StatusCode::FORBIDDEN);
     }

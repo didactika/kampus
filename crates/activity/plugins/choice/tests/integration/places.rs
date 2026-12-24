@@ -51,16 +51,25 @@ async fn an_option_without_places_is_full_and_its_place_comes_back() {
     let monday = &found["options"][0];
     assert_eq!((&monday["left"], &monday["full"]), (&json!(0), &json!(true)));
     let refused = choose(&site, &module, &people[1].session, &[MONDAY]).await;
-    assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, "activity_choice.option_full"));
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, "activity_choice.option_full")
+    );
     assert_eq!(refused.body["params"]["option"], MONDAY, "{refused:?}");
 
     choose(&site, &module, &people[0].session, &[TUESDAY]).await.ok();
     choose(&site, &module, &people[1].session, &[MONDAY]).await.ok();
 
-    site.change(&module, json!({ "settings": { "show_left": false } })).await.ok();
+    site.change(&module, json!({ "settings": { "show_left": false } }))
+        .await
+        .ok();
     let found = read(&site, &module, &people[0].session).await;
     let monday = &found["options"][0];
-    assert_eq!((&monday["left"], &monday["full"]), (&json!(null), &json!(true)), "full is always told");
+    assert_eq!(
+        (&monday["left"], &monday["full"]),
+        (&json!(null), &json!(true)),
+        "full is always told"
+    );
     site.drop().await;
 }
 
@@ -92,10 +101,20 @@ async fn people_put_together_take_places_too_and_all_or_nobody_is_put() {
     let module = choice(&site, &course, 2, json!({})).await;
     let all: Vec<_> = people.iter().collect();
     let refused = choose_for(&site, &module, &site.admin, &all, &[MONDAY]).await;
-    assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, "activity_choice.option_full"));
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, "activity_choice.option_full")
+    );
     assert_eq!(read(&site, &module, &people[0].session).await["mine"], json!([]));
-    choose_for(&site, &module, &site.admin, &all[..2], &[MONDAY]).await.ok();
-    choose_for(&site, &module, &site.admin, &all[..2], &[MONDAY]).await.ok();
-    assert_eq!(read(&site, &module, &people[0].session).await["mine"], json!([MONDAY]));
+    choose_for(&site, &module, &site.admin, &all[..2], &[MONDAY])
+        .await
+        .ok();
+    choose_for(&site, &module, &site.admin, &all[..2], &[MONDAY])
+        .await
+        .ok();
+    assert_eq!(
+        read(&site, &module, &people[0].session).await["mine"],
+        json!([MONDAY])
+    );
     site.drop().await;
 }

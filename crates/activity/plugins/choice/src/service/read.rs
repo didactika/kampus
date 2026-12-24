@@ -97,9 +97,8 @@ impl Choices {
         };
         let open = matches!(window, Window::Open | Window::Late);
         let answers = open && me.is_some() && self.access.check(actor, ANSWER, scope).await?.allowed;
-        let manages = whose.reviews
-            && me.is_some()
-            && self.access.check(actor, ANSWERS_MANAGE, scope).await?.allowed;
+        let manages =
+            whose.reviews && me.is_some() && self.access.check(actor, ANSWERS_MANAGE, scope).await?.allowed;
         let options = rules
             .options
             .iter()
@@ -240,12 +239,7 @@ impl Choices {
     }
 
     /// How many people chose each option, and how many people there are among those that count.
-    async fn counted(
-        &self,
-        id: ModuleId,
-        people: Option<&[Uuid]>,
-        several: bool,
-    ) -> Result<(Counted, i64)> {
+    async fn counted(&self, id: ModuleId, people: Option<&[Uuid]>, several: bool) -> Result<(Counted, i64)> {
         let rows = sqlx::query(sql(format!(
             "select option_id, count(*) as taken, count(*) filter (where $2::uuid[] is null or account_id = any($2)) as seen
              from {} where course_module_id = $1 group by option_id",

@@ -42,7 +42,10 @@ use super::world::{MONDAY, TUESDAY, choice, choose, learners, names, read};
 
 /// Whether the results are shown and how many people the first option has.
 fn told(found: &Value) -> (&str, &Value) {
-    (found["results"]["shown"].as_str().unwrap(), &found["options"][0]["answers"])
+    (
+        found["results"]["shown"].as_str().unwrap(),
+        &found["options"][0]["answers"],
+    )
 }
 
 #[tokio::test]
@@ -55,16 +58,33 @@ async fn learners_see_the_results_when_their_teacher_decided_and_teachers_always
         choose(&site, &module, &person.session, &[MONDAY]).await.ok();
     }
     let few = read(&site, &module, &people[0].session).await;
-    assert_eq!(told(&few), ("too_few", &json!(null)), "two people could be told apart");
+    assert_eq!(
+        told(&few),
+        ("too_few", &json!(null)),
+        "two people could be told apart"
+    );
     choose(&site, &module, &people[2].session, &[TUESDAY]).await.ok();
     let enough = read(&site, &module, &people[0].session).await;
     assert_eq!(told(&enough), ("shown", &json!(2)));
-    assert_eq!((&enough["results"]["people"], &enough["results"]["named"]), (&json!(3), &json!(false)));
+    assert_eq!(
+        (&enough["results"]["people"], &enough["results"]["named"]),
+        (&json!(3), &json!(false))
+    );
     let waiting = read(&site, &module, &people[3].session).await;
-    assert_eq!(told(&waiting), ("after_answering", &json!(null)), "who did not answer waits");
+    assert_eq!(
+        told(&waiting),
+        ("after_answering", &json!(null)),
+        "who did not answer waits"
+    );
 
-    for (when, before) in [("never", "never"), ("after_closing", "after_closing"), ("always", "shown")] {
-        site.change(&module, json!({ "settings": { "results": when } })).await.ok();
+    for (when, before) in [
+        ("never", "never"),
+        ("after_closing", "after_closing"),
+        ("always", "shown"),
+    ] {
+        site.change(&module, json!({ "settings": { "results": when } }))
+            .await
+            .ok();
         let found = read(&site, &module, &people[3].session).await;
         assert_eq!(told(&found).0, before, "{when}");
         let teacher = read(&site, &module, &site.admin).await;
@@ -91,23 +111,42 @@ async fn names_are_read_only_where_they_are_shown() {
     }
     let monday = format!("/activity_choice/choices/{module}/options/{MONDAY}/people");
     let hidden = site.get(&people[0].session, &monday).await;
-    assert_eq!((hidden.status, hidden.code()), (StatusCode::FORBIDDEN, "activity_choice.names_hidden"));
+    assert_eq!(
+        (hidden.status, hidden.code()),
+        (StatusCode::FORBIDDEN, "activity_choice.names_hidden")
+    );
     let told = async || read(&site, &module, &people[0].session).await["results"]["tell_names"].clone();
     assert_eq!(told().await, false);
     let all = site.get(&site.admin, &monday).await.ok().body;
     assert_eq!(names(&all), ["ana", "bea", "cris"], "teachers read them always");
 
-    site.change(&module, json!({ "settings": { "named": true } })).await.ok();
+    site.change(&module, json!({ "settings": { "named": true } }))
+        .await
+        .ok();
     assert_eq!(told().await, true, "who chooses knows that their name is seen");
-    let page = site.get(&people[0].session, &format!("{monday}?limit=2")).await.ok().body;
+    let page = site
+        .get(&people[0].session, &format!("{monday}?limit=2"))
+        .await
+        .ok()
+        .body;
     assert_eq!((names(&page), &page["total"]), (vec!["ana", "bea"], &json!(3)));
     let next = format!("{monday}?limit=2&after={}", page["next"].as_str().unwrap());
-    assert_eq!(names(&site.get(&people[0].session, &next).await.ok().body), ["cris"]);
-    let found = site.get(&people[0].session, &format!("{monday}?search=BE")).await.ok().body;
+    assert_eq!(
+        names(&site.get(&people[0].session, &next).await.ok().body),
+        ["cris"]
+    );
+    let found = site
+        .get(&people[0].session, &format!("{monday}?search=BE"))
+        .await
+        .ok()
+        .body;
     assert_eq!(names(&found), ["bea"]);
     let unknown = format!("/activity_choice/choices/{module}/options/{module}/people");
     let gone = site.get(&site.admin, &unknown).await;
-    assert_eq!((gone.status, gone.code()), (StatusCode::NOT_FOUND, "activity_choice.option_unknown"));
+    assert_eq!(
+        (gone.status, gone.code()),
+        (StatusCode::NOT_FOUND, "activity_choice.option_unknown")
+    );
     site.drop().await;
 }
 

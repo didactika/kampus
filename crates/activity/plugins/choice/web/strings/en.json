@@ -1,7 +1,9 @@
 {
   "activity_choice.about": "A question with options to choose from, with places for each if needed",
   "activity_choice.answer.permission": "Choose in a choice",
+  "activity_choice.answered.event": "Somebody chose in a choice",
   "activity_choice.answers": "Answers",
+  "activity_choice.answers.data": "What each person chose in the choices of their courses",
   "activity_choice.answers.manage.permission": "Choose for others in a choice, and take away what they chose",
   "activity_choice.answers.view.permission": "See who chose what in a choice",
   "activity_choice.bulk": "What is done with the people selected",
@@ -98,5 +100,6 @@
   "activity_choice.who": "Names",
   "activity_choice.who.of": "People who chose {name}",
   "activity_choice.withdraw": "Withdraw my answer",
-  "activity_choice.withdrawn": "Your answer has been withdrawn."
+  "activity_choice.withdrawn": "Your answer has been withdrawn.",
+  "activity_choice.withdrawn.event": "What somebody had chosen in a choice was taken back"
 }
