@@ -110,8 +110,9 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
     }
 }
 
-/// A course module of each plugin with routes of its own: a link shown inside its page, and a folder with a folder in it.
-async fn plugins(site: &Site, admin: &str, section: &str) -> (String, String, String) {
+/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and a choice
+/// with an option.
+async fn plugins(site: &Site, admin: &str, section: &str) -> [(&'static str, String); 5] {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
@@ -137,7 +138,20 @@ async fn plugins(site: &Site, admin: &str, section: &str) -> (String, String, St
     let folder = made(site, admin, &place, folder).await;
     let entries = format!("/activity_folder/folders/{folder}/entries");
     let inside = made(site, admin, &entries, json!({ "name": "Unit 1" })).await;
-    (link, folder, inside)
+    let option = "018f0000-0000-7000-8000-000000000001";
+    let choice = json!({
+        "type": "activity_choice",
+        "title": "Which day?",
+        "settings": { "options": [{ "id": option, "text": "Monday", "places": 0 }] },
+    });
+    let choice = made(site, admin, &place, choice).await;
+    [
+        ("links", link),
+        ("folders", folder),
+        ("entry", inside),
+        ("choices", choice),
+        ("option", option.to_owned()),
+    ]
 }
 
 /// A site with one of each thing the routes name, most of them the administrator's, and their ids by what the paths
@@ -171,7 +185,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         json!({ "type": "activities.file", "title": "Syllabus" }),
     )
     .await;
-    let (link, folder, inside) = plugins(site, admin, &section).await;
+    let plugins = plugins(site, admin, &section).await;
     let (file, upload) = uploaded(site, admin, "activities.material", b"syllabus").await;
     done(
         site,
@@ -407,7 +421,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     )
     .await;
     let learner = site.roles["learner"].to_string();
-    BTreeMap::from([
+    let mut ids = BTreeMap::from([
         ("campuses", campus.clone()),
         ("campus", campus.clone()),
         ("scopes", campus.clone()),
@@ -430,9 +444,6 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("sections", section.clone()),
         ("section", section),
         ("course-modules", module),
-        ("links", link),
-        ("folders", folder),
-        ("entry", inside),
         ("exceptions", first(site, "activities", "exception").await),
         ("groups", group.clone()),
         ("group", group),
@@ -460,5 +471,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("account", account.clone()),
         ("principal", account),
         ("role", learner),
-    ])
+    ]);
+    ids.extend(plugins);
+    ids
 }
