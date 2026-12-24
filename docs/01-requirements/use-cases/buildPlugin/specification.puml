@@ -4,22 +4,17 @@ skinparam linetype polyline
 hide empty description
 
 state "buildPlugin" as buildPlugin {
-  state " " as Start
-  state " " as Form
-  state " " as Validate
-  state " " as Done
+  state "Started" as Started
+  state "Tested" as Tested
+  state "Packed" as Packed
 
-  [*] --> Start
-  Start --> Form : Actor opens the function
-  Form --> Validate : Actor submits data
-  Validate --> Form : System reports errors
-  Validate --> Done : System accepts the data
-  Done --> [*]
-
-  note on link
-    Actor: opens the function
-    System: shows the form
-  end note
+  [*] --> Started : Actor names a type and a plugin\nSystem writes one that works
+  Started --> Started : Actor changes it and tests it\nSystem says what fails
+  Started --> Tested : Actor tests it\nSystem says that the tests pass
+  Tested --> Started : Actor changes it
+  Tested --> Packed : Actor packs it with their key\nSystem checks it as a campus does and signs it
+  Tested --> Started : System says what a campus would refuse
+  Packed --> [*]
 }
 
 @enduml

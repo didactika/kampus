@@ -88,7 +88,7 @@ const branch = option('--branch') ?? process.env.GITHUB_HEAD_REF ?? process.env.
  */
 function checkCodeCitations() {
   const citation = /\b(?:RN|RNF|RF|UC|DEC|HL)-\d+|\bT-[A-Z0-9]+\.\d+/;
-  const code = /^(?:crates|tools)\/.*\.(?:rs|mjs|toml)$|^(?:Cargo|deny|clippy)\.toml$|^compose\.yaml$|^Dockerfile$|^\.github\/.*\.ya?ml$/;
+  const code = /^(?:crates|samples|tools)\/.*\.(?:rs|mjs|toml)$|^(?:Cargo|deny|clippy)\.toml$|^compose\.yaml$|^Dockerfile$|^\.github\/.*\.ya?ml$/;
   const problems = files
     .filter((file) => code.test(file) && fs.existsSync(path.join(root, file)))
     .flatMap((file) => fs.readFileSync(path.join(root, file), 'utf8').split('\n')

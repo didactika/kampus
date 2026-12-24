@@ -36,8 +36,10 @@
 
 use kampus_common::Result;
 use kampus_plugin_host::Manifest;
+use kampus_plugin_host::storage::memory::Tables;
 use kampus_plugin_host::storage::{Cell, Change, Write, changes, job, selection};
 use kampus_plugin_host::wit::storage as wit;
+use uuid::Uuid;
 use wit::{Comparison, Value};
 
 /// A plugin with a table.
@@ -300,4 +302,48 @@ fn an_instant_is_kept_as_the_database_keeps_it() {
         .unwrap();
     assert!(matches!(at, Cell::Timestamp(_)));
     assert_eq!(at.to_wit(), text("2027-01-01T00:00:00.123456Z"));
+}
+
+#[test]
+fn the_memory_forgets_a_person_as_the_campus_does() {
+    let text = PLUGIN.replace(
+        r#"{ name = "id", type = "uuid" },"#,
+        r#"{ name = "id", type = "uuid" },
+    { name = "author", type = "account" },
+    { name = "reader", type = "account", optional = true },"#,
+    );
+    let manifest = Manifest::parse(&text).unwrap();
+    let schema = manifest.schema();
+    let (ana, luis) = (Uuid::now_v7(), Uuid::now_v7());
+    let noted = |author: Uuid, reader: Uuid| {
+        wit::Change::Insert(wit::NewRow {
+            table: "note".to_owned(),
+            values: vec![
+                cell("id", self::text(&Uuid::now_v7().to_string())),
+                cell("author", self::text(&author.to_string())),
+                cell("reader", self::text(&reader.to_string())),
+                cell("text", self::text("one")),
+            ],
+        })
+    };
+    let asked = [noted(ana, luis), noted(luis, ana)];
+    let checked = changes(&manifest, &schema, &asked).unwrap();
+    let writes: Vec<&Write<'_>> = checked
+        .iter()
+        .filter_map(|change| match change {
+            Change::Write(write) => Some(write),
+            _ => None,
+        })
+        .collect();
+    let mut tables = Tables::new(manifest.schema());
+    tables.write(&writes).unwrap();
+    tables.forget(ana);
+    let left = tables.rows("note");
+    assert_eq!(left.len(), 1, "what is of nobody else goes");
+    assert_eq!(left[0]["author"], Cell::Uuid(luis));
+    assert_eq!(
+        left[0]["reader"],
+        Cell::Null,
+        "what may be without a person stays without"
+    );
 }

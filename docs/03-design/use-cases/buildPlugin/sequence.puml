@@ -4,18 +4,28 @@ skinparam linetype polyline
 skinparam responseMessageBelowArrow true
 
 actor "Plugin developer" as a
-participant "kampus-api" as api
-participant "Host test harness" as svc
-database "plugins schema + outbox" as db
+participant "kampus\n(tools/kampus)" as cli
+participant "kampus-sdk-tools" as kit
+participant "cargo" as cargo
+participant "Harness\n(kampus-plugin-host)" as host
 
-a -> api : Scaffolds a plugin of a type
-api -> svc : request
-svc -> db : kampus plugin new creates the world, manifest and tests
-a -> api : Implements and tests it
-api -> svc : request
-svc -> db : kampus plugin test runs it in the harness with limits (RN-208)
-a -> api : Packs it
-api -> svc : request
-svc -> db : kampus plugin pack builds the component, computes the digest and signs it (RN-203)
-svc --> a : result
+== Start ==
+a -> cli : kampus plugin new widget reminders
+cli -> kit : the sample of the type with other names
+kit --> a : manifest, code, texts, icon and tests
+
+== Test ==
+a -> cli : kampus plugin test
+cli -> cargo : cargo test
+cargo -> kit : Campus::here()
+kit -> cargo : compiles to wasm32-unknown-unknown
+kit -> kit : makes the component and its package, and reads it back
+kit -> host : a person looks and acts (RN-208)
+host --> a : what they see, or what the plugin or the campus refuses
+
+== Pack ==
+a -> cli : kampus plugin pack --key publisher.key
+cli -> kit : builds and checks it as a campus does
+kit -> kit : digest of every file, signed with the key (RN-203)
+kit --> a : <type>_<name>-<version>.kplugin
 @enduml

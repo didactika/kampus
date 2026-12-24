@@ -78,4 +78,5 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 - **Room in the database.** A plugin may fill its own tables, at the speed its limits allow. Administration shows how much each one takes.
 - **Time of other calls.** Side channels between plugins in the same process (speculation, time) are what the processor and Wasmtime leave; there is no secret of the server in the memory a plugin may address.
 - **Disabled on purpose.** A person who finds how to make a plugin fail may have it disabled for everybody. It is told, nothing is lost, and enabling it is one click; a page that fails for a day is worse.
+- **The machine of whoever publishes.** The key a publisher signs with is a file on it, readable by its owner alone, and building a plugin runs the code of what it depends on, as with any crate. Who takes the key signs as the publisher until each campus stops trusting it; a campus may trust a second key beside the first, so a key is changed without a gap.
 - **Texts that deceive.** A plugin may write "enter your password" in its view. Views have no field for passwords, and the page says which plugin draws it.
