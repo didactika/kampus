@@ -153,7 +153,7 @@ test("somebody creates their own account once the campus lets visitors do it, an
   await expect(visitor.getByRole("link", { name: english("signup.title") }), "nobody signs up where the campus does not let them").toBeHidden();
 
   await page.goto("/admin/people/methods/self_registration");
-  await page.getByRole("switch", { name: t(key) }).click();
+  await page.getByRole("switch", { name: t("identity.setting.self_sign_up") }).click();
   await page.getByRole("button", { name: t("admin.save") }).click();
   await expect.poll(async () => (await setting()).value, SOON).toBe(true);
 
