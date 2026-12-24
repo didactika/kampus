@@ -67,6 +67,12 @@ export const draftOf = (module: CourseModule): ModuleDraft => ({
   settings: { ...(module.settings as Record<string, unknown>) },
 });
 
+/** The rules a type adds to those of every course module: those this one requires, and all it offers. */
+export interface TypeRules {
+  readonly required: readonly string[];
+  readonly offered: readonly { readonly code: string; readonly summary: string }[];
+}
+
 /** What `useModuleForm` gives to the fields and to whatever holds them. */
 export interface ModuleForm {
   readonly module: CourseModule | null;
@@ -75,9 +81,13 @@ export interface ModuleForm {
   readonly change: (part: Partial<ModuleDraft>) => void;
   /** The rules that complete it as the course has them. */
   readonly required: Read<readonly string[]>;
-  /** What the person changed of the rules and of the access; nothing while they are as the course has them. */
+  /** The rules its type adds, as the course has them. */
+  readonly typed: Read<TypeRules>;
+  /** What the person changed of the rules, of those of its type and of the access; nothing while they are as the course has them. */
   readonly rules: readonly string[] | null;
   readonly setRules: (rules: readonly string[]) => void;
+  readonly typeRules: readonly string[] | null;
+  readonly setTypeRules: (rules: readonly string[]) => void;
   readonly access: Access | null;
   readonly setAccess: (access: Access) => void;
   /** How many times it was saved or given up, so what was read of it is read again. */
@@ -106,8 +116,10 @@ export function useModuleForm(module: CourseModule | null, type: ModuleType | un
   const [version, setVersion] = useState(module?.version ?? 0);
   const [access, setAccess] = useState<Access | null>(null);
   const [rules, setRules] = useState<readonly string[] | null>(null);
+  const [typeRules, setTypeRules] = useState<readonly string[] | null>(null);
   const [round, setRound] = useState(0);
   const required = useRead<readonly string[]>(module && `/progress/course-modules/${module.id}/rules`);
+  const typed = useRead<TypeRules>(module && `/progress/course-modules/${module.id}/type-rules`);
 
   /** Starts again from what the course has. */
   const settle = (kept: ModuleDraft) => {
@@ -115,6 +127,7 @@ export function useModuleForm(module: CourseModule | null, type: ModuleType | un
     setDraft(kept);
     setAccess(null);
     setRules(null);
+    setTypeRules(null);
     setRound((n) => n + 1);
     forget();
   };
@@ -134,9 +147,11 @@ export function useModuleForm(module: CourseModule | null, type: ModuleType | un
         // What is saved first has a new version, for another try when what follows fails.
         setVersion((await saveModule({ ...module, version }, draft)).version);
         if (rules) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
+        if (typeRules) await browserApi(`/progress/course-modules/${module.id}/type-rules`, { method: "PUT", body: { rules: typeRules } });
         const conditions = conditionsOf(access);
         if (conditions !== undefined) await browserApi(`${own}/conditions`, { method: "PUT", body: conditions });
         if (rules) required.again();
+        if (typeRules) typed.again();
         settle(draft);
         onSaved();
       },
@@ -152,15 +167,18 @@ export function useModuleForm(module: CourseModule | null, type: ModuleType | un
       setDraft((now) => ({ ...now, ...part }));
     },
     required,
+    typed,
     rules,
     setRules,
+    typeRules,
+    setTypeRules,
     access,
     setAccess,
     round,
     problems,
     busy,
     ready: Boolean(draft.title.trim()),
-    dirty: rules !== null || access !== null || JSON.stringify(draft) !== JSON.stringify(base),
+    dirty: rules !== null || typeRules !== null || access !== null || JSON.stringify(draft) !== JSON.stringify(base),
     save,
     discard: () => settle(base),
     run,

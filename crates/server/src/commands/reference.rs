@@ -54,6 +54,17 @@ fn accepts(kind: ValueKind) -> Value {
         ValueKind::Text { max, default } => json!({ "type": "text", "max": max, "default": default }),
         ValueKind::RichText { max } => json!({ "type": "rich_text", "max": max, "default": "" }),
         ValueKind::Plugin { of, default } => json!({ "type": "plugin", "of": of, "default": default }),
+        ValueKind::Instant => json!({ "type": "instant", "default": "" }),
+        ValueKind::Decimal { min, max, default } => {
+            json!({ "type": "decimal", "min": min, "max": max, "default": default })
+        }
+        ValueKind::Content { max } => json!({ "type": "content", "max": max, "default": "" }),
+        ValueKind::Rows { max, fields } => json!({
+            "type": "rows",
+            "max": max,
+            "fields": fields.iter().map(|f| json!({ "key": f.key, "accepts": accepts(f.kind) })).collect::<Vec<_>>(),
+            "default": [],
+        }),
     }
 }
 
@@ -109,7 +120,9 @@ fn learning(m: &Module) -> Value {
             "kind": a.kind.as_str(),
             "summary": a.summary,
             "icon": a.icon,
+            "contract": a.contract,
             "features": a.features,
+            "grades": a.grades.iter().map(|g| json!({ "number": g.number, "max": g.max, "pass": g.pass })).collect::<Vec<_>>(),
             "settings": a.settings.iter().map(|s| json!({ "key": s.key, "accepts": accepts(s.kind) })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "condition_kinds": m.condition_kinds.iter().map(|c| json!({ "code": c.code, "summary": c.summary })).collect::<Vec<_>>(),

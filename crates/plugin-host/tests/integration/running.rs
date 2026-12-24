@@ -44,7 +44,8 @@ use kampus_plugin_host::{Host, storage::Cell};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::guest::{Guest, LOCAL, WIDGET, call, loaded, local_manifest, widget_manifest};
+use crate::guest::{Guest, LOCAL, WIDGET, call};
+use crate::prepared::{loaded, local_manifest, widget_manifest};
 
 /// Leaves an answer with a message and a page to go to, and no view.
 fn message(tone: u8, text: (u32, u32), go_to: (u32, u32)) -> String {
@@ -61,7 +62,7 @@ fn message(tone: u8, text: (u32, u32), go_to: (u32, u32)) -> String {
 /// Where the widget of the tests is.
 fn place() -> Place {
     Place {
-        page_kind: "dashboard".to_owned(),
+        page_kind: "customise.dashboard".to_owned(),
         width: 4,
         height: 2,
         settings: json!({ "shown": 3 }),

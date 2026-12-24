@@ -34,4 +34,9 @@
 //! What an activity plugin declares: one type of activity, named as the plugin. The types belong to the module
 //! contract.
 
-pub use kampus_module::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind};
+pub use kampus_module::{
+    ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
+    ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
+    ModuleExport, ModuleImport, ModuleReset, OwnWork, ROW_ID, Reviewed, SummaryAsk, SummaryDeclaration,
+    ValueKind, feature,
+};

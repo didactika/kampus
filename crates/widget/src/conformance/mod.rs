@@ -67,6 +67,9 @@ fn setting_problems(setting: &WidgetSetting) -> Vec<&'static str> {
     if matches!(setting.kind, ValueKind::Plugin { .. }) {
         problems.push("chooses a plugin, which the editor of a page cannot offer");
     }
+    if matches!(setting.kind, ValueKind::Content { .. } | ValueKind::Rows { .. }) {
+        problems.push("is a content or a list of rows, which only a type of activity keeps");
+    }
     problems
 }
 

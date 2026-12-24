@@ -43,6 +43,7 @@ export type { ActivityPage, ActivityPageProps, ActivityPlugin, ActivityProps } f
 export { activityHref } from "./activity";
 export { fitting, heightOf, number, text } from "./widget";
 export { translated } from "../features/editor/translated";
+export { Content } from "../features/editor/Content";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 
 export { optional, serverApi } from "../api/server";

@@ -49,6 +49,26 @@ export const RICH_TEXT_LOOK = {
   "& code": { fontFamily: "monospace", fontSize: "0.9em", px: 0.5, borderRadius: "var(--k-shape-small)", bgcolor: "action.hover" },
 } as const;
 
+/** What the text of a teacher has beside that: headings, lines, tables, pictures, sounds and videos. */
+export const CONTENT_LOOK = {
+  "& p": { my: 1 },
+  "& h2, & h3, & h4": { mt: 2.5, mb: 1, lineHeight: 1.3, fontWeight: 700 },
+  "& h2": { fontSize: "1.4rem" },
+  "& h3": { fontSize: "1.2rem" },
+  "& h4": { fontSize: "1.05rem" },
+  "& > :first-of-type": { mt: 0 },
+  "& hr": { border: 0, borderTop: 1, borderColor: "divider", my: 3 },
+  "& img, & video": { display: "block", maxInlineSize: "100%", blockSize: "auto", my: 2, borderRadius: "var(--k-shape-borderRadius)" },
+  "& audio": { display: "block", inlineSize: "100%", my: 2 },
+  "& figure": { m: 0, my: 2 },
+  "& figcaption": { typography: "caption", color: "text.secondary" },
+  // A wide table scrolls inside the text, never the page.
+  "& table": { display: "block", inlineSize: "max-content", maxInlineSize: "100%", overflowX: "auto", borderCollapse: "collapse", my: 2 },
+  "& th, & td": { border: 1, borderColor: "divider", px: 1.5, py: 0.75, textAlign: "start", verticalAlign: "top", minInlineSize: 80 },
+  "& th": { bgcolor: "action.hover", fontWeight: 600 },
+  "& th > p, & td > p": { my: 0 },
+} as const;
+
 /** The props of `RichText`. */
 export interface RichTextProps extends Omit<BoxProps, "children" | "dangerouslySetInnerHTML"> {
   /** HTML in the format of user content, as the server gave it. */

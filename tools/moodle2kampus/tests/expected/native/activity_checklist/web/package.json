@@ -1,0 +1,22 @@
+{
+  "description": "Checklist",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "strings"
+  ],
+  "license": "GPL-3.0-or-later",
+  "name": "@kampus/activity-checklist",
+  "peerDependencies": {
+    "@kampus/ui": "*",
+    "@kampus/web": "*",
+    "@mui/material": "*",
+    "next": "*",
+    "react": "*"
+  },
+  "private": true,
+  "type": "module",
+  "version": "1.0.0"
+}

@@ -43,10 +43,11 @@ use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::support::sort_key;
 use kampus_courses::{CourseId, Place, Section, SectionId};
 use kampus_db::references::ExternalReference;
-use kampus_module::{ActivityTypeDeclaration, ValueKind};
+use kampus_module::{ActivityTypeDeclaration, ServiceContext, ValueKind};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
+use super::lifecycle::{Around, Kept};
 use super::{module, principal};
 use crate::permissions::MODULE_MANAGE;
 use crate::{Activities, BinItem, Module, ModuleFields, ModuleId, ModuleState, sql};
@@ -64,8 +65,8 @@ fn checked_title(title: &str, problems: &mut Vec<FieldError>) -> String {
 }
 
 /// The settings of a course module: only the ones its type declares, each of its kind, with the defaults
-/// of those left out and its rich text sanitised.
-fn checked_settings(
+/// of those left out, an identifier for each of its rows and its text sanitised.
+pub(super) fn checked_settings(
     declared: &ActivityTypeDeclaration,
     given: BTreeMap<String, Value>,
     problems: &mut Vec<FieldError>,
@@ -85,18 +86,25 @@ fn checked_settings(
         settings
             .entry(setting.key.to_owned())
             .or_insert_with(|| setting.kind.default_value());
+        if let (ValueKind::Rows { fields, .. }, Some(Value::Array(rows))) =
+            (setting.kind, settings.get_mut(setting.key))
+        {
+            *rows = ValueKind::completed_rows(fields, std::mem::take(rows));
+        }
     }
     sanitise(declared, &mut settings);
     settings
 }
 
-/// Sanitises the rich text among the settings of a type.
+/// Sanitises the rich text and the content among the settings of a type.
 pub(super) fn sanitise(declared: &ActivityTypeDeclaration, settings: &mut BTreeMap<String, Value>) {
     for setting in declared.settings {
-        if let (ValueKind::RichText { .. }, Some(Value::String(html))) =
-            (setting.kind, settings.get_mut(setting.key))
-        {
-            *html = kampus_common::text::sanitise_rich(html);
+        if let Some(Value::String(html)) = settings.get_mut(setting.key) {
+            match setting.kind {
+                ValueKind::RichText { .. } => *html = kampus_common::text::sanitise_rich(html),
+                ValueKind::Content { .. } => *html = kampus_common::text::content::sanitise(html),
+                _ => {}
+            }
         }
     }
 }
@@ -269,8 +277,9 @@ impl Activities {
         type_code: &str,
         fields: ModuleFields,
         place: Place<ModuleId>,
+        services: &ServiceContext,
     ) -> Result<Module> {
-        self.create_module_with(actor, section, type_code, fields, place, None)
+        self.create_module_with(actor, section, type_code, fields, (place, None), services)
             .await
     }
 
@@ -281,16 +290,19 @@ impl Activities {
         section: SectionId,
         type_code: &str,
         fields: ModuleFields,
-        place: Place<ModuleId>,
-        reference: Option<&ExternalReference>,
+        (place, reference): (Place<ModuleId>, Option<&ExternalReference>),
+        services: &ServiceContext,
     ) -> Result<Module> {
         let section = self.courses.section(section).await?;
         self.access.require(actor, MODULE_MANAGE, section.scope).await?;
         let declared = self.enabled_type(type_code).await?;
         let mut tx = self.db.begin().await?;
-        let id = self
-            .insert_module_in(&mut tx, actor, (&section, declared), fields, place)
+        let (id, mut settings) = self
+            .insert_module_in(&mut tx, (&section, declared), fields, place)
             .await?;
+        self.keep_content_settings_in(&mut tx, (declared, id), &mut settings, actor, services)
+            .await?;
+        self.write_settings_in(&mut tx, id, &settings).await?;
         if let Some(reference) = reference {
             let campus = self.courses.course_in(&mut tx, section.course).await?.campus;
             self.module_references()
@@ -298,21 +310,27 @@ impl Activities {
                 .await?;
         }
         let created = self.stored_in(&mut tx, id, false).await?;
+        let around = Around {
+            course: section.course,
+            actor: principal(actor),
+            services,
+        };
+        self.tell_in(&mut tx, &created, around, |h| h.created).await?;
         self.publish_in(&mut tx, crate::events::MODULE_CREATED, &created, principal(actor))
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(created)
     }
 
-    /// Inserts a course module with its scope and settings inside a transaction.
+    /// Inserts a course module with its scope inside a transaction, and returns its settings, checked, for whoever
+    /// writes them once its files are its own.
     pub(crate) async fn insert_module_in(
         &self,
         conn: &mut PgConnection,
-        _actor: &Actor,
         (section, declared): (&kampus_courses::Section, &ActivityTypeDeclaration),
         fields: ModuleFields,
         place: Place<ModuleId>,
-    ) -> Result<ModuleId> {
+    ) -> Result<(ModuleId, Kept)> {
         let mut problems = Vec::new();
         let title = checked_title(&fields.title, &mut problems);
         let settings = checked_settings(declared, fields.settings, &mut problems);
@@ -346,12 +364,11 @@ impl Activities {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        self.write_settings_in(conn, id, &settings).await?;
-        Ok(id)
+        Ok((id, settings))
     }
 
     /// Stores the settings of a course module.
-    async fn write_settings_in(
+    pub(super) async fn write_settings_in(
         &self,
         conn: &mut PgConnection,
         id: ModuleId,
@@ -383,6 +400,7 @@ impl Activities {
         id: ModuleId,
         fields: ModuleFields,
         expected_version: Option<i32>,
+        services: &ServiceContext,
     ) -> Result<Module> {
         let mut tx = self.db.begin().await?;
         let stored = self.stored_in(&mut tx, id, true).await?;
@@ -400,11 +418,13 @@ impl Activities {
             .ok_or_else(|| Error::conflict("activities.type_unknown"))?;
         let mut problems = Vec::new();
         let title = checked_title(&fields.title, &mut problems);
-        let settings = checked_settings(declared, fields.settings, &mut problems);
+        let mut settings = checked_settings(declared, fields.settings, &mut problems);
         let visibility = fields.visibility.validate()?;
         if !problems.is_empty() {
             return Err(Error::validation("activities.module_invalid", problems));
         }
+        self.keep_content_settings_in(&mut tx, (declared, id), &mut settings, actor, services)
+            .await?;
         let (from, until) = visibility.window();
         sqlx::query(sql(format!(
             "update {} set title = $2, visibility = $3, visible_from = $4, visible_until = $5, on_course_page = $6,
@@ -422,6 +442,12 @@ impl Activities {
         .map_err(kampus_db::classify)?;
         self.write_settings_in(&mut tx, id, &settings).await?;
         let updated = self.stored_in(&mut tx, id, false).await?;
+        let around = Around {
+            course: self.courses.section_in(&mut tx, updated.section).await?.course,
+            actor: principal(actor),
+            services,
+        };
+        self.tell_in(&mut tx, &updated, around, |h| h.updated).await?;
         self.publish_in(&mut tx, crate::events::MODULE_UPDATED, &updated, principal(actor))
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;

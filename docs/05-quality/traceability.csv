@@ -47,8 +47,8 @@ RF-091,UC-045,chooseLanguage,docs/02-analysis/use-cases/chooseLanguage,docs/03-d
 RF-091,UC-046,manageLanguagePacks,docs/02-analysis/use-cases/manageLanguagePacks,docs/03-design/use-cases/manageLanguagePacks,web/src/features/admin/languages/LanguagesEditor.tsx,web/tests/e2e/site.spec.ts
 RF-103,UC-047,registerApiClient,docs/02-analysis/use-cases/registerApiClient,docs/03-design/use-cases/registerApiClient,crates/identity/src/service/api_token.rs,crates/identity/tests
 RF-104,UC-048,subscribeWebhook,docs/02-analysis/use-cases/subscribeWebhook,docs/03-design/use-cases/subscribeWebhook,,
-RF-100,UC-049,installPlugin,docs/02-analysis/use-cases/installPlugin,docs/03-design/use-cases/installPlugin,,
-RF-100,UC-050,managePlugin,docs/02-analysis/use-cases/managePlugin,docs/03-design/use-cases/managePlugin,,
+RF-100,UC-049,installPlugin,docs/02-analysis/use-cases/installPlugin,docs/03-design/use-cases/installPlugin,crates/plugins/src/service/upload.rs,crates/server/tests/integration/plugins.rs
+RF-100,UC-050,managePlugin,docs/02-analysis/use-cases/managePlugin,docs/03-design/use-cases/managePlugin,crates/plugins/src/service/state.rs,crates/server/tests/integration/plugins.rs
 RF-102,UC-051,buildPlugin,docs/02-analysis/use-cases/buildPlugin,docs/03-design/use-cases/buildPlugin,crates/widget/src,crates/widget/tests/unit/conformance.rs
 RF-006,UC-052,renameTerms,docs/02-analysis/use-cases/renameTerms,docs/03-design/use-cases/renameTerms,crates/customise/src/service/term.rs,crates/customise/tests
 RF-006,UC-053,defineCustomField,docs/02-analysis/use-cases/defineCustomField,docs/03-design/use-cases/defineCustomField,crates/customise/src/service/field.rs,crates/customise/tests
@@ -59,3 +59,4 @@ RF-118,UC-057,switchFeature,docs/02-analysis/use-cases/switchFeature,docs/03-des
 RF-004,UC-058,shareCustomisation,docs/02-analysis/use-cases/shareCustomisation,docs/03-design/use-cases/shareCustomisation,crates/customise/src/service/export.rs,crates/customise/tests
 RF-009,UC-059,openHelp,docs/02-analysis/use-cases/openHelp,docs/03-design/use-cases/openHelp,web/src/features/navigation/help.ts,web/tests/unit/help.test.ts
 RF-009,UC-060,takeGuidedTour,docs/02-analysis/use-cases/takeGuidedTour,docs/03-design/use-cases/takeGuidedTour,,
+RF-053,UC-061,resetActivity,docs/02-analysis/use-cases/resetActivity,docs/03-design/use-cases/resetActivity,crates/activities/src/service/reset.rs,crates/activities/tests

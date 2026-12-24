@@ -106,6 +106,16 @@ const MODULES: &[Operation] = &[
         "Restore a course module from the recycle bin",
     )
     .returns::<crate::Module>(),
+    Operation::post(
+        "/course-modules/{id}/reset",
+        "Take away what people did in a course module, with their grades and their progress; what teachers prepared stays",
+    )
+    .returns::<crate::Module>(),
+    Operation::get(
+        "/courses/{id}/overview",
+        "What the caller has to do in each course module of a course and, for whoever looks at the work of others, how many handed something in",
+    )
+    .returns::<Vec<crate::Overview>>(),
     Operation::get("/course-modules/{id}/file", "The file of a material").returns::<MaterialFile>(),
     Operation::put(
         "/course-modules/{id}/file",
@@ -216,6 +226,8 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/course-modules/{id}/move", post(move_to))
         .route("/course-modules/{id}/copy", post(copy))
         .route("/course-modules/{id}/restore", post(restore))
+        .route("/course-modules/{id}/reset", post(reset))
+        .route("/courses/{id}/overview", get(overview))
         .route("/course-modules/{id}/bin", axum::routing::delete(empty_from_bin))
         .route("/course-modules/{id}/file", get(file).put(set_file))
         .route(
@@ -373,7 +385,14 @@ async fn create(
     let scope = activities.section_scope(section).await?;
     let actor = shared.acting(&caller, MODULE_MANAGE, scope).await?;
     let created = activities
-        .create_module(actor, section, &body.type_code, body.fields, body.place)
+        .create_module(
+            actor,
+            section,
+            &body.type_code,
+            body.fields,
+            body.place,
+            &shared.context,
+        )
         .await?;
     let version = created.version;
     Ok(with_etag((StatusCode::CREATED, Json(created)), version))
@@ -407,7 +426,9 @@ async fn update(
     let actor = shared
         .acting(&caller, MODULE_MANAGE, activities.scope_of(module).await?)
         .await?;
-    let updated = activities.update_module(actor, module, fields, expected).await?;
+    let updated = activities
+        .update_module(actor, module, fields, expected, &shared.context)
+        .await?;
     let version = updated.version;
     Ok(with_etag(Json(updated), version))
 }
@@ -449,7 +470,7 @@ async fn empty_from_bin(
     let actor = shared
         .acting(&caller, MODULE_MANAGE, activities.scope_of(module).await?)
         .await?;
-    activities.empty_from_bin(actor, module).await?;
+    activities.empty_from_bin(actor, module, &shared.context).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -563,7 +584,7 @@ async fn copy(
     let scope = activities.section_scope(to.section).await?;
     let actor = shared.acting(&caller, MODULE_MANAGE, scope).await?;
     let copied = activities
-        .copy_module(actor, module, to.section, to.place)
+        .copy_module(actor, module, to.section, to.place, &shared.context)
         .await?;
     Ok((StatusCode::CREATED, Json(copied)).into_response())
 }
@@ -580,6 +601,33 @@ async fn restore(
         .acting(&caller, MODULE_MANAGE, activities.scope_of(module).await?)
         .await?;
     Ok(Json(activities.restore_module(actor, module).await?).into_response())
+}
+
+/// Takes away what people did in a course module.
+async fn reset(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+) -> ApiResult<Response> {
+    let module: ModuleId = id(&module)?;
+    let activities = shared.activities()?;
+    let actor = shared
+        .acting(&caller, MODULE_MANAGE, activities.scope_of(module).await?)
+        .await?;
+    Ok(Json(activities.reset_module(actor, module, &shared.context).await?).into_response())
+}
+
+/// What the caller has to do in each course module of a course.
+async fn overview(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    let found = shared
+        .activities()?
+        .overview(&caller.actor, id(&course)?, &shared.context)
+        .await?;
+    Ok(Json(found).into_response())
 }
 
 /// The file of a material.
@@ -704,7 +752,14 @@ async fn upsert(
     let scope = activities.section_scope(section).await?;
     let actor = shared.acting(&caller, MODULE_MANAGE, scope).await?;
     let (module, created) = activities
-        .upsert_module_by_reference(actor, section, &body.type_code, &reference, body.fields)
+        .upsert_module_by_reference(
+            actor,
+            section,
+            &body.type_code,
+            &reference,
+            body.fields,
+            &shared.context,
+        )
         .await?;
     let status = if created {
         StatusCode::CREATED

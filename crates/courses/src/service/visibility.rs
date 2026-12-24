@@ -199,6 +199,21 @@ impl Courses {
         Ok(self.standing_in(&mut conn, scope).await? == Standing::Shown)
     }
 
+    /// The nodes, among those given, that learners see now, as [`Courses::shown`] answers for each, in a number of
+    /// queries that does not grow with how many there are.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn shown_among(&self, scopes: &[ScopeId]) -> Result<BTreeSet<ScopeId>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let standings = self.standings_in(&mut conn, scopes).await?;
+        Ok(standings
+            .into_iter()
+            .filter_map(|(scope, standing)| (standing == Standing::Shown).then_some(scope))
+            .collect())
+    }
+
     /// What a scope is now with every node above it.
     async fn standing_in(&self, conn: &mut PgConnection, scope: ScopeId) -> Result<Standing> {
         self.standings_in(conn, &[scope])

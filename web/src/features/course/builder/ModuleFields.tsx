@@ -42,26 +42,21 @@ import FormGroup from "@mui/material/FormGroup";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
-import { useId } from "react";
-
 import { TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { isAbsent } from "../../../api/problem";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { settingHint, settingName } from "../../../i18n/names";
-import { SettingControl } from "../../admin/settings/SettingControl";
 import { UploadField } from "../../files/UploadField";
 import { useRead } from "../../shell/useRead";
 import { AccessFields, Unread } from "./AccessFields";
 import type { Referable } from "./ConditionsEditor";
+import { rulesOf } from "./type-settings";
+import { TypeSettings } from "./TypeSettings";
 import type { ModuleForm } from "./useModuleForm";
 
-/** What a course module may require of a person, in order. */
-const RULES = ["manual", "view", "submit", "grade", "pass"] as const;
-
-/** The rules that mean something for a material: it is only seen. */
-const MATERIAL_RULES: readonly string[] = ["manual", "view"];
+/** The key of the text of a rule of a type: `activity_poll.answered` is `activity_poll.rule.answered`. */
+const ruleText = (code: string) => code.replace(".", ".rule.");
 
 /** The file of a material, or null when it has none. */
 async function fileOf(address: string): Promise<{ readonly name: string } | null> {
@@ -102,10 +97,7 @@ function MaterialFile({ form }: { readonly form: ModuleForm }) {
 /** The title, whether it is shown and listed, the settings its type keeps and the file of a material. */
 export function GeneralFields({ form }: { readonly form: ModuleForm }) {
   const { t } = useI18n();
-  const id = useId();
   const { module, type, draft, change } = form;
-  const label = (key: string) => settingName(t, `${module?.type}.${key}`, key);
-  const hint = (key: string) => settingHint(t, `${module?.type}.${key}`);
   return (
     <>
       <TextField label={t("builder.module.title")} required width="long" value={draft.title} error={form.problems["title"]} onChange={(event) => change({ title: event.target.value })} />
@@ -113,29 +105,7 @@ export function GeneralFields({ form }: { readonly form: ModuleForm }) {
         <FormControlLabel control={<Switch checked={draft.shown} onChange={(event) => change({ shown: event.target.checked })} />} label={t("builder.module.shown")} />
         <FormControlLabel control={<Switch checked={draft.listed} onChange={(event) => change({ listed: event.target.checked })} />} label={t("builder.module.listed")} />
       </Stack>
-      {(type?.settings ?? []).map((setting) => (
-        <Stack key={setting.key} spacing={0.75}>
-          <Typography variant="subtitle2" id={`${id}-${setting.key}`}>
-            {label(setting.key)}
-          </Typography>
-          {hint(setting.key) ? (
-            <Typography variant="body2" color="text.secondary" id={`${id}-${setting.key}-hint`}>
-              {hint(setting.key)}
-            </Typography>
-          ) : null}
-          <SettingControl
-            setting={{ key: `${module?.type}.${setting.key}`, kind: setting.kind, summary: label(setting.key) }}
-            value={draft.settings[setting.key] ?? ""}
-            onChange={(value) => change({ settings: { ...draft.settings, [setting.key]: value } })}
-            disabled={form.busy}
-            labelledBy={`${id}-${setting.key}`}
-            describedBy={hint(setting.key) ? `${id}-${setting.key}-hint` : `${id}-${setting.key}`}
-            invalid={false}
-            installed={{}}
-            lines
-          />
-        </Stack>
-      ))}
+      {module && type ? <TypeSettings type={type} scope={module.scope} values={draft.settings} disabled={form.busy} onChange={(settings) => change({ settings })} /> : null}
       {module && type?.features.includes("files") ? <MaterialFile form={form} /> : null}
     </>
   );
@@ -157,11 +127,11 @@ export function ModuleAccessFields({ form, refer }: { readonly form: ModuleForm;
   );
 }
 
-/** What makes it complete for a person. */
+/** What makes it complete for a person: the rules of every course module and those its type adds. */
 export function CompletionFields({ form }: { readonly form: ModuleForm }) {
-  const { t } = useI18n();
+  const { t, or } = useI18n();
   const shown = form.rules ?? form.required.data ?? null;
-  const offered = form.type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
+  const own = form.typeRules ?? form.typed.data?.required ?? [];
   return (
     <>
       <Typography variant="body2" color="text.secondary">
@@ -169,18 +139,25 @@ export function CompletionFields({ form }: { readonly form: ModuleForm }) {
       </Typography>
       {shown ? (
         <FormGroup>
-          {offered.map((rule) => (
+          {rulesOf(form.type).map((rule) => (
             <FormControlLabel
               key={rule}
               control={<Checkbox checked={shown.includes(rule)} onChange={(event) => form.setRules(event.target.checked ? [...shown, rule] : shown.filter((r) => r !== rule))} />}
               label={t(`builder.rule.${rule}`)}
             />
           ))}
+          {(form.typed.data?.offered ?? []).map((rule) => (
+            <FormControlLabel
+              key={rule.code}
+              control={<Checkbox checked={own.includes(rule.code)} onChange={(event) => form.setTypeRules(event.target.checked ? [...own, rule.code] : own.filter((r) => r !== rule.code))} />}
+              label={or(ruleText(rule.code), rule.summary)}
+            />
+          ))}
         </FormGroup>
       ) : (
         <Unread read={form.required} />
       )}
-      {shown?.length === 0 ? (
+      {shown?.length === 0 && own.length === 0 ? (
         <Typography variant="caption" color="text.secondary">
           {t("builder.module.completion.none")}
         </Typography>

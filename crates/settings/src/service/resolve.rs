@@ -61,6 +61,57 @@ impl Settings {
             .ok_or_else(|| Error::not_found("settings.unknown").with_param("key", key.to_owned()))
     }
 
+    /// The value of one setting in each of some scopes, as [`Settings::resolve`] answers for one, in two queries; an
+    /// unknown scope is left out.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`settings.unknown`) for a key no module declares.
+    pub async fn resolve_among(&self, key: &str, scopes: &[ScopeId]) -> Result<BTreeMap<ScopeId, Value>> {
+        if scopes.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let paths = self.access.paths_in(&mut conn, scopes).await?;
+        let around: std::collections::BTreeSet<uuid::Uuid> =
+            paths.values().flatten().map(|s| s.id.as_uuid()).collect();
+        let rows = sqlx::query(sql(format!(
+            "select d.default_value, v.scope_id, v.value, v.locked from {} d
+             left join {} v on v.definition_key = d.key and v.scope_id = any($1)
+             where d.retired_at is null and d.key = $2",
+            self.table("definition"),
+            self.table("value")
+        )))
+        .bind(around.into_iter().collect::<Vec<_>>())
+        .bind(key)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let default: Value = rows
+            .first()
+            .ok_or_else(|| Error::not_found("settings.unknown").with_param("key", key.to_owned()))?
+            .get("default_value");
+        let set: BTreeMap<ScopeId, (Value, bool)> = rows
+            .iter()
+            .filter_map(|r| {
+                let scope = r.get::<Option<uuid::Uuid>, _>("scope_id")?;
+                Some((ScopeId::from_uuid(scope), (r.get("value"), r.get("locked"))))
+            })
+            .collect();
+        Ok(paths
+            .into_iter()
+            .map(|(scope, path)| {
+                let near = path.iter().filter_map(|s| set.get(&s.id));
+                let chosen = near
+                    .clone()
+                    .rfind(|(_, locked)| *locked)
+                    .or_else(|| near.clone().next())
+                    .map_or_else(|| default.clone(), |(value, _)| value.clone());
+                (scope, chosen)
+            })
+            .collect())
+    }
+
     /// Every setting whose key starts with a prefix, such as `identity.`, resolved in a scope, by key.
     ///
     /// # Errors

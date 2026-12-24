@@ -307,6 +307,7 @@ impl World {
                     settings: BTreeMap::from([("due_at".to_owned(), json!(due_at))]),
                 },
                 Place::Last,
+                &kampus_module::ServiceContext::default(),
             )
             .await
             .unwrap()

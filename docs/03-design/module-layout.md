@@ -274,12 +274,14 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
     code: "activities.page",
     kind: ActivityKind::Material,
     summary: "A page of text",
-    features: &["copy"],
-    settings: &[ActivitySetting { key: "content", kind: ValueKind::RichText { max: 100_000 } }],
+    icon: "description",
+    features: &[feature::COPY],
+    settings: &[ActivitySetting { key: "content", kind: ValueKind::Content { max: 100_000 } }],
+    ..ActivityTypeDeclaration::EMPTY
 }];
 ```
 
-A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to` with the actor of `Actor::reading`.
+A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. What the type keeps in tables of its own takes part in each of those moments through `hooks`, in the same transaction, and so does a module that keeps something about any course module, such as its grades, through `course_modules` in its descriptor ([activity plugins](plugins/activity.md#the-moments-of-a-course-module)). A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to` with the actor of `Actor::reading`.
 
 ## File areas
 

@@ -43,5 +43,6 @@
 
 mod guest;
 mod isolation;
+mod prepared;
 mod running;
 mod storage;

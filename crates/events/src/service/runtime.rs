@@ -40,7 +40,7 @@ use std::time::Duration;
 
 use kampus_common::{ErrorKind, Result};
 use kampus_module::run::{Outcome, settle, stopped_for};
-use kampus_module::{EventRun, ListenerDeclaration, Module, ServiceContext};
+use kampus_module::{EventRun, ListenerDeclaration, Module, Modules, ServiceContext};
 use sqlx::Row;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
@@ -60,6 +60,19 @@ type Known = HashMap<uuid::Uuid, ListenerDeclaration>;
 /// The key of a declared listener: its module, its name and its event.
 type Key = (String, String, String);
 
+/// The listeners a module declares, by their key.
+fn listeners_of(module: &Module) -> impl Iterator<Item = (Key, ListenerDeclaration)> + use<> {
+    let (name, listeners) = (module.name, module.listeners);
+    listeners.iter().map(move |listener| {
+        let key = (
+            name.to_owned(),
+            listener.name.to_owned(),
+            listener.event.to_owned(),
+        );
+        (key, *listener)
+    })
+}
+
 /// Dispatches events and runs their deliveries.
 #[derive(Clone)]
 pub struct Dispatcher {
@@ -67,6 +80,8 @@ pub struct Dispatcher {
     events: Events,
     /// The listeners of this build.
     declared: HashMap<Key, ListenerDeclaration>,
+    /// The modules of the campus, for the listeners of those installed while it runs.
+    modules: Modules,
     /// The services the listeners use.
     services: ServiceContext,
     /// How many deliveries run at once.
@@ -85,20 +100,20 @@ impl Dispatcher {
     /// A dispatcher of the listeners of these modules.
     #[must_use]
     pub fn new(events: Events, modules: &[&Module], services: ServiceContext) -> Self {
-        let declared = modules
-            .iter()
-            .flat_map(|m| {
-                m.listeners
-                    .iter()
-                    .map(|l| ((m.name.to_owned(), l.name.to_owned(), l.event.to_owned()), *l))
-            })
-            .collect();
         Self {
             events,
-            declared,
+            declared: modules.iter().flat_map(|m| listeners_of(m)).collect(),
+            modules: Modules::default(),
             services,
             runners: 1,
         }
+    }
+
+    /// Runs the listeners of the modules installed on the campus too, as they come and go. What happens while one is
+    /// away waits for it.
+    #[must_use]
+    pub fn with_installed(self, modules: Modules) -> Self {
+        Self { modules, ..self }
     }
 
     /// Runs this many deliveries at once, so that a slow listener does not hold the others; those of one listener about
@@ -109,8 +124,14 @@ impl Dispatcher {
         self
     }
 
-    /// The listeners of this build, by their id.
+    /// The listeners of this build and of what is installed now, by their id.
     async fn listeners(&self) -> Result<Known> {
+        let installed: HashMap<Key, ListenerDeclaration> = self
+            .modules
+            .installed()
+            .into_iter()
+            .flat_map(listeners_of)
+            .collect();
         let rows = sqlx::query(sql(format!(
             "select id, module, name, type_code from {} where retired_at is null",
             self.events.table("listener")
@@ -122,7 +143,10 @@ impl Dispatcher {
             .iter()
             .filter_map(|r| {
                 let key: Key = (r.get("module"), r.get("name"), r.get("type_code"));
-                self.declared.get(&key).map(|l| (r.get("id"), *l))
+                self.declared
+                    .get(&key)
+                    .or_else(|| installed.get(&key))
+                    .map(|l| (r.get("id"), *l))
             })
             .collect())
     }
@@ -175,6 +199,7 @@ impl Dispatcher {
     async fn run_listener(&self, listener: &ListenerDeclaration, delivery: &Claimed) -> Ended {
         let run = EventRun {
             event: &delivery.event,
+            module: &delivery.module,
             services: &self.services,
         };
         let limit = Duration::from_secs(u64::from(TIMEOUT_SECONDS));

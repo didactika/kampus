@@ -47,12 +47,14 @@ clap.workspace = true
 roxmltree = "0.21.3"
 serde.workspace = true
 serde_json.workspace = true
+time.workspace = true
 toml.workspace = true
 tree-sitter = "0.27.3"
 tree-sitter-php = "0.26.0"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+kampus-plugin-host = { path = "../../crates/plugin-host" }
 tempfile.workspace = true
 
 [lints]

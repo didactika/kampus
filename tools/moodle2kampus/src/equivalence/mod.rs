@@ -76,7 +76,8 @@ impl State {
 #[serde(deny_unknown_fields)]
 pub struct Equivalence {
     /// What the plugin uses: `name()` for a call, `name` for a class or a global, `callback:name` for a function
-    /// the platform calls and `script:name` for a module of the browser; `*` stands for anything.
+    /// the platform calls, `event:class` for an event it publishes and `script:name` for a module of the browser; `*`
+    /// stands for anything.
     pub source: String,
     /// What it is in Kampus; empty when there is nothing.
     pub target: String,
@@ -85,6 +86,9 @@ pub struct Equivalence {
     /// What to know when changing one for the other.
     #[serde(default)]
     pub note: String,
+    /// What people have no more when a plugin used it, for whoever does not program; empty when they lose nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lost: String,
 }
 
 /// The file of the table.

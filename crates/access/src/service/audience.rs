@@ -148,6 +148,26 @@ impl Access {
         Ok(ids.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
+    /// The principals that hold some role now through a grant in one of some scopes, and not below them, in order of id:
+    /// whoever runs a campus, for its campus and the platform.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn granted_at(&self, scopes: &[ScopeId]) -> Result<Vec<PrincipalId>> {
+        let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select distinct principal_id from {} where scope_id = any($1)
+             and valid_from <= $2 and (valid_until is null or valid_until > $2) order by principal_id",
+            self.table("grant")
+        )))
+        .bind(scopes.iter().map(ScopeId::as_uuid).collect::<Vec<_>>())
+        .bind(self.now().as_offset_date_time())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(ids.into_iter().map(PrincipalId::from_uuid).collect())
+    }
+
     /// The scopes of a kind in a scope or below it, the scope itself included, in order of id after `after`, at most
     /// `limit` of them.
     ///

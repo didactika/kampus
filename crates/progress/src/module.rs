@@ -53,6 +53,7 @@ pub const MODULE: Module = Module {
         ("en", include_str!("../web/strings/en.json")),
         ("es", include_str!("../web/strings/es.json")),
     ],
+    course_modules: crate::service::lifecycle::HOOKS,
     privacy_handlers: crate::privacy::HANDLERS,
     condition_kinds: crate::settings::conditions::KINDS,
     events: crate::events::EVENTS,

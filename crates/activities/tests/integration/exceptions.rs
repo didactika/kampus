@@ -47,7 +47,7 @@ use serde_json::json;
 use crate::rules::{World, world};
 
 /// The type of the activity these tests grant exceptions on.
-const QUIZ: &str = "quiz.quiz";
+pub(crate) const QUIZ: &str = "quiz.quiz";
 
 /// A module that provides one activity type with exceptions.
 pub(crate) static QUIZ_MODULE: Module = Module {
@@ -57,11 +57,15 @@ pub(crate) static QUIZ_MODULE: Module = Module {
         kind: ActivityKind::Activity,
         summary: "A timed quiz",
         icon: "timer",
-        features: &["exceptions"],
+        features: &[
+            kampus_module::feature::COPY,
+            kampus_module::feature::EXCEPTIONS,
+            kampus_module::feature::GROUPS,
+        ],
         settings: &[
             ActivitySetting {
                 key: "closes_at",
-                kind: ValueKind::Text { max: 40, default: "" },
+                kind: ValueKind::Instant,
             },
             ActivitySetting {
                 key: "time_limit_seconds",
@@ -80,9 +84,28 @@ pub(crate) static QUIZ_MODULE: Module = Module {
                 },
             },
         ],
+        ..ActivityTypeDeclaration::EMPTY
     }],
     ..kampus_activities::MODULE
 };
+
+impl World {
+    /// Adds a quiz that closes in 2030, with half an hour and one attempt.
+    pub(crate) async fn add_quiz(&self) -> kampus_activities::ModuleId {
+        self.activities
+            .create_module(
+                &self.admin,
+                self.first.id,
+                QUIZ,
+                quiz("2030-01-10T10:00:00Z", 1800, 1),
+                Place::Last,
+                &self.services,
+            )
+            .await
+            .unwrap()
+            .id
+    }
+}
 
 /// The fields of a quiz closing at a moment with a time limit and attempts.
 fn quiz(closes_at: &str, limit: i64, attempts: i64) -> ModuleFields {
@@ -142,6 +165,7 @@ async fn exceptions_resolve_person_then_groups_then_the_course_module() {
             QUIZ,
             quiz("2030-01-10T10:00:00Z", 1800, 1),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -257,6 +281,7 @@ async fn exceptions_are_replaced_validated_and_limited_to_types_that_support_the
             QUIZ,
             quiz("2030-01-10T10:00:00Z", 1800, 1),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -356,7 +381,7 @@ async fn a_course_module_without_dates_or_limits_takes_no_exceptions_and_one_nev
     };
     let module = w
         .activities
-        .create_module(&w.admin, w.first.id, QUIZ, open, Place::Last)
+        .create_module(&w.admin, w.first.id, QUIZ, open, Place::Last, &w.services)
         .await
         .unwrap();
     assert!(
@@ -382,6 +407,7 @@ async fn a_course_module_without_dates_or_limits_takes_no_exceptions_and_one_nev
             QUIZ,
             quiz("2030-01-10T10:00:00Z", 0, 0),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -421,6 +447,7 @@ async fn an_exception_says_everything_that_is_wrong_with_it() {
             QUIZ,
             quiz("2030-01-10T10:00:00Z", 1800, 1),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -475,6 +502,7 @@ async fn a_type_turned_off_adds_nothing_new_and_what_there_was_stays() {
                 QUIZ,
                 quiz("2030-01-10T10:00:00Z", 1800, 1),
                 Place::Last,
+                &w.services,
             )
             .await
     };
@@ -507,6 +535,7 @@ async fn an_exception_is_for_somebody_there_is_and_two_at_once_leave_one() {
             QUIZ,
             quiz("2030-01-10T10:00:00Z", 1800, 1),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();

@@ -1,0 +1,1075 @@
+{
+  "identity": {
+    "kind": "local",
+    "name": "loans",
+    "component": "local_loans",
+    "service": "Loans",
+    "version": "1.2.0",
+    "maturity": "beta",
+    "summary": "Lends the things of a course and takes them back",
+    "license": "GPL-3.0-or-later",
+    "copyrights": [
+      "2026 Example Workshop <workshop@example.org>"
+    ],
+    "source": "local_loans",
+    "source_version": "1.2.0 (2026050102)"
+  },
+  "tables": [
+    {
+      "source": "local_loans_item",
+      "name": "item",
+      "comment": "What a course lends",
+      "columns": [
+        {
+          "source": "id",
+          "name": "id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "row"
+        },
+        {
+          "source": "courseid",
+          "name": "course_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": "courses",
+            "table": "course",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "code",
+          "name": "code",
+          "comment": "",
+          "kind": {
+            "type": "varchar",
+            "max": 40
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "name",
+          "name": "name",
+          "comment": "",
+          "kind": {
+            "type": "varchar",
+            "max": 255
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "description",
+          "name": "description",
+          "comment": "",
+          "kind": {
+            "type": "text",
+            "rich": true
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "quantity",
+          "name": "quantity",
+          "comment": "",
+          "kind": {
+            "type": "integer",
+            "big": true
+          },
+          "nullable": false,
+          "default": {
+            "int": 1
+          },
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "price",
+          "name": "price",
+          "comment": "",
+          "kind": {
+            "type": "decimal",
+            "precision": 10,
+            "scale": 2
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "visible",
+          "name": "visible",
+          "comment": "",
+          "kind": {
+            "type": "boolean"
+          },
+          "nullable": false,
+          "default": {
+            "bool": true
+          },
+          "reference": null,
+          "origin": "flag"
+        },
+        {
+          "source": "usermodified",
+          "name": "modified_by",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": true,
+          "default": null,
+          "reference": {
+            "module": "identity",
+            "table": "account",
+            "cascade": false
+          },
+          "origin": "row"
+        },
+        {
+          "source": "timecreated",
+          "name": "created_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": false,
+          "default": "now",
+          "reference": null,
+          "origin": "seconds"
+        },
+        {
+          "source": "timemodified",
+          "name": "updated_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": false,
+          "default": "now",
+          "reference": null,
+          "origin": "seconds"
+        }
+      ],
+      "unique": [
+        [
+          "course_id",
+          "code"
+        ]
+      ],
+      "indexes": [
+        [
+          "modified_by"
+        ]
+      ],
+      "dropped": [
+        "descriptionformat"
+      ]
+    },
+    {
+      "source": "local_loans_loan",
+      "name": "loan",
+      "comment": "Who has what, and until when",
+      "columns": [
+        {
+          "source": "id",
+          "name": "id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "row"
+        },
+        {
+          "source": "itemid",
+          "name": "item_id",
+          "comment": "What was lent",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": null,
+            "table": "item",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "userid",
+          "name": "account_id",
+          "comment": "Who has it",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": "identity",
+            "table": "account",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "quantity",
+          "name": "quantity",
+          "comment": "",
+          "kind": {
+            "type": "integer",
+            "big": true
+          },
+          "nullable": false,
+          "default": {
+            "int": 1
+          },
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "notes",
+          "name": "notes",
+          "comment": "",
+          "kind": {
+            "type": "text",
+            "rich": false
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "timelent",
+          "name": "lent_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "seconds"
+        },
+        {
+          "source": "timedue",
+          "name": "due_at",
+          "comment": "Zero when it has no end",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "seconds"
+        },
+        {
+          "source": "timereturned",
+          "name": "returned_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "seconds"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        [
+          "account_id",
+          "returned_at"
+        ],
+        [
+          "item_id"
+        ]
+      ],
+      "dropped": []
+    }
+  ],
+  "steps": [],
+  "permissions": [
+    {
+      "source": "local/loans:view",
+      "name": "view",
+      "summary": "See what a course lends",
+      "writes": false,
+      "risks": [],
+      "lowest": "course",
+      "roles": [
+        [
+          "platform_administrator",
+          "Allow"
+        ],
+        [
+          "campus_administrator",
+          "Allow"
+        ],
+        [
+          "manager",
+          "Allow"
+        ],
+        [
+          "teacher",
+          "Allow"
+        ],
+        [
+          "non_editing_teacher",
+          "Allow"
+        ],
+        [
+          "learner",
+          "Allow"
+        ]
+      ]
+    },
+    {
+      "source": "local/loans:manage",
+      "name": "manage",
+      "summary": "Lend things and take them back",
+      "writes": true,
+      "risks": [
+        "PersonalData",
+        "Spam"
+      ],
+      "lowest": "course",
+      "roles": [
+        [
+          "platform_administrator",
+          "Allow"
+        ],
+        [
+          "campus_administrator",
+          "Allow"
+        ],
+        [
+          "manager",
+          "Allow"
+        ],
+        [
+          "teacher",
+          "Allow"
+        ]
+      ]
+    },
+    {
+      "source": "",
+      "name": "configure",
+      "summary": "Change the settings",
+      "writes": true,
+      "risks": [
+        "Configuration"
+      ],
+      "lowest": "campus",
+      "roles": [
+        [
+          "platform_administrator",
+          "Allow"
+        ],
+        [
+          "campus_administrator",
+          "Allow"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "source": "remind",
+      "name": "remind",
+      "group": "reminders",
+      "summary": "Remind people",
+      "kind": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    {
+      "source": "days",
+      "name": "days",
+      "group": "reminders",
+      "summary": "Days of a loan",
+      "kind": {
+        "type": "integer",
+        "min": 0,
+        "max": 1000000,
+        "default": 14
+      }
+    },
+    {
+      "source": "order",
+      "name": "order",
+      "group": "reminders",
+      "summary": "Order of the list",
+      "kind": {
+        "type": "choice",
+        "options": [
+          "name",
+          "code"
+        ],
+        "default": "name"
+      }
+    }
+  ],
+  "events": [
+    {
+      "source": "local_loans\\event\\item_lent",
+      "name": "item_lent",
+      "summary": "Thing lent",
+      "fields": [
+        "item",
+        "account"
+      ],
+      "personal": [
+        "account"
+      ],
+      "audited": true
+    }
+  ],
+  "listeners": [
+    {
+      "source": "core\\event\\user_enrolment_deleted",
+      "event": "enrol.enrolment_removed",
+      "name": "enrolment_deleted",
+      "handler": "local_loans\\observer::enrolment_deleted"
+    }
+  ],
+  "jobs": [
+    {
+      "source": "local_loans\\task\\send_reminders",
+      "name": "send_reminders",
+      "summary": "Remind whoever has something past its time",
+      "schedule": "28 7 * * 1-5"
+    }
+  ],
+  "notifications": [
+    {
+      "source": "overdue",
+      "name": "overdue",
+      "summary": "Things not returned in time",
+      "channels": [
+        "inbox",
+        "email"
+      ],
+      "required": false
+    }
+  ],
+  "operations": [
+    {
+      "source": "local_loans_get_items",
+      "handler": [
+        "local_loans\\external\\get_items",
+        "execute"
+      ],
+      "name": "get_items",
+      "verb": "get",
+      "reads": true,
+      "path": "/items",
+      "summary": "The things a course lends",
+      "takes": {
+        "type": "object",
+        "name": "GetItems",
+        "fields": [
+          {
+            "source": "courseid",
+            "name": "course_id",
+            "summary": "The course",
+            "optional": false,
+            "default": null,
+            "shape": {
+              "type": "uuid"
+            }
+          }
+        ]
+      },
+      "answers": {
+        "type": "list",
+        "of": {
+          "type": "object",
+          "name": "GetItemsAnswerEntry",
+          "fields": [
+            {
+              "source": "id",
+              "name": "id",
+              "summary": "The thing",
+              "optional": false,
+              "default": null,
+              "shape": {
+                "type": "uuid"
+              }
+            },
+            {
+              "source": "code",
+              "name": "code",
+              "summary": "Its code",
+              "optional": false,
+              "default": null,
+              "shape": {
+                "type": "text"
+              }
+            },
+            {
+              "source": "name",
+              "name": "name",
+              "summary": "Its name",
+              "optional": false,
+              "default": null,
+              "shape": {
+                "type": "text"
+              }
+            },
+            {
+              "source": "price",
+              "name": "price",
+              "summary": "What it costs",
+              "optional": true,
+              "default": null,
+              "shape": {
+                "type": "decimal"
+              }
+            },
+            {
+              "source": "visible",
+              "name": "visible",
+              "summary": "Whether people see it",
+              "optional": false,
+              "default": null,
+              "shape": {
+                "type": "boolean"
+              }
+            }
+          ]
+        }
+      },
+      "permissions": [
+        "local/loans:view"
+      ]
+    },
+    {
+      "source": "local_loans_lend",
+      "handler": [
+        "local_loans\\external\\lend",
+        "execute"
+      ],
+      "name": "lend",
+      "verb": "post",
+      "reads": false,
+      "path": "/lend",
+      "summary": "Lends something to a person",
+      "takes": {
+        "type": "object",
+        "name": "Lend",
+        "fields": [
+          {
+            "source": "itemid",
+            "name": "item_id",
+            "summary": "What is lent",
+            "optional": false,
+            "default": null,
+            "shape": {
+              "type": "uuid"
+            }
+          },
+          {
+            "source": "userid",
+            "name": "account_id",
+            "summary": "To whom",
+            "optional": false,
+            "default": null,
+            "shape": {
+              "type": "uuid"
+            }
+          },
+          {
+            "source": "days",
+            "name": "days",
+            "summary": "For how many days",
+            "optional": true,
+            "default": 14,
+            "shape": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "answers": {
+        "type": "object",
+        "name": "LendAnswer",
+        "fields": [
+          {
+            "source": "id",
+            "name": "id",
+            "summary": "The loan",
+            "optional": false,
+            "default": null,
+            "shape": {
+              "type": "uuid"
+            }
+          }
+        ]
+      },
+      "permissions": [
+        "local/loans:manage"
+      ]
+    }
+  ],
+  "pieces": [
+    {
+      "source": "local_loans\\external\\get_items::execute",
+      "file": "classes/external/get_items.php",
+      "line": 46,
+      "module": "operations",
+      "name": "get_items",
+      "summary": "The things a course lends",
+      "caller": {
+        "called_by": "operation",
+        "name": "get_items"
+      }
+    },
+    {
+      "source": "local_loans\\external\\lend::execute",
+      "file": "classes/external/lend.php",
+      "line": 48,
+      "module": "operations",
+      "name": "lend",
+      "summary": "Lends something to a person",
+      "caller": {
+        "called_by": "operation",
+        "name": "lend"
+      }
+    },
+    {
+      "source": "local_loans\\task\\send_reminders::execute",
+      "file": "classes/task/send_reminders.php",
+      "line": 34,
+      "module": "jobs",
+      "name": "send_reminders",
+      "summary": "Remind whoever has something past its time",
+      "caller": {
+        "called_by": "job",
+        "name": "send_reminders"
+      }
+    },
+    {
+      "source": "local_loans\\observer::enrolment_deleted",
+      "file": "classes/observer.php",
+      "line": 27,
+      "module": "listeners",
+      "name": "enrolment_deleted",
+      "summary": "Whoever leaves a course gives back what they borrowed there",
+      "caller": {
+        "called_by": "listener"
+      }
+    }
+  ],
+  "personal": [
+    {
+      "table": "item",
+      "columns": [
+        {
+          "name": "modified_by",
+          "deletes": false
+        }
+      ],
+      "purpose": "What a course lends"
+    },
+    {
+      "table": "loan",
+      "columns": [
+        {
+          "name": "account_id",
+          "deletes": true
+        }
+      ],
+      "purpose": "What each person has borrowed"
+    }
+  ],
+  "caches": [
+    {
+      "source": "lentcount",
+      "name": "lentcount",
+      "seconds": 300,
+      "personal": false
+    }
+  ],
+  "shown": null,
+  "strings": {
+    "en": {
+      "local_loans.about": "Lends the things of a course and takes them back",
+      "local_loans.choice.order.code": "Code",
+      "local_loans.choice.order.name": "Name",
+      "local_loans.configure.permission": "Change the settings",
+      "local_loans.group.reminders": "Reminders",
+      "local_loans.item.data": "What a course lends",
+      "local_loans.item_lent.event": "Thing lent",
+      "local_loans.loan.data": "What each person has borrowed",
+      "local_loans.loancount.one": "{n} loan",
+      "local_loans.loancount.other": "{n} loans",
+      "local_loans.manage.permission": "Lend things and take them back",
+      "local_loans.name": "Register of loans",
+      "local_loans.noitems": "This course lends nothing yet.",
+      "local_loans.overdue.notification": "Things not returned in time",
+      "local_loans.overduebody": "Hello {name}, {item} was due on {date}.",
+      "local_loans.send_reminders.job": "Remind whoever has something past its time",
+      "local_loans.setting.days": "Days of a loan",
+      "local_loans.setting.days.hint": "How many days a thing is lent for.",
+      "local_loans.setting.order": "Order of the list",
+      "local_loans.setting.remind": "Remind people",
+      "local_loans.setting.remind.hint": "Whoever has something past its time is told every morning.",
+      "local_loans.view.permission": "See what a course lends"
+    },
+    "es": {
+      "local_loans.choice.order.code": "Código",
+      "local_loans.loancount.one": "{n} préstamo",
+      "local_loans.loancount.other": "{n} préstamos",
+      "local_loans.manage.permission": "Prestar cosas y recogerlas",
+      "local_loans.name": "Registro de préstamos",
+      "local_loans.noitems": "Este curso todavía no presta nada.",
+      "local_loans.overduebody": "Hola, {name}: {item} vencía el {date}.",
+      "local_loans.setting.days": "Días de un préstamo",
+      "local_loans.setting.days.hint": "Cuántos días se presta una cosa.",
+      "local_loans.setting.remind": "Recordar a las personas",
+      "local_loans.view.permission": "Ver lo que presta un curso"
+    }
+  },
+  "text_keys": {
+    "code": "local_loans.choice.order.code",
+    "days": "local_loans.setting.days",
+    "days_desc": "local_loans.setting.days.hint",
+    "event_item_lent": "local_loans.item_lent.event",
+    "loancount": "local_loans.loancount",
+    "loancount_plural": "local_loans.loancount",
+    "loans:manage": "local_loans.manage.permission",
+    "loans:view": "local_loans.view.permission",
+    "messageprovider:overdue": "local_loans.overdue.notification",
+    "noitems": "local_loans.noitems",
+    "order": "local_loans.setting.order",
+    "overduebody": "local_loans.overduebody",
+    "pluginname": "local_loans.name",
+    "privacy:metadata:local_loans_loan": "local_loans.loan.data",
+    "remind": "local_loans.setting.remind",
+    "remind_desc": "local_loans.setting.remind.hint",
+    "reminders": "local_loans.group.reminders",
+    "taskreminders": "local_loans.send_reminders.job"
+  },
+  "views": [
+    {
+      "source": "actions",
+      "name": "actions",
+      "summary": "What can be done with the things a course lends",
+      "root": [
+        {
+          "element": "button",
+          "action": "lend",
+          "main": true,
+          "children": [
+            {
+              "element": "message",
+              "key": "local_loans.manage.permission",
+              "values": []
+            }
+          ]
+        },
+        {
+          "element": "value",
+          "path": "help",
+          "html": true
+        }
+      ],
+      "example": null
+    },
+    {
+      "source": "items",
+      "name": "items",
+      "summary": "The things a course lends",
+      "root": [
+        {
+          "element": "stack",
+          "children": [
+            {
+              "element": "heading",
+              "level": 3,
+              "children": [
+                {
+                  "element": "message",
+                  "key": "local_loans.name",
+                  "values": []
+                }
+              ]
+            },
+            {
+              "element": "each",
+              "path": "hasitems",
+              "children": [
+                {
+                  "element": "list",
+                  "children": [
+                    {
+                      "element": "each",
+                      "path": "items",
+                      "children": [
+                        {
+                          "element": "item",
+                          "children": [
+                            {
+                              "element": "link",
+                              "to": [
+                                {
+                                  "element": "value",
+                                  "path": "url",
+                                  "html": false
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "element": "value",
+                                  "path": "name",
+                                  "html": false
+                                }
+                              ]
+                            },
+                            {
+                              "element": "badge",
+                              "children": [
+                                {
+                                  "element": "value",
+                                  "path": "code",
+                                  "html": false
+                                }
+                              ]
+                            },
+                            {
+                              "element": "without",
+                              "path": "visible",
+                              "children": [
+                                {
+                                  "element": "icon",
+                                  "name": "visibility"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "element": "view",
+                  "name": "actions"
+                }
+              ]
+            },
+            {
+              "element": "without",
+              "path": "hasitems",
+              "children": [
+                {
+                  "element": "text",
+                  "quiet": true,
+                  "children": [
+                    {
+                      "element": "message",
+                      "key": "local_loans.noitems",
+                      "values": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "example": {
+        "hasitems": true,
+        "items": [
+          {
+            "code": "CAM-01",
+            "id": 1,
+            "name": "Camera",
+            "url": "https://example.org",
+            "visible": true
+          }
+        ]
+      }
+    }
+  ],
+  "notes": [
+    {
+      "state": "check",
+      "file": "classes/privacy/provider.php",
+      "line": 34,
+      "text": "People are exported and erased by the tables that name them. If the plugin exported or erased anything else, such as files, add it to `src/privacy`."
+    },
+    {
+      "state": "check",
+      "file": "db/access.php",
+      "line": 0,
+      "text": "Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them."
+    },
+    {
+      "state": "check",
+      "file": "db/events.php",
+      "line": 0,
+      "text": "Listeners run after the change is kept, in the background and perhaps more than once: what they do twice has to be the same as once."
+    },
+    {
+      "state": "left",
+      "file": "db/events.php",
+      "line": 23,
+      "text": "Nothing publishes core\\event\\course_viewed. Looking is not an event; progress knows who opened an activity."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 0,
+      "text": "item names people in modified_by and the plugin did not say it: it is exported and erased with the rest."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 7,
+      "text": "local_loans_loan.itemid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 8,
+      "text": "local_loans_loan.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 12,
+      "text": "local_loans_loan.timedue was 0 when it had no value, and is empty now: compare it as such."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 27,
+      "text": "local_loans_item.courseid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 31,
+      "text": "local_loans_item.descriptionformat is left out: local_loans_item.description is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 34,
+      "text": "local_loans_item.visible is yes or no now; if it took more values than 0 and 1, make it a number again."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 35,
+      "text": "local_loans_item.usermodified was 0 when it named nothing, and is empty now."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 35,
+      "text": "local_loans_item.usermodified has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0."
+    },
+    {
+      "state": "check",
+      "file": "db/messages.php",
+      "line": 19,
+      "text": "overdue was offered to whoever holds local/loans:view; a notification goes to whom the plugin sends it."
+    },
+    {
+      "state": "check",
+      "file": "db/services.php",
+      "line": 36,
+      "text": "The service \"Register of loans\" was a list of functions with its own tokens: an account of a service has a token with the permissions it needs."
+    },
+    {
+      "state": "check",
+      "file": "db/tasks.php",
+      "line": 19,
+      "text": "local_loans\\task\\send_reminders ran at a time chosen at random; it runs by 28 7 * * 1-5."
+    },
+    {
+      "state": "check",
+      "file": "db/tasks.php",
+      "line": 19,
+      "text": "local_loans\\task\\send_reminders runs by 28 7 * * 1-5 in UTC, and not in the time zone of the server."
+    },
+    {
+      "state": "check",
+      "file": "db/upgrade.php",
+      "line": 27,
+      "text": "The first upgrade step has the tables as they are now, with what these versions changed: 2026030200, 2026050100."
+    },
+    {
+      "state": "do",
+      "file": "db/upgrade.php",
+      "line": 42,
+      "text": "Version 2026050100 changes rows: $DB->set_field('local_loans_loan', 'quantity', 1, ['quantity' => 0]). A new campus has none; whoever brings data from a version before it does the same with it."
+    },
+    {
+      "state": "check",
+      "file": "lang/en/local_loans.php",
+      "line": 0,
+      "text": "These texts had HTML, which is taken out: overduebody."
+    },
+    {
+      "state": "do",
+      "file": "lang/es/local_loans.php",
+      "line": 0,
+      "text": "11 texts are not in es: they are read in English until somebody writes them."
+    },
+    {
+      "state": "check",
+      "file": "settings.php",
+      "line": 0,
+      "text": "The settings are set for the platform and for each campus; add a level to a setting when a category or a course may have its own value."
+    },
+    {
+      "state": "do",
+      "file": "settings.php",
+      "line": 47,
+      "text": "The setting secret is a secret, and settings are not encrypted: give it to the process in its environment, or keep it with `kampus_common::crypto`."
+    },
+    {
+      "state": "check",
+      "file": "templates/actions.mustache",
+      "line": 0,
+      "text": "help was written as HTML: it has to be rich text the server cleaned, or a view of its own."
+    },
+    {
+      "state": "do",
+      "file": "templates/items.mustache",
+      "line": 0,
+      "text": "It starts a script (local_loans/items): what answers to a click is a component of the browser, with its own state."
+    }
+  ]
+}

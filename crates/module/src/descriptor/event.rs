@@ -87,6 +87,8 @@ pub struct Event {
 pub struct EventRun<'e> {
     /// The event.
     pub event: &'e Event,
+    /// The module whose listener runs, for a reaction that several share.
+    pub module: &'e str,
     /// The services of the process.
     pub services: &'e ServiceContext,
 }

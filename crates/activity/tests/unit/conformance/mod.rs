@@ -37,6 +37,9 @@ use kampus_activity::conformance::problems;
 use kampus_activity::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind};
 use kampus_module::{Module, ProgressRuleDeclaration};
 
+mod life;
+mod settings;
+
 /// A setting of a type.
 const QUESTION: ActivitySetting = ActivitySetting {
     key: "question",
@@ -47,7 +50,10 @@ const QUESTION: ActivitySetting = ActivitySetting {
 };
 
 /// A type of activity with some settings.
-const fn poll(code: &'static str, settings: &'static [ActivitySetting]) -> ActivityTypeDeclaration {
+pub(crate) const fn poll(
+    code: &'static str,
+    settings: &'static [ActivitySetting],
+) -> ActivityTypeDeclaration {
     ActivityTypeDeclaration {
         code,
         kind: ActivityKind::Activity,
@@ -55,11 +61,12 @@ const fn poll(code: &'static str, settings: &'static [ActivitySetting]) -> Activ
         icon: "ballot",
         features: &["copy"],
         settings,
+        ..ActivityTypeDeclaration::EMPTY
     }
 }
 
 /// A plugin with some types.
-fn plugin(activity_types: &'static [ActivityTypeDeclaration]) -> Module {
+pub(crate) fn plugin(activity_types: &'static [ActivityTypeDeclaration]) -> Module {
     Module {
         name: "activity_poll",
         manifest: kampus_common::manifest!(),

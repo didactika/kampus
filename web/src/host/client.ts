@@ -39,6 +39,8 @@
  *
  * - The API: `browserApi` asks it with the session of the person and answers a failure as an `ApiError`, whose words
  *   `explain` gives; `useRead` reads what shows after the page is drawn and `useAction` runs what a button does.
+ * - Texts: `Content` shows the text of a teacher, with the links of its files made for the reader, and `ContentEditor`
+ *   writes it; `RichText` and `RichTextEditor` are for the text of anybody, without files inside.
  * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it
  *   and `signedUrl` gives a link that reads it for a few minutes.
  * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
@@ -50,7 +52,9 @@ export { activityHref } from "./activity";
 export { useI18n } from "../i18n/I18nProvider";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { RichText } from "../features/editor/RichText";
-export { RichTextEditor } from "../features/editor/LazyRichTextEditor";
+export { Content } from "../features/editor/Content";
+export { ContentEditor, RichTextEditor } from "../features/editor/LazyRichTextEditor";
+export { SettingControl, type SettingControlProps } from "../features/admin/settings/SettingControl";
 export { registerEditorExtension, type EditorButton, type EditorExtension } from "../features/editor/registry";
 export { translated } from "../features/editor/translated";
 export { EmptyState } from "../features/shell/EmptyState";
@@ -63,6 +67,7 @@ export { Cancelled, explain, fieldProblems, type Words } from "../api/explain";
 export { ApiError, type ProblemField } from "../api/problem";
 export { UploadField, type UploadFieldProps } from "../features/files/UploadField";
 export { signedUrl } from "../features/files/signed-url";
+export { linksTo, type LinkedFile } from "../features/files/links";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
 export { useViewing } from "../features/view-as/Viewing";

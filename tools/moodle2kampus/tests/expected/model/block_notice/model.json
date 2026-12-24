@@ -1,0 +1,77 @@
+{
+  "identity": {
+    "kind": "widget",
+    "name": "notice",
+    "component": "widget_notice",
+    "service": "Notice",
+    "version": "2.0.0",
+    "maturity": "stable",
+    "summary": "Notice",
+    "license": "GPL-3.0-or-later",
+    "copyrights": [
+      "2026 Example Workshop <workshop@example.org>"
+    ],
+    "source": "block_notice",
+    "source_version": "2.0 (2026040100)"
+  },
+  "tables": [],
+  "steps": [],
+  "permissions": [],
+  "settings": [],
+  "events": [],
+  "listeners": [],
+  "jobs": [],
+  "notifications": [],
+  "operations": [],
+  "pieces": [],
+  "personal": [],
+  "caches": [],
+  "shown": {
+    "pages": [
+      "customise.dashboard",
+      "courses.course"
+    ],
+    "single": true,
+    "does": false,
+    "features": [],
+    "fields": [
+      {
+        "source": "text",
+        "name": "text",
+        "group": "",
+        "summary": "Text of the notice",
+        "kind": {
+          "type": "text",
+          "max": 10000,
+          "default": ""
+        }
+      }
+    ]
+  },
+  "strings": {
+    "en": {
+      "widget_notice.about": "Notice",
+      "widget_notice.name": "Notice",
+      "widget_notice.setting.text": "Text of the notice"
+    }
+  },
+  "text_keys": {
+    "pluginname": "widget_notice.name",
+    "text": "widget_notice.setting.text"
+  },
+  "views": [],
+  "notes": [
+    {
+      "state": "left",
+      "file": "db/access.php",
+      "line": 11,
+      "text": "block/notice:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core."
+    },
+    {
+      "state": "do",
+      "file": "version.php",
+      "line": 0,
+      "text": "It needs local_loans: convert that one first, and say it in `version.toml` when it has something this one asks for."
+    }
+  ]
+}
