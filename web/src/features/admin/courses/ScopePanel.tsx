@@ -35,17 +35,41 @@
 
 "use client";
 
-/** The tab of a category other than its details: the roles given there, its permissions, its settings or what happened in it. */
+/**
+ * The tab of a category other than its details: the roles given there, its permissions, its settings or what happened in
+ * it. Each brings its code when it is the one open.
+ */
+
+import { lazy, Suspense } from "react";
 
 import type { ScopeTab } from "./scope-tabs";
 import type { ScopeData } from "./scope-data";
-import { ScopeGrants } from "../roles/ScopeGrants";
-import { ScopeOverrides } from "../roles/ScopeOverrides";
-import { ScopeSettings } from "../settings/ScopeSettings";
-import { ActivityLog } from "../system/ActivityLog";
+
+const ScopeGrants = lazy(() => import("../roles/ScopeGrants").then((module) => ({ default: module.ScopeGrants })));
+const ScopeOverrides = lazy(() => import("../roles/ScopeOverrides").then((module) => ({ default: module.ScopeOverrides })));
+const ScopeSettings = lazy(() => import("../settings/ScopeSettings").then((module) => ({ default: module.ScopeSettings })));
+const ActivityLog = lazy(() => import("../system/ActivityLog").then((module) => ({ default: module.ActivityLog })));
+
+/** The props of `ScopePanel`. */
+export interface ScopePanelProps {
+  readonly campus: string;
+  readonly scope: string;
+  readonly name: string;
+  readonly tab: Exclude<ScopeTab, "details">;
+  readonly data: ScopeData;
+}
 
 /** `<ScopePanel campus={campus} scope={category} name="Science" tab="roles" data={data} />` */
-export function ScopePanel({ campus, scope, name, tab, data }: { readonly campus: string; readonly scope: string; readonly name: string; readonly tab: Exclude<ScopeTab, "details">; readonly data: ScopeData }) {
+export function ScopePanel(props: ScopePanelProps) {
+  return (
+    <Suspense>
+      <Panel {...props} />
+    </Suspense>
+  );
+}
+
+/** The panel of the tab. */
+function Panel({ campus, scope, name, tab, data }: ScopePanelProps) {
   if (tab === "roles") return <ScopeGrants campus={campus} scope={scope} kind="category" grants={data.grants} roles={data.roles} people={data.people} />;
   if (tab === "permissions") return <ScopeOverrides scope={scope} overrides={data.overrides} roles={data.roles} permissions={data.permissions} />;
   if (tab === "activity" && data.log) return <ActivityLog campus={campus} scope={scope} {...data.log} />;

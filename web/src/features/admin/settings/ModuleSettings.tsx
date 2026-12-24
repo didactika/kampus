@@ -48,7 +48,7 @@ import { ChangesBar, IconTile, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { componentAbout, componentName } from "../../../i18n/names";
+import { componentAbout, componentName, settingsName } from "../../../i18n/names";
 import { PageHeader } from "../../shell/PageHeader";
 import { moduleIcon, ownPageOf } from "../sections";
 import { LevelChoice } from "./LevelChoice";
@@ -93,7 +93,7 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
   return (
     <Stack spacing={3}>
       <PageHeader
-        title={only ? only.title : componentName(t, module)}
+        title={only ? only.title : settingsName(t, module)}
         lead={only ? only.lead : componentAbout(t, module)}
         back={only?.back}
         leading={<IconTile name={moduleIcon(module)} size="large" />}

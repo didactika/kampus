@@ -39,7 +39,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { adminMap, pageOf, pagesOf, settingHref, tabOf } from "../../src/features/admin/sections";
+import { adminMap, pageName, pageOf, pagesOf, settingHref, tabOf } from "../../src/features/admin/sections";
+import { translator } from "../../src/i18n/bundles";
 import { TEXTS } from "../../src/i18n/generated/en";
 
 /** The addresses of the pages of a map. */
@@ -86,6 +87,17 @@ describe("the map of the administration", () => {
     const whole = adminMap([], EVERYTHING);
     const keys = whole.flatMap((tab) => [tab.label, ...tab.groups.flatMap((group) => [group.label, `${group.label}.lead`, ...group.pages.flatMap((page) => [page.label, `${page.label}.short`])])]);
     expect(keys.filter((key) => !(key in TEXTS))).toEqual([]);
+  });
+
+  it("says that a page of settings is of settings, in every language and also for a plugin", () => {
+    const modules = Object.keys(TEXTS).flatMap((key) => /^admin\.settings\.(?!of$)(\w+)$/.exec(key)?.[1] ?? []);
+    expect(modules).toContain("notify");
+    for (const [language, said] of [["en", /settings$/], ["es", /^Ajustes /]] as const) {
+      const t = translator(language);
+      const names = pagesOf(adminMap([...modules, "plugin_x"], [])).map((page) => pageName(t, page));
+      expect(names).toHaveLength(modules.length + 1);
+      expect(names.filter((name) => !said.test(name))).toEqual([]);
+    }
   });
 
   it("knows the page an address belongs to", () => {
