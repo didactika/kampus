@@ -359,7 +359,7 @@ async fn the_people_of_a_course_are_read_by_name_a_page_at_a_time() {
     let read = async |search: Option<&str>, after: Option<String>| {
         let page = PageRequest::new(Some(2), after.as_deref()).unwrap();
         w.enrol
-            .participants_page(&w.admin, w.course.id, true, search, &page)
+            .participants_page(&w.admin, w.course.id, None, search, &page)
             .await
             .unwrap()
     };
@@ -381,7 +381,7 @@ async fn the_people_of_a_course_are_read_by_name_a_page_at_a_time() {
     let page = PageRequest::default();
     let denied = w
         .enrol
-        .participants_page(&people[0], w.course.id, true, None, &page)
+        .participants_page(&people[0], w.course.id, None, None, &page)
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);

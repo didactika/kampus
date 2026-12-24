@@ -36,10 +36,12 @@
 //! decides is announced, and a listener that runs twice for the same event notifies once.
 
 use kampus_common::Timestamp;
+use kampus_enrol::{ExpiryAction, InstanceFields, Joined, Method, RequestId};
 use kampus_module::{Event, EventRun, ServiceContext};
 use kampus_notify::observers::LISTENERS;
 use kampus_progress::{RuleKind, State};
 use kampus_records::{GradeWrite, RecordFields, Source};
+use kampus_users::ProfileFields;
 use rust_decimal::Decimal;
 use serde_json::json;
 
@@ -66,6 +68,10 @@ fn services(w: &World) -> ServiceContext {
         .with(w.records.clone())
         .with(w.notify.clone())
         .with(w.progress.clone())
+        .with(w.courses.clone())
+        .with(w.enrol.clone())
+        .with(w.users.clone())
+        .with(w.identity.clone())
 }
 
 /// Runs the listener of an event name.
@@ -186,5 +192,98 @@ async fn a_state_decided_by_a_teacher_is_announced() {
     assert_eq!(inbox.notifications.len(), 1);
     assert_eq!(inbox.notifications[0].type_code, "progress.state_decided");
     assert_eq!(inbox.notifications[0].payload["state"], "done");
+    w.drop().await;
+}
+
+/// Asks to join the course with a method that waits for an approval, as a person.
+async fn ask(w: &World, name: &str, person: &kampus_access::Actor) -> RequestId {
+    let access = kampus_access::Access::new(w.db.clone(), std::sync::Arc::new(kampus_common::SystemClock));
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    let role = access
+        .campus_role_in(&mut conn, w.campus, "learner")
+        .await
+        .unwrap();
+    drop(conn);
+    let fields = InstanceFields {
+        name: name.to_owned(),
+        role: Some(role),
+        enabled: true,
+        open_from: None,
+        open_until: None,
+        default_days: None,
+        capacity: None,
+        requires_approval: true,
+        expiry_action: ExpiryAction::Suspend,
+    };
+    let instance = w
+        .enrol
+        .create_instance(&w.admin, w.course.id, Method::SelfEnrol, fields, None, None)
+        .await
+        .unwrap();
+    let joined = w.enrol.self_enrol(person, instance.id, None, None, None).await;
+    let Joined::Requested { request } = joined.unwrap() else {
+        panic!("a request");
+    };
+    request
+}
+
+#[tokio::test]
+async fn the_decision_on_a_request_is_told_once_with_its_reason_in_the_language_of_the_person() {
+    let mut w = world().await;
+    w.notify = w.notify.clone().with_modules(&[&kampus_enrol::MODULE]);
+    let fields = ProfileFields {
+        given_name: None,
+        family_name: None,
+        display_name: None,
+        language_code: Some("es".to_owned()),
+        time_zone: None,
+    };
+    w.users
+        .update_profile(&w.lea, who(&w.lea), fields, None)
+        .await
+        .unwrap();
+    let full = "The group is full until May";
+    for (person, name, approve, reason, expected) in [
+        (&w.lea, "First", false, Some(full), "enrol.request_rejected"),
+        (&w.max, "Second", true, None, "enrol.request_approved"),
+    ] {
+        for code in ["enrol.request_approved", "enrol.request_rejected"] {
+            w.notify
+                .set_preference(person, code, "email", true)
+                .await
+                .unwrap();
+        }
+        let request = ask(&w, name, person).await;
+        w.enrol
+            .decide_request(&w.admin, request, approve, reason)
+            .await
+            .unwrap();
+        let decided = event(
+            "enrol.request_decided",
+            json!({ "request": request, "course": w.course.id, "account": who(person), "approved": approve }),
+        );
+        run(&w, "notify_request_decided", &decided).await;
+        run(&w, "notify_request_decided", &decided).await;
+        let inbox = w.notify.inbox(person, false, 10, None).await.unwrap();
+        assert_eq!(inbox.notifications.len(), 1, "one decision is told once");
+        assert_eq!(inbox.notifications[0].type_code, expected);
+        assert_eq!(inbox.notifications[0].payload["reason"], json!(reason));
+    }
+    assert_eq!(w.notify.deliver(&services(&w)).await.unwrap(), 2);
+    let sent = w.email.sent();
+    let to = |address: &str| sent.iter().find(|m| m.to == [address]).unwrap();
+    let rejected = to("lea@example.org");
+    assert_eq!(
+        rejected.subject,
+        "Se ha rechazado su solicitud para unirse a un curso"
+    );
+    assert_eq!(
+        rejected.body,
+        format!("Se ha rechazado su solicitud para unirse a Physics I.\n\n{full}")
+    );
+    assert_eq!(
+        to("max@example.org").body,
+        "Your request to join Physics I has been approved. Open the campus to enter the course."
+    );
     w.drop().await;
 }

@@ -1299,7 +1299,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The members of a group with their origin */
+        /** The members of a group with their names and their origin; deleted accounts are left out */
         get: operations["get_courses_groups_id_members"];
         put?: never;
         /** Add a participant to a group by hand */
@@ -1968,7 +1968,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The enrolment instances of a course */
+        /** The enrolment instances of a course, each with how many people are enrolled through it */
         get: operations["get_enrol_courses_id_enrolment_instances"];
         put?: never;
         /** Add an enrolment instance to a course */
@@ -5517,6 +5517,71 @@ export type components = {
             /** @description A link that reads the result for a few minutes, once done. */
             url: string | null;
         };
+        /** @description An instance with how many people are enrolled through it, as the ways into a course are listed. */
+        CountedInstance: {
+            /**
+             * Format: int32
+             * @description How many enrolments it holds at most.
+             */
+            capacity: number | null;
+            /**
+             * Format: uuid
+             * @description Its course.
+             */
+            course: string;
+            /**
+             * Format: int32
+             * @description How many days an enrolment lasts when it gives no end; open when absent.
+             */
+            default_days: number | null;
+            /** @description Whether it gives participation. */
+            enabled: boolean;
+            /**
+             * Format: uint
+             * @description Its enrolments, active or not, without those of deleted accounts.
+             */
+            enrolments: number;
+            /** @description What happens when an enrolment ends. */
+            expiry_action: components["schemas"]["ExpiryAction"];
+            /** @description Whether joining needs a key. */
+            has_key: boolean;
+            /**
+             * Format: uuid
+             * @description The instance.
+             */
+            id: string;
+            /** @description Its method. */
+            method: components["schemas"]["Method"];
+            /** @description Its name, unique in the course. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When people may start joining.
+             */
+            open_from: string | null;
+            /**
+             * Format: date-time
+             * @description When people may no longer join.
+             */
+            open_until: string | null;
+            /** @description Whether joining waits for an approval. */
+            requires_approval: boolean;
+            /**
+             * Format: uuid
+             * @description The role its enrolments give.
+             */
+            role: string;
+            /**
+             * Format: uuid
+             * @description The system group it follows, for that method.
+             */
+            source: string | null;
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
+        };
         /** @description A course. */
         Course: {
             /**
@@ -6864,18 +6929,8 @@ export type components = {
              */
             file: string;
         };
-        /** @description A member of a group, once per origin. */
-        Member: {
-            /**
-             * Format: uuid
-             * @description The account.
-             */
-            account: string;
-            /** @description Where the membership comes from. */
-            origin: components["schemas"]["MemberOrigin"];
-        };
         /** @description A member of a system group, once per origin. */
-        Member2: {
+        Member: {
             /**
              * Format: uuid
              * @description The account.
@@ -7029,6 +7084,18 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description A member of a group with the name they show. */
+        NamedMember: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /** @description The name the person shows. */
+            name: string;
+            /** @description Where the membership comes from. */
+            origin: components["schemas"]["MemberOrigin"];
+        };
         /** @description A pending request with the name its person shows, as the requests of a course list it. */
         NamedRequest: {
             /**
@@ -7060,6 +7127,8 @@ export type components = {
             message: string | null;
             /** @description The name the person shows. */
             name: string;
+            /** @description Why it was decided so, when who decided said it. */
+            reason: string | null;
             /** @description Its state. */
             state: components["schemas"]["RequestState"];
         };
@@ -7406,7 +7475,7 @@ export type components = {
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page6: {
+        Page5: {
             /** @description The items of the page. */
             items: components["schemas"]["RoleMember"][];
             /** @description The cursor of the next page, absent on the last page. */
@@ -7500,8 +7569,14 @@ export type components = {
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
             /**
+             * Format: uint
+             * @description How many people are enrolled in the course, whatever the search and the status; one with several enrolments
+             *     counts once.
+             */
+            people: number;
+            /**
              * Format: int64
-             * @description How many enrolments the search finds in all.
+             * @description How many enrolments the search and the status find in all.
              */
             total: number;
         };
@@ -7989,6 +8064,8 @@ export type components = {
             instance: string;
             /** @description What they wrote. */
             message: string | null;
+            /** @description Why it was decided so, when who decided said it. */
+            reason: string | null;
             /** @description Its state. */
             state: components["schemas"]["RequestState"];
         };
@@ -14025,7 +14102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"][];
+                    "application/json": components["schemas"]["NamedMember"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16871,7 +16948,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Instance"][];
+                    "application/json": components["schemas"]["CountedInstance"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -24965,7 +25042,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page6"];
+                    "application/json": components["schemas"]["Page5"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25194,7 +25271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member2"][];
+                    "application/json": components["schemas"]["Member"][];
                 };
             };
             /** @description A problem (RFC 9457) */

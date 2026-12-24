@@ -2163,6 +2163,7 @@ dependencies = [
  "kampus-identity",
  "kampus-module",
  "kampus-settings",
+ "kampus-users",
  "schemars 1.2.3",
  "serde",
  "serde_json",

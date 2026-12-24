@@ -36,13 +36,24 @@
 
 use kampus_module::NotificationTypeDeclaration;
 
-/// Someone decided on the request of the person to join a course.
-pub const REQUEST_DECIDED: &str = "enrol.request_decided";
+/// The request of the person to join a course was approved.
+pub const REQUEST_APPROVED: &str = "enrol.request_approved";
+
+/// The request of the person to join a course was rejected.
+pub const REQUEST_REJECTED: &str = "enrol.request_rejected";
 
 /// The types of this module.
-pub const TYPES: &[NotificationTypeDeclaration] = &[NotificationTypeDeclaration {
-    code: REQUEST_DECIDED,
-    summary: "Your request to join a course was approved or rejected",
-    channels: &["inbox", "email"],
-    required: false,
-}];
+pub const TYPES: &[NotificationTypeDeclaration] = &[
+    NotificationTypeDeclaration {
+        code: REQUEST_APPROVED,
+        summary: "Your request to join a course was approved",
+        channels: &["inbox", "email"],
+        required: false,
+    },
+    NotificationTypeDeclaration {
+        code: REQUEST_REJECTED,
+        summary: "Your request to join a course was rejected",
+        channels: &["inbox", "email"],
+        required: false,
+    },
+];

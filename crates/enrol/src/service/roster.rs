@@ -34,7 +34,7 @@
 
 //! The people of a course: every enrolment, and a page of them by name for lists of any size.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kampus_access::Actor;
 use kampus_common::{PageRequest, Result};
@@ -44,10 +44,22 @@ use sqlx::Row;
 
 use super::enrolment::{COLUMNS, enrolment};
 use crate::permissions::ENROLMENT_READ;
-use crate::{Enrol, Enrolment, EnrolmentId, Participant, People, sql};
+use crate::{CountedInstance, Enrol, Enrolment, EnrolmentId, InstanceId, Participant, People, Status, sql};
 
 /// The most enrolments one read of the participants gives.
 pub const ROSTER_LIMIT: u32 = 500;
+
+/// An enrolment as a course counts and lists it.
+struct Enrolled {
+    /// The enrolment.
+    id: uuid::Uuid,
+    /// Its instance.
+    instance: InstanceId,
+    /// Its account.
+    account: AccountId,
+    /// Its status.
+    status: Status,
+}
 
 impl Enrol {
     /// Fails unless the actor may read the enrolments of a course.
@@ -128,9 +140,59 @@ impl Enrol {
         Ok((people, next))
     }
 
-    /// A page of the enrolments of a course ordered by the names their people show, those whose name has every word of a
-    /// search when there is one, ignoring case and accents, with how many there are in all. Deleted accounts are left
-    /// out.
+    /// The instances of a course, oldest first, each with how many people are enrolled through it; needs
+    /// `enrol.instance.manage`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Enrol::instances`].
+    pub async fn counted_instances(&self, actor: &Actor, course: CourseId) -> Result<Vec<CountedInstance>> {
+        let instances = self.instances(actor, course).await?;
+        let enrolled = self.enrolled(course).await?;
+        let mut counts: HashMap<InstanceId, usize> = HashMap::new();
+        for line in &enrolled {
+            *counts.entry(line.instance).or_default() += 1;
+        }
+        Ok(instances
+            .into_iter()
+            .map(|instance| CountedInstance {
+                enrolments: counts.get(&instance.id).copied().unwrap_or_default(),
+                instance,
+            })
+            .collect())
+    }
+
+    /// Every enrolment of a course without those of deleted accounts, with what counting and listing them needs.
+    async fn enrolled(&self, course: CourseId) -> Result<Vec<Enrolled>> {
+        let lines: Vec<Enrolled> = sqlx::query(sql(format!(
+            "select e.id, e.instance_id, e.account_id, e.status from {} e join {} i on i.id = e.instance_id
+             where i.course_id = $1",
+            self.table("enrolment"),
+            self.table("instance")
+        )))
+        .bind(course.as_uuid())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .iter()
+        .map(|r| Enrolled {
+            id: r.get("id"),
+            instance: InstanceId::from_uuid(r.get("instance_id")),
+            account: AccountId::from_uuid(r.get("account_id")),
+            status: Status::read(r.get("status")),
+        })
+        .collect();
+        let accounts: Vec<AccountId> = lines.iter().map(|line| line.account).collect();
+        let deleted = self.users.deleted_among(&accounts).await?;
+        Ok(lines
+            .into_iter()
+            .filter(|line| !deleted.contains(&line.account))
+            .collect())
+    }
+
+    /// A page of the enrolments of a course ordered by the names their people show: those of a status when one is given,
+    /// whose name has every word of a search when there is one, ignoring case and accents, with how many there are in
+    /// all and how many people the course has. Deleted accounts are left out.
     ///
     /// # Errors
     ///
@@ -139,26 +201,18 @@ impl Enrol {
         &self,
         actor: &Actor,
         course: CourseId,
-        active_only: bool,
+        status: Option<Status>,
         search: Option<&str>,
         page: &PageRequest,
     ) -> Result<People> {
         self.require_reading(actor, course).await?;
-        let lines: Vec<(uuid::Uuid, AccountId)> = sqlx::query(sql(format!(
-            "select e.id, e.account_id from {} e join {} i on i.id = e.instance_id
-             where i.course_id = $1 and ($2::timestamptz is null or {})",
-            self.table("enrolment"),
-            self.table("instance"),
-            super::participation::active("$2")
-        )))
-        .bind(course.as_uuid())
-        .bind(active_only.then(|| self.now().as_offset_date_time()))
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?
-        .iter()
-        .map(|r| (r.get("id"), AccountId::from_uuid(r.get("account_id"))))
-        .collect();
+        let enrolled = self.enrolled(course).await?;
+        let people: HashSet<AccountId> = enrolled.iter().map(|line| line.account).collect();
+        let lines: Vec<(uuid::Uuid, AccountId)> = enrolled
+            .iter()
+            .filter(|line| status.is_none_or(|status| line.status == status))
+            .map(|line| (line.id, line.account))
+            .collect();
         let found = self.users.page_by_name(&lines, search, page).await?;
         let mut enrolments = self
             .enrolments_by_id(found.lines.iter().map(|line| line.key).collect())
@@ -176,6 +230,7 @@ impl Enrol {
                 .collect(),
             next: found.next,
             total: found.total,
+            people: people.len(),
         })
     }
 

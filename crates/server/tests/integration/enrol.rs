@@ -160,7 +160,7 @@ async fn a_request_to_join_waits_for_its_approval() {
             &format!("/api/v1/enrol/enrolment-requests/{request}/decision"),
             Some(&admin),
             &[],
-            Some(json!({ "approve": true })),
+            Some(json!({ "approve": true, "reason": "Welcome" })),
         )
         .await;
     assert_eq!(decided.status, StatusCode::OK, "{}", decided.body);
@@ -169,6 +169,19 @@ async fn a_request_to_join_waits_for_its_approval() {
         .call(Method::GET, &participants, Some(&admin), &[], None)
         .await;
     assert_eq!(listed.body.as_array().unwrap().len(), 1, "approving enrolled her");
+    site.deliver_events().await;
+    let inbox = site
+        .call(Method::GET, "/api/v1/notify/inbox", Some(&bea), &[], None)
+        .await;
+    let told: Vec<_> = inbox.body["notifications"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["type"] == "enrol.request_approved")
+        .collect();
+    assert_eq!(told.len(), 1, "{}", inbox.body);
+    assert_eq!(told[0]["payload"]["course"], json!(course));
+    assert_eq!(told[0]["payload"]["reason"], "Welcome");
     site.drop().await;
 }
 

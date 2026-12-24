@@ -57,6 +57,7 @@ fn request(row: &PgRow) -> Request {
             .get::<Option<uuid::Uuid>, _>("group_id")
             .map(GroupId::from_uuid),
         state: RequestState::read(row.get::<String, _>("state").as_str()),
+        reason: row.get("reason"),
         created_at: instant(row, "created_at").unwrap_or_else(|| {
             kampus_common::Timestamp::from_offset_date_time(time::OffsetDateTime::UNIX_EPOCH)
         }),
@@ -93,7 +94,7 @@ impl Enrol {
             .require_while_frozen(actor, REQUEST_DECIDE, scope)
             .await?;
         let rows = sqlx::query(sql(format!(
-            "select r.id, r.instance_id, r.account_id, r.message, r.group_id, r.state, r.created_at
+            "select r.id, r.instance_id, r.account_id, r.message, r.group_id, r.state, r.reason, r.created_at
              from {} r join {} i on i.id = r.instance_id where i.course_id = $1 and r.state = 'pending'
              order by r.created_at, r.id",
             self.table("request"),
@@ -231,7 +232,7 @@ impl Enrol {
     async fn request_in(&self, conn: &mut PgConnection, id: RequestId, lock: bool) -> Result<Request> {
         let lock = if lock { " for update" } else { "" };
         sqlx::query(sql(format!(
-            "select id, instance_id, account_id, message, group_id, state, created_at from {} where id = $1{lock}",
+            "select id, instance_id, account_id, message, group_id, state, reason, created_at from {} where id = $1{lock}",
             self.table("request")
         )))
         .bind(id.as_uuid())

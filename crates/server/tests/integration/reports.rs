@@ -168,8 +168,12 @@ async fn the_people_of_a_course_and_its_reports_are_read_by_name_a_page_at_a_tim
 
     let identity = site.context.service::<kampus_identity::Identity>().unwrap();
     identity.erase_account(oscar.parse().unwrap()).await.unwrap();
-    for (path, list) in [(&people, "items"), (&of_grades, "rows"), (&of_progress, "rows")] {
-        let left = read(path, "active=true").await;
+    for (path, list, query) in [
+        (&people, "items", "status=active"),
+        (&of_grades, "rows", "active=true"),
+        (&of_progress, "rows", "active=true"),
+    ] {
+        let left = read(path, query).await;
         assert_eq!(
             names(&left[list]),
             ["Ana Pérez"],
@@ -224,5 +228,63 @@ async fn the_participants_of_a_course_go_on_where_the_link_header_says() {
     let rest = format!("/enrol/courses/{course}/participants");
     let rest = site.done(&admin, Method::GET, &rest, None).await;
     assert_eq!(rest.as_array().unwrap().len(), 2, "{rest}");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_counts_its_people_by_status_and_way_in_and_names_those_of_its_groups() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.open_course(&admin).await;
+    let (ana, _) = named(&site, &admin, &course, "one@example.org", "Ana Pérez").await;
+    let (oscar, _) = named(&site, &admin, &course, "two@example.org", "Óscar Núñez").await;
+    let groups = format!("/courses/courses/{course}/groups");
+    let lab = site
+        .done(&admin, Method::POST, &groups, Some(json!({ "name": "Lab A" })))
+        .await;
+    let members = format!("/courses/groups/{}/members", lab["id"].as_str().unwrap());
+    for account in [&ana, &oscar] {
+        let member = json!({ "account": account });
+        site.done(&admin, Method::POST, &members, Some(member)).await;
+    }
+    let read = async |path: String| site.done(&admin, Method::GET, &path, None).await;
+    let people = format!("/enrol/courses/{course}/people");
+    let ways = format!("/enrol/courses/{course}/enrolment-instances");
+    let enrolled = async || {
+        let ways = read(ways.clone()).await;
+        let ways = ways.as_array().unwrap().iter();
+        ways.map(|way| way["enrolments"].as_u64().unwrap()).sum::<u64>()
+    };
+
+    let everyone = read(people.clone()).await;
+    let of_oscar = everyone["items"][1]["id"].as_str().unwrap();
+    let suspended = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/enrol/enrolments/{of_oscar}"),
+            Some(&admin),
+            &[("if-match", "\"1\"")],
+            Some(json!({ "status": "suspended" })),
+        )
+        .await;
+    assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.body);
+    for (query, expected) in [
+        ("status=active", &["Ana Pérez"][..]),
+        ("status=suspended", &["Óscar Núñez"][..]),
+        ("status=suspended&search=ana", &[][..]),
+    ] {
+        let found = read(format!("{people}?{query}")).await;
+        assert_eq!(names(&found["items"]), expected, "{query}: {found}");
+        assert_eq!(found["total"], expected.len());
+        assert_eq!(found["people"], 2, "whatever the filter");
+    }
+    assert_eq!(names(&read(members.clone()).await), ["Ana Pérez", "Óscar Núñez"]);
+    assert_eq!(enrolled().await, 2);
+
+    let identity = site.context.service::<kampus_identity::Identity>().unwrap();
+    identity.erase_account(ana.parse().unwrap()).await.unwrap();
+    assert_eq!(names(&read(members.clone()).await), ["Óscar Núñez"]);
+    assert_eq!(enrolled().await, 1, "a deleted account counts nowhere");
+    assert_eq!(read(people).await["people"], 1);
     site.drop().await;
 }

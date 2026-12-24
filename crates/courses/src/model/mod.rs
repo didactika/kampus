@@ -465,6 +465,16 @@ pub struct Member {
     pub origin: MemberOrigin,
 }
 
+/// A member of a group with the name they show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct NamedMember {
+    /// The member.
+    #[serde(flatten)]
+    pub member: Member,
+    /// The name the person shows.
+    pub name: String,
+}
+
 /// A group set of a course.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GroupSet {

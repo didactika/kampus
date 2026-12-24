@@ -354,6 +354,7 @@ fn who(actor: &Actor) -> Option<uuid::Uuid> {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() {
     let w = world().await;
     let a = w.add_page(&w.first, "A").await;

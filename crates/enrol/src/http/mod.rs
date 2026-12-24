@@ -62,9 +62,9 @@ pub const OPERATIONS: &[&[Operation]] = &[ENROL, references::OPERATIONS];
 const ENROL: &[Operation] = &[
     Operation::get(
         "/courses/{id}/enrolment-instances",
-        "The enrolment instances of a course",
+        "The enrolment instances of a course, each with how many people are enrolled through it",
     )
-    .returns::<Vec<crate::Instance>>(),
+    .returns::<Vec<crate::CountedInstance>>(),
     Operation::post(
         "/courses/{id}/enrolment-instances",
         "Add an enrolment instance to a course",
@@ -316,9 +316,9 @@ struct Filter {
 /// Which page of the people of a course to read.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct PeopleQuery {
-    /// Only those who take part now.
+    /// Only the enrolments of this status.
     #[serde(default)]
-    active: bool,
+    status: Option<crate::Status>,
     /// The words their names have.
     #[serde(default)]
     search: Option<String>,
@@ -338,7 +338,7 @@ async fn instances(
 ) -> ApiResult<Response> {
     let course: CourseId = id(&course)?;
     let actor = shared.acting(&caller, INSTANCE_MANAGE, course).await?;
-    Ok(Json(shared.enrol()?.instances(actor, course).await?).into_response())
+    Ok(Json(shared.enrol()?.counted_instances(actor, course).await?).into_response())
 }
 
 /// Adds an instance to a course.
@@ -558,7 +558,7 @@ async fn people(
     let page = PageRequest::new(query.limit, query.after.as_deref())?;
     let found = shared
         .enrol()?
-        .participants_page(actor, course, query.active, query.search.as_deref(), &page)
+        .participants_page(actor, course, query.status, query.search.as_deref(), &page)
         .await?;
     Ok(Json(found).into_response())
 }

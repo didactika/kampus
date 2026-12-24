@@ -278,6 +278,16 @@ pub struct Participant {
     pub name: String,
 }
 
+/// An instance with how many people are enrolled through it, as the ways into a course are listed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct CountedInstance {
+    /// The instance.
+    #[serde(flatten)]
+    pub instance: Instance,
+    /// Its enrolments, active or not, without those of deleted accounts.
+    pub enrolments: usize,
+}
+
 /// A page of the people of a course.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct People {
@@ -285,8 +295,11 @@ pub struct People {
     pub items: Vec<Participant>,
     /// The cursor of the next page, absent on the last page.
     pub next: Option<Cursor>,
-    /// How many enrolments the search finds in all.
+    /// How many enrolments the search and the status find in all.
     pub total: i64,
+    /// How many people are enrolled in the course, whatever the search and the status; one with several enrolments
+    /// counts once.
+    pub people: usize,
 }
 
 /// A pending request with the name its person shows, as the requests of a course list it.
@@ -368,6 +381,8 @@ pub struct Request {
     pub group: Option<GroupId>,
     /// Its state.
     pub state: RequestState,
+    /// Why it was decided so, when who decided said it.
+    pub reason: Option<String>,
     /// When it was made.
     pub created_at: Timestamp,
 }
