@@ -53,6 +53,7 @@ const MOVED: readonly { readonly from: string; readonly tab?: string; readonly t
   { from: ADMIN_COURSE, tab: "permissions", to: "/courses/:course/permissions" },
   { from: ADMIN_COURSE, tab: "activity", to: "/courses/:course/log" },
   { from: ADMIN_COURSE, to: "/courses/:course/settings" },
+  { from: "/courses/:course/content", to: "/courses/:course?edit" },
 ];
 
 const config: NextConfig = {

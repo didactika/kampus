@@ -40,7 +40,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { courseTab, enrol, expectAccessible, firstCourse, moreOfCourse, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { act, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, self, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 /** An id nothing has. */
 const NOTHING = "00000000-0000-7000-8000-000000000000";
@@ -135,4 +135,103 @@ test("the addresses a course had in the administration lead to its tabs", async 
     expect(new URL(page.url()).pathname, before).toBe(`/courses/${course}${now.split("?")[0]!}`);
     if (now.includes("tab=permissions")) await expect(page).toHaveURL(/tab=permissions/);
   }
+});
+
+test("the index of a course goes with the person from one activity to another, and stays open or closed as they leave it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const course = await firstCourse(page);
+  const index = page.getByRole("navigation", { name: t("course.index") });
+  const button = page.getByRole("button", { name: t("course.index") });
+  await expect(index).toBeVisible();
+  const activities = index.locator(`a[href^="/courses/${course}/activities/"]`);
+  test.skip((await activities.count()) < 2, "the course has fewer than two activities");
+  await activities.first().click();
+  await expect(activities.first()).toHaveAttribute("aria-current", "page", SOON);
+  await activities.nth(1).click();
+  await expect(activities.nth(1)).toHaveAttribute("aria-current", "page", SOON);
+  await expect(activities.first()).not.toHaveAttribute("aria-current", "page");
+  await expectAccessible(page);
+
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(index).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(button).toBeVisible();
+  await expect(index).toHaveCount(0);
+  await button.click();
+  await expect(index).toBeVisible();
+
+  // Pages that are not of the content have no index, and no button for it.
+  await courseTab(page, "grades").click();
+  await expect(page).toHaveURL(/\/grades$/, SOON);
+  await expect(button).toHaveCount(0);
+
+  // On a narrow window it opens over the page and goes away once an activity is chosen.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/courses/${course}`);
+  await expect(index).toHaveCount(0);
+  await button.click();
+  await expect(index).toBeVisible();
+  await activities.first().click();
+  await expect(page).toHaveURL(/\/activities\//, SOON);
+  await expect(index).toHaveCount(0);
+});
+
+test("the content of a course is edited where it is read: named in place, hidden, moved to another section and dragged", async ({ page, undo }) => {
+  test.setTimeout(120_000);
+  const word = stamp();
+  const { campus } = await self(page);
+  const [category] = await read<readonly { readonly id: string }[]>(page, `/courses/campuses/${campus}/categories`);
+  const { id } = await change<{ readonly id: string }>(page, "POST", `/courses/categories/${category!.id}/courses`, { short_name: `E2E-${word}`, full_name: `E2E course ${word}` });
+  undo(async () => {
+    const { version } = await read<{ readonly version: number }>(page, `/courses/courses/${id}`);
+    await change(page, "PUT", `/courses/courses/${id}/state`, { to: "deletion_scheduled" }, { "If-Match": `"${version}"` });
+  });
+  const section = (title: string) => change<{ readonly id: string }>(page, "POST", `/courses/courses/${id}/sections`, { title });
+  const [one, two] = [await section("One"), await section("Two")];
+  const add = (title: string) => change<{ readonly id: string }>(page, "POST", `/activities/sections/${one.id}/course-modules`, { type: "activities.page", title, settings: {} });
+  await add("First");
+  await add("Second");
+  type Module = { readonly title: string; readonly section: string; readonly visibility: { readonly mode: string } };
+  const modules = () => read<readonly Module[]>(page, `/activities/courses/${id}/course-modules`);
+  const inside = async (of: string) => (await modules()).filter((module) => module.section === of).map((module) => module.title);
+  const list = (name: string) => page.getByRole("list", { name: t("builder.modules.of", { name }), exact: true });
+
+  await page.goto(`/courses/${id}`);
+  await editMode(page).check();
+  await expect(list("One")).toBeVisible(SOON);
+  await expectAccessible(page);
+
+  // Named in place with the keyboard, and left as it was with Escape.
+  await list("One").getByRole("button", { name: t("builder.rename", { name: "First" }) }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Nothing");
+  await page.keyboard.press("Escape");
+  await expect(list("One").getByRole("link", { name: "First", exact: true })).toBeVisible();
+  await list("One").getByRole("button", { name: t("builder.rename", { name: "First" }) }).click();
+  await page.keyboard.type("Welcome");
+  await page.keyboard.press("Enter");
+  await expect(list("One").getByRole("link", { name: "Welcome", exact: true })).toBeVisible(SOON);
+  await expect.poll(() => inside(one.id)).toEqual(["Welcome", "Second"]);
+
+  await act(list("One"), "Welcome", "builder.hide");
+  await expect.poll(async () => (await modules()).find((module) => module.title === "Welcome")!.visibility.mode, SOON).toBe("hidden");
+  await expect(list("One").getByText(t("builder.hidden"))).toBeVisible(SOON);
+
+  await act(list("One"), "Welcome", "builder.move");
+  const moving = page.getByRole("dialog", { name: t("builder.move.title", { name: "Welcome" }) });
+  await moving.getByRole("combobox", { name: t("builder.move.where") }).click();
+  await page.getByRole("option", { name: "Two", exact: true }).click();
+  await moving.getByRole("button", { name: t("builder.move.do"), exact: true }).click();
+  await expect.poll(() => inside(two.id), SOON).toEqual(["Welcome"]);
+  await expect(list("Two").getByRole("link", { name: "Welcome", exact: true })).toBeVisible(SOON);
+
+  await list("One").getByRole("listitem").filter({ hasText: "Second" }).dragTo(list("Two").getByRole("listitem").first());
+  await expect.poll(() => inside(two.id), SOON).toEqual(["Second", "Welcome"]);
+
+  // The blocks around the content are arranged in the same mode, and the course is read again without it.
+  await expect(page.getByRole("toolbar", { name: t("editmode.label") })).toBeVisible();
+  await editMode(page).uncheck();
+  await expect(list("Two")).toHaveCount(0);
 });

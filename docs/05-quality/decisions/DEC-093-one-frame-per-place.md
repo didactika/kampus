@@ -14,6 +14,7 @@ status: accepted
 - Decision:
   - **A frame per place.** A course, an activity and the administration each have a head and tabs that stay on all their pages. The tabs show what the person may use; what is used less is in *More*. No page of a place has a way back.
   - **One edit mode.** One switch turns the page of a course into its editor, the content and the blocks alike. The editor on a page of its own is retired.
+  - **The summary is told once.** The head of the first page of a course has its summary and its dates, so the widget that tells them is no longer required nor placed by default; the content is the one required widget of a course.
   - **The settings of a course are of the course.** They are a tab of it, for whoever may change them, and the administration leads there.
   - **An index at the side** of the course and its activities, open or closed as the person left it.
   - **The person's courses apart from the catalogue,** with a star and hiding, which are of the person and private to them.

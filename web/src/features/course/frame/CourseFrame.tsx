@@ -56,8 +56,9 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { stateTone } from "../../admin/courses/words";
 import { WithinFrame } from "../../shell/WithinFrame";
 import { categoryHome, courseHome } from "../../view-as/place";
-import { ViewAsDialog } from "../../view-as/ViewAsDialog";
-import { courseHref, type CoursePlaces, placeOf } from "./tabs";
+import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
+import { IndexButton } from "./IndexState";
+import { courseHref, type CoursePlaces, READING, placeOf } from "./tabs";
 
 /** The props of `CourseFrame`. */
 export interface CourseFrameProps {
@@ -73,7 +74,10 @@ export interface CourseFrameProps {
 /** `<CourseFrame course={course} trail={trail} places={coursePlaces(can)} viewsAs>{the page}</CourseFrame>` */
 export function CourseFrame({ course, trail, places, viewsAs, children }: CourseFrameProps) {
   const { t } = useI18n();
-  const parts = useSelectedLayoutSegments();
+  const segments = useSelectedLayoutSegments();
+  // The first page and the activities share the index of the course, in a group of pages that is no part of the address.
+  const reading = segments[0] === READING;
+  const parts = reading ? segments.slice(1) : segments;
   const current = placeOf(parts);
   const [viewing, setViewing] = useState(false);
   const first = parts.length === 0;
@@ -92,6 +96,7 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
           ))}
         </Breadcrumbs>
         <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1.5, rowGap: 0.5, mb: course.enters ? 1 : 0 }}>
+          {reading && course.enters ? <IndexButton /> : null}
           {first ? (
             <Typography variant="h2" component="h1">
               {course.full_name}

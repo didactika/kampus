@@ -77,6 +77,9 @@ const MATERIAL_RULES: readonly string[] = ["manual", "view"];
 /** The tabs of the dialog. */
 const TABS = ["general", "access", "completion"] as const;
 
+/** A tab of the dialog. */
+export type ModuleTab = (typeof TABS)[number];
+
 /** The file of a material, or null when it has none. */
 async function fileOf(address: string): Promise<{ readonly name: string } | null> {
   try {
@@ -94,16 +97,18 @@ export interface ModuleDialogProps {
   readonly module: CourseModule | null;
   readonly type: ModuleType | undefined;
   readonly refer: Referable;
+  /** The tab it opens in; the general one unless told. */
+  readonly start?: ModuleTab;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }
 
 /** `<ModuleDialog module={module} type={type} refer={…} onClose={close} onSaved={refresh} />` */
-export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDialogProps) {
+export function ModuleDialog({ module, type, refer, start = "general", onClose, onSaved }: ModuleDialogProps) {
   const { t } = useI18n();
   const { busy, run, problems, forget } = useAction({ otherwise: t("builder.failed") });
   const id = useId();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("general");
+  const [tab, setTab] = useState<ModuleTab>(start);
   const [draft, setDraft] = useState({ title: "", shown: true, listed: true, settings: {} as Readonly<Record<string, unknown>> });
   const [version, setVersion] = useState(0);
   /** What the person changed of the access and of the rules; nothing while they are as the course has them. */
@@ -118,7 +123,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
   // Only another course module starts the draft again: a refresh of the page while it is open keeps what is typed.
   useEffect(() => {
     if (!module) return;
-    setTab("general");
+    setTab(start);
     setDraft({ title: module.title, shown: module.visibility.mode !== "hidden", listed: module.on_course_page, settings: { ...(module.settings as Record<string, unknown>) } });
     setVersion(module.version);
     setAccess(null);
@@ -156,7 +161,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
 
   return (
     <FormDialog open={module !== null} title={module ? t("builder.module.edit", { name: module.title }) : ""} submit={t("builder.module.save")} busy={busy} ready={Boolean(draft.title.trim())} maxWidth="md" onSubmit={() => void save()} onClose={onClose}>
-      <Tabs value={tab} onChange={(_, next: (typeof TABS)[number]) => setTab(next)} aria-label={t("builder.module.tabs")} sx={{ position: "sticky", top: 0, zIndex: 1, bgcolor: "background.paper" }}>
+      <Tabs value={tab} onChange={(_, next: ModuleTab) => setTab(next)} aria-label={t("builder.module.tabs")} sx={{ position: "sticky", top: 0, zIndex: 1 }}>
         {TABS.map((value) => (
           <Tab key={value} value={value} id={`${id}-${value}`} aria-controls={`${id}-panel`} label={t(`builder.module.${value}`)} />
         ))}

@@ -51,6 +51,8 @@ import { IconTile } from "../../components/IconTile/index";
 export interface SectionCardProps {
   /** Its title. */
   readonly title: ReactNode;
+  /** Its name for assistive technology, when its title holds more than a text, such as a way to change it. */
+  readonly label?: string;
   /** What it is for, under its title. */
   readonly lead?: ReactNode;
   /** An icon by its title. */
@@ -63,7 +65,7 @@ export interface SectionCardProps {
 }
 
 /** `<SectionCard title="Sessions" lead="…">{list}</SectionCard>` */
-export function SectionCard({ title, lead, icon, actions, dense = false, children }: SectionCardProps) {
+export function SectionCard({ title, label, lead, icon, actions, dense = false, children }: SectionCardProps) {
   const id = useId();
   return (
     <Card component="section" aria-labelledby={id}>
@@ -71,7 +73,7 @@ export function SectionCard({ title, lead, icon, actions, dense = false, childre
         <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1.5, rowGap: 1, mb: lead ? 0.5 : dense ? 1.5 : 2.5 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: "1 1 14rem", minInlineSize: 0 }}>
             {icon ? <IconTile name={icon} size="small" /> : null}
-            <Typography id={id} variant={dense ? "h4" : "h3"} component="h2" sx={{ flex: 1, minInlineSize: 0 }}>
+            <Typography id={id} aria-label={label} variant={dense ? "h4" : "h3"} component="h2" sx={{ flex: 1, minInlineSize: 0 }}>
               {title}
             </Typography>
           </Stack>
