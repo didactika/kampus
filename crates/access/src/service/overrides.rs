@@ -221,4 +221,75 @@ impl Access {
             .await
             .map_err(kampus_db::classify)
     }
+
+    /// Gives a scope that was just made the overrides of another of the same campus, as the copy of an activity needs,
+    /// and records each. What takes a permission away always goes with the copy, so it opens nothing; what gives one
+    /// goes only when the person who copies could give it there.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn copy_overrides_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        source: ScopeId,
+        target: ScopeId,
+    ) -> Result<()> {
+        let rows = sqlx::query(sql(format!(
+            "select o.role_id, o.permission_code, o.value, cardinality(p.risks) > 0 as risky from {} o
+             join {} p on p.code = o.permission_code and p.retired_at is null
+             where o.scope_id = $1 order by o.role_id, o.permission_code",
+            self.table("permission_override"),
+            self.table("permission")
+        )))
+        .bind(source.as_uuid())
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let gives = self
+            .evaluate(&mut *conn, actor, OVERRIDE_UPDATE, target, false)
+            .await?
+            .allowed;
+        let gives_risky = gives
+            && self
+                .evaluate(&mut *conn, actor, OVERRIDE_RISKY, target, false)
+                .await?
+                .allowed;
+        for row in &rows {
+            let role = RoleId::from_uuid(row.get("role_id"));
+            let permission: String = row.get("permission_code");
+            let value: Value = row.get::<String, _>("value").parse()?;
+            let may = if row.get("risky") { gives_risky } else { gives };
+            if value == Value::Allow && !may {
+                continue;
+            }
+            self.write_override_in(&mut *conn, target, role, &permission, Some(value))
+                .await?;
+            let key = format!("{target}/{role}/{permission}");
+            self.record(
+                &mut *conn,
+                principal(actor),
+                "permission_override",
+                &key,
+                None,
+                Some(json!(value)),
+            )
+            .await?;
+            let told = Told {
+                code: OVERRIDE_CHANGED,
+                scope: target,
+                actor: principal(actor),
+                object: role.as_uuid(),
+                payload: json!({
+                    "scope": target, "role": role, "permission": permission, "before": null, "value": value,
+                }),
+            };
+            self.tell(&mut *conn, told).await?;
+        }
+        Ok(())
+    }
 }
