@@ -160,6 +160,8 @@ pub enum Follows {
     Title(usize),
     /// One of its settings, by its key.
     Setting(&'static str),
+    /// One of its settings that is an instant, by its key: nothing while it has none.
+    Instant(&'static str),
     /// The instant it last changed.
     Change,
 }

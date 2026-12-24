@@ -45,7 +45,7 @@ use serde::Serialize;
 
 use crate::analysis::Analysis;
 use crate::equivalence::State;
-use crate::model::{Model, Note, NoteState};
+use crate::model::{LogicState, Model, Note, NoteState};
 use crate::write::{Form, Written};
 
 pub use brief::Brief;
@@ -101,8 +101,11 @@ pub struct Function {
     pub name: String,
     /// The file that has it.
     pub file: String,
-    /// Whether it is written.
-    pub written: bool,
+    /// How far it is.
+    pub state: LogicState,
+    /// Why it stops where it does; empty when it is written.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub why: String,
 }
 
 /// What was converted and what is left.
@@ -142,7 +145,7 @@ pub fn report(analysis: &Analysis, model: &Model, written: &Written, form: Form,
             .collect()
     };
     let files = files::states(analysis, model, written, form);
-    let estimate = estimate::estimate(analysis, model, written, &files);
+    let estimate = estimate::estimate(analysis, model, written, form, &files);
     Report {
         brief: brief::brief(analysis, model, written, form, &estimate),
         plugin: Subject {
@@ -162,12 +165,14 @@ pub fn report(analysis: &Analysis, model: &Model, written: &Written, form: Form,
         functions: model
             .pieces
             .iter()
+            .filter(|_| form == Form::Native)
             .map(|piece| Function {
                 source: piece.source.clone(),
                 place: format!("{}:{}", piece.file, piece.line),
                 name: piece.name.clone(),
                 file: format!("src/service/{}.rs", piece.module),
-                written: false,
+                state: piece.logic.state,
+                why: piece.logic.why.clone(),
             })
             .collect(),
         to_do: notes(NoteState::Do),

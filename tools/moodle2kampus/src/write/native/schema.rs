@@ -46,15 +46,16 @@ pub(super) fn write(files: &mut Crate<'_>) {
     } else {
         "the upgrade steps of its schema. Its queries live with the service that runs them"
     };
-    let life = if files.hooks.is_some() {
-        "pub mod kept;\n"
-    } else {
+    let kept_life = files.hooks.as_ref().map_or("", |_| "pub mod kept;\n");
+    let rows = if super::rows::read(model).is_empty() {
         ""
+    } else {
+        "pub mod rows;\n"
     };
     files.rust(
         "src/db/mod.rs",
         &format!("The database of the plugin: {kept}"),
-        &format!("{life}pub mod steps;\n\npub use steps::STEPS;\n"),
+        &format!("{kept_life}{rows}pub mod steps;\n\npub use steps::STEPS;\n"),
     );
     if model.tables.is_empty() && model.steps.is_empty() {
         files.rust(
@@ -108,20 +109,7 @@ pub(super) fn write(files: &mut Crate<'_>) {
             .any(|t| t.columns.iter().any(|c| c.reference.is_some()));
         steps.push_str(&step(position + 2, &later.name, &inside));
     }
-    let whole = format!("{body}{steps}");
-    let mut used = vec!["Change", "Column"];
-    for (name, mark) in [
-        ("ColumnDefault", "ColumnDefault::"),
-        ("ForeignKey", "refers("),
-        ("Index", "Index {"),
-        ("OnDelete", "OnDelete::"),
-        ("Table", "Table {"),
-        ("Type", "Type::"),
-    ] {
-        if whole.contains(mark) {
-            used.push(name);
-        }
-    }
+    let used = used(&format!("{body}{steps}"));
     let helper = if references {
         "/// A foreign key to the `id` of a table; without a module, of this plugin.\nconst fn refers(columns: &'static \
          [&'static str], module: Option<&'static str>, table: &'static str, on_delete: OnDelete) -> ForeignKey {\n    \
@@ -139,6 +127,24 @@ pub(super) fn write(files: &mut Crate<'_>) {
             used.join(", ")
         ),
     );
+}
+
+/// What the steps use of the crate of the database.
+fn used(steps: &str) -> Vec<&'static str> {
+    let mut used = vec!["Change", "Column"];
+    for (name, mark) in [
+        ("ColumnDefault", "ColumnDefault::"),
+        ("ForeignKey", "refers("),
+        ("Index", "Index {"),
+        ("OnDelete", "OnDelete::"),
+        ("Table", "Table {"),
+        ("Type", "Type::"),
+    ] {
+        if steps.contains(mark) {
+            used.push(name);
+        }
+    }
+    used
 }
 
 /// A step.

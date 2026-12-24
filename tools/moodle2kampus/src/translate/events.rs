@@ -119,7 +119,7 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts, tables: &[Table
 }
 
 /// The name of a field of a payload: what it names, without `_id`.
-pub(super) fn field(key: &str) -> String {
+pub(crate) fn field(key: &str) -> String {
     let named = name::field(key, true);
     named.strip_suffix("_id").map_or(named.clone(), ToOwned::to_owned)
 }

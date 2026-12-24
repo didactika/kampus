@@ -91,7 +91,7 @@ fn the_estimate_counts_what_is_left() {
     assert!(estimate.hours_from <= estimate.hours_to);
     let minutes: Vec<usize> = estimate.left.iter().map(|p| p.minutes).collect();
     assert!(minutes.is_sorted_by(|a, b| a >= b));
-    assert_eq!(estimate.functions_written, 0);
+    assert!(estimate.functions_written > 0 && estimate.functions_written < estimate.functions);
 }
 
 #[test]
@@ -165,4 +165,36 @@ fn who_decides_reads_what_is_ready_what_is_lost_and_what_is_left() {
     let said = report::markdown(&whole);
     let at = |title: &str| said.find(title).unwrap();
     assert!(at("What people lose") < at("## In detail") && at("## In detail") < at("## Files"));
+}
+
+#[test]
+fn what_is_true_of_several_things_is_told_once() {
+    let done = converted(&fixture("local_loans"));
+    let told: Vec<_> = done
+        .report
+        .to_check
+        .iter()
+        .filter(|n| n.text.starts_with("These have a foreign key now"))
+        .collect();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].list.len(), 4);
+    assert!(
+        told[0].list[0]
+            .text
+            .starts_with("local_loans_loan.itemid: select t.id")
+    );
+}
+
+#[test]
+fn a_type_no_campus_installs_yet_is_said_first() {
+    let options = Options {
+        write: write::Options {
+            form: write::Form::Installable,
+            ..write::Options::default()
+        },
+        ..Options::default()
+    };
+    let done = convert(&fixture("mod_checklist"), &options).unwrap();
+    let verdict = done.report.brief.verdict;
+    assert!(verdict.starts_with("No campus can install it"), "{verdict}");
 }

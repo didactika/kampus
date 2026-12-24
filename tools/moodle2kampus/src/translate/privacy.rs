@@ -100,27 +100,20 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts, tables: &[Table
         let declared = said.iter().find(|(name, _)| *name == table.source);
         if columns.is_empty() {
             if declared.is_some() {
-                context.notes.push(Note::to_do(
-                    FILE,
-                    0,
-                    format!(
-                        "{} holds personal data and no column of it names a person: export and erase it by what it belongs to.",
-                        table.name
-                    ),
-                ));
+                context.notes.push(
+                    Note::to_do(
+                        FILE,
+                        0,
+                        "These hold personal data and no column of them names a person: export and erase \
+                     them by what they belong to.",
+                    )
+                    .of(table.name.clone()),
+                );
             }
             continue;
         }
         if declared.is_none() {
-            context.notes.push(Note::check(
-                super::schema::FILE,
-                0,
-                format!(
-                    "{} names people in {} and the plugin did not say it: it is exported and erased with the rest.",
-                    table.name,
-                    columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", ")
-                ),
-            ));
+            context.notes.push(Note::check(super::schema::FILE, 0, "These name people and the plugin did not say it: they are exported and erased with the rest.").of(format!("{}: {}", table.name, columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "))));
         }
         let key = declared.and_then(|(_, key)| key.clone()).unwrap_or_default();
         let otherwise = if table.comment.is_empty() {

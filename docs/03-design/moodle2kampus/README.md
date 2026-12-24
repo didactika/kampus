@@ -25,6 +25,7 @@ cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin
 | Analysis | `src/analysis` | What the plugin says of itself, the role of each file, its functions, classes and callbacks, and every use of the platform with its file, its line and its equivalence |
 | Model | `src/model` | What the plugin is in Kampus, in the terms of Kampus and without the form of either kind of plugin: who it is, its tables, permissions, settings, events, listeners, jobs, notifications, operations, caches, personal data, texts and views, with a note for each thing a person has to know |
 | Translators | `src/translate` | One for each kind of declaration, from the plugin to the model: [declarations](./declarations.md) |
+| Logic | `src/logic` | The functions of the plugin in Rust, those whose steps are certain: [the logic](./logic.md) |
 | Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
 | Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
 | Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |

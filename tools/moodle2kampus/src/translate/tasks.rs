@@ -84,23 +84,32 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<Job> {
                 })
                 .join(" ");
             if chosen {
-                context.notes.push(Note::check(
-                    FILE,
-                    entry.line,
-                    format!("{class} ran at a time chosen at random; it runs by {rule}."),
-                ));
+                context.notes.push(
+                    Note::check(
+                        FILE,
+                        entry.line,
+                        "These ran at a time chosen at random, and have one now.",
+                    )
+                    .of(format!("{class}: {rule}")),
+                );
             }
-            context.notes.push(Note::check(
-                FILE,
-                entry.line,
-                format!("{class} runs by {rule} in UTC, and not in the time zone of the server."),
-            ));
-            if entry.value.get("disabled").is_some_and(Value::truthy) {
-                context.notes.push(Note::check(
+            context.notes.push(
+                Note::check(
                     FILE,
                     entry.line,
-                    format!("{class} was off until somebody turned it on, so its job has no schedule."),
-                ));
+                    "These run in UTC, and not in the time zone of the server.",
+                )
+                .of(format!("{class}: {rule}")),
+            );
+            if entry.value.get("disabled").is_some_and(Value::truthy) {
+                context.notes.push(
+                    Note::check(
+                        FILE,
+                        entry.line,
+                        "These were off until somebody turned them on, so their jobs have no schedule.",
+                    )
+                    .of(class.clone()),
+                );
             } else {
                 job.schedule = Some(rule);
             }

@@ -95,7 +95,7 @@ pub(crate) fn says(model: &Model, state: NoteState, text: &str) -> bool {
     model
         .notes
         .iter()
-        .any(|n| n.state == state && n.text.contains(text))
+        .any(|n| n.state == state && (n.text.contains(text) || n.list.iter().any(|i| i.text.contains(text))))
 }
 
 /// The tables of a plugin written as XML: each one with its fields, its keys and its indexes.
