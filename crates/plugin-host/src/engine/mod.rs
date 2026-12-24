@@ -49,6 +49,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kampus_common::{Error, ErrorKind, Result};
+use kampus_view::View;
 use serde_json::Value;
 use time::OffsetDateTime;
 use tokio::sync::Semaphore;
@@ -63,6 +64,7 @@ use beat::Beat;
 use bindings::kampus::plugin::types::{Answer as WitAnswer, Problem, ProblemKind, Toast};
 use bindings::{local, widget};
 pub use imports::MAX_FILE;
+pub use kampus_view::is_path as is_path_of_campus;
 use limits::{Limits, MAX_MEMORY, Meter};
 use state::{State, TooManyCalls};
 
@@ -191,7 +193,7 @@ pub use bindings::kampus::plugin::types::Tone;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answer {
     /// The view that takes the place of the one shown.
-    pub view: Option<Value>,
+    pub view: Option<View>,
     /// A message to show, with how it is shown.
     pub toast: Option<(Tone, String)>,
     /// The page of the campus to go to.
@@ -356,7 +358,7 @@ impl Plugin {
     }
 
     /// A store for one call, with everything a plugin may use in it.
-    fn store(&self, call: Call, limits: Limits) -> Result<Store<State>> {
+    fn store(&self, during: &str, call: Call, limits: Limits) -> Result<Store<State>> {
         let state = State {
             origin: Origin {
                 manifest: Arc::clone(&self.manifest),
@@ -367,6 +369,7 @@ impl Plugin {
             granted: Arc::clone(&self.granted),
             hosts: Arc::clone(&self.hosts),
             platform: Arc::clone(&self.platform),
+            showing: during.ends_with(".render"),
             meter: Meter::new(limits.memory),
             limits,
             calls: 0,
@@ -397,7 +400,7 @@ impl Plugin {
         let busy = || Error::unavailable("plugins.busy");
         let turns = async { (self.own_turns.acquire().await, self.turns.acquire().await) };
         let _turns = tokio::time::timeout(TURN, turns).await.map_err(|_| busy())?;
-        let store = self.store(call, limits)?;
+        let store = self.store(during, call, limits)?;
         let _running = self.beat.run();
         let failed = |kind, detail: String| CallError::Failed(Failure { kind, during, detail });
         let Ok((store, ended)) = tokio::time::timeout(limits.time, work(self, store)).await else {
@@ -535,7 +538,7 @@ impl Plugin {
     /// # Errors
     ///
     /// What the plugin refuses, or its failure.
-    pub async fn render_widget(&self, call: Call, place: &Place) -> Called<Value> {
+    pub async fn render_widget(&self, call: Call, place: &Place) -> Called<View> {
         let during = "widget.render";
         let place = place.to_wit();
         let limits = self.options.page;
@@ -552,7 +555,7 @@ impl Plugin {
                 (store, ended)
             })
             .await?;
-        document(during, &view, &limits)
+        viewed(during, &view, &limits)
     }
 
     /// The answer of the widget at a place to an action of its view.
@@ -583,7 +586,7 @@ impl Plugin {
     /// # Errors
     ///
     /// What the plugin refuses, or its failure.
-    pub async fn render_page(&self, call: Call, page: &Page) -> Called<Value> {
+    pub async fn render_page(&self, call: Call, page: &Page) -> Called<View> {
         let during = "pages.render";
         let page = page.to_wit();
         let limits = self.options.page;
@@ -600,7 +603,7 @@ impl Plugin {
                 (store, ended)
             })
             .await?;
-        document(during, &view, &limits)
+        viewed(during, &view, &limits)
     }
 
     /// The answer of a page of the plugin to an action of its view.
@@ -737,8 +740,8 @@ fn clip(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).take(120).collect()
 }
 
-/// A document a plugin answers, within its size.
-fn document(during: &'static str, text: &str, limits: &Limits) -> Called<Value> {
+/// The view a plugin answers, within its size and as it has to be to be drawn.
+fn viewed(during: &'static str, text: &str, limits: &Limits) -> Called<View> {
     let failed = |detail: String| {
         CallError::Failed(Failure {
             kind: FailureKind::Answer,
@@ -753,10 +756,12 @@ fn document(during: &'static str, text: &str, limits: &Limits) -> Called<Value> 
             limits.answer
         )));
     }
-    serde_json::from_str(text).map_err(|error| failed(format!("not a document: {error}")))
+    let view: View = serde_json::from_str(text).map_err(|error| failed(format!("not a view: {error}")))?;
+    view.check().map_err(failed)?;
+    Ok(view)
 }
 
-/// An answer to an action: its view is a document, its message fits on the page, and it goes to a page of the campus.
+/// An answer to an action: its view can be drawn, its message fits on the page, and it goes to a page of the campus.
 fn checked(during: &'static str, answer: WitAnswer, limits: &Limits) -> Called<Answer> {
     let failed = |detail: &str| {
         CallError::Failed(Failure {
@@ -782,19 +787,9 @@ fn checked(during: &'static str, answer: WitAnswer, limits: &Limits) -> Called<A
     Ok(Answer {
         view: answer
             .view
-            .map(|view| document(during, &view, limits))
+            .map(|view| viewed(during, &view, limits))
             .transpose()?,
         toast,
         go_to: answer.go_to,
     })
-}
-
-/// Whether an address is a path inside the campus: a browser that read it would go nowhere else.
-#[must_use]
-pub fn is_path_of_campus(path: &str) -> bool {
-    path.len() <= 2000
-        && path.starts_with('/')
-        && !path.starts_with("//")
-        && !path.contains('\\')
-        && !path.chars().any(|c| c.is_control() || c.is_whitespace())
 }

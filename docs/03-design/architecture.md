@@ -33,7 +33,8 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 0 Foundation | `kampus-outline` | The outline type: how the content of a course is presented; its plugins live in `crates/outline/plugins` (DEC-092) | common, module |
 | 0 Foundation | `kampus-activity` | The activity type: what a course holds; its plugins live in `crates/activity/plugins` | common, module |
 | 0 Foundation | `kampus-local` | The local type: jobs, listeners, routes and rule actions with no place of their own on a page; its plugins live in `crates/local/plugins` | common, module |
-| 0 Foundation | `kampus-plugin-host` | The engine of installable plugins: their manifest, their component within its limits, and the interfaces it reaches the campus through; it has neither tables nor routes (DEC-096) | common, db, module |
+| 0 Foundation | `kampus-view` | The views installable plugins answer: what a page or a widget shows, as a document that is checked before it is drawn; the SDK of plugins makes them with the same crate (DEC-098) | — |
+| 0 Foundation | `kampus-plugin-host` | The engine of installable plugins: their manifest, their component within its limits, and the interfaces it reaches the campus through; it has neither tables nor routes (DEC-096) | common, db, module, view |
 | 0 Foundation | `kampus-storage` | File storage port: local and S3-compatible first (DEC-009) | common |
 | 0 Foundation | `kampus-cache` | Cache port: in-process in front of Redis or Valkey, invalidation by event | common |
 | 0 Foundation | `kampus-scan` | Malware scanning port: content is scanned before it is kept, with a clamd adapter (RN-129) | common |

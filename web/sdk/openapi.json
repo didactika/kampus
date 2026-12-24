@@ -7306,6 +7306,46 @@
         ],
         "type": "object"
       },
+      "PluginActed": {
+        "description": "What an action of a view ended in.",
+        "properties": {
+          "go_to": {
+            "description": "The page of the campus to go to, as a path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginMessage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A message to show."
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What takes the place of what was shown; none leaves it as it is."
+          }
+        },
+        "required": [
+          "shown",
+          "message",
+          "go_to"
+        ],
+        "type": "object"
+      },
       "PluginDetail": {
         "description": "A plugin of the campus with everything there is to know of it.",
         "properties": {
@@ -7401,8 +7441,15 @@
             ],
             "description": "The version that waits."
           },
+          "pages": {
+            "description": "Its pages, by their names in their address.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "problem": {
-            "description": "What this process found wrong when it loaded it, when it could not.",
+            "description": "What this process found wrong when it loaded it, when it could not. One built with the campus says\n`plugins.name_taken` when another that was installed had its name: that one runs no more, and removing it deletes what\nit keeps.",
             "type": [
               "string",
               "null"
@@ -7485,6 +7532,7 @@
           "files",
           "failures",
           "settings",
+          "pages",
           "installed_at"
         ],
         "type": "object"
@@ -7526,7 +7574,7 @@
             "type": "object"
           },
           "problem": {
-            "description": "What this process found wrong when it loaded it, when it could not.",
+            "description": "What this process found wrong when it loaded it, when it could not. One built with the campus says\n`plugins.name_taken` when another that was installed had its name: that one runs no more, and removing it deletes what\nit keeps.",
             "type": [
               "string",
               "null"
@@ -7606,6 +7654,73 @@
           }
         ]
       },
+      "PluginMessage": {
+        "description": "A short message over the page.",
+        "properties": {
+          "text": {
+            "description": "Its text.",
+            "type": "string"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/PluginMessageTone",
+            "description": "How it is shown."
+          }
+        },
+        "required": [
+          "tone",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PluginMessageTone": {
+        "description": "How a message is shown.",
+        "oneOf": [
+          {
+            "const": "neutral",
+            "description": "Something to know.",
+            "type": "string"
+          },
+          {
+            "const": "success",
+            "description": "It went well.",
+            "type": "string"
+          },
+          {
+            "const": "warning",
+            "description": "Something to look at.",
+            "type": "string"
+          },
+          {
+            "const": "danger",
+            "description": "It went wrong.",
+            "type": "string"
+          }
+        ]
+      },
+      "PluginNames": {
+        "description": "What the pages of the campus write and draw of the installed plugins.",
+        "properties": {
+          "icons": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Icon"
+            },
+            "description": "The icon of each plugin that brings one.",
+            "type": "object"
+          },
+          "texts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Their texts in a language, by key: the names of plugins, and of their settings, permissions, events, jobs and\npages.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "texts",
+          "icons"
+        ],
+        "type": "object"
+      },
       "PluginReason": {
         "description": "Why a plugin does not run.",
         "oneOf": [
@@ -7620,6 +7735,32 @@
             "type": "string"
           }
         ]
+      },
+      "PluginShown": {
+        "description": "Something a plugin shows.",
+        "properties": {
+          "images": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The links to the images of the view, by file, good for a few minutes; one that is missing cannot be shown.",
+            "type": "object"
+          },
+          "plugin": {
+            "description": "The name of the plugin that shows it, which the page tells beside it.",
+            "type": "string"
+          },
+          "view": {
+            "$ref": "#/components/schemas/View",
+            "description": "What it shows."
+          }
+        },
+        "required": [
+          "plugin",
+          "view",
+          "images"
+        ],
+        "type": "object"
       },
       "PluginState": {
         "description": "Where a plugin is in its life.",
@@ -11546,6 +11687,39 @@
         ],
         "type": "object"
       },
+      "View": {
+        "additionalProperties": false,
+        "description": "What a page or a widget shows. One with nothing in it shows nothing: a widget then leaves no room behind.",
+        "properties": {
+          "body": {
+            "default": [],
+            "description": "What it shows, from top to bottom.",
+            "items": {
+              "$ref": "#/components/schemas/ViewElement"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title: that of the page or, in a widget, the heading over its content.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "default": 1,
+            "description": "The version of its elements.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "body"
+        ],
+        "type": "object"
+      },
       "ViewAs": {
         "description": "A scope seen as a role by the session of a browser.",
         "properties": {
@@ -11611,6 +11785,1083 @@
           "template"
         ],
         "type": "object"
+      },
+      "ViewChoice": {
+        "additionalProperties": false,
+        "description": "One of the options of a field.",
+        "properties": {
+          "text": {
+            "description": "What the person reads.",
+            "type": "string"
+          },
+          "value": {
+            "description": "What the action receives.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ViewColumn": {
+        "additionalProperties": false,
+        "description": "A column of a table.",
+        "properties": {
+          "figures": {
+            "description": "Whether it holds figures, which are lined up by their end.",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
+      "ViewConfirm": {
+        "additionalProperties": false,
+        "description": "What is asked before something that cannot be undone.",
+        "properties": {
+          "text": {
+            "description": "What is lost and what stays.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The question.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ViewElement": {
+        "description": "An element of a view. Those that fit on a line ([`Element::is_inline`]) also go in the cells of a table, in the\nfacts, at the end of an item and in a row.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The title of what follows.",
+            "properties": {
+              "kind": {
+                "const": "heading",
+                "type": "string"
+              },
+              "level": {
+                "$ref": "#/components/schemas/ViewLevel",
+                "default": "part",
+                "description": "How much of a title it is."
+              },
+              "text": {
+                "description": "Its text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "level"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A text.",
+            "properties": {
+              "kind": {
+                "const": "text",
+                "type": "string"
+              },
+              "style": {
+                "$ref": "#/components/schemas/ViewStyle",
+                "default": "normal",
+                "description": "How it is written."
+              },
+              "text": {
+                "description": "What it says.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "style"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A number, written as the person writes numbers.",
+            "properties": {
+              "kind": {
+                "const": "number",
+                "type": "string"
+              },
+              "value": {
+                "description": "The number.",
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An instant, told in the time zone of the person.",
+            "properties": {
+              "at": {
+                "description": "The instant, in RFC 3339.",
+                "type": "string"
+              },
+              "kind": {
+                "const": "moment",
+                "type": "string"
+              },
+              "told": {
+                "$ref": "#/components/schemas/ViewTelling",
+                "default": "exact",
+                "description": "How it is told."
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "told"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A day.",
+            "properties": {
+              "kind": {
+                "const": "day",
+                "type": "string"
+              },
+              "on": {
+                "description": "The day, such as `2027-01-31`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "on"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A state, or a count, that stands out.",
+            "properties": {
+              "kind": {
+                "const": "badge",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text, a word or two.",
+                "type": "string"
+              },
+              "tone": {
+                "$ref": "#/components/schemas/ViewTone",
+                "default": "neutral",
+                "description": "What it means."
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "tone"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "How far something is.",
+            "properties": {
+              "kind": {
+                "const": "progress",
+                "type": "string"
+              },
+              "label": {
+                "description": "What it measures, which is read out with it.",
+                "type": "string"
+              },
+              "of": {
+                "description": "How much there is.",
+                "format": "double",
+                "type": "number"
+              },
+              "value": {
+                "description": "How much is done.",
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "value",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A link.",
+            "properties": {
+              "kind": {
+                "const": "link",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text.",
+                "type": "string"
+              },
+              "to": {
+                "description": "Where it leads: a path of the campus, such as `/courses`, or an address that starts with `https://`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "to"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Something to press.",
+            "properties": {
+              "confirm": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ViewConfirm"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What is asked before."
+              },
+              "disabled": {
+                "description": "Whether it cannot be pressed now.",
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "button",
+                "type": "string"
+              },
+              "press": {
+                "$ref": "#/components/schemas/ViewPress",
+                "description": "What it does."
+              },
+              "text": {
+                "description": "Its text, a verb.",
+                "type": "string"
+              },
+              "weight": {
+                "$ref": "#/components/schemas/ViewWeight",
+                "default": "normal",
+                "description": "How much it calls for attention."
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "press",
+              "weight"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Several of these on one line.",
+            "properties": {
+              "items": {
+                "description": "The elements, which fit on a line.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewElement"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "row",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An image of the files of the plugin.",
+            "properties": {
+              "alt": {
+                "description": "What it shows, for who does not see it; empty when it only decorates.",
+                "type": "string"
+              },
+              "file": {
+                "description": "The file.",
+                "type": "string"
+              },
+              "kind": {
+                "const": "image",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "file",
+              "alt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Something the person has to notice.",
+            "properties": {
+              "kind": {
+                "const": "notice",
+                "type": "string"
+              },
+              "text": {
+                "description": "What it says.",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tone": {
+                "$ref": "#/components/schemas/ViewTone",
+                "default": "neutral",
+                "description": "What it means."
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "tone"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Things, one under another.",
+            "properties": {
+              "empty": {
+                "description": "What is said when there are none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "items": {
+                "description": "The things.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewItem"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "list",
+                "type": "string"
+              },
+              "ordered": {
+                "description": "Whether their order matters, so they are numbered.",
+                "type": "boolean"
+              },
+              "pages": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ViewPages"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How to reach the others, when it is a page of a longer list."
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Names with their value.",
+            "properties": {
+              "items": {
+                "description": "The names, each with its value.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewFact"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "facts",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rows and columns.",
+            "properties": {
+              "columns": {
+                "description": "Its columns. The first one names each row.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewColumn"
+                },
+                "type": "array"
+              },
+              "empty": {
+                "description": "What is said when there are none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "const": "table",
+                "type": "string"
+              },
+              "label": {
+                "description": "What it is a table of, which is read out before it.",
+                "type": "string"
+              },
+              "pages": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ViewPages"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How to reach the other rows, when it is a page of a longer table."
+              },
+              "rows": {
+                "description": "Its rows, with a cell for each column that fits on a line.",
+                "items": {
+                  "items": {
+                    "$ref": "#/components/schemas/ViewElement"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "columns",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What a person fills in.",
+            "properties": {
+              "fields": {
+                "description": "Its fields.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewField"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "form",
+                "type": "string"
+              },
+              "press": {
+                "$ref": "#/components/schemas/ViewPress",
+                "description": "The action it is sent to. It receives `{ \"values\": …, \"input\": … }`: what the person filled in, and the input\nsaid here."
+              },
+              "submit": {
+                "description": "The text of the button that sends it, a verb.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "fields",
+              "submit",
+              "press"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Elements that belong together, on a card of their own.",
+            "properties": {
+              "about": {
+                "description": "What it is for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "body": {
+                "description": "What it holds.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewElement"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "section",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "title",
+              "body"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Elements side by side, one under another where they do not fit.",
+            "properties": {
+              "columns": {
+                "description": "What each column holds: from two to four of them.",
+                "items": {
+                  "items": {
+                    "$ref": "#/components/schemas/ViewElement"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "columns",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "columns"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ViewFact": {
+        "additionalProperties": false,
+        "description": "A name with its value.",
+        "properties": {
+          "label": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ViewElement",
+            "description": "Its value, which fits on a line."
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "ViewField": {
+        "additionalProperties": false,
+        "description": "A field of a form.",
+        "properties": {
+          "hint": {
+            "description": "What helps to fill it in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "$ref": "#/components/schemas/ViewInput",
+            "description": "What it takes."
+          },
+          "label": {
+            "description": "Its label.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, by which the action receives it and the plugin says what is wrong with it.",
+            "type": "string"
+          },
+          "required": {
+            "description": "Whether it cannot be left empty.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "input"
+        ],
+        "type": "object"
+      },
+      "ViewInput": {
+        "description": "What a field takes, with the value it starts with.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A text on one line; the action receives a text.",
+            "properties": {
+              "max": {
+                "description": "The longest it may be, in characters.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "line",
+                "type": "string"
+              },
+              "value": {
+                "default": "",
+                "description": "The value it starts with.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "value",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A text of several lines; the action receives a text.",
+            "properties": {
+              "max": {
+                "description": "The longest it may be, in characters.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "lines",
+                "type": "string"
+              },
+              "value": {
+                "default": "",
+                "description": "The value it starts with.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "value",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A number; the action receives a number, or nothing.",
+            "properties": {
+              "max": {
+                "default": null,
+                "description": "The largest.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "min": {
+                "default": null,
+                "description": "The smallest.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "number",
+                "type": "string"
+              },
+              "value": {
+                "default": null,
+                "description": "The value it starts with.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "whole": {
+                "default": false,
+                "description": "Whether it only takes whole ones.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "value",
+              "min",
+              "max",
+              "whole"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A day; the action receives it as `2027-01-31`, or nothing.",
+            "properties": {
+              "type": {
+                "const": "day",
+                "type": "string"
+              },
+              "value": {
+                "default": null,
+                "description": "The value it starts with.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A day with a time, in the time zone of the person; the action receives an instant in RFC 3339, or nothing.",
+            "properties": {
+              "type": {
+                "const": "moment",
+                "type": "string"
+              },
+              "value": {
+                "default": null,
+                "description": "The value it starts with.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Yes or no; the action receives a boolean.",
+            "properties": {
+              "type": {
+                "const": "switch",
+                "type": "string"
+              },
+              "value": {
+                "default": false,
+                "description": "The value it starts with.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One of some options; the action receives its value, empty when none is chosen.",
+            "properties": {
+              "options": {
+                "description": "The options.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewChoice"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "one",
+                "type": "string"
+              },
+              "value": {
+                "default": "",
+                "description": "The value it starts with.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "options",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Some of some options; the action receives a list of values.",
+            "properties": {
+              "options": {
+                "description": "The options.",
+                "items": {
+                  "$ref": "#/components/schemas/ViewChoice"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "several",
+                "type": "string"
+              },
+              "values": {
+                "default": [],
+                "description": "The values it starts with.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "type",
+              "options",
+              "values"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ViewItem": {
+        "additionalProperties": false,
+        "description": "One of the things of a list.",
+        "properties": {
+          "about": {
+            "description": "A line about it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "description": "What goes at its end, such as its state and what can be done with it.",
+            "items": {
+              "$ref": "#/components/schemas/ViewElement"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Where it leads, as in [`Link::to`].",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "ViewLevel": {
+        "description": "How much of a title a heading is.",
+        "oneOf": [
+          {
+            "const": "part",
+            "description": "Of a part of the view.",
+            "type": "string"
+          },
+          {
+            "const": "detail",
+            "description": "Of something inside a part.",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewPages": {
+        "additionalProperties": false,
+        "description": "How to reach the other pages of a list or a table.",
+        "properties": {
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewPress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What shows the page after; none on the last one."
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewPress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What shows the page before; none on the first one."
+          },
+          "text": {
+            "description": "Which ones are shown, such as `11–20 of 57`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ViewPress": {
+        "additionalProperties": false,
+        "description": "An action of the plugin, with what it receives.",
+        "properties": {
+          "action": {
+            "description": "The action, by a name the plugin gives it.",
+            "type": "string"
+          },
+          "input": {
+            "description": "What it receives, as it comes back from the browser: nobody but the plugin says whether it is right."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "ViewStyle": {
+        "description": "How a text is written.",
+        "oneOf": [
+          {
+            "const": "normal",
+            "description": "As any text.",
+            "type": "string"
+          },
+          {
+            "const": "strong",
+            "description": "It matters more than what is around it.",
+            "type": "string"
+          },
+          {
+            "const": "quiet",
+            "description": "It matters less.",
+            "type": "string"
+          },
+          {
+            "const": "large",
+            "description": "The figure, or the few words, the view is about.",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewTelling": {
+        "description": "How an instant is told.",
+        "oneOf": [
+          {
+            "const": "exact",
+            "description": "Its day and its time.",
+            "type": "string"
+          },
+          {
+            "const": "relative",
+            "description": "How long ago it was.",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewTone": {
+        "description": "What something means, which gives it its colour.",
+        "oneOf": [
+          {
+            "const": "neutral",
+            "description": "Nothing in particular.",
+            "type": "string"
+          },
+          {
+            "const": "info",
+            "description": "Something to know.",
+            "type": "string"
+          },
+          {
+            "const": "success",
+            "description": "It is well.",
+            "type": "string"
+          },
+          {
+            "const": "warning",
+            "description": "It needs attention.",
+            "type": "string"
+          },
+          {
+            "const": "danger",
+            "description": "It is wrong, or it removes something.",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewWeight": {
+        "description": "How much a button calls for attention.",
+        "oneOf": [
+          {
+            "const": "main",
+            "description": "What the view is for; one at most.",
+            "type": "string"
+          },
+          {
+            "const": "normal",
+            "description": "Any other action.",
+            "type": "string"
+          },
+          {
+            "const": "quiet",
+            "description": "The least of them.",
+            "type": "string"
+          },
+          {
+            "const": "danger",
+            "description": "It removes or stops something.",
+            "type": "string"
+          }
+        ]
       },
       "Visibility": {
         "description": "Whether a node is shown. It is the node's own setting: what learners see also depends on every\nancestor, and nothing is ever copied down.",
@@ -36024,6 +37275,55 @@
         ]
       }
     },
+    "/plugins/names/{language}": {
+      "get": {
+        "operationId": "get_plugins_names_language",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginNames"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The names and the icons of the installed plugins, with those of their settings, permissions, events and pages",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
     "/plugins/packages": {
       "post": {
         "operationId": "post_plugins_packages",
@@ -36080,6 +37380,183 @@
           }
         ],
         "summary": "Take a package: it is checked, and waits until what it asks for is granted",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/pages/{plugin}/{page}": {
+      "get": {
+        "operationId": "get_plugins_pages_plugin_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginShown"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a page of a plugin shows (query `path`, what follows it in its address, `query`, `language`, `time_zone`)",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/pages/{plugin}/{page}/actions/{action}": {
+      "post": {
+        "operationId": "post_plugins_pages_plugin_page_actions_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "An action of a page.",
+                "properties": {
+                  "address": {
+                    "description": "What follows the page in its address, and how it is read.",
+                    "properties": {
+                      "language": {
+                        "default": "en",
+                        "description": "The language of the page.",
+                        "type": "string"
+                      },
+                      "path": {
+                        "default": "",
+                        "description": "What follows the page, such as `2027/january`.",
+                        "type": "string"
+                      },
+                      "query": {
+                        "default": "",
+                        "description": "The query, as the browser writes it, such as `order=name`.",
+                        "type": "string"
+                      },
+                      "time_zone": {
+                        "default": "UTC",
+                        "description": "The time zone of the reader.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "input": {
+                    "default": null,
+                    "description": "What the action receives."
+                  }
+                },
+                "required": [
+                  "address"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginActed"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run an action of what a page of a plugin shows",
         "tags": [
           "plugins"
         ]
@@ -36247,6 +37724,185 @@
           }
         ],
         "summary": "Trust a publisher no more; its plugins go on",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/widgets/{widget}/actions/{action}": {
+      "post": {
+        "operationId": "post_plugins_widgets_widget_actions_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "An action of a widget.",
+                "properties": {
+                  "input": {
+                    "default": null,
+                    "description": "What the action receives."
+                  },
+                  "place": {
+                    "description": "Where the widget is and how it is read.",
+                    "properties": {
+                      "language": {
+                        "default": "en",
+                        "description": "The language of the page.",
+                        "type": "string"
+                      },
+                      "page": {
+                        "description": "The kind of page, such as `customise.dashboard`.",
+                        "type": "string"
+                      },
+                      "scope": {
+                        "description": "The scope the page is of.",
+                        "type": "string"
+                      },
+                      "time_zone": {
+                        "default": "UTC",
+                        "description": "The time zone of the reader.",
+                        "type": "string"
+                      },
+                      "x": {
+                        "description": "The column it starts at.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "y": {
+                        "description": "The row it starts at.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "page",
+                      "scope",
+                      "x",
+                      "y"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "place"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginActed"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run an action of what a widget shows at its place on a page",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/widgets/{widget}/view": {
+      "get": {
+        "operationId": "get_plugins_widgets_widget_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginShown"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a widget shows at its place on a page (query `page`, `scope`, `x`, `y`, `language`, `time_zone`)",
         "tags": [
           "plugins"
         ]

@@ -37,6 +37,15 @@ What a plugin declares is translated whole by [moodle2kampus](./README.md), with
 - Tables that refer to each other are made first and joined after.
 - A test of the converted plugin runs the rules every schema keeps.
 
+## What goes with a course module
+
+An activity gets the hooks of its type for what it keeps in tables, declared in `src/db/kept.rs` ([tables of its own](../plugins/activity.md#tables-of-its-own)):
+
+- In the plugin a course module names its row; in Kampus the row names its course module, so the table with the name of the plugin has a `course_module_id` of its own. That row is made with the course module, and what has the name of a setting, its title and the instant it changed follow it.
+- A table goes with a course module when it names one, or a row of another table that does. A field with the name of a table of the plugin, with or without `id` after it, names a row of it although no key says so. A table that names neither is told: its rows are not copied, taken out nor brought in.
+- What people did is what names a person, but for who wrote the row, and what hangs from it. The rest is what teachers prepared. The report lists both, for somebody to check.
+- What names something only its campus has, such as a role or a scope, is told: it stays the same in a copy, and does not go to another campus.
+
 ## Views
 
 A template is a tree of what it shows (headings, texts, lists, tables, links, buttons, badges, notices, icons), with the elements of the design system in place of its tags and classes. From it, a native plugin gets a component of React with the type of its data, read from the example its template gives or from how it uses each value, and an installable one gets the same tree as a document. What cannot be turned is said where it was: pictures and media, forms, what a script did, the views of the platform, a link to a page of the plugin, which waits for its address.
@@ -49,6 +58,7 @@ A template is a tree of what it shows (headings, texts, lists, tables, links, bu
 | Tables | Upgrade steps of the neutral schema | The migrations of the manifest |
 | API | Routes with their operations, for the contract | None: its pages and their actions take their place |
 | Notifications, caches, denials to a role | Declared | An installed plugin cannot declare them: each is told, with what does the same |
+| What goes with a course module | The hooks of its type, over its tables | None: an activity is not one of the types it has |
 | Types | Widget, activity, outline and local | Widget and local; the others are told |
 
 What a manifest cannot say is written the nearest way and told: a job runs every five minutes at most, an index takes five columns, and a default is a text, a whole number, or yes or no.

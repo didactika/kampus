@@ -39,19 +39,23 @@ const CHECKLIST: Table = Table {
     name: "checklist",
     columns: &[
         Column::new("id", Type::Uuid),
+        Column::new("course_module_id", Type::Uuid),
         Column::new("course_id", Type::Uuid),
         Column::new("name", Type::Varchar(255)),
         Column::new("introduction", Type::Text).nullable(),
         Column::new("updated_at", Type::Timestamptz).default(ColumnDefault::Now),
     ],
     primary_key: &["id"],
-    without_natural_key: Some("the plugin it comes from gave it none"),
-    foreign_keys: &[refers(
-        &["course_id"],
-        Some("courses"),
-        "course",
-        OnDelete::Cascade,
-    )],
+    unique: &[&["course_module_id"]],
+    foreign_keys: &[
+        refers(
+            &["course_module_id"],
+            Some("activities"),
+            "course_module",
+            OnDelete::Cascade,
+        ),
+        refers(&["course_id"], Some("courses"), "course", OnDelete::Cascade),
+    ],
     indexes: &[Index {
         columns: &["course_id"],
         unique: false,
@@ -78,11 +82,37 @@ const ENTRY: Table = Table {
     ..Table::EMPTY
 };
 
+/// What each person has done.
+const TICK: Table = Table {
+    name: "tick",
+    columns: &[
+        Column::new("id", Type::Uuid),
+        Column::new("entry_id", Type::Uuid),
+        Column::new("account_id", Type::Uuid),
+        Column::new("created_at", Type::Timestamptz).default(ColumnDefault::Now),
+    ],
+    primary_key: &["id"],
+    unique: &[&["entry_id", "account_id"]],
+    foreign_keys: &[
+        refers(&["entry_id"], None, "entry", OnDelete::Cascade),
+        refers(&["account_id"], Some("identity"), "account", OnDelete::Cascade),
+    ],
+    indexes: &[Index {
+        columns: &["account_id"],
+        unique: false,
+    }],
+    ..Table::EMPTY
+};
+
 /// The upgrade steps of this plugin.
 pub const STEPS: &[Step] = &[Step {
     sequence: 1,
     name: "what the plugin keeps",
     revert: &[],
     action: None,
-    changes: &[Change::CreateTable(CHECKLIST), Change::CreateTable(ENTRY)],
+    changes: &[
+        Change::CreateTable(CHECKLIST),
+        Change::CreateTable(ENTRY),
+        Change::CreateTable(TICK),
+    ],
 }];

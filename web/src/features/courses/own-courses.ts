@@ -34,10 +34,12 @@
 
 /** The courses of a person as the server of the client reads them, for a page or for a widget. */
 
+import type { Schema } from "@kampus/sdk";
+
 import { serverApi } from "../../api/server";
 import { TABLE_SIZE } from "../lists/pages";
 import type { Served } from "../lists/usePagedRead";
-import { myCoursesAddress, readMyCourses, readMyGrades, USUALLY, type MyAsked, type OwnCourses, type OwnGrades } from "./my-courses";
+import { myCoursesAddress, readMyCourses, readMyGrades, USUALLY, type MyAsked, type MyCoursesCounts, type OwnCourses, type OwnGrades } from "./my-courses";
 
 /** The first page of the courses of the person for what is asked of them, and where it was read. */
 export async function servedCourses(campus: string, asked: Partial<MyAsked>, language: string, limit: number = TABLE_SIZE): Promise<Served<OwnCourses>> {
@@ -49,6 +51,11 @@ export async function servedCourses(campus: string, asked: Partial<MyAsked>, lan
 export async function servedGrades(campus: string, q: string, language: string): Promise<Served<OwnGrades>> {
   const address = myCoursesAddress(campus, { ...USUALLY, q }, language)(TABLE_SIZE);
   return { address, page: await readMyGrades(address, serverApi) };
+}
+
+/** How many courses the person has in each view. */
+export async function myCoursesCounts(campus: string, language: string): Promise<MyCoursesCounts> {
+  return (await serverApi<Schema<"MyCourses">>(myCoursesAddress(campus, USUALLY, language)(1))).counts;
 }
 
 /** The first courses of the person in a view, with how far they have gone in each. */

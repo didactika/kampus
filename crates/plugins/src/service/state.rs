@@ -49,9 +49,12 @@ impl Plugins {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `plugins.manage`, `not_found` for an unknown plugin or one built with the campus,
-    /// `conflict` (`plugins.not_granted`) for one that waits to be granted what it asks for.
+    /// `permission_denied` without `plugins.manage`, `not_found` for an unknown plugin, `conflict`
+    /// (`plugins.name_taken`) for one built with the campus and (`plugins.not_granted`) for one that waits to be granted
+    /// what it asks for.
     pub async fn enable(&self, actor: &Actor, component: &str) -> Result<PluginDetail> {
+        self.require_manager(actor).await?;
+        self.require_own_name(component)?;
         self.turn_to(actor, component, None).await?;
         self.greet(component).await?;
         self.plugin(actor, component).await

@@ -50,6 +50,7 @@ kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
 kampus-plugin-host.workspace = true
+kampus-view = { workspace = true, features = ["schema"] }
 kampus-access.workspace = true
 kampus-courses = { path = "../courses" }
 kampus-customise = { path = "../customise" }

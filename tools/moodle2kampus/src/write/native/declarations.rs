@@ -371,18 +371,27 @@ fn shown(files: &mut Crate<'_>) {
                     kind(&s.kind)
                 )
             });
-            let more = if shown.fields.is_empty() {
-                "{ActivityKind, ActivityTypeDeclaration}"
+            let mut used = vec!["ActivityKind", "ActivityTypeDeclaration"];
+            if !shown.fields.is_empty() {
+                used.extend(["ActivitySetting", "ValueKind"]);
+            }
+            let kept = if files.hooks.is_some() {
+                used.push("CourseModuleHooks");
+                "use crate::db::kept::KEPT;\n\n"
             } else {
-                "{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind}"
+                ""
             };
+            used.sort_unstable();
+            let more = used.join(", ");
+            let hooks = files.hooks.clone().unwrap_or_default();
             files.rust(
                 "src/settings/activities.rs",
                 "The type of activity this plugin offers, with what each of its course modules keeps",
                 &format!(
-                    "use kampus_module::{more};\n\n/// The type of this plugin.\npub const ACTIVITY_TYPES: \
+                    "use kampus_module::{{{more}}};\n\n{kept}/// The type of this plugin.\npub const ACTIVITY_TYPES: \
                      &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {{ code: crate::module::NAME, kind: \
-                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{}], settings: &[{fields}] }}];\n",
+                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{}], settings: &[{fields}], \
+                     {hooks} ..ActivityTypeDeclaration::EMPTY }}];\n",
                     if shown.does { "Activity" } else { "Material" },
                     quoted(if shown.does { "assignment" } else { "article" }),
                     list(&shown.features)

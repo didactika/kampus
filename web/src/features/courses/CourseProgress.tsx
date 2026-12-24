@@ -57,7 +57,7 @@ export function CourseProgress({ advance }: { readonly advance: CourseAdvance | 
       <LinearProgress variant="determinate" value={percent} aria-label={t("course.progress")} aria-valuetext={told} sx={{ blockSize: 6 }} />
       <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", color: "text.secondary" }}>
         <Typography variant="caption">{told}</Typography>
-        <Typography variant="caption">{t("grades.percent", { value: number(percent) })}</Typography>
+        <Typography variant="caption" sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>{t("grades.percent", { value: number(percent) })}</Typography>
       </Stack>
     </Stack>
   );

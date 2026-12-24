@@ -39,6 +39,7 @@
 
 pub mod conformance;
 pub mod declaration;
+pub mod rows;
 
 pub use declaration::*;
 

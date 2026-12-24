@@ -39,13 +39,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
-use kampus_access::Access;
+use kampus_access::{Access, Actor};
+use kampus_common::PageRequest;
+use kampus_files::Files;
 use kampus_identity::{MemoryCourier, SecretKey};
-use kampus_module::{JobRun, PrivacyRun};
+use kampus_module::{JobRun, Module, Modules, PrivacyRun};
 use kampus_plugin_host::Manifest;
 use kampus_plugin_host::package::{PublisherKey, generate_key, pack};
 use kampus_plugin_host::platform::Origin;
-use kampus_plugins::Plugins;
+use kampus_plugins::{Kind, Plugins};
 use kampus_server::wiring::ports::Ports;
 use kampus_server::wiring::services::{Parts, Services};
 use serde_json::{Value, json};
@@ -144,16 +146,21 @@ fn manifest(changes: &[(&str, &str)], more: &str) -> String {
 
 /// A package of a manifest, whose jobs do something.
 fn package(manifest: &str, run: &str, key: Option<&PublisherKey>) -> Vec<u8> {
+    let guest = Guest {
+        run,
+        ..Guest::default()
+    };
+    packed(manifest, &guest, key)
+}
+
+/// A package of a manifest with what its component does.
+pub(crate) fn packed(manifest: &str, guest: &Guest<'_>, key: Option<&PublisherKey>) -> Vec<u8> {
     let world = if manifest.contains(r#"type = "widget""#) {
         WIDGET
     } else {
         LOCAL
     };
-    let component = Guest {
-        run,
-        ..Guest::default()
-    }
-    .component(world);
+    let component = guest.component(world);
     let own = Manifest::parse(manifest).unwrap().component();
     let files: BTreeMap<String, Vec<u8>> = [
         ("kampus-plugin.toml".to_owned(), manifest.as_bytes().to_vec()),
@@ -200,7 +207,7 @@ impl Site {
     }
 
     /// Trusts a new key as that of `org.example`.
-    async fn trusted_key(&self, admin: &str) -> PublisherKey {
+    pub(crate) async fn trusted_key(&self, admin: &str) -> PublisherKey {
         let key = PublisherKey::read(&generate_key().unwrap()).unwrap();
         let body = json!({ "name": "org.example", "key": key.public() });
         let path = format!("{PLUGINS}/publishers");
@@ -210,7 +217,7 @@ impl Site {
     }
 
     /// Sends a package and grants what it asks for.
-    async fn installed(&self, admin: &str, package: Vec<u8>) -> Answer {
+    pub(crate) async fn installed(&self, admin: &str, package: Vec<u8>) -> Answer {
         let taken = self.send_package(admin, package).await;
         assert_eq!(taken.status, StatusCode::CREATED, "{}", taken.body);
         self.granted(admin, &taken).await
@@ -333,7 +340,7 @@ async fn a_plugin_is_installed_once_its_publisher_is_trusted_and_what_it_asks_fo
 
 impl Site {
     /// The account of a session.
-    async fn whoami(&self, session: &str) -> String {
+    pub(crate) async fn whoami(&self, session: &str) -> String {
         let me = self
             .call(Method::GET, "/api/v1/identity/me", Some(session), &[], None)
             .await;
@@ -619,6 +626,55 @@ resize = "both"
     let refused = site.send_package(&admin, package(&nowhere, "", Some(&key))).await;
     assert_eq!(refused.code(), "plugins.manifest_invalid", "{}", refused.body);
     assert_eq!(refused.body["fields"][0]["field"], "widget.sizes[0].page");
+    site.drop().await;
+}
+
+/// A plugin a later release could bring, with the name of the one of these tests.
+static OURS: Module = Module {
+    name: "local_register",
+    summary: "A register of the campus",
+    ..Module::EMPTY
+};
+
+/// The plugins of that release.
+static RELEASE: &[&Module] = &[&OURS];
+
+#[tokio::test]
+async fn a_release_with_the_name_of_an_installed_plugin_takes_its_place_and_the_list_says_so() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let key = site.trusted_key(&admin).await;
+    site.installed(&admin, package(MANIFEST, "", Some(&key))).await;
+    let context = site.context.clone().with(Modules::new(RELEASE));
+    let later: Plugins = kampus_plugins::service::register(context)
+        .unwrap()
+        .service()
+        .unwrap();
+    assert!(!later.refresh().await.unwrap(), "it runs no more");
+    let declared = kampus_plugins::declared(&site.db, RELEASE).await.unwrap();
+    assert!(declared.is_empty(), "nor declares anything");
+
+    let boss = Actor::Principal(site.whoami(&admin).await.parse().unwrap());
+    let listed = later
+        .plugins(&boss, &PageRequest::new(None, None).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(listed.items.len(), 1);
+    assert_eq!(listed.items[0].kind, Kind::Native);
+    assert_eq!(listed.items[0].problem.as_deref(), Some("plugins.name_taken"));
+    let detail = later.plugin(&boss, "local_register").await.unwrap();
+    assert_eq!(detail.plugin.kind, Kind::Native);
+    assert_eq!(detail.tables, ["entry"]);
+    let refused = later.enable(&boss, "local_register").await.unwrap_err();
+    assert_eq!(refused.code(), "plugins.name_taken");
+
+    later
+        .remove(&boss, "local_register", "local_register")
+        .await
+        .unwrap();
+    assert!(!site.has_table("entry").await);
+    let detail = later.plugin(&boss, "local_register").await.unwrap();
+    assert_eq!(detail.plugin.problem, None);
     site.drop().await;
 }
 
@@ -944,5 +1000,29 @@ async fn the_campus_answers_a_plugin_as_whoever_it_works_for_would_be_answered()
     assert!(campus.read_file(&inside(boss), file.id, 3).await.is_err());
     campus.remove_file(&inside(lea), file.id).await.unwrap();
     assert_eq!(campus.files(&inside(boss), None).await.unwrap(), vec![]);
+
+    campus
+        .write_file(&inside(boss), "lost.txt", b"nobody owns it".to_vec())
+        .await
+        .unwrap();
+    let prefix = site.db.prefix();
+    let (links, kept) = (prefix.schema_name("plugins"), prefix.schema_name("files"));
+    for lost in [
+        format!("delete from {links}.file"),
+        format!("update {kept}.file set created_at = now() - interval '2 days'"),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(lost))
+            .execute(site.db.pool())
+            .await
+            .unwrap();
+    }
+    let ownerless = format!("select count(*) from {kept}.file where area_code = 'plugins.files'");
+    assert_eq!(site.count(ownerless.clone()).await, 1);
+    site.context.service::<Files>().unwrap().purge().await.unwrap();
+    assert_eq!(
+        site.count(ownerless).await,
+        0,
+        "a file no plugin was given goes with the daily cleaning"
+    );
     site.drop().await;
 }

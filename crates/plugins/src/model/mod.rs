@@ -40,6 +40,7 @@ use std::collections::BTreeMap;
 use kampus_common::Timestamp;
 use kampus_plugin_host::manifest::capability::CapabilityRisk;
 use kampus_plugin_host::package::icon::Icon;
+use kampus_view::View;
 use serde::{Deserialize, Serialize};
 
 kampus_common::define_id! {
@@ -127,7 +128,9 @@ pub struct PluginInfo {
     pub state: State,
     /// Why it does not run.
     pub reason: Option<Reason>,
-    /// What this process found wrong when it loaded it, when it could not.
+    /// What this process found wrong when it loaded it, when it could not. One built with the campus says
+    /// `plugins.name_taken` when another that was installed had its name: that one runs no more, and removing it deletes what
+    /// it keeps.
     pub problem: Option<String>,
     /// The version that waits to take its place.
     pub waiting: Option<String>,
@@ -200,6 +203,8 @@ pub struct PluginDetail {
     pub failures: i64,
     /// Whether it has settings of the campus.
     pub settings: bool,
+    /// Its pages, by their names in their address.
+    pub pages: Vec<String>,
     /// When it was installed.
     pub installed_at: Option<Timestamp>,
 }
@@ -241,4 +246,64 @@ pub struct NewPublisher {
     pub name: String,
     /// Its public key, in base 64.
     pub key: String,
+}
+
+/// What the pages of the campus write and draw of the installed plugins.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginNames")]
+pub struct Names {
+    /// Their texts in a language, by key: the names of plugins, and of their settings, permissions, events, jobs and
+    /// pages.
+    pub texts: BTreeMap<String, String>,
+    /// The icon of each plugin that brings one.
+    pub icons: BTreeMap<String, Icon>,
+}
+
+/// Something a plugin shows.
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginShown")]
+pub struct Shown {
+    /// The name of the plugin that shows it, which the page tells beside it.
+    pub plugin: String,
+    /// What it shows.
+    pub view: View,
+    /// The links to the images of the view, by file, good for a few minutes; one that is missing cannot be shown.
+    pub images: BTreeMap<String, String>,
+}
+
+/// How a message is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "PluginMessageTone")]
+pub enum MessageTone {
+    /// Something to know.
+    Neutral,
+    /// It went well.
+    Success,
+    /// Something to look at.
+    Warning,
+    /// It went wrong.
+    Danger,
+}
+
+/// A short message over the page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginMessage")]
+pub struct Message {
+    /// How it is shown.
+    pub tone: MessageTone,
+    /// Its text.
+    pub text: String,
+}
+
+/// What an action of a view ended in.
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PluginActed")]
+pub struct Acted {
+    /// What takes the place of what was shown; none leaves it as it is.
+    pub shown: Option<Shown>,
+    /// A message to show.
+    pub message: Option<Message>,
+    /// The page of the campus to go to, as a path.
+    pub go_to: Option<String>,
 }
