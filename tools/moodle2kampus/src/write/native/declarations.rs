@@ -393,8 +393,8 @@ fn shown(files: &mut Crate<'_>) {
                 used.extend(["ActivitySetting", "ValueKind"]);
             }
             let kept = if let Some(hooks) = &files.hooks {
-                used.push("CourseModuleHooks");
-                used.extend(hooks.contains("PeopleHooks").then_some("PeopleHooks"));
+                let people = hooks.contains("PeopleHooks").then_some("PeopleHooks");
+                used.extend(["CourseModuleHooks"].into_iter().chain(people));
                 "use crate::db::kept::KEPT;\n\n"
             } else {
                 ""
