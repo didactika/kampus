@@ -37,7 +37,7 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::support::site::site;
+use super::support::site::{Course, Person, Site, site};
 use super::world::{assignment, at, give_back, grade, hand_in, learners, read, save};
 
 /// The names of a page of people.
@@ -46,20 +46,18 @@ fn names(page: &Value) -> Vec<&str> {
     items.iter().map(|one| one["name"].as_str().unwrap()).collect()
 }
 
-#[tokio::test]
-async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
-    let site = site().await;
-    let course = site.course("P1").await;
-    let people = learners(&site, &course, &["ana", "bea", "cris", "dana", "eli"]).await;
-    let group = site.group(&course, "Blue", &[&people[0], &people[4]]).await;
-    let module = assignment(&site, &course, json!({ "drafts": true })).await;
+/// Five people of a course and an assignment with drafts, where two handed in and one of them was graded, one was given
+/// their work back, one keeps a draft and one has nothing.
+async fn standing(site: &Site, course: &Course) -> (Vec<Person>, String) {
+    let people = learners(site, course, &["ana", "bea", "cris", "dana", "eli"]).await;
+    let module = assignment(site, course, json!({ "drafts": true })).await;
     for person in &people[..3] {
-        hand_in(&site, &module, &person.session, "<p>One two</p>")
+        hand_in(site, &module, &person.session, "<p>One two</p>")
             .await
             .ok();
     }
     save(
-        &site,
+        site,
         &module,
         &people[3].session,
         0,
@@ -68,7 +66,7 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
     .await
     .ok();
     grade(
-        &site,
+        site,
         &module,
         &site.admin,
         (&people[1], 0),
@@ -76,8 +74,16 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
     )
     .await
     .ok();
-    give_back(&site, &module, &site.admin, &people[2], "").await.ok();
+    give_back(site, &module, &site.admin, &people[2], "").await.ok();
+    (people, module)
+}
 
+#[tokio::test]
+async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
+    let site = site().await;
+    let course = site.course("P1").await;
+    let (people, module) = standing(&site, &course).await;
+    let group = site.group(&course, "Blue", &[&people[0], &people[4]]).await;
     let seen = async |query: &str| {
         let page = site
             .get(&site.admin, &at(&module, &format!("/submissions{query}")))
@@ -139,6 +145,17 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
         blue["counts"],
         json!({ "expected": 2, "handed_in": 1, "to_grade": 1 })
     );
+    let refused = site.get(&people[0].session, &at(&module, "/submissions")).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    assert_eq!(read(&site, &module, &site.admin).await["counts"]["to_grade"], 1);
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_grades_goes_from_one_to_the_next_of_those_they_asked_for() {
+    let site = site().await;
+    let course = site.course("P3").await;
+    let (people, module) = standing(&site, &course).await;
     for (query, at_work, expected) in [
         ("", 1, ("ana", "cris", json!(2), 5)),
         ("?standing=missing", 3, ("cris", "eli", json!(2), 3)),
@@ -159,9 +176,6 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
             "{query}, from {at_work}"
         );
     }
-    let refused = site.get(&people[0].session, &at(&module, "/submissions")).await;
-    assert_eq!(refused.status, StatusCode::FORBIDDEN);
-    assert_eq!(read(&site, &module, &site.admin).await["counts"]["to_grade"], 1);
     site.drop().await;
 }
 

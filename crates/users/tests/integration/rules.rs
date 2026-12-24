@@ -695,7 +695,7 @@ async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
         assert_eq!(found, expected, "{search}");
         assert_eq!(page.total, i64::try_from(expected.len()).unwrap());
     }
-    let named = |line: &Option<NamedLine>| line.as_ref().map(|line| line.name.clone()).unwrap_or_default();
+    let name_of = |line: &Option<NamedLine>| line.as_ref().map_or_else(String::new, |line| line.name.clone());
     for (search, from, who, expected) in [
         (None, 0, 4, ("", "ana Pérez", Some(1), 5)),
         (None, 0, 2, ("Ana Pérez", "Óscar Núñez", Some(4), 5)),
@@ -711,8 +711,8 @@ async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
             .unwrap();
         assert_eq!(
             (
-                named(&beside.previous).as_str(),
-                named(&beside.next).as_str(),
+                name_of(&beside.previous).as_str(),
+                name_of(&beside.next).as_str(),
                 beside.place,
                 beside.total
             ),
