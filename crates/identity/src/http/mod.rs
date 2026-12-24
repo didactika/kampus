@@ -41,6 +41,8 @@ mod auth;
 mod me;
 mod oidc;
 
+pub use accounts::ids_of;
+
 use std::net::SocketAddr;
 
 use axum::Router;

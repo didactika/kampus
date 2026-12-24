@@ -42,6 +42,8 @@ import type { Answer, Schema } from "@kampus/sdk";
 
 /** The account that is signed in. */
 export type Me = Schema<"Account">;
+/** An account of the campus with the name it shows. */
+export type Person = Schema<"NamedAccount">;
 /** A category of courses. */
 export type Category = Schema<"Category">;
 /** The profile of the person: names, language and time zone. */

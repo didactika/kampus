@@ -43,13 +43,16 @@ export const STATUSES = ["active", "invited", "pending_confirmation", "suspended
 /** The changes of status an administrator makes. */
 export type Transition = "suspended" | "active" | "deletion_scheduled" | "deletion_cancelled";
 
-/** `accountName(account)`: how an account is named: its username, else its email. */
-export function accountName(account: Pick<Me, "username" | "email" | "id">): string {
-  return account.username ?? account.email ?? account.id;
+/** What names an account; the name of its profile only where the list it comes from holds it. */
+type Named = Pick<Me, "username" | "email" | "id"> & { readonly name?: string };
+
+/** `accountName(account)`: how an account is named: by its profile, else by its username or its email. */
+export function accountName(account: Named): string {
+  return account.name || account.username || account.email || account.id;
 }
 
 /** `initials(account)`: the first letter of its name. */
-export function initials(account: Pick<Me, "username" | "email" | "id">): string {
+export function initials(account: Named): string {
   return accountName(account).slice(0, 1).toUpperCase();
 }
 
