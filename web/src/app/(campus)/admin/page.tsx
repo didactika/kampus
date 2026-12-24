@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminOverview } from "../../../features/admin/AdminOverview";
+import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
@@ -51,5 +52,6 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The categories of the administration and their pages. */
 export default async function AdminPage() {
   const campus = (await signedInAccount()).campus;
-  return <AdminOverview settings={await optional<ScopeSetting[]>(`/settings/scopes/${campus}`, [])} />;
+  const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
+  return <AdminOverview settings={settings} can={[...can]} />;
 }
