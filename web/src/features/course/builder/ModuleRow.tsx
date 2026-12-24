@@ -50,6 +50,8 @@ import { Icon, StatusBadge } from "@kampus/ui";
 
 import type { CourseModule } from "../../../api/types";
 import { activityHref } from "../../../host/activity";
+import { Content } from "../../editor/Content";
+import { inlineText } from "../inline";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { ItemMenu } from "../../shell/ItemMenu";
 import { RenameInPlace } from "../../shell/RenameInPlace";
@@ -66,6 +68,8 @@ export interface ModuleActions {
   readonly onAccess: () => void;
   readonly onShow: (shown: boolean) => void;
   readonly onCopy: () => void;
+  /** Takes away what people did in it. */
+  readonly onReset: () => void;
   readonly onDelete: () => void;
   readonly onUp?: () => void;
   readonly onDown?: () => void;
@@ -86,13 +90,14 @@ export interface ModuleRowProps extends ModuleActions {
 }
 
 /** `<ModuleRow course={id} module={module} type={type} busy={busy} {...actions} />` */
-export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAccess, onShow, onCopy, onDelete, onUp, onDown, onMove, permissions, onDropBefore }: ModuleRowProps) {
+export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAccess, onShow, onCopy, onReset, onDelete, onUp, onDown, onMove, permissions, onDropBefore }: ModuleRowProps) {
   const { t } = useI18n();
   const [over, setOver] = useState(false);
   // While its name is written the row is not dragged, so the pointer selects the text.
   const [writing, setWriting] = useState(false);
   const hidden = module.visibility.mode === "hidden";
   const name = module.title;
+  const text = inlineText(type, module);
   return (
     <Box
       component="li"
@@ -115,7 +120,7 @@ export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAcce
         const dragged = event.dataTransfer.getData(DRAGGED_MODULE);
         if (dragged && dragged !== module.id) onDropBefore(dragged);
       }}
-      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, borderRadius: "var(--k-shape-borderRadius)", border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none" }}
+      sx={{ display: "flex", alignItems: text ? "flex-start" : "center", gap: 1.5, px: 1.5, py: 1, borderRadius: "var(--k-shape-borderRadius)", border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none" }}
     >
       <Icon name="drag_indicator" size="small" sx={{ color: "text.secondary", cursor: "grab" }} />
       <Icon name={typeIcon(type)} size="small" sx={{ color: hidden ? "text.secondary" : undefined }} />
@@ -123,16 +128,21 @@ export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAcce
         <Stack sx={{ flex: "1 1 9rem", minInlineSize: 0 }}>
           <Typography component="div" variant="subtitle1" color={hidden ? "text.secondary" : undefined}>
             <RenameInPlace name={name} label={t("builder.rename", { name })} onRename={onRename} onWriting={setWriting} disabled={busy}>
-              {(shown) => (
-                <MuiLink component={Link} href={activityHref(course, module.id)} color="inherit" underline="hover" draggable={false}>
-                  {shown}
-                </MuiLink>
-              )}
+              {(shown) =>
+                text === null ? (
+                  <MuiLink component={Link} href={activityHref(course, module.id)} color="inherit" underline="hover" draggable={false}>
+                    {shown}
+                  </MuiLink>
+                ) : (
+                  shown
+                )
+              }
             </RenameInPlace>
           </Typography>
           <Typography variant="caption" color="text.secondary">
             {typeName(t, type)}
           </Typography>
+          {text ? <Content html={text} sx={{ mt: 1, maxInlineSize: "75ch", overflowWrap: "anywhere" }} /> : null}
         </Stack>
         {hidden ? <StatusBadge label={t("builder.hidden")} tone="neutral" /> : null}
         {!module.on_course_page ? <StatusBadge label={t("builder.unlisted")} tone="neutral" /> : null}
@@ -148,6 +158,7 @@ export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAcce
           onDown && { label: t("builder.down"), icon: "arrow_downward", onSelect: onDown },
           onMove && { label: t("builder.move"), icon: "drive_file_move", onSelect: onMove },
           Boolean(type?.features.includes("copy")) && { label: t("builder.copy"), icon: "content_copy", onSelect: onCopy },
+          text === null && { label: t("builder.reset"), icon: "restart_alt", onSelect: onReset },
           permissions !== undefined && { label: t("builder.permissions"), icon: "shield_person", href: permissions },
           { label: t("builder.delete"), icon: "delete", onSelect: onDelete, danger: true },
         ]}
