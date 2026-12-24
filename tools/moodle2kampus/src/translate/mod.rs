@@ -36,7 +36,7 @@
 
 mod caches;
 mod declared;
-mod events;
+pub(crate) mod events;
 mod messages;
 mod observers;
 pub(crate) mod operations;

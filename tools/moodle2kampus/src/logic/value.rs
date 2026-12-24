@@ -1,0 +1,397 @@
+//! The values of a function while it is written in Rust: the code of each, its type and how it is held, and the change of
+//! one type into another when it is certain.
+
+use crate::model::{Field, Shape};
+
+/// The type of a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Ty {
+    /// Nothing.
+    Nothing,
+    /// The absence of a value: `null`, or `false` where something else is expected.
+    Null,
+    /// An identifier.
+    Uuid,
+    /// A text.
+    Text,
+    /// The key of a text, which the client writes in the language of each person.
+    Key,
+    /// A whole number.
+    Int,
+    /// An exact number.
+    Decimal,
+    /// Yes or no.
+    Bool,
+    /// An instant.
+    Instant,
+    /// A scope.
+    Scope,
+    /// A course, as its module answers it.
+    Course,
+    /// Any JSON.
+    Json,
+    /// A value that may not be there.
+    Opt(Box<Ty>),
+    /// A list.
+    List(Box<Ty>),
+    /// A row of a table of the plugin, by its name.
+    Row(String),
+    /// An object of the messages of the plugin.
+    Object(String, Vec<Field>),
+    /// What is not known yet: the elements of a list that is still empty.
+    Unknown,
+}
+
+impl Ty {
+    /// The type of a shape of the messages.
+    pub(super) fn of(shape: &Shape) -> Self {
+        match shape {
+            Shape::Nothing => Self::Nothing,
+            Shape::Uuid => Self::Uuid,
+            Shape::Text => Self::Text,
+            Shape::Integer => Self::Int,
+            Shape::Decimal => Self::Decimal,
+            Shape::Boolean => Self::Bool,
+            Shape::Timestamp => Self::Instant,
+            Shape::List { of } => Self::List(Box::new(Self::of(of))),
+            Shape::Object { name, fields } => Self::Object(name.clone(), fields.clone()),
+            Shape::Any => Self::Json,
+        }
+    }
+
+    /// The type of a field of the messages, which may be left out.
+    pub(super) fn of_field(field: &Field, read: bool) -> Self {
+        let ty = Self::of(&field.shape);
+        let filled = read && field.default.as_ref().is_some_and(|d| takes(&field.shape, d));
+        if field.optional && !filled {
+            Self::Opt(Box::new(ty))
+        } else {
+            ty
+        }
+    }
+
+    /// Whether a value is copied when it is used.
+    pub(super) fn is_copy(&self) -> bool {
+        match self {
+            Self::Nothing
+            | Self::Null
+            | Self::Uuid
+            | Self::Int
+            | Self::Decimal
+            | Self::Bool
+            | Self::Instant
+            | Self::Scope => true,
+            Self::Opt(inner) => inner.is_copy(),
+            _ => false,
+        }
+    }
+
+    /// Whether something of it is not known.
+    pub(super) fn is_open(&self) -> bool {
+        match self {
+            Self::Unknown | Self::Null => true,
+            Self::Opt(inner) | Self::List(inner) => inner.is_open(),
+            _ => false,
+        }
+    }
+
+    /// Its name in Rust, for a value that is held.
+    pub(super) fn name(&self) -> String {
+        match self {
+            Self::Nothing | Self::Null | Self::Unknown => "()".to_owned(),
+            Self::Uuid => "Uuid".to_owned(),
+            Self::Text | Self::Key => "String".to_owned(),
+            Self::Int => "i64".to_owned(),
+            Self::Decimal => "Decimal".to_owned(),
+            Self::Bool => "bool".to_owned(),
+            Self::Instant => "Timestamp".to_owned(),
+            Self::Scope => "ScopeId".to_owned(),
+            Self::Course => "Course".to_owned(),
+            Self::Json => "Value".to_owned(),
+            Self::Opt(inner) => format!("Option<{}>", inner.name()),
+            Self::List(inner) => format!("Vec<{}>", inner.name()),
+            Self::Row(table) => row_type(table),
+            Self::Object(name, _) => format!("messages::{name}"),
+        }
+    }
+
+    /// Its name in Rust, for a parameter.
+    pub(super) fn parameter(&self) -> String {
+        match self {
+            Self::Text | Self::Key => "&str".to_owned(),
+            Self::List(inner) => format!("&[{}]", inner.name()),
+            Self::Opt(inner) if !inner.is_copy() => format!("Option<{}>", inner.parameter()),
+            _ if self.is_copy() => self.name(),
+            _ => format!("&{}", self.name()),
+        }
+    }
+
+    /// What it is, for whoever reads why something was not written.
+    pub(super) const fn words(&self) -> &'static str {
+        match self {
+            Self::Nothing | Self::Null | Self::Unknown => "nothing",
+            Self::Uuid => "an identifier",
+            Self::Text => "a text",
+            Self::Key => "a text of the plugin",
+            Self::Int => "a whole number",
+            Self::Decimal => "a number with decimals",
+            Self::Bool => "yes or no",
+            Self::Instant => "an instant",
+            Self::Scope => "a scope",
+            Self::Course => "a course",
+            Self::Json => "a value of any type",
+            Self::Opt(_) => "a value that may not be there",
+            Self::List(_) => "a list",
+            Self::Row(_) => "a row",
+            Self::Object(..) => "an object",
+        }
+    }
+
+    /// The type that holds the values of two; none when no type does.
+    pub(super) fn both(&self, other: &Self) -> Option<Self> {
+        match (self, other) {
+            (a, b) if a == b => Some(a.clone()),
+            (Self::Unknown, known) | (known, Self::Unknown) => Some(known.clone()),
+            (Self::Null, Self::Opt(_)) => Some(other.clone()),
+            (Self::Opt(_), Self::Null) => Some(self.clone()),
+            (Self::Null, known) | (known, Self::Null) => Some(Self::Opt(Box::new(known.clone()))),
+            (Self::Opt(a), Self::Opt(b)) => Some(Self::Opt(Box::new(a.both(b)?))),
+            (Self::Opt(a), b) | (b, Self::Opt(a)) => Some(Self::Opt(Box::new(a.both(b)?))),
+            (Self::List(a), Self::List(b)) => Some(Self::List(Box::new(a.both(b)?))),
+            _ => None,
+        }
+    }
+}
+
+/// The name of the type of the rows of a table.
+pub(crate) fn row_type(table: &str) -> String {
+    format!("{}Row", crate::model::name::pascal(table))
+}
+
+/// Whether the type of a field has a value for its default, which the writer of the messages gives it.
+const fn takes(shape: &Shape, default: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    matches!(
+        (default, shape),
+        (Value::String(_), Shape::Text)
+            | (
+                Value::Number(_),
+                Shape::Integer | Shape::Boolean | Shape::Decimal
+            )
+            | (Value::Bool(_), Shape::Boolean)
+    )
+}
+
+/// How a value is held, which says how it is given to somebody else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum How {
+    /// Nobody else holds it: it is given as it is.
+    Free,
+    /// A variable or a field holds it: it is lent, or a copy of it is given.
+    Held,
+    /// It is lent already.
+    Lent,
+}
+
+/// A value known before the code runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Fixed {
+    /// Nothing.
+    Null,
+    /// A boolean.
+    Bool(bool),
+    /// A whole number.
+    Int(i64),
+    /// A text.
+    Text(String),
+}
+
+/// A value, as code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Code {
+    /// The expression.
+    pub(super) text: String,
+    /// Its type.
+    pub(super) ty: Ty,
+    /// How it is held.
+    pub(super) how: How,
+    /// Whether it is one piece, which needs no parentheses beside an operator or a dot.
+    pub(super) whole: bool,
+    /// The expression that is the contrary, for a condition that has one.
+    pub(super) contrary: Option<String>,
+    /// Its value, when it is fixed.
+    pub(super) fixed: Option<Fixed>,
+    /// The course a scope is of.
+    pub(super) course: Option<Box<Code>>,
+}
+
+impl Code {
+    /// A value nobody else holds, in one piece.
+    pub(super) fn free(text: impl Into<String>, ty: Ty) -> Self {
+        Self {
+            text: text.into(),
+            ty,
+            how: How::Free,
+            whole: true,
+            contrary: None,
+            fixed: None,
+            course: None,
+        }
+    }
+
+    /// What a variable or a field holds.
+    pub(super) fn held(text: impl Into<String>, ty: Ty) -> Self {
+        Self {
+            how: How::Held,
+            ..Self::free(text, ty)
+        }
+    }
+
+    /// What is lent already.
+    pub(super) fn lent(text: impl Into<String>, ty: Ty) -> Self {
+        Self {
+            how: How::Lent,
+            ..Self::free(text, ty)
+        }
+    }
+
+    /// An operation, which needs parentheses beside another one.
+    pub(super) fn operation(text: impl Into<String>, ty: Ty) -> Self {
+        Self {
+            whole: false,
+            ..Self::free(text, ty)
+        }
+    }
+
+    /// A condition with its contrary.
+    pub(super) fn condition(text: impl Into<String>, contrary: impl Into<String>) -> Self {
+        Self {
+            contrary: Some(contrary.into()),
+            ..Self::operation(text, Ty::Bool)
+        }
+    }
+
+    /// A condition in one piece.
+    pub(super) fn asked(text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self {
+            whole: true,
+            ..Self::condition(text.clone(), format!("!{text}"))
+        }
+    }
+
+    /// A fixed value.
+    pub(super) fn fixed(value: Fixed) -> Self {
+        let (text, ty) = match &value {
+            Fixed::Null => ("None".to_owned(), Ty::Null),
+            Fixed::Bool(value) => (value.to_string(), Ty::Bool),
+            Fixed::Int(value) => (crate::write::text::whole(value), Ty::Int),
+            Fixed::Text(text) => (format!("{text:?}"), Ty::Text),
+        };
+        Self {
+            fixed: Some(value),
+            ..Self::lent(text, ty)
+        }
+    }
+
+    /// It beside an operator or before a dot.
+    pub(super) fn piece(&self) -> String {
+        if self.whole && !self.text.starts_with('-') {
+            self.text.clone()
+        } else {
+            format!("({})", self.text)
+        }
+    }
+
+    /// It, to be held by somebody else.
+    pub(super) fn own(&self) -> String {
+        if self.ty.is_copy() || self.how == How::Free {
+            return self.text.clone();
+        }
+        match (&self.ty, self.how) {
+            (Ty::Text | Ty::Key, _) if self.fixed == Some(Fixed::Text(String::new())) => {
+                "String::new()".to_owned()
+            }
+            (Ty::Text | Ty::Key, How::Lent) => format!("{}.to_owned()", self.piece()),
+            (Ty::List(_), How::Lent) => format!("{}.to_vec()", self.piece()),
+            (Ty::Opt(inner), How::Lent) if matches!(**inner, Ty::Text | Ty::Key) => {
+                format!("{}.map(ToOwned::to_owned)", self.piece())
+            }
+            (Ty::Opt(inner), How::Lent) if matches!(**inner, Ty::List(_)) => {
+                format!("{}.map(<[_]>::to_vec)", self.piece())
+            }
+            (Ty::Opt(_), How::Lent) => format!("{}.cloned()", self.piece()),
+            _ => format!("{}.clone()", self.piece()),
+        }
+    }
+
+    /// It, lent to somebody else.
+    pub(super) fn lend(&self) -> String {
+        if self.ty.is_copy() || self.how == How::Lent {
+            return self.text.clone();
+        }
+        match &self.ty {
+            Ty::Opt(inner) if matches!(**inner, Ty::Text | Ty::Key | Ty::List(_)) => {
+                format!("{}.as_deref()", self.piece())
+            }
+            Ty::Opt(_) => format!("{}.as_ref()", self.piece()),
+            _ => format!("&{}", self.piece()),
+        }
+    }
+
+    /// It with another type, the same code.
+    pub(super) fn typed(&self, ty: Ty) -> Self {
+        Self { ty, ..self.clone() }
+    }
+}
+
+/// A value of a type, from one of another when that is certain; why not, when it is not.
+pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
+    if value.ty == *wanted {
+        return Ok(value.clone());
+    }
+    let done = |text: String| Ok(Code::free(text, wanted.clone()));
+    match (&value.ty, wanted) {
+        (Ty::Null, Ty::Opt(_)) => done("None".to_owned()),
+        (_, Ty::Unknown) => Ok(value.clone()),
+        (Ty::Opt(from), Ty::Opt(_)) if from.is_open() => done(value.text.clone()),
+        (Ty::Opt(from), Ty::Opt(to)) if (&**from, &**to) == (&Ty::Key, &Ty::Text) => {
+            Ok(value.typed(wanted.clone()))
+        }
+        (Ty::Bool, Ty::Opt(to)) if **to != Ty::Bool && value.fixed == Some(Fixed::Bool(false)) => {
+            done("None".to_owned())
+        }
+        (Ty::Int, Ty::Opt(to))
+            if matches!(**to, Ty::Uuid | Ty::Instant) && value.fixed == Some(Fixed::Int(0)) =>
+        {
+            done("None".to_owned())
+        }
+        (from, Ty::Opt(to)) if !matches!(from, Ty::Opt(_)) => {
+            let inside = fit(value, to)?;
+            done(format!("Some({})", inside.own()))
+        }
+        (Ty::Key, Ty::Text) => Ok(value.typed(Ty::Text)),
+        (Ty::Int, Ty::Bool) => match value.fixed {
+            Some(Fixed::Int(number)) => Ok(Code::fixed(Fixed::Bool(number != 0))),
+            _ => Ok(Code::condition(
+                format!("{} != 0", value.piece()),
+                format!("{} == 0", value.piece()),
+            )),
+        },
+        (Ty::Bool, Ty::Int) => match value.fixed {
+            Some(Fixed::Bool(on)) => Ok(Code::fixed(Fixed::Int(i64::from(on)))),
+            _ => done(format!("i64::from({})", value.text)),
+        },
+        (Ty::Int, Ty::Decimal) => done(match value.fixed {
+            Some(Fixed::Int(_)) => format!("Decimal::from({}_i64)", value.text),
+            _ => format!("Decimal::from({})", value.text),
+        }),
+        (Ty::Uuid | Ty::Int, Ty::Text) => done(format!("{}.to_string()", value.piece())),
+        (Ty::List(from), Ty::List(_)) if from.is_open() => done(value.text.clone()),
+        (from, _) => Err(format!(
+            "{} is needed there and the code gives {}",
+            wanted.words(),
+            from.words()
+        )),
+    }
+}

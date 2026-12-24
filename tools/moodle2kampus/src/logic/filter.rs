@@ -1,0 +1,384 @@
+//! The conditions a plugin writes for its tables, as the text after `where` and the values it takes.
+
+use super::body::{Body, Done, Fields, Held, stop};
+use super::value::{Code, Fixed, How, Ty};
+use crate::php::Expr;
+
+/// A condition for a table.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Filter {
+    /// Its text, with a number for each value.
+    pub(super) text: String,
+    /// The values.
+    pub(super) values: Vec<String>,
+}
+
+impl Filter {
+    /// Takes a value, and answers what stands for it.
+    pub(super) fn take(&mut self, code: &Code) -> String {
+        self.values.push(bound(code));
+        format!("${}", self.values.len())
+    }
+
+    /// The end of a statement: ` where …`, or nothing.
+    pub(super) fn clause(&self) -> String {
+        if self.text.is_empty() {
+            String::new()
+        } else {
+            format!(" where {}", self.text)
+        }
+    }
+
+    /// The calls that give the values.
+    pub(super) fn binds(&self) -> String {
+        self.values.iter().map(|v| format!(".bind({v})")).collect()
+    }
+}
+
+/// A value as the database takes it.
+pub(super) fn bound(code: &Code) -> String {
+    match &code.ty {
+        Ty::Instant => format!("{}.as_offset_date_time()", code.piece()),
+        Ty::Opt(inner) if **inner == Ty::Instant => {
+            format!("{}.map(|at| at.as_offset_date_time())", code.piece())
+        }
+        Ty::Int if code.fixed.is_some() => format!("{}_i64", code.text),
+        _ => code.lend(),
+    }
+}
+
+/// A word of a condition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Word {
+    /// A name.
+    Name(String),
+    /// A number.
+    Number(i64),
+    /// A text.
+    Text(String),
+    /// The next value.
+    Next,
+    /// A value by its name.
+    Named(String),
+    /// A sign.
+    Sign(String),
+}
+
+/// The words of a condition; none when it has something else.
+fn words(text: &str) -> Option<Vec<Word>> {
+    let mut found = Vec::new();
+    let mut rest = text.trim_start();
+    while let Some(first) = rest.chars().next() {
+        let run = |start: usize, more: fn(char) -> bool| {
+            rest[start..]
+                .find(|c: char| !more(c))
+                .map_or(rest.len(), |at| start + at)
+        };
+        let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let end = match first {
+            'a'..='z' | 'A'..='Z' | '_' => {
+                let end = run(0, |c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'));
+                found.push(Word::Name(rest[..end].to_owned()));
+                end
+            }
+            '0'..='9' => {
+                let end = run(0, |c| c.is_ascii_digit());
+                found.push(Word::Number(rest[..end].parse().ok()?));
+                end
+            }
+            '\'' => {
+                let end = 1 + rest[1..].find('\'')?;
+                found.push(Word::Text(rest[1..end].to_owned()));
+                end + 1
+            }
+            '?' => {
+                found.push(Word::Next);
+                1
+            }
+            ':' => {
+                let end = run(1, |c| c.is_ascii_alphanumeric() || c == '_');
+                found.push(Word::Named(rest[1..end].to_owned()));
+                end
+            }
+            '(' | ')' => {
+                found.push(Word::Sign(first.to_string()));
+                1
+            }
+            '<' | '>' | '=' | '!' => {
+                let end = run(0, |c| matches!(c, '<' | '>' | '=' | '!'));
+                found.push(Word::Sign(rest[..end].to_owned()));
+                end
+            }
+            _ => return None,
+        };
+        if first.is_ascii_digit() && rest[end..].starts_with(is_name) {
+            return None;
+        }
+        rest = rest[end..].trim_start();
+    }
+    Some(found)
+}
+
+/// Reads a condition written as text.
+struct Reader<'r> {
+    /// Its words.
+    words: Vec<Word>,
+    /// The next one.
+    at: usize,
+    /// The table.
+    table: &'r str,
+    /// The values by position.
+    next: std::vec::IntoIter<(String, Code)>,
+    /// The values by name.
+    named: Vec<(String, Code)>,
+    /// What is written.
+    filter: Filter,
+}
+
+impl Reader<'_> {
+    /// Whether the next word is a word of the language, which is passed then.
+    fn is(&mut self, wanted: &str) -> bool {
+        let found = match self.words.get(self.at) {
+            Some(Word::Name(name)) => name.eq_ignore_ascii_case(wanted),
+            Some(Word::Sign(sign)) => sign == wanted,
+            _ => false,
+        };
+        self.at += usize::from(found);
+        found
+    }
+
+    /// Conditions of which one holds.
+    fn any(&mut self, body: &Body<'_, '_>) -> Option<String> {
+        let mut sides = vec![self.all(body)?];
+        while self.is("or") {
+            sides.push(self.all(body)?);
+        }
+        Some(sides.join(" or "))
+    }
+
+    /// Conditions that all hold.
+    fn all(&mut self, body: &Body<'_, '_>) -> Option<String> {
+        let mut sides = vec![self.one(body)?];
+        while self.is("and") {
+            sides.push(self.one(body)?);
+        }
+        Some(sides.join(" and "))
+    }
+
+    /// One condition.
+    fn one(&mut self, body: &Body<'_, '_>) -> Option<String> {
+        if self.is("(") {
+            let inside = self.any(body)?;
+            return self.is(")").then(|| format!("({inside})"));
+        }
+        let Some(Word::Name(name)) = self.words.get(self.at).cloned() else {
+            return None;
+        };
+        self.at += 1;
+        let (column, ty) = body.program.column(self.table, name.rsplit('.').next()?)?;
+        if self.is("is") {
+            let not = if self.is("not") { "not " } else { "" };
+            return self.is("null").then(|| format!("{column} is {not}null"));
+        }
+        let Some(Word::Sign(sign)) = self.words.get(self.at).cloned() else {
+            return None;
+        };
+        self.at += 1;
+        let sign = match sign.as_str() {
+            "!=" | "<>" => "<>",
+            known @ ("=" | "<" | ">" | "<=" | ">=") => known,
+            _ => return None,
+        };
+        let value = self.words.get(self.at).cloned()?;
+        self.at += 1;
+        let inner = match &ty {
+            Ty::Opt(inner) => (**inner).clone(),
+            other => other.clone(),
+        };
+        let code = match value {
+            Word::Number(0) if matches!(ty, Ty::Opt(_)) && matches!(inner, Ty::Instant | Ty::Uuid) => {
+                return match sign {
+                    "=" | "<=" => Some(format!("{column} is null")),
+                    ">" | "<>" => Some(format!("{column} is not null")),
+                    _ => None,
+                };
+            }
+            Word::Number(number) if inner == Ty::Bool => {
+                let on = (number != 0) == (sign == "=");
+                return matches!(sign, "=" | "<>").then(|| flag(&column, on));
+            }
+            Word::Number(number) if inner == Ty::Int => return Some(format!("{column} {sign} {number}")),
+            Word::Text(text) if inner == Ty::Text => Code::fixed(Fixed::Text(text)),
+            Word::Next => self.next.next()?.1,
+            Word::Named(name) => self.named.iter().find(|(n, _)| *n == name)?.1.clone(),
+            _ => return None,
+        };
+        let code = body.program.shaped(&code, &inner).ok()?;
+        let place = self.filter.take(&code);
+        Some(format!("{column} {sign} {place}"))
+    }
+}
+
+/// A column that is yes or no, as a condition.
+fn flag(column: &str, on: bool) -> String {
+    if on {
+        column.to_owned()
+    } else {
+        format!("not {column}")
+    }
+}
+
+impl Body<'_, '_> {
+    /// The condition of a record: each of its fields has its value.
+    pub(super) fn filter(&mut self, e: &Expr, table: &str, start: Filter) -> Done<Filter> {
+        let held = self.hold(e, None)?;
+        let fields = match held {
+            Held::Fields(fields) => fields,
+            Held::Value(code) if code.ty == Ty::Null || is_empty(&code) => Fields::default(),
+            _ => return stop(e, "what it looks for in a table is worked out before"),
+        };
+        if fields.unsure {
+            return stop(e, "what it looks for in a table depends on a condition");
+        }
+        let mut filter = start;
+        let mut parts = Vec::new();
+        for (name, held) in &fields.list {
+            let Some((column, ty)) = self.program.column(table, name) else {
+                return stop(e, format!("`{name}` is not a column of `{table}` any more"));
+            };
+            let code = self.settle(e, held, None)?;
+            let inner = match &ty {
+                Ty::Opt(inner) => (**inner).clone(),
+                other => other.clone(),
+            };
+            let absent = code.ty == Ty::Null
+                || matches!(inner, Ty::Uuid | Ty::Instant) && code.fixed == Some(Fixed::Int(0));
+            if absent {
+                parts.push(format!("{column} is null"));
+                continue;
+            }
+            if let Ty::Opt(_) = &code.ty {
+                let code = self.fitted(e, &code, &Ty::Opt(Box::new(inner)))?;
+                let place = filter.take(&code);
+                parts.push(format!("{column} is not distinct from {place}"));
+                continue;
+            }
+            let code = self.fitted(e, &code, &inner)?;
+            parts.push(match &code.fixed {
+                Some(Fixed::Bool(on)) => flag(&column, *on),
+                Some(Fixed::Int(number)) => format!("{column} = {number}"),
+                _ => {
+                    let place = filter.take(&code);
+                    format!("{column} = {place}")
+                }
+            });
+        }
+        filter.text = parts.join(" and ");
+        Ok(filter)
+    }
+
+    /// The condition a plugin wrote as text, with its values.
+    pub(super) fn written(
+        &mut self,
+        table: &str,
+        text: &Expr,
+        values: Option<&Expr>,
+        start: Filter,
+    ) -> Done<Filter> {
+        let Some(Fixed::Text(written)) = self.program.fixed(self.class, text) else {
+            return stop(text, "a condition of a table is put together while the code runs");
+        };
+        let mut named = Vec::new();
+        if let Some(values) = values {
+            match self.hold_values(values)? {
+                Some(found) => named = found,
+                None => return stop(values, "the values of a condition of a table are worked out before"),
+            }
+        }
+        if written.trim().is_empty() {
+            return Ok(start);
+        }
+        let Some(words) = words(&written) else {
+            return stop(text, "a condition of a table has something the converter does not read");
+        };
+        let count = words.len();
+        let mut reader = Reader {
+            words,
+            at: 0,
+            table,
+            next: named.clone().into_iter(),
+            named,
+            filter: start,
+        };
+        let done = reader.any(self);
+        let Some(done) = done.filter(|_| reader.at == count) else {
+            return stop(text, "a condition of a table has something the converter does not read");
+        };
+        reader.filter.text = done;
+        Ok(reader.filter)
+    }
+
+    /// The values of a list or a record, in order, with the names of those that have one.
+    fn hold_values(&mut self, e: &Expr) -> Done<Option<Vec<(String, Code)>>> {
+        if let crate::php::ExprKind::Array(items) = &e.kind
+            && items.iter().all(|i| i.key.is_none() && !i.spread)
+        {
+            let mut found = Vec::with_capacity(items.len());
+            for item in items {
+                found.push((String::new(), self.value(&item.value)?));
+            }
+            return Ok(Some(found));
+        }
+        let fields = match self.hold(e, None)? {
+            Held::Fields(fields) if !fields.unsure => fields,
+            Held::Value(code) if code.ty == Ty::Null || is_empty(&code) => Fields::default(),
+            _ => return Ok(None),
+        };
+        let mut found = Vec::with_capacity(fields.list.len());
+        for (name, held) in &fields.list {
+            let code = self.settle(e, held, None)?;
+            found.push((name.clone(), code));
+        }
+        Ok(Some(found))
+    }
+
+    /// The order of a list, as the text after `order by`.
+    pub(super) fn order(&self, e: Option<&Expr>, table: &str) -> Done<String> {
+        let text = match e.map(|e| self.program.fixed(self.class, e)) {
+            None | Some(Some(Fixed::Null)) => String::new(),
+            Some(Some(Fixed::Text(text))) => text,
+            Some(_) => {
+                return e.map_or_else(
+                    || Ok(String::new()),
+                    |e| stop(e, "the order of a list is worked out while the code runs"),
+                );
+            }
+        };
+        if text.trim().is_empty() {
+            return Ok("id".to_owned());
+        }
+        let mut parts = Vec::new();
+        for part in text.split(',') {
+            let mut words = part.split_whitespace();
+            let column = words
+                .next()
+                .and_then(|c| self.program.column(table, c.rsplit('.').next()?));
+            let down = match words.next().map(str::to_ascii_lowercase).as_deref() {
+                None | Some("asc") => Some(""),
+                Some("desc") => Some(" desc"),
+                _ => None,
+            };
+            match (column, down, words.next(), e) {
+                (Some((column, _)), Some(down), None, _) => parts.push(format!("{column}{down}")),
+                (.., Some(e)) => return stop(e, "a list is ordered by something the converter does not read"),
+                _ => {}
+            }
+        }
+        Ok(parts.join(", "))
+    }
+}
+
+/// Whether a value is a list without elements.
+pub(super) fn is_empty(code: &Code) -> bool {
+    code.how == How::Free && code.text == "Vec::new()"
+}
