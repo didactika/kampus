@@ -39,7 +39,8 @@
  * The frame of a widget on a page being arranged. The widget shows exactly as it reads, with nothing added around it:
  * an outline marks it under the pointer or when selected, and a small bar floating over its corner names it and holds
  * its actions (pin, settings, remove). The whole widget is what the person drags; its content is a preview that
- * cannot be used, except for its texts, which are edited where they are.
+ * cannot be used, except for its texts, which are edited where they are. A widget with an editor of its own is used
+ * as it is, and dragged by its name.
  */
 
 import Box from "@mui/material/Box";
@@ -47,7 +48,7 @@ import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { forwardRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import { forwardRef, type HTMLAttributes, type PointerEvent, type ReactNode, type Ref } from "react";
 
 import { Icon } from "@kampus/ui";
 
@@ -86,6 +87,10 @@ export interface WidgetFrameProps extends HTMLAttributes<HTMLDivElement> {
   readonly maxContent?: number;
   /** Its settings and how to change one, for the texts it edits in place. */
   readonly edit?: EditInPlaceValue;
+  /** Whether its content is used here, as an editor of its own; it is then dragged only by its name. */
+  readonly live?: boolean;
+  /** The pointer took it by its name, where only that drags it. */
+  readonly onGrab?: (event: PointerEvent<HTMLElement>) => void;
   /** Its content, or its shape until the page is rendered again. */
   readonly children: ReactNode;
 }
@@ -98,7 +103,7 @@ const own = {
 
 /** `<WidgetFrame name="Catalogue" icon="school">{preview}</WidgetFrame>` */
 export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function WidgetFrame(
-  { name, icon, selected = false, lifted = false, fixed = false, pinned = false, onPin, held = false, locked = false, onLock, onSettings, onRemove, contentRef, maxContent, edit, children, style, ...rest },
+  { name, icon, selected = false, lifted = false, fixed = false, pinned = false, onPin, held = false, locked = false, onLock, onSettings, onRemove, contentRef, maxContent, edit, live = false, onGrab, children, style, ...rest },
   ref,
 ) {
   const { t } = useI18n();
@@ -118,9 +123,9 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
         position: "relative",
         blockSize: "100%",
         borderRadius: "var(--k-shape-large)",
-        cursor: held ? "not-allowed" : "move",
-        touchAction: "none",
-        userSelect: "none",
+        cursor: live ? "auto" : held ? "not-allowed" : "move",
+        touchAction: live ? "auto" : "none",
+        userSelect: live ? "auto" : "none",
         outline: "none",
         transform: lifted ? "scale(1.01)" : undefined,
         transition: "transform 200ms cubic-bezier(0.2, 0, 0, 1)",
@@ -140,7 +145,7 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
         "&:has(.editable-text:focus-within) .widget-actions": { opacity: 0, pointerEvents: "none" },
       }}
     >
-      <Box ref={contentRef} className="widget-content" sx={{ pointerEvents: "none", overflow: "clip", overflowClipMargin: 40, maxBlockSize: maxContent, display: "flex", flexDirection: "column", "& > *": { minBlockSize: 0 } }}>
+      <Box ref={contentRef} className="widget-content" sx={{ pointerEvents: live ? "auto" : "none", overflow: "clip", overflowClipMargin: 40, maxBlockSize: maxContent, display: "flex", flexDirection: "column", "& > *": { minBlockSize: 0 } }}>
         <EditInPlaceProvider value={lifted ? null : (edit ?? null)}>{children}</EditInPlaceProvider>
       </Box>
       {lifted ? null : (
@@ -149,7 +154,8 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
           className="widget-actions"
           sx={{
             position: "absolute",
-            insetBlockStart: 8,
+            // Over an editor it sits on its edge, off what the person uses.
+            insetBlockStart: live ? -18 : 8,
             insetInlineEnd: 8,
             zIndex: 2,
             alignItems: "center",
@@ -166,12 +172,14 @@ export const WidgetFrame = forwardRef<HTMLDivElement, WidgetFrameProps>(function
             color: "text.primary",
           }}
         >
-          <Box sx={{ color: "primary.main", display: "flex", flex: "none" }} aria-hidden>
-            <Icon name={icon} size="small" />
+          <Box onPointerDown={onGrab} sx={{ display: "flex", alignItems: "center", minInlineSize: 0, ...(onGrab ? { cursor: "move", touchAction: "none", userSelect: "none" } : {}) }}>
+            <Box sx={{ color: "primary.main", display: "flex", flex: "none" }} aria-hidden>
+              <Icon name={icon} size="small" />
+            </Box>
+            <Typography variant="caption" noWrap sx={{ fontWeight: 600, mx: 0.75, minInlineSize: 0 }}>
+              {name}
+            </Typography>
           </Box>
-          <Typography variant="caption" noWrap sx={{ fontWeight: 600, mx: 0.75, minInlineSize: 0 }}>
-            {name}
-          </Typography>
           {held ? (
             <Tooltip title={t("grid.held")}>
               <Box sx={{ color: "warning.main", display: "flex", px: 0.5 }} role="img" aria-label={t("grid.held")}>

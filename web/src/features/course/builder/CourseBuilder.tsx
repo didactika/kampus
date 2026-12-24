@@ -32,56 +32,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
- * The editor of the content of a course: its sections, each with its course modules, added, renamed, shown or hidden,
- * moved by dragging them (or with the arrows, from the keyboard), copied, and deleted; a deleted section is restored
- * at once, and a deleted course module waits in the recycle bin of the course.
+ * The content of a course edited where it is read, in the edit mode: its sections, each with its course modules, added,
+ * renamed in place, shown or hidden, moved by dragging them or from their menu, duplicated, and deleted; a deleted
+ * section is restored at once, and a deleted course module waits in the recycle bin of the course.
  */
 
-import Box from "@mui/material/Box";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
-import Typography from "@mui/material/Typography";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Icon, SectionCard, StatusBadge, TextField } from "@kampus/ui";
+import { Button, ConfirmDialog } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
 import type { CourseModule, Section } from "../../../api/types";
+import { activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { FormDialog } from "../../shell/FormDialog";
-import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
-import { AccessFields } from "./AccessFields";
-import { addModule, addSection, copyModule, deleteModule, deleteSection, moveModule, moveSection, restoreSection, saveSection } from "./builder-api";
-import { type Access, conditionsOf } from "./conditions";
-import { DRAGGED_MODULE, ModuleRow } from "./ModuleRow";
-import { ModuleDialog } from "./ModuleDialog";
+import { addModule, changeModule, copyModule, deleteModule, deleteSection, moveModule, moveSection, restoreSection, saveSection } from "./builder-api";
+import { ModuleDialog, type ModuleTab } from "./ModuleDialog";
+import { ModuleRow } from "./ModuleRow";
+import { MoveDialog } from "./MoveDialog";
+import { SectionBlock } from "./SectionBlock";
+import { type SectionAsked, SectionDialog } from "./SectionDialog";
 import { TypePicker } from "./TypePicker";
 import { type ModuleType, typeName } from "./types";
 
-/** The kind of what a section carries when dragged. */
-const DRAGGED_SECTION = "application/x-kampus-section";
-
 /** The props of `CourseBuilder`. */
 export interface CourseBuilderProps {
-  readonly course: { readonly id: string; readonly full_name: string };
+  readonly course: string;
   /** The sections, depth first. */
   readonly sections: readonly Section[];
-  /** The course modules of each section, by section. */
-  readonly modules: Readonly<Record<string, readonly CourseModule[]>>;
+  /** The course modules of each section, in the order of the sections. */
+  readonly modules: readonly (readonly CourseModule[])[];
   readonly types: readonly ModuleType[];
   /** The groups and the grade records of the course, for the conditions that refer to them. */
   readonly groups: readonly { readonly id: string; readonly name: string }[];
   readonly records: readonly { readonly id: string; readonly title: string }[];
+  /** Whether the person changes the sections, and not only what they hold. */
+  readonly arranges: boolean;
   /** Whether the person may change what a role may do in a section or an activity, and so is offered it. */
-  readonly governs?: boolean;
+  readonly governs: boolean;
 }
 
 /** How deep a section is, from the top of the course. */
@@ -95,51 +90,29 @@ function depthOf(section: Section, all: readonly Section[]): number {
   return depth;
 }
 
-/** `<CourseBuilder course={course} sections={sections} modules={modules} types={types} />` */
-export function CourseBuilder({ course, sections, modules, types, groups, records, governs = false }: CourseBuilderProps) {
+/** `<CourseBuilder course={id} sections={sections} modules={modules} types={types} groups={groups} records={records} arranges governs />` */
+export function CourseBuilder({ course, sections, modules, types, groups, records, arranges, governs }: CourseBuilderProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("builder.failed") });
-  const [editing, setEditing] = useState<CourseModule | null>(null);
+  const { busy, run } = useAction({ refresh: true, otherwise: t("builder.failed") });
+  const [editing, setEditing] = useState<{ readonly module: CourseModule; readonly tab: ModuleTab } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [naming, setNaming] = useState<{ readonly section: Section | null; readonly parent: string | null } | null>(null);
-  /** What was changed of who may open the section being edited. */
-  const [access, setAccess] = useState<Access | null>(null);
-  const [names, setNames] = useState({ title: "", summary: "", shown: true });
+  const [asked, setAsked] = useState<SectionAsked | null>(null);
+  const [moving, setMoving] = useState<CourseModule | null>(null);
   const [removing, setRemoving] = useState<Section | null>(null);
   const [undone, setUndone] = useState<Section | null>(null);
+
+  const all = modules.flat();
+  const nameOf = (section: Section) => section.title ?? t("builder.section.untitled");
   const typeOf = (code: string) => types.find((type) => type.code === code);
-  const moduleById = (id: string) => Object.values(modules).flat().find((m) => m.id === id);
-  const refer = { modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records };
-  const siblings = (section: Section) => sections.filter((s) => s.parent === section.parent);
-
-  /** The page of the permissions of a section or an activity. */
-  const permissionsOf = (item: string) => `/courses/${course.id}/content/permissions/${item}`;
-
-  const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
+  const refer = { modules: all.map((m) => ({ id: m.id, title: m.title })), groups, records };
+  const act = (change: () => Promise<unknown>, done: string) => void run(change, { done });
 
   const add = (type: ModuleType) => {
     const section = adding;
     setAdding(null);
-    if (section) void run(async () => setEditing(await addModule(section, type.code, typeName(t, type))));
+    if (section) void run(async () => setEditing({ module: await addModule(section, type.code, typeName(t, type)), tab: "general" }));
   };
-
-  const name = () =>
-    naming &&
-    run(
-      async () => {
-        const { section, parent } = naming;
-        if (!section) await addSection(course.id, names.title.trim(), parent);
-        else {
-          // The access goes first: a section saved has a new version, and another try would find it changed.
-          const conditions = conditionsOf(access);
-          if (conditions !== undefined) await browserApi(`/activities/sections/${section.id}/conditions`, { method: "PUT", body: conditions });
-          await saveSection(section, { title: names.title.trim() || null, summary: names.summary.trim() || null, shown: names.shown });
-        }
-        setNaming(null);
-      },
-      { done: naming.section ? t("builder.section.saved") : t("builder.section.added") },
-    );
 
   const remove = (section: Section) =>
     run(async () => {
@@ -148,206 +121,126 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
       setUndone(section);
     });
 
-  /** A course module dragged onto another goes before it, in its section. */
-  const dropBefore = (target: CourseModule) => (dragged: string) => {
-    const moving = moduleById(dragged);
-    if (moving) void act(() => moveModule(moving, target.section, { at: "before", sibling: target.id }), t("builder.moved"));
+  const move = (module: CourseModule, section: string) =>
+    run(async () => {
+      await moveModule(module, section, { at: "last" });
+      setMoving(null);
+    }, { done: t("builder.moved") });
+
+  const row = (module: CourseModule, at: number, own: readonly CourseModule[]) => {
+    const [before, after] = [own[at - 1], own[at + 1]];
+    const place = (where: "before" | "after", sibling: CourseModule) => () => act(() => moveModule(module, module.section, { at: where, sibling: sibling.id }), t("builder.moved"));
+    return (
+      <ModuleRow
+        key={module.id}
+        course={course}
+        module={module}
+        type={typeOf(module.type)}
+        busy={busy}
+        onRename={(title) => run(() => changeModule(module, { title }))}
+        onEdit={() => setEditing({ module, tab: "general" })}
+        onAccess={() => setEditing({ module, tab: "access" })}
+        onShow={(shown) => act(() => changeModule(module, { shown }), t("builder.module.saved"))}
+        onCopy={() => act(() => copyModule(module, module.section), t("builder.copied"))}
+        onDelete={() => act(() => deleteModule(module), t("builder.binned"))}
+        onUp={before && place("before", before)}
+        onDown={after && place("after", after)}
+        onMove={sections.length > 1 ? () => setMoving(module) : undefined}
+        permissions={governs ? activityHref(course, module.id, "permissions") : undefined}
+        // What is dragged onto a course module goes before it, in its section.
+        onDropBefore={(dragged) => {
+          const from = all.find((one) => one.id === dragged);
+          if (from) act(() => moveModule(from, module.section, { at: "before", sibling: module.id }), t("builder.moved"));
+        }}
+      />
+    );
   };
 
   return (
-    <Stack spacing={2.5}>
-      <PageHeader
-        title={t("builder.title")}
-        actions={
-          <Button
-            variant="filled"
-            icon="add"
-            onClick={() => {
-              setNames({ title: "", summary: "", shown: true });
-              setNaming({ section: null, parent: null });
-            }}
-          >
-            {t("builder.section.add")}
-          </Button>
-        }
-      />
+    <Stack spacing={2} component="section" aria-label={t("builder.title")}>
       {undone ? (
         <Alert
           severity="info"
           action={
-            <Button variant="text" size="small" busy={busy} onClick={() => void act(() => restoreSection(undone.id), t("builder.section.restored")).then((done) => done && setUndone(null))}>
+            <Button variant="text" size="small" busy={busy} onClick={() => void run(() => restoreSection(undone.id), { done: t("builder.section.restored") }).then((done) => done && setUndone(null))}>
               {t("builder.restore")}
             </Button>
           }
           onClose={() => setUndone(null)}
         >
-          {t("builder.section.deleted", { name: undone.title ?? t("builder.section.untitled") })}
+          {t("builder.section.deleted", { name: nameOf(undone) })}
         </Alert>
       ) : null}
       {sections.length === 0 ? <Typography color="text.secondary">{t("builder.empty")}</Typography> : null}
-      {sections.map((section) => {
-        const own = modules[section.id] ?? [];
-        const family = siblings(section);
+      {sections.map((section, index) => {
+        const own = modules[index] ?? [];
+        const family = sections.filter((s) => s.parent === section.parent);
         const at = family.findIndex((s) => s.id === section.id);
+        const [before, after] = [family[at - 1], family[at + 1]];
+        const place = (where: "before" | "after", sibling: Section) => () => act(() => moveSection(section, section.parent, { at: where, sibling: sibling.id }), t("builder.moved"));
         return (
-          <Box
+          <SectionBlock
             key={section.id}
-            sx={{ ml: depthOf(section, sections) * 3 }}
-            onDragOver={(event) => {
-              const types_ = [...event.dataTransfer.types];
-              if (types_.includes(DRAGGED_MODULE) || types_.includes(DRAGGED_SECTION)) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const dragged = event.dataTransfer.getData(DRAGGED_MODULE);
-              const moving = dragged ? moduleById(dragged) : undefined;
-              if (moving) {
-                void act(() => moveModule(moving, section.id, { at: "last" }), t("builder.moved"));
-                return;
-              }
-              const draggedSection = sections.find((s) => s.id === event.dataTransfer.getData(DRAGGED_SECTION));
-              if (draggedSection && draggedSection.id !== section.id) void act(() => moveSection(draggedSection, section.parent, { at: "before", sibling: section.id }), t("builder.moved"));
+            section={section}
+            name={nameOf(section)}
+            depth={depthOf(section, sections)}
+            busy={busy}
+            editable={arranges}
+            onAdd={() => setAdding(section.id)}
+            onRename={(title) => run(() => saveSection(section, { title }))}
+            onEdit={() => setAsked({ section, parent: section.parent })}
+            onShow={(shown) => act(() => saveSection(section, { shown }), t("builder.section.saved"))}
+            onInside={() => setAsked({ section: null, parent: section.id })}
+            onDelete={() => setRemoving(section)}
+            onUp={before && place("before", before)}
+            onDown={after && place("after", after)}
+            permissions={governs ? `/courses/${course}/sections/${section.id}/permissions` : undefined}
+            onDropped={(dragged) => {
+              const module = all.find((one) => one.id === dragged.module);
+              const other = sections.find((one) => one.id === dragged.section);
+              if (module) act(() => moveModule(module, section.id, { at: "last" }), t("builder.moved"));
+              else if (arranges && other && other.id !== section.id) act(() => moveSection(other, section.parent, { at: "before", sibling: section.id }), t("builder.moved"));
             }}
           >
-            <SectionCard
-              title={section.title ?? t("builder.section.untitled")}
-              lead={section.summary ?? undefined}
-              actions={
-                <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                  {section.visibility.mode === "hidden" ? <StatusBadge label={t("builder.hidden")} tone="neutral" /> : null}
-                  <Box
-                    component="span"
-                    draggable
-                    role="img"
-                    aria-label={t("builder.section.drag", { name: section.title ?? t("builder.section.untitled") })}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData(DRAGGED_SECTION, section.id);
-                      event.dataTransfer.effectAllowed = "move";
-                    }}
-                    sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary", px: 0.5 }}
-                  >
-                    <Icon name="drag_indicator" size="small" />
-                  </Box>
-                  {at > 0 ? (
-                    <Button variant="text" size="small" icon="arrow_upward" busy={busy} onClick={() => void act(() => moveSection(section, section.parent, { at: "before", sibling: family[at - 1]!.id }), t("builder.moved"))}>
-                      {t("builder.up")}
-                    </Button>
-                  ) : null}
-                  {at < family.length - 1 ? (
-                    <Button variant="text" size="small" icon="arrow_downward" busy={busy} onClick={() => void act(() => moveSection(section, section.parent, { at: "after", sibling: family[at + 1]!.id }), t("builder.moved"))}>
-                      {t("builder.down")}
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="text"
-                    size="small"
-                    icon="edit"
-                    onClick={() => {
-                      setAccess(null);
-                      setNames({ title: section.title ?? "", summary: section.summary ?? "", shown: section.visibility.mode !== "hidden" });
-                      setNaming({ section, parent: section.parent });
-                    }}
-                  >
-                    {t("builder.edit")}
-                  </Button>
-                  <Button
-                    variant="text"
-                    size="small"
-                    icon="subdirectory_arrow_right"
-                    onClick={() => {
-                      setNames({ title: "", summary: "", shown: true });
-                      setNaming({ section: null, parent: section.id });
-                    }}
-                  >
-                    {t("builder.section.sub")}
-                  </Button>
-                  {governs ? (
-                    <Button variant="text" size="small" icon="shield_person" href={permissionsOf(section.id)}>
-                      {t("builder.permissions")}
-                    </Button>
-                  ) : null}
-                  <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving(section)}>
-                    {t("builder.delete")}
-                  </Button>
-                </Stack>
-              }
-            >
-              <Stack spacing={1}>
-                {own.length ? (
-                  <Box component="ul" aria-label={t("builder.modules.of", { name: section.title ?? t("builder.section.untitled") })} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
-                    {own.map((module, index) => (
-                      <ModuleRow
-                        key={module.id}
-                        module={module}
-                        type={typeOf(module.type)}
-                        busy={busy}
-                        onEdit={() => setEditing(module)}
-                        onCopy={() => void act(() => copyModule(module, section.id), t("builder.copied"))}
-                        onDelete={() => void act(() => deleteModule(module), t("builder.binned"))}
-                        onUp={index > 0 ? () => void act(() => moveModule(module, section.id, { at: "before", sibling: own[index - 1]!.id }), t("builder.moved")) : undefined}
-                        onDown={index < own.length - 1 ? () => void act(() => moveModule(module, section.id, { at: "after", sibling: own[index + 1]!.id }), t("builder.moved")) : undefined}
-                        permissions={governs ? permissionsOf(module.id) : undefined}
-                        onDropBefore={dropBefore(module)}
-                      />
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)", textAlign: "center" }}>
-                    {t("builder.section.empty")}
-                  </Typography>
-                )}
-                <Box>
-                  <Button variant="outlined" icon="add" busy={busy} onClick={() => setAdding(section.id)}>
-                    {t("builder.add")}
-                  </Button>
-                </Box>
-              </Stack>
-            </SectionCard>
-          </Box>
+            {own.length ? (
+              <Box component="ul" aria-label={t("builder.modules.of", { name: nameOf(section) })} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
+                {own.map(row)}
+              </Box>
+            ) : null}
+          </SectionBlock>
         );
       })}
+      {arranges ? (
+        <Box>
+          <Button variant="tonal" icon="add" onClick={() => setAsked({ section: null, parent: null })}>
+            {t("builder.section.add")}
+          </Button>
+        </Box>
+      ) : null}
+
       <TypePicker types={types} open={adding !== null} onClose={() => setAdding(null)} onChoose={add} />
       <ModuleDialog
-        module={editing}
-        type={editing ? typeOf(editing.type) : undefined}
+        module={editing?.module ?? null}
+        type={editing ? typeOf(editing.module.type) : undefined}
         refer={refer}
+        start={editing?.tab}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
           router.refresh();
         }}
       />
-      <FormDialog
-        open={naming !== null}
-        title={naming?.section ? t("builder.section.edit") : naming?.parent ? t("builder.section.sub") : t("builder.section.add")}
-        maxWidth={naming?.section ? "md" : "sm"}
-        submit={naming?.section ? t("builder.save") : t("builder.section.create")}
-        busy={busy}
-        ready={Boolean(names.title.trim())}
-        onSubmit={() => void name()}
-        onClose={() => setNaming(null)}
-      >
-        <TextField label={t("builder.section.title")} required autoFocus width="long" value={names.title} error={problems["title"]} onChange={(event) => (forget("title"), setNames({ ...names, title: event.target.value }))} />
-        {naming?.section ? (
-          <>
-            <TextField label={t("builder.section.summary")} multiline minRows={2} value={names.summary} error={problems["summary"]} onChange={(event) => (forget("summary"), setNames({ ...names, summary: event.target.value }))} />
-            <FormControlLabel control={<Switch checked={names.shown} onChange={(event) => setNames({ ...names, shown: event.target.checked })} />} label={t("builder.section.shown")} />
-            <Typography variant="h4" component="h3">
-              {t("builder.module.access")}
-            </Typography>
-            <AccessFields
-              address={`/activities/sections/${naming.section.id}/conditions`}
-              lead={t("builder.section.access.lead")}
-              access={access}
-              refer={{ ...refer, modules: refer.modules.filter((m) => !(modules[naming.section!.id] ?? []).some((own) => own.id === m.id)) }}
-              onChange={setAccess}
-            />
-          </>
-        ) : null}
-      </FormDialog>
+      <MoveDialog module={moving} sections={sections.map((section) => ({ id: section.id, name: nameOf(section) }))} busy={busy} onMove={(section) => moving && void move(moving, section)} onClose={() => setMoving(null)} />
+      <SectionDialog
+        course={course}
+        asked={asked}
+        // What a section holds cannot be asked for to open it.
+        refer={{ ...refer, modules: refer.modules.filter((m) => all.find((one) => one.id === m.id)?.section !== asked?.section?.id) }}
+        onClose={() => setAsked(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
-        title={t("builder.section.delete.title", { name: removing?.title ?? t("builder.section.untitled") })}
+        title={t("builder.section.delete.title", { name: removing ? nameOf(removing) : "" })}
         confirmLabel={t("builder.delete")}
         cancelLabel={t("action.cancel")}
         tone="danger"
