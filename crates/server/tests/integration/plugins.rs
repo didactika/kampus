@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
-use kampus_access::{Access, Actor};
+use kampus_access::{Access, Acting, Actor};
 use kampus_common::PageRequest;
 use kampus_files::Files;
 use kampus_identity::{MemoryCourier, SecretKey};
@@ -404,6 +404,41 @@ async fn only_whoever_manages_plugins_reaches_them() {
 }
 
 #[tokio::test]
+async fn what_brings_code_or_takes_data_away_needs_a_recent_sign_in() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let key = site.trusted_key(&admin).await;
+    let taken = site.send_package(&admin, package(MANIFEST, "", Some(&key))).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.session set strong_auth_at = now() - interval '1 day'",
+        site.db.prefix().schema_name("identity")
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+
+    let publishers = format!("{PLUGINS}/publishers");
+    let other = json!({ "name": "org.example", "key": PublisherKey::read(&generate_key().unwrap()).unwrap().public() });
+    let trusting = site
+        .plugins(Some(&admin), Method::POST, &publishers, Some(other))
+        .await;
+    let granting = site.granted(&admin, &taken).await;
+    let path = format!("{REGISTER}?confirm=local_register");
+    let removing = site.plugins(Some(&admin), Method::DELETE, &path, None).await;
+    for refused in [trusting, granting, removing] {
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+        assert_eq!(refused.code(), "access.step_up_required");
+    }
+    let read = site.plugins(Some(&admin), Method::GET, REGISTER, None).await;
+    assert_eq!(read.body["state"], "waiting", "what it reads needs none");
+
+    let again = site.session("admin").await;
+    let installed = site.granted(&again, &taken).await;
+    assert_eq!(installed.status, StatusCode::OK, "{}", installed.body);
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn native_and_installed_plugins_are_one_list() {
     let site = site().await;
     let admin = site.session("admin").await;
@@ -669,7 +704,7 @@ async fn a_release_with_the_name_of_an_installed_plugin_takes_its_place_and_the_
     assert_eq!(refused.code(), "plugins.name_taken");
 
     later
-        .remove(&boss, "local_register", "local_register")
+        .remove(&Acting::new(boss), "local_register", "local_register")
         .await
         .unwrap();
     assert!(!site.has_table("entry").await);
