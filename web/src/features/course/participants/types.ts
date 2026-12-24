@@ -35,6 +35,8 @@
 
 /** The participants of a course as their pages read them: enrolments with names, instances, requests, groups and sets. */
 
+import type { Schema } from "@kampus/sdk";
+
 /** An enrolment with the name its person shows. */
 export interface ParticipantView {
   readonly id: string;
@@ -87,7 +89,7 @@ export interface GroupView {
   readonly id: string;
   readonly name: string;
   readonly code: string | null;
-  readonly members: readonly { readonly account: string; readonly origin: string }[];
+  readonly members: readonly { readonly account: string; readonly origin: Schema<"MemberOrigin"> }[];
 }
 
 /** A set of groups of the course. */
