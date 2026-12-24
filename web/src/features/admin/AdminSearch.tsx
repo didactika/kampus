@@ -42,26 +42,17 @@
 
 import Box from "@mui/material/Box";
 import InputAdornment from "@mui/material/InputAdornment";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
 import OutlinedInput from "@mui/material/OutlinedInput";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
-import Link from "next/link";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 
 import { Icon } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { componentName, settingHint, settingName } from "../../i18n/names";
-import { pageOf, pagesOf, settingHref, type AdminTab } from "./sections";
+import type { AdminTab } from "./sections";
 
-/** How many settings a search lists. */
-const SHOWN = 12;
+/** What a search finds, brought when the person writes one. */
+const AdminFound = lazy(() => import("./AdminFound").then((module) => ({ default: module.AdminFound })));
 
 /** The props of `AdminSearch`. */
 export interface AdminSearchProps {
@@ -70,32 +61,12 @@ export interface AdminSearchProps {
   readonly settings: readonly ScopeSetting[];
 }
 
-/** Something found: what it is, where it is and its address. */
-interface Found {
-  readonly href: string;
-  readonly icon: string;
-  readonly name: string;
-  readonly place: string;
-}
-
 /** `<AdminSearch map={map} settings={settings} />` */
 export function AdminSearch({ map, settings }: AdminSearchProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const words = query.trim().toLowerCase();
-
-  /** What holds the words written: the pages first, then the settings. */
-  const search = (): readonly Found[] => {
-    const holds = (...texts: readonly string[]) => texts.some((text) => text.toLowerCase().includes(words));
-    const pages = pagesOf(map)
-      .filter((page) => holds(t(page.label)))
-      .map((page) => ({ href: page.href, icon: page.icon, name: t(page.label), place: t(pageOf(map, page.href)?.tab.label ?? page.label) }));
-    const found = settings.filter((s) => holds(settingName(t, s.key, s.summary), settingHint(t, s.key) ?? "", s.key));
-    return [...pages, ...found.slice(0, SHOWN).map((s) => ({ href: settingHref(s), icon: "tune", name: settingName(t, s.key, s.summary), place: componentName(t, s.module) }))];
-  };
-  const found = open && words ? search() : null;
   const leave = () => {
     setOpen(false);
     setQuery("");
@@ -133,27 +104,10 @@ export function AdminSearch({ map, settings }: AdminSearchProps) {
         }
         sx={{ borderRadius: "var(--k-shape-full)", pl: 1.5, "& input": { pl: 0.5 } }}
       />
-      {found ? (
-        <Paper elevation={8} sx={{ position: "absolute", insetInline: 0, insetBlockStart: "calc(100% + 6px)", zIndex: "modal", p: 1, borderRadius: "var(--k-shape-large)", maxBlockSize: "min(60vh, 460px)", overflowY: "auto" }}>
-          {found.length === 0 ? (
-            <Typography variant="body2" color="text.secondary" sx={{ px: 1.5, py: 1 }} role="status">
-              {t("admin.search.none", { q: query.trim() })}
-            </Typography>
-          ) : (
-            <List disablePadding aria-label={t("admin.search.results")}>
-              {found.map(({ href, icon, name, place }) => (
-                <ListItem key={href} disablePadding>
-                  <ListItemButton component={Link} href={href} onClick={leave} sx={{ borderRadius: "var(--k-shape-borderRadius)" }}>
-                    <ListItemIcon sx={{ minInlineSize: 34 }}>
-                      <Icon name={icon} size="small" />
-                    </ListItemIcon>
-                    <ListItemText primary={name} secondary={place} slotProps={{ primary: { variant: "body2", sx: { fontWeight: 600 } } }} />
-                  </ListItemButton>
-                </ListItem>
-              ))}
-            </List>
-          )}
-        </Paper>
+      {open && query.trim() ? (
+        <Suspense fallback={null}>
+          <AdminFound map={map} settings={settings} query={query} onChosen={leave} />
+        </Suspense>
       ) : null}
     </Box>
   );
