@@ -745,6 +745,108 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_choice/choices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A choice as the caller finds it, by its course module: its options, what they chose and the results they may see */
+        get: operations["get_activity_choice_choices_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_choice/choices/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose: the options given take the place of those chosen before, and none takes them back */
+        put: operations["put_activity_choice_choices_id_answer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_choice/choices/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who chose what, in a CSV file */
+        get: operations["get_activity_choice_choices_id_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_choice/choices/{id}/options/{option}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Those who chose an option, by name, for whoever may read who they are (query `search`, `limit`, `after`) */
+        get: operations["get_activity_choice_choices_id_options_option_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_choice/choices/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people of a choice with what each chose, by name (query `search`, `group`, `answered`, `option`, `limit`, `after`) */
+        get: operations["get_activity_choice_choices_id_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_choice/choices/{id}/people/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose for up to 200 people, or take away what they chose with no options */
+        put: operations["put_activity_choice_choices_id_people_answers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity_folder/folders/{id}": {
         parameters: {
             query?: never;
@@ -5875,6 +5977,144 @@ export type components = {
         AccountKind: "person" | "service";
         /** @description The status of an account, a state machine. */
         AccountStatus: "invited" | "pending_confirmation" | "active" | "suspended" | "deleted";
+        /** @description A person of a choice and what they chose, for whoever looks at it. */
+        ActivityChoiceAnswerer: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description Whether they take part in the course now. */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description When they chose it.
+             */
+            answered_at: string | null;
+            /** @description Whether somebody chose it for them. */
+            by_other: boolean;
+            /** @description The name they show. */
+            name: string;
+            /** @description What they chose; nothing when they did not. */
+            options: string[];
+        };
+        /** @description A page of the people of a choice, by name. */
+        ActivityChoiceAnswerers: {
+            /**
+             * Format: int64
+             * @description Of those, how many did.
+             */
+            answered: number;
+            /**
+             * Format: int64
+             * @description How many people are expected to choose.
+             */
+            expected: number;
+            /** @description The people of the page. */
+            items: components["schemas"]["ActivityChoiceAnswerer"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
+        };
+        /** @description A choice as a person finds it. */
+        ActivityChoiceChoice: {
+            /**
+             * Format: date-time
+             * @description When they chose it.
+             */
+            answered_at: string | null;
+            /** @description Whether somebody chose it for them. */
+            by_other: boolean;
+            /** @description Whether they choose for others. */
+            manages: boolean;
+            /** @description Whether the person may choose now, or change what they chose. */
+            may_answer: boolean;
+            /** @description Whether they may take back what they chose. */
+            may_withdraw: boolean;
+            /** @description What the person chose. */
+            mine: string[];
+            /** @description Its options, in their order. */
+            options: components["schemas"]["ActivityChoiceChoiceOption"][];
+            /** @description The results. */
+            results: components["schemas"]["ActivityChoiceResults"];
+            /** @description Whether the person looks at who chose what. */
+            reviews: boolean;
+            /** @description Whether several may be chosen. */
+            several: boolean;
+            /** @description Where this moment falls between the dates that apply to the person. */
+            window: components["schemas"]["ActivityChoiceWindow"];
+        };
+        /** @description An option. */
+        ActivityChoiceChoiceOption: {
+            /**
+             * Format: int64
+             * @description How many people chose it; none when the results are not shown.
+             */
+            answers: number | null;
+            /** @description Whether it has no places left. */
+            full: boolean;
+            /**
+             * Format: uuid
+             * @description The option.
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description How many places are left; none without a limit, or when that is not told.
+             */
+            left: number | null;
+            /**
+             * Format: int64
+             * @description How many people may choose it; none without a limit.
+             */
+            places: number | null;
+            /** @description What it says. */
+            text: string;
+        };
+        /** @description Somebody who chose an option. */
+        ActivityChoiceChooser: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description The name they show. */
+            name: string;
+        };
+        /** @description A page of those who chose an option, by name. */
+        ActivityChoiceChoosers: {
+            /** @description The people of the page. */
+            items: components["schemas"]["ActivityChoiceChooser"][];
+            /** @description Where the next page starts, when there are more. */
+            next: string | null;
+            /**
+             * Format: int64
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /** @description The results of a choice. */
+        ActivityChoiceResults: {
+            /** @description Whether who chose each option may be read. */
+            named: boolean;
+            /**
+             * Format: int64
+             * @description How many people chose, among those the caller may count; none when they are not shown.
+             */
+            people: number | null;
+            /** @description Whether they are here, or why not. */
+            shown: components["schemas"]["ActivityChoiceShown"];
+            /** @description Whether whoever sees the results also sees who chose what, now or when they are shown. */
+            tell_names: boolean;
+        };
+        /** @description What the results of a choice are for whoever reads it. */
+        ActivityChoiceShown: "shown" | "never" | "after_answering" | "after_closing" | "too_few";
+        /** @description Where a moment falls between the dates that apply to a person. */
+        ActivityChoiceWindow: "early" | "open" | "late" | "closed";
         /** @description Whether a folder is sent whole in one file. */
         ActivityFolderArchive: "offered" | "off" | "too_large";
         /** @description A file or a folder inside. */
@@ -13701,6 +13941,213 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityType"][];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_choice_choices_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityChoiceChoice"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_choice_choices_id_answer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The options; none takes back what was chosen. */
+                    options: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityChoiceChoice"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_choice_choices_id_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_choice_choices_id_options_option_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                option: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityChoiceChoosers"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_choice_choices_id_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityChoiceAnswerers"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_choice_choices_id_people_answers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The people. */
+                    accounts: string[];
+                    /** @description The options; none takes away what they chose. */
+                    options: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
