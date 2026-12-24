@@ -318,9 +318,10 @@ impl Platform for Campus {
 
     async fn text(&self, origin: &Origin, key: &str, values: &BTreeMap<String, String>) -> String {
         let plugin = self.shelf.get(&origin.component);
+        let whole = format!("{}.{key}", origin.component);
         let text = plugin
             .as_ref()
-            .and_then(|p| p.text(&origin.call.language, key))
+            .and_then(|p| p.text(&origin.call.language, &whole))
             .unwrap_or(key);
         filled(text, values)
     }

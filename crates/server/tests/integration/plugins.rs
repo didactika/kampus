@@ -167,9 +167,13 @@ pub(crate) fn packed(manifest: &str, guest: &Guest<'_>, key: Option<&PublisherKe
         ("component.wasm".to_owned(), component),
         (
             "strings/en.json".to_owned(),
-            json!({ format!("{own}.name"): "Register", format!("{own}.hello"): "Hello, {name}" })
-                .to_string()
-                .into_bytes(),
+            json!({
+                format!("{own}.name"): "Register",
+                format!("{own}.hello"): "Hello, {name}",
+                format!("{own}.choice.mode.short"): "Short",
+            })
+            .to_string()
+            .into_bytes(),
         ),
         (
             "strings/es.json".to_owned(),
@@ -1010,14 +1014,8 @@ async fn the_campus_answers_a_plugin_as_whoever_it_works_for_would_be_answered()
 
     assert_eq!(campus.setting(&as_lea, "days").await.unwrap(), json!(7));
     let values = BTreeMap::from([("name".to_owned(), "Lea".to_owned())]);
-    assert_eq!(
-        campus.text(&as_lea, "local_register.hello", &values).await,
-        "Hello, Lea"
-    );
-    assert_eq!(
-        campus.text(&as_lea, "local_register.name", &values).await,
-        "Registro"
-    );
+    assert_eq!(campus.text(&as_lea, "hello", &values).await, "Hello, Lea");
+    assert_eq!(campus.text(&as_lea, "name", &values).await, "Registro");
 
     let file = campus
         .write_file(&inside(lea), "list.html", b"<html>".to_vec())
