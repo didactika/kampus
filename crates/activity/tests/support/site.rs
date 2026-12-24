@@ -502,7 +502,19 @@ impl Site {
 
     /// Gives a setting a value for the campus, with a session.
     pub(crate) async fn setting(&self, session: &str, key: &str, value: Value) -> Answer {
-        let path = format!("/settings/scopes/{}/{key}", self.campus);
+        self.setting_at(session, &self.campus.to_string(), key, value).await
+    }
+
+    /// Makes the groups of a course work apart.
+    pub(crate) async fn work_apart(&self, course: &Course) {
+        self.setting_at(&self.admin, &course.scope, "courses.group_mode", json!("separate"))
+            .await
+            .ok();
+    }
+
+    /// Gives a setting a value for a scope, with a session.
+    pub(crate) async fn setting_at(&self, session: &str, scope: &str, key: &str, value: Value) -> Answer {
+        let path = format!("/settings/scopes/{scope}/{key}");
         let read = self.get(&self.admin, &path).await.ok().body;
         let version = read.get("version").filter(|v| v.is_number()).cloned();
         self.put_version(

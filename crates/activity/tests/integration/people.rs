@@ -195,9 +195,7 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "access.denied");
-    s.setting(&s.admin, "courses.group_mode", json!("separate"))
-        .await
-        .ok();
+    s.work_apart(&course).await;
     let teacher = actor(&tess);
     let own = page(&s, (&teacher, &opened), &did, &Asked::default(), (None, None))
         .await
