@@ -55,7 +55,7 @@ The language is resolved per request; a course may force its own; right-to-left 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
 | A1 | 2 | A message has no translation | Falls back along the parent chain and counts it as missing (RN-190) | Success |
-| A2 | 1 | A course forces another language | The course is shown in its language | Success |
+| A2 | 1 | A course forces another language | The pages of the course are shown in its language; the bar around them stays in that of the person, who leaves the course by it (RN-189) | Success |
 
 ## Business rules
 

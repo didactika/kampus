@@ -98,6 +98,7 @@ export function LanguageMenu({ profile, onDone }: LanguageMenuProps) {
         <Icon name="chevron_right" size="small" />
       </MenuItem>
       <Menu
+        lang={language}
         anchorEl={anchor}
         open={Boolean(anchor)}
         onClose={() => {

@@ -71,7 +71,7 @@ The tree of categories sits beside the courses of the category chosen. A course 
 
 The site speaks only the languages installed on it. A language is available when the client has texts for it: every module and plugin keeps its own, one file per language in its strings folder, and the shell keeps its own. A language available but not installed is not offered: nobody may choose it, and texts are not written in it. English is the base language: it stays installed, and a text another language lacks is read in English. The Languages page installs and uninstalls the available languages, with how much of each is translated, and chooses the default language, which cannot be uninstalled while it is the default. Both are set for the whole platform, which every campus follows, or for a campus, unless the platform locks them.
 
-A request is spoken in the language of the profile of the person when it is installed, then in the first language the browser asks for that is installed, then in the default language of the campus.
+A page of a course is spoken in the language the course is given in, when it is given in one and that one is installed; the bar and the foot around it stay in the language of the person. Any other page is spoken in the language of the profile of the person when it is installed, then in the first language the browser asks for that is installed, then in the default language of the campus.
 
 ## Administrators
 

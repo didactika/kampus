@@ -199,7 +199,8 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
   return (
     <UnreadProvider initial={unread}>
       <EditModeProvider>
-        <Box sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}>
+        {/* The frame speaks to the person whatever language the page inside it is in. */}
+        <Box lang={language} sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}>
           <Box
             component="a"
             href="#content"
@@ -283,7 +284,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                     </Button>
                   );
                 })}
-                <Menu anchorEl={submenu?.anchor} open={Boolean(submenu)} onClose={() => setSubmenu(null)}>
+                <Menu lang={language} anchorEl={submenu?.anchor} open={Boolean(submenu)} onClose={() => setSubmenu(null)}>
                   {submenu?.place.children.map((child) => (
                     <MenuItem key={child.href + child.label} component={Link} href={child.href} onClick={() => setSubmenu(null)} selected={holds(child.href, path)}>
                       <ListItemIcon>
@@ -314,6 +315,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               </IconButton>
               <Menu
                 id={menuId}
+                lang={language}
                 anchorEl={accountMenu}
                 open={Boolean(accountMenu)}
                 onClose={() => setAccountMenu(null)}
@@ -359,7 +361,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
             </Toolbar>
             <ViewAsBar viewed={viewed} />
           </AppBar>
-          <Drawer open={drawer} onClose={() => setDrawer(false)}>
+          <Drawer lang={language} open={drawer} onClose={() => setDrawer(false)}>
             <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>
               <List>
                 {shown.flatMap((place) => [place, ...place.children]).map((place) => (

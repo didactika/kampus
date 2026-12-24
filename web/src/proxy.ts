@@ -34,19 +34,26 @@
 
 
 /**
- * Runs before every page: gives the request a nonce and its content security policy, which Next.js applies to its
- * own scripts and the layout to the scripts and styles of the design system.
+ * Runs before every page: tells its address to what is rendered, which speaks the language of the course it is of, and
+ * gives the request a nonce and its content security policy, which Next.js applies to its own scripts and the layout to
+ * the scripts and styles of the design system.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
 
+import { PAGE_PATH } from "./i18n/page-path";
 import { contentSecurityPolicy, newNonce } from "./security/content-security-policy";
 
-/** Adds the nonce and the policy to the request and the answer. */
+/** Whether a page is read before anybody opens it, which paints nothing. */
+const ahead = (headers: Headers) => headers.has("next-router-prefetch") || headers.get("purpose") === "prefetch";
+
+/** Adds the path, the nonce and the policy to the request, and the policy to the answer. */
 export function proxy(request: NextRequest): NextResponse {
+  const headers = new Headers(request.headers);
+  headers.set(PAGE_PATH, request.nextUrl.pathname);
+  if (ahead(headers)) return NextResponse.next({ request: { headers } });
   const nonce = newNonce();
   const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", process.env["KAMPUS_STORAGE_PUBLIC_URL"] ?? null);
-  const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", policy);
   const response = NextResponse.next({ request: { headers } });
@@ -54,15 +61,5 @@ export function proxy(request: NextRequest): NextResponse {
   return response;
 }
 
-/** Pages only: not the API, the static files nor prefetches. */
-export const config = {
-  matcher: [
-    {
-      source: "/((?!api/|_next/static|_next/image|kampus-icon.svg|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
-};
+/** Pages only: not the API nor the static files. */
+export const config = { matcher: ["/((?!api/|_next/static|_next/image|kampus-icon.svg|favicon.ico).*)"] };
