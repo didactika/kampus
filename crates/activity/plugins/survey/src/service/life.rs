@@ -36,7 +36,7 @@
 
 use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable};
 use kampus_activity::{ActivityFuture, Identities, ModuleChange, ModuleImport, ModuleReset};
-use kampus_common::{Error, Result};
+use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use serde_json::Value;
 
@@ -142,7 +142,10 @@ pub(crate) fn updated(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {
             .await
             .map_err(kampus_db::classify)?;
             if answered {
-                return Err(Error::conflict("activity_survey.anonymity_fixed"));
+                return Err(Error::validation(
+                    "activity_survey.anonymity_fixed",
+                    vec![FieldError::new(format!("settings.{ANONYMOUS}"), "promised")],
+                ));
             }
         }
         KEPT.updated(change).await

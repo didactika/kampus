@@ -51,8 +51,8 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
 
-import { Button, Icon, PillSelect, ScrollRegion, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
-import { Failure, type Served, useAddress, useI18n, usePagedRead, useSettled } from "@kampus/web/host/client";
+import { Button, Icon, ListToolbar, ScrollRegion, SelectField, StatusBadge, VisuallyHidden } from "@kampus/ui";
+import { Failure, type Served, useAddress, useI18n, usePagedRead } from "@kampus/web/host/client";
 
 import { ResponseList, UNREAD } from "./ResponseList";
 import { EVERYBODY, type Group, peopleAddress, type Respondents, type Survey } from "./survey";
@@ -70,18 +70,28 @@ export interface PeopleProps {
 export function People({ module, survey, people, groups }: PeopleProps) {
   const { t, date } = useI18n();
   const [asked, ask] = useAddress(EVERYBODY);
-  const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(module, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(module, asked), people);
   const [shown, setShown] = useState<Respondents["items"][number] | null>(null);
   // It keeps what it shows while it closes.
   const last = useRef(shown);
   if (shown) last.current = shown;
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("activity_survey.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <PillSelect label={t("activity_survey.show")} icon="filter_list" value={asked.show} onChange={(show) => ask({ show })} options={(["all", "answered", "missing"] as const).map((value) => ({ value, label: t(`activity_survey.show.${value}`) }))} />
-        {groups.length ? <PillSelect label={t("activity_survey.group")} icon="group" value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_survey.group.all") }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} /> : null}
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => ask({ q })}
+        searchLabel={t("activity_survey.search")}
+        filtersLabel={t("activity_survey.filters")}
+        resetLabel={t("activity_survey.filters.reset")}
+        activeFilters={Number(asked.show !== EVERYBODY.show) + Number(asked.group !== EVERYBODY.group)}
+        onReset={() => ask({ show: EVERYBODY.show, group: EVERYBODY.group })}
+        filters={
+          <>
+            <SelectField label={t("activity_survey.responses")} value={asked.show} onChange={(show) => ask({ show })} options={(["all", "answered", "missing"] as const).map((value) => ({ value, label: t(`activity_survey.show.${value}`) }))} />
+            {groups.length ? <SelectField label={t("activity_survey.group")} value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_survey.group.all") }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} /> : null}
+          </>
+        }
+      />
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       <ScrollRegion framed label={t("activity_survey.responses")} busy={reading}>
         <Table size="small" aria-label={t("activity_survey.responses")}>

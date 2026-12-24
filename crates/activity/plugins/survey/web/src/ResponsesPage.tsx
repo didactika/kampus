@@ -37,10 +37,8 @@
 import { type ActivityPageProps, optional, serverApi } from "@kampus/web/host";
 import { askedOf, TABLE_SIZE } from "@kampus/web/host/lists";
 
-import { People } from "./People";
-import { ResponseList } from "./ResponseList";
+import { People, ResponseList, TooFew } from "./lazy";
 import { EVERYBODY, type Group, peopleAddress, type Respondents, type Responses, responsesAddress, type Survey } from "./survey";
-import { TooFew } from "./TooFew";
 
 /** Reads the first page of the people, or of the responses. */
 export async function ResponsesPage({ course, module, asked }: ActivityPageProps) {

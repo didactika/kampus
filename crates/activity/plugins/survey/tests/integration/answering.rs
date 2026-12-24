@@ -158,7 +158,7 @@ async fn an_anonymous_response_has_no_person_and_no_moment_and_cannot_be_changed
     let named = site
         .change(&module, json!({ "settings": { "anonymous": false } }))
         .await;
-    assert_eq!(refused(&named), (409, "activity_survey.anonymity_fixed"));
+    assert_eq!(refused(&named), (422, "activity_survey.anonymity_fixed"));
     site.drop().await;
 }
 

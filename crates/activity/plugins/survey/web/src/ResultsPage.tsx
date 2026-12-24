@@ -36,7 +36,7 @@
 
 import { type ActivityPageProps, optional, serverApi } from "@kampus/web/host";
 
-import { Results as Shown } from "./Results";
+import { Results as Shown } from "./lazy";
 import type { Group, Participation, Results, Survey } from "./survey";
 
 /** Reads the survey, what it adds up to, how many took part and, with names, the groups of the course. */

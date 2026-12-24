@@ -40,7 +40,7 @@ import Stack from "@mui/material/Stack";
 
 import { type ActivityProps, activityHref, Content, serverApi } from "@kampus/web/host";
 
-import { Form } from "./Form";
+import { Form } from "./lazy";
 import type { Survey } from "./survey";
 
 /** The text of a setting, or nothing. */

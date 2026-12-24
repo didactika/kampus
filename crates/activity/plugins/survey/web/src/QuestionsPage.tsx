@@ -36,7 +36,7 @@
 
 import { type ActivityPageProps, serverApi } from "@kampus/web/host";
 
-import { Questions } from "./Questions";
+import { Questions } from "./lazy";
 import type { Survey } from "./survey";
 
 /** Reads the survey with its questions. */
