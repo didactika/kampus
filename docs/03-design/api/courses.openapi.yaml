@@ -20,9 +20,9 @@ paths:
     get: { summary: Courses of a category the caller sees, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: Courses in their order } } }
     post: { summary: 'Create a course as a draft, with its first section; its creator owns and teaches it (RN-051)', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Created }, '409': { description: Short name or code in use } } }
   /api/v1/courses/scopes/{scope_id}:
-    get: { summary: 'The course or the category of a scope, by its name; whoever looks at it as a role that does not see it (RN-018) is told it all the same, with seen false', responses: { '200': { description: 'scope, course or category, name, seen' }, '404': { description: 'Neither, unknown or hidden (courses.scope_not_found)' } } }
+    get: { summary: 'The course or the category of a scope, by its name; whoever looks at it as a role that does not see it (RN-018) is told it all the same, with seen false, and enters says whether the role is let in', responses: { '200': { description: 'scope, course or category, name, seen, enters' }, '404': { description: 'Neither, unknown or hidden (courses.scope_not_found)' } } }
   /api/v1/courses/courses/{course_id}:
-    get: { summary: 'A course with its layout, dates, state, visibility and owners', responses: { '200': { description: 'The course, with its version as ETag' }, '404': { description: Unknown or hidden } } }
+    get: { summary: 'A course with its layout, dates, state, visibility and owners, and whether the caller enters it (enters), as a guest (guest) or not', responses: { '200': { description: 'The course, with its version as ETag' }, '404': { description: Unknown or hidden } } }
     put: { summary: 'Replace names, code, summary, layout, dates and visibility; switching layout keeps every section (RN-052)', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated } } }
   /api/v1/courses/courses/{course_id}/fields:
     get: { summary: 'The custom fields that apply to a course, with the values the caller sees (RN-214)', responses: { '200': { description: Fields with values } } }
@@ -53,7 +53,7 @@ paths:
     put: { summary: Replace a group, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated } } }
     delete: { summary: Delete a group, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '204': { description: Deleted } } }
   /api/v1/courses/groups/{group_id}/members:
-    get: { summary: 'Members with their origin, as the group visibility allows', responses: { '200': { description: Members } } }
+    get: { summary: 'Members with their names and their origin, as the group visibility allows; deleted accounts are left out', responses: { '200': { description: Members } } }
     post: { summary: 'Add a participant by hand (RN-053)', responses: { '204': { description: Added } } }
   /api/v1/courses/groups/{group_id}/members/{account_id}:
     delete: { summary: 'Remove a manual membership; one a module added stays (RN-054)', responses: { '204': { description: Removed } } }

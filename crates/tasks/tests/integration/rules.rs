@@ -211,8 +211,26 @@ impl World {
     }
 
     /// Runs jobs until none is left that may run now.
+    ///
+    /// A job is due from the moment it is queued: one that is not yet, with the clock of the database set back since, is
+    /// waited for.
     async fn drain(&self) {
-        while self.worker.run_once().await.unwrap() {}
+        let late = format!(
+            "select exists (select 1 from {}.\"job\" where state = 'queued' and attempts = 0
+                 and available_at <= created_at and available_at > now())",
+            self.db.prefix().schema("tasks")
+        );
+        loop {
+            while self.worker.run_once().await.unwrap() {}
+            let late: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(late.clone()))
+                .fetch_one(self.db.pool())
+                .await
+                .unwrap();
+            if !late {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
     }
 
     /// Runs SQL in the schema of tasks.

@@ -53,7 +53,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
@@ -63,33 +63,34 @@ import { explain } from "../../../api/explain";
 import type { ViewAsRole } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { dayEnd, dayInput, dayStart } from "../../../i18n/moments";
-import { usePages } from "../../lists/ListPager";
 import { useAddress } from "../../lists/useAddress";
+import { type Served, usePagedRead } from "../../lists/usePagedRead";
+import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
+import { useSettled } from "../../shell/useRead";
 import { courseHome } from "../../view-as/place";
 import { ViewAsDialog } from "../../view-as/ViewAsDialog";
 import { EnrolDialog } from "./EnrolDialog";
-import type { InstanceView, ParticipantView } from "./types";
-
-/** What the list shows when nobody asks anything. */
-const EVERYONE = { q: "", status: "all" } as const;
+import { EVERYONE, type InstanceView, type ParticipantView, peopleAddress, type PeoplePage } from "./types";
 
 /** The props of `PeopleTab`. */
 export interface PeopleTabProps {
   readonly campus: string;
   readonly course: { readonly id: string; readonly scope: string; readonly full_name: string };
-  readonly participants: readonly ParticipantView[];
+  readonly people: Served<PeoplePage>;
   readonly instances: readonly InstanceView[];
   /** The roles the person may see the course as. */
   readonly viewable: readonly ViewAsRole[];
 }
 
-/** `<PeopleTab campus={campus} course={course} participants={list} instances={instances} viewable={roles} />` */
-export function PeopleTab({ campus, course, participants, instances, viewable }: PeopleTabProps) {
+/** `<PeopleTab campus={campus} course={course} people={{ address, page }} instances={instances} viewable={roles} />` */
+export function PeopleTab({ campus, course, people, instances, viewable }: PeopleTabProps) {
   const { t, calendarDay: when } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const [{ q: query, status }, ask] = useAddress(EVERYONE);
+  const [asked, ask] = useAddress(EVERYONE);
+  const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(course.id, { ...asked, q: useSettled(asked.q) }), people);
+  const shown = page.items;
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
   const [editing, setEditing] = useState<ParticipantView | null>(null);
@@ -99,14 +100,9 @@ export function PeopleTab({ campus, course, participants, instances, viewable }:
   const [viewing, setViewing] = useState<{ readonly name: string; readonly role: ViewAsRole } | null>(null);
   const names = new Map(instances.map((i) => [i.id, i.name]));
   const given = new Map(instances.flatMap((i) => viewable.filter((role) => role.id === i.role).map((role) => [i.id, role] as const)));
-  const shown = useMemo(() => {
-    const words = query.trim().toLowerCase();
-    return participants.filter((p) => (status === "all" || p.status === status) && (!words || p.name.toLowerCase().includes(words)));
-  }, [participants, query, status]);
   // Only who shows may be chosen, so nothing is changed out of sight.
   const picked = shown.filter((p) => chosen.has(p.id));
-  const { shown: listed, pager } = usePages(shown);
-  const all = listed.length > 0 && listed.every((p) => chosen.has(p.id));
+  const all = shown.length > 0 && shown.every((p) => chosen.has(p.id));
 
   async function change(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
     setBusy(true);
@@ -127,8 +123,8 @@ export function PeopleTab({ campus, course, participants, instances, viewable }:
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("participants.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
-        <PillSelect label={t("participants.status")} icon="filter_list" value={status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
+        <TextField label={t("participants.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
+        <PillSelect label={t("participants.status")} icon="filter_list" value={asked.status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
         <Box sx={{ flex: 1 }} />
         <Button variant="filled" icon="person_add" onClick={() => setEnrolling(true)}>
           {t("participants.enrol")}
@@ -145,12 +141,13 @@ export function PeopleTab({ campus, course, participants, instances, viewable }:
           {t("participants.remove")}
         </Button>
       </SelectionBar>
-      <ScrollRegion framed label={t("participants.title")}>
+      {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
+      <ScrollRegion framed label={t("participants.title")} busy={reading}>
         <Table size="small" aria-label={t("participants.title")}>
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
-                <Checkbox checked={all} indeterminate={picked.length > 0 && !all} disabled={!shown.length} onChange={() => setChosen(new Set(all ? [] : listed.map((p) => p.id)))} slotProps={{ input: { "aria-label": t("participants.choose.all") } }} />
+                <Checkbox checked={all} indeterminate={picked.length > 0 && !all} disabled={!shown.length} onChange={() => setChosen(new Set(all ? [] : shown.map((p) => p.id)))} slotProps={{ input: { "aria-label": t("participants.choose.all") } }} />
               </TableCell>
               <TableCell>{t("participants.person")}</TableCell>
               <TableCell>{t("participants.through")}</TableCell>
@@ -160,7 +157,7 @@ export function PeopleTab({ campus, course, participants, instances, viewable }:
             </TableRow>
           </TableHead>
           <TableBody>
-            {listed.map((p) => (
+            {shown.map((p) => (
               <TableRow key={p.id} hover selected={chosen.has(p.id)}>
                 <TableCell padding="checkbox">
                   <Checkbox
@@ -215,7 +212,7 @@ export function PeopleTab({ campus, course, participants, instances, viewable }:
               <TableRow>
                 <TableCell colSpan={6}>
                   <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                    {participants.length ? t("participants.none.found") : t("participants.none")}
+                    {page.people ? t("participants.none.found") : t("participants.none")}
                   </Typography>
                 </TableCell>
               </TableRow>

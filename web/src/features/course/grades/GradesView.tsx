@@ -45,13 +45,14 @@ import Link from "next/link";
 import { Icon } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
+import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
 import { ExportsPanel } from "./ExportsPanel";
 import { GradebookSetup } from "./GradebookSetup";
 import { GraderReport } from "./GraderReport";
 import { GradingPanel, type GradingPanelProps } from "./GradingPanel";
 import type { Showing } from "./show";
-import { type CategoryView, type ExportView, GRADE_TABS, type GradeTab, type RecordView, type ReportRow } from "./types";
+import { type CategoryView, type ExportView, GRADE_TABS, type GradeTab, type RecordView, type ReportPage } from "./types";
 
 /** The icon of each tab. */
 const ICONS: Readonly<Record<GradeTab, string>> = { report: "grading", setup: "account_tree", scales: "text_fields", exports: "download" };
@@ -62,9 +63,8 @@ export interface GradesViewProps {
   readonly tab: GradeTab;
   readonly records: readonly RecordView[];
   readonly categories: readonly CategoryView[];
-  /** A row per participant with their grades, then those who no longer take part. */
-  readonly rows: readonly ReportRow[];
-  readonly names: Readonly<Record<string, string>>;
+  /** The first page of the people of the report with their grades. */
+  readonly people: Served<ReportPage>;
   readonly exports: readonly ExportView[];
   /** How the course shows its grades, with every version of a scale they were given with. */
   readonly showing: Showing;
@@ -73,7 +73,7 @@ export interface GradesViewProps {
 }
 
 /** `<GradesView course={course} tab="report" … />` */
-export function GradesView({ course, tab, records, categories, rows, names, exports, showing, grading }: GradesViewProps) {
+export function GradesView({ course, tab, records, categories, people, exports, showing, grading }: GradesViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/grades`;
   return (
@@ -84,7 +84,7 @@ export function GradesView({ course, tab, records, categories, rows, names, expo
           <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`grades.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
         ))}
       </Tabs>
-      {tab === "report" ? <GraderReport records={records} rows={rows} names={names} showing={showing} /> : null}
+      {tab === "report" ? <GraderReport course={course.id} records={records} people={people} showing={showing} /> : null}
       {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} scales={grading.scales} used={showing.scales} /> : null}
       {tab === "scales" ? <GradingPanel scope={course.scope} name={course.full_name} letters={showing.letters ?? null} {...grading} /> : null}
       {tab === "exports" ? <ExportsPanel course={course.id} exports={exports} /> : null}

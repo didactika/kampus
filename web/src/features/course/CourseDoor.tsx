@@ -61,14 +61,28 @@ export type Door = Schema<"Door">;
 /** A way into a course. */
 type WayIn = Schema<"WayIn">;
 
+/** The door of a course that tells no way in. */
+const CLOSED: Door = { enrolled: false, guest: null, missing: [], request: null, ways: [] };
+
+/** The props of `CourseDoor`. */
+export interface CourseDoorProps {
+  /** What the server tells of it, or nothing when enrolling is not offered here. */
+  readonly door: Door | null;
+  /** Whether the person reads the course as a guest, below its door. */
+  readonly reading?: boolean;
+}
+
 /** `<CourseDoor door={door} />` */
-export function CourseDoor({ door }: { readonly door: Door }) {
+export function CourseDoor({ door: told, reading = false }: CourseDoorProps) {
+  const door = told ?? CLOSED;
   const { t, date, day } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true });
   const [taking, setTaking] = useState<WayIn | null>(null);
   const [key, setKey] = useState("");
   const [message, setMessage] = useState("");
-  if (door.enrolled || (!door.request && door.ways.length === 0)) return null;
+  if (door.enrolled) return null;
+  const offered = Boolean(door.request) || door.ways.length > 0;
+  const opens = door.guest?.state === "not_yet" ? door.guest.opens_at : null;
 
   const enter = (way: WayIn) =>
     run(
@@ -99,7 +113,7 @@ export function CourseDoor({ door }: { readonly door: Door }) {
 
   return (
     <Box sx={{ mb: 3 }}>
-    <SectionCard icon="login" title={t("door.title")} lead={t("door.lead")}>
+    <SectionCard icon="login" title={t("door.title")} lead={reading ? t("door.guest.reading") : t("door.lead")}>
       <Stack spacing={2}>
         {door.request ? (
           <Alert
@@ -125,6 +139,8 @@ export function CourseDoor({ door }: { readonly door: Door }) {
               ))}
             </Stack>
           </Alert>
+        ) : !offered ? (
+          <Typography color="text.secondary">{t("door.none")}</Typography>
         ) : (
           <RowList label={t("door.title")}>
             {door.ways.map((way) => (
@@ -142,6 +158,11 @@ export function CourseDoor({ door }: { readonly door: Door }) {
             ))}
           </RowList>
         )}
+        {opens ? (
+          <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
+            {t("door.guest.opens", { when: date(opens) })}
+          </Typography>
+        ) : null}
       </Stack>
       <FormDialog open={taking !== null} title={taking?.name ?? ""} submit={taking?.needs_approval ? t("door.ask") : t("door.enter")} icon="login" maxWidth="xs" busy={busy} ready={!taking?.needs_key || key.trim().length > 0} onSubmit={() => taking && void enter(taking)} onClose={() => setTaking(null)}>
         {taking?.needs_key ? <TextField label={t("door.key")} hint={t("door.key.hint")} required autoFocus autoComplete="off" value={key} error={problems["key"]} onChange={(event) => (forget("key"), setKey(event.target.value))} /> : null}

@@ -46,19 +46,21 @@ import { Icon } from "@kampus/ui";
 
 import type { ViewAsRole } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
 import { GroupsTab } from "./GroupsTab";
 import { MethodsTab } from "./MethodsTab";
 import { PeopleTab } from "./PeopleTab";
 import { RequestsTab } from "./RequestsTab";
-import type { GroupSetView, GroupView, InstanceView, ParticipantTab, ParticipantView, RequestView, RoleChoice } from "./types";
+import type { GroupSetView, GroupView, InstanceView, ParticipantTab, PeoplePage, RequestView, RoleChoice } from "./types";
 
 /** The props of `ParticipantsView`. */
 export interface ParticipantsViewProps {
   readonly campus: string;
   readonly course: { readonly id: string; readonly scope: string; readonly full_name: string };
   readonly tab: ParticipantTab;
-  readonly participants: readonly ParticipantView[];
+  /** The first page of the participants the address asks for, and where the server read it. */
+  readonly people: Served<PeoplePage>;
   readonly instances: readonly InstanceView[];
   /** The roles the person may see the course as, on the tab of people. */
   readonly viewable: readonly ViewAsRole[];
@@ -73,12 +75,12 @@ export interface ParticipantsViewProps {
 const ICONS: Readonly<Record<ParticipantTab, string>> = { people: "groups", methods: "login", requests: "mark_email_unread", groups: "workspaces" };
 
 /** `<ParticipantsView campus={campus} course={course} tab="people" … />` */
-export function ParticipantsView({ campus, course, tab, participants, instances, viewable, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
+export function ParticipantsView({ campus, course, tab, people, instances, viewable, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/participants`;
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("participants.title")} lead={course.full_name} meta={t("participants.count", { n: new Set(participants.map((p) => p.account)).size })} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
+      <PageHeader title={t("participants.title")} lead={course.full_name} meta={t("participants.count", { n: people.page.people })} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
       <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("participants.title")}>
         {(Object.keys(ICONS) as ParticipantTab[]).map((value) => (
           <Tab
@@ -92,10 +94,10 @@ export function ParticipantsView({ campus, course, tab, participants, instances,
           />
         ))}
       </Tabs>
-      {tab === "people" ? <PeopleTab campus={campus} course={course} participants={participants} instances={instances} viewable={viewable} /> : null}
-      {tab === "methods" ? <MethodsTab course={course.id} instances={instances} participants={participants} roles={roles} groups={systemGroups} /> : null}
+      {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} /> : null}
+      {tab === "methods" ? <MethodsTab course={course.id} instances={instances} roles={roles} groups={systemGroups} /> : null}
       {tab === "requests" ? <RequestsTab requests={requests} instances={instances} /> : null}
-      {tab === "groups" ? <GroupsTab course={course.id} groups={groups} sets={sets} participants={participants} /> : null}
+      {tab === "groups" ? <GroupsTab course={course.id} groups={groups} sets={sets} people={people} /> : null}
     </Stack>
   );
 }

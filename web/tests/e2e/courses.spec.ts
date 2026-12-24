@@ -42,7 +42,7 @@ import { expect } from "@playwright/test";
 import fs from "node:fs";
 
 import { test } from "./fixtures";
-import { change, enrol, firstCourse, read, remove, self, SOON, stamp, tAccount as t, wayInto } from "./support";
+import { change, enrol, expectAccessible, firstCourse, reachable, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t, wayInto } from "./support";
 
 /** A category as the API tells it. */
 interface Category {
@@ -125,7 +125,7 @@ test("a course is created as a draft, given its dates, a field and how its conte
     // A course goes at the end of its grace period, so the test leaves it waiting for its deletion.
     if (id && (await course()).state !== "deletion_scheduled") await change(page, "PUT", `/courses/courses/${id}/state`, { to: "deletion_scheduled" }, { "If-Match": `"${(await course()).version}"` });
   });
-  const field = await change<{ readonly id: string }>(page, "POST", `/customise/scopes/${campus}/fields`, { kind: "course", type: "text", code: `e2e_${word}`, name: `E2E field ${word}` });
+  const field = await change<{ readonly id: string }>(page, "POST", `/customise/scopes/${campus}/fields`, { kind: "courses.course", type: "text", code: `e2e_${word}`, name: `E2E field ${word}` });
   undo(() => change(page, "DELETE", `/customise/fields/${field.id}`));
   const [category] = await read<readonly Category[]>(page, `/courses/campuses/${campus}/categories`);
 
@@ -193,17 +193,22 @@ test("somebody who takes part in a course is suspended, comes back, and is given
   await enrol(page, way, [somebody.id]);
   type Taking = { readonly account: string; readonly instance: string; readonly status: string; readonly ends_at: string | null };
   const taking = async () => (await read<readonly Taking[]>(page, `/enrol/courses/${course}/participants`)).find((one) => one.account === somebody.id && one.instance === way)!;
-  const inside = somebody.page.getByRole("region", { name: t("course.tab.content") });
-  await somebody.page.goto(`/courses/${course}`);
-  await expect(inside).toBeVisible(SOON);
+  // A way in of its own shows whether somebody is in: it is offered to whoever is not.
+  await wayInto(page, undo, course, { name: `E2E door ${stamp()}`, method: "self" });
+  const door = somebody.page.getByRole("region", { name: inEnglish("door.title") });
+  const seen = async (outside: boolean) => {
+    await somebody.page.goto(`/courses/${course}`);
+    await expect(somebody.page.getByRole("heading", { level: 1 }).first()).toBeVisible(SOON);
+    await expect(door).toBeVisible({ ...SOON, visible: outside });
+  };
+  await seen(false);
 
   await page.goto(`/courses/${course}/participants`);
   await page.getByLabel(t("participants.search")).fill(somebody.name);
   await page.getByRole("checkbox", { name: t("participants.choose.one", { name: somebody.name }) }).check();
   await page.getByRole("button", { name: t("participants.suspend"), exact: true }).click();
   await expect.poll(async () => (await taking()).status, SOON).toBe("suspended");
-  await somebody.page.reload();
-  await expect(inside, "whoever is suspended is left out").toBeHidden(SOON);
+  await seen(true);
 
   await page.getByRole("button", { name: t("participants.edit.of", { name: somebody.name }) }).click();
   const editing = page.getByRole("dialog", { name: t("participants.edit.title", { name: somebody.name }) });
@@ -213,8 +218,7 @@ test("somebody who takes part in a course is suspended, comes back, and is given
   await expect(editing).toBeHidden(SOON);
   expect((await taking()).status).toBe("active");
   expect((await taking()).ends_at).toContain("2035-0");
-  await somebody.page.reload();
-  await expect(inside).toBeVisible(SOON);
+  await seen(false);
 });
 
 test("a course takes the people of a group of the campus, and those who join it later", async ({ page, undo, person }) => {
@@ -249,10 +253,12 @@ test("a course takes the people of a group of the campus, and those who join it 
   await page.getByRole("option", { name: group.name, exact: true }).click();
   await adding.getByRole("button", { name: t("participants.method.create") }).click();
   await expect(adding).toBeHidden(SOON);
+  const sync = page.getByRole("list", { name: t("participants.methods") }).getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: t("participants.method.sync") });
+  await sync.click();
   await expect.poll(people, SOON).toContain(first.id);
 
   await joins(later.id);
-  await page.getByRole("list", { name: t("participants.methods") }).getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: t("participants.method.sync") }).click();
+  await sync.click();
   await expect(page.getByText(t("participants.method.synced"))).toBeVisible(SOON);
   await expect.poll(people, SOON).toContain(later.id);
 });
@@ -267,10 +273,15 @@ test("somebody of the course is put in a group from its card and taken out", asy
   const members = async () => (await read<readonly { readonly account: string }[]>(page, `/courses/groups/${group.id}/members`)).map((one) => one.account);
   await page.goto(`/courses/${course}/participants?tab=groups`);
   const card = page.getByRole("region", { name: `E2E group ${word}` });
-  await card.getByRole("combobox", { name: t("participants.groups.add.person") }).click();
-  await page.getByRole("option", { name: somebody.name }).click();
+  await card.getByRole("button", { name: t("participants.groups.add.to", { name: `E2E group ${word}` }) }).click();
+  const adding = page.getByRole("dialog", { name: t("participants.groups.add.to", { name: `E2E group ${word}` }) });
+  await adding.getByRole("searchbox", { name: t("participants.search") }).fill(somebody.name);
+  await adding.getByRole("checkbox", { name: somebody.name }).check();
+  await expectAccessible(page);
+  await adding.getByRole("button", { name: t("participants.groups.add.do", { n: 1 }) }).click();
+  await expect(adding).toBeHidden(SOON);
   await expect.poll(members, SOON).toEqual([somebody.id]);
-  await card.getByLabel(t("participants.groups.members.of", { name: `E2E group ${word}` })).getByLabel(t("list.remove")).click();
+  await card.getByLabel(t("participants.groups.members.of", { name: `E2E group ${word}` })).getByRole("img", { name: t("list.remove.of", { name: somebody.name }) }).click();
   await expect.poll(members, SOON).toEqual([]);
 });
 
@@ -281,7 +292,7 @@ test("a learner sees their own grade in the course, and whoever grades takes the
   const word = stamp();
   const title = `E2E essay ${word}`;
   await enrol(page, await wayInto(page, undo, course, { name: `E2E way ${word}` }), [somebody.id]);
-  const record = await change<{ readonly id: string }>(page, "POST", `/records/courses/${course}/records`, { title, grading: { type: "points", min: 0, max: 10 } });
+  const record = await change<{ readonly id: string }>(page, "POST", `/records/courses/${course}/records/items`, { title, grade_type: "value", min: "0", max: "10" });
   undo(() => remove(page, `/records/records/${record.id}`));
   await change(page, "PUT", `/records/records/${record.id}/grades`, { grades: [{ account: somebody.id, raw: 8.5 }] });
 
@@ -290,14 +301,49 @@ test("a learner sees their own grade in the course, and whoever grades takes the
   await expect(own).toContainText("8.5", SOON);
 
   await page.goto(`/courses/${course}/grades?tab=exports`);
+  const newest = async () => (await read<readonly { readonly id: string; readonly state: string }[]>(page, `/records/courses/${course}/exports`))[0];
+  const before = (await newest())?.id;
   await page.getByRole("button", { name: t("grades.export.ask") }).click();
   await expect(page.getByText(t("grades.export.asked"))).toBeVisible(SOON);
+  await expect.poll(async () => { const { id, state } = (await newest())!; return id !== before && state; }, { timeout: 40_000 }).toBe("completed");
+  await page.reload();
   const ready = page.getByRole("list", { name: t("grades.exports") }).getByRole("listitem").first().getByRole("button", { name: t("grades.export.download") });
-  await expect(ready).toBeVisible({ timeout: 40_000 });
+  await page.route(/\/files\/content\//, async (route) => route.fulfill({ response: await route.fetch({ url: reachable(page, route.request().url()) }) }));
   const taken = page.waitForEvent("download");
   await ready.click();
   const file = await taken;
   const text = fs.readFileSync(await file.path(), "utf8");
   expect(text).toContain(title);
   expect(text.split("\n").find((line) => line.includes(somebody.name))).toMatch(/8[.,]5/);
+});
+
+test("a course shows only its door to whoever does not take part in it, and its content once it is open to guests", async ({ page, undo, person }) => {
+  test.setTimeout(120_000);
+  const course = await firstCourse(page);
+  const word = stamp();
+  const { page: outside } = await person("Vera");
+  await outside.goto(`/courses/${course}`);
+  const door = outside.getByRole("region", { name: inEnglish("door.title") });
+  await expect(door.getByText(inEnglish("door.lead"))).toBeVisible(SOON);
+  await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toHaveCount(0);
+  await expectAccessible(outside);
+
+  type Way = { readonly id: string; readonly name: string };
+  const mine = async () => (await read<readonly Way[]>(page, `/enrol/courses/${course}/enrolment-instances`)).filter((way) => way.name === `E2E guests ${word}`);
+  undo(async () => {
+    for (const { id } of await mine()) await remove(page, `/enrol/enrolment-instances/${id}`);
+  });
+  await page.goto(`/courses/${course}/participants?tab=methods`);
+  await page.getByRole("button", { name: t("participants.method.add") }).click();
+  const adding = page.getByRole("dialog", { name: t("participants.method.add") });
+  await adding.getByRole("radio", { name: t("participants.method.guest") }).check();
+  await adding.getByRole("textbox", { name: t("participants.method.name") }).fill(`E2E guests ${word}`);
+  await adding.getByRole("button", { name: t("participants.method.create") }).click();
+  await expect(adding).toBeHidden(SOON);
+  await expect.poll(async () => (await mine()).length, SOON).toBe(1);
+
+  await outside.reload();
+  await expect(door.getByText(inEnglish("door.guest.reading"))).toBeVisible(SOON);
+  await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toBeVisible(SOON);
+  await expectAccessible(outside);
 });

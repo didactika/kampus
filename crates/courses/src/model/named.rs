@@ -60,4 +60,6 @@ pub struct NamedPlace {
     pub named: Named,
     /// Whether the caller sees it; false only for whoever looks at it as a role that does not.
     pub seen: bool,
+    /// Whether the caller is let into it, which for a category is seeing it.
+    pub enters: bool,
 }

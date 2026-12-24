@@ -38,7 +38,7 @@
 use std::str::FromStr;
 
 use kampus_access::{PrincipalId, RoleId};
-use kampus_common::{Error, FieldError, Timestamp};
+use kampus_common::{Cursor, Error, FieldError, Timestamp};
 use kampus_courses::{CourseId, GroupId};
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +68,8 @@ pub enum Method {
     SelfEnrol,
     /// The members of a system group, kept in step with it.
     SystemGroup,
+    /// Nobody is enrolled: while it is open, people read the course as guests.
+    Guest,
 }
 
 impl Method {
@@ -78,6 +80,7 @@ impl Method {
             Self::Manual => "manual",
             Self::SelfEnrol => "self",
             Self::SystemGroup => "system_group",
+            Self::Guest => "guest",
         }
     }
 }
@@ -90,6 +93,7 @@ impl FromStr for Method {
             "manual" => Ok(Self::Manual),
             "self" => Ok(Self::SelfEnrol),
             "system_group" => Ok(Self::SystemGroup),
+            "guest" => Ok(Self::Guest),
             _ => Err(Error::validation(
                 "enrol.method_unknown",
                 vec![FieldError::new("method", "one_of")],
@@ -203,8 +207,9 @@ pub struct Instance {
 pub struct InstanceFields {
     /// Its name.
     pub name: String,
-    /// The role its enrolments give.
-    pub role: RoleId,
+    /// The role its enrolments give; required except for guests, who read with the guest role of the campus.
+    #[serde(default)]
+    pub role: Option<RoleId>,
     /// Whether it gives participation.
     #[serde(default = "enabled")]
     pub enabled: bool,
@@ -271,6 +276,30 @@ pub struct Participant {
     pub enrolment: Enrolment,
     /// The name the person shows.
     pub name: String,
+}
+
+/// An instance with how many people are enrolled through it, as the ways into a course are listed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct CountedInstance {
+    /// The instance.
+    #[serde(flatten)]
+    pub instance: Instance,
+    /// Its enrolments, active or not, without those of deleted accounts.
+    pub enrolments: usize,
+}
+
+/// A page of the people of a course.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct People {
+    /// The enrolments of the page, in the order of the names of their people.
+    pub items: Vec<Participant>,
+    /// The cursor of the next page, absent on the last page.
+    pub next: Option<Cursor>,
+    /// How many enrolments the search and the status find in all.
+    pub total: i64,
+    /// How many people are enrolled in the course, whatever the search and the status; one with several enrolments
+    /// counts once.
+    pub people: usize,
 }
 
 /// A pending request with the name its person shows, as the requests of a course list it.
@@ -352,6 +381,8 @@ pub struct Request {
     pub group: Option<GroupId>,
     /// Its state.
     pub state: RequestState,
+    /// Why it was decided so, when who decided said it.
+    pub reason: Option<String>,
     /// When it was made.
     pub created_at: Timestamp,
 }

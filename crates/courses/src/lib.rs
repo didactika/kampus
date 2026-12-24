@@ -64,9 +64,9 @@ pub use model::catalogue_config::{
 pub use model::named::{Named, NamedPlace};
 pub use model::saved_search::{SavedSearch, SavedSearchFields, SavedSearchId};
 pub use model::{
-    Category, CategoryFields, CategoryId, Course, CourseFields, CourseId, CourseState, Group, GroupFields,
-    GroupId, GroupMode, GroupSet, GroupSetId, GroupVisibility, Member, MemberOrigin, Place, Section,
-    SectionFields, SectionId, Visibility,
+    Category, CategoryFields, CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Group,
+    GroupFields, GroupId, GroupMode, GroupSet, GroupSetId, GroupVisibility, Member, MemberOrigin,
+    NamedMember, Place, Section, SectionFields, SectionId, Visibility,
 };
 pub use module::MODULE;
 pub use ports::participants::{CampusMembers, Participants};

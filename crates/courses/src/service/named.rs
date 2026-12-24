@@ -92,7 +92,8 @@ impl Courses {
             && matches!(acting.actor, Actor::ViewAs(..))
             && self.access.view_as(acting).await?.scope == scope;
         if seen || chosen {
-            Ok(NamedPlace { named, seen })
+            let enters = seen && self.enters(&acting.actor, scope).await?;
+            Ok(NamedPlace { named, seen, enters })
         } else {
             Err(unknown())
         }

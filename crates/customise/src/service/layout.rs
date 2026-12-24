@@ -354,7 +354,7 @@ impl Customise {
         preview: Option<PrincipalId>,
     ) -> Result<()> {
         let personal = self.personal(page_kind);
-        if !personal && !self.audiences.sees(actor, scope).await? {
+        if !personal && !self.audiences.enters(actor, scope).await? {
             return Err(Error::not_found("customise.page_not_found"));
         }
         let own = owner.is_some_and(|o| principal(actor) == Some(o.as_uuid()));

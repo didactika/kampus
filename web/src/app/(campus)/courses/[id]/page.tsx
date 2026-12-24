@@ -94,6 +94,14 @@ export default async function CoursePage({ params }: CoursePageProps) {
     courseData(id).catch(absent),
     optional<Door | null>(`/enrol/courses/${id}/door`, null),
   ]);
+  if (!data.course.enters) {
+    return (
+      <>
+        <CourseHeader course={data.course} categoryPath={data.categoryPath} />
+        <CourseDoor door={door} />
+      </>
+    );
+  }
   const [layout, can] = await Promise.all([optional<Layout | null>(`/customise/scopes/${data.course.scope}/layouts/${COURSE_PAGE}`, null), abilitiesIn(data.course.scope)]);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_COURSE;
   // The content is presented by the outline the course chooses, or the standard one when it is not installed.
@@ -108,7 +116,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   return (
     <>
       <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} viewsAs={can.has("access.view_as")} />
-      {door ? <CourseDoor door={door} /> : null}
+      {door ? <CourseDoor door={door} reading={data.course.guest} /> : null}
       <ArrangedPage
         scope={data.course.scope}
         pageKind={COURSE_PAGE}

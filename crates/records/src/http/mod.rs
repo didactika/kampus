@@ -40,8 +40,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, put};
 use axum::{Extension, Json, Router};
-use kampus_access::{PrincipalId, ScopeId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_access::ScopeId;
+use kampus_common::{Error, PageRequest, Result, Timestamp};
 use kampus_courses::{CourseId, Place};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
@@ -75,6 +75,12 @@ const RECORDS: &[Operation] = &[
         .body::<crate::CategoryFields>()
         .returns::<crate::Category>(),
     Operation::delete("/record-categories/{id}", "Delete a category of records").no_content(),
+    Operation::post(
+        "/record-categories/{id}/move",
+        "Move a category of records, with everything in it, under another and/or to another place",
+    )
+    .body::<MoveCategory>()
+    .returns::<crate::Category>(),
     Operation::post("/courses/{id}/records/items", "Add a grade record to a course")
         .body::<NewRecord>()
         .creates::<crate::Record>(),
@@ -148,7 +154,7 @@ const GRADES: &[Operation] = &[
     .returns::<crate::Grade>(),
     Operation::get(
         "/courses/{id}/grader-report",
-        "A page of the grader report of a course (query `limit`, `after`)",
+        "A page of the grader report of a course, by name (query `search`, `active`, `limit`, `after`)",
     )
     .returns::<crate::Report>(),
     Operation::get("/courses/{id}/exports", "The exports of grades of a course")
@@ -214,6 +220,7 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/record-categories/{id}",
             put(update_category).delete(delete_category),
         )
+        .route("/record-categories/{id}/move", axum::routing::post(move_category))
         .route("/courses/{id}/records/items", axum::routing::post(add_record))
         .route(
             "/records/{id}",
@@ -330,6 +337,17 @@ struct MoveRecord {
     place: Place<RecordId>,
 }
 
+/// Where a category goes.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct MoveCategory {
+    /// The category it goes under; the root of the course when left out.
+    #[serde(default)]
+    parent: Option<CategoryId>,
+    /// Where among the categories under it.
+    #[serde(default)]
+    place: Place<CategoryId>,
+}
+
 /// Grades to set.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct Grades {
@@ -357,23 +375,21 @@ struct Hidden {
     until: Timestamp,
 }
 
-/// A page of a report.
+/// Which page of the grader report to read.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
-struct Page {
-    /// The most people.
-    #[serde(default = "fifty")]
-    limit: i64,
-    /// The last person of the page before.
+struct ReportQuery {
+    /// The words the names of the people have.
     #[serde(default)]
-    after: Option<PrincipalId>,
-    /// Also the people who no longer take part.
+    search: Option<String>,
+    /// Only those who take part now, or only those who no longer do; both without it.
     #[serde(default)]
-    include_inactive: bool,
-}
-
-/// The default size of a page.
-const fn fifty() -> i64 {
-    50
+    active: Option<bool>,
+    /// How many people a page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
 }
 
 /// The records of a course.
@@ -421,6 +437,25 @@ async fn update_category(
     let updated = records.update_category(actor, category, fields, expected).await?;
     let version = updated.version;
     Ok(with_etag(Json(updated), version))
+}
+
+/// Moves a category to a parent and a place.
+async fn move_category(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(category): Path<String>,
+    Body(to): Body<MoveCategory>,
+) -> ApiResult<Response> {
+    let category: CategoryId = id(&category)?;
+    let records = shared.records()?;
+    let actor = shared
+        .acting(&caller, MANAGE, records.category_scope(category).await?)
+        .await?;
+    let moved = records
+        .move_category(actor, category, to.parent, to.place)
+        .await?;
+    let version = moved.version;
+    Ok(with_etag(Json(moved), version))
 }
 
 /// Deletes an empty category.
@@ -691,16 +726,17 @@ async fn report(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(course): Path<String>,
-    Query(page): Query<Page>,
+    Query(query): Query<ReportQuery>,
 ) -> ApiResult<Response> {
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
     let found = shared
         .records()?
         .grader_report(
             &caller.actor,
             id(&course)?,
-            page.limit,
-            page.after,
-            page.include_inactive,
+            query.search.as_deref(),
+            query.active,
+            &page,
         )
         .await?;
     Ok(Json(found).into_response())

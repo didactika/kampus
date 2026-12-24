@@ -42,7 +42,7 @@ import fs from "node:fs";
 
 import { test } from "./fixtures";
 import { enter, freshPage, signIn } from "./people";
-import { change, read, self, SOON, stamp, t as inEnglish, tAccount as t } from "./support";
+import { change, firstCourse, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t } from "./support";
 
 test("an account is suspended, which closes its sessions and its door, and brought back", async ({ page, person, browser }) => {
   const somebody = await person("Olga");
@@ -63,11 +63,10 @@ test("an account is suspended, which closes its sessions and its door, and broug
   await trying.context().close();
 });
 
-test("a field is defined for the people of the campus and removed", async ({ page, undo }) => {
+test("a field is defined for the courses of the campus and removed", async ({ page, undo }) => {
   const { campus } = await self(page);
   const name = `E2E field ${stamp()}`;
-  const kinds = ["course", "account"];
-  const fields = async () => (await Promise.all(kinds.map((kind) => page.request.get(`/api/v1/customise/scopes/${campus}/fields?kind=${kind}`).then(async (answer) => (answer.ok() ? ((await answer.json()) as { readonly id: string; readonly name: string; readonly type: string }[]) : []))))).flat().filter((field) => field.name === name);
+  const fields = async () => (await read<readonly { readonly id: string; readonly name: string; readonly type: string }[]>(page, `/customise/scopes/${campus}/fields?kind=courses.course`)).filter((field) => field.name === name);
   undo(async () => {
     for (const field of await fields()) await change(page, "DELETE", `/customise/fields/${field.id}`);
   });
@@ -89,6 +88,10 @@ test("a field is defined for the people of the campus and removed", async ({ pag
 test("a rule is written, switched off, its runs are read, and it is removed", async ({ page, undo }) => {
   const { campus } = await self(page);
   const name = `E2E rule ${stamp()}`;
+  const course = await firstCourse(page);
+  const { full_name: ofCourse } = await read<{ readonly full_name: string }>(page, `/courses/courses/${course}`);
+  const group = await change<{ readonly id: string }>(page, "POST", `/courses/courses/${course}/groups`, { name });
+  undo(() => remove(page, `/courses/groups/${group.id}`));
   const rules = async () => (await read<readonly { readonly id: string; readonly name: string; readonly enabled: boolean }[]>(page, `/customise/scopes/${campus}/rules`)).filter((rule) => rule.name === name);
   undo(async () => {
     for (const rule of await rules()) await change(page, "DELETE", `/customise/rules/${rule.id}`);
@@ -100,7 +103,14 @@ test("a rule is written, switched off, its runs are read, and it is removed", as
   await add.click();
   const adding = page.getByRole("dialog", { name: t("admin.rules.add") });
   await adding.getByRole("textbox", { name: t("admin.rules.name") }).fill(name);
-  await adding.getByRole("button", { name: t("admin.rules.add") }).click();
+  const done = adding.getByRole("button", { name: t("admin.rules.add") });
+  await expect(done, "an action is told everything it asks for").toBeDisabled();
+  const inCourse = adding.getByRole("combobox", { name: t("admin.rules.course") });
+  await inCourse.fill(ofCourse);
+  await page.getByRole("option", { name: ofCourse }).first().click();
+  await adding.getByRole("combobox", { name: t("admin.rules.group"), exact: true }).click();
+  await page.getByRole("option", { name, exact: true }).click();
+  await done.click();
   await expect(adding).toBeHidden(SOON);
   await expect.poll(async () => (await rules()).map((rule) => rule.enabled), SOON).toEqual([true]);
   await page.getByRole("switch", { name: t("admin.rules.enabled.of", { name }) }).click();
@@ -118,7 +128,7 @@ test("a rule is written, switched off, its runs are read, and it is removed", as
 test("the customisation is exported, a package with mistakes is refused telling each of them, and one without them is applied", async ({ page, undo }) => {
   const { campus } = await self(page);
   const code = `e2e_${stamp()}`;
-  const fields = async () => (await read<readonly { readonly id: string; readonly code: string }[]>(page, `/customise/scopes/${campus}/fields?kind=course`)).filter((field) => field.code === code);
+  const fields = async () => (await read<readonly { readonly id: string; readonly code: string }[]>(page, `/customise/scopes/${campus}/fields?kind=courses.course`)).filter((field) => field.code === code);
   undo(async () => {
     for (const field of await fields()) await change(page, "DELETE", `/customise/fields/${field.id}`);
   });
@@ -128,11 +138,15 @@ test("the customisation is exported, a package with mistakes is refused telling 
   const exported = JSON.parse(fs.readFileSync(await (await taken).path(), "utf8")) as { readonly format: number };
 
   const bring = (content: unknown) => page.locator('input[type="file"]').setInputFiles({ name: "package.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(content)) });
-  const field = { kind: "course", type: "text", code, name: "Room" };
-  await bring({ format: exported.format, fields: [field, field], terms: [{ code: "e2e.nothing", language: "en", singular: "Thing", plural: "Things" }] });
+  const field = { kind: "courses.course", type: "text", code, name: "Room" };
   const problems = page.getByRole("list", { name: t("admin.packages.refused") });
+  // What appears twice is told first; what does not fit the campus, once the package holds together.
+  await bring({ format: exported.format, fields: [field, field] });
   await expect(problems.getByRole("listitem").filter({ hasText: "Room" })).toContainText(t("admin.packages.rule.unique"), SOON);
+  await bring({ format: exported.format, fields: [{ ...field, type: "choice" }], terms: [{ code: "e2e.nothing", language: "en", singular: "Thing", plural: "Things" }], theme: { tokens: { radius: "900" }, locked: false } });
+  await expect(problems.getByRole("listitem")).toHaveCount(3, SOON);
   await expect(problems.getByRole("listitem").filter({ hasText: "e2e.nothing" })).toContainText(t("admin.packages.rule.one_of"));
+  await expect(problems.getByRole("listitem").filter({ hasText: "Room" })).toContainText(t("admin.packages.rule.type"));
   expect(await fields(), "a package with mistakes brings nothing").toEqual([]);
 
   await bring({ format: exported.format, fields: [field] });

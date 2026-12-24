@@ -63,6 +63,7 @@ import { AddWidget } from "./AddWidget";
 import { agrees, fall, filled, keyed, saved, withWidget, type Arranged, type PlacedWidget } from "./arrangement";
 import type { Item } from "./grid/engine";
 import { GridView } from "./GridView";
+import { settingName } from "./setting-names";
 import { useAutosave } from "./useAutosave";
 import { WidgetFrame } from "./WidgetFrame";
 
@@ -239,7 +240,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
       // Its texts are edited on it: each change is a change of its settings, saved as any other.
       edit: held
         ? undefined
-        : { settings, declared: settingsOf(own), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
+        : { settings, declared: settingsOf(own), nameOf: (key: string) => settingName(t, widget, key), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
     };
   };
   const view = <GridView columns={grid.columns} row={grid.row} items={items.map((one) => ({ ...rectangle(one), node: one.node }))} />;

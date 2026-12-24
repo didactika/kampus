@@ -96,10 +96,10 @@ impl Progress {
     ///
     /// `not_found` for a course the actor does not see.
     pub async fn my_marks(&self, actor: &Actor, course: CourseId) -> Result<Vec<OwnMark>> {
+        let found = self.seen_course(actor, course).await?;
         let Some(person) = principal(actor) else {
             return Ok(Vec::new());
         };
-        let found = self.seen_course(actor, course).await?;
         if !self.tracked_one(&found, person).await? {
             return Ok(Vec::new());
         }

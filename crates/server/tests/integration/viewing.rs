@@ -44,13 +44,13 @@ use crate::tokens::{body, filled, operations, sample};
 
 impl Site {
     /// Asks a path with a session.
-    async fn get(&self, session: &str, path: &str) -> Answer {
+    pub(crate) async fn get(&self, session: &str, path: &str) -> Answer {
         self.call(Method::GET, &format!("/api/v1{path}"), Some(session), &[], None)
             .await
     }
 
     /// Sees a scope as a role with a session.
-    async fn see_as(&self, session: &str, scope: &str, role: &str) -> Answer {
+    pub(crate) async fn see_as(&self, session: &str, scope: &str, role: &str) -> Answer {
         self.call(
             Method::POST,
             &format!("/api/v1/access/scopes/{scope}/view-as"),
@@ -134,8 +134,8 @@ async fn a_course_is_seen_as_a_learner_until_the_person_leaves() {
     );
     let place = site.get(&admin, &format!("/courses/scopes/{scope}")).await;
     assert_eq!(
-        (&place.body["course"], &place.body["seen"]),
-        (&json!(course), &json!(true)),
+        (&place.body["course"], &place.body["seen"], &place.body["enters"]),
+        (&json!(course), &json!(true), &json!(true)),
         "{}",
         place.body
     );
@@ -203,8 +203,8 @@ async fn a_course_the_role_does_not_see_is_still_named_to_whoever_chose_it() {
     assert_eq!(read.status, StatusCode::NOT_FOUND, "it is hidden from learners");
     let place = site.get(&admin, &format!("/courses/scopes/{scope}")).await;
     assert_eq!(
-        (&place.body["name"], &place.body["seen"]),
-        (&json!("PHY102"), &json!(false)),
+        (&place.body["name"], &place.body["seen"], &place.body["enters"]),
+        (&json!("PHY102"), &json!(false), &json!(false)),
         "{}",
         place.body
     );

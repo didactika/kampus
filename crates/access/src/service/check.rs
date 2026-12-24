@@ -235,8 +235,9 @@ impl Access {
         allowed(&self.check(actor, permission, scope).await?, permission)
     }
 
-    /// Fails with `permission_denied` unless the actor may, checked as if the scope were not frozen: for the
-    /// changes that take a scope out of its frozen state, such as bringing an archived course back.
+    /// Fails with `permission_denied` unless the actor may, checked as if the scope were not frozen: for reading what only
+    /// who changes a scope sees, and for the changes that take it out of its frozen state, such as bringing an archived
+    /// course back.
     ///
     /// # Errors
     ///

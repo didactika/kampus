@@ -113,6 +113,8 @@ export function ViewAsBar({ viewed }: { readonly viewed: Viewed | null }) {
 
   if (!viewed) return null;
   const role = roleName(t, viewed.view.role);
+  // A place the role is kept out of looks empty: that is what it sees, and the bar says so.
+  const kept = viewed.place?.seen === false ? "viewas.unseen" : viewed.place?.enters === false ? "viewas.kept" : null;
   return (
     <Box
       role="region"
@@ -121,7 +123,7 @@ export function ViewAsBar({ viewed }: { readonly viewed: Viewed | null }) {
     >
       <Icon name="visibility" size="small" />
       <Typography variant="body2" sx={{ flex: "1 1 14rem", minInlineSize: 0, overflowWrap: "anywhere" }} suppressHydrationWarning>
-        <strong>{t("viewas.as", { place, role })}</strong> {viewed.place?.seen === false ? `${t("viewas.unseen", { role })} ` : null}
+        <strong>{t("viewas.as", { place, role })}</strong> {kept ? `${t(kept, { role })} ` : null}
         {t("viewas.until", { time: time(viewed.view.expires_at) })}
       </Typography>
       <Button variant="outlined" size="small" icon="close" busy={busy} onClick={() => void leave(t("viewas.left"))} sx={{ color: "inherit", borderColor: "currentColor" }}>

@@ -49,10 +49,13 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { useAction } from "../../shell/useAction";
 import { InstanceDialog } from "./InstanceDialog";
 import { KeysDialog } from "./KeysDialog";
-import type { InstanceView, ParticipantView, RoleChoice } from "./types";
+import type { InstanceView, RoleChoice } from "./types";
 
-/** `<MethodsTab course={id} instances={instances} participants={list} roles={roles} groups={systemGroups} />` */
-export function MethodsTab({ course, instances, participants, roles, groups }: { readonly course: string; readonly instances: readonly InstanceView[]; readonly participants: readonly ParticipantView[]; readonly roles: readonly RoleChoice[]; readonly groups: readonly { readonly id: string; readonly name: string }[] }) {
+/** The icon of each way in. */
+const ICONS: Readonly<Record<InstanceView["method"], string>> = { manual: "person_add", self: "how_to_reg", system_group: "diversity_3", guest: "public" };
+
+/** `<MethodsTab course={id} instances={instances} roles={roles} groups={systemGroups} />` */
+export function MethodsTab({ course, instances, roles, groups }: { readonly course: string; readonly instances: readonly InstanceView[]; readonly roles: readonly RoleChoice[]; readonly groups: readonly { readonly id: string; readonly name: string }[] }) {
   const { t } = useI18n();
   const router = useRouter();
   const { busy, run } = useAction({ refresh: true });
@@ -60,10 +63,6 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
   const [removing, setRemoving] = useState<InstanceView | null>(null);
   const [keys, setKeys] = useState<InstanceView | null>(null);
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
-
-  // How many came in by each way, counted once rather than for every row.
-  const counts = new Map<string, number>();
-  for (const { instance } of participants) counts.set(instance, (counts.get(instance) ?? 0) + 1);
 
   return (
     <SectionCard
@@ -81,13 +80,17 @@ export function MethodsTab({ course, instances, participants, roles, groups }: {
             return (
               <Row
                 key={instance.id}
-                icon={instance.method === "self" ? "how_to_reg" : instance.method === "system_group" ? "diversity_3" : "person_add"}
+                icon={ICONS[instance.method]}
                 title={instance.name}
                 meta={
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
                     <span>{t(`participants.method.${instance.method}`)}</span>
-                    <span>{roleName.get(instance.role) ?? ""}</span>
-                    <span>{t("participants.method.count", { n: counts.get(instance.id) ?? 0 })}</span>
+                    {instance.method === "guest" ? null : (
+                      <>
+                        <span>{roleName.get(instance.role) ?? ""}</span>
+                        <span>{t("participants.method.count", { n: instance.enrolments })}</span>
+                      </>
+                    )}
                     {instance.enabled ? null : <StatusBadge label={t("participants.method.off")} tone="neutral" />}
                     {instance.has_key ? <StatusBadge label={t("participants.method.keyed")} tone="info" /> : null}
                     {instance.requires_approval ? <StatusBadge label={t("participants.method.approved")} tone="info" /> : null}

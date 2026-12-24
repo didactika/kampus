@@ -50,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The theme of the campus. */
 export default async function ThemePage() {
   const campus = (await signedInAccount()).campus;
-  const theme = await optional<{ readonly tokens: Record<string, string>; readonly origins: Record<string, { readonly from: string; readonly scope?: string }> } | null>(`/customise/scopes/${campus}/theme`, null);
+  const theme = await optional<{ readonly tokens: Record<string, string | number>; readonly origins: Record<string, { readonly from: string; readonly scope?: string }> } | null>(`/customise/scopes/${campus}/theme`, null);
   const own = Object.values(theme?.origins ?? {}).some((o) => o.from === "scope" && o.scope === campus);
   return <ThemeEditor scope={campus} tokens={theme?.tokens ?? {}} own={own} />;
 }

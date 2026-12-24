@@ -91,7 +91,7 @@ test("the settings of a widget are checked before they apply", async ({ person }
   const panel = page.getByRole("dialog");
   const sizes = panel.getByRole("textbox", { name: t("widget_catalogue.setting.sizes") });
   await sizes.fill("5,10,XIII,20");
-  await expect(panel.getByText(t("setting.error.sizes", { max: 500 }))).toBeVisible();
+  await expect(panel.getByText(t("widget_catalogue.error.sizes", { max: 500 }))).toBeVisible();
   // Applying with a wrong setting keeps the dialog open, showing what is wrong.
   await panel.getByRole("button", { name: t("dashboard.apply") }).click();
   await expect(panel).toBeVisible();
@@ -105,8 +105,11 @@ test("a widget is added to the home and its text is written on the widget itself
   const kept = await arranging(page);
   await page.getByRole("button", { name: t("dashboard.add"), exact: true }).click();
   await page.getByRole("dialog", { name: t("dashboard.add.title") }).getByRole("button", { name: new RegExp(`^${t("widget_text.name")}`) }).click();
-  await page.getByRole("dialog", { name: t("dashboard.add.widget", { widget: t("widget_text.name") }) }).getByRole("button", { name: t("dashboard.insert") }).click();
-  const heading = page.getByRole("textbox", { name: t("editor.text", { setting: "heading" }) }).first();
+  const asked = page.getByRole("dialog", { name: t("dashboard.add.widget", { widget: t("widget_text.name") }) });
+  await asked.getByRole("textbox", { name: t("widget_text.setting.text") }).fill("The bus leaves at eight.");
+  await asked.getByRole("button", { name: t("dashboard.insert") }).click();
+  const added = page.getByRole("group", { name: new RegExp(`^${t("widget_text.name")}:`) }).filter({ hasText: "The bus leaves at eight." });
+  const heading = added.getByRole("textbox", { name: t("editor.text", { setting: t("widget_text.setting.heading") }) });
   await heading.click();
   await heading.pressSequentially("Notes of mine");
   // The text is kept in the language it was written in, with the others it had.

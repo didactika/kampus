@@ -1435,6 +1435,120 @@
         ],
         "type": "object"
       },
+      "CountedInstance": {
+        "description": "An instance with how many people are enrolled through it, as the ways into a course are listed.",
+        "properties": {
+          "capacity": {
+            "description": "How many enrolments it holds at most.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "Its course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "default_days": {
+            "description": "How many days an enrolment lasts when it gives no end; open when absent.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Whether it gives participation.",
+            "type": "boolean"
+          },
+          "enrolments": {
+            "description": "Its enrolments, active or not, without those of deleted accounts.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expiry_action": {
+            "$ref": "#/components/schemas/ExpiryAction",
+            "description": "What happens when an enrolment ends."
+          },
+          "has_key": {
+            "description": "Whether joining needs a key.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The instance.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method",
+            "description": "Its method."
+          },
+          "name": {
+            "description": "Its name, unique in the course.",
+            "type": "string"
+          },
+          "open_from": {
+            "description": "When people may start joining.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open_until": {
+            "description": "When people may no longer join.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requires_approval": {
+            "description": "Whether joining waits for an approval.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "The role its enrolments give.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "description": "The system group it follows, for that method.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "course",
+          "method",
+          "name",
+          "role",
+          "enabled",
+          "open_from",
+          "open_until",
+          "default_days",
+          "capacity",
+          "requires_approval",
+          "expiry_action",
+          "has_key",
+          "source",
+          "version",
+          "enrolments"
+        ],
+        "type": "object"
+      },
       "Course": {
         "description": "A course.",
         "properties": {
@@ -2055,6 +2169,17 @@
             "description": "Whether they take part in it now.",
             "type": "boolean"
           },
+          "guest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuestWay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The way in for guests, when the course has one the caller may use; none for someone who takes part."
+          },
           "missing": {
             "description": "The courses they must complete first.",
             "items": {
@@ -2082,7 +2207,8 @@
           "enrolled",
           "request",
           "missing",
-          "ways"
+          "ways",
+          "guest"
         ],
         "type": "object"
       },
@@ -3640,6 +3766,47 @@
           }
         ]
       },
+      "GuestWay": {
+        "description": "The way into a course for guests, who read its content without enrolling.",
+        "properties": {
+          "closes_at": {
+            "description": "When it closes.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "needs_account": {
+            "description": "Whether the caller has to sign in first: the campus lets in as guests only people with an account.",
+            "type": "boolean"
+          },
+          "opens_at": {
+            "description": "When it opens, when that is still to come.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/WayState",
+            "description": "Whether it can be taken now."
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "opens_at",
+          "closes_at",
+          "needs_account"
+        ],
+        "type": "object"
+      },
       "Hold": {
         "description": "A suspension of deletion for an account, or for a whole campus.",
         "properties": {
@@ -4374,25 +4541,6 @@
         "type": "object"
       },
       "Member": {
-        "description": "A member of a group, once per origin.",
-        "properties": {
-          "account": {
-            "description": "The account.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/MemberOrigin",
-            "description": "Where the membership comes from."
-          }
-        },
-        "required": [
-          "account",
-          "origin"
-        ],
-        "type": "object"
-      },
-      "Member2": {
         "description": "A member of a system group, once per origin.",
         "properties": {
           "account": {
@@ -4584,6 +4732,11 @@
           {
             "const": "system_group",
             "description": "The members of a system group, kept in step with it.",
+            "type": "string"
+          },
+          {
+            "const": "guest",
+            "description": "Nobody is enrolled: while it is open, people read the course as guests.",
             "type": "string"
           }
         ]
@@ -4782,6 +4935,30 @@
           }
         ]
       },
+      "NamedMember": {
+        "description": "A member of a group with the name they show.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the person shows.",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/MemberOrigin",
+            "description": "Where the membership comes from."
+          }
+        },
+        "required": [
+          "account",
+          "origin",
+          "name"
+        ],
+        "type": "object"
+      },
       "NamedPlace": {
         "description": "The course or the category of a scope, as a page names where somebody is.",
         "properties": {
@@ -4800,6 +4977,10 @@
               "string",
               "null"
             ]
+          },
+          "enters": {
+            "description": "Whether the caller is let into it, which for a category is seeing it.",
+            "type": "boolean"
           },
           "name": {
             "description": "Its name: the full name of a course, the name of a category.",
@@ -4820,7 +5001,8 @@
           "course",
           "category",
           "name",
-          "seen"
+          "seen",
+          "enters"
         ],
         "type": "object"
       },
@@ -4866,6 +5048,13 @@
             "description": "The name the person shows.",
             "type": "string"
           },
+          "reason": {
+            "description": "Why it was decided so, when who decided said it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RequestState",
             "description": "Its state."
@@ -4878,6 +5067,7 @@
           "message",
           "group",
           "state",
+          "reason",
           "created_at",
           "name"
         ],
@@ -5615,7 +5805,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Participant"
+              "$ref": "#/components/schemas/Account"
             },
             "type": "array"
           },
@@ -5639,7 +5829,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Account"
+              "$ref": "#/components/schemas/Conversation"
             },
             "type": "array"
           },
@@ -5663,7 +5853,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Conversation"
+              "$ref": "#/components/schemas/Message"
             },
             "type": "array"
           },
@@ -5687,30 +5877,6 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Message"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
-      "Page5": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
               "$ref": "#/components/schemas/About"
             },
             "type": "array"
@@ -5729,7 +5895,7 @@
         ],
         "type": "object"
       },
-      "Page6": {
+      "Page5": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
           "items": {
@@ -5889,6 +6055,43 @@
           "kind",
           "frozen",
           "depth"
+        ],
+        "type": "object"
+      },
+      "People": {
+        "description": "A page of the people of a course.",
+        "properties": {
+          "items": {
+            "description": "The enrolments of the page, in the order of the names of their people.",
+            "items": {
+              "$ref": "#/components/schemas/Participant"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "people": {
+            "description": "How many people are enrolled in the course, whatever the search and the status; one with several enrolments\ncounts once.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many enrolments the search and the status find in all.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "total",
+          "people"
         ],
         "type": "object"
       },
@@ -6314,24 +6517,29 @@
         "description": "A page of the progress report of a course.",
         "properties": {
           "next": {
-            "description": "The last person of the page when more follow.",
-            "format": "uuid",
+            "description": "The cursor of the next page, absent on the last page.",
             "type": [
               "string",
               "null"
             ]
           },
           "rows": {
-            "description": "The people of the page, ordered by person.",
+            "description": "The people of the page, in the order of their names.",
             "items": {
               "$ref": "#/components/schemas/ProgressRow"
             },
             "type": "array"
+          },
+          "total": {
+            "description": "How many people the search finds in all.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "rows",
-          "next"
+          "next",
+          "total"
         ],
         "type": "object"
       },
@@ -6342,6 +6550,10 @@
             "description": "The person.",
             "format": "uuid",
             "type": "string"
+          },
+          "active": {
+            "description": "Whether they take part in the course now; the progress of those who left stays.",
+            "type": "boolean"
           },
           "completed_at": {
             "description": "When they completed it.",
@@ -6363,6 +6575,10 @@
             },
             "type": "array"
           },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          },
           "state": {
             "description": "`in_progress` or `completed`; `not_tracked` for someone progress does not follow there.",
             "type": "string"
@@ -6381,6 +6597,8 @@
           "state",
           "completed_at",
           "criteria",
+          "name",
+          "active",
           "states"
         ],
         "type": "object"
@@ -6812,24 +7030,29 @@
         "description": "A page of the grader report.",
         "properties": {
           "next": {
-            "description": "Where the next page starts, when there is one.",
-            "format": "uuid",
+            "description": "The cursor of the next page, absent on the last page.",
             "type": [
               "string",
               "null"
             ]
           },
           "rows": {
-            "description": "The people of the page, in the order of their ids.",
+            "description": "The people of the page, in the order of their names.",
             "items": {
               "$ref": "#/components/schemas/ReportRow"
             },
             "type": "array"
+          },
+          "total": {
+            "description": "How many people the search finds in all.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "rows",
-          "next"
+          "next",
+          "total"
         ],
         "type": "object"
       },
@@ -6842,7 +7065,7 @@
             "type": "string"
           },
           "active": {
-            "description": "Whether they take part in the course now; the grades of those who left stay, out of the report\nunless asked for.",
+            "description": "Whether they take part in the course now; the grades of those who left stay.",
             "type": "boolean"
           },
           "grades": {
@@ -6851,10 +7074,15 @@
               "$ref": "#/components/schemas/Grade"
             },
             "type": "array"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
           }
         },
         "required": [
           "account",
+          "name",
           "active",
           "grades"
         ],
@@ -6898,6 +7126,13 @@
               "null"
             ]
           },
+          "reason": {
+            "description": "Why it was decided so, when who decided said it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RequestState",
             "description": "Its state."
@@ -6910,6 +7145,7 @@
           "message",
           "group",
           "state",
+          "reason",
           "created_at"
         ],
         "type": "object"
@@ -9598,9 +9834,17 @@
               "null"
             ]
           },
+          "enters": {
+            "description": "Whether the caller is let in; when they are not, they see this card and the door of the course, and nothing\ninside it.",
+            "type": "boolean"
+          },
           "full_name": {
             "description": "Its full name.",
             "type": "string"
+          },
+          "guest": {
+            "description": "Whether they are let in as a guest, only to read.",
+            "type": "boolean"
           },
           "id": {
             "description": "The course.",
@@ -9691,7 +9935,9 @@
           "sort_key",
           "version",
           "owners",
-          "outline"
+          "outline",
+          "enters",
+          "guest"
         ],
         "type": "object"
       }
@@ -12643,6 +12889,58 @@
           }
         ],
         "summary": "The recycle bin of a course",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/courses/{id}/course-modules": {
+      "get": {
+        "operationId": "get_activities_courses_id_course_modules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Module"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course modules of a course, section by section, as the caller may see them",
         "tags": [
           "activities"
         ]
@@ -18848,7 +19146,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Member"
+                    "$ref": "#/components/schemas/NamedMember"
                   },
                   "type": "array"
                 }
@@ -18875,7 +19173,7 @@
             "token": []
           }
         ],
-        "summary": "The members of a group with their origin",
+        "summary": "The members of a group with their names and their origin; deleted accounts are left out",
         "tags": [
           "courses"
         ]
@@ -24394,7 +24692,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Instance"
+                    "$ref": "#/components/schemas/CountedInstance"
                   },
                   "type": "array"
                 }
@@ -24421,7 +24719,7 @@
             "token": []
           }
         ],
-        "summary": "The enrolment instances of a course",
+        "summary": "The enrolment instances of a course, each with how many people are enrolled through it",
         "tags": [
           "enrol"
         ]
@@ -24522,6 +24820,11 @@
                         "const": "system_group",
                         "description": "The members of a system group, kept in step with it.",
                         "type": "string"
+                      },
+                      {
+                        "const": "guest",
+                        "description": "Nobody is enrolled: while it is open, people read the course as guests.",
+                        "type": "string"
                       }
                     ]
                   },
@@ -24553,9 +24856,13 @@
                     "type": "boolean"
                   },
                   "role": {
-                    "description": "The role its enrolments give.",
+                    "default": null,
+                    "description": "The role its enrolments give; required except for guests, who read with the guest role of the campus.",
                     "format": "uuid",
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "source": {
                     "default": null,
@@ -24569,8 +24876,7 @@
                 },
                 "required": [
                   "method",
-                  "name",
-                  "role"
+                  "name"
                 ],
                 "type": "object"
               }
@@ -24712,7 +25018,7 @@
             "token": []
           }
         ],
-        "summary": "The enrolments of a course (query `active`)",
+        "summary": "The enrolments of a course in the order they were made (query `active`, `limit` up to 500, `after`); the `Link` header leads to the next ones",
         "tags": [
           "enrol"
         ]
@@ -24736,7 +25042,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/People"
                 }
               }
             },
@@ -24963,14 +25269,17 @@
                     "type": "boolean"
                   },
                   "role": {
-                    "description": "The role its enrolments give.",
+                    "default": null,
+                    "description": "The role its enrolments give; required except for guests, who read with the guest role of the campus.",
                     "format": "uuid",
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
-                  "name",
-                  "role"
+                  "name"
                 ],
                 "type": "object"
               }
@@ -28777,7 +29086,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page2"
+                  "$ref": "#/components/schemas/Page"
                 }
               }
             },
@@ -30913,7 +31222,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page3"
+                  "$ref": "#/components/schemas/Page2"
                 }
               }
             },
@@ -31187,7 +31496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page4"
+                  "$ref": "#/components/schemas/Page3"
                 }
               }
             },
@@ -32128,7 +32437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page5"
+                  "$ref": "#/components/schemas/Page4"
                 }
               }
             },
@@ -34567,7 +34876,7 @@
             "token": []
           }
         ],
-        "summary": "A page of the progress report of a course (query `limit`, `after`)",
+        "summary": "A page of the progress report of a course, by name (query `search`, `active`, `completed`, `limit`, `after`)",
         "tags": [
           "progress"
         ]
@@ -34913,7 +35222,7 @@
             "token": []
           }
         ],
-        "summary": "A page of the grader report of a course (query `limit`, `after`)",
+        "summary": "A page of the grader report of a course, by name (query `search`, `active`, `limit`, `after`)",
         "tags": [
           "records"
         ]
@@ -35825,6 +36134,153 @@
           }
         ],
         "summary": "Replace a category of records",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/records/record-categories/{id}/move": {
+      "post": {
+        "operationId": "post_records_record_categories_id_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Where a category goes.",
+                "properties": {
+                  "parent": {
+                    "default": null,
+                    "description": "The category it goes under; the root of the course when left out.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "description": "Where among the categories under it.",
+                    "oneOf": [
+                      {
+                        "description": "First.",
+                        "properties": {
+                          "at": {
+                            "const": "first",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Last.",
+                        "properties": {
+                          "at": {
+                            "const": "last",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Right after a sibling.",
+                        "properties": {
+                          "at": {
+                            "const": "after",
+                            "type": "string"
+                          },
+                          "sibling": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "sibling"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "description": "Right before a sibling.",
+                        "properties": {
+                          "at": {
+                            "const": "before",
+                            "type": "string"
+                          },
+                          "sibling": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "sibling"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category2"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Move a category of records, with everything in it, under another and/or to another place",
         "tags": [
           "records"
         ]
@@ -38733,7 +39189,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page6"
+                  "$ref": "#/components/schemas/Page5"
                 }
               }
             },
@@ -39206,7 +39662,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Member2"
+                    "$ref": "#/components/schemas/Member"
                   },
                   "type": "array"
                 }

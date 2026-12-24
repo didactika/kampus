@@ -42,8 +42,10 @@ import { optional } from "../../../../../api/server";
 import type { CourseWithOwners, RoleView, ViewAsRole } from "../../../../../api/types";
 import { roleName } from "../../../../../features/admin/roles/words";
 import { ParticipantsView } from "../../../../../features/course/participants/ParticipantsView";
-import { type GroupSetView, type GroupView, type InstanceView, PARTICIPANT_TABS, type ParticipantView, type RequestView } from "../../../../../features/course/participants/types";
+import { type GroupSetView, type GroupView, EVERYONE, type InstanceView, PARTICIPANT_TABS, peopleAddress, type PeoplePage, type RequestView } from "../../../../../features/course/participants/types";
 import { signedInAccount } from "../../../../../features/session/current-account";
+import { askedOf } from "../../../../../features/course/reports";
+import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -62,12 +64,14 @@ export async function generateMetadata({ params }: ParticipantsProps): Promise<M
 /** The participants of a course. */
 export default async function ParticipantsPage({ params, searchParams }: ParticipantsProps) {
   const { id } = await params;
-  const asked = (await searchParams)["tab"];
-  const tab = PARTICIPANT_TABS.find((value) => value === asked) ?? "people";
+  const asked = await searchParams;
+  const tab = PARTICIPANT_TABS.find((value) => value === asked["tab"]) ?? "people";
   const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
-  const [course, participants] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<ParticipantView[] | null>(`/enrol/courses/${id}/participants`, null)]);
-  if (!course || participants === null) notFound();
+  // The tabs that list nobody only ask whether the person may read the participants, and how many there are.
+  const address = peopleAddress(id, tab === "people" ? askedOf(EVERYONE, asked) : EVERYONE)(tab === "people" || tab === "groups" ? TABLE_SIZE : 1);
+  const [course, page] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<PeoplePage | null>(address, null)]);
+  if (!course || page === null) notFound();
   const [instances, requests, groups, sets, roles, systemGroups, viewable] = await Promise.all([
     optional<InstanceView[]>(`/enrol/courses/${id}/enrolment-instances`, []),
     optional<RequestView[]>(`/enrol/courses/${id}/enrolment-requests`, []),
@@ -83,7 +87,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
       campus={campus}
       course={{ id, scope: course.scope, full_name: course.full_name }}
       tab={tab}
-      participants={participants}
+      people={{ address, page }}
       instances={instances}
       viewable={viewable}
       requests={requests}

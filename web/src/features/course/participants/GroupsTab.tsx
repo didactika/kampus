@@ -53,26 +53,41 @@ import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import type { GroupSetView, GroupView, ParticipantView } from "./types";
+import { type Served, usePagedRead } from "../../lists/usePagedRead";
+import { useSettled } from "../../shell/useRead";
+import { MembersDialog } from "./MembersDialog";
+import { EVERYONE, type GroupSetView, type GroupView, once, peopleAddress, type PeoplePage } from "./types";
 
 /** The kind of what a participant carries when dragged. */
 const DRAGGED = "application/x-kampus-participant";
 
-/** `<GroupsTab course={id} groups={groups} sets={sets} participants={list} />` */
-export function GroupsTab({ course, groups, sets, participants }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly participants: readonly ParticipantView[] }) {
+/** How many members a group shows until the others are asked for. */
+const SHOWN = 30;
+
+/** `<GroupsTab course={id} groups={groups} sets={sets} people={{ address, page }} />` */
+export function GroupsTab({ course, groups, sets, people: served }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly people: Served<PeoplePage> }) {
   const { t } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("participants.groups.failed") });
   const [creating, setCreating] = useState<"group" | "set" | null>(null);
   const [name, setName] = useState("");
   const [over, setOver] = useState<string | null>(null);
-  const nameOf = new Map(participants.map((p) => [p.account, p.name]));
-  const people = [...new Map(participants.map((p) => [p.account, p])).values()];
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  const { page, pager } = usePagedRead(peopleAddress(course, { ...EVERYONE, q: useSettled(query) }), served);
+  const people = once(page.items);
 
   const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
-  const taken = { deleteIcon: <Icon name="close" size="small" label={t("list.remove")} /> };
+  const taken = (name: string) => ({ deleteIcon: <Icon name="close" size="small" label={t("list.remove.of", { name })} /> });
 
-  const join = (group: GroupView, account: string) =>
-    group.members.some((m) => m.account === account) ? undefined : act(() => browserApi(`/courses/groups/${group.id}/members`, { method: "POST", body: { account } }), t("participants.groups.joined"));
+  const join = (group: GroupView, accounts: readonly string[]) => {
+    const inside = new Set(group.members.map((m) => m.account));
+    const others = accounts.filter((account) => !inside.has(account));
+    if (!others.length) return;
+    void act(async () => {
+      for (const account of others) await browserApi(`/courses/groups/${group.id}/members`, { method: "POST", body: { account } });
+    }, t("participants.groups.joined"));
+  };
 
   return (
     <Stack spacing={2.5}>
@@ -86,7 +101,8 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
       </Stack>
       <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "260px minmax(0, 1fr)" }, alignItems: "start" }}>
         <SectionCard title={t("participants.groups.people")} lead={t("participants.groups.people.lead")}>
-          <Stack spacing={0.75} component="ul" aria-label={t("participants.groups.people")} sx={{ listStyle: "none", m: 0, p: 0 }}>
+          <TextField label={t("participants.search")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Stack spacing={0.75} component="ul" aria-label={t("participants.groups.people")} sx={{ listStyle: "none", m: 0, mt: 2, p: 0 }}>
             {people.map((p) => (
               <Box
                 component="li"
@@ -102,7 +118,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
               </Box>
             ))}
           </Stack>
-          {people.length ? null : <Typography color="text.secondary">{t("participants.none")}</Typography>}
+          {people.length ? pager : <Typography color="text.secondary">{page.people ? t("participants.none.found") : t("participants.none")}</Typography>}
         </SectionCard>
         <Stack spacing={2}>
           {groups.map((group) => (
@@ -118,30 +134,33 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
                 event.preventDefault();
                 setOver(null);
                 const account = event.dataTransfer.getData(DRAGGED);
-                if (account) void join(group, account);
+                if (account) join(group, [account]);
               }}
               sx={{ borderRadius: "var(--k-shape-large)", outline: over === group.id ? 2 : 0, outlineStyle: "dashed", outlineColor: "primary.main" }}
             >
               <SectionCard title={group.name} lead={t("participants.groups.members", { n: new Set(group.members.map((m) => m.account)).size })}>
                 <Stack spacing={1.5}>
-                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} aria-label={t("participants.groups.members.of", { name: group.name })}>
-                    {group.members.map((member) => (
+                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} role="group" aria-label={t("participants.groups.members.of", { name: group.name })}>
+                    {(whole.has(group.id) ? group.members : group.members.slice(0, SHOWN)).map((member) => (
                       <Chip
-                        key={`${member.account}-${member.origin}`}
-                        label={nameOf.get(member.account) ?? member.account}
-                        {...taken}
-                        onDelete={member.origin === "manual" ? () => void act(() => browserApi(`/courses/groups/${group.id}/members/${member.account}`, { method: "DELETE" }), t("participants.groups.left")) : undefined}
+                        key={`${member.account}-${member.origin.kind === "module" ? member.origin.module : ""}`}
+                        label={member.name}
+                        {...taken(member.name)}
+                        onDelete={member.origin.kind === "manual" ? () => void act(() => browserApi(`/courses/groups/${group.id}/members/${member.account}`, { method: "DELETE" }), t("participants.groups.left")) : undefined}
                       />
                     ))}
                     {group.members.length ? null : <Typography variant="body2" color="text.secondary">{t("participants.groups.empty")}</Typography>}
                   </Stack>
-                  <SelectField
-                    label={t("participants.groups.add.person")}
-                    width="medium"
-                    value=""
-                    onChange={(account) => account && void join(group, account)}
-                    options={[{ value: "", label: t("conditions.choose"), disabled: true }, ...people.filter((p) => !group.members.some((m) => m.account === p.account)).map((p) => ({ value: p.account, label: p.name }))]}
-                  />
+                  <Stack direction="row" spacing={1}>
+                    <Button variant="tonal" size="small" icon="person_add" aria-label={t("participants.groups.add.to", { name: group.name })} onClick={() => setAdding(group.id)}>
+                      {t("participants.groups.add.people")}
+                    </Button>
+                    {group.members.length > SHOWN && !whole.has(group.id) ? (
+                      <Button variant="text" size="small" icon="keyboard_arrow_down" onClick={() => setWhole(new Set([...whole, group.id]))}>
+                        {t("participants.groups.whole", { n: group.members.length })}
+                      </Button>
+                    ) : null}
+                  </Stack>
                 </Stack>
               </SectionCard>
             </Box>
@@ -152,7 +171,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
               <Stack spacing={1.5}>
                 <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                   {set.groups.map((id) => (
-                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} {...taken} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
+                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} {...taken(groups.find((g) => g.id === id)?.name ?? id)} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
                   ))}
                 </Stack>
                 <SelectField
@@ -167,6 +186,7 @@ export function GroupsTab({ course, groups, sets, participants }: { readonly cou
           ))}
         </Stack>
       </Box>
+      <MembersDialog course={course} group={groups.find((group) => group.id === adding) ?? null} busy={busy} onAdd={join} onClose={() => setAdding(null)} />
       <FormDialog
         open={creating !== null}
         title={creating === "set" ? t("participants.sets.add") : t("participants.groups.add")}

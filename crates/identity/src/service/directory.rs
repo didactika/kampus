@@ -116,6 +116,24 @@ impl Identity {
             .collect()
     }
 
+    /// The accounts, among those given, that were deleted and are only a tombstone: for the lists of people of other
+    /// modules, which leave them out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn deleted_among(&self, ids: &[AccountId]) -> Result<std::collections::HashSet<AccountId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where id = any($1) and status = 'deleted'",
+            self.table("account")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(AccountId::from_uuid).collect())
+    }
+
     /// A page of the accounts of a campus, newest first, that a filter keeps.
     ///
     /// # Errors

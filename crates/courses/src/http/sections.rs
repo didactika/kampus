@@ -130,12 +130,8 @@ async fn list(
     Extension(caller): Extension<Caller>,
     Path(course): Path<String>,
 ) -> ApiResult<Response> {
-    let courses = shared.courses()?;
-    let course = courses.course(id(&course)?).await?;
-    if !courses.sees(&caller.actor, course.scope).await? {
-        return Err(hidden("courses.course_not_found").into());
-    }
-    Ok(Json(courses.sections(&caller.actor, course.id).await?).into_response())
+    let found = shared.courses()?.sections(&caller.actor, id(&course)?).await?;
+    Ok(Json(found).into_response())
 }
 
 /// Adds a section.
@@ -167,7 +163,7 @@ async fn read(
 ) -> ApiResult<Response> {
     let courses = shared.courses()?;
     let section = courses.section(id(&section)?).await?;
-    if !courses.sees(&caller.actor, section.scope).await? {
+    if !courses.enters(&caller.actor, section.scope).await? {
         return Err(hidden("courses.section_not_found").into());
     }
     let version = section.version;

@@ -49,6 +49,7 @@ import Divider from "@mui/material/Divider";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -356,20 +357,21 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
             <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>
               <List>
                 {shown.flatMap((place) => [place, ...place.children]).map((place) => (
-                  <ListItemButton
-                    key={place.href + place.label}
-                    component={Link}
-                    href={place.href}
-                    selected={holds(place.href, path)}
-                    aria-current={holds(place.href, path) ? "page" : undefined}
-                    onClick={() => setDrawer(false)}
-                    sx={{ mx: 1, borderRadius: "var(--k-shape-full)" }}
-                  >
-                    <ListItemIcon>
-                      <Icon name={place.icon} />
-                    </ListItemIcon>
-                    <ListItemText primary={place.label} />
-                  </ListItemButton>
+                  <ListItem key={place.href + place.label} disablePadding>
+                    <ListItemButton
+                      component={Link}
+                      href={place.href}
+                      selected={holds(place.href, path)}
+                      aria-current={holds(place.href, path) ? "page" : undefined}
+                      onClick={() => setDrawer(false)}
+                      sx={{ mx: 1, borderRadius: "var(--k-shape-full)" }}
+                    >
+                      <ListItemIcon>
+                        <Icon name={place.icon} />
+                      </ListItemIcon>
+                      <ListItemText primary={place.label} />
+                    </ListItemButton>
+                  </ListItem>
                 ))}
               </List>
               <Divider sx={{ mx: 2, my: 1, display: { sm: "none" } }} />

@@ -37,7 +37,7 @@
 
 use kampus_access::PrincipalId;
 use kampus_activities::ModuleId;
-use kampus_common::Timestamp;
+use kampus_common::{Cursor, Timestamp};
 use serde::{Deserialize, Serialize};
 
 /// What a course module can require of a person.
@@ -329,6 +329,10 @@ pub struct ProgressRow {
     /// Where they stand in the course.
     #[serde(flatten)]
     pub progress: CourseProgress,
+    /// The name they show.
+    pub name: String,
+    /// Whether they take part in the course now; the progress of those who left stays.
+    pub active: bool,
     /// Their states on the course modules where they started, in the order of the course.
     pub states: Vec<ActivityState>,
 }
@@ -336,8 +340,21 @@ pub struct ProgressRow {
 /// A page of the progress report of a course.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ProgressReport {
-    /// The people of the page, ordered by person.
+    /// The people of the page, in the order of their names.
     pub rows: Vec<ProgressRow>,
-    /// The last person of the page when more follow.
-    pub next: Option<PrincipalId>,
+    /// The cursor of the next page, absent on the last page.
+    pub next: Option<Cursor>,
+    /// How many people the search finds in all.
+    pub total: i64,
+}
+
+/// Which people a progress report is about; everyone without any.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReportFilter {
+    /// The words their names have.
+    pub search: Option<String>,
+    /// Only those who take part now, or only those who no longer do.
+    pub active: Option<bool>,
+    /// Only those who completed the course, or only those who did not.
+    pub completed: Option<bool>,
 }

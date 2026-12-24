@@ -81,9 +81,9 @@ export function newPassword(): string {
   return crypto.randomBytes(18).toString("base64url");
 }
 
-/** A browser of its own, signed in as nobody, that speaks English. */
-export async function freshPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: test.info().project.use.baseURL, locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" } });
+/** A browser of its own, signed in as nobody, that speaks English; it reaches the campus at another address when given one. */
+export async function freshPage(browser: Browser, address = test.info().project.use.baseURL): Promise<Page> {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: address, locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" } });
   context.setDefaultTimeout(SOON.timeout);
   return context.newPage();
 }

@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, PageRequest, Result, Timestamp};
 use kampus_courses::CourseId;
 use kampus_module::ServiceContext;
 use rust_decimal::prelude::ToPrimitive;
@@ -113,6 +113,15 @@ fn cell(grade: &Grade, scale: Option<&Scale>) -> String {
 }
 
 impl Records {
+    /// Whether an actor may still have the grades of a course in a file: whoever stopped running the course does not
+    /// read the exports they asked for.
+    async fn exports_grades(&self, actor: &Actor, course: CourseId) -> Result<bool> {
+        let scope = self.courses.course(course).await?.scope;
+        Ok(self.courses.enters(actor, scope).await?
+            && self.access.check(actor, EXPORT, scope).await?.allowed
+            && self.access.check(actor, VIEW_ALL, scope).await?.allowed)
+    }
+
     /// Asks for an export of the grades of a course; needs `records.export` and `records.view_all` there.
     ///
     /// # Errors
@@ -125,6 +134,9 @@ impl Records {
         include_inactive: bool,
     ) -> Result<Export> {
         let found = self.courses.course(course).await?;
+        if !self.courses.enters(actor, found.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
         self.access.require(actor, EXPORT, found.scope).await?;
         self.access.require(actor, VIEW_ALL, found.scope).await?;
         let by = principal(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
@@ -149,11 +161,11 @@ impl Records {
         Ok(export(&row))
     }
 
-    /// An export, for who asked for it while they hold `records.export` in its course.
+    /// An export, for the person who asked for it while they may export the grades of its course.
     ///
     /// # Errors
     ///
-    /// `not_found` (`records.export_not_found`) for one of someone else, `permission_denied`.
+    /// `not_found` (`records.export_not_found`) for one of someone else or of a course they no longer run.
     pub async fn grades_export(&self, actor: &Actor, id: ExportId) -> Result<Export> {
         let row = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where id = $1 and requested_by = $2",
@@ -166,8 +178,9 @@ impl Records {
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("records.export_not_found"))?;
         let found = export(&row);
-        let course = self.courses.course(found.course).await?;
-        self.access.require(actor, EXPORT, course.scope).await?;
+        if !self.exports_grades(actor, found.course).await? {
+            return Err(Error::not_found("records.export_not_found"));
+        }
         Ok(found)
     }
 
@@ -175,9 +188,12 @@ impl Records {
     ///
     /// # Errors
     ///
-    /// `not_found`, `permission_denied`.
+    /// `not_found` for a course the actor does not enter, `permission_denied` without `records.export` there.
     pub async fn grades_exports(&self, actor: &Actor, course: CourseId) -> Result<Vec<Export>> {
         let found = self.courses.course(course).await?;
+        if !self.courses.enters(actor, found.scope).await? {
+            return Err(Error::not_found("courses.course_not_found"));
+        }
         self.access.require(actor, EXPORT, found.scope).await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where course_id = $1 and requested_by = $2
@@ -193,13 +209,7 @@ impl Records {
     }
 
     /// The CSV of the grades of a course as an actor sees them: one line per person, one column per record.
-    async fn grades_csv(
-        &self,
-        actor: &Actor,
-        course: CourseId,
-        include_inactive: bool,
-        services: &ServiceContext,
-    ) -> Result<String> {
+    async fn grades_csv(&self, actor: &Actor, course: CourseId, include_inactive: bool) -> Result<String> {
         let tree = self.tree(actor, course).await?;
         let mut lines = vec![
             ["account", "name"]
@@ -215,25 +225,14 @@ impl Records {
             .iter()
             .map(|r| (r, tree.scales.iter().find(|s| Some(s.id) == r.scale)))
             .collect();
-        let users = services.service::<kampus_users::Users>()?;
-        let mut after = None;
+        let active = (!include_inactive).then_some(true);
+        let mut after: Option<String> = None;
         loop {
-            let page = self
-                .grader_report(actor, course, 200, after, include_inactive)
-                .await?;
-            let accounts: Vec<kampus_identity::AccountId> = page
-                .rows
-                .iter()
-                .map(|r| kampus_identity::AccountId::from_uuid(r.account.as_uuid()))
-                .collect();
-            let names = users.names_of(&accounts).await?;
+            let wanted = PageRequest::new(Some(kampus_common::page::MAX_LIMIT), after.as_deref())?;
+            let page = self.grader_report(actor, course, None, active, &wanted).await?;
             for row in &page.rows {
-                let name = names
-                    .get(&kampus_identity::AccountId::from_uuid(row.account.as_uuid()))
-                    .cloned()
-                    .unwrap_or_default();
                 let grades: HashMap<RecordId, &Grade> = row.grades.iter().map(|g| (g.record, g)).collect();
-                let mut fields = vec![row.account.to_string(), csv_field(&name)];
+                let mut fields = vec![row.account.to_string(), csv_field(&row.name)];
                 fields.extend(columns.iter().map(|(record, scale)| {
                     grades
                         .get(&record.id)
@@ -242,7 +241,7 @@ impl Records {
                 lines.push(fields.join(","));
             }
             match page.next {
-                Some(next) => after = Some(next),
+                Some(next) => after = Some(next.encode()),
                 None => break,
             }
         }
@@ -322,7 +321,7 @@ impl Records {
         id: uuid::Uuid,
         services: &ServiceContext,
     ) -> Result<uuid::Uuid> {
-        let csv = self.grades_csv(actor, course, include_inactive, services).await?;
+        let csv = self.grades_csv(actor, course, include_inactive).await?;
         let scope = self.courses.course(course).await?.scope;
         let owner = match actor {
             Actor::Principal(p) | Actor::ViewAs(p, _) => *p,
@@ -372,7 +371,8 @@ impl Records {
         Ok(u64::try_from(ids.len()).unwrap_or(u64::MAX))
     }
 
-    /// Whether a person may read the file of an export: they asked for it and it has not expired.
+    /// Whether a person may read the file of an export: they asked for it, may still export the grades of its course and
+    /// it has not expired.
     ///
     /// # Errors
     ///
@@ -381,14 +381,19 @@ impl Records {
         let Some(principal) = principal else {
             return Ok(false);
         };
-        sqlx::query_scalar(sql(format!(
-            "select exists (select 1 from {} where file_id = $1 and requested_by = $2 and state = 'completed')",
+        let course: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select course_id from {} where file_id = $1 and requested_by = $2 and state = 'completed'",
             self.table("export")
         )))
         .bind(file)
         .bind(principal)
-        .fetch_one(self.db.pool())
+        .fetch_optional(self.db.pool())
         .await
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        let Some(course) = course else {
+            return Ok(false);
+        };
+        let reader = Actor::Principal(PrincipalId::from_uuid(principal));
+        self.exports_grades(&reader, CourseId::from_uuid(course)).await
     }
 }

@@ -57,8 +57,8 @@ vi.mock("../../src/api/browser", () => ({ browserApi: api }));
 
 const LEARNER: ViewAsRole = { id: "r-learner", short_name: "learner", template: "learner" };
 const TEACHER: ViewAsRole = { id: "r-teacher", short_name: "teacher", template: "teacher" };
-const COURSE: NamedPlace = { scope: "s-physics", course: "physics", category: null, name: "Physics I", seen: true };
-const CATEGORY: NamedPlace = { scope: "s-science", course: null, category: "science", name: "Science", seen: true };
+const COURSE: NamedPlace = { scope: "s-physics", course: "physics", category: null, name: "Physics I", seen: true, enters: true };
+const CATEGORY: NamedPlace = { scope: "s-science", course: null, category: "science", name: "Science", seen: true, enters: true };
 
 /** What is seen as a learner, for an hour from now. */
 function seen(place: NamedPlace | null, more: Partial<ViewAs> = {}): Viewed {
@@ -122,9 +122,11 @@ describe("the bar", () => {
     expect(text()).toContain("viewas.left");
   });
 
-  it("says that the role does not see the place", async () => {
-    await draw(<ViewAsBar viewed={seen({ ...COURSE, seen: false })} />);
+  it("says that the role does not see the place, or is not let in", async () => {
+    await draw(<ViewAsBar viewed={seen({ ...COURSE, seen: false, enters: false })} />);
     expect(text()).toContain("viewas.unseen");
+    await draw(<ViewAsBar viewed={seen({ ...COURSE, enters: false })} />);
+    expect(text()).toContain("viewas.kept");
   });
 
   it("ends when the person goes somewhere else, and not before", async () => {

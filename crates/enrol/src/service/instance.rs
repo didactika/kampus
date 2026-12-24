@@ -35,6 +35,7 @@
 //! Method instances: a method configured in a course, with the role its enrolments give, its period,
 //! capacity, approval, keys and expiry rule. Whoever configures one must be able to grant its role.
 
+use kampus_access::permissions::GUEST_TEMPLATE;
 use kampus_access::{Actor, PrincipalId, RoleId, ScopeId, ScopeKind};
 use kampus_common::{Error, FieldError, Result};
 use kampus_courses::{Course, CourseId, GroupId};
@@ -86,8 +87,9 @@ pub(crate) fn instance(row: &PgRow) -> Result<Instance> {
     })
 }
 
-/// Checks the fields of an instance, every problem at once.
-fn checked(fields: &InstanceFields) -> Result<InstanceFields> {
+/// Checks the fields of an instance of a method, every problem at once. An instance for guests enrols nobody, so it takes
+/// nothing about enrolments.
+fn checked(fields: &InstanceFields, method: Method) -> Result<InstanceFields> {
     let mut problems = Vec::new();
     let name = fields.name.trim().to_owned();
     if name.is_empty() {
@@ -105,6 +107,19 @@ fn checked(fields: &InstanceFields) -> Result<InstanceFields> {
     }
     if fields.default_days.is_some_and(|d| d < 1) {
         problems.push(FieldError::new("default_days", "positive"));
+    }
+    if method == Method::Guest {
+        let given = [
+            ("capacity", fields.capacity.is_some()),
+            ("default_days", fields.default_days.is_some()),
+            ("requires_approval", fields.requires_approval),
+        ];
+        problems.extend(
+            given
+                .iter()
+                .filter(|(_, given)| *given)
+                .map(|(field, _)| FieldError::new(*field, "not_for_guests")),
+        );
     }
     if problems.is_empty() {
         Ok(InstanceFields {
@@ -127,7 +142,8 @@ fn taken(error: Error) -> Error {
 
 impl Enrol {
     /// Adds a method instance to a course; needs `enrol.instance.manage` there and being able to grant
-    /// its role. A self instance may take a key; a system group instance takes the group it follows.
+    /// its role. A self instance may take a key; a system group instance takes the group it follows, whose members a job
+    /// enrols at once.
     ///
     /// # Errors
     ///
@@ -142,11 +158,10 @@ impl Enrol {
         key: Option<&str>,
         source: Option<kampus_users::GroupId>,
     ) -> Result<Instance> {
-        let fields = checked(&fields)?;
-        let scope = self.courses.course(course).await?.scope;
-        self.access
-            .require_may_grant(actor, INSTANCE_MANAGE, scope, fields.role)
-            .await?;
+        let fields = checked(&fields, method)?;
+        let of = self.courses.course(course).await?;
+        let scope = of.scope;
+        let role = self.role_given(actor, &of, method, &fields).await?;
         let mut problems = Vec::new();
         if method == Method::SystemGroup && source.is_none() {
             problems.push(FieldError::new("source", "required"));
@@ -182,7 +197,7 @@ impl Enrol {
         .bind(course.as_uuid())
         .bind(method.as_str())
         .bind(&fields.name)
-        .bind(fields.role.as_uuid())
+        .bind(role.as_uuid())
         .bind(fields.enabled)
         .bind(fields.open_from.map(|t| t.as_offset_date_time()))
         .bind(fields.open_until.map(|t| t.as_offset_date_time()))
@@ -209,8 +224,39 @@ impl Enrol {
             .map_err(kampus_db::classify)?;
         }
         let created = self.read_instance_in(&mut tx, id, false).await?;
+        self.queue_sync_in(&mut tx, &created).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(created)
+    }
+
+    /// The role an instance of a method gives, for an actor who may add it to a course and grant that role. Guests are
+    /// granted nothing: they read with the guest role of the campus, whoever opens the course to them.
+    async fn role_given(
+        &self,
+        actor: &Actor,
+        course: &Course,
+        method: Method,
+        fields: &InstanceFields,
+    ) -> Result<RoleId> {
+        if method == Method::Guest {
+            self.access.require(actor, INSTANCE_MANAGE, course.scope).await?;
+            let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+            return self
+                .access
+                .campus_role_in(&mut conn, course.campus, GUEST_TEMPLATE)
+                .await;
+        }
+        let Some(role) = fields.role else {
+            self.access.require(actor, INSTANCE_MANAGE, course.scope).await?;
+            return Err(Error::validation(
+                "enrol.instance_invalid",
+                vec![FieldError::new("role", "required")],
+            ));
+        };
+        self.access
+            .require_may_grant(actor, INSTANCE_MANAGE, course.scope, role)
+            .await?;
+        Ok(role)
     }
 
     /// Fails unless a system group is of the campus of a course: its members could not be enrolled in it.
@@ -263,7 +309,9 @@ impl Enrol {
     /// `permission_denied` without the permission.
     pub async fn instances(&self, actor: &Actor, course: CourseId) -> Result<Vec<Instance>> {
         let scope = self.courses.course(course).await?.scope;
-        self.access.require(actor, INSTANCE_MANAGE, scope).await?;
+        self.access
+            .require_while_frozen(actor, INSTANCE_MANAGE, scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select {} from {} i where i.course_id = $1 order by i.created_at, i.id",
             columns(self),
@@ -276,7 +324,8 @@ impl Enrol {
         rows.iter().map(instance).collect()
     }
 
-    /// Changes an instance; disabling it suspends the participation it gives without deleting anything.
+    /// Changes an instance; disabling it suspends the participation it gives without deleting anything, and a job brings
+    /// one that follows a group in step with it: who came in while it was disabled, full or closed enters now.
     /// Needs `enrol.instance.manage` and being able to grant its role.
     ///
     /// # Errors
@@ -290,12 +339,10 @@ impl Enrol {
         fields: InstanceFields,
         expected_version: Option<i32>,
     ) -> Result<Instance> {
-        let fields = checked(&fields)?;
         let stored = self.instance(id).await?;
+        let fields = checked(&fields, stored.method)?;
         let course = self.courses.course(stored.course).await?;
-        self.access
-            .require_may_grant(actor, INSTANCE_MANAGE, course.scope, fields.role)
-            .await?;
+        let role = self.role_given(actor, &course, stored.method, &fields).await?;
         let mut tx = self.db.begin().await?;
         let locked = self.read_instance_in(&mut tx, id, true).await?;
         check_version(expected_version, locked.version, "enrol.instance_changed")?;
@@ -307,7 +354,7 @@ impl Enrol {
         )))
         .bind(id.as_uuid())
         .bind(&fields.name)
-        .bind(fields.role.as_uuid())
+        .bind(role.as_uuid())
         .bind(fields.enabled)
         .bind(fields.open_from.map(|t| t.as_offset_date_time()))
         .bind(fields.open_until.map(|t| t.as_offset_date_time()))
@@ -319,10 +366,12 @@ impl Enrol {
         .await
         .map_err(kampus_db::classify)
         .map_err(taken)?;
-        if (fields.role, fields.enabled) != (locked.role, locked.enabled) {
-            self.regrant_in(&mut tx, &course, &locked, &fields).await?;
+        if (role, fields.enabled) != (locked.role, locked.enabled) {
+            self.regrant_in(&mut tx, &course, &locked, (role, fields.enabled))
+                .await?;
         }
         let updated = self.read_instance_in(&mut tx, id, false).await?;
+        self.queue_sync_in(&mut tx, &updated).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(updated)
     }
@@ -334,16 +383,15 @@ impl Enrol {
         conn: &mut PgConnection,
         course: &Course,
         before: &Instance,
-        now: &InstanceFields,
+        (role, enabled): (RoleId, bool),
     ) -> Result<()> {
         let enrolments = self.giving_role_in(&mut *conn, before.id).await?;
         let ids: Vec<EnrolmentId> = enrolments.iter().map(|(id, _)| *id).collect();
         self.revoke_grants_in(&mut *conn, &ids).await?;
-        if now.enabled {
-            self.grant_in(&mut *conn, now.role, course.scope, &enrolments)
-                .await?;
+        if enabled {
+            self.grant_in(&mut *conn, role, course.scope, &enrolments).await?;
         }
-        if now.enabled == before.enabled {
+        if enabled == before.enabled {
             return Ok(());
         }
         let people: Vec<(EnrolmentId, PrincipalId)> = enrolments

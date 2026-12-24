@@ -35,7 +35,7 @@
 //! Materials: the file of a course module of the `activities.file` type, owned through this module's own
 //! link table and read by whoever sees the course module; and copying a course module with what it keeps.
 
-use kampus_access::Actor;
+use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result};
 use kampus_courses::{Place, SectionId};
 use kampus_files::FileId;
@@ -131,15 +131,15 @@ impl Activities {
         Ok(file)
     }
 
-    /// Whether an actor may read a file of a material: when they see the course module that owns it and meet
-    /// its access conditions.
+    /// Whether a person, or a visitor of the campus when there is none, may read a file of a material: when they see
+    /// the course module that owns it and meet its access conditions.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn file_readable(
         &self,
-        actor: &Actor,
+        reader: Option<PrincipalId>,
         file: uuid::Uuid,
         services: &kampus_module::ServiceContext,
     ) -> Result<bool> {
@@ -153,10 +153,16 @@ impl Activities {
         .map_err(kampus_db::classify)?;
         let Some(owner) = owner else { return Ok(false) };
         let module = self.stored(ModuleId::from_uuid(owner)).await?;
-        if !self.visible_to(actor, &module).await? {
+        let reader = if let Some(person) = reader {
+            Actor::Principal(person)
+        } else {
+            let course = self.course_of_module(module.id).await?;
+            Actor::Visitor(self.courses.course(course).await?.campus)
+        };
+        if !self.visible_to(&reader, &module).await? {
             return Ok(false);
         }
-        Ok(self.availability(actor, &module, services).await?.available)
+        Ok(self.availability(&reader, &module, services).await?.available)
     }
 
     /// Copies a course module the actor sees to a place in a section, with its settings and, for a file
