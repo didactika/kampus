@@ -78,7 +78,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
   const people = once(page.items);
 
   const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
-  const taken = { deleteIcon: <Icon name="close" size="small" label={t("list.remove")} /> };
+  const taken = (name: string) => ({ deleteIcon: <Icon name="close" size="small" label={t("list.remove.of", { name })} /> });
 
   const join = (group: GroupView, accounts: readonly string[]) => {
     const inside = new Set(group.members.map((m) => m.account));
@@ -140,13 +140,13 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
             >
               <SectionCard title={group.name} lead={t("participants.groups.members", { n: new Set(group.members.map((m) => m.account)).size })}>
                 <Stack spacing={1.5}>
-                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} aria-label={t("participants.groups.members.of", { name: group.name })}>
+                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} role="group" aria-label={t("participants.groups.members.of", { name: group.name })}>
                     {(whole.has(group.id) ? group.members : group.members.slice(0, SHOWN)).map((member) => (
                       <Chip
-                        key={`${member.account}-${member.origin}`}
+                        key={`${member.account}-${member.origin.kind === "module" ? member.origin.module : ""}`}
                         label={member.name}
-                        {...taken}
-                        onDelete={member.origin === "manual" ? () => void act(() => browserApi(`/courses/groups/${group.id}/members/${member.account}`, { method: "DELETE" }), t("participants.groups.left")) : undefined}
+                        {...taken(member.name)}
+                        onDelete={member.origin.kind === "manual" ? () => void act(() => browserApi(`/courses/groups/${group.id}/members/${member.account}`, { method: "DELETE" }), t("participants.groups.left")) : undefined}
                       />
                     ))}
                     {group.members.length ? null : <Typography variant="body2" color="text.secondary">{t("participants.groups.empty")}</Typography>}
@@ -171,7 +171,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
               <Stack spacing={1.5}>
                 <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                   {set.groups.map((id) => (
-                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} {...taken} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
+                    <Chip key={id} label={groups.find((g) => g.id === id)?.name ?? id} {...taken(groups.find((g) => g.id === id)?.name ?? id)} onDelete={() => void act(() => browserApi(`/courses/group-sets/${set.id}/groups/${id}`, { method: "DELETE" }), t("participants.sets.out"))} />
                   ))}
                 </Stack>
                 <SelectField

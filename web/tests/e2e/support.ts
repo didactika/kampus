@@ -91,6 +91,15 @@ export async function remove(page: Page, path: string): Promise<void> {
   await change(page, "DELETE", path, undefined, { "If-Match": `"${version}"` });
 }
 
+/**
+ * The link of a file at the address the tests use: the links the campus answers itself are signed for its public
+ * address, which the network the tests run in may not reach; those of its store are left as they are.
+ */
+export function reachable(page: Page, link: string): string {
+  const { pathname, search } = new URL(link);
+  return pathname.startsWith("/api/") ? new URL(`${pathname}${search}`, page.url()).href : link;
+}
+
 /** The account signed in, with its campus and its own scope. */
 export function self(page: Page): Promise<{ readonly id: string; readonly campus: string; readonly scope: string }> {
   return read(page, "/identity/me");
