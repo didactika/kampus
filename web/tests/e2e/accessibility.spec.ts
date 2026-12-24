@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { coursePages, expectAccessible, PAGES, t } from "./support";
+import { coursePages, expectAccessible, PAGES, settling, t } from "./support";
 
 for (const path of PAGES) {
   test(`${path} has no WCAG 2.2 AA violations and no error in the browser`, async ({ page }) => {
@@ -119,7 +119,7 @@ test("the participants, the grades, the progress and the editor of the content o
 for (const path of ["/sign-in", "/recovery", "/invitation#token=check", "/recovery/complete", "/email/confirm#token=check"]) {
   test(`${path} before signing in has no WCAG 2.2 AA violations`, async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, colorScheme: test.info().project.use.colorScheme });
-    const page = await context.newPage();
+    const page = settling(await context.newPage());
     await page.goto(`${test.info().project.use.baseURL}${path}`);
     await page.waitForLoadState("networkidle");
     await expectAccessible(page);

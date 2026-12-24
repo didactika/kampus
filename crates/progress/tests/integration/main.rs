@@ -41,4 +41,5 @@
 )]
 
 mod activity;
+mod course;
 mod world;

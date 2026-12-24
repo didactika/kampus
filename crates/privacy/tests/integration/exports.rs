@@ -236,3 +236,40 @@ async fn the_package_is_a_file_only_the_person_who_asked_reads_and_it_goes_when_
     assert_eq!(left, 0, "the file is deleted with the request");
     w.drop().await;
 }
+
+#[tokio::test]
+async fn an_export_waits_for_the_part_that_failed_and_asks_only_for_it_again() {
+    let w = world().await;
+    something_to_export(&w).await;
+    let request = w.privacy.request_export(&w.lea, who(&w.lea)).await.unwrap();
+    let without_progress = ServiceContext::default()
+        .with(w.records.clone())
+        .with(w.privacy.clone());
+    assert_eq!(w.privacy.run(&without_progress).await.unwrap(), 2);
+    let waiting = w.privacy.request(&w.lea, request.id).await.unwrap();
+    assert_eq!(waiting.state, "pending");
+    let states: Vec<(&str, &str)> = waiting
+        .items
+        .iter()
+        .map(|i| (i.category.as_str(), i.state.as_str()))
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("privacy.acceptances", "completed"),
+            ("progress.activity", "failed"),
+            ("records.grades", "completed")
+        ]
+    );
+    assert!(waiting.items[1].error.is_some(), "why it failed is kept");
+    assert_eq!(
+        w.privacy.package(&w.lea, request.id).await.unwrap_err().code(),
+        "privacy.package_not_ready"
+    );
+    assert_eq!(w.privacy.run(&services(&w)).await.unwrap(), 1);
+    let done = w.privacy.request(&w.lea, request.id).await.unwrap();
+    assert_eq!(done.state, "completed");
+    assert!(done.items.iter().all(|i| i.error.is_none()));
+    assert!(w.privacy.package(&w.lea, request.id).await.is_ok());
+    w.drop().await;
+}

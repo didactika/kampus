@@ -477,3 +477,62 @@ async fn erasing_the_data_of_a_person_deletes_their_personal_entries_only() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn an_entry_ends_after_it_starts_and_a_whole_day_goes_from_midnight_to_midnight() {
+    let w = world().await;
+    let refused = async |entry: EntryFields| -> Vec<String> {
+        let error = w
+            .calendar
+            .create_entry(&w.admin, Some(w.course.scope), entry)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "calendar.entry_invalid");
+        error
+            .fields()
+            .iter()
+            .map(|f| format!("{} {}", f.field, f.rule))
+            .collect()
+    };
+    let (nine, ten) = ("2030-03-01T09:00:00Z", "2030-03-01T10:00:00Z");
+    assert_eq!(
+        refused(fields("Backwards", ten, nine)).await,
+        ["ends_at after_starts_at"]
+    );
+    assert_eq!(
+        refused(EntryFields {
+            all_day: true,
+            time_zone: Some("Europe/Madrid".to_owned()),
+            ..fields("Fair", "2030-03-01T00:00:00Z", "2030-03-02T00:00:00Z")
+        })
+        .await,
+        ["all_day midnight"],
+        "midnight is that of its time zone"
+    );
+    w.calendar
+        .create_entry(
+            &w.admin,
+            Some(w.course.scope),
+            EntryFields {
+                all_day: true,
+                time_zone: Some("Europe/Madrid".to_owned()),
+                ..fields("Fair", "2030-02-28T23:00:00Z", "2030-03-01T23:00:00Z")
+            },
+        )
+        .await
+        .unwrap();
+    for (from, to) in [
+        ("2030-03-02T00:00:00Z", "2030-03-01T00:00:00Z"),
+        ("2030-01-01T00:00:00Z", "2031-06-01T00:00:00Z"),
+    ] {
+        assert_eq!(
+            w.calendar
+                .entries_for(&w.lea, Some(w.course.scope), at(from), at(to))
+                .await
+                .unwrap_err()
+                .code(),
+            "calendar.window_invalid"
+        );
+    }
+    w.drop().await;
+}

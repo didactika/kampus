@@ -6,7 +6,7 @@ Result: **47 use cases are done in a browser**, against a running Kampus, by at 
 
 ## How to read it
 
-An end-to-end test does what a person does, from the page where it starts to what the server keeps. The rules of a use case (who may, what is refused, what happens in every branch) are tested in its module, on the path of [traceability.csv](./traceability.csv); this table names a test of the server only when no end-to-end test covers the use case, or when an important part of it stays out of the browser.
+An end-to-end test does what a person does, from the page where it starts to what the server keeps. The rules of a use case (who may, what is refused, what happens in every branch) are tested in its module, on the path of [traceability.csv](./traceability.csv); the first table names a test of the server only when no end-to-end test covers the use case, or when an important part of it stays out of the browser.
 
 ## Table
 
@@ -124,6 +124,97 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-050 managePlugin](../01-requirements/use-cases/managePlugin/README.md) | — | As installPlugin |
 | [UC-051 buildPlugin](../01-requirements/use-cases/buildPlugin/README.md) | [widget](../../crates/widget/tests/unit/conformance.rs): `a_plugin_with_one_widget_named_as_itself_keeps_the_rules` | For developers: there is no harness of its own yet; every plugin in the repository runs the conformance tests of its type |
 | [UC-060 takeGuidedTour](../01-requirements/use-cases/takeGuidedTour/README.md) | — | Tours are not built yet |
+
+## Alternative flows
+
+What happens when a step goes another way, or a rule refuses it, is tested in the server, on every change. A flow without a row is only in the browser, or is in the next table.
+
+| Use case | Flow | What happens | Tests |
+| --- | --- | --- | --- |
+| UC-001 grantRole | A2 | The role is not for that place, or not of that campus | [access](../../crates/access/tests/integration/rules.rs): `granting_needs_the_permission_an_allowance_and_an_assignable_kind`<br>[access](../../crates/access/tests/integration/rules.rs): `a_role_is_granted_only_in_the_campus_it_belongs_to` |
+| UC-001 grantRole | A3 | A role a module gave is taken away only by the module | [access](../../crates/access/tests/integration/rules.rs): `a_module_owns_the_grants_it_makes` |
+| UC-002 overridePermission | A2 | A campus always has somebody who manages it | [access](../../crates/access/tests/integration/rules.rs): `a_campus_is_never_left_unmanaged`<br>[access](../../crates/access/tests/integration/rules.rs): `two_managers_removed_at_the_same_time_never_leave_a_campus_unmanaged` |
+| UC-003 checkPermission | A1 | A permission nobody declares | [access](../../crates/access/tests/integration/rules.rs): `undeclared_and_retired_permissions_fail` |
+| UC-005 viewAsRole | A1, A2 | Viewing as another role only reads, and ends | [access](../../crates/access/tests/integration/rules.rs): `view_as_is_read_only_scoped_and_ends` |
+| UC-006 signUp | A1 | The email has an account already | [identity](../../crates/identity/tests/integration/rules.rs): `answers_never_reveal_accounts_and_sign_in_is_throttled` |
+| UC-006 signUp | A2 | The link expired or was used | [identity](../../crates/identity/tests/integration/rules.rs): `one_time_tokens_are_hashed_expire_and_work_once` |
+| UC-006 signUp | rules | The domains of the campus and its terms | [identity](../../crates/identity/tests/integration/rules.rs): `whoever_signs_up_uses_an_address_the_campus_takes_and_accepts_its_terms` |
+| UC-007 signIn | A1 | An identity not linked yet, and the last way in | [identity](../../crates/identity/tests/integration/rules.rs): `a_verified_email_links_by_policy_and_then_by_subject`<br>[identity](../../crates/identity/tests/integration/rules.rs): `an_unverified_or_unknown_email_never_links`<br>[identity](../../crates/identity/tests/integration/rules.rs): `an_account_without_a_password_keeps_its_last_way_in` |
+| UC-007 signIn | A2, A3 | Recovery, and too many attempts | [identity](../../crates/identity/tests/integration/rules.rs): `recovery_checks_the_second_factor_first_and_never_signs_in`<br>[identity](../../crates/identity/tests/integration/rules.rs): `guesses_sent_at_once_count_one_by_one` |
+| UC-008 setUpSecondFactor | A1 | The factor a role asks for; names and recovery codes | [identity](../../crates/identity/tests/integration/rules.rs): `a_role_can_require_a_second_factor`<br>[identity](../../crates/identity/tests/integration/rules.rs): `second_factors_have_a_name_each_and_recovery_codes_need_one` |
+| UC-009 manageAccountLifecycle | A1 | A file of many rows | [server](../../crates/server/tests/integration/accounts.rs): `the_accounts_of_a_campus_are_listed_found_and_changed_in_bulk` |
+| UC-009 manageAccountLifecycle | A2 | The grace period, scheduled once and cancelled once | [identity](../../crates/identity/tests/integration/rules.rs): `deletion_waits_for_the_grace_period_and_can_be_cancelled`<br>[identity](../../crates/identity/tests/integration/rules.rs): `a_deletion_is_scheduled_once_and_cancelled_once` |
+| UC-010 editProfile | A1 | Changed meanwhile by somebody else | [users](../../crates/users/tests/integration/rules.rs): `everyone_edits_their_own_profile_with_if_match` |
+| UC-010 editProfile | A2 | A new email | [identity](../../crates/identity/tests/integration/rules.rs): `a_new_email_is_used_only_once_its_link_is_opened`<br>[identity](../../crates/identity/tests/integration/rules.rs): `the_new_email_is_another_one` |
+| UC-011 manageCategories | A1, A2 | A category with content, or moved into itself | [courses](../../crates/courses/tests/integration/rules.rs): `a_category_is_deleted_only_when_empty`<br>[courses](../../crates/courses/tests/integration/rules.rs): `categories_form_a_tree_in_their_own_order_with_codes_unique_in_the_campus` |
+| UC-012 createCourse | A1, A2 | The short name is taken; an archived course | [courses](../../crates/courses/tests/integration/rules.rs): `a_new_course_is_a_draft_with_a_first_section_and_its_creator_owns_and_teaches_it`<br>[courses](../../crates/courses/tests/integration/rules.rs): `a_course_goes_through_its_lifecycle_and_an_archived_one_is_read_only` |
+| UC-013 organiseSections | A1 | A section deleted with its content comes back with it | [courses](../../crates/courses/tests/integration/rules.rs): `sections_nest_move_with_their_subtree_and_come_back_from_deletion` |
+| UC-013 organiseSections | A2 | Two people reorder at once; sections stay in their course | [courses](../../crates/courses/tests/integration/rules.rs): `of_two_people_who_reorder_at_once_the_second_is_asked_to_look_again`<br>[courses](../../crates/courses/tests/integration/rules.rs): `sections_and_groups_stay_within_their_course` |
+| UC-014 manageGroups | A2 | A hidden group separates nobody | [courses](../../crates/courses/tests/integration/rules.rs): `only_a_group_its_members_see_each_other_in_separates_the_people_of_a_course` |
+| UC-015 chooseCourseLayout | main | The presentation comes from the nearest scope and keeps the content | [courses](../../crates/courses/tests/integration/rules.rs): `a_course_takes_the_presentation_set_nearest_to_it_and_the_standard_one_without_any` |
+| UC-016 enrolPeople | A1, A2 | Enrolled already; the people of a group | [enrol](../../crates/enrol/tests/integration/rules.rs): `a_manual_enrolment_gives_its_role_and_removing_it_takes_only_its_own`<br>[enrol](../../crates/enrol/tests/integration/rules.rs): `a_system_group_instance_follows_its_group` |
+| UC-016 enrolPeople | rules | A period that ends before it starts, somebody of no campus | [enrol](../../crates/enrol/tests/integration/rules.rs): `an_enrolment_ends_after_it_starts_and_is_for_people_of_the_campus` |
+| UC-017 selfEnrol | A1 | Approval | [enrol](../../crates/enrol/tests/integration/rules.rs): `an_instance_with_approval_waits_for_a_decision` |
+| UC-017 selfEnrol | A3 | Full, closed, not open yet or turned off | [enrol](../../crates/enrol/tests/integration/rules.rs): `a_way_in_takes_nobody_before_it_opens_after_it_closes_or_while_it_is_off` |
+| UC-017 selfEnrol | rules | Each method takes only what it has | [enrol](../../crates/enrol/tests/integration/rules.rs): `a_way_in_takes_only_what_its_method_has` |
+| UC-018 manageEnrolment | A1 | The enrolment comes from a group | [enrol](../../crates/enrol/tests/integration/rules.rs): `a_system_group_instance_follows_its_group` |
+| UC-020 expireEnrolments | A1 | Kept without the role | [enrol](../../crates/enrol/tests/integration/rules.rs): `an_ended_enrolment_follows_its_expiry_rule_once`<br>[enrol](../../crates/enrol/tests/integration/together.rs): `who_ended_without_the_role_does_not_get_it_back_with_the_others` |
+| UC-021 addActivity | A1 | Settings the type refuses; a type turned off | [activities](../../crates/activities/tests/integration/exceptions.rs): `a_type_turned_off_adds_nothing_new_and_what_there_was_stays` |
+| UC-022 restrictAccess | A1, A2 | What a condition depends on is gone | [activities](../../crates/activities/tests/integration/rules.rs): `a_condition_that_lost_its_group_opens_nothing_even_where_it_is_denied` |
+| UC-023 grantException | A1, A3, A4 | Replaced, not needed, or wrong | [activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_are_replaced_validated_and_limited_to_types_that_support_them`<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `a_course_module_without_dates_or_limits_takes_no_exceptions_and_one_never_adds_a_limit`<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `an_exception_says_everything_that_is_wrong_with_it` |
+| UC-025 deleteActivity | A1 | It could not be removed | [activities](../../crates/activities/tests/integration/rules.rs): `a_course_module_that_could_not_be_removed_says_why_and_is_tried_again` |
+| UC-026 receiveGrade | A1 | The same grade twice | [records](../../crates/records/tests/integration/grades.rs): `the_same_grade_twice_changes_nothing_and_every_change_leaves_an_entry` |
+| UC-027 configureRecords | A1 | A formula that reads itself, or on the grade of an activity | [records](../../crates/records/tests/integration/formulas.rs): `cycles_unknown_records_and_wrong_expressions_are_refused`<br>[records](../../crates/records/tests/integration/formulas.rs): `the_record_of_an_activity_is_graded_by_it_and_takes_no_formula` |
+| UC-030 trackActivityProgress | rules | Progress stays when the person leaves | [progress](../../crates/progress/tests/integration/course.rs): `the_progress_of_a_person_stays_when_they_leave_the_course` |
+| UC-031 configureCourseProgress | rules | Criteria and required courses that fit | [progress](../../crates/progress/tests/integration/course.rs): `a_criterion_is_of_what_the_course_has_and_within_its_range`<br>[progress](../../crates/progress/tests/integration/course.rs): `a_course_requires_other_courses_that_exist_and_never_itself` |
+| UC-032 setProgressException | rules | A decision needs a reason | [progress](../../crates/progress/tests/integration/course.rs): `what_a_teacher_decides_needs_a_reason` |
+| UC-033 uploadFile | A1, A2, A3 | No room, a type not taken, malware | [files](../../crates/files/tests/integration/rules.rs): `quotas_refuse_what_does_not_fit_and_count_only_attached_files`<br>[files](../../crates/files/tests/integration/rules.rs): `an_upload_keeps_to_its_area_and_the_content_decides_the_type`<br>[files](../../crates/files/tests/integration/rules.rs): `infected_content_is_never_kept_and_clean_content_is_marked_clean` |
+| UC-033 uploadFile | rules | An upload out of time, a file with two owners | [files](../../crates/files/tests/integration/uploads.rs): `an_upload_past_its_hour_takes_nothing_and_a_file_has_one_owner` |
+| UC-034 downloadFile | A1, A2, A3 | Not hers to read, a link out of time, a conversion | [files](../../crates/files/tests/integration/rules.rs): `content_is_stored_once_and_read_by_its_uploader_until_it_is_attached`<br>[files](../../crates/files/tests/integration/rules.rs): `a_signed_link_reads_one_file_until_it_expires`<br>[files](../../crates/files/tests/integration/rules.rs): `a_thumbnail_is_made_once_by_a_job_and_read_through_its_own_link` |
+| UC-035 retryDeliveries | A1 | The listener is turned off | [events](../../crates/events/tests/integration/rules.rs): `the_deliveries_of_a_listener_turned_off_wait_and_are_not_lost` |
+| UC-036 reviewAuditLog | main | Read by scope and by who did it | [events](../../crates/events/tests/integration/rules.rs): `the_audit_log_is_read_by_scope_and_by_actor_newest_first` |
+| UC-036 reviewAuditLog | A2 | Somebody erased | [server](../../crates/server/tests/integration/erasure.rs): `nothing_names_a_person_once_erased_and_purged_but_their_tombstone_and_the_audit_log` |
+| UC-037 setNotificationPreferences | A1, A2 | A type that cannot be turned off, or is locked | [notify](../../crates/notify/tests/integration/inbox.rs): `a_person_turns_types_off_except_the_required_ones`<br>[notify](../../crates/notify/tests/integration/channels.rs): `a_locked_default_of_the_campus_wins_over_the_person` |
+| UC-037 setNotificationPreferences | rules | Templates and defaults of the campus | [notify](../../crates/notify/tests/integration/channels.rs): `a_template_and_a_default_are_of_a_type_and_a_channel_there_are` |
+| UC-038 sendMessage | A1, A2 | Blocked, without saying who; deleted by everyone | [notify](../../crates/notify/tests/integration/conversations.rs): `a_block_or_the_rule_of_the_campus_stops_writing`<br>[notify](../../crates/notify/tests/integration/conversations.rs): `a_group_conversation_gathers_people_and_a_message_everyone_deleted_is_purged` |
+| UC-039 viewCalendar | A1 | The dates of what the person does not see | [calendar](../../crates/calendar/tests/integration/entries.rs): `a_course_does_not_tell_the_dates_of_what_its_conditions_keep_from_a_person` |
+| UC-039 viewCalendar | rules | An entry with dates that do not fit | [calendar](../../crates/calendar/tests/integration/entries.rs): `an_entry_ends_after_it_starts_and_a_whole_day_goes_from_midnight_to_midnight` |
+| UC-040 subscribeCalendar | A1 | The other calendar does not answer, or is inside the network | [calendar](../../crates/calendar/tests/integration/feeds.rs): `a_calendar_that_does_not_answer_says_why_and_its_events_stay`<br>[calendar](../../crates/calendar/tests/integration/feeds.rs): `a_calendar_of_the_network_of_the_server_is_not_read` |
+| UC-040 subscribeCalendar | A2 | The address is revoked | [calendar](../../crates/calendar/tests/integration/feeds.rs): `a_feed_gives_what_its_owner_sees_until_it_is_revoked` |
+| UC-041 changeSetting | A1, A2 | Locked above, or a value that does not fit | [settings](../../crates/settings/tests/integration/rules.rs): `a_locked_value_holds_for_every_scope_below`<br>[settings](../../crates/settings/tests/integration/rules.rs): `values_keep_to_their_kind_their_levels_and_their_permission` |
+| UC-041 changeSetting | A3 | It applies at the next start | [settings](../../crates/settings/tests/integration/rules.rs): `a_setting_read_when_a_process_starts_is_kept_at_once_and_says_it_waits` |
+| UC-042 monitorTasks | A1, A2 | One at a time by key; a worker that stops | [tasks](../../crates/tasks/tests/integration/rules.rs): `jobs_sharing_a_concurrency_key_run_one_at_a_time`<br>[tasks](../../crates/tasks/tests/integration/rules.rs): `the_job_of_a_stopped_worker_is_taken_again_when_its_lease_expires` |
+| UC-043 exportMyData | A1, A2 | A part fails; the package expired | [privacy](../../crates/privacy/tests/integration/exports.rs): `an_export_waits_for_the_part_that_failed_and_asks_only_for_it_again`<br>[privacy](../../crates/privacy/tests/integration/exports.rs): `an_exported_package_is_forgotten_when_its_time_ends` |
+| UC-044 processDeletionRequest | A1, A2, A3 | Held, rejected, and what is kept for a time | [privacy](../../crates/privacy/tests/integration/deletions.rs): `a_legal_hold_keeps_the_deletion_waiting_until_it_is_released`<br>[privacy](../../crates/privacy/tests/integration/deletions.rs): `a_rejected_deletion_changes_nothing`<br>[privacy](../../crates/privacy/tests/integration/retention.rs): `what_an_erasure_keeps_is_purged_when_its_retention_ends`<br>[privacy](../../crates/privacy/tests/integration/retention.rs): `what_a_campus_keeps_is_kept_at_least_a_day` |
+| UC-047 registerApiClient | rules | A token for an account that is not active, or that asks for nothing | [identity](../../crates/identity/tests/integration/rules.rs): `a_token_is_for_an_active_account_and_says_what_is_missing` |
+| UC-052 renameTerms | A1 | Locked above | [customise](../../crates/customise/tests/integration/resolution.rs): `a_lock_above_keeps_its_word_and_refuses_renames_below` |
+| UC-053 defineCustomField | rules | A kind and choices there are | [customise](../../crates/customise/tests/integration/resolution.rs): `a_field_is_of_a_kind_there_is_and_offers_each_choice_once` |
+| UC-054 arrangeLayout | A1 | A widget that is no longer there | [customise](../../crates/customise/tests/integration/pages.rs): `a_locked_layout_holds_below_and_a_widget_no_longer_declared_is_skipped` |
+| UC-055 editTheme | A1 | No seed gives a pair without contrast | [customise](../../crates/customise/tests/integration/schemes.rs): `every_seed_grows_schemes_that_keep_their_contrast` |
+| UC-056 createRule | A1, A2 | An action fails; a rule that would call itself | [customise](../../crates/customise/tests/integration/rules.rs): `a_failing_action_is_recorded_and_published_and_the_actions_before_it_stay_done`<br>[customise](../../crates/customise/tests/integration/rules.rs): `a_rule_keeps_to_its_trigger_and_to_the_actions_modules_declare`<br>[customise](../../crates/customise/tests/integration/rules.rs): `a_rule_runs_once_per_event_below_its_scope_when_its_conditions_hold` |
+| UC-056 createRule | rules | Conditions within bounds | [customise](../../crates/customise/tests/integration/rules.rs): `the_conditions_of_a_rule_are_bounded_and_say_where_they_are_wrong` |
+| UC-057 switchFeature | A1 | Locked above | [customise](../../crates/customise/tests/integration/resolution.rs): `a_flag_resolves_down_to_sections_and_guards_what_it_offers` |
+| UC-058 shareCustomisation | A1 | What the scope cannot take | [customise](../../crates/customise/tests/integration/packages.rs): `an_import_that_does_not_fit_the_scope_is_refused_whole` |
+
+## Where this version differs from the use case
+
+| Flow | What this version does |
+| --- | --- |
+| UC-001 A1 | The same role given twice to a person in a place is refused with a conflict, instead of answering with the one there is; one that ended by date also stands in the way until it is removed |
+| UC-002 A1, UC-004 A1 | What a role may do, and what a place overrides, are written without a version: of two people at once, the last one wins |
+| UC-004 A2 | A role is not deleted |
+| UC-014 A1 | Taking away a membership an enrolment gave answers that it was done and leaves it, instead of a conflict |
+| UC-014 A2 | The check of a hidden group is there and tested; no operation chooses a group for the mode of a course yet |
+| UC-015 A1 | The client shows the standard presentation when the one chosen is not installed; the teacher is not told |
+| UC-017 A2 | No payment |
+| UC-019 | A course is not linked to another |
+| UC-033 A1, A2 | Too large and a type not taken answer 422, and no room 409, instead of 413 and 415 |
+| UC-036 A1, UC-042 | No route yet: read by the services and on the command line, so there is no permission of the reader to test |
+| UC-043 A2 | A package that expired answers 409 instead of 410 |
+| UC-045 A2 | The language of a course is kept and not used by the client |
+| UC-047 A1, A2, A3 | No limit by token, no refresh tokens and no notice of routes to be retired |
+| UC-053 A1 | The type of a field is never changed: another field is created |
+| UC-058 A1 | A package with a part the scope cannot take is refused whole, with every part named, instead of applying the rest |
 
 ## Rules of the end-to-end tests
 

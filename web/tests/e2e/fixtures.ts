@@ -40,7 +40,7 @@
 import { test as base } from "@playwright/test";
 
 import { addressOf, created, type Somebody, takeAway } from "./people";
-import { stamp } from "./support";
+import { settling, stamp } from "./support";
 
 /** What the tests are given besides a page. */
 interface Given {
@@ -56,6 +56,7 @@ interface Given {
  * not be taken away fails the test.
  */
 export const test = base.extend<Given>({
+  page: async ({ page }, use) => use(settling(page)),
   undo: [
     async ({ page }, use) => {
       const told: (() => Promise<unknown>)[] = [];

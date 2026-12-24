@@ -359,3 +359,29 @@ async fn of_two_first_values_set_at_once_only_one_stays() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_setting_read_when_a_process_starts_is_kept_at_once_and_says_it_waits() {
+    let w = world().await;
+    let s = &w.settings;
+    let declared: Vec<(String, bool)> = s
+        .definitions()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.key, d.restart_required))
+        .collect();
+    assert_eq!(
+        declared,
+        [
+            ("testing.limit".to_owned(), false),
+            ("testing.platform_only".to_owned(), true)
+        ]
+    );
+    s.set_as_operator("testing.platform_only", w.platform, Some(json!(true)), false)
+        .await
+        .unwrap();
+    let kept = s.resolve("testing.platform_only", w.course).await.unwrap();
+    assert_eq!(kept.value, json!(true));
+    w.drop().await;
+}

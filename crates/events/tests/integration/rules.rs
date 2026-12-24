@@ -504,3 +504,37 @@ async fn events_of_one_object_keep_the_order_of_the_changes_not_of_their_transac
     assert_eq!(seen(&[object]), [1, 2]);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
+    let w = world().await;
+    let (here, there) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    let (ana, bea) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    for (scope, actor, summary) in [
+        (here, ana, "ana here"),
+        (there, ana, "ana there"),
+        (here, bea, "bea here"),
+    ] {
+        let mut tx = w.db.begin().await.unwrap();
+        let mut event = Publish::new("testing.audited", None, json!({}));
+        event.scope = Some(scope);
+        event.actor = Some(actor);
+        event.summary = Some(summary.to_owned());
+        w.events.publish_in(&mut tx, event).await.unwrap();
+        tx.commit().await.unwrap();
+    }
+    let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| -> Vec<String> {
+        w.events
+            .audit(scope, actor, limit)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.summary)
+            .collect()
+    };
+    assert_eq!(read(Some(here), None, 10).await, ["bea here", "ana here"]);
+    assert_eq!(read(None, Some(ana), 10).await, ["ana there", "ana here"]);
+    assert_eq!(read(Some(here), Some(ana), 10).await, ["ana here"]);
+    assert_eq!(read(Some(here), None, 1).await, ["bea here"]);
+    w.drop().await;
+}
