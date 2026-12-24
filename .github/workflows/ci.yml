@@ -103,7 +103,9 @@ jobs:
         if: failure()
         with:
           name: pictures-that-differ
-          path: web/ui/.vitest
+          path: |
+            web/ui/.vitest
+            web/ui/tests/visual/pictures
           include-hidden-files: true
           if-no-files-found: ignore
       - run: npm run build
