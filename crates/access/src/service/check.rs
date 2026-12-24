@@ -376,7 +376,7 @@ impl Access {
                  where g.principal_id = $3 and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
                  union all
                  select null, v.role_id, v.scope_id from {view_as} v
-                 where v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                 where v.id = $5 and v.principal_id = $6 and v.ended_at is null and v.expires_at > $4
                  union all
                  select null, r.id, r.campus_id from {role} r join {template} t on t.id = r.template_id
                  where t.code = $8 and r.campus_id = $7

@@ -101,7 +101,8 @@ const FILES: &[Operation] = &[
         "/files/{id}/url",
         "A signed link that reads the file for a few minutes",
     )
-    .returns::<crate::SignedUrl>(),
+    .returns::<crate::SignedUrl>()
+    .while_viewing(),
     Operation::get(
         "/files/{id}/conversions/{kind}",
         "A conversion of a file, such as its thumbnail; 202 while it is queued",

@@ -48,7 +48,7 @@ use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use kampus_access::{Acting, Actor, ScopeId};
+use kampus_access::{Acting, Actor, BrowserSession, ScopeId};
 use kampus_common::{Error, ErrorKind, Result, Timestamp};
 use kampus_module::ServiceContext;
 use kampus_module::http::ApiError;
@@ -104,7 +104,7 @@ impl HttpSettings {
 /// Who makes a request.
 #[derive(Debug, Clone)]
 pub struct Caller {
-    /// The actor, a visitor of the campus when nobody signed in.
+    /// The actor: a visitor of the campus when nobody signed in, and a role while the session sees a scope as one.
     pub actor: Actor,
     /// The campus of the request.
     pub campus: ScopeId,
@@ -157,18 +157,23 @@ impl Caller {
     /// `unauthenticated` (`identity.sign_in_required`) for a visitor.
     pub fn account(&self) -> Result<crate::AccountId> {
         match self.actor {
-            Actor::Principal(account) => Ok(account),
-            _ => Err(self.not_signed_in()),
+            Actor::Principal(account) | Actor::ViewAs(account, _) => Ok(account),
+            Actor::Visitor(_) => Err(self.not_signed_in()),
         }
     }
 
-    /// What the request acts with, as the modules that cannot see a caller read it: the actor and what its
-    /// API token carries.
+    /// What the request acts with, as the modules that cannot see a caller read it: the actor, what its API token
+    /// carries and the session of its browser.
     #[must_use]
     pub fn as_acting(&self) -> Acting {
         Acting {
             actor: self.actor,
             carried: self.token.as_ref().map(TokenAuth::carried),
+            session: self.session.as_ref().map(|session| BrowserSession {
+                id: session.id.as_uuid(),
+                proven_until: session.proven_until,
+                expires_at: session.expires_at,
+            }),
         }
     }
 
@@ -214,8 +219,9 @@ fn set_cookie(settings: &HttpSettings, name: &str, value: &str, max_age: i64) ->
 /// Authenticates a request: the session cookie or a `Bearer` API token becomes its [`Caller`]; without
 /// either, the caller is a visitor of the campus. An invalid token is refused; an expired cookie is a
 /// visitor, and so is the session of someone who must give a second factor and did not, whose changes are refused
-/// saying so until they sign in again. Changes made with the cookie need the `X-Kampus` header. A request with a token is served under the
-/// limit of what the token carries, whatever the route checks.
+/// saying so until they sign in again. Changes made with the cookie need the `X-Kampus` header. While the session sees a
+/// scope as another role the request acts as that role. A request with a token is served under the limit of what the
+/// token carries, whatever the route checks.
 pub async fn authenticate(State(identity): State<Identity>, mut request: Request, next: Next) -> Response {
     let campus = request.extensions().get::<CurrentCampus>().map(|c| c.0);
     let client = client_of(&request);
@@ -308,8 +314,14 @@ async fn caller(
         if changes && !headers.contains_key(CSRF_HEADER) {
             return Err(Error::permission_denied("identity.csrf_header_missing"));
         }
+        let viewing = identity
+            .access
+            .viewing(session.account, session.id.as_uuid())
+            .await?;
         return Ok(Caller {
-            actor: Actor::Principal(session.account),
+            actor: viewing.map_or(Actor::Principal(session.account), |id| {
+                Actor::ViewAs(session.account, id)
+            }),
             campus,
             session: Some(session),
             token: None,

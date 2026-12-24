@@ -82,29 +82,35 @@ pub(super) const OPERATIONS: &[Operation] = &[
         "Sign in with a credential; a second factor may follow",
     )
     .body::<SignInBody>()
-    .returns::<SignInAnswer>(),
+    .returns::<SignInAnswer>()
+    .while_viewing(),
     Operation::post("/auth/second-factor", "Complete a sign-in with a second factor")
         .body::<SecondFactorBody>()
-        .returns::<SignInAnswer>(),
+        .returns::<SignInAnswer>()
+        .while_viewing(),
     Operation::post(
         "/auth/second-factor/email-code",
         "Send a code by email for a pending sign-in",
     )
     .body::<ChallengeBody>()
-    .accepted(),
+    .accepted()
+    .while_viewing(),
     Operation::post(
         "/auth/second-factor/setup",
         "A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp`",
     )
     .body::<ChallengeBody>()
-    .returns::<TotpSetup>(),
+    .returns::<TotpSetup>()
+    .while_viewing(),
     Operation::post(
         "/auth/step-up",
         "Prove the password again to raise the session for sensitive changes",
     )
     .body::<PasswordBody>()
     .returns::<SteppedUp>(),
-    Operation::post("/auth/sign-out", "Close the session of the cookie").no_content(),
+    Operation::post("/auth/sign-out", "Close the session of the cookie")
+        .no_content()
+        .while_viewing(),
     Operation::post(
         "/auth/recovery",
         "Send a recovery link; the answer is the same whether the email has an account",

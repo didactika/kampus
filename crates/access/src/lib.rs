@@ -52,8 +52,8 @@ use kampus_common::{Clock, Timestamp};
 use kampus_db::Database;
 
 pub use model::{
-    Acting, Actor, AllowanceKind, Carried, GrantId, PermissionDeclaration, PermissionKind, PrincipalId, Risk,
-    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, ViewAsId,
+    Acting, Actor, AllowanceKind, BrowserSession, Carried, GrantId, PermissionDeclaration, PermissionKind,
+    PrincipalId, Risk, RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, ViewAsId,
 };
 pub use module::MODULE;
 pub use service::acting::{person_only, within_token};
@@ -62,6 +62,7 @@ pub use service::grant_many::Period as GrantPeriod;
 pub use service::granting::Granting;
 pub use service::review::{GrantFilter, GrantView, OverrideView, PermissionInfo, RoleView};
 pub use service::scope::PathScope;
+pub use service::view_as::{VIEW_AS_LASTS, ViewAs, ViewAsRole};
 
 /// The access service.
 #[derive(Clone)]

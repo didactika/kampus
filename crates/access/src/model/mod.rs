@@ -37,7 +37,7 @@
 
 mod acting;
 
-pub use acting::{Acting, Carried};
+pub use acting::{Acting, BrowserSession, Carried};
 pub use kampus_module::{
     PermissionDeclaration, PermissionKind, Risk, RoleTemplateDeclaration, ScopeKind, Value,
 };

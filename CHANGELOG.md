@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- View as: whoever may (`access.view_as`) sees a scope, with everything in it, as somebody with one of its roles would, without changing anything: `GET`, `POST` and `DELETE /api/v1/access/scopes/{scope}/view-as`, and `GET /api/v1/access/view-as` for what the browser sees now. It belongs to the browser that started it, which signed in a moment ago; it ends when the person leaves, signs out or after an hour; every route that changes something refuses it, except those that say otherwise (`Operation::while_viewing`); and its start and end are audited. An API token never sees as another role. Upgrade step `access/4` keeps the browser and the end of each session.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.

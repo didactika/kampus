@@ -137,7 +137,7 @@ fn module_of(path: &str) -> &str {
 }
 
 /// The operation a module declares for a method on a path of the API.
-fn declared<'a>(modules: &[&'a Module], method: &str, path: &str) -> Option<&'a Operation> {
+pub(super) fn declared<'a>(modules: &[&'a Module], method: &str, path: &str) -> Option<&'a Operation> {
     let module = modules.iter().find(|m| m.name == module_of(path))?;
     let inner = path.get(module.name.len() + 1..)?;
     module
