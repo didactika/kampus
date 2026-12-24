@@ -34,6 +34,7 @@
 
 /** The recycle bin of a course, for whoever manages its activities. */
 
+import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -59,9 +60,9 @@ export default async function BinPage({ params }: BinProps) {
   const [{ t }, bin] = await Promise.all([requestI18n(), optional<BinItem[] | null>(`/activities/courses/${(await params).id}/bin`, null)]);
   if (!bin) notFound();
   return (
-    <>
+    <Stack spacing={2.5}>
       <PageHeader title={t("course.page.bin")} lead={t("builder.bin.lead")} />
       <RecycleBin items={bin} />
-    </>
+    </Stack>
   );
 }

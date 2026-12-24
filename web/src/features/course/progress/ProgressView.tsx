@@ -77,8 +77,10 @@ export function ProgressView({ campus, course, tab, report, modules, names, crit
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("tracking.title")} />
-      {abilities.view_all ? <PageTabs base={courseHref(course.id, "progress")} tab={tab} label={t("tracking.title")} tabs={PROGRESS_TABS.map((id) => ({ id, label: t(`tracking.tab.${id}`), icon: ICONS[id] }))} /> : null}
+      <PageHeader
+        title={t("tracking.title")}
+        tabs={abilities.view_all ? <PageTabs base={courseHref(course.id, "progress")} tab={tab} label={t("tracking.title")} tabs={PROGRESS_TABS.map((id) => ({ id, label: t(`tracking.tab.${id}`), icon: ICONS[id] }))} /> : null}
+      />
       {report ? <ProgressReport course={course.id} {...report} modules={modules} names={names} decides={abilities.decide} approves={abilities.approves} /> : null}
       {tab === "criteria" ? <CriteriaEditor campus={campus} course={course.id} criteria={criteria} prerequisites={prerequisites} modules={modules} records={records} roles={roles} courses={courses} names={names} editable={abilities.manage} /> : null}
     </Stack>

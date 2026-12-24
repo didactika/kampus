@@ -74,8 +74,10 @@ export function GradesView({ course, tab, records, categories, people, exports, 
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("grades.title")} />
-      <PageTabs base={courseHref(course.id, "grades")} tab={tab} label={t("grades.title")} tabs={GRADE_TABS.map((id) => ({ id, label: t(`grades.tab.${id}`), icon: ICONS[id] }))} />
+      <PageHeader
+        title={t("grades.title")}
+        tabs={<PageTabs base={courseHref(course.id, "grades")} tab={tab} label={t("grades.title")} tabs={GRADE_TABS.map((id) => ({ id, label: t(`grades.tab.${id}`), icon: ICONS[id] }))} />}
+      />
       {tab === "report" ? <GraderReport course={course.id} records={records} people={people} showing={showing} /> : null}
       {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} scales={grading.scales} used={showing.scales} /> : null}
       {tab === "scales" ? <GradingPanel scope={course.scope} name={course.full_name} letters={showing.letters ?? null} {...grading} /> : null}

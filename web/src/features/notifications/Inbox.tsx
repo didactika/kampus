@@ -131,20 +131,22 @@ export function Inbox({ inbox, unreadOnly }: InboxProps) {
             ) : null}
           </>
         }
+        tabs={
+          <Tabs value={unreadOnly ? 1 : 0} aria-label={t("notifications.title")}>
+            <Tab component={Link} href="/notifications" label={t("notifications.tab.all")} />
+            <Tab
+              component={Link}
+              href="/notifications?unread=1"
+              label={
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <span>{t("notifications.tab.unread")}</span>
+                  {unread > 0 ? <StatusBadge tone="primary" label={String(unread)} /> : null}
+                </Stack>
+              }
+            />
+          </Tabs>
+        }
       />
-      <Tabs value={unreadOnly ? 1 : 0} sx={{ mb: 3 }} aria-label={t("notifications.title")}>
-        <Tab component={Link} href="/notifications" label={t("notifications.tab.all")} />
-        <Tab
-          component={Link}
-          href="/notifications?unread=1"
-          label={
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <span>{t("notifications.tab.unread")}</span>
-              {unread > 0 ? <StatusBadge tone="primary" label={String(unread)} /> : null}
-            </Stack>
-          }
-        />
-      </Tabs>
       {items.length === 0 ? (
         <Card>
           <EmptyState icon={unreadOnly ? "done_all" : "notifications"} message={unreadOnly ? t("notifications.uptodate") : t("notifications.empty")} />

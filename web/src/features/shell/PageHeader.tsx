@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The head of a page: an optional way back, its title, a line that says what it is for, and its actions; smaller inside the frame of a place. */
+/** The head of a page: an optional way back, its title, a line that says what it is for, its actions and the tabs of its parts; smaller inside the frame of a place, whose pages give the room after it. */
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -59,15 +59,17 @@ export interface PageHeaderProps {
   readonly actions?: ReactNode;
   /** Something before the title, such as the picture of a person. */
   readonly leading?: ReactNode;
+  /** The parts of the page, under its title. */
+  readonly tabs?: ReactNode;
   /** A short fact beside the title, such as how many there are. */
   readonly meta?: ReactNode;
 }
 
 /** `<PageHeader title="Courses" lead="…" />` */
-export function PageHeader({ title, lead, back, actions, leading, meta }: PageHeaderProps) {
+export function PageHeader({ title, lead, back, actions, leading, meta, tabs }: PageHeaderProps) {
   const framed = useWithinFrame();
   return (
-    <Box component="header" sx={{ mb: framed ? 2 : 4 }}>
+    <Box component="header" sx={{ mb: framed ? 0 : tabs ? 3 : 4 }}>
       {back ? (
         <Button component={Link} href={back.href} variant="text" startIcon={<Icon name="arrow_back" size="small" />} sx={{ mb: 1, ml: -1.5 }}>
           {back.label}
@@ -96,6 +98,7 @@ export function PageHeader({ title, lead, back, actions, leading, meta }: PageHe
         </Stack>
         {actions ? <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", flexShrink: { sm: 0 }, "& > .MuiStack-root": { flexWrap: "wrap" } }}>{actions}</Stack> : null}
       </Stack>
+      {tabs ? <Box sx={{ mt: framed ? 1.5 : 2 }}>{tabs}</Box> : null}
     </Box>
   );
 }
