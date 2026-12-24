@@ -48,6 +48,7 @@ import Switch from "@mui/material/Switch";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
+import dynamic from "next/dynamic";
 
 import { SelectField } from "@kampus/ui";
 
@@ -57,7 +58,10 @@ import { momentInput, momentOf } from "../../../i18n/moments";
 import { componentName, optionName, settingName } from "../../../i18n/names";
 import { ContentEditor, RichTextEditor } from "../../editor/LazyRichTextEditor";
 import { unitOf } from "./format";
-import { RowsControl } from "./RowsControl";
+import type { RowsControlProps } from "./RowsControl";
+
+/** The field of a list, loaded only where a setting is one. */
+const RowsControl = dynamic<RowsControlProps>(() => import("./RowsControl").then((module) => module.RowsControl));
 
 /** The most options shown side by side, and the longest name each may have; others are a list. */
 const SIDE_BY_SIDE = 3;
