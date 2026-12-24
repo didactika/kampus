@@ -136,6 +136,8 @@ test("a label is read among the activities of the course, and has no page of its
   await expect(page.getByRole("main").getByText(words)).toBeVisible();
   await expect(page.getByRole("link", { name: "Reminder" })).toHaveCount(0);
   await expectAccessible(page);
+  await page.goto(`${address(label)}/settings`);
+  await expect(page.getByRole("heading", { level: 1, name: "Reminder" }), "whoever teaches changes it as any other").toBeVisible();
   await page.goto(address(reading));
   await expect(page.getByRole("heading", { level: 1, name: `Reading ${name}` })).toBeVisible();
   await expect(page.getByRole("link", { name: /Reminder/ })).toHaveCount(0);
