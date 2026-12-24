@@ -262,3 +262,64 @@ async fn every_field_type_keeps_only_values_that_fit_it() {
     assert_eq!(w.write(&text, &Value::Null).await.unwrap(), Value::Null);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_field_is_of_a_kind_there_is_and_offers_each_choice_once() {
+    let w = world().await;
+    let c = &w.customise;
+    let spec = |code: &str, choices: &[&str]| FieldSpec {
+        code: code.to_owned(),
+        name: "Shift".to_owned(),
+        field_type: FieldType::Choice,
+        required: false,
+        visibility: FieldVisibility::Public,
+        max_length: None,
+        choices: choices
+            .iter()
+            .map(|c| kampus_customise::Choice {
+                code: (*c).to_owned(),
+                label: c.to_uppercase(),
+            })
+            .collect(),
+    };
+    for (kind, given, code, field) in [
+        (
+            "testing.nothing",
+            spec("shift", &["day"]),
+            "customise.field_kind_unknown",
+            "kind",
+        ),
+        (
+            "testing.thing",
+            spec("shift", &["day", "day"]),
+            "customise.field_invalid",
+            "choices",
+        ),
+        (
+            "testing.thing",
+            spec("shift", &[]),
+            "customise.field_invalid",
+            "choices",
+        ),
+    ] {
+        let refused = c.create_field(&w.admin, kind, w.course, given).await.unwrap_err();
+        assert_eq!(
+            (refused.code(), refused.fields()[0].field.as_str()),
+            (code, field)
+        );
+    }
+    assert_eq!(
+        c.fields_for("testing.thing", w.course).await.unwrap().len(),
+        0,
+        "a field refused halfway leaves nothing"
+    );
+    c.create_field(
+        &w.admin,
+        "testing.thing",
+        w.course,
+        spec("shift", &["day", "night"]),
+    )
+    .await
+    .unwrap();
+    w.drop().await;
+}
