@@ -34,8 +34,9 @@
 
 /** A person opens what a course holds: a page with its text and a file, one after another. */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { test } from "./fixtures";
 import { expectAccessible, t } from "./support";
 
 const X = { "X-Kampus": "1" };

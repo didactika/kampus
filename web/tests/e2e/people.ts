@@ -40,7 +40,7 @@
 import { expect, type APIRequestContext, type Browser, type Page, test } from "@playwright/test";
 import crypto from "node:crypto";
 
-import { change, read, self, SOON, t } from "./support";
+import { change, read, self, settling, SOON, t } from "./support";
 
 /** The address of the mailbox of the installation, when the tests are given one. */
 export const MAILBOX = process.env["KAMPUS_E2E_MAILBOX"];
@@ -85,7 +85,7 @@ export function newPassword(): string {
 export async function freshPage(browser: Browser, address = test.info().project.use.baseURL): Promise<Page> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: address, locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0.9" } });
   context.setDefaultTimeout(SOON.timeout);
-  return context.newPage();
+  return settling(await context.newPage());
 }
 
 /** Writes the name and the password in the form of the sign-in the page shows, and sends them. */
