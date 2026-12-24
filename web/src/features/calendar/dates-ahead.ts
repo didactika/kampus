@@ -34,6 +34,8 @@
 
 /** The dates ahead of the person across everything they follow, for the page of their home. */
 
+import { cache } from "react";
+
 import { optional } from "../../api/server";
 import type { Agenda, CalendarItem } from "./types";
 
@@ -43,16 +45,19 @@ const SHOWN = 20;
 /** The dates ahead, and the name of the calendar each scope is of. */
 export interface DatesAhead {
   readonly items: readonly CalendarItem[];
+  /** How many there are, with those that are not told. */
+  readonly total: number;
   readonly places: Readonly<Record<string, string>>;
 }
 
-/** What the person has in the coming days, the nearest first; nothing for who has no calendar. */
-export async function datesAhead(days: number): Promise<DatesAhead> {
+/** What the person has in the coming days, the nearest first, read once for a page; nothing for who has no calendar. */
+export const datesAhead = cache(async (days: number): Promise<DatesAhead> => {
   const from = new Date();
   const to = new Date(from.getTime() + days * 24 * 3600 * 1000);
   const agenda = await optional<Agenda>(`/calendar/agenda?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`, { items: [], calendars: [] });
   return {
     items: agenda.items.slice(0, SHOWN),
+    total: agenda.items.length,
     places: Object.fromEntries(agenda.calendars.flatMap(({ scope, name }) => (name ? [[scope, name]] : []))),
   };
-}
+});

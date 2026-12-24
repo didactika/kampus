@@ -71,6 +71,9 @@ test("a person finds their courses from the bar, stars one and puts another away
   for (const course of [one, two]) await enrol(admin, await wayInto(admin, undo, course.id, { name: `E2E ${stamp()}` }), [learner.id]);
   const { page } = learner;
   await page.goto("/");
+  const figure = (name: string) => page.getByRole("main").getByRole("link", { name: new RegExp(`${t(name)}$`) });
+  await expect(figure("stats.inprogress"), "the figures of the home are those of the person").toHaveAttribute("href", "/my-courses?view=in_progress");
+  await expect(figure("stats.courses")).toHaveCount(0);
   await page.getByRole("navigation", { name: t("nav.primary") }).getByRole("link", { name: t("nav.mycourses") }).click();
   await expect(page.getByRole("heading", { level: 1, name: t("nav.mycourses") })).toBeVisible(SOON);
   await expect(link(page, one)).toBeVisible();
@@ -135,6 +138,8 @@ test("the menu of the account leads to the grades of every course and to the cal
 
 test("a person in no course is shown the way to the catalogue", async ({ person }) => {
   const { page } = await person("Pablo");
+  await page.goto("/");
+  await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`${t("stats.courses")}$`) }), "the home says how much the catalogue holds").toHaveAttribute("href", "/courses");
   await page.goto("/my-courses");
   await expect(page.getByText(t("mycourses.none"))).toBeVisible(SOON);
   await page.getByRole("main").getByRole("link", { name: t("mycourses.catalogue") }).click();
