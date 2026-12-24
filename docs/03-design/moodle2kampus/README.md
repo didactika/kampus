@@ -20,7 +20,7 @@ cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what wai
 
 | Part | Folder | What it does |
 | --- | --- | --- |
-| Source | `src/source` | Reads a folder or a zip into memory. At most 20,000 files, 8 MiB of each and 256 MiB of all; paths that leave the package, repeated paths and links are refused or left out. The plugin is the folder of the version file that is least deep |
+| Source | `src/source` | Reads a folder or a zip into memory. At most 20,000 files, 8 MiB of each and 256 MiB of all; paths that leave the package, repeated paths and links are refused or left out. The plugin is the folder of the version file that is least deep. A folder inside it with a version file that names a component is another plugin: it is left out, and a note asks to convert it on its own |
 | PHP | `src/php` | Reads PHP into a small tree with the names of the classes resolved, and works out the fixed values of a declaration without running it. A broken file is read as far as it can be, with the lines it was not |
 | Equivalences | `equivalences.toml`, `src/equivalence` | What each thing of the platform is in Kampus |
 | Analysis | `src/analysis` | What the plugin says of itself, the role of each file, its functions, classes and callbacks, and every use of the platform with its file, its line and its equivalence |
