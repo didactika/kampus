@@ -253,7 +253,7 @@ export function Calendar({ course }: CalendarProps) {
                 <Icon name="chevron_right" />
               </IconButton>
             </Tooltip>
-            <Typography component="h2" variant="h6" aria-live="polite" sx={{ ml: 1, textTransform: "capitalize" }} suppressHydrationWarning>
+            <Typography component="h2" variant="h6" aria-live="polite" sx={{ ml: 1, "&::first-letter": { textTransform: "uppercase" } }} suppressHydrationWarning>
               {title}
             </Typography>
           </Stack>

@@ -54,7 +54,7 @@ import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button, Icon } from "@kampus/ui";
 
@@ -71,6 +71,14 @@ export interface AdminFrameProps {
   /** The settings of the campus the person may change, for the map and the search. */
   readonly settings: readonly ScopeSetting[];
   readonly children: ReactNode;
+}
+
+/** Moves the map, and only it, until the page shown is in sight, which in a long map may be further down. */
+function bringCurrent(frame: HTMLElement | null): void {
+  const current = frame?.querySelector('[aria-current="page"]');
+  if (!frame || !current) return;
+  const [around, own] = [frame.getBoundingClientRect(), current.getBoundingClientRect()];
+  if (own.top < around.top || own.bottom > around.bottom) frame.scrollTop += own.top - around.top - (around.height - own.height) / 2;
 }
 
 /** The map of categories and pages. */
@@ -164,8 +172,10 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   const path = usePathname();
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
   const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b)))), [settings, t]);
   const here = pageOf(map, path);
+  useEffect(() => bringCurrent(frame.current), [path]);
   const go = () => {
     setDrawer(false);
     setQuery("");
@@ -193,7 +203,7 @@ export function AdminFrame({ settings, children }: AdminFrameProps) {
   );
   return (
     <Box sx={{ display: "grid", gap: { xs: 2, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "264px minmax(0, 1fr)" }, alignItems: "start" }}>
-      <Box sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 88, maxBlockSize: "calc(100dvh - 104px)", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" }}>
+      <Box ref={frame} sx={{ display: { xs: "none", md: "block" }, position: "sticky", top: 88, maxBlockSize: "calc(100dvh - 104px)", overflowY: "auto", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" }}>
         {panel}
       </Box>
       <Box sx={{ minInlineSize: 0 }}>
