@@ -56,6 +56,8 @@ mod entrance;
 mod erasure;
 mod files;
 mod furnished;
+#[path = "../../../plugin-host/tests/integration/guest.rs"]
+mod guest;
 mod http;
 mod install;
 mod jobs;
@@ -63,6 +65,7 @@ mod mail;
 mod messaging;
 mod operations;
 mod people;
+mod plugins;
 mod privacy;
 mod progress;
 mod records;

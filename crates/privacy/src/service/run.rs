@@ -97,6 +97,7 @@ impl Privacy {
             {
                 Some(handler) if erasing => {
                     (handler.erase)(PrivacyRun {
+                        category: &category,
                         account,
                         services,
                         purge: false,
@@ -105,6 +106,7 @@ impl Privacy {
                 }
                 Some(handler) => {
                     (handler.export)(PrivacyRun {
+                        category: &category,
                         account,
                         services,
                         purge: false,

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Course module service" as svc
+database "activities schema + outbox" as db
+
+a -> api : Chooses to start the activity again
+api -> svc : request
+svc -> db : Tells what goes and what stays, and asks for confirmation
+a -> api : Confirms
+api -> svc : request
+svc -> db : Takes away, in one transaction, what its type keeps of people, their grades in it and their progress in it (RN-236), and records who did it
+svc --> a : result
+@enduml

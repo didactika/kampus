@@ -62,7 +62,11 @@ use crate::queries::counted;
 const PASSWORD: &str = "a-long-and-quiet-river";
 
 /// The modules whose areas and types these tests use.
-static MODULES: &[&kampus_module::Module] = &[&kampus_activities::MODULE, &crate::exceptions::QUIZ_MODULE];
+static MODULES: &[&kampus_module::Module] = &[
+    &kampus_activities::MODULE,
+    &crate::exceptions::QUIZ_MODULE,
+    &crate::lifecycle::NOTEBOOK_MODULE,
+];
 
 /// A campus with a course of two sections, its administrator and a learner.
 pub(crate) struct World {
@@ -137,6 +141,10 @@ pub(crate) async fn world() -> World {
         .sync_declarations(&modules)
         .await
         .unwrap();
+    kampus_settings::Settings::new(db.clone(), access.clone())
+        .sync_declarations(&modules)
+        .await
+        .unwrap();
     let store = tempfile::tempdir().unwrap();
     let storage = kampus_storage::open(
         &[kampus_storage_opendal::ADAPTER],
@@ -159,10 +167,7 @@ pub(crate) async fn world() -> World {
     let courses = Courses::new(db.clone(), access.clone(), clock.clone(), Arc::new(CampusMembers));
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files.clone()).with_modules(MODULES);
-    activities
-        .sync_declarations(&[&kampus_activities::MODULE, &crate::exceptions::QUIZ_MODULE])
-        .await
-        .unwrap();
+    activities.sync_declarations(MODULES).await.unwrap();
     let platform = access.create_platform().await.unwrap();
     let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
     access.install_campus_roles(campus).await.unwrap();
@@ -255,7 +260,9 @@ pub(crate) async fn world() -> World {
         .grant_for_module("enrol", learner_role, course.scope, invited, None)
         .await
         .unwrap();
-    let services = ServiceContext::default().with(activities.clone());
+    let services = ServiceContext::default()
+        .with(activities.clone())
+        .with(crate::lifecycle::Diary::default());
     World {
         activities,
         courses,
@@ -306,6 +313,7 @@ impl World {
                 "activities.page",
                 page(title, "words"),
                 Place::Last,
+                &kampus_module::ServiceContext::default(),
             )
             .await
             .unwrap()
@@ -324,17 +332,16 @@ impl World {
 
     /// Uploads a file into the materials area.
     async fn upload(&self, content: &'static [u8]) -> kampus_files::File {
+        self.upload_into("activities.material", content).await
+    }
+
+    /// Uploads a file into an area, as the administrator.
+    pub(crate) async fn upload_into(&self, area: &str, content: &'static [u8]) -> kampus_files::File {
         let size = i64::try_from(content.len()).unwrap();
         let campus = self.course.campus;
         let upload = self
             .files
-            .open_upload(
-                &self.admin,
-                ("activities.material", campus),
-                "notes.txt",
-                size,
-                None,
-            )
+            .open_upload(&self.admin, (area, campus), "notes.txt", size, None)
             .await
             .unwrap();
         self.files
@@ -359,6 +366,7 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
             "activities.page",
             page("B", "x"),
             Place::After(a.id),
+            &w.services,
         )
         .await
         .unwrap();
@@ -370,6 +378,7 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
             "activities.page",
             page("Top", "x"),
             Place::First,
+            &w.services,
         )
         .await
         .unwrap();
@@ -387,6 +396,7 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
             "activities.page",
             material("Empty"),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -406,7 +416,14 @@ async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_pe
     wrong.settings.insert("colour".to_owned(), json!("red"));
     let invalid = w
         .activities
-        .create_module(&w.admin, w.first.id, "activities.page", wrong, Place::Last)
+        .create_module(
+            &w.admin,
+            w.first.id,
+            "activities.page",
+            wrong,
+            Place::Last,
+            &w.services,
+        )
         .await
         .unwrap_err();
     assert_eq!(invalid.code(), "activities.module_invalid");
@@ -419,6 +436,7 @@ async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_pe
             "activities.page",
             page(" ", "x"),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap_err();
@@ -431,6 +449,7 @@ async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_pe
             "activities.quiz",
             page("Q", "x"),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap_err();
@@ -443,14 +462,15 @@ async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_pe
             "activities.page",
             page("Mine", "x"),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
     assert_eq!(
         w.activities.types().await.unwrap().len(),
-        3,
-        "the two of activities and the quiz"
+        4,
+        "the two of activities and those of these tests"
     );
     w.drop().await;
 }
@@ -469,6 +489,7 @@ async fn rich_text_of_a_course_module_is_sanitised_as_it_is_stored() {
                 "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
             ),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -487,7 +508,14 @@ async fn a_hidden_course_module_is_seen_only_by_those_who_see_hidden_content() {
     hidden.visibility = Visibility::Hidden;
     let secret = w
         .activities
-        .create_module(&w.admin, w.first.id, "activities.page", hidden, Place::Last)
+        .create_module(
+            &w.admin,
+            w.first.id,
+            "activities.page",
+            hidden,
+            Place::Last,
+            &w.services,
+        )
         .await
         .unwrap();
     assert_eq!(w.titles(&w.learner, &w.first).await, ["Shown"]);
@@ -530,13 +558,13 @@ async fn a_course_module_changes_on_its_version_and_moves_with_its_scope() {
     let b = w.add_page(&w.first, "B").await;
     let changed = w
         .activities
-        .update_module(&w.admin, a.id, page("A2", "new"), Some(a.version))
+        .update_module(&w.admin, a.id, page("A2", "new"), Some(a.version), &w.services)
         .await
         .unwrap();
     assert_eq!((changed.title.as_str(), changed.version), ("A2", a.version + 1));
     let stale = w
         .activities
-        .update_module(&w.admin, a.id, page("A3", "x"), Some(a.version))
+        .update_module(&w.admin, a.id, page("A3", "x"), Some(a.version), &w.services)
         .await
         .unwrap_err();
     assert_eq!(stale.kind(), ErrorKind::PreconditionFailed);
@@ -586,7 +614,7 @@ async fn a_course_module_changes_on_its_version_and_moves_with_its_scope() {
     assert_eq!(refused.code(), "activities.section_of_another_course");
     let denied = w
         .activities
-        .update_module(&w.learner, a.id, page("X", "x"), None)
+        .update_module(&w.learner, a.id, page("X", "x"), None, &w.services)
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
@@ -636,7 +664,7 @@ async fn a_deleted_course_module_waits_in_the_bin_and_comes_back_or_is_purged() 
     .execute(w.db.pool())
     .await
     .unwrap();
-    let purged = w.activities.purge().await.unwrap();
+    let purged = w.activities.purge(&w.services).await.unwrap();
     assert_eq!((purged.removed, purged.failed), (1, 0));
     assert_eq!(w.activities.bin(&w.admin, w.course.id).await.unwrap().len(), 0);
     let gone: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -660,7 +688,10 @@ async fn a_deleted_course_module_waits_in_the_bin_and_comes_back_or_is_purged() 
             .code(),
         "activities.section_gone"
     );
-    w.activities.empty_from_bin(&w.admin, a.id).await.unwrap();
+    w.activities
+        .empty_from_bin(&w.admin, a.id, &w.services)
+        .await
+        .unwrap();
     assert_eq!(
         w.activities.bin(&w.admin, w.course.id).await.unwrap().len(),
         0,
@@ -668,7 +699,7 @@ async fn a_deleted_course_module_waits_in_the_bin_and_comes_back_or_is_purged() 
     );
     assert_eq!(
         w.activities
-            .empty_from_bin(&w.admin, a.id)
+            .empty_from_bin(&w.admin, a.id, &w.services)
             .await
             .unwrap_err()
             .code(),
@@ -689,6 +720,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
             "activities.file",
             material("Notes"),
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();
@@ -717,7 +749,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
     let mut hidden = material("Notes");
     hidden.visibility = Visibility::Hidden;
     w.activities
-        .update_module(&w.admin, notes.id, hidden, None)
+        .update_module(&w.admin, notes.id, hidden, None, &w.services)
         .await
         .unwrap();
     assert_eq!(
@@ -731,7 +763,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
     );
     let copy = w
         .activities
-        .copy_module(&w.admin, notes.id, w.second.id, Place::Last)
+        .copy_module(&w.admin, notes.id, w.second.id, Place::Last, &w.services)
         .await
         .unwrap();
     let copied = w
@@ -757,7 +789,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
     .execute(w.db.pool())
     .await
     .unwrap();
-    w.activities.purge().await.unwrap();
+    w.activities.purge(&w.services).await.unwrap();
     let left: i32 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "select ref_count from {schema}.blob"
     )))
@@ -780,6 +812,7 @@ async fn course_modules_are_found_and_updated_by_the_identifier_a_system_gives_t
             "activities.page",
             &sis("M-1"),
             page("Intro", "a"),
+            &w.services,
         )
         .await
         .unwrap();
@@ -792,6 +825,7 @@ async fn course_modules_are_found_and_updated_by_the_identifier_a_system_gives_t
             "activities.page",
             &sis("M-1"),
             page("Intro v2", "b"),
+            &w.services,
         )
         .await
         .unwrap();
@@ -1013,6 +1047,7 @@ async fn course_modules_added_at_the_same_moment_get_a_place_each() {
                     "activities.page",
                     page(&title, "words"),
                     Place::Last,
+                    &kampus_module::ServiceContext::default(),
                 )
                 .await
         })
@@ -1046,7 +1081,7 @@ async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again()
         page.id
     ))
     .await;
-    let purged = w.activities.purge().await.unwrap();
+    let purged = w.activities.purge(&w.services).await.unwrap();
     assert_eq!(
         (purged.removed, purged.failed),
         (1, 1),
@@ -1068,7 +1103,7 @@ async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again()
         "drop table {schema}.holder; update {schema}.bin_item set expires_at = now() - interval '1 hour'"
     ))
     .await;
-    let purged = w.activities.purge().await.unwrap();
+    let purged = w.activities.purge(&w.services).await.unwrap();
     assert_eq!((purged.removed, purged.failed), (1, 0));
     w.drop().await;
 }

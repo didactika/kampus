@@ -1,0 +1,125 @@
+# This file is part of local_loans, a plugin of Kampus.
+#
+# Converted from local_loans 1.2.0 (2026050102) with moodle2kampus on 2026-12-24, which changed it.
+#
+# Copyright 2026 Example Workshop <workshop@example.org>
+#
+# This program is free software: you can redistribute it and/or modify it under the terms of the
+# GNU General Public License as published by the Free Software Foundation, version 3 of
+# the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY; without even the implied
+# warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the licence for more details:
+# <https://www.gnu.org/licenses/>.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[plugin]
+id = "org.example.local_loans"
+type = "local"
+name = "loans"
+version = "1.2.0"
+publisher = "org.example"
+sdk = "^1.0"
+license = "GPL-3.0-or-later"
+summary = "Lends the things of a course and takes them back"
+
+[capabilities]
+storage = "Keeps its own data: item, loan."
+events = "Tells the campus what happens in it."
+jobs = "Works in the background: send reminders."
+listen = "Works on what happens in the campus."
+"read:courses" = "Shows its data beside the courses it is of."
+"read:people" = "Shows the names of the people its data is of."
+
+[[permissions]]
+name = "view"
+kind = "read"
+risks = []
+lowest = "course"
+roles = ["platform_administrator", "campus_administrator", "manager", "teacher", "non_editing_teacher", "learner"]
+
+[[permissions]]
+name = "manage"
+kind = "write"
+risks = ["personal_data", "spam"]
+lowest = "course"
+roles = ["platform_administrator", "campus_administrator", "manager", "teacher"]
+
+[[permissions]]
+name = "configure"
+kind = "write"
+risks = ["configuration"]
+lowest = "campus"
+roles = ["platform_administrator", "campus_administrator"]
+
+[[settings]]
+name = "remind"
+type = "boolean"
+default = true
+levels = ["campus"]
+
+[[settings]]
+name = "days"
+type = "integer"
+min = 0
+max = 1000000
+default = 14
+levels = ["campus"]
+
+[[settings]]
+name = "order"
+type = "choice"
+options = ["name", "code"]
+default = "name"
+levels = ["campus"]
+
+[[events]]
+name = "item_lent"
+summary = "Thing lent"
+fields = ["item", "account"]
+personal = ["account"]
+audited = true
+
+[[listeners]]
+event = "enrol.enrolment_removed"
+
+[[jobs]]
+name = "send_reminders"
+summary = "Remind whoever has something past its time"
+schedule = "28 7 * * 1-5"
+
+[[migrations]]
+name = "the tables of the plugin"
+
+[[migrations.tables]]
+name = "item"
+key = ["id"]
+unique = [["course_id", "code"]]
+indexes = [["modified_by"]]
+columns = [
+    { name = "id", type = "uuid" },
+    { name = "course_id", type = "course" },
+    { name = "code", type = "text", max = 40 },
+    { name = "name", type = "text" },
+    { name = "description", type = "text", max = 50000, optional = true },
+    { name = "quantity", type = "integer", default = 1 },
+    { name = "price", type = "decimal", optional = true },
+    { name = "visible", type = "boolean", default = true },
+    { name = "modified_by", type = "account", optional = true },
+    { name = "created_at", type = "timestamp" },
+    { name = "updated_at", type = "timestamp" },
+]
+
+[[migrations.tables]]
+name = "loan"
+key = ["id"]
+indexes = [["account_id", "returned_at"], ["item_id"]]
+columns = [
+    { name = "id", type = "uuid" },
+    { name = "item_id", type = "uuid", references = "item" },
+    { name = "account_id", type = "account" },
+    { name = "quantity", type = "integer", default = 1 },
+    { name = "notes", type = "text", max = 50000, optional = true },
+    { name = "lent_at", type = "timestamp" },
+    { name = "due_at", type = "timestamp", optional = true },
+    { name = "returned_at", type = "timestamp", optional = true },
+]

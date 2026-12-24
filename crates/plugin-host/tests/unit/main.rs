@@ -43,4 +43,5 @@
 mod capability;
 mod manifest;
 mod outbound;
+mod package;
 mod storage;

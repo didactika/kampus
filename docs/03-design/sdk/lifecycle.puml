@@ -3,19 +3,21 @@
 hide empty description
 title Plugin lifecycle
 
-[*] --> Uploaded
-Uploaded --> Rejected : signature, digest or SDK range invalid (RN-203)
-Uploaded --> AwaitingGrant : manifest valid
-AwaitingGrant --> Migrating : capabilities granted (RN-205)
-Migrating --> Installed : migrations applied (RN-207)
-Migrating --> AwaitingGrant : migration failed, nothing changed
-Installed --> Enabled : enable
-Enabled --> Disabled : disable or repeated failures (RN-208, RN-209)
-Disabled --> Enabled : enable
-Enabled --> Upgrading : new version
-Upgrading --> Enabled : migrated
-Upgrading --> Enabled : failed, previous version kept
-Disabled --> Removed : remove after confirmation (RN-210)
-Rejected --> [*]
-Removed --> [*]
+state "Waiting" as Waiting : uploaded, not granted
+[*] --> Waiting : package checked: signature, limits, manifest, component (RN-203, RN-204)
+[*] --> [*] : refused, nothing kept
+Waiting --> Enabled : granted, tables made (RN-205, RN-207)
+Waiting --> Waiting : a step of its tables failed, nothing left
+Waiting --> [*] : discarded
+Enabled --> Disabled : disabled, or it failed several times in a row (RN-208, RN-209)
+Disabled --> Enabled : enabled
+state "Enabled" as Enabled {
+  state "New version waiting" as Newer
+  Newer : the one that runs goes on until the new one is granted
+}
+Enabled --> Enabled : new version granted, or refused and the old one goes on
+Enabled --> Removed : removed after writing its name (RN-210)
+Disabled --> Removed : removed after writing its name
+Removed --> Waiting : uploaded again
+Removed : its id and its name stay its own
 @enduml

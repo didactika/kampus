@@ -19,8 +19,10 @@ Analysis: [README](../../../02-analysis/use-cases/managePlugin/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| Plugin lifecycle service | service | `crates/plugin-host/src/lifecycle.rs` |
-| `/api/v1/plugins/plugins/plugins/{plugin_id}` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
+| Enabling, disabling, turning down | service | `crates/plugins/src/service/state.rs` |
+| Removing | service | `crates/plugins/src/service/remove.rs` |
+| Failures | service | `crates/plugins/src/service/failure.rs` |
+| `/api/v1/plugins/installations/{component}` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
 
 ## Sequence
 
@@ -30,5 +32,5 @@ Analysis: [README](../../../02-analysis/use-cases/managePlugin/README.md)
 
 | Table or entity | Operation |
 | --- | --- |
-| plugins.installation, plugins.version, plugins.failure | update, insert |
+| plugins.plugin, plugins.version, plugins.failure, plugins.file | update, insert |
 | the plugin's own schema | migrate, drop |

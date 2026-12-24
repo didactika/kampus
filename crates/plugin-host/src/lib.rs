@@ -45,6 +45,7 @@ pub mod engine;
 pub mod harness;
 pub mod manifest;
 pub mod outbound;
+pub mod package;
 pub mod platform;
 pub mod schema;
 pub mod storage;
@@ -53,6 +54,7 @@ pub use engine::limits::Limits;
 pub use engine::{Call, CallError, Failure, FailureKind, Host, Plugin};
 pub use manifest::Manifest;
 pub use manifest::capability::Capability;
+pub use package::Package;
 pub use platform::Platform;
 
 /// The types of the interfaces, as `wit/kampus.wit` writes them.

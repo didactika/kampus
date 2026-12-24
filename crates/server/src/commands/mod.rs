@@ -49,6 +49,7 @@ use kampus_events::{Dispatcher, Events};
 use kampus_files::Files;
 use kampus_identity::LogCourier;
 use kampus_module::run::stopped_for;
+use kampus_plugins::Plugins;
 use kampus_tasks::{Scheduler, Tasks, Worker};
 use tokio::net::TcpListener;
 
@@ -158,6 +159,11 @@ pub async fn serve(config: &Config) -> Result<()> {
     };
     let (stop, stopped) = tokio::sync::watch::channel(false);
     let mut background = Vec::new();
+    if let Some(services) = &services {
+        let plugins = services.context.service::<Plugins>()?;
+        plugins.refresh().await?;
+        background.push(tokio::spawn(plugins.watch(stopped.clone())));
+    }
     if let Some(services) = services.as_ref().filter(|_| config.role.runs_jobs()) {
         let worker = Worker::new(
             Tasks::new(db.clone()),
@@ -165,9 +171,11 @@ pub async fn serve(config: &Config) -> Result<()> {
             services.context.clone(),
             worker_name(config),
         )
+        .with_installed(services.modules.clone())
         .with_runners(runners(config));
         background.push(tokio::spawn(worker.run(stopped.clone())));
         let dispatcher = Dispatcher::new(Events::new(db.clone()), MODULES, services.context.clone())
+            .with_installed(services.modules.clone())
             .with_runners(runners(config));
         background.push(tokio::spawn(dispatcher.run(stopped.clone())));
     }

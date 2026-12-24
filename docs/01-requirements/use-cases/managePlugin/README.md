@@ -28,11 +28,11 @@ extends:
 | Type | Primary, real |
 | Level | User goal |
 | Requirement | RF-100 |
-| Domain entities | Installation, Plugin version, Plugin failure |
+| Domain entities | Plugin, Plugin version, Plugin failure |
 
 ## Context
 
-Disabling keeps data; removing runs the privacy handler; an upgrade with new capabilities waits for a grant while the old version runs.
+Disabling keeps data; removing deletes it without running the plugin; an upgrade waits for a grant while the version before goes on.
 
 ## Preconditions
 
@@ -47,16 +47,16 @@ Disabling keeps data; removing runs the privacy handler; an upgrade with new cap
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Uploads a new version | Validates it as an install; asks for new capabilities if any (RN-205) |
-| 2 | Disables the plugin | Stops its routes, listeners, jobs and UI modules at once; pauses deliveries (RN-209) |
-| 3 | Removes it and confirms | Runs the privacy handler, deletes its schema and files; referencing content shows as unavailable (RN-210) |
+| 1 | Uploads a new version | Checks it as an install; it takes the place of the one before when what it asks for is granted (RN-205) |
+| 2 | Disables the plugin | Stops its listeners, jobs, pages and widgets in every process; its deliveries wait (RN-209) |
+| 3 | Removes it and confirms | Deletes its tables at once and its files with the next cleaning; what referenced it shows as unavailable (RN-210) |
 
 ## Alternative flows
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | — | The plugin keeps failing | It is disabled automatically and administrators are alerted (RN-208) | Success |
-| A2 | 1 | The upgrade migration fails | The previous version stays installed and enabled (RN-207) | Failure |
+| A1 | — | The plugin keeps failing | It is disabled, and whoever manages plugins is told (RN-208) | Success |
+| A2 | 1 | The tables of the new version cannot be made | The previous version stays installed and enabled (RN-207) | Failure |
 
 ## Business rules
 

@@ -40,7 +40,7 @@
 pub mod conformance;
 pub mod declaration;
 
-pub use declaration::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind};
+pub use declaration::*;
 
 /// The name of the type, the prefix of every plugin of it: `activity_<name>`, package `kampus-activity-<name>`.
 pub const TYPE: &str = "activity";

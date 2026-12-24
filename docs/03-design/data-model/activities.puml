@@ -30,6 +30,14 @@ entity module_setting {
   course_module_id <<FK>>
   values
 }
+entity module_file {
+  course_module_id <<FK>>
+  file_id <<FK>>
+}
+entity content_file {
+  file_id <<FK>>
+  course_module_id <<FK>>
+}
 entity condition {
   id <<PK>>
   course_module_id <<FK>>
@@ -85,6 +93,8 @@ entity bin_item {
 
 course_module }o--|| activity_type
 module_setting }o--|| course_module
+module_file }o--|| course_module
+content_file }o--|| course_module
 condition }o--|| course_module
 condition }o--o| condition : parent
 condition_date }o--|| condition

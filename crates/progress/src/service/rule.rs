@@ -125,6 +125,19 @@ impl Progress {
     /// Records what a person did on a course module and evaluates their state.
     async fn record(&self, module: ModuleId, account: PrincipalId, signal: Signal) -> Result<ActivityState> {
         let mut tx = self.db.begin().await?;
+        let found = self.record_in(&mut tx, module, account, signal).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(found)
+    }
+
+    /// Records what a person did on a course module and evaluates their state, in a transaction of the caller.
+    async fn record_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        module: ModuleId,
+        account: PrincipalId,
+        signal: Signal,
+    ) -> Result<ActivityState> {
         sqlx::query(sql(format!(
             "insert into {} (course_module_id, account_id, kind) values ($1, $2, $3) on conflict do nothing",
             self.table("signal")
@@ -132,12 +145,10 @@ impl Progress {
         .bind(module.as_uuid())
         .bind(account.as_uuid())
         .bind(signal.code())
-        .execute(&mut *tx)
+        .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        let found = self.evaluate_in(&mut tx, module, account, signal.code()).await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(found)
+        self.evaluate_in(conn, module, account, signal.code()).await
     }
 
     /// A person viewed a course module. It is meant for the module that shows the activity, which has
@@ -158,6 +169,56 @@ impl Progress {
     /// `not_found` for an unknown course module.
     pub async fn notify_submission(&self, module: ModuleId, account: PrincipalId) -> Result<ActivityState> {
         self.record(module, account, Signal::Submit).await
+    }
+
+    /// As [`Progress::notify_submission`], in the transaction that keeps what the person submitted.
+    ///
+    /// # Errors
+    ///
+    /// As [`Progress::notify_submission`].
+    pub async fn notify_submission_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        module: ModuleId,
+        account: PrincipalId,
+    ) -> Result<ActivityState> {
+        self.record_in(conn, module, account, Signal::Submit).await
+    }
+
+    /// Takes a submission back in the transaction that takes away what the person submitted, as when they withdraw an
+    /// answer.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course module.
+    pub async fn withdraw_submission_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        module: ModuleId,
+        account: PrincipalId,
+    ) -> Result<ActivityState> {
+        self.take_back_in(conn, module, account, Signal::Submit).await
+    }
+
+    /// Takes back something a person did on a course module and evaluates their state.
+    async fn take_back_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        module: ModuleId,
+        account: PrincipalId,
+        signal: Signal,
+    ) -> Result<ActivityState> {
+        sqlx::query(sql(format!(
+            "delete from {} where course_module_id = $1 and account_id = $2 and kind = $3",
+            self.table("signal")
+        )))
+        .bind(module.as_uuid())
+        .bind(account.as_uuid())
+        .bind(signal.code())
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        self.evaluate_in(conn, module, account, "unmark").await
     }
 
     /// The actor opens a course module they see. A guest leaves no trace of it.
@@ -207,16 +268,7 @@ impl Progress {
             return self.record(module, person, Signal::Manual).await;
         }
         let mut tx = self.db.begin().await?;
-        sqlx::query(sql(format!(
-            "delete from {} where course_module_id = $1 and account_id = $2 and kind = 'manual'",
-            self.table("signal")
-        )))
-        .bind(module.as_uuid())
-        .bind(person.as_uuid())
-        .execute(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        let found = self.evaluate_in(&mut tx, module, person, "unmark").await?;
+        let found = self.take_back_in(&mut tx, module, person, Signal::Manual).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(found)
     }

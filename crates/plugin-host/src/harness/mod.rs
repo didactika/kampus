@@ -214,7 +214,7 @@ impl Platform for Harness {
             .filter(|(scope, ..)| *scope == origin.call.scope)
             .map(|(_, file, _)| file.clone())
             .collect();
-        files.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
+        files.sort_by_key(|f| f.id);
         Ok(after_one(files, after, |f| f.id, 200))
     }
 

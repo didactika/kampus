@@ -56,6 +56,12 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 | 22 | takes the name of another plugin, or the permissions of a module | its name starts everything it declares; an id belongs to its publisher, and a name to one plugin | module `plugins` |
 | 23 | cannot be removed | removing runs none of its code | module `plugins` |
 | 24 | fails again and again | each failure is recorded; after several in a row it is disabled and the administrators are told (RN-208) | module `plugins` |
+| 25 | is swapped between what the administrator read and what they grant | the grant repeats the digest of the package and the exact list of what it asks for; another package or another list is refused | module `plugins` |
+| 26 | was signed by a publisher that is trusted no more | the trust is checked again when it is granted, not only when it is uploaded | module `plugins` |
+| 27 | takes the place of a plugin that was removed, to find its settings and permissions | the id and the name of a removed plugin stay its own, and so does its publisher | module `plugins` |
+| 28 | is changed in the database after it was installed | the digest of the component is checked each time it is loaded; whoever writes in the database already has the campus | module `plugins` |
+| 29 | does something as the administrator who installs it | it prepares what it needs working for nobody | module `plugins` |
+| 30 | keeps the campus from starting with what it declares | the campus starts without what plugins declare when it does not go in, and says so in the log | — |
 
 ## What is left
 
@@ -63,4 +69,5 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 - **Data given on purpose.** A plugin with `read:people` and a host of the internet may send there what it reads: that is what it was granted. The administrator reads the reasons and the host before.
 - **Room in the database.** A plugin may fill its own tables, at the speed its limits allow. Administration shows how much each one takes.
 - **Time of other calls.** Side channels between plugins in the same process (speculation, time) are what the processor and Wasmtime leave; there is no secret of the server in the memory a plugin may address.
+- **Disabled on purpose.** A person who finds how to make a plugin fail may have it disabled for everybody. It is told, nothing is lost, and enabling it is one click; a page that fails for a day is worse.
 - **Texts that deceive.** A plugin may write "enter your password" in its view. Views have no field for passwords, and the page says which plugin draws it.

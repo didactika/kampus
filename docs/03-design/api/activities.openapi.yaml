@@ -22,6 +22,10 @@ paths:
     post: { summary: 'Move to a place in a section of the same course, taking its scope with it (RN-076)', responses: { '200': { description: Moved }, '422': { description: A section of another course } } }
   /api/v1/activities/course-modules/{course_module_id}/copy:
     post: { summary: 'Copy to a place in a section: settings and, for a file material, its file as a file of its own sharing the content (RN-090)', responses: { '201': { description: The copy } } }
+  /api/v1/activities/course-modules/{course_module_id}/reset:
+    post: { summary: 'Start an activity again: what people did goes, what teachers prepared stays (RN-236)', responses: { '200': { description: 'The course module' }, '403': { description: Without activities.module.manage }, '404': { description: Not found or not visible }, '409': { description: 'In the bin, or a grade of it is locked' } } }
+  /api/v1/activities/courses/{course_id}/overview:
+    get: { summary: 'What is told of each course module the caller may open: dates and limits that apply to them, where they stand, and how much was handed in and waits to be graded for whoever looks at it (RN-242)', responses: { '200': { description: 'Course modules, in the order of the course' }, '404': { description: 'The caller does not enter the course' } } }
   /api/v1/activities/course-modules/{course_module_id}/restore:
     post: { summary: 'Bring back from the recycle bin to its section and place (RN-088)', responses: { '200': { description: Restored }, '409': { description: 'Not in the bin, or its section was deleted' } } }
   /api/v1/activities/course-modules/{course_module_id}/file:

@@ -36,9 +36,13 @@
 //! from the generated registry, in the order of the module table of the architecture. `kampus-db` adds
 //! its own steps first.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
-use kampus_db::ModuleSteps;
+use async_trait::async_trait;
+use kampus_common::{ErrorKind, Result};
+use kampus_db::{Database, ModuleSteps};
+use kampus_module::Module;
+use kampus_plugins::Declarer;
 
 use crate::wiring::registry::MODULES;
 
@@ -48,58 +52,97 @@ pub static SCHEMAS: LazyLock<Vec<ModuleSteps>> =
 
 /// Brings what the modules of this build declare into the database at start-up: permissions and role
 /// templates, with the values of every module for each template merged, event types and listeners, settings, and job
-/// types and schedules.
+/// types and schedules. What the installed plugins declare goes with them, since each kind of declaration is one list of
+/// everything the campus has; when it does not go in, the campus starts without it. It is told again while the plugins
+/// change meanwhile, so the last one who tells always tells what there is.
 ///
 /// # Errors
 ///
 /// The errors of [`kampus_access::Access::sync`] and [`kampus_tasks::Tasks::sync_declarations`].
-pub async fn sync_declarations(db: &kampus_db::Database) -> kampus_common::Result<()> {
+pub async fn sync_declarations(db: &Database) -> Result<()> {
+    let mut modules = everything(db).await?;
+    loop {
+        match declare(db, &modules).await {
+            Err(error) if error.kind() != ErrorKind::Unavailable && modules.len() > MODULES.len() => {
+                tracing::error!(%error, "what the plugins declare was left out: the campus could not take it");
+                return declare(db, MODULES).await;
+            }
+            done => done?,
+        }
+        let now = everything(db).await?;
+        if now.len() == modules.len() && now.iter().zip(&modules).all(|(a, b)| std::ptr::eq(*a, *b)) {
+            return Ok(());
+        }
+        modules = now;
+    }
+}
+
+/// The modules of this build and the plugins installed on the campus.
+async fn everything(db: &Database) -> Result<Vec<&'static Module>> {
+    let mut modules = MODULES.to_vec();
+    modules.extend(kampus_plugins::declared(db, MODULES).await?);
+    Ok(modules)
+}
+
+/// Tells what the modules of a campus declare again when its plugins change.
+#[derive(Debug, Clone)]
+pub struct Declarations(pub Database);
+
+#[async_trait]
+impl Declarer for Declarations {
+    async fn declare(&self) -> Result<()> {
+        sync_declarations(&self.0).await
+    }
+}
+
+/// Brings what some modules declare into the database.
+async fn declare(db: &Database, modules: &[&Module]) -> Result<()> {
     use kampus_common::Clock;
-    kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock))
-        .sync_modules(MODULES)
+    kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock))
+        .sync_modules(modules)
         .await?;
     kampus_events::Events::new(db.clone())
-        .sync_declarations(MODULES)
+        .sync_declarations(modules)
         .await?;
     kampus_settings::Settings::new(
         db.clone(),
-        kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock)),
+        kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock)),
     )
-    .sync_declarations(MODULES)
+    .sync_declarations(modules)
     .await?;
     kampus_customise::Customise::new(
         db.clone(),
-        kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock)),
+        kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock)),
     )
-    .sync_declarations(MODULES)
+    .sync_declarations(modules)
     .await?;
     kampus_files::Files::new(
         db.clone(),
-        kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock)),
+        kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock)),
         None,
         [0; 32],
         String::new(),
     )
-    .sync_declarations(MODULES)
+    .sync_declarations(modules)
     .await?;
     {
-        let access = kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock));
+        let access = kampus_access::Access::new(db.clone(), Arc::new(kampus_common::SystemClock));
         let courses = kampus_courses::Courses::new(
             db.clone(),
             access.clone(),
-            std::sync::Arc::new(kampus_common::SystemClock),
-            std::sync::Arc::new(kampus_courses::CampusMembers),
+            Arc::new(kampus_common::SystemClock),
+            Arc::new(kampus_courses::CampusMembers),
         );
         let files = kampus_files::Files::new(db.clone(), access.clone(), None, [0; 32], String::new());
         kampus_activities::Activities::new(db.clone(), access, courses, files)
-            .sync_declarations(MODULES)
+            .sync_declarations(modules)
             .await?;
     }
     kampus_notify::Notify::new(db.clone())
-        .sync_declarations(MODULES)
+        .sync_declarations(modules)
         .await?;
     kampus_tasks::Tasks::new(db.clone())
-        .sync_declarations(MODULES, kampus_common::SystemClock.now())
+        .sync_declarations(modules, kampus_common::SystemClock.now())
         .await
 }
 

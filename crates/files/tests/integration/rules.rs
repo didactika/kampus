@@ -40,6 +40,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{AdapterSettings, ErrorKind};
+use kampus_files::FileId;
 use kampus_files::service::serve::Part;
 
 use crate::world::{png, who, world};
@@ -154,6 +155,23 @@ async fn content_is_stored_once_and_read_by_its_uploader_until_it_is_attached() 
     tx.commit().await.unwrap();
     assert_eq!(w.count("select ref_count::bigint from {s}.blob").await, 0);
     assert_eq!(w.count("select count(*) from {s}.trash").await, 1);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn several_files_are_linked_at_once_without_those_the_person_may_not_read() {
+    let w = world().await;
+    let f = &w.files;
+    let mine = w.upload("notes.txt", b"the notes").await;
+    let asked = [mine.id, FileId::generate()];
+    let links = f.signed_urls(&w.ana, &asked, &w.services).await.unwrap();
+    assert_eq!(links.len(), 1);
+    assert_eq!((links[0].file, links[0].name.as_str()), (mine.id, "notes.txt"));
+    assert!(links[0].link.url.contains(&mine.id.to_string()));
+    assert_eq!(f.signed_urls(&w.bea, &asked, &w.services).await.unwrap(), []);
+    let many = vec![mine.id; 101];
+    let refused = f.signed_urls(&w.ana, &many, &w.services).await.unwrap_err();
+    assert_eq!(refused.code(), "files.too_many");
     w.drop().await;
 }
 

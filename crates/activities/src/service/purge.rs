@@ -32,14 +32,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Purging: course modules whose time in the recycle bin ended are removed for good with their files; one
+//! Purging: course modules whose time in the recycle bin ended are removed for good with their files and what their type keeps of them; one
 //! that cannot be removed keeps its place in the bin with the reason, so teachers see it, and the next run
 //! tries again.
 
 use kampus_common::Result;
+use kampus_courses::CourseId;
 use kampus_files::FileId;
+use kampus_module::ServiceContext;
 use sqlx::Row;
 
+use super::lifecycle::Around;
 use crate::{Activities, ModuleId, sql};
 
 /// What a purge did.
@@ -59,7 +62,7 @@ impl Activities {
     ///
     /// `unavailable` when the database fails while listing; a course module that fails is recorded, not
     /// returned.
-    pub async fn purge(&self) -> Result<Purged> {
+    pub async fn purge(&self, services: &ServiceContext) -> Result<Purged> {
         let due: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select course_module_id from {} where expires_at < now()
              order by error is not null, expires_at limit 200",
@@ -70,7 +73,10 @@ impl Activities {
         .map_err(kampus_db::classify)?;
         let mut purged = Purged::default();
         for id in due {
-            match self.remove_for_good(ModuleId::from_uuid(id)).await {
+            match self
+                .remove_for_good(ModuleId::from_uuid(id), None, services)
+                .await
+            {
                 Ok(()) => purged.removed += 1,
                 Err(error) => {
                     purged.failed += 1;
@@ -96,7 +102,12 @@ impl Activities {
     ///
     /// `not_found` (`activities.not_in_bin`) for a course module that is not in the bin, `permission_denied`
     /// without the permission.
-    pub async fn empty_from_bin(&self, actor: &kampus_access::Actor, id: ModuleId) -> Result<()> {
+    pub async fn empty_from_bin(
+        &self,
+        actor: &kampus_access::Actor,
+        id: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<()> {
         let scope: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select m.scope_id from {} b join {} m on m.id = b.course_module_id where b.course_module_id = $1",
             self.table("bin_item"),
@@ -114,13 +125,32 @@ impl Activities {
                 kampus_access::ScopeId::from_uuid(scope),
             )
             .await?;
-        self.remove_for_good(id).await
+        self.remove_for_good(id, super::principal(actor), services).await
     }
 
-    /// Removes a course module with its scope and its file, in one transaction.
-    async fn remove_for_good(&self, id: ModuleId) -> Result<()> {
+    /// Removes a course module with its scope, its files and what its type keeps of it, in one transaction.
+    async fn remove_for_good(
+        &self,
+        id: ModuleId,
+        actor: Option<uuid::Uuid>,
+        services: &ServiceContext,
+    ) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let module = self.stored_in(&mut tx, id, true).await?;
+        let course: uuid::Uuid = sqlx::query_scalar(sql(format!(
+            "select course_id from {} where course_module_id = $1",
+            self.table("bin_item")
+        )))
+        .bind(id.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        let around = Around {
+            course: CourseId::from_uuid(course),
+            actor,
+            services,
+        };
+        self.tell_in(&mut tx, &module, around, |h| h.deleted).await?;
         let file: Option<uuid::Uuid> = sqlx::query(sql(format!(
             "select file_id from {} where course_module_id = $1",
             self.table("module_file")
@@ -131,6 +161,9 @@ impl Activities {
         .map_err(kampus_db::classify)?
         .map(|r| r.get("file_id"));
         if let Some(file) = file {
+            self.files.detach_in(&mut tx, FileId::from_uuid(file)).await?;
+        }
+        for file in self.content_files_of_in(&mut tx, id).await? {
             self.files.detach_in(&mut tx, FileId::from_uuid(file)).await?;
         }
         self.publish_in(&mut tx, crate::events::MODULE_PURGED, &module, None)

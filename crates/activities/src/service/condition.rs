@@ -233,20 +233,7 @@ impl Activities {
         .await
         .map_err(kampus_db::classify)?;
         if let Some(conditions) = &conditions {
-            let root = uuid::Uuid::now_v7();
-            sqlx::query(sql(format!(
-                "insert into {} (id, {column}, operator, kind, show_when_unmet) values ($1, $2, $3, $4, $5)",
-                self.table("condition")
-            )))
-            .bind(root)
-            .bind(id)
-            .bind(conditions.tree.operator.as_str())
-            .bind(conditions.tree.kind.as_deref())
-            .bind(conditions.show_when_unmet)
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
-            self.write_node(&mut tx, root, &conditions.tree, course, services)
+            self.write_tree_in(&mut tx, target, conditions, course, services)
                 .await?;
         }
         let (module, section) = match target {
@@ -266,6 +253,33 @@ impl Activities {
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.stored_conditions(target, services).await
+    }
+
+    /// Writes the access conditions of something that has none.
+    pub(super) async fn write_tree_in(
+        &self,
+        conn: &mut PgConnection,
+        target: Restricted,
+        conditions: &Conditions,
+        course: CourseId,
+        services: &ServiceContext,
+    ) -> Result<()> {
+        let (column, id) = Self::root_of(target);
+        let root = uuid::Uuid::now_v7();
+        sqlx::query(sql(format!(
+            "insert into {} (id, {column}, operator, kind, show_when_unmet) values ($1, $2, $3, $4, $5)",
+            self.table("condition")
+        )))
+        .bind(root)
+        .bind(id)
+        .bind(conditions.tree.operator.as_str())
+        .bind(conditions.tree.kind.as_deref())
+        .bind(conditions.show_when_unmet)
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        self.write_node(conn, root, &conditions.tree, course, services)
+            .await
     }
 
     /// Writes the children of a node, or the leaf it is, depth first.
@@ -392,7 +406,7 @@ impl Activities {
     }
 
     /// The tree on something as it would be given again, with the leaves that broke marked.
-    async fn stored_conditions(
+    pub(super) async fn stored_conditions(
         &self,
         target: Restricted,
         services: &ServiceContext,

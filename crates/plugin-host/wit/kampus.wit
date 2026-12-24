@@ -331,7 +331,7 @@ interface files {
     size: u64,
   }
 
-  /// The files of the plugin in the scope of the call, by name: at most 200, after one of them.
+  /// The files of the plugin in the scope of the call, oldest first: at most 200, after one of them.
   find: func(after: option<uuid>) -> result<list<file>, problem>;
 
   /// The content of a file, of 1 MiB at most.

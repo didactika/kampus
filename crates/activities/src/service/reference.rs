@@ -40,6 +40,7 @@ use kampus_access::{Actor, ScopeId};
 use kampus_common::Result;
 use kampus_courses::{Place, SectionId};
 use kampus_db::references::{ExternalReference, References};
+use kampus_module::ServiceContext;
 
 use crate::permissions::MODULE_MANAGE;
 use crate::{Activities, Module, ModuleFields, ModuleId};
@@ -140,14 +141,25 @@ impl Activities {
         type_code: &str,
         reference: &ExternalReference,
         fields: ModuleFields,
+        services: &ServiceContext,
     ) -> Result<(Module, bool)> {
         let target = self.courses.section(section).await?;
         let campus = self.courses.course(target.course).await?.campus;
         match self.module_by_reference(campus, reference).await? {
-            Some(id) => Ok((self.update_module(actor, id, fields, None).await?, false)),
+            Some(id) => Ok((
+                self.update_module(actor, id, fields, None, services).await?,
+                false,
+            )),
             None => Ok((
-                self.create_module_with(actor, section, type_code, fields, Place::Last, Some(reference))
-                    .await?,
+                self.create_module_with(
+                    actor,
+                    section,
+                    type_code,
+                    fields,
+                    (Place::Last, Some(reference)),
+                    services,
+                )
+                .await?,
                 true,
             )),
         }
