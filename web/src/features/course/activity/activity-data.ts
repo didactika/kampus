@@ -43,7 +43,8 @@ import { optional } from "../../../api/server";
 import type { ActivityState, ActivityValues, CourseModule, CourseWithOwners, Requirement, Section, Tree } from "../../../api/types";
 import type { Translate } from "../../../i18n/translator";
 import { type ModuleType, typeIcon, typeName } from "../builder/types";
-import { type Mark, modulesOf, NO_RECORDS } from "../course-data";
+import { type Mark, modulesOf, NO_RECORDS, typesOf } from "../course-data";
+import { withPage } from "../inline";
 import type { ActivityFrameProps } from "./ActivityFrame";
 import { neighbours } from "./neighbours";
 import type { Names } from "./requirements";
@@ -78,7 +79,7 @@ export async function activityData(course: string, id: string, account: string, 
     optional<CourseModule | null>(`/activities/course-modules/${id}`, null),
     listing,
     listing.then((all) => modulesOf(course, all)),
-    optional<ModuleType[]>("/activities/types", []),
+    typesOf(),
     optional<ActivityState[] | null>(`/progress/courses/${course}/my-progress`, null),
     optional<readonly { readonly course_module: string }[]>(`/progress/courses/${course}/rules`, []),
     optional<Mark[]>(`/progress/courses/${course}/my-marks`, []),
@@ -104,7 +105,7 @@ export async function activityData(course: string, id: string, account: string, 
       state,
       marked: module.available ? (marks.find((m) => m.course_module === id)?.marked ?? null) : null,
       values,
-      ...neighbours(modules.flat(), id),
+      ...neighbours(withPage(types, modules).flat(), id),
     },
   };
 }

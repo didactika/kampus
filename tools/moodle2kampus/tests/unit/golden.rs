@@ -78,7 +78,7 @@ fn expected(part: &str) -> PathBuf {
 }
 
 /// The files under a folder, by path.
-fn kept(folder: &Path) -> BTreeMap<String, String> {
+pub(crate) fn kept(folder: &Path) -> BTreeMap<String, String> {
     let mut found = BTreeMap::new();
     let mut folders = vec![folder.to_owned()];
     while let Some(inside) = folders.pop() {
@@ -104,7 +104,7 @@ fn kept(folder: &Path) -> BTreeMap<String, String> {
 }
 
 /// Compares some files with those kept, or keeps them.
-fn compare(part: &str, files: &Files) {
+pub(crate) fn compare(part: &str, files: &Files) {
     let folder = expected(part);
     if std::env::var_os("MOODLE2KAMPUS_UPDATE").is_some() {
         if folder.exists() {
@@ -120,12 +120,12 @@ fn compare(part: &str, files: &Files) {
         now.keys().collect::<Vec<_>>(),
         "the files of {part}"
     );
-    for (path, text) in now {
-        assert!(
-            kept[&path] == text,
-            "{part}/{path} is not as it was kept:\n{text}"
-        );
-    }
+    let differ: Vec<String> = now
+        .into_iter()
+        .filter(|(path, text)| kept[path] != *text)
+        .map(|(path, text)| format!("{part}/{path} is not as it was kept:\n{text}"))
+        .collect();
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
 
 #[test]

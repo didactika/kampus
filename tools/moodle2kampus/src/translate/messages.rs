@@ -80,14 +80,7 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<Notifica
             channels = vec!["inbox", "email"];
         }
         if let Some(capability) = entry.value.get("capability").and_then(Value::text) {
-            context.notes.push(Note::check(
-                FILE,
-                entry.line,
-                format!(
-                    "{} was offered to whoever holds {capability}; a notification goes to whom the plugin sends it.",
-                    entry.key
-                ),
-            ));
+            context.notes.push(Note::check(FILE, entry.line, "These were offered to whoever holds a permission; a notification goes to whom the plugin sends it.").of(format!("{}: {capability}", entry.key)));
         }
         found.push(Notification {
             source: entry.key.clone(),

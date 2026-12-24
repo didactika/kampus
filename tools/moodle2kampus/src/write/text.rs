@@ -136,7 +136,7 @@ fn word(word: &str) -> String {
 }
 
 /// A whole number with `_` between its thousands.
-pub(super) fn whole(number: &impl ToString) -> String {
+pub(crate) fn whole(number: &impl ToString) -> String {
     let number = number.to_string();
     let digits = number.trim_start_matches('-');
     let mut text = String::new();
@@ -165,7 +165,7 @@ const TAKEN: &[&str] = &[
 ];
 
 /// The name of the constant of something a plugin declares.
-pub(super) fn constant(name: &str) -> String {
+pub(crate) fn constant(name: &str) -> String {
     let constant = crate::model::name::constant(name);
     if TAKEN.contains(&constant.as_str()) {
         constant + "_OWN"

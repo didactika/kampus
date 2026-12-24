@@ -99,7 +99,7 @@ const FILES: &[Operation] = &[
     Operation::get("/files/{id}", "A file the caller may read").returns::<crate::File>(),
     Operation::post(
         "/files/{id}/url",
-        "A signed link that reads the file for a few minutes",
+        "A signed link that reads the file for a few minutes; with `download=true`, one that always saves it",
     )
     .returns::<crate::SignedUrl>()
     .while_viewing(),
@@ -163,6 +163,14 @@ struct LinksBody {
     files: Vec<FileId>,
 }
 
+/// What a link is asked for.
+#[derive(Debug, Deserialize)]
+struct Asked {
+    /// Whether it saves the file, also when the browser could show it.
+    #[serde(default)]
+    download: bool,
+}
+
 /// The signature of a link.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct Link {
@@ -173,6 +181,9 @@ struct Link {
     /// The conversion it reads, such as `thumbnail`; the original when absent.
     #[serde(default)]
     kind: Option<String>,
+    /// Whether it saves the file, also when the browser could show it.
+    #[serde(default)]
+    download: bool,
 }
 
 /// Opens an upload.
@@ -263,12 +274,15 @@ async fn url(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(file): Path<String>,
+    Query(asked): Query<Asked>,
 ) -> ApiResult<Response> {
     let file: FileId = id(&file)?;
-    let link = shared
-        .files()?
-        .signed_url(&caller.actor, file, &shared.services)
-        .await?;
+    let files = shared.files()?;
+    let link = if asked.download {
+        files.download_url(&caller.actor, file, &shared.services).await?
+    } else {
+        files.signed_url(&caller.actor, file, &shared.services).await?
+    };
     Ok(Json(link).into_response())
 }
 
@@ -325,7 +339,11 @@ async fn content(
         )]
     });
     let data = files.read(&found, range).await?;
-    let disposition = headers::disposition(&found.file.name, &found.media_type);
+    let disposition = if link.download {
+        headers::attachment(&found.file.name)
+    } else {
+        headers::disposition(&found.file.name, &found.media_type)
+    };
     Ok((
         status,
         [

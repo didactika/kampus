@@ -53,7 +53,7 @@ import type { CourseModule, Section } from "../../../api/types";
 import { activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useAction } from "../../shell/useAction";
-import { addModule, changeModule, copyModule, deleteModule, deleteSection, moveModule, moveSection, restoreSection, saveSection } from "./builder-api";
+import { addModule, changeModule, copyModule, deleteModule, deleteSection, moveModule, moveSection, resetModule, restoreSection, saveSection } from "./builder-api";
 import { ModuleDialog, type ModuleTab } from "./ModuleDialog";
 import { ModuleRow } from "./ModuleRow";
 import { MoveDialog } from "./MoveDialog";
@@ -99,6 +99,7 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
   const [adding, setAdding] = useState<string | null>(null);
   const [asked, setAsked] = useState<SectionAsked | null>(null);
   const [moving, setMoving] = useState<CourseModule | null>(null);
+  const [resetting, setResetting] = useState<CourseModule | null>(null);
   const [removing, setRemoving] = useState<Section | null>(null);
   const [undone, setUndone] = useState<Section | null>(null);
 
@@ -121,6 +122,12 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
       setUndone(section);
     });
 
+  const reset = (module: CourseModule) =>
+    run(async () => {
+      await resetModule(module);
+      setResetting(null);
+    }, { done: t("builder.reset.done") });
+
   const move = (module: CourseModule, section: string) =>
     run(async () => {
       await moveModule(module, section, { at: "last" });
@@ -142,6 +149,7 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
         onAccess={() => setEditing({ module, tab: "access" })}
         onShow={(shown) => act(() => changeModule(module, { shown }), t("builder.module.saved"))}
         onCopy={() => act(() => copyModule(module, module.section), t("builder.copied"))}
+        onReset={() => setResetting(module)}
         onDelete={() => act(() => deleteModule(module), t("builder.binned"))}
         onUp={before && place("before", before)}
         onDown={after && place("after", after)}
@@ -240,6 +248,18 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
         refer={{ ...refer, modules: refer.modules.filter((m) => all.find((one) => one.id === m.id)?.section !== asked?.section?.id) }}
         onClose={() => setAsked(null)}
       />
+      <ConfirmDialog
+        open={resetting !== null}
+        title={t("builder.reset.title", { name: resetting?.title ?? "" })}
+        confirmLabel={t("builder.reset")}
+        cancelLabel={t("action.cancel")}
+        tone="danger"
+        busy={busy}
+        onConfirm={() => resetting && void reset(resetting)}
+        onClose={() => setResetting(null)}
+      >
+        {t("builder.reset.lead")}
+      </ConfirmDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("builder.section.delete.title", { name: removing ? nameOf(removing) : "" })}

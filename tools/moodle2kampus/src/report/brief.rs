@@ -66,7 +66,7 @@ pub(super) fn brief(
     estimate: &Estimate,
 ) -> Brief {
     Brief {
-        verdict: verdict(estimate),
+        verdict: verdict(model, form, estimate),
         ready: ready(model, form),
         lost: lost(analysis, model, written, form),
         developer: developer(analysis, model, written, estimate),
@@ -83,16 +83,25 @@ fn count(number: usize, one: &str, many: &str) -> Option<String> {
 }
 
 /// Whether it can be used.
-fn verdict(estimate: &Estimate) -> String {
+fn verdict(model: &Model, form: Form, estimate: &Estimate) -> String {
+    let kind = model.identity.kind;
+    let waits = if form == Form::Installable && !matches!(kind, "local" | "widget") {
+        format!(
+            "No campus can install it: installable plugins of the type {kind} do not run yet. Convert it as a native plugin, or \
+             wait for that type. "
+        )
+    } else {
+        String::new()
+    };
     if estimate.functions > estimate.functions_written || estimate.done < 95 {
         format!(
-            "The plugin cannot be used yet. About {} % of the work is done, and a developer needs between {} and {} hours \
+            "{waits}The plugin cannot be used yet. About {} % of the work is done, and a developer needs between {} and {} hours \
              for the rest.",
             estimate.done, estimate.hours_from, estimate.hours_to
         )
     } else {
         format!(
-            "The plugin is written. A developer needs up to {} hours to check it before people use it.",
+            "{waits}The plugin is written. A developer needs up to {} hours to check it before people use it.",
             estimate.hours_to.max(1)
         )
     }
@@ -159,7 +168,8 @@ fn lost(analysis: &Analysis, model: &Model, written: &Written, form: Form) -> Ve
         .iter()
         .chain(&written.notes)
         .filter(|n| n.state == NoteState::Left && n.file == "db/events.php")
-        .count();
+        .map(|n| n.list.len().max(1))
+        .sum();
     found.extend(count(
         deaf,
         "thing it did when something happened in the campus, which Kampus does not tell",

@@ -36,6 +36,7 @@ Result: **no open finding of high or medium severity**. Every finding below is f
 | Access control | Every route checks its permission in the scope of the record; lists filter by the scopes allowed before paging; view-as is read-only; frozen scopes refuse changes; decisions can be explained |
 | Input and output | Every query parameterised (sqlx); validation errors name fields and rules; problem details without internals, with a request id; JSON only |
 | Files | Read only by who sees what owns them; links signed for five minutes; content that could run is downloaded, never rendered, with `nosniff` and a sandboxing policy; optional malware scanning; quotas |
+| Addresses in courses | A link takes `https`, `http`, `mailto` and `tel` only, checked when it is written and when it is read; a site is shown inside a page only when the campus names it, in a frame with a policy for that site alone (DEC-099). The policy of the pages frames the campus itself and the store of its files, for PDF, and nothing else |
 | Secrets | Second-factor secrets sealed with XChaCha20-Poly1305 under the secret key of the installation; secrets only in variables or a file readable by Kampus; never logged |
 | Headers of pages | CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` |
 | Deployment | Images run as an unprivileged user; the Helm chart drops every capability, mounts a read-only root and runs with the default seccomp profile; only the proxy is published |

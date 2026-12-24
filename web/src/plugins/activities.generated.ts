@@ -35,9 +35,13 @@
 /** The activity plugins of this build, by code. Written by `scripts/collect-plugins.ts`; do not edit. */
 
 import type { ActivityPlugin } from "../host";
-
+import { activity as activity_folder } from "@kampus/activity-folder";
+import { activity as activity_label } from "@kampus/activity-label";
+import { activity as activity_link } from "@kampus/activity-link";
 
 /** Every type of activity a plugin shows; the page of one that is not here says so. */
 export const ACTIVITIES: Readonly<Record<string, ActivityPlugin>> = {
-
+  [activity_folder.code]: activity_folder,
+  [activity_label.code]: activity_label,
+  [activity_link.code]: activity_link,
 };

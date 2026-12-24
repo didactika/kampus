@@ -97,7 +97,8 @@ thead th { border-top: 0; color: var(--quiet); font-weight: 600; white-space: no
 .converted { color: var(--good); }
 .not_needed, .none { color: var(--quiet); }
 .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
-.notes li { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.notes > li { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.notes ul { margin: 0.375rem 0 0; padding-inline-start: 1.25rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
 .filters[hidden] { display: none; }
 .filters button { font: inherit; font-size: 0.875rem; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.25rem 0.75rem; min-height: 2rem; cursor: pointer; }

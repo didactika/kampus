@@ -36,7 +36,7 @@
 
 mod caches;
 mod declared;
-mod events;
+pub(crate) mod events;
 mod instance;
 mod messages;
 mod observers;
@@ -206,14 +206,11 @@ pub fn translate(
     let pieces = pieces::read(&context, &operations, &jobs, &listeners);
     let personal = privacy::read(&mut context, &mut texts, &tables);
     let caches = caches::read(&mut context);
-    let shown = shown::read(&mut context, &mut texts);
+    let shown = shown::read(&mut context, &mut texts, &tables);
     let mut views = templates::read(&mut context, &mut texts);
     let (strings, text_keys) = texts.write(&mut context, &identity.component);
     templates::name_texts(&mut views, &text_keys, &identity.component);
-    let mut notes = context.notes;
-    notes.sort_by(|a, b| (&a.file, a.line, a.state).cmp(&(&b.file, b.line, b.state)));
-    notes.dedup();
-    Ok(Model {
+    let mut model = Model {
         identity,
         tables,
         steps,
@@ -231,8 +228,10 @@ pub fn translate(
         strings,
         text_keys,
         views,
-        notes,
-    })
+        notes: Note::gathered(context.notes),
+    };
+    crate::logic::write(parsed, analysis, equivalences, &mut model);
+    Ok(model)
 }
 
 /// Reads the tables and their changes.
@@ -285,6 +284,32 @@ fn apart(name: String, class: &str, taken: impl Fn(&str) -> bool) -> String {
     unique
 }
 
+/// Tells of the other plugins: those it carries in its folders and those it needs.
+fn others(context: &mut Context<'_>) {
+    for other in &context.parsed.source.carried {
+        context.notes.push(Note::to_do(
+            &other.folder,
+            0,
+            format!(
+                "This folder has another plugin, {}: convert it on its own.",
+                other.component
+            ),
+        ));
+    }
+    for dependency in &context.analysis.plugin.dependencies {
+        context.notes.push(Note {
+            state: NoteState::Do,
+            file: "version.php".to_owned(),
+            line: 0,
+            text: format!(
+                "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
+                dependency.component
+            ),
+            list: Vec::new(),
+        });
+    }
+}
+
 /// Who the converted plugin is.
 fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
     let plugin = &context.analysis.plugin;
@@ -329,18 +354,9 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
         })
         .filter(|s| s.chars().count() <= 200)
         .unwrap_or_else(|| title.clone());
-    texts.name(about.unwrap_or(""), "about", &summary);
-    for dependency in &plugin.dependencies {
-        context.notes.push(Note {
-            state: NoteState::Do,
-            file: "version.php".to_owned(),
-            line: 0,
-            text: format!(
-                "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
-                dependency.component
-            ),
-        });
-    }
+    let same = if summary == title { title_key } else { "" };
+    texts.name(about.unwrap_or(same), "about", &summary);
+    others(context);
     let license = plugin.license.clone().unwrap_or_else(|| {
         context.notes.push(Note::to_do(
             "version.php",

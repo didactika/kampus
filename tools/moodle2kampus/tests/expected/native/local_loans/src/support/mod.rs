@@ -26,6 +26,34 @@ use uuid::Uuid;
 
 use crate::Loans;
 use crate::settings::caches::Kept;
+use kampus_module::Event;
+
+/// What an event says that something of it is, by its identifier.
+pub(crate) fn carried(event: &Event, field: &str) -> Result<Uuid> {
+    event
+        .payload
+        .get(field)
+        .and_then(Value::as_str)
+        .and_then(|text| Uuid::parse_str(text).ok())
+        .ok_or_else(|| Error::internal("local_loans.event_incomplete").with_param("field", field))
+}
+
+/// An instant some seconds after another one, or before it when they are negative, among those a date holds.
+pub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {
+    let first = time::OffsetDateTime::UNIX_EPOCH - time::Duration::days(719_162);
+    let moved = instant
+        .as_offset_date_time()
+        .saturating_add(time::Duration::seconds(seconds));
+    Timestamp::from_offset_date_time(moved.max(first))
+}
+
+/// The account of whoever asks.
+pub(crate) fn person(actor: &Actor) -> Result<Uuid> {
+    match actor {
+        Actor::Principal(principal) | Actor::ViewAs(principal, _) => Ok(principal.as_uuid()),
+        Actor::Visitor(_) => Err(Error::unauthenticated("local_loans.sign_in")),
+    }
+}
 
 /// The answer of a function nobody has written yet, with what it was in the plugin.
 pub(crate) fn waiting<T>(source: &str) -> std::future::Ready<Result<T>> {
@@ -89,6 +117,24 @@ impl Loans {
         self.courses
             .takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account))
             .await
+    }
+
+    /// Whether a setting is on in a scope.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown scope.
+    pub async fn setting_on(&self, key: &str, scope: ScopeId) -> Result<bool> {
+        Ok(self.setting(key, scope).await?.as_bool().unwrap_or_default())
+    }
+
+    /// The number of a setting in a scope.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown scope.
+    pub async fn setting_number(&self, key: &str, scope: ScopeId) -> Result<i64> {
+        Ok(self.setting(key, scope).await?.as_i64().unwrap_or_default())
     }
 
     /// The value of a setting in a scope, with that of what holds it when it has none.

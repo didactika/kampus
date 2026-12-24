@@ -39,7 +39,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { adminMap, pageOf, pagesOf, tabOf } from "../../src/features/admin/sections";
+import { adminMap, pageOf, pagesOf, settingHref, tabOf } from "../../src/features/admin/sections";
 import { TEXTS } from "../../src/i18n/generated/en";
 
 /** The addresses of the pages of a map. */
@@ -63,6 +63,16 @@ describe("the map of the administration", () => {
     expect(pages([], ["courses", "plugin_x"])).toEqual(["/admin/settings/courses", "/admin/settings/plugin_x"]);
     const tabs = (module: string) => adminMap([module], []).map((tab) => `${tab.id}/${tab.groups[0]?.id}`);
     expect(["identity", "records", "customise", "files", "plugin_x"].flatMap(tabs)).toEqual(["people/entry", "grades/grades", "appearance/look", "system/platform", "plugins/plugins"]);
+  });
+
+  it("leads once to the settings another page shows, and to their own page for whoever may not open that one", () => {
+    const display = { module: "records", group: "grades", key: "records.display" };
+    const both = adminMap(["records"], ["records.manage"]);
+    expect(pagesOf(both).map((page) => page.href)).toEqual(["/admin/courses/grading"]);
+    expect(settingHref(both, display)).toBe("/admin/courses/grading#records.display");
+    const settings = adminMap(["records"], []);
+    expect(pagesOf(settings).map((page) => page.href)).toEqual(["/admin/settings/records"]);
+    expect(settingHref(settings, display)).toBe("/admin/settings/records#records.display");
   });
 
   it("has its tabs always in the same order, and no page in two of them", () => {

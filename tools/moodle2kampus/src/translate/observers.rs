@@ -69,28 +69,31 @@ pub(super) fn read(context: &mut Context<'_>) -> Vec<Listener> {
             match context.equivalences.find(&format!("event:{event}")) {
                 Some(row) if !row.target.is_empty() => {
                     if row.state != State::Direct {
-                        context.notes.push(Note::check(
-                            FILE,
-                            entry.line,
-                            format!("{event} is {} now. {}", row.target, row.note),
-                        ));
+                        context.notes.push(
+                            Note::check(
+                                FILE,
+                                entry.line,
+                                "These are other events now: check that they come at the same moment.",
+                            )
+                            .of(format!("{event} is {}. {}", row.target, row.note)),
+                        );
                     }
                     row.target.split(", ").map(ToOwned::to_owned).collect()
                 }
                 Some(row) => {
-                    context.notes.push(Note::left(
-                        FILE,
-                        entry.line,
-                        format!("Nothing publishes {event}. {}", row.note),
-                    ));
+                    context
+                        .notes
+                        .push(Note::left(FILE, entry.line, "Nothing publishes these.").of(
+                            if row.note.is_empty() {
+                                event.clone()
+                            } else {
+                                format!("{event}: {}", row.note)
+                            },
+                        ));
                     Vec::new()
                 }
                 None => {
-                    context.notes.push(Note::to_do(
-                        FILE,
-                        entry.line,
-                        format!("{event} has no known equal: find the event of Kampus that says it, or do {handler} where it happens."),
-                    ));
+                    context.notes.push(Note::to_do(FILE, entry.line, "These have no known equal: find the event of Kampus that says it, or do it where it happens.").of(format!("{event}, for {handler}")));
                     Vec::new()
                 }
             }

@@ -110,6 +110,8 @@ pub type ActivityFuture<'c, T> = Pin<Box<dyn Future<Output = Result<T>> + Send +
 pub struct ModuleChange<'c> {
     /// The course module.
     pub module: Uuid,
+    /// Its scope, in which its files are counted.
+    pub scope: Uuid,
     /// Its course.
     pub course: Uuid,
     /// Its type.

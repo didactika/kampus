@@ -25,7 +25,7 @@
 //
 // @package   web/tests
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
@@ -58,6 +58,7 @@ describe("the settings of a type", () => {
     expect(rulesOf({ features: ["copy"] })).toEqual(["manual", "view"]);
     expect(rulesOf({ features: ["submissions"] })).toEqual(["manual", "view", "submit"]);
     expect(rulesOf({ features: ["grading", "submissions"] })).toEqual(["manual", "view", "submit", "grade", "pass"]);
+    expect(rulesOf({ features: ["inline"] })).toEqual(["manual"]);
     expect(rulesOf(undefined)).toHaveLength(5);
   });
 });

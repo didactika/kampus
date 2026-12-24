@@ -72,15 +72,15 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<Permissi
         let old = format!("{}:{short}", context.analysis.plugin.name);
         if matches!(short.as_str(), "addinstance" | "myaddinstance") {
             texts.forget(&old);
-            context.notes.push(Note::left(
-                FILE,
-                entry.line,
-                format!(
-                    "{} is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the \
-                     core.",
-                    entry.key
-                ),
-            ));
+            context.notes.push(
+                Note::left(
+                    FILE,
+                    entry.line,
+                    "These are not needed: whoever arranges a page or a course adds what it holds, with the \
+                 permissions of the core.",
+                )
+                .of(entry.key.clone()),
+            );
             continue;
         }
         let mut code = name::snake(&short);
@@ -94,14 +94,14 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<Permissi
         let risks = entry.value.get("riskbitmask").map_or_default(risks);
         let roles = roles(&entry.value);
         if let Some(from) = entry.text("clonepermissionsfrom") {
-            context.notes.push(Note::check(
-                FILE,
-                entry.line,
-                format!(
-                    "{} took its values from {from}; it has those of its archetypes.",
-                    entry.key
-                ),
-            ));
+            context.notes.push(
+                Note::check(
+                    FILE,
+                    entry.line,
+                    "These took their values from another; they have those of their archetypes.",
+                )
+                .of(format!("{} from {from}", entry.key)),
+            );
         }
         found.push(Permission {
             source: entry.key.clone(),

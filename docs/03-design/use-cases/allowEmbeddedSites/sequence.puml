@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Campus administrator" as a
+participant "kampus-api" as api
+participant "Setting activity_link.embed_sites" as svc
+database "materials schema + outbox" as db
+
+a -> api : Opens the settings of the campus and finds the sites shown inside a page
+api -> svc : request
+svc -> db : Shows the list, empty from the start
+a -> api : Writes a site per line, or a whole domain with *. before it, and saves
+api -> svc : request
+svc -> db : Keeps the list (RN-250); each link follows it the next time it is opened
+svc --> a : result
+@enduml

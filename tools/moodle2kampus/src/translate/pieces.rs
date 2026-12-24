@@ -32,10 +32,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The pieces of logic that what is declared calls: the function of each operation, job and listener.
+//! The pieces of logic of a plugin: the function of each operation, job and listener, and the rest of its own code.
 
 use super::Context;
-use crate::model::{Caller, Job, Listener, Operation, Piece, name};
+use crate::analysis::Role;
+use crate::model::{Caller, Job, Listener, Logic, Operation, Piece, name};
+use crate::php::{ClassKind, Function};
+
+/// The names the service keeps for what it asks Kampus for.
+const TAKEN: &[&str] = &[
+    "access",
+    "cache",
+    "clock",
+    "clone",
+    "course_scope",
+    "courses",
+    "db",
+    "erase",
+    "forget",
+    "held",
+    "keep",
+    "kept",
+    "may",
+    "new",
+    "notify",
+    "now",
+    "platform",
+    "publish",
+    "publish_in",
+    "require",
+    "setting",
+    "setting_number",
+    "setting_on",
+    "setting_text",
+    "table",
+    "takes_part",
+    "tell",
+];
 
 /// Names the piece each declaration calls.
 pub(super) fn read(
@@ -110,7 +143,102 @@ pub(super) fn read(
             },
         );
     }
+    code(context, &mut found);
     found
+}
+
+/// Names the pieces nothing declares: the functions and the methods of the code of the plugin that the platform does not
+/// call by its name.
+fn code(context: &Context<'_>, found: &mut Vec<Piece>) {
+    let analysis = context.analysis;
+    let is_logic = |path: &str| {
+        analysis
+            .files
+            .iter()
+            .any(|f| f.path == path && f.role == Role::Logic)
+    };
+    let prefixes = analysis.plugin.function_prefixes();
+    for (path, file) in context.parsed.php.iter().filter(|(path, _)| is_logic(path)) {
+        for function in &file.functions {
+            let called = analysis
+                .functions
+                .iter()
+                .any(|f| f.file == *path && f.name == function.name && f.callback.is_some());
+            if called || found.iter().any(|p| p.source == function.name) {
+                continue;
+            }
+            let short = prefixes
+                .iter()
+                .find_map(|p| function.name.strip_prefix(p.as_str()))
+                .unwrap_or(&function.name);
+            let module = module_of_file(path);
+            add(context, found, own("", function, &module, short));
+        }
+        for class in &file.classes {
+            let foreign = class.extends.as_ref().is_some_and(|e| context.class(e).is_none());
+            if class.kind != ClassKind::Class || foreign {
+                continue;
+            }
+            let module = module(&class.name);
+            for method in &class.methods {
+                let source = format!("{}::{}", class.full_name, method.name);
+                let is_magic = method.name.starts_with("__");
+                if method.is_abstract
+                    || is_magic
+                    || found.iter().any(|p| p.source.eq_ignore_ascii_case(&source))
+                {
+                    continue;
+                }
+                add(
+                    context,
+                    found,
+                    own(&class.full_name, method, &module, &method.name),
+                );
+            }
+        }
+    }
+}
+
+/// A piece of the code of the plugin.
+fn own<'w>(class: &'w str, function: &'w Function, module: &'w str, named: &str) -> Wanted<'w> {
+    let summary = function
+        .doc
+        .as_ref()
+        .map_or_default(|d| d.first_sentence().trim_end_matches('.').to_owned());
+    let named = name::snake(named);
+    Wanted {
+        class,
+        method: &function.name,
+        module,
+        summary: if summary.is_empty() {
+            name::sentence(&named.replace('_', " "))
+        } else {
+            summary
+        },
+        name: named,
+        caller: Caller::Plugin,
+    }
+}
+
+/// The file of the service for the functions of a file: its name without the word that says it is a library.
+fn module_of_file(path: &str) -> String {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    let stem = file.split('.').next().unwrap_or(file);
+    let stem = match stem {
+        "lib" | "locallib" => "library",
+        other => other.strip_suffix("lib").unwrap_or(other).trim_end_matches('_'),
+    };
+    module(stem)
+}
+
+/// The file of the service with a name, which is not one of those that are there already.
+fn module(named: &str) -> String {
+    let named = name::free(name::snake(named));
+    if matches!(named.as_str(), "operations" | "jobs" | "listeners") {
+        named + "_code"
+    } else {
+        named
+    }
 }
 
 /// The name of the piece a listener calls.
@@ -139,8 +267,14 @@ struct Wanted<'w> {
 /// Adds a piece with a name of its own.
 fn add(context: &Context<'_>, found: &mut Vec<Piece>, wanted: Wanted<'_>) {
     let mut name = name::free(wanted.name);
-    while found.iter().any(|p| p.name == name) {
-        name = format!("{}_{name}", wanted.module.trim_end_matches('s'));
+    let before = match wanted.module {
+        "operations" => "operation",
+        "jobs" => "job",
+        "listeners" => "listener",
+        other => other,
+    };
+    while TAKEN.contains(&name.as_str()) || found.iter().any(|p| p.name == name) {
+        name = format!("{before}_{name}");
     }
     let place = context
         .method(wanted.class, wanted.method)
@@ -166,5 +300,6 @@ fn add(context: &Context<'_>, found: &mut Vec<Piece>, wanted: Wanted<'_>) {
         name,
         summary: wanted.summary,
         caller: wanted.caller,
+        logic: Logic::default(),
     });
 }

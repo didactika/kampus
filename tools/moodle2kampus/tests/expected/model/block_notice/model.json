@@ -65,7 +65,13 @@
       "state": "left",
       "file": "db/access.php",
       "line": 11,
-      "text": "block/notice:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core."
+      "text": "These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.",
+      "list": [
+        {
+          "line": 11,
+          "text": "block/notice:addinstance"
+        }
+      ]
     },
     {
       "state": "do",

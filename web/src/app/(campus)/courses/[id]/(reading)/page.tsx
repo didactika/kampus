@@ -69,7 +69,7 @@ const COURSE_PAGE = "courses.course";
 
 /** The page of a course until its teachers arrange their own: the content, and beside it the progress and the grades. Its summary and its dates are in its cover. */
 const DEFAULT_COURSE: readonly Placement[] = [
-  { widget: CONTENT_WIDGET, x: 0, y: 0, w: 8, h: 10, settings: { collapsed: false }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: CONTENT_WIDGET, x: 0, y: 0, w: 8, h: 10, settings: { collapsed: false }, pinned: false, locked: false, held: false, grows: true, permission: null },
   { widget: "widget_course_progress", x: 8, y: 0, w: 4, h: 3, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
   { widget: "widget_course_grades", x: 8, y: 3, w: 4, h: 4, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
   { widget: "widget_upcoming", x: 8, y: 7, w: 4, h: 4, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
@@ -126,7 +126,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
   const [widgets, editor] = await Promise.all([renderWidgets(placements, context, language, grid.row), can.has("activities.module.manage") ? editorData(id) : null]);
   return (
     <>
-      <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().length} />
+      <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().filter((one) => data.inline[one.id] === undefined).length} />
       {asked.edit !== undefined ? <EditModeOn /> : null}
       {outside ? <CourseDoor door={outside} reading={data.course.guest} /> : null}
       <ArrangedPage

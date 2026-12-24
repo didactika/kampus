@@ -37,7 +37,7 @@
  * The content security policy of every page: scripts and style sheets only from the client itself or carrying the
  * nonce of the request, no plugins, no framing, forms and links to the API of the same origin. Inline style
  * attributes stay allowed, since the components of the design system set some; they cannot run code. Images may
- * come from any secure address, as a theme can point its icons and brand images elsewhere, and images and media from
+ * come from any secure address, as a theme can point its icons and brand images elsewhere, and images, media and documents from
  * the public address of the store of files, which signs the links to them, even when it is not secure, as a local
  * installation has it.
  */
@@ -65,6 +65,7 @@ export function contentSecurityPolicy(nonce: string, development = false, storag
     "style-src-attr": ["'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https:", ...(store ? [store] : [])],
     "media-src": ["'self'", "blob:", ...(store ? [store] : [])],
+    "frame-src": ["'self'", ...(store ? [store] : [])],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(development ? ["ws:"] : [])],
     "worker-src": ["'self'"],

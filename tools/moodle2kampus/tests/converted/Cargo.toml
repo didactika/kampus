@@ -52,9 +52,13 @@ kampus-common.workspace = true
 kampus-courses = { path = "../../../../crates/courses" }
 kampus-db.workspace = true
 kampus-events = { path = "../../../../crates/events" }
+kampus-files = { path = "../../../../crates/files" }
 kampus-identity = { path = "../../../../crates/identity" }
+kampus-local-loans = { path = "../expected/native/local_loans" }
 kampus-module.workspace = true
+kampus-notify = { path = "../../../../crates/notify" }
 kampus-server = { path = "../../../../crates/server" }
+kampus-settings = { path = "../../../../crates/settings" }
 serde_json.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true

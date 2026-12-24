@@ -60,3 +60,7 @@ RF-004,UC-058,shareCustomisation,docs/02-analysis/use-cases/shareCustomisation,d
 RF-009,UC-059,openHelp,docs/02-analysis/use-cases/openHelp,docs/03-design/use-cases/openHelp,web/src/features/navigation/help.ts,web/tests/unit/help.test.ts
 RF-009,UC-060,takeGuidedTour,docs/02-analysis/use-cases/takeGuidedTour,docs/03-design/use-cases/takeGuidedTour,,
 RF-053,UC-061,resetActivity,docs/02-analysis/use-cases/resetActivity,docs/03-design/use-cases/resetActivity,crates/activities/src/service/reset.rs,crates/activities/tests
+RF-052,UC-062,manageFolder,docs/02-analysis/use-cases/manageFolder,docs/03-design/use-cases/manageFolder,crates/activity/plugins/folder/src/service/edit.rs,crates/activity/plugins/folder/tests
+RF-052,UC-063,readFolder,docs/02-analysis/use-cases/readFolder,docs/03-design/use-cases/readFolder,crates/activity/plugins/folder/src/service/archive.rs,crates/activity/plugins/folder/tests
+RF-052,UC-064,openLink,docs/02-analysis/use-cases/openLink,docs/03-design/use-cases/openLink,crates/activity/plugins/link/src/service/mod.rs,crates/activity/plugins/link/tests
+RF-052,UC-065,allowEmbeddedSites,docs/02-analysis/use-cases/allowEmbeddedSites,docs/03-design/use-cases/allowEmbeddedSites,crates/activity/plugins/link/src/settings/campus.rs,crates/activity/plugins/link/tests

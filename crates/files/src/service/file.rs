@@ -60,15 +60,9 @@ impl Files {
     ///
     /// `unavailable` when the database fails.
     pub async fn files_among(&self, ids: &[FileId]) -> Result<Vec<File>> {
-        let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} f where f.id = any($1) order by f.id",
-            self.table("file")
-        )))
-        .bind(ids.iter().map(FileId::as_uuid).collect::<Vec<_>>())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows.iter().map(file).collect())
+        let ids: Vec<uuid::Uuid> = ids.iter().map(FileId::as_uuid).collect();
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.stored_among_in(&mut conn, &ids).await
     }
 
     /// A file as stored, whoever asks, read on a connection the caller holds.
@@ -283,6 +277,27 @@ impl Files {
         .await
         .map_err(kampus_db::classify)?;
         Ok(rows.iter().map(file).collect())
+    }
+
+    /// Gives a file another name, for the module that keeps it: it is saved with the new one from then on.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown file.
+    pub async fn rename_in(&self, conn: &mut PgConnection, id: FileId, name: &str) -> Result<()> {
+        let renamed = sqlx::query(sql(format!(
+            "update {} set name = $2 where id = $1",
+            self.table("file")
+        )))
+        .bind(id.as_uuid())
+        .bind(name)
+        .execute(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        if renamed.rows_affected() == 0 {
+            return Err(Error::not_found("files.file_not_found"));
+        }
+        Ok(())
     }
 
     /// Writes the row of a file with the content of another, and tells which content it is.
