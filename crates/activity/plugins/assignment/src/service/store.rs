@@ -233,7 +233,7 @@ impl Assignments {
             .collect())
     }
 
-    /// Writes down something that happened to a piece of work.
+    /// Writes down something that happened to a piece of work, after everything there is, also when the clock went back.
     pub(super) async fn note_in(
         &self,
         conn: &mut PgConnection,
@@ -242,9 +242,10 @@ impl Assignments {
         noted: Noted,
     ) -> Result<()> {
         sqlx::query(sql(format!(
-            "insert into {} (id, submission_id, what, by_id, happened_at, grade_before, grade_after, note)
-             values ($1, $2, $3, $4, clock_timestamp(), $5, $6, $7)",
-            self.table("history")
+            "insert into {t} (id, submission_id, what, by_id, happened_at, grade_before, grade_after, note)
+             select $1, $2, $3, $4, greatest(clock_timestamp(), max(h.happened_at) + interval '1 microsecond'), $5, $6, $7
+             from {t} h where h.submission_id = $2",
+            t = self.table("history")
         )))
         .bind(Uuid::now_v7())
         .bind(submission)
