@@ -110,9 +110,12 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
     }
 }
 
-/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and a choice
-/// with an option.
-async fn plugins(site: &Site, admin: &str, section: &str) -> [(&'static str, String); 5] {
+/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
+/// with an option, and a survey somebody answered.
+async fn plugins(
+    site: &Site,
+    (admin, section, answerer): (&str, &str, &str),
+) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
@@ -145,12 +148,51 @@ async fn plugins(site: &Site, admin: &str, section: &str) -> [(&'static str, Str
         "settings": { "options": [{ "id": option, "text": "Monday", "places": 0 }] },
     });
     let choice = made(site, admin, &place, choice).await;
-    [
+    let survey = survey(site, admin, (&place, answerer)).await;
+    let mut ids = vec![
         ("links", link),
         ("folders", folder),
         ("entry", inside),
         ("choices", choice),
         ("option", option.to_owned()),
+    ];
+    ids.extend(survey);
+    ids
+}
+
+/// A survey with names and a question, which somebody answered and whose questions are kept to be used again.
+async fn survey(
+    site: &Site,
+    admin: &str,
+    (place, answerer): (&str, &str),
+) -> [(&'static str, String); 4] {
+    let question = "018f0000-0000-7000-8000-000000000002";
+    let survey = json!({
+        "type": "activity_survey",
+        "title": "How is the course going?",
+        "settings": { "anonymous": false },
+    });
+    let survey = made(site, admin, place, survey).await;
+    let path = format!("/activity_survey/surveys/{survey}");
+    let asked = json!({ "questions": [{ "id": question, "kind": "text", "text": "What would you change?" }] });
+    done(site, admin, Method::PUT, &format!("{path}/questions"), Some(asked)).await;
+    let templates = format!("{path}/templates");
+    let read = done(site, admin, Method::GET, &templates, None).await;
+    let kept = json!({ "name": "End of term", "scope": read["places"][0]["scope"] });
+    done(site, admin, Method::POST, &templates, Some(kept)).await;
+    let schema = site.db.prefix().schema("activity_survey");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.\"response\" (id, course_module_id, account_id, submitted_at)
+         values (gen_random_uuid(), '{survey}', '{answerer}', now())"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    [
+        ("surveys", survey),
+        ("question", question.to_owned()),
+        ("response", first(site, "activity_survey", "response").await),
+        ("template", first(site, "activity_survey", "template").await),
     ]
 }
 
@@ -185,7 +227,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         json!({ "type": "activities.file", "title": "Syllabus" }),
     )
     .await;
-    let plugins = plugins(site, admin, &section).await;
+    let plugins = plugins(site, (admin, &section, &account)).await;
     let (file, upload) = uploaded(site, admin, "activities.material", b"syllabus").await;
     done(
         site,

@@ -65,6 +65,7 @@ kampus-calendar = { path = "../calendar" }
 kampus-privacy = { path = "../privacy" }
 kampus-plugins = { path = "../plugins" }
 kampus-activity-choice = { path = "../activity/plugins/choice" }
+kampus-activity-survey = { path = "../activity/plugins/survey" }
 kampus-activity-folder = { path = "../activity/plugins/folder" }
 kampus-activity-label = { path = "../activity/plugins/label" }
 kampus-activity-link = { path = "../activity/plugins/link" }
