@@ -165,7 +165,7 @@ async fn whoever_does_not_enter_and_whoever_sees_it_as_another_role_leaves_no_vi
             .kind(),
         ErrorKind::NotFound
     );
-    assert!(w.visits().await.is_empty());
+    assert_eq!(w.visits().await.len(), 0);
     w.drop().await;
 }
 
@@ -249,7 +249,7 @@ async fn visits_are_kept_as_long_as_the_campus_says_and_the_last_one_stays() {
     w.set("activities.visit_retention_days", w.course.campus, json!(30))
         .await;
     assert_eq!(w.activities.purge_visits().await.unwrap(), 1);
-    assert!(w.visits().await.is_empty());
+    assert_eq!(w.visits().await.len(), 0);
     let told = w
         .activities
         .last_visits(&w.admin, w.course.id, &[person(&w.learner)])

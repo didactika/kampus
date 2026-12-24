@@ -201,10 +201,18 @@ test("somebody who takes part in a course is suspended, comes back, and is given
     await expect(somebody.page.getByRole("heading", { level: 1 }).first()).toBeVisible(SOON);
     await expect(door).toBeVisible({ ...SOON, visible: outside });
   };
-  await seen(false);
-
   await page.goto(`/courses/${course}/participants`);
   await page.getByLabel(t("participants.search")).fill(somebody.name);
+  // Of whoever has not come in since visits are counted, the list says so, and when they were in once they were.
+  const row = page.getByRole("row").filter({ hasText: somebody.name });
+  const never = new RegExp(t("participants.last.none", { date: "" }));
+  await expect(row).toContainText(never, SOON);
+  await seen(false);
+  type Visits = { readonly visits: readonly { readonly account: string }[] };
+  await expect.poll(async () => (await read<Visits>(page, `/activities/courses/${course}/last-visits?account=${somebody.id}`)).visits.length, SOON).toBe(1);
+  await page.reload();
+  await expect(row).toBeVisible(SOON);
+  await expect(row).not.toContainText(never);
   await page.getByRole("checkbox", { name: t("participants.choose.one", { name: somebody.name }) }).check();
   await page.getByRole("button", { name: t("participants.suspend"), exact: true }).click();
   await expect.poll(async () => (await taking()).status, SOON).toBe("suspended");
