@@ -44,12 +44,13 @@ use crate::php::Function;
 use crate::write::Files;
 
 /// The rules of every answer.
-const ANSWER: [&str; 8] = [
+const ANSWER: [&str; 9] = [
     "Answer a unified diff whose paths start at the folder of the plugin, such as `--- a/src/service/manager.rs` and `+++ \
      b/src/service/manager.rs`, or `--- /dev/null` for a new file. What is around the diff is left out.",
     "Change files under `src`, `tests` and `web` only. Take no file away and add no dependency.",
     "Write the function whole: it calls `waiting` no more, and its documentation says what it does and not what is left.",
-    "Keep its signature unless you change all that calls it.",
+    "Leave `waiting` and its import: they are taken out when nothing calls them.",
+    "Keep its signature unless you change all that calls it. A function that waits for nothing is not `async`.",
     "Add at least one test under `tests` and leave those there are.",
     "Bind every value of a statement, and name the tables with `self.table`.",
     "Warnings are errors, and no lint is silenced.",
@@ -340,7 +341,7 @@ fn tests(piece: &Piece) -> Vec<String> {
     if any("sks for the permission ") {
         tests.push("Somebody without the permission is refused, and nothing changes".to_owned());
     }
-    for error in &logic.errors {
+    for error in logic.errors.iter().filter(|e| !e.contains("not_written")) {
         tests.push(format!("It fails with {error}"));
     }
     tests.dedup();

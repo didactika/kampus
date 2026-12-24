@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::command::{self, Ran};
-use super::{Asked, FORMAT, Package, Refused, patch, place};
+use super::{Asked, FORMAT, Package, Refused, patch, place, tidy};
 use crate::failure::{Failure, Result};
 
 /// What is run after each answer, unless whoever finishes the plugin says otherwise.
@@ -180,7 +180,7 @@ fn tried(
     if !ran.well {
         return Ok(Some(format!("The assistant failed: {}", ran.told())));
     }
-    let after = match patch::apply(before, &ran.answer) {
+    let mut after = match patch::apply(before, &ran.answer) {
         Ok(after) => after,
         Err(why) => return Ok(Some(format!("The answer cannot be put on the plugin: {why}"))),
     };
@@ -197,6 +197,7 @@ fn tried(
     if had.len() == has.len() {
         return Ok(Some("The answer adds no test.".to_owned()));
     }
+    tidy::tidy(&mut after);
     write(&task.plugin, &after)?;
     failure(task)
 }

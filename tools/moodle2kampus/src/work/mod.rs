@@ -40,6 +40,7 @@ mod finish;
 mod packages;
 mod patch;
 mod place;
+mod tidy;
 
 use serde::{Deserialize, Serialize};
 
