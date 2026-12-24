@@ -50,6 +50,7 @@ const FOR_GOOD: &[&str] = &[
     "access.principal.id",
     "events.audit_entry.actor",
     "events.audit_entry.object",
+    "events.audit_entry.subject",
     "events.event.actor",
     "events.event.object",
     "identity.account.id",
