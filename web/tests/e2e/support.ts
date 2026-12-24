@@ -167,6 +167,8 @@ export async function expectAccessible(page: Page): Promise<void> {
 /** The pages of the client with an address of their own, for the account of the tests. */
 export const PAGES: readonly string[] = [
   "/",
+  "/my-courses",
+  "/my-grades",
   "/courses",
   "/calendar",
   "/calendar?view=week",

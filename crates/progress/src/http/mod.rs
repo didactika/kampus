@@ -114,6 +114,12 @@ const ACTIVITIES: &[Operation] = &[
 /// The operations of the progress of courses.
 const COURSES: &[Operation] = &[
     Operation::get(
+        "/my-courses",
+        "How far the caller has gone through each of some courses: query `course`, once for each, up to a hundred; one \
+         where progress does not follow the caller is left out",
+    )
+    .returns::<Vec<crate::CourseAdvance>>(),
+    Operation::get(
         "/courses/{id}/states/{account}",
         "Where a person stands in every course module of a course",
     )
@@ -208,6 +214,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     };
     let personal = Router::new()
         .route("/course-modules/{id}/views", post(view))
+        .route("/my-courses", get(my_advances))
         .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/course-modules/{id}/rules", get(rules).put(define_rules))
@@ -622,6 +629,17 @@ async fn my_course_progress(
             .await?,
     )
     .into_response())
+}
+
+/// How far the caller has gone through some courses.
+async fn my_advances(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
+    let found = shared.progress()?.my_advances(&caller.actor, &courses).await?;
+    Ok(Json(found).into_response())
 }
 
 /// Approves a person for a criterion.

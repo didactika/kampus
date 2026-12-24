@@ -75,6 +75,6 @@ test("a course is told in the language it is given in and with its own words, an
   await expectAccessible(page);
 
   await page.goto("/courses");
-  await expect(page.getByRole("heading", { level: 1, name: t("courses.title") })).toBeVisible(SOON);
+  await expect(page.getByRole("heading", { level: 1, name: t("catalogue.title") })).toBeVisible(SOON);
   await expect(page.locator("html")).toHaveAttribute("lang", own);
 });

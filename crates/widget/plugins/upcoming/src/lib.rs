@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The upcoming dates widget: the dates of the course ahead. A plugin of the widget type,
+//! The upcoming dates widget: the dates ahead, of the person on their home and of the course on its page. A plugin of the widget type,
 //! built on `kampus-widget`: this crate declares the widget, and its `web/` folder renders it.
 
 pub mod db;

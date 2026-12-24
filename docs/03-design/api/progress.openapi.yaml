@@ -25,6 +25,8 @@ paths:
     get: { summary: The states of a person in a course as the caller may see them, responses: { '200': { description: States } } }
   /api/v1/progress/courses/{course_id}/my-progress:
     get: { summary: The states of the caller in a course, responses: { '200': { description: States } } }
+  /api/v1/progress/my-courses:
+    get: { summary: 'How far the caller has gone in some courses: how many of the course modules that count they have done and whether they completed each; those they are not in are left out', parameters: [{ name: course, in: query, description: 'A course; up to 100', schema: { type: array, items: { type: string, format: uuid } } }], responses: { '200': { description: 'course, done, total and completed of each' }, '403': { description: With an API token }, '422': { description: 'None, more than 100, or something that is no course (courses.asked_invalid)' } } }
   /api/v1/progress/course-modules/{course_module_id}/type-rules:
     get: { summary: 'The rules of its type a course module requires, and those its type offers', responses: { '200': { description: Rules } } }
     put: { summary: 'Replace the rules of its type a course module requires (progress.manage)', responses: { '200': { description: Replaced }, '422': { description: 'A rule its type does not declare' } } }

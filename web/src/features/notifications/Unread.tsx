@@ -35,8 +35,9 @@
 "use client";
 
 /**
- * How many notifications the person has not read, known by the bar of the campus and changed by whatever reads one, so
- * the count is right without asking for the page again; new ones are looked for while the page is in sight.
+ * What waits for the person, known by the bar of the campus: how many notifications they have not read and how many
+ * conversations hold a message they have not. Whatever reads one changes the count, so it is right without asking for
+ * the page again; new ones are looked for while the page is in sight.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -45,28 +46,43 @@ import { browserApi } from "../../api/browser";
 import type { Inbox } from "../../api/types";
 import { usePolling } from "../shell/usePolling";
 
-/** Every how long new notifications are looked for, in milliseconds. */
+/** Every how long new ones are looked for, in milliseconds. */
 const EVERY = 60_000;
 
-/** The count and how to change it. */
+/** What waits, as the inbox tells it. */
+export type Waiting = Pick<Inbox, "unread" | "unread_conversations">;
+
+/** The counts and how to change them. */
 export interface Unread {
+  /** How many notifications are not read. */
   readonly unread: number;
-  /** Sets the count, from a list just read or from the one before. */
+  /** How many conversations hold a message not read. */
+  readonly conversations: number;
+  /** Sets the count of the notifications, from a list just read or from the one before. */
   readonly setUnread: (next: number | ((count: number) => number)) => void;
+  /** Reads both counts again, such as after reading a conversation. */
+  readonly look: () => void;
 }
 
-const UnreadContext = createContext<Unread>({ unread: 0, setUnread: () => undefined });
+const NONE: Waiting = { unread: 0, unread_conversations: 0 };
 
-/** Holds the count for the pages under it; `initial` is what the server read, or null for whoever has no inbox. */
-export function UnreadProvider({ initial, children }: { readonly initial: number | null; readonly children: ReactNode }) {
-  const [unread, set] = useState(initial ?? 0);
+const UnreadContext = createContext<Unread>({ unread: 0, conversations: 0, setUnread: () => undefined, look: () => undefined });
+
+/** Holds the counts for the pages under it; `initial` is what the server read, or null for whoever has no inbox. */
+export function UnreadProvider({ initial, children }: { readonly initial: Waiting | null; readonly children: ReactNode }) {
+  const [waiting, set] = useState(initial ?? NONE);
+  const has = initial !== null;
+  const { unread: notifications, unread_conversations: conversations } = initial ?? NONE;
   useEffect(() => {
-    set(initial ?? 0);
-  }, [initial]);
-  const look = useCallback(async () => set((await browserApi<Inbox>("/notify/inbox?limit=1")).unread), []);
-  usePolling(look, initial === null ? null : EVERY);
-  const setUnread = useCallback((next: number | ((count: number) => number)) => set((count) => Math.max(0, typeof next === "function" ? next(count) : next)), []);
-  const value = useMemo(() => ({ unread, setUnread }), [unread, setUnread]);
+    set({ unread: notifications, unread_conversations: conversations });
+  }, [notifications, conversations]);
+  const read = useCallback(async () => set(await browserApi<Inbox>("/notify/inbox?limit=1")), []);
+  usePolling(read, has ? EVERY : null);
+  const setUnread = useCallback((next: number | ((count: number) => number)) => set((now) => ({ ...now, unread: Math.max(0, typeof next === "function" ? next(now.unread) : next) })), []);
+  const look = useCallback(() => {
+    if (has) read().catch(() => undefined);
+  }, [has, read]);
+  const value = useMemo(() => ({ unread: waiting.unread, conversations: waiting.unread_conversations, setUnread, look }), [waiting, setUnread, look]);
   return <UnreadContext.Provider value={value}>{children}</UnreadContext.Provider>;
 }
 

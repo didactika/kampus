@@ -36,7 +36,7 @@
 //! formula reads is kept as relations, a formula that would read itself through others is refused, and the
 //! recalculation job computes it with the totals.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kampus_access::Actor;
 use kampus_common::{Error, FieldError, Result};
@@ -142,24 +142,41 @@ impl Records {
         conn: &mut PgConnection,
         course: kampus_courses::CourseId,
     ) -> Result<BTreeMap<RecordId, Expr>> {
+        Ok(self
+            .formulas_among(conn, &[course])
+            .await?
+            .remove(&course)
+            .unwrap_or_default())
+    }
+
+    /// The formulas of the records of each of some courses, in one query; a course without any is left out.
+    pub(crate) async fn formulas_among(
+        &self,
+        conn: &mut PgConnection,
+        courses: &[kampus_courses::CourseId],
+    ) -> Result<HashMap<kampus_courses::CourseId, BTreeMap<RecordId, Expr>>> {
+        let courses: Vec<uuid::Uuid> = courses.iter().map(kampus_courses::CourseId::as_uuid).collect();
         let rows = sqlx::query(sql(format!(
-            "select f.record_id, f.expression from {} f join {} r on r.id = f.record_id where r.course_id = $1",
+            "select r.course_id, f.record_id, f.expression from {} f join {} r on r.id = f.record_id
+             where r.course_id = any($1)",
             self.table("formula"),
             self.table("record")
         )))
-        .bind(course.as_uuid())
+        .bind(&courses)
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .filter_map(|r| {
-                let expression: String = r.get("expression");
-                parse(&expression)
-                    .ok()
-                    .map(|e| (RecordId::from_uuid(r.get("record_id")), e))
-            })
-            .collect())
+        let mut found: HashMap<kampus_courses::CourseId, BTreeMap<RecordId, Expr>> = HashMap::new();
+        for row in &rows {
+            let expression: String = row.get("expression");
+            if let Ok(parsed) = parse(&expression) {
+                found
+                    .entry(kampus_courses::CourseId::from_uuid(row.get("course_id")))
+                    .or_default()
+                    .insert(RecordId::from_uuid(row.get("record_id")), parsed);
+            }
+        }
+        Ok(found)
     }
 
     /// Whether a record computes its grades with a formula.

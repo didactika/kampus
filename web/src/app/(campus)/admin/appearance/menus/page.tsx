@@ -40,7 +40,9 @@ import { optional } from "../../../../../api/server";
 import type { Menu } from "../../../../../api/types";
 import { MenusEditor } from "../../../../../features/admin/appearance/MenusEditor";
 import { openAdmin } from "../../../../../features/admin/open-admin";
+import { usualMenu } from "../../../../../features/navigation/places";
 import { signedInAccount } from "../../../../../features/session/current-account";
+import { translator } from "../../../../../i18n/bundles";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -54,13 +56,14 @@ interface MenusProps {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** A menu of the campus. */
+/** A menu of the campus; the main one starts from the places the campus shows until it sets its own. */
 export default async function MenusPage({ searchParams }: MenusProps) {
   await openAdmin("/admin/appearance/menus");
   const asked = (await searchParams)["kind"];
   const kind = asked === "customise.footer" ? "customise.footer" : "customise.main";
   const campus = (await signedInAccount()).campus;
-  const menu = await optional<Menu | null>(`/customise/scopes/${campus}/menus/${kind}`, null);
+  const [menu, { t, language, languages }] = await Promise.all([optional<Menu | null>(`/customise/scopes/${campus}/menus/${kind}`, null), requestI18n()]);
+  const usual = kind === "customise.main" ? usualMenu(languages, (spoken, name) => (spoken === language ? t(name) : translator(spoken)(name))) : [];
   const origin = menu?.origin as { readonly from: string; readonly scope?: string } | undefined;
-  return <MenusEditor key={kind} scope={campus} kind={kind} items={menu?.items ?? []} own={origin?.from === "scope" && origin.scope === campus} />;
+  return <MenusEditor key={kind} scope={campus} kind={kind} items={menu?.items.length ? menu.items : usual} own={origin?.from === "scope" && origin.scope === campus} />;
 }

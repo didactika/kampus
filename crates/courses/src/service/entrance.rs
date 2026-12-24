@@ -108,6 +108,39 @@ impl Courses {
             .collect())
     }
 
+    /// The courses, among those given, the actor is let into as a member, each with its scope, as [`Courses::entrance`]
+    /// answers for each, in a number of queries that does not grow with how many there are.
+    ///
+    /// # Errors
+    ///
+    /// As [`Courses::entrance`].
+    pub async fn joined_among(
+        &self,
+        actor: &Actor,
+        courses: &[CourseId],
+    ) -> Result<BTreeMap<CourseId, ScopeId>> {
+        if courses.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let ids: Vec<uuid::Uuid> = courses.iter().map(CourseId::as_uuid).collect();
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let found: Vec<(uuid::Uuid, uuid::Uuid)> = sqlx::query_as(sql(format!(
+            "select id, scope_id from {} where id = any($1)",
+            self.table("course")
+        )))
+        .bind(&ids)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let scopes: Vec<ScopeId> = found.iter().map(|(_, s)| ScopeId::from_uuid(*s)).collect();
+        let entrances = self.entrances_in(&mut conn, actor, &scopes).await?;
+        Ok(found
+            .into_iter()
+            .map(|(course, scope)| (CourseId::from_uuid(course), ScopeId::from_uuid(scope)))
+            .filter(|(_, scope)| entrances.get(scope) == Some(&Entrance::Member))
+            .collect())
+    }
+
     /// How the actor is inside each of some nodes; one they are not let into is left out. A course lets in who holds
     /// the permission in one of its sections only, such as the leader of a section; its other sections do not.
     async fn entrances_in(

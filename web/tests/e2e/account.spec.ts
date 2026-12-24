@@ -106,12 +106,12 @@ test("the language chosen in the menu of the account is the one of every page, a
   await page.getByRole("button", { name: t("nav.account") }).click();
   await page.getByRole("menuitem", { name: new RegExp(t("nav.language.title")) }).click();
   await page.getByRole("menuitem", { name: "Spanish", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: spanish("courses.title") })).toBeVisible(SOON);
+  await expect(page.getByRole("heading", { level: 1, name: spanish("catalogue.title") })).toBeVisible(SOON);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   const another = await freshPage(browser);
   await signIn(another, email, password);
   await another.goto("/courses");
-  await expect(another.getByRole("heading", { level: 1, name: spanish("courses.title") })).toBeVisible(SOON);
+  await expect(another.getByRole("heading", { level: 1, name: spanish("catalogue.title") })).toBeVisible(SOON);
   await another.context().close();
 });
 

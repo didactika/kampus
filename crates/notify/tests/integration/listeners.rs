@@ -35,8 +35,12 @@
 //! What other modules cause: a grade the person may see is announced, a hidden one is not, a state a teacher
 //! decides is announced, and a listener that runs twice for the same event notifies once.
 
-use kampus_common::Timestamp;
-use kampus_enrol::{ExpiryAction, InstanceFields, Joined, Method, RequestId};
+use std::sync::Arc;
+
+use kampus_access::Access;
+use kampus_common::{SystemClock, Timestamp};
+use kampus_courses::Courses;
+use kampus_enrol::{ExpiryAction, InstanceFields, Joined, Method, Participation, RequestId};
 use kampus_module::{Event, EventRun, ServiceContext};
 use kampus_notify::observers::LISTENERS;
 use kampus_progress::{RuleKind, State};
@@ -62,9 +66,15 @@ fn event(code: &str, payload: serde_json::Value) -> Event {
     }
 }
 
+/// Permissions, as the installation has them.
+fn access(w: &World) -> Access {
+    Access::new(w.db.clone(), Arc::new(SystemClock))
+}
+
 /// The services listeners read.
 fn services(w: &World) -> ServiceContext {
     ServiceContext::default()
+        .with(access(w))
         .with(w.records.clone())
         .with(w.notify.clone())
         .with(w.activities.clone())
@@ -77,12 +87,16 @@ fn services(w: &World) -> ServiceContext {
 
 /// Runs the listener of an event name.
 async fn run(w: &World, name: &str, event: &Event) {
+    run_with(&services(w), name, event).await;
+}
+
+/// Runs the listener of an event name with some services.
+async fn run_with(services: &ServiceContext, name: &str, event: &Event) {
     let listener = LISTENERS.iter().find(|l| l.name == name).unwrap();
-    let services = services(w);
     (listener.run)(EventRun {
         event,
         module: "notify",
-        services: &services,
+        services,
     })
     .await
     .unwrap();
@@ -203,9 +217,68 @@ async fn a_state_decided_by_a_teacher_is_announced() {
     w.drop().await;
 }
 
+#[tokio::test]
+async fn what_happens_to_the_work_of_a_learner_is_told_only_to_whoever_takes_part_as_one() {
+    let w = world().await;
+    let (lea, admin) = (who(&w.lea), who(&w.admin));
+    let page = w.page("Lab").await;
+    let record = w
+        .records
+        .define_record(
+            &w.admin,
+            w.course.id,
+            None,
+            RecordFields::new("Quiz", Decimal::TEN),
+        )
+        .await
+        .unwrap();
+    let grades = [lea, admin].map(|account| GradeWrite {
+        account,
+        raw: Some(Decimal::from(7)),
+        text: None,
+        feedback: None,
+    });
+    w.records
+        .set_grades(&w.admin, record.id, grades.to_vec(), Source::Teacher)
+        .await
+        .unwrap();
+    let news = |account| {
+        let of = json!({ "record": record.id, "module": page.id, "course": w.course.id, "account": account, "state": "done" });
+        [
+            ("notify_grade_posted", event("records.grade_changed", of.clone())),
+            ("notify_state_decided", event("progress.exception_changed", of)),
+        ]
+    };
+    for (name, event) in news(admin) {
+        run(&w, name, &event).await;
+    }
+    let inbox = w.notify.inbox(&w.admin, false, 10, None).await.unwrap();
+    assert!(
+        inbox.notifications.is_empty(),
+        "whoever runs the course is no learner of it"
+    );
+
+    // Her role stays, as when it was given by hand, but no enrolment has her taking part.
+    let clock = Arc::new(SystemClock);
+    let taking_part = Arc::new(Participation::new(w.db.clone(), clock.clone()));
+    let left = services(&w).with(Courses::new(w.db.clone(), access(&w), clock, taking_part));
+    for (name, event) in news(lea) {
+        run_with(&left, name, &event).await;
+    }
+    let inbox = w.notify.inbox(&w.lea, false, 10, None).await.unwrap();
+    assert!(inbox.notifications.is_empty(), "who left is told nothing");
+
+    for (name, event) in news(lea) {
+        run(&w, name, &event).await;
+    }
+    let inbox = w.notify.inbox(&w.lea, false, 10, None).await.unwrap();
+    assert_eq!(inbox.notifications.len(), 2, "a learner is told of both");
+    w.drop().await;
+}
+
 /// Asks to join the course with a method that waits for an approval, as a person.
 async fn ask(w: &World, name: &str, person: &kampus_access::Actor) -> RequestId {
-    let access = kampus_access::Access::new(w.db.clone(), std::sync::Arc::new(kampus_common::SystemClock));
+    let access = access(w);
     let mut conn = w.db.pool().acquire().await.unwrap();
     let role = access
         .campus_role_in(&mut conn, w.campus, "learner")
