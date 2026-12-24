@@ -60,7 +60,7 @@ test("a learner answers, changes the answer and sees who chose what, and a place
   await expect(learner.getByRole("button", { name: t("activity_choice.send") })).toBeDisabled();
   await pottery.check();
   await learner.getByRole("button", { name: t("activity_choice.send") }).click();
-  await expect(learner.getByText(t("activity_choice.mine"))).toBeVisible();
+  await expect(learner.getByText(t("activity_choice.mine"), { exact: true })).toBeVisible();
   await expect(learner.getByText(t("activity_choice.people", { n: 1 }))).toBeVisible();
   await expectAccessible(learner);
 
@@ -68,7 +68,7 @@ test("a learner answers, changes the answer and sees who chose what, and a place
   await expect(max!.page.getByRole("radio", { name: "Pottery" }), "its only place is taken").toBeDisabled();
   await max!.page.getByText("Weaving", { exact: true }).click();
   await max!.page.getByRole("button", { name: t("activity_choice.send") }).click();
-  await expect(max!.page.getByText(t("activity_choice.mine"))).toBeVisible();
+  await expect(max!.page.getByText(t("activity_choice.mine"), { exact: true })).toBeVisible();
 
   await learner.getByRole("radio", { name: "Weaving" }).check();
   await learner.getByRole("button", { name: t("activity_choice.change"), exact: true }).click();
@@ -140,5 +140,5 @@ test("a person who was given more time answers a choice that closed, and the res
   await lea!.page.goto(address(module));
   await lea!.page.getByRole("radio", { name: "Dams" }).check();
   await lea!.page.getByRole("button", { name: t("activity_choice.send") }).click();
-  await expect(lea!.page.getByText(t("activity_choice.mine"))).toBeVisible();
+  await expect(lea!.page.getByText(t("activity_choice.mine"), { exact: true })).toBeVisible();
 });
