@@ -91,6 +91,7 @@ fn copied(copy: ModuleCopy<'_>) -> ActivityFuture<'_, ()> {
         let records = copy.copy.services.service::<Records>()?;
         let (source, target) = (copy.source, copy.copy.module);
         let ModuleChange {
+            scope,
             course,
             type_code,
             title,
@@ -102,6 +103,7 @@ fn copied(copy: ModuleCopy<'_>) -> ActivityFuture<'_, ()> {
         } = copy.copy;
         declared(ModuleChange {
             module: target,
+            scope,
             course,
             type_code,
             title,

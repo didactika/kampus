@@ -68,6 +68,7 @@ impl Around<'_> {
     ) -> ModuleChange<'c> {
         ModuleChange {
             module: module.id.as_uuid(),
+            scope: module.scope.as_uuid(),
             course: self.course.as_uuid(),
             type_code: module.type_code.as_str(),
             title: module.title.as_str(),

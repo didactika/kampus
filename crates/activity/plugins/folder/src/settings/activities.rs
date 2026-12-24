@@ -38,7 +38,7 @@ use kampus_activity::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, ValueKind, feature,
 };
 
-use crate::service::life;
+use crate::service::life::{self, KEPT};
 
 /// Whether its folders come open.
 pub const EXPANDED: &str = "expanded";
@@ -68,8 +68,8 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
         },
     ],
     hooks: CourseModuleHooks {
-        copied: Some(life::copied),
-        export: Some(life::export),
+        copied: Some(|copy| KEPT.copied(copy)),
+        export: Some(|export| KEPT.export(export)),
         import: Some(life::import),
         ..CourseModuleHooks::NONE
     },

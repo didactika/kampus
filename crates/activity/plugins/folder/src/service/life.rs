@@ -35,140 +35,63 @@
 //! What a folder does when its course module is copied, taken out or brought in: its files and folders go with it, the
 //! files as files of their own.
 
-use kampus_activities::ModuleId;
-use kampus_activity::{ActivityFuture, Identities, ModuleCopy, ModuleExport, ModuleImport};
-use kampus_common::Result;
-use kampus_files::FileId;
-use serde::{Deserialize, Serialize};
+use kampus_activity::rows::{Holds, KeptColumn, KeptRows, KeptTable};
+use kampus_activity::{ActivityFuture, Identities, ModuleImport};
 use serde_json::Value;
-use sqlx::{PgConnection, Row};
-use uuid::Uuid;
 
+use super::MAX_ENTRIES;
 use super::path::checked;
-use super::{Folders, MAX_ENTRIES, sql};
-use crate::EntryId;
 use crate::settings::files::AREA;
 
-/// An entry taken out of a folder.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Exported {
-    /// Where it was.
-    path: String,
-    /// Its file; none for a folder.
-    file: Option<Uuid>,
+/// The table with what is inside every folder.
+const ENTRY: &str = "entry";
+
+/// What goes with the course module of a folder. A file that did not come is left out with its entry, as one without its
+/// file would be a folder.
+pub(crate) const KEPT: KeptRows = KeptRows {
+    plugin: crate::module::NAME,
+    tables: &[KeptTable {
+        name: ENTRY,
+        by: "course_module_id",
+        people: false,
+        columns: &[
+            KeptColumn::of("course_module_id", Holds::Known(Identities::MODULE)),
+            KeptColumn::value("path"),
+            KeptColumn::of("file_id", Holds::File(AREA)),
+        ],
+    }],
+    instance: None,
+};
+
+/// Whether an entry that is brought in has a path a folder may have.
+fn has_a_path(entry: &Value) -> bool {
+    entry["path"].as_str().is_some_and(|path| checked(path).is_ok())
 }
 
-impl Folders {
-    /// What is inside a folder, on the connection of a change.
-    async fn inside_in(&self, conn: &mut PgConnection, id: Uuid) -> Result<Vec<Exported>> {
-        let rows = sqlx::query(sql(format!(
-            "select path, file_id from {} where course_module_id = $1 order by path collate \"C\"",
-            self.table()
-        )))
-        .bind(id)
-        .fetch_all(conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| Exported {
-                path: r.get("path"),
-                file: r.get("file_id"),
-            })
-            .collect())
-    }
-
-    /// Writes what is inside a folder that had nothing.
-    async fn fill_in(&self, conn: &mut PgConnection, id: Uuid, inside: &[Exported]) -> Result<()> {
-        let ids: Vec<Uuid> = inside.iter().map(|_| EntryId::generate().as_uuid()).collect();
-        let paths: Vec<&str> = inside.iter().map(|e| e.path.as_str()).collect();
-        let files: Vec<Option<Uuid>> = inside.iter().map(|e| e.file).collect();
-        sqlx::query(sql(format!(
-            "insert into {} (id, course_module_id, path, file_id)
-             select n.id, $1, n.path, n.file from unnest($2::uuid[], $3::text[], $4::uuid[]) n(id, path, file)",
-            self.table()
-        )))
-        .bind(id)
-        .bind(&ids)
-        .bind(&paths)
-        .bind(&files)
-        .execute(conn)
-        .await
-        .map(drop)
-        .map_err(kampus_db::classify)
-    }
-}
-
-/// A copy has the same files and folders, each file of its own.
-pub(crate) fn copied(ModuleCopy { source, copy, .. }: ModuleCopy<'_>) -> ActivityFuture<'_, ()> {
+/// Brings in what was inside. It is not only the rows: what no folder may have, by its path or because there is too much,
+/// is left out first, as an export may be written by anybody.
+pub(crate) fn import(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
     Box::pin(async move {
-        let folders = copy.services.service::<Folders>()?;
-        let scope = folders
-            .activities
-            .scope_of_in(&mut *copy.conn, ModuleId::from_uuid(copy.module))
-            .await?;
-        let mut inside = folders.inside_in(&mut *copy.conn, source).await?;
-        for entry in &mut inside {
-            if let Some(file) = &mut entry.file {
-                let copied = folders
-                    .files
-                    .copy_attached_in(&mut *copy.conn, FileId::from_uuid(*file), scope)
-                    .await?;
-                *file = copied.id.as_uuid();
-            }
-        }
-        folders.fill_in(copy.conn, copy.module, &inside).await
-    })
-}
-
-/// What is inside is taken out by path, and its files go with it.
-pub(crate) fn export(ask: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
-    Box::pin(async move {
-        let folders = ask.services.service::<Folders>()?;
-        let inside = folders.inside_in(ask.conn, ask.module).await?;
-        ask.files.extend(inside.iter().filter_map(|e| e.file));
-        serde_json::to_value(inside)
-            .map_err(|e| kampus_common::Error::internal("activity_folder.export").with_source(e))
-    })
-}
-
-/// What was inside is brought in: a file that did not come is left out, as is what no folder may have.
-pub(crate) fn import(
-    ModuleImport {
-        into,
-        data,
-        identities,
-        ..
-    }: ModuleImport<'_>,
-) -> ActivityFuture<'_, ()> {
-    Box::pin(async move {
-        let folders = into.services.service::<Folders>()?;
-        let brought = Vec::<Exported>::deserialize(data).unwrap_or_default();
+        let ModuleImport {
+            into,
+            data,
+            format,
+            identities,
+        } = import;
         let most = usize::try_from(MAX_ENTRIES).unwrap_or(usize::MAX);
-        let mut inside = Vec::with_capacity(brought.len());
-        for entry in brought
-            .into_iter()
-            .filter(|e| checked(&e.path).is_ok())
+        let inside = data[ENTRY].as_array().into_iter().flatten();
+        let inside: Vec<Value> = inside
+            .filter(|entry| has_a_path(entry))
             .take(most)
-        {
-            let file = match entry.file {
-                Some(exported) => {
-                    let Some(file) = identities.get(Identities::FILE, exported) else {
-                        continue;
-                    };
-                    folders
-                        .files
-                        .attach_in(&mut *into.conn, FileId::from_uuid(file), AREA, None)
-                        .await?;
-                    Some(file)
-                }
-                None => None,
-            };
-            inside.push(Exported {
-                path: entry.path,
-                file,
-            });
-        }
-        folders.fill_in(into.conn, into.module, &inside).await
+            .cloned()
+            .collect();
+        let data = Value::Object([(ENTRY.to_owned(), Value::Array(inside))].into_iter().collect());
+        KEPT.import(ModuleImport {
+            into,
+            data: &data,
+            format,
+            identities,
+        })
+        .await
     })
 }

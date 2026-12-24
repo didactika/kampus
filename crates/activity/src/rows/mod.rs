@@ -130,9 +130,12 @@ pub enum Holds {
     Course,
     /// A row of another of the tables, or of the same.
     Row(&'static str),
-    /// Something with an identity of its own, by its kind in [`Identities`](crate::Identities): a person, a group, a
-    /// file or a course module.
+    /// Something with an identity of its own, by its kind in [`Identities`](crate::Identities): a person, a group or a
+    /// course module.
     Known(&'static str),
+    /// A file of an area of the plugin, which the row owns: a copy has one of its own, and one that is brought in is
+    /// attached to the row. The plugin names its table in the owner of the area, and a file goes with its row.
+    File(&'static str),
     /// Whoever wrote the row, when it is something teachers prepared: whoever brings it in where they are not.
     Author,
     /// Something only its campus has, such as a scope or a role: it stays in a copy and does not go to another place.

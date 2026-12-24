@@ -187,3 +187,43 @@ fn what_no_table_keeps_and_what_has_no_identifier_are_not_brought() {
     assert_eq!(rows["card"].len(), 1);
     assert_eq!(rows["opinion"].len(), 1, "it had nothing to be about");
 }
+
+#[test]
+fn a_file_is_the_one_that_came_and_what_had_one_that_did_not_come_is_left_out() {
+    const SHELF: KeptRows = KeptRows {
+        plugin: "activity_shelf",
+        tables: &[KeptTable {
+            name: "book",
+            by: "module_id",
+            people: false,
+            columns: &[
+                KeptColumn::of("module_id", Holds::Known(Identities::MODULE)),
+                KeptColumn::of("file_id", Holds::File("activity_shelf.books")),
+                KeptColumn::of("cover_id", Holds::File("activity_shelf.covers")).optional(),
+            ],
+        }],
+        instance: None,
+    };
+    let rows = json!({ "book": [
+        { "id": id(1), "module_id": id(10), "file_id": id(60), "cover_id": id(61) },
+        { "id": id(2), "module_id": id(10), "file_id": id(62), "cover_id": null },
+        { "id": id(3), "module_id": id(10), "file_id": null, "cover_id": null },
+    ] });
+    let mut identities = Identities::default();
+    identities.insert(Identities::FILE, id(60), id(160));
+    let place = Place {
+        module: id(11),
+        course: id(21),
+        actor: None,
+        from: Origin::Export(&identities),
+    };
+    let rows = renew(&SHELF, serde_json::from_value(rows).unwrap(), &place);
+    assert_eq!(rows["book"].len(), 2);
+    assert_eq!(of(&rows, "book", 0, "file_id"), Some(id(160)));
+    assert_eq!(rows["book"][0]["cover_id"], Value::Null);
+    assert_eq!(
+        rows["book"][1]["file_id"],
+        Value::Null,
+        "one that never had a file stays"
+    );
+}

@@ -2326,6 +2326,7 @@ dependencies = [
  "kampus-courses",
  "kampus-db",
  "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-module",
  "kampus-server",
