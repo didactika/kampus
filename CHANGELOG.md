@@ -6,6 +6,9 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- A notification says what it is about, the graded item or the activity and its course, in the campus, by mail and on the phone, and opens the activity when it names one. For developers of modules: the payload of a notification names it in `about` and `course_name`, and `module` when it is of an activity.
+- A group of the campus is deleted from its page (`DELETE /api/v1/users/system-groups/{id}`, `users.system_group_deleted` in the audit log), unless a course or a page template takes its people from it, which answers `409` `users.group_in_use` (upgrade steps `users/6` and `enrol/3`).
+- The preview of a mail shows an example where each notification has its own words (`examples` of `POST /api/v1/notify/campuses/{id}/templates/preview`).
 - The activity log says to whom something was done and, when a role was given or taken, which one, and is searched by the person who did it or whom it is about: `subject` and `involved` in each entry and the query `person` of `GET /api/v1/events/scopes/{scope}/audit`. For developers of modules: the person is the first of the `personal_fields` of the event that holds an account.
 - Each campus keeps the role it has from a template whatever others are made from it (upgrade step `access/5`, which keeps the part of the roles there are): it was the oldest by date, so with the clock of the database set back a new role took the place of the one modules give to people.
 - End-to-end tests of the web client: they open a course that speaks the language of the reader, once it is whole, and the pages of a course are also checked in Spanish, the longest language, in a narrow window.

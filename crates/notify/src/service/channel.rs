@@ -36,6 +36,8 @@
 //! language, the defaults of each type and channel (locked or not), and the push subscriptions of the
 //! browsers and phones a person allows.
 
+use std::collections::BTreeMap;
+
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, FieldError, Result};
 use kampus_mail::Mail;
@@ -116,6 +118,15 @@ pub struct PushSubscription {
     pub auth: String,
 }
 
+/// The words of a template with its summary and an example for each placeholder that has one.
+fn exemplify(words: &str, summary: &str, examples: &BTreeMap<String, String>) -> String {
+    examples
+        .iter()
+        .fold(words.replace("{{summary}}", summary), |words, (name, example)| {
+            words.replace(&format!("{{{{{name}}}}}"), example)
+        })
+}
+
 impl Notify {
     /// Fails unless the actor holds a permission in a campus.
     async fn require_in(&self, actor: &Actor, permission: &str, campus: ScopeId) -> Result<()> {
@@ -188,13 +199,19 @@ impl Notify {
     }
 
     /// How a notification of a type would look by mail in a language, with the subject and the text given or, when
-    /// both are empty, with those that would be sent now. Placeholders other than the summary stay as they are
-    /// written, since they depend on each notification. Needs `notify.template.manage` in the campus.
+    /// both are empty, with those that would be sent now. Placeholders other than the summary take the
+    /// example given for them, and stay as they are written without one, since they depend on each notification. Needs `notify.template.manage` in the campus.
     ///
     /// # Errors
     ///
     /// `permission_denied`, `not_found` (`notify.type_unknown`), `unavailable` without a letterhead.
-    pub async fn preview_mail(&self, actor: &Actor, campus: ScopeId, template: &Template) -> Result<Preview> {
+    pub async fn preview_mail(
+        &self,
+        actor: &Actor,
+        campus: ScopeId,
+        template: &Template,
+        examples: &BTreeMap<String, String>,
+    ) -> Result<Preview> {
         self.require_in(actor, TEMPLATE_MANAGE, campus).await?;
         self.require_type(&template.type_code).await?;
         let letterhead = self
@@ -223,8 +240,8 @@ impl Notify {
         };
         let mail = Mail::new(
             vec!["preview@kampus.invalid".to_owned()],
-            &subject.replace("{{summary}}", &summary),
-            &body.replace("{{summary}}", &summary),
+            &exemplify(&subject, &summary, examples),
+            &exemplify(&body, &summary, examples),
         )?;
         let mail = letterhead
             .dress(Some(campus.as_uuid()), &template.locale, mail, None)

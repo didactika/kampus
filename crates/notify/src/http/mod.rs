@@ -84,7 +84,7 @@ const NOTIFY: &[Operation] = &[
         "/campuses/{id}/templates/preview",
         "How a notification would look by mail, with the brand of the campus",
     )
-    .body::<crate::service::channel::Template>()
+    .body::<Previewed>()
     .returns::<crate::service::channel::Preview>(),
     Operation::delete(
         "/campuses/{id}/templates/{type_code}/{channel}/{locale}",
@@ -274,17 +274,29 @@ async fn set_template(
     .into_response())
 }
 
+/// The words to preview, with an example for each placeholder that should show one.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "PreviewedTemplate")]
+struct Previewed {
+    /// The template.
+    #[serde(flatten)]
+    template: crate::service::channel::Template,
+    /// What to show in the place of each placeholder, by its name.
+    #[serde(default)]
+    examples: std::collections::BTreeMap<String, String>,
+}
+
 /// Shows how a notification would look by mail.
 async fn preview_template(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(campus): Path<String>,
-    Body(body): Body<crate::service::channel::Template>,
+    Body(body): Body<Previewed>,
 ) -> ApiResult<Response> {
     Ok(Json(
         shared
             .notify()?
-            .preview_mail(&caller.actor, id(&campus)?, &body)
+            .preview_mail(&caller.actor, id(&campus)?, &body.template, &body.examples)
             .await?,
     )
     .into_response())
