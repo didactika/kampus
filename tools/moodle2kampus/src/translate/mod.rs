@@ -328,7 +328,8 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
         })
         .filter(|s| s.chars().count() <= 200)
         .unwrap_or_else(|| title.clone());
-    texts.name(about.unwrap_or(""), "about", &summary);
+    let same = if summary == title { title_key } else { "" };
+    texts.name(about.unwrap_or(same), "about", &summary);
     for dependency in &plugin.dependencies {
         context.notes.push(Note {
             state: NoteState::Do,

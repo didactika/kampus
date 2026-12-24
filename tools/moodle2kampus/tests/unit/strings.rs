@@ -82,3 +82,19 @@ fn a_language_is_named_as_kampus_does_and_says_what_it_lacks() {
     assert!(says(&model, NoteState::Do, "texts are not in pt-BR"));
     assert!(says(&model, NoteState::Left, "en_kids"));
 }
+
+#[test]
+fn a_plugin_that_only_has_a_name_is_described_by_it_in_each_language() {
+    let model = model(&[
+        (
+            "lang/en/local_sample.php",
+            "<?php $string['pluginname'] = 'Sample'; $string['a'] = 'A';",
+        ),
+        (
+            "lang/es/local_sample.php",
+            "<?php $string['pluginname'] = 'Muestra';",
+        ),
+    ]);
+    assert_eq!(model.strings["es"]["local_sample.about"], "Muestra");
+    assert!(says(&model, NoteState::Do, "1 text is not in es"));
+}
