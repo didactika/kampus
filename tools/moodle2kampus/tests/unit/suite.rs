@@ -77,7 +77,8 @@ fn stage(folder: &Path) -> Task {
         size: 10,
         limit: Duration::from_secs(20),
         commands: Commands {
-            build: "echo 'error: could not compile `kampus-local-two` (lib) due to 1 previous error'; exit 1"
+            build: "echo 'error: could not compile `kampus-local-two` (lib) due to 1 previous error'; \
+                    echo 'plugins/local_two/src/lib.rs:4:1: error: something is missing'; exit 1"
                 .to_owned(),
             lint: "echo 'plugins/local_one/src/lib.rs:1:1: warning: something'".to_owned(),
             install: "cp Cargo.toml campus/tests/suite/main.rs ../..; cat <<'E'
@@ -85,6 +86,13 @@ test local_one::keeps_the_rules_of_its_type ... ok
 test local_one::installs_and_leaves_nothing_behind ... ok
 test local_three::keeps_the_rules_of_its_type ... ok
 test local_three::installs_and_leaves_nothing_behind ... FAILED
+failures:
+
+---- local_three::installs_and_leaves_nothing_behind stdout ----
+its tables are still there
+
+failures:
+    local_three::installs_and_leaves_nothing_behind
 E"
             .to_owned(),
         },
@@ -109,9 +117,13 @@ fn it_is_known_of_each_plugin_how_far_it_goes() {
     let one = of("local/one");
     assert!(one.builds && one.keeps && one.installs, "{one:?}");
     assert_eq!((one.findings, one.written), (1, 1));
+    assert_eq!(one.said, ["src/lib.rs:1:1: warning: something"]);
     let three = of("local/one/part/three");
     assert!(three.builds && three.keeps && !three.installs, "{three:?}");
-    assert!(!of("two").builds && !of("two").installs);
+    assert_eq!(three.said, ["its tables are still there"]);
+    let two = of("two");
+    assert!(!two.builds && !two.installs);
+    assert_eq!(two.said, ["src/lib.rs:4:1: error: something is missing"]);
     let read = |name: &str| fs::read_to_string(folder.path().join(name)).unwrap();
     let manifest = read("Cargo.toml");
     assert!(manifest.contains(r#"members = ["plugins/local_one", "plugins/local_three", "campus"]"#));

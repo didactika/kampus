@@ -38,7 +38,7 @@ The suite needs the database of the tests, as the tests of Kampus do.
 
 ## In parts
 
-The plugins are built in parts, and what is known of each one is written as soon as its part ends. The same command goes on where it was stopped. To try a plugin again, its file of `results` is taken out; to try them all, the folder. The builds of all the parts share `<out>/target`, or the folder `CARGO_TARGET_DIR` names.
+The plugins are built in parts, and what is known of each one is written as soon as its part ends. The same command goes on where it was stopped. That file also has what the compiler, the linter and the tests say of the plugin, which is where to look when it does not go through. To try a plugin again, its file of `results` is taken out; to try them all, the folder. The builds of all the parts share `<out>/target`, or the folder `CARGO_TARGET_DIR` names.
 
 At the end it writes a table with the counts by type of plugin, without naming any.
 
