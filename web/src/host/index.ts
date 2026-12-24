@@ -39,7 +39,8 @@
  */
 
 export type { OutlinePlugin, OutlineProps, PageContext, Widget, WidgetPlugin, WidgetProps, WidgetSize } from "./widget";
-export type { ActivityPlugin, ActivityProps } from "./activity";
+export type { ActivityPage, ActivityPageProps, ActivityPlugin, ActivityProps } from "./activity";
+export { activityHref } from "./activity";
 export { fitting, heightOf, number, text } from "./widget";
 export { translated } from "../features/editor/translated";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
