@@ -39,8 +39,8 @@ use std::collections::BTreeMap;
 
 use kampus_common::ErrorKind;
 use kampus_customise::{
-    Choice, FieldSpec, FieldType, FieldVisibility, MenuItem, Package, PackageKind, Placement, RuleAction,
-    RuleSpec,
+    Choice, FieldSpec, FieldType, FieldVisibility, MenuItem, Package, PackageFile, PackageKind, Placement,
+    RuleAction, RuleSpec,
 };
 use serde_json::json;
 
@@ -192,17 +192,22 @@ async fn an_import_that_does_not_fit_the_scope_is_refused_whole() {
     let c = &w.customise;
     let mut package = Package::empty();
     package.terms = serde_json::from_value(json!([
-        { "code": "testing.unknown", "language": "en", "singular": "a", "plural": "b" }
+        { "code": "testing.unknown", "language": "en", "singular": "a", "plural": "b" },
+        { "code": "testing.course", "language": "en", "singular": "", "plural": "b" }
     ]))
     .unwrap();
     package.layouts = serde_json::from_value(json!([
-        { "page_kind": "testing.page", "placements": [{ "widget": "testing.unknown", "x": 0, "y": 0, "w": 3, "h": 2 }] }
+        { "page_kind": "testing.elsewhere", "placements": [] },
+        { "page_kind": "testing.page", "placements": [
+            { "widget": "testing.unknown", "x": 0, "y": 0, "w": 3, "h": 2 },
+            { "widget": "testing.clock", "x": 0, "y": 2, "w": 90, "h": 2 }
+        ] }
     ]))
     .unwrap();
     package.theme = serde_json::from_value(json!({ "tokens": { "primary": "yellow" } })).unwrap();
     package.rules = vec![RuleSpec {
         name: "Bad".to_owned(),
-        trigger: "testing.unknown".to_owned(),
+        trigger: "testing.happened".to_owned(),
         conditions: None,
         actions: vec![],
         enabled: true,
@@ -211,10 +216,10 @@ async fn an_import_that_does_not_fit_the_scope_is_refused_whole() {
     assert_eq!(refused.code(), "customise.package_invalid");
     let fields: Vec<&str> = refused.fields().iter().map(|f| f.field.as_str()).collect();
     for expected in [
-        "terms[0].code",
-        "layouts[0].placements[0].widget",
+        "terms[1].singular",
+        "layouts[1].placements[1].w",
         "theme.tokens.primary",
-        "rules[0].trigger",
+        "rules[0].actions",
     ] {
         assert!(fields.contains(&expected), "{expected} in {fields:?}");
     }
@@ -229,6 +234,65 @@ async fn an_import_that_does_not_fit_the_scope_is_refused_whole() {
     assert_eq!(locked.fields()[0].rule, "locked_above");
     let denied = c.preview_import(&w.nobody, w.course, themed).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_needs_something_not_installed_is_left_out_and_the_rest_is_imported() {
+    let w = world().await;
+    let c = &w.customise;
+    let widget = |code: &str| json!({ "widget": code, "x": 0, "y": 0, "w": 3, "h": 2 });
+    let rule = |name: &str, trigger: &str, action: &str| json!({ "name": name, "trigger": trigger, "actions": [{ "action": action, "params": { "tag": "a" } }], "enabled": true });
+    let field = |code: &str, kind: &str, of: &str| json!({ "kind": kind, "code": code, "name": code, "type": of, "required": false, "visibility": "public" });
+    let file: PackageFile = serde_json::from_value(json!({
+        "format": 1,
+        "terms": [
+            { "code": "other.word", "language": "en", "singular": "a", "plural": "b" },
+            { "code": "testing.course", "language": "en", "singular": "Subject", "plural": "Subjects" }
+        ],
+        "flags": [{ "code": "other.flag", "enabled": true }],
+        "fields": [field("place", "testing.thing", "map"), field("room", "other.thing", "text"), field("note", "testing.thing", "text")],
+        "layouts": [
+            { "page_kind": "testing.page", "placements": [widget("other.weather"), widget("testing.clock")] },
+            { "page_kind": "other.page", "placements": [] }
+        ],
+        "menus": [{ "kind": "other.menu", "items": [] }],
+        "rules": [rule("One", "other.happened", "testing.note"), rule("Two", "testing.happened", "other.act"), rule("Three", "testing.happened", "testing.note")]
+    }))
+    .unwrap();
+    let import = c.preview_import(&w.admin, w.course, file).await.unwrap();
+    let left_out: Vec<(&str, &str, bool)> = import
+        .not_applicable
+        .iter()
+        .map(|n| (n.key.as_str(), n.missing.as_str(), n.partial))
+        .collect();
+    assert_eq!(
+        left_out,
+        [
+            ("testing.thing/place", "map", false),
+            ("other.word/en", "other.word", false),
+            ("other.flag", "other.flag", false),
+            ("other.thing/room", "other.thing", false),
+            ("other.page", "other.page", false),
+            ("testing.page", "other.weather", true),
+            ("other.menu", "other.menu", false),
+            ("One", "other.happened", false),
+            ("Two", "other.act", false),
+        ]
+    );
+    let taken: Vec<&str> = import.differences.iter().map(|d| d.key.as_str()).collect();
+    assert_eq!(
+        taken,
+        ["testing.course/en", "testing.thing/note", "testing.page", "Three"]
+    );
+    let applied = c.apply_import(&w.admin, import.id).await.unwrap();
+    assert_eq!(
+        applied.not_applicable, import.not_applicable,
+        "kept with the import"
+    );
+    let now = c.export(&w.admin, w.course, ALL).await.unwrap().package;
+    assert_eq!(now.layouts[0].placements.len(), 1);
+    assert_eq!((now.rules.len(), now.fields.len(), now.menus.len()), (1, 1, 0));
     w.drop().await;
 }
 

@@ -58,8 +58,8 @@ pub use model::layout::{
     WidgetSizes,
 };
 pub use model::package::{
-    Difference, Exported, Import, ImportId, Package, PackageField, PackageFlag, PackageKind, PackageLayout,
-    PackageMenu, PackageTerm, PackageTheme,
+    Difference, Exported, Import, ImportId, NotApplicable, Package, PackageField, PackageFile, PackageFlag,
+    PackageKind, PackageLayout, PackageMenu, PackageTerm, PackageTheme,
 };
 pub use model::rule::{Comparison, Condition, Operator, Rule, RuleAction, RuleId, RuleRun, RuleSpec};
 pub use model::template::{

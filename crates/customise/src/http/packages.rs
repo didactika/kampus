@@ -48,7 +48,7 @@ use serde::Deserialize;
 
 use super::Shared;
 use crate::permissions::PACKAGE_MANAGE;
-use crate::{ImportId, Package, PackageKind};
+use crate::{ImportId, PackageFile, PackageKind};
 
 /// The operations of customisation packages.
 pub(super) const OPERATIONS: &[Operation] = &[
@@ -101,11 +101,11 @@ async fn preview(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(scope): Path<String>,
-    Body(package): Body<Package>,
+    Body(file): Body<PackageFile>,
 ) -> ApiResult<Response> {
     let scope: ScopeId = id(&scope)?;
     let actor = shared.acting(&caller, PACKAGE_MANAGE, scope).await?;
-    let import = shared.customise()?.preview_import(actor, scope, package).await?;
+    let import = shared.customise()?.preview_import(actor, scope, file).await?;
     Ok((StatusCode::CREATED, Json(import)).into_response())
 }
 

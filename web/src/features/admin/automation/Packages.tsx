@@ -66,6 +66,7 @@ const LISTED = 50;
 interface ImportView {
   readonly id: string;
   readonly differences: readonly { readonly kind: string; readonly key: string; readonly before: unknown }[];
+  readonly not_applicable: readonly { readonly kind: string; readonly key: string; readonly missing: string; readonly partial: boolean }[];
   readonly applied_at: string | null;
 }
 
@@ -180,6 +181,26 @@ export function Packages({ scope }: { readonly scope: string }) {
                     <Row key={`${d.kind}-${d.key}-${index}`} icon={d.before === null || d.before === undefined ? "add" : "edit"} title={d.key} meta={t(`admin.packages.kind.${d.kind}`)} actions={<StatusBadge label={d.before === null || d.before === undefined ? t("admin.packages.adds") : t("admin.packages.changes")} tone={d.before === null || d.before === undefined ? "success" : "info"} />} />
                   ))}
                 </RowList>
+              ) : null}
+              {pending.not_applicable.length ? (
+                <Stack spacing={1} role="status">
+                  <Typography variant="subtitle2">{t("admin.packages.left_out", { n: pending.not_applicable.length })}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {t("admin.packages.left_out.lead")}
+                  </Typography>
+                  <RowList label={t("admin.packages.left_out.list")}>
+                    {pending.not_applicable.slice(0, LISTED).map((part) => (
+                      <Row
+                        key={`${part.kind}-${part.key}-${part.missing}`}
+                        icon="info"
+                        title={part.key}
+                        meta={`${t(`admin.packages.kind.${part.kind}`)} · ${t("admin.packages.left_out.needs", { missing: part.missing })}`}
+                        actions={<StatusBadge label={part.partial ? t("admin.packages.left_out.part") : t("admin.packages.left_out.whole")} tone="warning" />}
+                      />
+                    ))}
+                  </RowList>
+                  {pending.not_applicable.length > LISTED ? <Typography variant="body2" color="text.secondary">{t("admin.packages.left_out.rest", { n: pending.not_applicable.length - LISTED })}</Typography> : null}
+                </Stack>
               ) : null}
               <Stack direction="row" spacing={1}>
                 <Button variant="filled" icon="check" busy={busy} disabled={!pending.differences.length} onClick={() => void apply()}>
