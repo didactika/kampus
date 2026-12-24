@@ -83,7 +83,7 @@ export function AdminFrame({ settings, can, children }: AdminFrameProps) {
       <Box component="header" sx={{ mb: 3 }}>
         <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}>
           {first ? (
-            <Typography variant="h2" component="h1">
+            <Typography variant="h3" component="h1">
               {t("admin.title")}
             </Typography>
           ) : (
@@ -100,9 +100,11 @@ export function AdminFrame({ settings, can, children }: AdminFrameProps) {
           <MuiLink component={Link} href={tabHref(here.tab.id)} variant="body2" color="text.secondary" underline="hover">
             {t(here.tab.label)}
           </MuiLink>
-          <MuiLink component={Link} href={`${tabHref(here.tab.id)}#${here.group.id}`} variant="body2" color="text.secondary" underline="hover">
-            {t(here.group.label)}
-          </MuiLink>
+          {t(here.group.label) === t(here.page.label) || t(here.group.label) === t(here.tab.label) ? null : (
+            <MuiLink component={Link} href={`${tabHref(here.tab.id)}#${here.group.id}`} variant="body2" color="text.secondary" underline="hover">
+              {t(here.group.label)}
+            </MuiLink>
+          )}
           {path === here.page.href ? null : (
             <MuiLink component={Link} href={here.page.href} variant="body2" color="text.secondary" underline="hover">
               {t(here.page.label)}

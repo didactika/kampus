@@ -69,7 +69,7 @@ export interface AdminTab {
 const MODULE_ICONS: Readonly<Record<string, string>> = {
   identity: "shield_person",
   courses: "school",
-  notify: "notifications",
+  notify: "forum",
   progress: "trending_up",
   files: "attach_file",
   privacy: "verified",
