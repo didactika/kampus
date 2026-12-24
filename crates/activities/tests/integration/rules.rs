@@ -409,6 +409,12 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         json!("<p>Read <strong>this</strong></p>"),
         "rich text is sanitised as it is stored"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_permission() {
+    let w = world().await;
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));
     wrong.settings.insert("colour".to_owned(), json!("red"));
