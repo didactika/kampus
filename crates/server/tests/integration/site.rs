@@ -229,7 +229,7 @@ impl Site {
         method: Method,
         uri: &str,
         session: &str,
-        content: &'static [u8],
+        content: impl AsRef<[u8]>,
     ) -> Answer {
         let request = Request::builder()
             .method(method)
@@ -237,7 +237,7 @@ impl Site {
             .header(header::COOKIE, format!("kampus_session={session}"))
             .header("x-kampus", "1")
             .header(header::CONTENT_TYPE, "application/octet-stream")
-            .body(Body::from(content))
+            .body(Body::from(content.as_ref().to_vec()))
             .unwrap();
         self.exchange(request).await
     }
@@ -341,7 +341,8 @@ impl Site {
     /// Delivers the events published to their listeners until none is left that was never tried. A delivery is due from
     /// the moment it is written: with the clock of the database set back since, it is waited for.
     pub(crate) async fn deliver_events(&self) {
-        let dispatcher = Dispatcher::new(Events::new(self.db.clone()), MODULES, self.context.clone());
+        let dispatcher = Dispatcher::new(Events::new(self.db.clone()), MODULES, self.context.clone())
+            .with_installed(self.modules());
         let waiting = format!(
             "select exists (select 1 from {}.\"delivery\" where state = 'pending' and attempts = 0)",
             self.db.prefix().schema("events")
@@ -360,9 +361,15 @@ impl Site {
         }
     }
 
+    /// The modules of the campus, those of the build and those installed on it.
+    pub(crate) fn modules(&self) -> kampus_module::Modules {
+        self.context.service().unwrap()
+    }
+
     /// Drops the installation, every schema of its prefix.
     pub(crate) async fn drop(self) {
-        let names = MODULES.iter().map(|m| m.name).chain(["db"]);
+        let modules = self.modules();
+        let names = modules.iter().map(|m| m.name).chain(["db"]);
         for name in names {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",

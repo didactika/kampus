@@ -41,7 +41,8 @@ use kampus_module::{ScopeKind, SettingDeclaration, ValueKind};
 
 use crate::permissions::MANAGE;
 
-/// Whether packages nobody signed are taken, which only whoever develops a plugin needs.
+/// Whether packages nobody signed are taken, which only whoever develops a plugin needs. A plugin runs in every campus,
+/// so every campus has to say so.
 pub const ALLOW_UNSIGNED: &str = "plugins.allow_unsigned";
 
 /// The settings of this module.
@@ -50,7 +51,7 @@ pub const SETTINGS: &[SettingDeclaration] = &[SettingDeclaration {
     summary: "Take packages nobody signed, for whoever develops plugins; nothing says who made them",
     group: "packages",
     kind: ValueKind::Boolean { default: false },
-    levels: &[ScopeKind::Platform],
+    levels: &[ScopeKind::Platform, ScopeKind::Campus],
     permission: MANAGE,
     restart_required: false,
 }];

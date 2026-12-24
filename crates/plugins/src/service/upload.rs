@@ -49,6 +49,11 @@ use super::projection;
 use crate::settings::ALLOW_UNSIGNED;
 use crate::{PluginDetail, Plugins, sql};
 
+/// The error of a name that is of another plugin.
+fn taken(component: &str) -> Error {
+    Error::conflict("plugins.name_taken").with_param("component", component.to_owned())
+}
+
 /// What is known of the plugin a package is of.
 struct Known {
     /// Who publishes it.
@@ -110,6 +115,10 @@ impl Plugins {
             .map_err(|_| Error::internal("plugins.package_unread"))??;
         let key = package.signature.as_ref().map(|s| &s.key[..]);
         self.trusted(&package.manifest.plugin.publisher, key).await?;
+        let component = package.manifest.component();
+        if self.0.modules.built().iter().any(|m| m.name == component) {
+            return Err(taken(&component));
+        }
         let version = uuid::Uuid::now_v7();
         projection::check(version, &package.manifest, self.0.modules.built())?;
         self.host()?
@@ -123,20 +132,13 @@ impl Plugins {
         self.turn_in(&mut tx).await?;
         self.keep_in(&mut tx, version, &package).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
-        self.plugin(actor, &package.manifest.component()).await
+        self.plugin(actor, &component).await
     }
 
     /// Checks that a package comes from who it says, as far as the campus asks.
     pub(super) async fn trusted(&self, publisher: &str, key: Option<&[u8]>) -> Result<()> {
         let Some(key) = key else {
-            let platform = self
-                .0
-                .access
-                .platform()
-                .await?
-                .ok_or_else(|| Error::internal("access.platform_missing"))?;
-            let allowed = self.0.settings.resolve(ALLOW_UNSIGNED, platform).await?;
-            return if allowed.value == Value::Bool(true) {
+            return if self.takes_unsigned().await? {
                 Ok(())
             } else {
                 Err(Error::validation(
@@ -163,6 +165,17 @@ impl Plugins {
             )
             .with_param("publisher", publisher.to_owned()))
         }
+    }
+
+    /// Whether packages nobody signed are taken: in every campus, since a plugin runs in all of them.
+    async fn takes_unsigned(&self) -> Result<bool> {
+        let campuses = self.0.access.campuses().await?;
+        for campus in &campuses {
+            if self.0.settings.resolve(ALLOW_UNSIGNED, *campus).await?.value != Value::Bool(true) {
+                return Ok(false);
+            }
+        }
+        Ok(!campuses.is_empty())
     }
 
     /// Keeps a package as the version that waits.
@@ -239,10 +252,6 @@ impl Plugins {
 
     /// What is known of a plugin, once its name is free or its own.
     async fn known_in(&self, conn: &mut PgConnection, id: &str, component: &str) -> Result<Option<Known>> {
-        let taken = || Error::conflict("plugins.name_taken").with_param("component", component.to_owned());
-        if self.0.modules.built().iter().any(|m| m.name == component) {
-            return Err(taken());
-        }
         let rows = sqlx::query(sql(format!(
             "select p.id, p.component, p.publisher, p.signed, v.version from {} p
              left join {} v on v.plugin_id = p.id and v.state = 'current' where p.id = $1 or p.component = $2",
@@ -258,7 +267,7 @@ impl Plugins {
             r.get::<String, _>("id") == id && r.get::<String, _>("component") == component
         };
         if !rows.iter().all(same) {
-            return Err(taken());
+            return Err(taken(component));
         }
         Ok(rows.first().map(|r| Known {
             publisher: r.get("publisher"),
