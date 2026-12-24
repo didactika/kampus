@@ -1,3 +1,4 @@
 {
+  "events.actions.data": "Actions kept in the audit log",
   "events.name": "Events"
 }

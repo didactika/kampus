@@ -16,6 +16,7 @@
   "courses.course.update.permission": "Modificar cursos",
   "courses.group.courses": "Cursos",
   "courses.groups.access_all.permission": "Ver todos los grupos de un curso",
+  "courses.groups.data": "Grupos de los cursos, cursos de los que es responsable y búsquedas guardadas para otros",
   "courses.groups.flag": "Grupos",
   "courses.groups.flag.hint": "Grupos y agrupamientos en los cursos, para trabajar y calificar por separado.",
   "courses.groups.manage.permission": "Gestionar grupos",

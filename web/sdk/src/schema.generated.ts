@@ -2705,6 +2705,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/identity/auth/second-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp` */
+        post: operations["post_identity_auth_second_factor_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/auth/sign-in": {
         parameters: {
             query?: never;
@@ -2780,7 +2797,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `limit`, `after`) */
+        /** The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted` */
         get: operations["get_identity_campuses_campus_accounts"];
         put?: never;
         /** Invite a person to a campus, or create them active with a password chosen for them */
@@ -4676,6 +4693,23 @@ export type paths = {
         get: operations["get_users_me_profile"];
         /** Replace the profile of the caller */
         put: operations["put_users_me_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/scopes/{scope}/roles/{role}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people who hold a role in a scope, with their names, the last to receive it first, a page at a time (query `limit`, `after`) */
+        get: operations["get_users_scopes_scope_roles_role_members"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7227,6 +7261,13 @@ export type components = {
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfRoleMember: {
+            /** @description The items of the page. */
+            items: components["schemas"]["RoleMember"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
         /** @description An enrolment with the name its person shows, as the participants of a course list it. */
         Participant: {
             /**
@@ -7986,6 +8027,37 @@ export type components = {
              * @default null
              */
             within: string | null;
+        };
+        /** @description Someone who holds a role in a scope. */
+        RoleMember: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description The grant, which is what is taken back.
+             */
+            grant: string;
+            /** @description The name they show. */
+            name: string;
+            /** @description The module that gave the role, which is the only one to take it back; none when a person did. */
+            origin_module: string | null;
+            /** @description The status of the account: the role of one that is not active counts for nothing until it is. */
+            status: components["schemas"]["AccountStatus"];
+            /** @description The name they sign in with, which tells apart two people with the same name. */
+            username: string | null;
+            /**
+             * Format: date-time
+             * @description From when they hold it.
+             */
+            valid_from: string;
+            /**
+             * Format: date-time
+             * @description Until when, when it ends.
+             */
+            valid_until: string | null;
         };
         /** @description A role of a campus with the value it gives each permission. */
         RoleView: {
@@ -18969,6 +19041,45 @@ export interface operations {
             };
         };
     };
+    post_identity_auth_second_factor_setup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The challenge of the sign-in. */
+                    challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetup"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_auth_sign_in: {
         parameters: {
             query?: never;
@@ -24719,6 +24830,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_users_scopes_scope_roles_role_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfRoleMember"];
                 };
             };
             /** @description A problem (RFC 9457) */

@@ -206,13 +206,15 @@ pub fn routes(context: &ServiceContext) -> Router {
         activities: context.service::<Activities>().ok(),
         context: context.clone(),
     };
+    let personal = Router::new()
+        .route("/course-modules/{id}/views", post(view))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/course-modules/{id}/rules", get(rules).put(define_rules))
         .route(
             "/course-modules/{id}/type-rules",
             get(type_rules).put(define_type_rules),
         )
-        .route("/course-modules/{id}/views", post(view))
         .route("/course-modules/{id}/mark", put(mark).delete(unmark))
         .route("/course-modules/{id}/states/{account}", get(state_of))
         .route("/course-modules/{id}/exceptions", get(exceptions))
@@ -235,6 +237,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/courses/{id}/course-progress/{account}", get(course_progress))
         .route("/courses/{id}/my-course-progress", get(my_course_progress))
         .route("/criteria/{id}/approvals/{account}", put(approve))
+        .merge(personal)
         .with_state(shared)
 }
 

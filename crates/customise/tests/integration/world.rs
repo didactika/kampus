@@ -358,7 +358,13 @@ pub(crate) async fn world() -> World {
         .await
         .unwrap();
     kampus_events::Events::new(db.clone())
-        .sync_declarations(&[&kampus_events::MODULE, &kampus_customise::MODULE, &TESTING])
+        .sync_declarations(&[
+            &kampus_events::MODULE,
+            &kampus_access::MODULE,
+            &kampus_identity::MODULE,
+            &kampus_customise::MODULE,
+            &TESTING,
+        ])
         .await
         .unwrap();
     kampus_tasks::Tasks::new(db.clone())

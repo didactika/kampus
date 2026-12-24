@@ -38,10 +38,12 @@
 //! There is no bypass: administrators are principals with roles, checked like everyone else.
 
 pub mod db;
+pub mod events;
 pub mod http;
 pub mod model;
 pub mod module;
 pub mod permissions;
+pub mod privacy;
 pub mod service;
 
 use std::sync::Arc;
@@ -54,7 +56,7 @@ pub use model::{
     RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, ViewAsId,
 };
 pub use module::MODULE;
-pub use service::acting::within_token;
+pub use service::acting::{person_only, within_token};
 pub use service::check::{Decision, GrantEvaluation};
 pub use service::grant_many::Period as GrantPeriod;
 pub use service::granting::Granting;

@@ -134,8 +134,15 @@ impl Identity {
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        self.record_transition_in(conn, id, Some(account.status), AccountStatus::Deleted, None, None)
-            .await?;
+        self.record_transition_in(
+            conn,
+            &account,
+            Some(account.status),
+            AccountStatus::Deleted,
+            None,
+            None,
+        )
+        .await?;
         self.access.set_principal_active_in(conn, id, false).await
     }
 }

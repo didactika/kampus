@@ -50,6 +50,7 @@ pub const MODULE: Module = Module {
     commands: crate::commands::COMMANDS,
     settings: crate::settings::SETTINGS,
     privacy_handlers: crate::privacy::HANDLERS,
+    events: crate::events::EVENTS,
     jobs: crate::jobs::JOBS,
     schedules: crate::jobs::SCHEDULES,
     routes: Some(crate::http::routes),

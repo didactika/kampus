@@ -54,6 +54,7 @@ pub const MODULE: Module = Module {
     field_kinds: crate::settings::customise::FIELD_KINDS,
     page_kinds: crate::settings::customise::PAGE_KINDS,
     rule_actions: crate::settings::customise::RULE_ACTIONS,
+    privacy_handlers: crate::privacy::HANDLERS,
     events: crate::events::EVENTS,
     jobs: crate::jobs::JOBS,
     schedules: crate::jobs::SCHEDULES,

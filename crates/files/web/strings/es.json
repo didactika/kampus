@@ -5,5 +5,6 @@
   "files.setting.pending_files": "Archivos enviados y sin utilizar por persona",
   "files.setting.pending_files.hint": "Un archivo espera hasta un día al contenido para el que se envió. Quien alcanza este número no puede enviar más hasta entonces.",
   "files.setting.pending_megabytes": "Megabytes enviados y sin utilizar por persona",
-  "files.setting.pending_megabytes.hint": "Siempre caben dos archivos del mayor tamaño admitido, aunque este valor sea menor."
+  "files.setting.pending_megabytes.hint": "Siempre caben dos archivos del mayor tamaño admitido, aunque este valor sea menor.",
+  "files.uploads.data": "Archivos subidos y el espacio que ocupan"
 }

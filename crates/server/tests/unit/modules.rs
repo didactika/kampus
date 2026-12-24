@@ -142,3 +142,88 @@ fn every_file_area_says_which_column_of_its_module_owns_its_files() {
         }
     }
 }
+
+/// The columns of a module that hold the id of an account: those that reference an account or a principal, and those
+/// that reference nothing, which outlive what they name.
+fn account_columns(module: &kampus_module::Module) -> Vec<String> {
+    use kampus_db::schema::{Change, ForeignKey, Type};
+    let person = |key: &ForeignKey| {
+        matches!(
+            (key.module.unwrap_or(module.name), key.table),
+            ("identity", "account") | ("access", "principal")
+        )
+    };
+    let named = |table: &str, column: &str| format!("{}.{table}.{column}", module.name);
+    let mut found = Vec::new();
+    for change in module.steps.iter().flat_map(|s| s.changes) {
+        match change {
+            Change::CreateTable(table) => {
+                let referencing =
+                    |column: &str| table.foreign_keys.iter().find(|k| k.columns.contains(&column));
+                for column in table.columns {
+                    let holds = match referencing(column.name) {
+                        Some(key) => person(key),
+                        None => matches!(column.ty, Type::Uuid) && column.name != "id",
+                    };
+                    if holds {
+                        found.push(named(table.name, column.name));
+                    }
+                }
+            }
+            Change::AddColumn { table, column } if matches!(column.ty, Type::Uuid) => {
+                let referencing = module.steps.iter().flat_map(|s| s.changes).any(|change| {
+                    matches!(change, Change::AddForeignKey { table: of, foreign_key }
+                        if of == table && foreign_key.columns.contains(&column.name))
+                });
+                if !referencing {
+                    found.push(named(table, column.name));
+                }
+            }
+            Change::AddForeignKey { table, foreign_key } if person(foreign_key) => {
+                found.extend(foreign_key.columns.iter().map(|c| named(table, c)));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+#[test]
+fn every_module_that_keeps_the_id_of_an_account_declares_its_personal_data() {
+    use kampus_server::wiring::registry::MODULES;
+    for module in MODULES {
+        let columns = account_columns(module);
+        assert!(
+            columns.is_empty() || !module.privacy_handlers.is_empty(),
+            "{} keeps the ids of accounts and declares no privacy handler: {columns:?}",
+            module.name
+        );
+    }
+}
+
+#[test]
+fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
+    use kampus_server::wiring::registry::MODULES;
+    let mut problems = Vec::new();
+    for module in MODULES {
+        for handler in module.privacy_handlers {
+            if !handler.code.starts_with(&format!("{}.", module.name)) {
+                problems.push(format!("{} is not named after {}", handler.code, module.name));
+            }
+            for language in ["en", "es"] {
+                let path = format!(
+                    "{}/../{}/web/strings/{language}.json",
+                    env!("CARGO_MANIFEST_DIR"),
+                    module.name
+                );
+                let texts: std::collections::BTreeMap<String, String> =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
+                        .unwrap();
+                if !texts.contains_key(&format!("{}.data", handler.code)) {
+                    problems.push(format!("{} has no text in {path}", handler.code));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

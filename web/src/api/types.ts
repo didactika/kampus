@@ -124,6 +124,10 @@ export type PermissionInfo = Schema<"PermissionInfo">;
 
 /** A role granted in a scope. */
 export type GrantView = Schema<"GrantView">;
+/** Someone who holds a role in a scope, with their name. */
+export type RoleMember = Schema<"RoleMember">;
+/** The secret of a new authenticator app and the link its code carries. */
+export type TotpSetup = Schema<"TotpSetup">;
 
 /** The decision of a check, with its explanation. */
 export type Decision = Schema<"Decision">;

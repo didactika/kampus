@@ -87,6 +87,7 @@ impl Users {
     pub async fn set_picture(&self, actor: &Actor, file: FileId) -> Result<()> {
         let account = Self::own_account(actor)?;
         let files = self.files()?;
+        let campus = self.identity.campus_of(account).await?;
         let mut tx = self.db.begin().await?;
         let old: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select file_id from {} where account_id = $1 for update",
@@ -112,6 +113,8 @@ impl Users {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        self.tell_profile_in(&mut tx, actor, account, campus, &["picture"])
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 
@@ -123,7 +126,7 @@ impl Users {
     /// they have none.
     pub async fn remove_picture(&self, actor: &Actor) -> Result<()> {
         let account = Self::own_account(actor)?;
-        self.detach_picture(account).await
+        self.detach_picture(actor, account).await
     }
 
     /// Takes away the picture of someone, such as one that does not belong in the campus: needs
@@ -137,15 +140,18 @@ impl Users {
         self.access
             .require(actor, crate::permissions::PROFILE_UPDATE_ANY, campus)
             .await?;
-        self.detach_picture(account).await
+        self.detach_picture(actor, account).await
     }
 
     /// Takes away the picture of an account.
-    async fn detach_picture(&self, account: AccountId) -> Result<()> {
+    async fn detach_picture(&self, actor: &Actor, account: AccountId) -> Result<()> {
+        let campus = self.identity.campus_of(account).await?;
         let mut tx = self.db.begin().await?;
         if !self.detach_picture_in(&mut tx, account).await? {
             return Err(Error::not_found("users.picture_not_found"));
         }
+        self.tell_profile_in(&mut tx, actor, account, campus, &["picture"])
+            .await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 

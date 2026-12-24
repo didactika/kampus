@@ -40,8 +40,6 @@
  * added once the person enters a code it shows, which proves it holds the secret.
  */
 
-import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 
 import { Loading, TextField, useToast } from "@kampus/ui";
@@ -49,14 +47,10 @@ import { Loading, TextField, useToast } from "@kampus/ui";
 import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
 import { isAbsent } from "../../api/problem";
+import type { TotpSetup } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { FormDialog } from "../shell/FormDialog";
-
-/** A new secret for an authenticator app. */
-interface Setup {
-  readonly secret: string;
-  readonly uri: string;
-}
+import { AppKey } from "./AppKey";
 
 /** What adding a second factor answers. */
 export interface Added {
@@ -69,43 +63,28 @@ interface TotpDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
   /** Asks the server for a new secret, raising the session if needed. */
-  readonly start: () => Promise<Setup>;
+  readonly start: () => Promise<TotpSetup>;
   /** Called with what the server answered once the app is added. */
   readonly onAdded: (added: Added, label: string) => void;
-}
-
-/** The key in groups of four, easier to read and type. */
-function grouped(secret: string): string {
-  return secret.replace(/(.{4})/g, "$1 ").trim();
 }
 
 /** `<TotpDialog open start={…} onAdded={…} onClose={…} />`; a new secret is asked each time it opens. */
 export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
   const { t } = useI18n();
   const toast = useToast();
-  const [setup, setSetup] = useState<Setup | null>(null);
-  const [image, setImage] = useState("");
+  const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
   useEffect(() => {
     if (!open) {
       setSetup(null);
-      setImage("");
       setProblem("");
       return;
     }
     let live = true;
     start()
-      .then(async (next) => {
-        // Only whoever adds an app needs what draws its code.
-        const { toDataURL } = await import("qrcode");
-        const data = await toDataURL(next.uri, { errorCorrectionLevel: "M", margin: 2, width: 200, color: { dark: "#000000", light: "#ffffff" } });
-        if (live) {
-          setSetup(next);
-          setImage(data);
-        }
-      })
+      .then((next) => live && setSetup(next))
       .catch((failure: unknown) => {
         if (!live) return;
         const message = explain(t, failure);
@@ -137,17 +116,9 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
 
   return (
     <FormDialog open={open} title={t("factors.add.totp")} lead={setup ? t("totp.scan") : undefined} submit={t("totp.confirm")} busy={busy} ready={setup !== null} maxWidth="xs" onSubmit={(form) => void confirm(form)} onClose={onClose}>
-      {setup && image ? (
+      {setup ? (
         <>
-          <Box sx={{ alignSelf: "center", p: 1, borderRadius: "var(--k-shape-large)", bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
-            <img src={image} width={200} height={200} alt={t("totp.qr")} />
-          </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary" component="p">
-              {t("totp.secret")}
-            </Typography>
-            <Typography sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", wordBreak: "break-all", userSelect: "all" }}>{grouped(setup.secret)}</Typography>
-          </Box>
+          <AppKey setup={setup} />
           <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.totp")} inputProps={{ maxLength: 64 }} />
           <TextField name="code" label={t("totp.code")} autoComplete="one-time-code" inputMode="numeric" required error={problem || undefined} onChange={() => setProblem("")} />
         </>

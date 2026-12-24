@@ -6,6 +6,11 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Whoever must give a second factor and has none sets up an authenticator app while they sign in, in the web client too (`POST /api/v1/identity/auth/second-factor/setup`); until now the client sent them to the administration. A page of a role lists who holds it with their names, a page at a time.
+- A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
+- Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
+- The people who hold a role in a scope, with their names and a page at a time (`GET /api/v1/users/scopes/{scope}/roles/{role}/members`): the grant, the account, its name, username and status, and from when and until when.
+- Readiness (`/health/ready`): a cache that does not answer is told as `degraded` and no longer takes every instance out of service at once.
 - The account of a person, completed in the web client (`/account`): the email changed from a link confirmed in the new address, the identities of other providers linked and unlinked, the tokens a person makes for their own programs, and their privacy: the policies they accepted, a copy of their data and the deletion of the account asked for and followed. Visitors create an account where the campus allows it, sign in through the providers of the campus, and accept the policies in force before going on.
 - The door of a course in the web client: whoever does not take part in a course reads what it is about and enters with each way it offers (by themselves, with a key, asking for a place, as a guest), told what is missing first.
 - Privacy in the administration: the requests of the campus with their approval or a reason to reject them, the policies written and published by version, how long each kind of data is kept, and the legal holds.
@@ -134,6 +139,14 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- An upgrade during which the clock of the database was set back, as after a machine wakes up, failed once its steps were done (`upgrade_run_finished_at_started_at_check`).
+- Web client: a wrong second factor ended the sign-in while the form kept asking for the code, so the right one failed too. The sign-in now starts again and says so.
+- Access: grants given or taken in bulk, as enrolling many people does, were neither told nor audited.
+- Identity: a new password could be one of the most used ones, such as `password2026`. They are refused (rule `common`) with a list that comes with the build, so nothing is sent anywhere; an installation may give another collection (`Identity::with_leaked_passwords`). Passwords already set go on working.
+- Identity: a second factor asked for by a role or by the campus was only asked at the next sign-in, so a session already open went on without it for up to a week. Such a session now stops counting at its next request, which answers `identity.second_factor_demanded`, and the web client says why the person signs in again.
+- Events: what identity and access do was described and never published, so nothing listened to it and the audit log missed it. Sign-ins and those that fail, the life of an account, second factors, recoveries and API tokens (`identity.*`), and grants, roles, overrides, frozen scopes and seeing as a role (`access.*`) are now told and audited in the transaction of the change, with ids and no personal data.
+- Access: an API token that carried nothing could still read and change what its account has as a person: the inbox, the conversations, the preferences and devices of notify, the personal calendar and its feeds, and the approval of a completion criterion by role. All of it is now refused to every token (`access.token_personal`), as the routes that manage credentials are, and a file uploaded and not attached yet asks again for the permission of its area.
+- Privacy: an export and a deletion left out the uploads, the exceptions of activities, the groups, the roles, the own pages, the settings changed and the audited actions of a person. Every module that keeps the id of an account now answers for it, and the build fails when one does not.
 - Files: the same content sent as two types is to each file the type it was sent as; content stored by a process that stopped before recording it is found every week (`files.sweep`) and removed; a person has at most 200 files and 2 GB sent and not used yet (`files.too_many_pending`). Adapters of the storage port implement `list`
 - A mail is given up only when its recipient or the mail itself is refused, or after five attempts of its own: a server that does not answer, refuses the credentials or refuses the sender delays the mail and loses none. A delivery given up publishes `notify.delivery_dead`. Adapters of the mail port tell these cases apart with `mail.rejected`, `mail.failed`, `mail.misconfigured` and `mail.unusable`
 - Dependencies updated within their ranges: `serde_json` 1.0.157, whose reading of hostile JSON could exhaust the stack (RUSTSEC-2026-0649, 0650 and 0659), and `lettre` with its corrections (RUSTSEC-2026-0665 and 0666).
@@ -168,6 +181,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Upgrade
 
+- For modules: a test that builds its own database applies the schema of `kampus_events` and synchronises the events of `kampus_access` and `kampus_identity`, which publish theirs in every change.
+- Modules and plugins: a module that keeps the id of an account declares a privacy handler (`Module::privacy_handlers`) and the text of its category (`<code>.data` in `web/strings`). A route on what a person has as themselves takes the layer `kampus_access::http::person_only`; `Caller::session()` with an API token answers 403 `access.token_personal` instead of 401.
 - The first start, or `kampus-server upgrade`, applies `identity` step 4 (messages asked for, counted with the attempts to sign in) and `events` step 2 (an index of the deliveries that wait). The job `identity.run_deletions` and the command `kampus-server identity run-deletions` are gone: `privacy.run`, every five minutes, deletes the accounts whose grace period ended. A worker runs a quarter of `database.pool_size` jobs at once, and as many deliveries.
 - For modules: a listener that answers `not_found` closes its delivery; `kampus_module::run` runs work so that a panic is an outcome; `Worker::with_runners` and `Dispatcher::with_runners` say how many run at once; `kampus_access::within_token` serves work under the limit of a token.
 - The first start, or `kampus-server upgrade`, applies `access` step 3 (an index of scopes by kind and frozen state) and `courses` step 5 (the catalogue of a campus: the folded texts of every course and category, written for the existing rows in chunks, the configuration of catalogues and saved searches).

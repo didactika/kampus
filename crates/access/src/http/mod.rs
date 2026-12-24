@@ -39,7 +39,11 @@ mod roles;
 mod scopes;
 
 use axum::Router;
+use axum::extract::Request;
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
 use kampus_common::{Error, Result};
+use kampus_module::http::ApiError;
 use kampus_module::{Operation, ServiceContext};
 
 use crate::Access;
@@ -56,6 +60,15 @@ pub fn routes(context: &ServiceContext) -> Router {
         .merge(roles::routes())
         .merge(scopes::routes())
         .with_state(shared)
+}
+
+/// The layer of the routes about what a person has as themselves, in any module: a request with an API token is
+/// refused before the handler runs, as [`crate::person_only`] says.
+pub async fn person_only(request: Request, next: Next) -> Response {
+    match crate::person_only() {
+        Ok(()) => next.run(request).await,
+        Err(error) => ApiError(error).into_response(),
+    }
 }
 
 /// What the handlers share.

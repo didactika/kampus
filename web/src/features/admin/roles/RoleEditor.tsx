@@ -61,7 +61,8 @@ import { componentName } from "../../../i18n/names";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { useAction } from "../../shell/useAction";
-import { type Held, RoleMembers } from "./RoleMembers";
+import type { MembersPage } from "./members";
+import { RoleMembers } from "./RoleMembers";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
 /** The props of `RoleEditor`. */
@@ -69,12 +70,12 @@ export interface RoleEditorProps {
   readonly campus: string;
   readonly role: RoleView;
   readonly permissions: readonly PermissionInfo[];
-  /** The people who hold the role in the campus itself. */
-  readonly held: readonly Held[];
+  /** The first page of the people who hold the role in the campus itself. */
+  readonly members: MembersPage;
 }
 
 /** `<RoleEditor role={role} permissions={permissions} />` */
-export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps) {
+export function RoleEditor({ campus, role, permissions, members }: RoleEditorProps) {
   const { t } = useI18n();
   const toast = useToast();
   const { busy, run } = useAction({ refresh: true });
@@ -124,7 +125,7 @@ export function RoleEditor({ campus, role, permissions, held }: RoleEditorProps)
           />
         }
       />
-      <RoleMembers campus={campus} role={role} held={held} />
+      <RoleMembers campus={campus} role={role} first={members} />
       <TextField
         label={t("admin.roles.search")}
         type="search"

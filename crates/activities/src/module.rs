@@ -50,6 +50,7 @@ pub const MODULE: Module = Module {
     terms: crate::settings::customise::TERMS,
     file_areas: crate::settings::files::FILE_AREAS,
     activity_types: crate::settings::types::TYPES,
+    privacy_handlers: crate::privacy::HANDLERS,
     condition_kinds: crate::settings::conditions::KINDS,
     events: crate::events::EVENTS,
     jobs: crate::jobs::JOBS,

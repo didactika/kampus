@@ -198,6 +198,57 @@ fn fields(given: &str, language: &str) -> ProfileFields {
     }
 }
 
+/// What was told of profiles, in order: who changed it and what the event says.
+async fn profiles_told(w: &World) -> Vec<(Option<uuid::Uuid>, serde_json::Value)> {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select actor, payload from {}.\"event\" where type_code = 'users.profile_updated' order by occurred_at, id",
+        w.db.prefix().schema("events")
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap()
+    .iter()
+    .map(|r| (sqlx::Row::get(r, 0), sqlx::Row::get(r, 1)))
+    .collect()
+}
+
+#[tokio::test]
+async fn a_changed_profile_tells_which_fields_and_not_what_they_hold() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let me = Actor::Principal(ana);
+    for (actor, given) in [(&me, "Ana"), (&me, "Ana"), (&w.admin, "Ana María")] {
+        w.users
+            .update_profile(actor, ana, fields(given, "es"), None)
+            .await
+            .unwrap();
+    }
+    assert!(
+        w.users
+            .update_profile(&me, ana, fields("Stale", "es"), Some(1))
+            .await
+            .is_err()
+    );
+    let Actor::Principal(admin) = w.admin else {
+        panic!("the administrator is a person");
+    };
+    assert_eq!(
+        profiles_told(&w).await,
+        [
+            (
+                Some(ana.as_uuid()),
+                serde_json::json!({ "account": ana, "fields": ["given_name", "language_code", "time_zone"] })
+            ),
+            (
+                Some(admin.as_uuid()),
+                serde_json::json!({ "account": ana, "fields": ["given_name"] })
+            ),
+        ],
+        "nothing for a save that changes nothing nor for one that is refused"
+    );
+    w.drop().await;
+}
+
 #[tokio::test]
 async fn everyone_edits_their_own_profile_with_if_match() {
     let w = world().await;
