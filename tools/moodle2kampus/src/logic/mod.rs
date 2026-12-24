@@ -930,7 +930,10 @@ impl<'m> Program<'m> {
             .unwrap_or_default();
         let seen = Seen {
             exact: seen.exact || declares,
-            lone: seen.lone && !parameters.iter().any(|p| matches!(p.ty, Ty::Row(_) | Ty::List(_))),
+            lone: seen.lone
+                && !parameters
+                    .iter()
+                    .any(|p| matches!(p.ty, Ty::Row(_) | Ty::List(_))),
             ..seen
         };
         let writes = run.writes;

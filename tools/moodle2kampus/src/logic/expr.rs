@@ -110,18 +110,12 @@ impl Body<'_, '_> {
             return Ok(match wanted {
                 Some(Ty::Object(..)) => Held::Fields(Fields::default()),
                 Some(Ty::List(of)) => Held::Value(
-                    Code::free(
-                        format!("Vec::<{}>::new()", of.name()),
-                        Ty::List(of.clone()),
-                    )
-                    .with(EMPTY),
+                    Code::free(format!("Vec::<{}>::new()", of.name()), Ty::List(of.clone())).with(EMPTY),
                 ),
-                _ => Held::Value(
-                    Code::free("Vec::new()", Ty::List(Box::new(Ty::Unknown))).with(EMPTY),
-                ),
+                _ => Held::Value(Code::free("Vec::new()", Ty::List(Box::new(Ty::Unknown))).with(EMPTY)),
             });
         }
-        let before = self.out.len();
+        let before = self.so_far();
         if items.iter().all(|i| i.key.is_none()) {
             let of = match wanted {
                 Some(Ty::List(of)) => Some((**of).clone()),
@@ -139,7 +133,7 @@ impl Body<'_, '_> {
                 };
                 values.push((&item.value, value));
             }
-            if self.out.len() != before && values.len() > 1 {
+            if self.so_far() != before && values.len() > 1 {
                 return stop(e, MEANWHILE);
             }
             let mut written = Vec::with_capacity(values.len());
@@ -171,7 +165,7 @@ impl Body<'_, '_> {
             let held = self.hold(&item.value, ty.as_ref())?;
             fields.set(&key, held);
         }
-        if self.out.len() != before && fields.list.len() > 1 {
+        if self.so_far() != before && fields.list.len() > 1 {
             return stop(e, MEANWHILE);
         }
         Ok(Held::Fields(fields))
@@ -258,10 +252,12 @@ impl Body<'_, '_> {
                 "idnumber" => {
                     held("code", Ty::Opt(Box::new(Ty::Text))).map(|code| code.missing(Absent::Zero))
                 }
-                "startdate" => held("starts_at", Ty::Opt(Box::new(Ty::Instant)))
-                    .map(|code| code.missing(Absent::Zero)),
-                "enddate" => held("ends_at", Ty::Opt(Box::new(Ty::Instant)))
-                    .map(|code| code.missing(Absent::Zero)),
+                "startdate" => {
+                    held("starts_at", Ty::Opt(Box::new(Ty::Instant))).map(|code| code.missing(Absent::Zero))
+                }
+                "enddate" => {
+                    held("ends_at", Ty::Opt(Box::new(Ty::Instant))).map(|code| code.missing(Absent::Zero))
+                }
                 "category" => Ok(Code::free(format!("{piece}.category.as_uuid()"), Ty::Uuid)),
                 _ => stop(e, format!("it reads `{field}` of a course")),
             },
@@ -423,6 +419,7 @@ impl Body<'_, '_> {
             ExprKind::MethodCall(object, method, arguments) => self.method_call(e, object, method, arguments),
             ExprKind::Assign(target, None, value) => {
                 self.assign(target, None, value)?;
+                self.assigned += 1;
                 self.value_as(target, wanted)
             }
             ExprKind::Match(..) => stop(e, "it chooses among values with `match`"),
@@ -442,7 +439,7 @@ impl Body<'_, '_> {
     fn template(&mut self, e: &Expr, parts: &[Part]) -> Done<Code> {
         let mut pattern = String::new();
         let mut given = String::new();
-        let before = self.out.len();
+        let before = self.so_far();
         for part in parts {
             let (at, code) = match part {
                 Part::Text(text) if is_statement(text) => return stop(e, STATEMENT),
@@ -470,7 +467,7 @@ impl Body<'_, '_> {
         if given.is_empty() && !pattern.contains('{') {
             return stop(e, "a text is made of nothing");
         }
-        if self.out.len() != before {
+        if self.so_far() != before {
             return stop(e, MEANWHILE);
         }
         Ok(Code::free(format!("format!(\"{pattern}\"{given})"), Ty::Text).exact())
@@ -523,11 +520,7 @@ impl Body<'_, '_> {
                     exact: value.seen().exact && other.seen().exact,
                     ..Seen::default()
                 };
-                Ok(Code::free(
-                    format!("{}.or({})", piece_of(&value), other.own()),
-                    value.ty,
-                )
-                .with(seen))
+                Ok(Code::free(format!("{}.or({})", piece_of(&value), other.own()), value.ty).with(seen))
             };
         }
         let other = self.fitted(right, &other, &inner)?;
@@ -654,63 +647,29 @@ impl Body<'_, '_> {
             return self.truth_value(e);
         }
         let a = self.value(left)?;
-        let before = self.out.len();
+        let before = self.so_far();
         let b = self.value(right)?;
-        if self.out.len() != before && a.fixed.is_none() {
+        if self.is_meanwhile(before, left, &a) {
             return stop(e, MEANWHILE);
         }
         let strict = matches!(operator, "===" | "!==");
         if strict && !is_same_kind(&a, &b) {
-            return stop(e, "it compares two values with their types, and one of them is not certain");
+            return stop(
+                e,
+                "it compares two values with their types, and one of them is not certain",
+            );
         }
         let operator = match operator {
             "===" => "==",
             "!==" => "!=",
             other => other,
         };
-        let zero = |code: &Code| code.fixed == Some(Fixed::Int(0));
-        for (value, other, turned) in [(&a, &b, false), (&b, &a, true)] {
-            let may_not_be = matches!(&value.ty, Ty::Opt(inner) if matches!(**inner, Ty::Uuid | Ty::Instant));
-            if may_not_be && zero(other) {
-                if strict && value.seen().absent != Absent::Zero {
-                    return stop(e, "it tells nothing, no and zero apart, and what this had is not known");
-                }
-                let probe = value.piece();
-                let there = match (operator, turned) {
-                    (">", false) | ("<", true) | ("!=", _) => true,
-                    ("==", _) | ("<=", false) | (">=", true) => false,
-                    _ => return stop(e, "it compares an instant with zero in a way that is not certain"),
-                };
-                let mut code = Code::condition(format!("{probe}.is_some()"), format!("{probe}.is_none()"));
-                if !there {
-                    code = Code::condition(format!("{probe}.is_none()"), format!("{probe}.is_some()"));
-                }
-                code.whole = true;
-                return Ok(code);
-            }
-        }
-        if a.ty == Ty::Bool || b.ty == Ty::Bool {
-            let (value, fixed) = if a.fixed.is_some() { (&b, &a) } else { (&a, &b) };
-            let on = match &fixed.fixed {
-                Some(Fixed::Bool(on)) => Some(*on),
-                Some(Fixed::Int(number @ (0 | 1))) => Some(*number == 1),
-                _ => None,
-            };
-            if let (Some(on), Ty::Bool, true) = (on, &value.ty, matches!(operator, "==" | "!=")) {
-                let same = on == (operator == "==");
-                let contrary = value
-                    .contrary
-                    .clone()
-                    .unwrap_or_else(|| format!("!{}", value.piece()));
-                return Ok(if same {
-                    value.clone()
-                } else {
-                    Code::condition(contrary, value.text.clone())
-                });
-            }
-        }
-        if !strict && let Some(done) = self.loosely(e, operator, &a, &b)? {
-            return Ok(done);
+        let found = match with_zero(e, operator, strict, &a, &b)?.or_else(|| with_yes(operator, &a, &b)) {
+            None if !strict => loosely(e, operator, &a, &b)?,
+            found => found,
+        };
+        if let Some(code) = found {
+            return Ok(code);
         }
         let Some((a, b)) = self.alike(&a, &b) else {
             return stop(e, format!("it compares {} with {}", a.ty.words(), b.ty.words()));
@@ -744,6 +703,9 @@ impl Body<'_, '_> {
             };
             if code.whole { text } else { format!("({text})") }
         };
+        let is_lent = |one: &Code, other: &Code| {
+            one.ty == Ty::Text && one.how == How::Lent && other.how != How::Lent && other.fixed.is_none()
+        };
         let empty = |code: &Code| matches!(&code.fixed, Some(Fixed::Text(text)) if text.is_empty());
         for (value, other) in [(&a, &b), (&b, &a)] {
             if empty(other) && value.ty == Ty::Text {
@@ -756,65 +718,12 @@ impl Body<'_, '_> {
                 });
             }
         }
+        let first = if is_lent(&a, &b) { "*" } else { "" }.to_owned() + &side(&a);
+        let second = if is_lent(&b, &a) { "*" } else { "" }.to_owned() + &side(&b);
         Ok(Code::condition(
-            format!("{} {operator} {}", side(&a), side(&b)),
-            format!("{} {contrary} {}", side(&a), side(&b)),
+            format!("{first} {operator} {second}"),
+            format!("{first} {contrary} {second}"),
         ))
-    }
-
-    /// A comparison that does not look at the types, where one of its values is a text or may not be there; nothing when
-    /// the types of both say it all.
-    fn loosely(&mut self, e: &Expr, operator: &str, a: &Code, b: &Code) -> Done<Option<Code>> {
-        let base = |ty: &Ty| match ty {
-            Ty::Opt(inner) => (**inner).clone(),
-            other => other.clone(),
-        };
-        let is_text = base(&a.ty) == Ty::Text && base(&b.ty) == Ty::Text;
-        let is_open = |code: &Code| {
-            matches!(&code.ty, Ty::Opt(inner) if matches!(**inner, Ty::Text | Ty::Int | Ty::Decimal | Ty::Bool))
-        };
-        if !is_text && !is_open(a) && !is_open(b) {
-            return Ok(None);
-        }
-        let (value, fixed) = if a.fixed.is_some() { (b, a) } else { (a, b) };
-        let same = match operator {
-            "==" => true,
-            "!=" => false,
-            _ => return stop(e, "it puts in order values that may not be there, or texts"),
-        };
-        let is_nothing = match (&fixed.fixed, base(&value.ty)) {
-            (Some(Fixed::Text(text)), Ty::Text) if !is_number(text) => text.is_empty(),
-            (Some(Fixed::Int(number)), Ty::Int | Ty::Decimal) => *number == 0,
-            (Some(Fixed::Text(_)), Ty::Text) | (None, Ty::Text) => {
-                return stop(e, "it compares texts that may be numbers without looking at their types");
-            }
-            (Some(Fixed::Bool(_) | Fixed::Int(0 | 1)), Ty::Bool) => {
-                return stop(e, "it compares yes, no and nothing");
-            }
-            _ => return stop(e, "it compares two values that may not be there"),
-        };
-        if !is_nothing {
-            return Ok(None);
-        }
-        let piece = value.piece();
-        let (is, is_not) = match (&value.ty, base(&value.ty)) {
-            (Ty::Opt(_), Ty::Text) => {
-                let is = format!("{}.is_none_or(str::is_empty)", value.lend());
-                (is.clone(), format!("!{is}"))
-            }
-            (Ty::Opt(_), Ty::Decimal) => {
-                (format!("{piece}.is_none_or(|n| n.is_zero())"), format!("{piece}.is_some_and(|n| !n.is_zero())"))
-            }
-            (Ty::Opt(_), _) => {
-                (format!("{piece}.is_none_or(|n| n == 0)"), format!("{piece}.is_some_and(|n| n != 0)"))
-            }
-            _ => return Ok(None),
-        };
-        Ok(Some(if same {
-            Code::condition(is, is_not)
-        } else {
-            Code::condition(is_not, is)
-        }))
     }
 
     /// Two values with one type.
@@ -854,9 +763,9 @@ impl Body<'_, '_> {
     /// at the end of its range in place of leaving it.
     fn arithmetic(&mut self, e: &Expr, operator: &str, left: &Expr, right: &Expr) -> Done<Code> {
         let a = self.value(left)?;
-        let before = self.out.len();
+        let before = self.so_far();
         let b = self.value(right)?;
-        if self.out.len() != before && a.fixed.is_none() {
+        if self.is_meanwhile(before, left, &a) {
             return stop(e, MEANWHILE);
         }
         let divides = matches!(operator, "/" | "%");
@@ -984,7 +893,8 @@ fn is_same_kind(a: &Code, b: &Code) -> bool {
 /// Whether a text says a number, which makes two of them equal when their numbers are.
 fn is_number(text: &str) -> bool {
     let text = text.trim();
-    !text.is_empty() && (text.parse::<f64>().is_ok() || text.starts_with(|c: char| c.is_ascii_digit() || c == '.'))
+    !text.is_empty()
+        && (text.parse::<f64>().is_ok() || text.starts_with(|c: char| c.is_ascii_digit() || c == '.'))
 }
 
 /// The last part of the name of a class.
@@ -995,6 +905,118 @@ pub(super) fn short(class: &str) -> &str {
 /// Whether some code waits for something or may fail.
 fn waits(text: &str) -> bool {
     super::out::awaits(text) || super::out::may_fail(text) || text.contains(ASKS)
+}
+
+/// A comparison of what may not be there with zero, which is what it was then; nothing when it is not that.
+fn with_zero(e: &Expr, operator: &str, strict: bool, a: &Code, b: &Code) -> Done<Option<Code>> {
+    let zero = |code: &Code| code.fixed == Some(Fixed::Int(0));
+    for (value, other, turned) in [(a, b, false), (b, a, true)] {
+        let may_not_be = matches!(&value.ty, Ty::Opt(inner) if matches!(**inner, Ty::Uuid | Ty::Instant));
+        if may_not_be && zero(other) {
+            if strict && value.seen().absent != Absent::Zero {
+                return stop(
+                    e,
+                    "it tells nothing, no and zero apart, and what this had is not known",
+                );
+            }
+            let probe = value.piece();
+            let there = match (operator, turned) {
+                (">", false) | ("<", true) | ("!=", _) => true,
+                ("==", _) | ("<=", false) | (">=", true) => false,
+                _ => return stop(e, "it compares an instant with zero in a way that is not certain"),
+            };
+            let mut code = Code::condition(format!("{probe}.is_some()"), format!("{probe}.is_none()"));
+            if !there {
+                code = Code::condition(format!("{probe}.is_none()"), format!("{probe}.is_some()"));
+            }
+            code.whole = true;
+            return Ok(Some(code));
+        }
+    }
+    Ok(None)
+}
+
+/// A comparison with yes or no; nothing when it is not that.
+fn with_yes(operator: &str, a: &Code, b: &Code) -> Option<Code> {
+    if a.ty == Ty::Bool || b.ty == Ty::Bool {
+        let (value, fixed) = if a.fixed.is_some() { (b, a) } else { (a, b) };
+        let on = match &fixed.fixed {
+            Some(Fixed::Bool(on)) => Some(*on),
+            Some(Fixed::Int(number @ (0 | 1))) => Some(*number == 1),
+            _ => None,
+        };
+        if let (Some(on), Ty::Bool, true) = (on, &value.ty, matches!(operator, "==" | "!=")) {
+            let same = on == (operator == "==");
+            let contrary = value
+                .contrary
+                .clone()
+                .unwrap_or_else(|| format!("!{}", value.piece()));
+            return Some(if same {
+                value.clone()
+            } else {
+                Code::condition(contrary, value.text.clone())
+            });
+        }
+    }
+    None
+}
+
+/// A comparison that does not look at the types, where one of its values is a text or may not be there; nothing when
+/// the types of both say it all.
+fn loosely(e: &Expr, operator: &str, a: &Code, b: &Code) -> Done<Option<Code>> {
+    let base = |ty: &Ty| match ty {
+        Ty::Opt(inner) => (**inner).clone(),
+        other => other.clone(),
+    };
+    let is_text = base(&a.ty) == Ty::Text && base(&b.ty) == Ty::Text;
+    let is_open = |code: &Code| matches!(&code.ty, Ty::Opt(inner) if matches!(**inner, Ty::Text | Ty::Int | Ty::Decimal | Ty::Bool));
+    if !is_text && !is_open(a) && !is_open(b) {
+        return Ok(None);
+    }
+    let (value, fixed) = if a.fixed.is_some() { (b, a) } else { (a, b) };
+    let same = match operator {
+        "==" => true,
+        "!=" => false,
+        _ => return stop(e, "it puts in order values that may not be there, or texts"),
+    };
+    let is_nothing = match (&fixed.fixed, base(&value.ty)) {
+        (Some(Fixed::Text(text)), Ty::Text) if !is_number(text) => text.is_empty(),
+        (Some(Fixed::Int(number)), Ty::Int | Ty::Decimal) => *number == 0,
+        (Some(Fixed::Text(_)) | None, Ty::Text) => {
+            return stop(
+                e,
+                "it compares texts that may be numbers without looking at their types",
+            );
+        }
+        (Some(Fixed::Bool(_) | Fixed::Int(0 | 1)), Ty::Bool) => {
+            return stop(e, "it compares yes, no and nothing");
+        }
+        _ => return stop(e, "it compares two values that may not be there"),
+    };
+    if !is_nothing {
+        return Ok(None);
+    }
+    let piece = value.piece();
+    let (is, is_not) = match (&value.ty, base(&value.ty)) {
+        (Ty::Opt(_), Ty::Text) => {
+            let is = format!("{}.is_none_or(str::is_empty)", value.lend());
+            (is.clone(), format!("!{is}"))
+        }
+        (Ty::Opt(_), Ty::Decimal) => (
+            format!("{piece}.is_none_or(|n| n.is_zero())"),
+            format!("{piece}.is_some_and(|n| !n.is_zero())"),
+        ),
+        (Ty::Opt(_), _) => (
+            format!("{piece}.is_none_or(|n| n == 0)"),
+            format!("{piece}.is_some_and(|n| n != 0)"),
+        ),
+        _ => return Ok(None),
+    };
+    Ok(Some(if same {
+        Code::condition(is, is_not)
+    } else {
+        Code::condition(is_not, is)
+    }))
 }
 
 /// A value to be used up before a dot.

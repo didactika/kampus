@@ -315,7 +315,10 @@ impl Body<'_, '_> {
                 let never = had == Absent::Never
                     && (given == Absent::Null || matches!(inner, Ty::Uuid | Ty::Instant));
                 if !same && !never {
-                    return stop(e, format!("it looks for `{column}` with something that may be empty in another way"));
+                    return stop(
+                        e,
+                        format!("it looks for `{column}` with something that may be empty in another way"),
+                    );
                 }
                 let code = self.fitted(e, &code, &Ty::Opt(Box::new(inner)))?;
                 let place = filter.take(&code);

@@ -36,7 +36,7 @@ impl Loans {
             return Ok(());
         }
         let rows = sqlx::query_as::<_, LoanRow>(sql(format!(
-            "select {} from {} where returned_at is null and due_at < $1 order by id",
+            "select {} from {} where returned_at is null and (due_at is null or due_at < $1) order by id",
             LoanRow::COLUMNS,
             self.table("loan")
         )))

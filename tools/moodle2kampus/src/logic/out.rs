@@ -464,6 +464,7 @@ fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str
                 if otherwise.as_ref().is_some_and(Vec::is_empty) {
                     *otherwise = None;
                 }
+                joined(branches, otherwise);
             }
             Out::LetIf {
                 branches, otherwise, ..
@@ -480,9 +481,37 @@ fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str
                     &|_| false,
                 );
             }
-            Out::Guard { otherwise, .. } => tidy(otherwise),
-            Out::For { body, .. } => tidy(body),
+            Out::Guard {
+                name,
+                code,
+                otherwise,
+                ..
+            } => {
+                tidy(otherwise);
+                if !given(name) && !uses_name(&later, name) && !stays(code) {
+                    let asked = format!("{}.is_none()", code.trim_start_matches('&'));
+                    out = Out::If {
+                        branches: vec![(asked, std::mem::take(otherwise))],
+                        otherwise: None,
+                    };
+                }
+            }
+            Out::For {
+                pattern, over, body, ..
+            } => {
+                tidy(body);
+                let only_reads = !over.contains([WRITES, PUBLISHES, CHANGES]);
+                if body.is_empty() && only_reads && (over.contains(READS) || !acts(over)) {
+                    continue;
+                }
+                if !pattern.starts_with('(') && !uses_name(body, pattern) {
+                    "_".clone_into(pattern);
+                }
+            }
             _ => {}
+        }
+        if out.is_idle() {
+            continue;
         }
         later.push(out);
     }
@@ -640,9 +669,14 @@ impl Writing<'_> {
         }
     }
 
+    /// Whether a variable changes.
+    fn is_changed(&self, variable: usize) -> bool {
+        self.changes.get(variable).copied().unwrap_or_default()
+    }
+
     /// The name of a variable, with what says that it changes.
     fn named(&self, name: &str, variable: usize) -> String {
-        if self.changes.get(variable).copied().unwrap_or_default() {
+        if self.is_changed(variable) {
             format!("mut {name}")
         } else {
             name.to_owned()
@@ -652,10 +686,40 @@ impl Writing<'_> {
     /// A block; the last statement of the function is its value.
     pub(super) fn block(&self, block: &[Out], last: bool) -> String {
         let mut text = String::new();
-        for (position, out) in block.iter().enumerate() {
-            text.push_str(&self.statement(out, last && position + 1 == block.len()));
+        let mut block = block;
+        let mut end = None;
+        if let [before @ .., given, Out::Return(Some(value))] = block
+            && last
+            && let Some(value) = self.at_once(given, value)
+        {
+            block = before;
+            end = Some(self.answer(Some(&value)) + "\n");
         }
-        text
+        for (position, out) in block.iter().enumerate() {
+            text.push_str(&self.statement(out, last && end.is_none() && position + 1 == block.len()));
+        }
+        text + end.as_deref().unwrap_or_default()
+    }
+
+    /// The value a function ends with, when it is only what the statement before gave a name to.
+    fn at_once(&self, given: &Out, value: &Code) -> Option<Code> {
+        let (Out::Let { name, variable, .. } | Out::LetIf { name, variable, .. }) = given else {
+            return None;
+        };
+        if value.text.strip_suffix(".clone()").unwrap_or(&value.text) != name || self.is_changed(*variable) {
+            return None;
+        }
+        let text = match given {
+            Out::Let { code, .. } if !self.fails && !code.starts_with('&') => code.clone(),
+            Out::LetIf {
+                branches, otherwise, ..
+            } => self.chosen(branches, otherwise),
+            _ => return None,
+        };
+        Some(Code {
+            text,
+            ..value.clone()
+        })
     }
 
     /// The blocks of a choice.
@@ -671,11 +735,36 @@ impl Writing<'_> {
         text + "\n"
     }
 
+    /// The value one of several blocks works out.
+    fn chosen(
+        &self,
+        branches: &[(String, Vec<Out>, Option<String>)],
+        otherwise: &(Vec<Out>, Option<String>),
+    ) -> String {
+        let block = |block: &[Out], value: &Option<String>| {
+            format!(
+                "{{\n{}{}\n}}",
+                self.block(block, false),
+                value.as_deref().unwrap_or("")
+            )
+        };
+        let chosen: Vec<String> = branches
+            .iter()
+            .map(|(condition, inside, value)| format!("if {condition} {}", block(inside, value)))
+            .collect();
+        format!(
+            "{} else {}",
+            chosen.join(" else "),
+            block(&otherwise.0, &otherwise.1)
+        )
+    }
+
     /// A statement.
     fn statement(&self, out: &Out, last: bool) -> String {
         match out {
+            Out::Let { name, variable, code } if name == code && !self.is_changed(*variable) => String::new(),
             Out::Let { name, variable, code } => format!("let {} = {code};\n", self.named(name, *variable)),
-            Out::Do(code) => format!("{code};\n"),
+            Out::Do(code) => format!("{};\n", in_place(code).as_deref().unwrap_or(code)),
             Out::If { branches, otherwise } => {
                 self.choice(branches, otherwise.as_deref(), last && out.leaves())
             }
@@ -684,25 +773,11 @@ impl Writing<'_> {
                 variable,
                 branches,
                 otherwise,
-            } => {
-                let block = |block: &[Out], value: &Option<String>| {
-                    format!(
-                        "{{\n{}{}\n}}",
-                        self.block(block, false),
-                        value.as_deref().unwrap_or("")
-                    )
-                };
-                let chosen: Vec<String> = branches
-                    .iter()
-                    .map(|(condition, inside, value)| format!("if {condition} {}", block(inside, value)))
-                    .collect();
-                format!(
-                    "let {} = {} else {};\n",
-                    self.named(name, *variable),
-                    chosen.join(" else "),
-                    block(&otherwise.0, &otherwise.1)
-                )
-            }
+            } => format!(
+                "let {} = {};\n",
+                self.named(name, *variable),
+                self.chosen(branches, otherwise)
+            ),
             Out::Guard {
                 name,
                 variable,
@@ -732,6 +807,57 @@ impl Writing<'_> {
             Out::Begin => "let mut tx = self.db.begin().await?;\n".to_owned(),
             Out::Commit => "tx.commit().await.map_err(kampus_db::classify)?;\n".to_owned(),
         }
+    }
+}
+
+/// Another text for a variable that has one, put where the other was; nothing when the statement is not that.
+fn in_place(code: &str) -> Option<String> {
+    let (name, value) = code.split_once(" = ")?;
+    let is_path = |text: &str| {
+        text.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+    };
+    let is_text = |text: &str| text.starts_with('"') && text.ends_with('"') && outside(text).is_empty();
+    if !is_path(name) {
+        return None;
+    }
+    if let Some(from) = value.strip_suffix(".clone()").filter(|from| is_path(from)) {
+        return Some(format!("{name}.clone_from(&{from})"));
+    }
+    let from = value.strip_suffix(".to_owned()")?;
+    (is_path(from) || is_text(from)).then(|| format!("{from}.clone_into(&mut {name})"))
+}
+
+/// A choice inside another one that does nothing else, as one choice; what one of them does when it does not hold stays
+/// where it is.
+fn joined(branches: &mut Vec<(String, Vec<Out>)>, otherwise: &mut Option<Vec<Out>>) {
+    while let ([(condition, block)], None) = (branches.as_mut_slice(), &otherwise)
+        && let [
+            Out::If {
+                branches: inside,
+                otherwise: None,
+            },
+        ] = block.as_mut_slice()
+        && let [(asked, does)] = inside.as_mut_slice()
+    {
+        let beside = |text: &str| {
+            if outside(text).contains("||") {
+                format!("({text})")
+            } else {
+                text.to_owned()
+            }
+        };
+        *condition = format!("{} && {}", beside(condition), beside(asked));
+        *block = std::mem::take(does);
+    }
+    if let Some([Out::If { .. }]) = otherwise.as_deref()
+        && let Some(Out::If {
+            branches: inside,
+            otherwise: last,
+        }) = otherwise.take().and_then(|mut block| block.pop())
+    {
+        branches.extend(inside);
+        *otherwise = last;
     }
 }
 

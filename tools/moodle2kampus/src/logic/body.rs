@@ -163,6 +163,8 @@ pub(super) struct Body<'b, 'm> {
     counts: BTreeMap<String, usize>,
     /// Whether what is worked out now may never be: nothing goes before it.
     pub(super) unsettled: bool,
+    /// How many variables were given a value in the middle of an expression.
+    pub(super) assigned: usize,
     /// Whether somebody asks: a job and a listener have nobody.
     pub(super) actor: bool,
     /// The errors it fails with, for its documentation.
@@ -195,6 +197,7 @@ impl<'b, 'm> Body<'b, 'm> {
             shared: BTreeSet::new(),
             counts: BTreeMap::new(),
             unsettled: false,
+            assigned: 0,
             actor,
             errors: BTreeSet::new(),
             writes: false,
@@ -637,11 +640,13 @@ impl<'b, 'm> Body<'b, 'm> {
         }
         let before = self.known.variables.get(php).cloned();
         if before.as_ref().is_some_and(Variable::is_shade) {
-            return stop(at, "a variable changes in the block that saw whether it was there");
+            return stop(
+                at,
+                "a variable changes in the block that saw whether it was there",
+            );
         }
         let Held::Value(code) = held else {
-            let outer = before
-                .is_some_and(|v| matches!(v.held, Held::Value(_)) && v.depth != self.depth);
+            let outer = before.is_some_and(|v| matches!(v.held, Held::Value(_)) && v.depth != self.depth);
             if outer {
                 return stop(at, "a variable holds things of different types");
             }
@@ -669,6 +674,9 @@ impl<'b, 'm> Body<'b, 'm> {
             return Ok(());
         }
         let ty = match self.hints.get(php) {
+            Some(hint) if code.ty == Ty::Null && !matches!(hint, Ty::Opt(_)) => {
+                Ty::Opt(Box::new(hint.clone()))
+            }
             Some(hint) if code.ty.is_open() || matches!(hint, Ty::Opt(_)) && self.inner.contains(php) => {
                 hint.clone()
             }
@@ -732,9 +740,7 @@ impl<'b, 'm> Body<'b, 'm> {
         Ok(match held {
             Held::Fields(fields) => Held::Fields(self.fields_worked_out(at, called, fields)?),
             Held::Message(fields) => Held::Message(self.fields_worked_out(at, called, fields)?),
-            Held::Event(event, fields) => {
-                Held::Event(event, self.fields_worked_out(at, called, fields)?)
-            }
+            Held::Event(event, fields) => Held::Event(event, self.fields_worked_out(at, called, fields)?),
             other => other,
         })
     }
@@ -767,7 +773,10 @@ impl<'b, 'm> Body<'b, 'm> {
         }
         let holds = self.known.variables.get(php).cloned();
         if holds.as_ref().is_some_and(Variable::is_shade) {
-            return stop(target, "a variable changes in the block that saw whether it was there");
+            return stop(
+                target,
+                "a variable changes in the block that saw whether it was there",
+            );
         }
         let holds = holds.map(|v| v.held);
         let is_new = matches!(&holds, Some(Held::Value(list)) if super::filter::is_empty(list) || self.is_new_list(php));
@@ -862,7 +871,10 @@ impl<'b, 'm> Body<'b, 'm> {
             return stop(target, SOMETIMES);
         }
         if self.known.variables.get(php).is_some_and(Variable::is_shade) {
-            return stop(target, "a variable changes in the block that saw whether it was there");
+            return stop(
+                target,
+                "a variable changes in the block that saw whether it was there",
+            );
         }
         let Some(Variable {
             held: Held::Value(list),
@@ -908,14 +920,18 @@ impl<'b, 'm> Body<'b, 'm> {
     /// the block is read again with less until that is so.
     fn each(&mut self, subject: &Expr, key: Option<&Expr>, value: &Expr, inside: &Block) -> Done<()> {
         let ExprKind::Var(php) = &value.kind else {
-            return stop(value, "it takes each element apart, or changes the list through it");
+            return stop(
+                value,
+                "it takes each element apart, or changes the list through it",
+            );
         };
         let keyed = match key.map(|k| &k.kind) {
             None => None,
             Some(ExprKind::Var(key)) if key != php => Some(key.clone()),
             Some(_) => return stop(subject, "it goes through a list by keys that are not a variable"),
         };
-        if PLATFORM.contains(&php.as_str()) || keyed.as_ref().is_some_and(|k| PLATFORM.contains(&k.as_str())) {
+        if PLATFORM.contains(&php.as_str()) || keyed.as_ref().is_some_and(|k| PLATFORM.contains(&k.as_str()))
+        {
             return stop(value, "it changes a variable of the platform");
         }
         let held = self.hold(subject, None)?;
@@ -942,15 +958,15 @@ impl<'b, 'm> Body<'b, 'm> {
             of: *of,
         };
         let start = self.saved();
-        let mut head = self.known.clone();
+        let mut start_of_turn = self.known.clone();
         let mut slots = self.types.clone();
         for _ in 0..TURNS {
-            self.known = head.clone();
+            self.known = start_of_turn.clone();
             let (out, again, left) = self.turn(&goes, inside)?;
-            let mut next = head.clone();
+            let mut next = start_of_turn.clone();
             next.agree(&again);
             let after = self.types[..slots.len()].to_vec();
-            if next == head && after == slots {
+            if next == start_of_turn && after == slots {
                 self.known = next;
                 self.known.agree(&left);
                 for name in std::iter::once(php).chain(&keyed) {
@@ -960,9 +976,12 @@ impl<'b, 'm> Body<'b, 'm> {
             }
             self.back_to(start.clone());
             self.types.clone_from(&after);
-            (head, slots) = (next, after);
+            (start_of_turn, slots) = (next, after);
         }
-        stop(subject, "what it knows changes from one turn of a loop to the next")
+        stop(
+            subject,
+            "what it knows changes from one turn of a loop to the next",
+        )
     }
 
     /// Reads the block of a loop once: the loop, what is known where a turn ends and what is known where it is left.
@@ -971,7 +990,11 @@ impl<'b, 'm> Body<'b, 'm> {
         let name = self.named(goes.php, of);
         self.known.disturb(&name);
         let (pattern, over, mut element) = match (list.how, of.is_copy()) {
-            (How::Free, _) => (name.clone(), list.text.clone(), Code::held(name.clone(), of.clone())),
+            (How::Free, _) => (
+                name.clone(),
+                list.text.clone(),
+                Code::held(name.clone(), of.clone()),
+            ),
             (_, true) => (
                 name.clone(),
                 format!("{}.iter().copied()", list.piece()),
@@ -1231,6 +1254,21 @@ impl<'b, 'm> Body<'b, 'm> {
         let is_absent = matches!(self.test(condition), Ok(Test::Absent(_)));
         self.back_to(saved);
         is_absent
+    }
+
+    /// What was done until now, to see whether an expression does something before it gives its value.
+    pub(super) const fn so_far(&self) -> (usize, usize) {
+        (self.out.len(), self.assigned)
+    }
+
+    /// Whether the second value of an operation did something that may change the first one. A variable is read when the
+    /// operation is done, and not where it is written.
+    pub(super) fn is_meanwhile(&self, before: (usize, usize), first: &Expr, value: &Code) -> bool {
+        let is_written = matches!(
+            first.kind,
+            ExprKind::Null | ExprKind::Bool(_) | ExprKind::Int(_) | ExprKind::Text(_)
+        );
+        self.so_far() != before && !is_written && (value.fixed.is_none() || self.assigned != before.1)
     }
 
     /// Where the translation is, to come back to it.

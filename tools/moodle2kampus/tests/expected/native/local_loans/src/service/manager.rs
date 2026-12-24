@@ -76,9 +76,11 @@ impl Loans {
     ) -> Result<Uuid> {
         let context = self.course_scope(course_id).await?;
         self.require(actor, crate::permissions::MANAGE, context).await?;
-        let item_modified_by = person(actor)?;
+        let item_usermodified = person(actor)?;
+        let item_timecreated = self.now();
+        let item_timemodified = self.now();
         let item_id = Uuid::now_v7();
-        sqlx::query(sql(format!("insert into {} (id, course_id, code, name, quantity, modified_by, created_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $8)", self.table("item")))).bind(item_id).bind(course_id).bind(code).bind(name).bind(quantity).bind(Some(item_modified_by)).bind(self.now().as_offset_date_time()).bind(self.now().as_offset_date_time()).execute(self.db.pool()).await.map_err(kampus_db::classify)?;
+        sqlx::query(sql(format!("insert into {} (id, course_id, code, name, quantity, modified_by, created_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $8)", self.table("item")))).bind(item_id).bind(course_id).bind(code).bind(name).bind(quantity).bind(Some(item_usermodified)).bind(item_timecreated.as_offset_date_time()).bind(item_timemodified.as_offset_date_time()).execute(self.db.pool()).await.map_err(kampus_db::classify)?;
         Ok(item_id)
     }
 

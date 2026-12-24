@@ -198,7 +198,8 @@ impl Known {
                             mine.course = None;
                         }
                     }
-                    (Held::Fields(mine), Held::Fields(theirs)) | (Held::Message(mine), Held::Message(theirs)) => {
+                    (Held::Fields(mine), Held::Fields(theirs))
+                    | (Held::Message(mine), Held::Message(theirs)) => {
                         mine.agree(theirs);
                     }
                     (Held::Event(one, mine), Held::Event(another, theirs)) if one == another => {

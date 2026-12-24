@@ -396,7 +396,11 @@ impl Code {
             Fixed::Int(value) => (crate::write::text::whole(value), Ty::Int),
             Fixed::Text(text) => (format!("{text:?}"), Ty::Text),
         };
-        let absent = if ty == Ty::Null { Absent::Null } else { Absent::Never };
+        let absent = if ty == Ty::Null {
+            Absent::Null
+        } else {
+            Absent::Never
+        };
         Self {
             fixed: Some(value),
             seen: Seen {

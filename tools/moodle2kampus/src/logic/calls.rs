@@ -61,6 +61,20 @@ const ARGUMENTS: &str = "it gives the arguments of a call in a way the converter
 /// Why the values of an expression are not worked out one after the other.
 pub(super) const MEANWHILE: &str = "it does something in the middle of an expression";
 
+/// A text to look for in another one: its letter, when it has only one.
+fn pattern(text: &Code) -> String {
+    match &text.fixed {
+        Some(Fixed::Text(fixed)) => {
+            let mut letters = fixed.chars();
+            match (letters.next(), letters.next()) {
+                (Some(letter), None) => format!("{letter:?}"),
+                _ => text.lend(),
+            }
+        }
+        _ => text.lend(),
+    }
+}
+
 /// The answer of a question, as a condition in one piece.
 fn question(text: &str) -> Code {
     Code {
@@ -116,9 +130,8 @@ impl Body<'_, '_> {
                 }
                 name => Ok(NOTHING.contains(&name) && only_values(arguments)),
             },
-            ExprKind::StaticCall(class, method, arguments) => {
-                Ok(method == "validate_context" || short(class) == "core_php_time_limit" && only_values(arguments))
-            }
+            ExprKind::StaticCall(class, method, arguments) => Ok(method == "validate_context"
+                || short(class) == "core_php_time_limit" && only_values(arguments)),
             ExprKind::MethodCall(object, method, arguments) => self.done_by(e, object, method, arguments),
             _ => Ok(false),
         }
@@ -391,8 +404,7 @@ impl Body<'_, '_> {
             return match self.hold(&given.value, None)? {
                 Held::Fields(mut fields) => {
                     if let Some(who) = fields.get("userid") {
-                        let is_actor =
-                            matches!(who, Held::Value(code) if code.text.starts_with("person("));
+                        let is_actor = matches!(who, Held::Value(code) if code.text.starts_with("person("));
                         if !is_actor {
                             return stop(e, "an event says that somebody else did it");
                         }
@@ -519,7 +531,7 @@ impl Body<'_, '_> {
         if arguments.iter().any(|a| a.spread || a.name.is_some()) {
             return stop(e, ARGUMENTS);
         }
-        let before = self.out.len();
+        let before = self.so_far();
         let of = self.program.owns[own].class;
         let mut given = Vec::new();
         if signature.actor {
@@ -556,12 +568,15 @@ impl Body<'_, '_> {
             if matches!(parameter.ty, Ty::Opt(_)) && !parameter.seen.absent.takes(value.seen().absent) {
                 return stop(
                     at,
-                    format!("`{}` tells nothing, no and zero apart, and it is given another one", signature.name),
+                    format!(
+                        "`{}` tells nothing, no and zero apart, and it is given another one",
+                        signature.name
+                    ),
                 );
             }
             given.push(value.lend());
         }
-        if self.out.len() != before {
+        if self.so_far() != before {
             return stop(e, MEANWHILE);
         }
         self.errors.extend(signature.errors.iter().cloned());
@@ -727,11 +742,11 @@ impl Body<'_, '_> {
     /// A function of the language.
     fn language(&mut self, e: &Expr, function: &str, arguments: &[Argument]) -> Done<Code> {
         let mut values = Vec::with_capacity(arguments.len());
-        let before = self.out.len();
+        let before = self.so_far();
         for argument in arguments {
             values.push(self.value(&argument.value)?);
         }
-        if self.out.len() != before && values.len() > 1 {
+        if self.so_far() != before && values.len() > 1 {
             return stop(e, MEANWHILE);
         }
         let types: Vec<Ty> = values.iter().map(|v| v.ty.clone()).collect();
@@ -760,14 +775,14 @@ impl Body<'_, '_> {
                 format!(
                     "{}.split({}).map(ToOwned::to_owned).collect::<Vec<String>>()",
                     values[1].piece(),
-                    values[0].lend()
+                    pattern(&values[0])
                 ),
                 Ty::List(Box::new(Ty::Text)),
             )),
             ("str_replace", [Ty::Text, Ty::Text, Ty::Text]) if not_empty(&values[0]) => text(format!(
                 "{}.replace({}, {})",
                 values[2].piece(),
-                values[0].lend(),
+                pattern(&values[0]),
                 values[1].lend()
             )),
             ("max" | "min", [Ty::Int, Ty::Int] | [Ty::Instant, Ty::Instant] | [Ty::Decimal, Ty::Decimal]) => {
@@ -788,13 +803,15 @@ impl Body<'_, '_> {
                 };
                 Ok(list.with(seen))
             }
-            ("array_keys", [Ty::List(of)]) if matches!(**of, Ty::Row(_)) && values[0].seen().keyed => Ok(Code::free(
-                format!(
-                    "{}.iter().map(|row| row.id).collect::<Vec<Uuid>>()",
-                    values[0].piece()
-                ),
-                Ty::List(Box::new(Ty::Uuid)),
-            )),
+            ("array_keys", [Ty::List(of)]) if matches!(**of, Ty::Row(_)) && values[0].seen().keyed => {
+                Ok(Code::free(
+                    format!(
+                        "{}.iter().map(|row| row.id).collect::<Vec<Uuid>>()",
+                        values[0].piece()
+                    ),
+                    Ty::List(Box::new(Ty::Uuid)),
+                ))
+            }
             ("reset" | "current", [Ty::List(of)]) if !of.is_open() => {
                 let ty = Ty::Opt(of.clone());
                 let first = if values[0].how == How::Free {

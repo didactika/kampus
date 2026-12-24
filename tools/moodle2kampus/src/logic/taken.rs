@@ -63,8 +63,8 @@ const THINGS: &[&str] = &["user", "course", "cm", "group", "cohort"];
 
 /// The names the code of every function may use.
 const TAKEN: &[&str] = &[
-    "actor", "asked", "between", "carried", "count", "event", "filled", "kept", "later", "only", "person", "row",
-    "self", "trimmed", "tx",
+    "actor", "asked", "between", "carried", "count", "event", "filled", "kept", "later", "only", "person",
+    "row", "self", "trimmed", "tx",
 ];
 
 /// Why a function cannot be written with what it takes.

@@ -109,15 +109,7 @@ impl Body<'_, '_> {
             }
             "record_exists" | "record_exists_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(Self::asked(
-                    &table,
-                    "exists (select 1",
-                    ")",
-                    "bool",
-                    &filter,
-                    Ty::Bool,
-                )
-                .exact())
+                Ok(Self::asked(&table, "exists (select 1", ")", "bool", &filter, Ty::Bool).exact())
             }
             "count_records" | "count_records_select" => {
                 let filter = where_of(self, 1)?;
@@ -153,7 +145,10 @@ impl Body<'_, '_> {
         {
             Ok(())
         } else {
-            stop(read, "the columns it reads are not those of a row with its identifier")
+            stop(
+                read,
+                "the columns it reads are not those of a row with its identifier",
+            )
         }
     }
 
