@@ -49,6 +49,9 @@ use crate::write::Files;
 /// The folder of the plugins.
 pub(super) const PLUGINS: &str = "plugins";
 
+/// The crate that tests the converted plugins of the repository.
+const CONVERTED: &str = "tools/moodle2kampus/tests/converted";
+
 /// The test that says whether a plugin keeps the rules of its type.
 pub(super) const KEEPS: &str = "keeps_the_rules_of_its_type";
 
@@ -62,10 +65,6 @@ pub(super) fn package(component: &str) -> String {
 
 /// The manifest of the workspace, from that of the repository of Kampus, and its versions.
 pub(super) fn workspace(kampus: &Path, plugins: &[&Tried]) -> Result<Files> {
-    let read = |name: &str| {
-        let path = kampus.join(name);
-        std::fs::read_to_string(&path).map_err(|e| Failure::at(path.display(), e))
-    };
     let at = slashes(kampus);
     let mut members: Vec<String> = plugins
         .iter()
@@ -73,7 +72,7 @@ pub(super) fn workspace(kampus: &Path, plugins: &[&Tried]) -> Result<Files> {
         .collect();
     members.push("\"campus\"".to_owned());
     let mut manifest = String::new();
-    for line in read("Cargo.toml")?.lines() {
+    for line in read(kampus, "Cargo.toml")?.lines() {
         if line.starts_with("members = ") {
             manifest.push_str(&format!("members = [{}]", members.join(", ")));
         } else {
@@ -83,49 +82,34 @@ pub(super) fn workspace(kampus: &Path, plugins: &[&Tried]) -> Result<Files> {
     }
     let mut files = Files::default();
     files.add("Cargo.toml", manifest);
-    files.add("Cargo.lock", read("Cargo.lock")?);
-    files.add("campus/Cargo.toml", crate_of(&at, &[]));
+    files.add("Cargo.lock", read(kampus, "Cargo.lock")?);
+    files.add("campus/Cargo.toml", crate_of(kampus, &[])?);
     files.add("campus/src/lib.rs", "//! The campus of the suite.\n".to_owned());
     Ok(files)
 }
 
-/// The manifest of the crate of the campus.
-fn crate_of(kampus: &str, plugins: &[&Tried]) -> String {
+/// The manifest of the crate of the campus: with what the tests of the converted plugins need, for they are the same.
+fn crate_of(kampus: &Path, plugins: &[&Tried]) -> Result<String> {
+    let at = slashes(kampus);
     let mut text = "[package]\nname = \"suite-campus\"\nversion = \"0.0.0\"\nedition.workspace = true\n\
                     rust-version.workspace = true\npublish = false\n\n[dev-dependencies]\n"
         .to_owned();
-    for name in [
-        "axum",
-        "http-body-util",
-        "serde_json",
-        "sqlx",
-        "tempfile",
-        "tokio",
-        "tower",
-        "uuid",
-    ] {
-        text.push_str(&format!("{name}.workspace = true\n"));
+    let like = read(kampus, &format!("{CONVERTED}/Cargo.toml"))?;
+    let needed = like
+        .lines()
+        .skip_while(|line| *line != "[dev-dependencies]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.is_empty() && !line.contains("/expected/"));
+    for line in needed {
+        text.push_str(&line.replace("../../../../crates/", &format!("{at}/crates/")));
+        text.push('\n');
     }
-    for name in [
-        "access",
-        "activities",
-        "activity",
-        "common",
-        "courses",
-        "db",
-        "events",
-        "identity",
-        "local",
-        "module",
-        "notify",
-        "outline",
-        "server",
-        "settings",
-        "widget",
-    ] {
-        text.push_str(&format!(
-            "kampus-{name} = {{ path = \"{kampus}/crates/{name}\" }}\n"
-        ));
+    for name in ["activity", "local", "outline", "widget"] {
+        let package = format!("kampus-{name}");
+        if !text.contains(&format!("\n{package}.")) && !text.contains(&format!("\n{package} ")) {
+            text.push_str(&format!("{package} = {{ path = \"{at}/crates/{name}\" }}\n"));
+        }
     }
     for plugin in plugins {
         let component = &plugin.component;
@@ -134,14 +118,20 @@ fn crate_of(kampus: &str, plugins: &[&Tried]) -> String {
             package(component)
         ));
     }
-    text
+    Ok(text)
+}
+
+/// A file of the repository of Kampus.
+fn read(kampus: &Path, name: &str) -> Result<String> {
+    let path = kampus.join(name);
+    std::fs::read_to_string(&path).map_err(|e| Failure::at(path.display(), e))
 }
 
 /// The crate of the campus with a file of tests for each plugin.
 pub(super) fn campus(kampus: &Path, plugins: &[&Tried]) -> Result<Files> {
     let at = slashes(kampus);
-    let installs = "tools/moodle2kampus/tests/converted/tests/support/installs.rs";
-    if !kampus.join(installs).is_file() {
+    let installs = format!("{CONVERTED}/tests/support/installs.rs");
+    if !kampus.join(&installs).is_file() {
         return Err(Failure::at(
             kampus.display(),
             "it is not the repository of Kampus",
@@ -152,7 +142,7 @@ pub(super) fn campus(kampus: &Path, plugins: &[&Tried]) -> Result<Files> {
          #[path = \"{at}/{installs}\"]\nmod installs;\n\n"
     );
     let mut files = Files::default();
-    files.add("campus/Cargo.toml", crate_of(&at, plugins));
+    files.add("campus/Cargo.toml", crate_of(kampus, plugins)?);
     for plugin in plugins {
         let component = &plugin.component;
         main.push_str(&format!("mod {component};\n"));
