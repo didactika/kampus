@@ -35,21 +35,24 @@
 
 "use client";
 
-/** The grades of a course in tabs: the grader report, how the course grades, and its exports. */
+/** The grades of a course in tabs: the grader report, how the course grades, and its exports; each tab loads what it shows. */
 
 import Stack from "@mui/material/Stack";
+import dynamic from "next/dynamic";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
 import { PageTabs } from "../../shell/PageTabs";
 import { courseHref } from "../frame/tabs";
-import { ExportsPanel } from "./ExportsPanel";
-import { GradebookSetup } from "./GradebookSetup";
 import { GraderReport } from "./GraderReport";
-import { GradingPanel, type GradingPanelProps } from "./GradingPanel";
+import type { GradingPanelProps } from "./GradingPanel";
 import type { Showing } from "./show";
 import { type CategoryView, type ExportView, GRADE_TABS, type GradeTab, type RecordView, type ReportPage } from "./types";
+
+const GradebookSetup = dynamic(() => import("./GradebookSetup").then((module) => module.GradebookSetup));
+const GradingPanel = dynamic(() => import("./GradingPanel").then((module) => module.GradingPanel));
+const ExportsPanel = dynamic(() => import("./ExportsPanel").then((module) => module.ExportsPanel));
 
 /** The icon of each tab. */
 const ICONS: Readonly<Record<GradeTab, string>> = { report: "grading", setup: "account_tree", scales: "text_fields", exports: "download" };
