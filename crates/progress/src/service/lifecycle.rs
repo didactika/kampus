@@ -348,8 +348,13 @@ impl Progress {
             .iter()
             .map(|r| json!({ "id": Uuid::now_v7(), "kind": r.kind, "type_rule_code": r.type_rule_code }))
             .collect();
-        self.bring_in(conn, module, ("rule", "id uuid, kind text, type_rule_code text"), rules)
-            .await
+        self.bring_in(
+            conn,
+            module,
+            ("rule", "id uuid, kind text, type_rule_code text"),
+            rules,
+        )
+        .await
     }
 
     /// Gives a course module what the people who are here did, whose state a job evaluates.
@@ -382,9 +387,18 @@ impl Progress {
             return Ok(());
         }
         for (place, rows) in [
-            (("signal", "account_id uuid, kind text, \"at\" timestamptz"), signals),
-            (("type_signal", "account_id uuid, code text, met boolean"), of_type),
-            (("activity_exception", "account_id uuid, state text, reason text"), decided),
+            (
+                ("signal", "account_id uuid, kind text, \"at\" timestamptz"),
+                signals,
+            ),
+            (
+                ("type_signal", "account_id uuid, code text, met boolean"),
+                of_type,
+            ),
+            (
+                ("activity_exception", "account_id uuid, state text, reason text"),
+                decided,
+            ),
         ] {
             self.bring_in(&mut *conn, module, place, rows).await?;
         }

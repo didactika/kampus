@@ -141,7 +141,8 @@ pub struct Exception {
 }
 
 /// The columns of an exception.
-pub(super) const COLUMNS: &str = "id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
+pub(super) const COLUMNS: &str =
+    "id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
     time_limit_seconds, attempts, reason, version";
 
 /// An instant read from a nullable column.

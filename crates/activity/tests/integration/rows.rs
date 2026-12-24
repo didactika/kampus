@@ -551,9 +551,18 @@ async fn the_texts_of_the_rows_go_with_files_of_their_own() {
     let (admin, context) = (&s.site.administrator, &s.site.context);
     let picture = s
         .site
-        .upload(&s.site.admin, "activities.content", &s.course.scope, "map.txt", b"a map")
+        .upload(
+            &s.site.admin,
+            "activities.content",
+            &s.course.scope,
+            "map.txt",
+            b"a map",
+        )
         .await;
-    let hint = s.asked("select id from @hint").await[0]["id"].as_str().unwrap().to_owned();
+    let hint = s.asked("select id from @hint").await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let mut tx = s.site.db.begin().await.unwrap();
     let place = ContentPlace {
         module: s.module.id,
@@ -566,7 +575,8 @@ async fn the_texts_of_the_rows_go_with_files_of_their_own() {
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    s.run(&format!("update @hint set text = '{text}' where id = '{hint}'")).await;
+    s.run(&format!("update @hint set text = '{text}' where id = '{hint}'"))
+        .await;
 
     let files = context.service::<Files>().unwrap();
     let place = (s.course.section.parse().unwrap(), Place::Last);
@@ -575,7 +585,11 @@ async fn the_texts_of_the_rows_go_with_files_of_their_own() {
         .copy_module(admin, s.module.id, place.0, place.1, context)
         .await
         .unwrap();
-    let exported = s.activities.export_module(admin, s.module.id, context).await.unwrap();
+    let exported = s
+        .activities
+        .export_module(admin, s.module.id, context)
+        .await
+        .unwrap();
     let mut identities = Identities::default();
     let mut tx = s.site.db.begin().await.unwrap();
     for file in &exported.files {

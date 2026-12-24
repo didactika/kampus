@@ -136,9 +136,7 @@ fn reset(reset: ModuleReset<'_>) -> ActivityFuture<'_, ()> {
 fn export(export: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
     Box::pin(async move {
         let records = export.services.service::<Records>()?;
-        let items = records
-            .exported_items_in(export.conn, export.module)
-            .await?;
+        let items = records.exported_items_in(export.conn, export.module).await?;
         Ok(json!(items))
     })
 }

@@ -205,14 +205,21 @@ async fn many_files_are_attached_and_copied_together_or_not_at_all() {
     for (source, copy) in &copies {
         let source = &attached[source];
         assert_ne!(copy.id, source.id);
-        assert_eq!((&copy.name, copy.size, copy.attached), (&source.name, source.size, true));
+        assert_eq!(
+            (&copy.name, copy.size, copy.attached),
+            (&source.name, source.size, true)
+        );
     }
     assert_eq!(
         w.files.quota(&w.ana, w.campus).await.unwrap().used_bytes - used,
         18,
         "each counts"
     );
-    assert_eq!(w.count("select count(*) from {s}.blob").await, 3, "the content is kept once");
+    assert_eq!(
+        w.count("select count(*) from {s}.blob").await,
+        3,
+        "the content is kept once"
+    );
     let mut tx = w.db.begin().await.unwrap();
     let none = w.files.attach_among_in(&mut tx, &[], "testing.docs", None).await;
     assert!(none.unwrap().is_empty());

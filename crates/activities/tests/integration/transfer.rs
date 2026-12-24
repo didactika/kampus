@@ -206,7 +206,10 @@ async fn exceptions_come_with_the_people_who_are_here() {
         .export_module(&w.admin, quiz, &w.services)
         .await
         .unwrap();
-    assert!(out.exceptions.is_empty(), "a person goes only with what people did");
+    assert!(
+        out.exceptions.is_empty(),
+        "a person goes only with what people did"
+    );
     let people = w.people_of(quiz).await;
     let mut nobody = Identities::default();
     let back = w.bring(w.second.id, &out, &mut nobody).await.unwrap();
@@ -232,7 +235,11 @@ async fn what_people_did_goes_by_parts_from_each_who_keeps_something_of_them() {
     let kept: Vec<(&str, u32)> = parts.iter().map(|p| (p.keeper.as_str(), p.format)).collect();
     assert_eq!(
         kept,
-        [("notebook.notebook", 2), ("notebook.notebook", 2), ("activities", 1)],
+        [
+            ("notebook.notebook", 2),
+            ("notebook.notebook", 2),
+            ("activities", 1)
+        ],
         "those of the type first, and then those of the modules"
     );
     let back = w.add_notebook(notebook("Notes", "")).await.unwrap();

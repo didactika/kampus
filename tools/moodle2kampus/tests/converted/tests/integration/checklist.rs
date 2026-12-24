@@ -204,7 +204,12 @@ async fn what_is_taken_out_is_brought_in_with_who_ticked_it_when_they_come() {
         while people {
             let part = s
                 .activities
-                .export_people(&s.site.administrator, s.module.id, after.as_ref(), &s.site.context)
+                .export_people(
+                    &s.site.administrator,
+                    s.module.id,
+                    after.as_ref(),
+                    &s.site.context,
+                )
                 .await
                 .unwrap();
             s.activities

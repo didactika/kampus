@@ -205,12 +205,7 @@ impl Stage<'_> {
                 return parts;
             }
             let part = activities
-                .export_people(
-                    &self.site.administrator,
-                    id,
-                    after.as_ref(),
-                    &self.site.context,
-                )
+                .export_people(&self.site.administrator, id, after.as_ref(), &self.site.context)
                 .await
                 .unwrap();
             parts.push(part);
