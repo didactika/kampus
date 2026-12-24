@@ -61,7 +61,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | RN-320 | **Visits**: a person who takes part in a course or runs it leaves a visit when they open it, and another when they open one of its activities: one for each place and day, with the first time, the last and how many. A guest leaves none, nor does whoever sees the campus as another role, and an account that is imported has not come in. Opened again within a minute it is the same visit. Reading a page never waits for its visit to be written, nor fails with it. |
 | RN-321 | The day of a visit is the one of the time zone of the campus (RN-325), whatever the zone of the person who came in or of the one who reads it. |
 | RN-322 | Whoever has `activities.visits.view` in a course sees when others were in it; in separate groups, without `courses.groups.access_all`, only those of their own groups. Visits are counted since the version that brought them: of whoever has none, the campus says that nothing is recorded since that day, and never that they did not come in. |
-| RN-323 | Each campus keeps visits as long as it says (`activities.visit_retention_days`, a year from the start; with 0 they are not removed for their age), and a daily job removes the older ones. The last time each person was in each course stays. Deleting an account deletes all its visits. |
+| RN-323 | Each campus keeps visits as long as it says (`activities.visit_retention_days`, a year from the start; with 0 they are not removed for their age), and a daily job removes the older ones. The last time a person was in a course stays while they take part in it; once they do not, it goes too when it is older than that. Deleting an account deletes all its visits. |
 
 ## Main flows
 

@@ -34,15 +34,49 @@
 //! Visits: one line for each person, place and day of the campus; who leaves none, who sees those of others, how long
 //! they are kept, and what of them is exported and erased.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use kampus_access::{Actor, PrincipalId, Value, ViewAsId};
-use kampus_common::ErrorKind;
-use kampus_courses::CourseId;
+use kampus_activities::Activities;
+use kampus_common::{ErrorKind, Result, Timestamp};
 use kampus_courses::permissions::GROUPS_ACCESS_ALL;
+use kampus_courses::{CourseId, Courses, Participants};
 use serde_json::json;
 use sqlx::Row;
 
 use crate::opened::person;
 use crate::rules::{World, world};
+
+/// A course whose people have all left.
+struct Nobody;
+
+#[async_trait::async_trait]
+impl Participants for Nobody {
+    async fn takes_part(&self, _: CourseId, _: PrincipalId) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn any(&self, _: CourseId) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn accounts(&self, _: CourseId) -> Result<Vec<PrincipalId>> {
+        Ok(Vec::new())
+    }
+
+    async fn since_among(
+        &self,
+        _: CourseId,
+        _: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        Ok(BTreeMap::new())
+    }
+
+    async fn together(&self, _: PrincipalId, _: PrincipalId) -> Result<bool> {
+        Ok(false)
+    }
+}
 
 impl World {
     /// The visits kept, as place, day and how many times, from the first.
@@ -238,7 +272,7 @@ async fn the_last_visit_of_others_is_told_with_its_permission_and_in_separate_gr
 }
 
 #[tokio::test]
-async fn visits_are_kept_as_long_as_the_campus_says_and_the_last_one_stays() {
+async fn visits_are_kept_as_long_as_the_campus_says_and_the_last_one_stays_with_whoever_takes_part() {
     let w = world().await;
     w.activities.visit_course(&w.learner, w.course.id).await.unwrap();
     w.age(60 * 24 * 40).await;
@@ -256,6 +290,44 @@ async fn visits_are_kept_as_long_as_the_campus_says_and_the_last_one_stays() {
         .await
         .unwrap();
     assert_eq!(told.visits.len(), 1);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn of_whoever_left_the_last_visit_goes_too_once_it_is_older_than_what_the_campus_keeps() {
+    let w = world().await;
+    let kept = async || w.activities.visits_of(person(&w.learner)).await.unwrap()["last_visit"].clone();
+    w.activities.visit_course(&w.learner, w.course.id).await.unwrap();
+    let access = kampus_access::Access::new(w.db.clone(), Arc::new(kampus_common::SystemClock));
+    let left = Activities::new(
+        w.db.clone(),
+        access.clone(),
+        Courses::new(
+            w.db.clone(),
+            access,
+            Arc::new(kampus_common::SystemClock),
+            Arc::new(Nobody),
+        ),
+        w.files.clone(),
+    );
+    left.purge_visits().await.unwrap();
+    assert_eq!(
+        kept().await.as_array().unwrap().len(),
+        1,
+        "they were in a moment ago"
+    );
+
+    w.age(60 * 24 * 40).await;
+    w.set("activities.visit_retention_days", w.course.campus, json!(0))
+        .await;
+    left.purge_visits().await.unwrap();
+    assert_eq!(kept().await.as_array().unwrap().len(), 1, "zero keeps it");
+    w.set("activities.visit_retention_days", w.course.campus, json!(30))
+        .await;
+    w.activities.purge_visits().await.unwrap();
+    assert_eq!(kept().await.as_array().unwrap().len(), 1, "they still take part");
+    left.purge_visits().await.unwrap();
+    assert_eq!(kept().await, json!([]));
     w.drop().await;
 }
 

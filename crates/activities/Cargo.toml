@@ -67,6 +67,7 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 kampus-events = { path = "../events" }
 kampus-tasks = { path = "../tasks" }
 kampus-common.workspace = true

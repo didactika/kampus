@@ -198,8 +198,8 @@ impl Activities {
         })
     }
 
-    /// Removes the visits older than the campus of each course keeps, a few at a time; returns how many. The last time
-    /// each person was in each course stays, since what is told of it is only that.
+    /// Removes the visits older than the campus of each course keeps, a few at a time; returns how many. The last time a
+    /// person was in a course stays as long as they take part in it, and goes with the others once they do not.
     ///
     /// # Errors
     ///
@@ -226,6 +226,7 @@ impl Activities {
             };
             if days > 0 {
                 removed += self.purge_visits_of(course.id, days).await?;
+                self.forget_who_left(course.id, days).await?;
             }
         }
         Ok(removed)
@@ -252,6 +253,41 @@ impl Activities {
                 return Ok(removed);
             }
         }
+    }
+
+    /// Removes the last time in a course, older than some days, of whoever no longer takes part in it.
+    async fn forget_who_left(&self, course: CourseId, days: i64) -> Result<()> {
+        let old: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where course_id = $1 and at < now() - make_interval(days => $2::integer)",
+            self.table("last_visit")
+        )))
+        .bind(course.as_uuid())
+        .bind(days)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let people: Vec<PrincipalId> = old.into_iter().map(PrincipalId::from_uuid).collect();
+        let staying = self.courses.taking_part_among(course, &people).await?;
+        let left: Vec<uuid::Uuid> = people
+            .iter()
+            .filter(|person| !staying.contains_key(person))
+            .map(PrincipalId::as_uuid)
+            .collect();
+        if left.is_empty() {
+            return Ok(());
+        }
+        sqlx::query(sql(format!(
+            "delete from {} where course_id = $1 and account_id = any($3)
+             and at < now() - make_interval(days => $2::integer)",
+            self.table("last_visit")
+        )))
+        .bind(course.as_uuid())
+        .bind(days)
+        .bind(&left)
+        .execute(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+        .map(drop)
     }
 
     /// How many days a campus keeps visits; 0 keeps them.

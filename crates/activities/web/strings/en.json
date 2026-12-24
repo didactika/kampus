@@ -32,7 +32,7 @@
   "activities.setting.file.display.hint": "Pictures, sounds, videos and PDF documents may be shown in the page. The others are always downloaded.",
   "activities.setting.page.content": "Content",
   "activities.setting.visit_retention_days": "Keep visits for",
-  "activities.setting.visit_retention_days.hint": "Who opened each {courses.course} and {activities.activity}, and when. After this time it is deleted; only the last visit of each person to each {courses.course} stays. With 0, visits are kept until the account is deleted.",
+  "activities.setting.visit_retention_days.hint": "Who opened each {courses.course} and {activities.activity}, and when. After this time it is deleted; only the last visit of whoever still takes part in the {courses.course} stays. With 0, visits are kept until the account is deleted.",
   "activities.visits.data": "When each {courses.course} and {activities.activity} was opened",
   "activities.visits.view.permission": "See when others visit {courses.course:a} and its {activities.activity:many}"
 }

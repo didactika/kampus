@@ -15,7 +15,7 @@ status: accepted
   - The visit is noted by the browser once the page is there, in a request of its own. Reading a page never waits for it nor fails with it, and a page the client reads ahead is no visit.
   - The day is the one of the time zone of the campus, a setting of it (`customise.time_zone`), so a report by days says the same to everybody who reads it.
   - Opened again within a minute it is the same visit, and nothing is written.
-  - The last time each person was in each course is kept apart, one line for each, so the list of the participants reads it at once and it stays when older visits are removed.
+  - The last time each person was in each course is kept apart, one line for each, so the list of the participants reads it at once and it stays when older visits are removed, for as long as the person takes part.
   - When the account was last in the campus is kept with the account and written every five minutes at most.
   - The step of the schema that brings the visits says since when they are counted. Of whoever has none, the campus says that nothing is recorded since then, never that they did not come in.
 - Consequences: The hours of a visit in the middle of the day are not known, only the first and the last. What happened before the update is not known either. A year of a large course is some hundreds of lines for each person who comes in often.

@@ -34,7 +34,7 @@
   "activities.setting.file.display.hint": "Las imágenes, los sonidos, los vídeos y los documentos PDF se pueden mostrar en la página. Los demás siempre se descargan.",
   "activities.setting.page.content": "Contenido",
   "activities.setting.visit_retention_days": "Conservar las visitas durante",
-  "activities.setting.visit_retention_days.hint": "Quién abrió cada {courses.course} y cada {activities.activity}, y cuándo. Pasado este tiempo se elimina; solo queda la última visita de cada persona a cada {courses.course}. Con 0, las visitas se conservan hasta que se elimina la cuenta.",
+  "activities.setting.visit_retention_days.hint": "Quién abrió cada {courses.course} y cada {activities.activity}, y cuándo. Pasado este tiempo se elimina; solo queda la última visita de quien sigue participando en {courses.course:el}. Con 0, las visitas se conservan hasta que se elimina la cuenta.",
   "activities.visits.data": "Cuándo se abrió cada {courses.course} y cada {activities.activity}",
   "activities.visits.view.permission": "Ver cuándo visitan otras personas {courses.course:un} y sus {activities.activity:many}"
 }
