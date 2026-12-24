@@ -36,7 +36,8 @@
 //! scope tree down to sections with locks, typed custom fields and their values, and permissions.
 
 use kampus_common::ErrorKind;
-use kampus_customise::{FieldSpec, FieldType, FieldVisibility, Origin};
+use kampus_customise::{FieldSpec, FieldType, FieldVisibility, Origin, Wording};
+use kampus_module::Gender;
 use serde_json::{Value, json};
 
 use crate::world::world;
@@ -77,6 +78,39 @@ async fn a_term_comes_from_its_module_until_a_scope_renames_it_in_a_language() {
         .unwrap();
     let term = c.term("testing.course", w.section, "es").await.unwrap();
     assert_eq!(term.origin, Origin::Declared);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_renamed_word_has_the_gender_said_or_that_of_the_word_it_stands_for() {
+    let w = world().await;
+    let c = &w.customise;
+    let gender = async || c.term("testing.course", w.section, "es").await.unwrap().gender;
+    assert_eq!(gender().await, Some(Gender::Masculine));
+    let feminine = Wording {
+        singular: "asignatura",
+        plural: "asignaturas",
+        gender: Some(Gender::Feminine),
+    };
+    c.rename_term(&w.admin, "testing.course", w.category, "es", feminine, false)
+        .await
+        .unwrap();
+    assert_eq!(gender().await, Some(Gender::Feminine));
+    c.rename_term(
+        &w.admin,
+        "testing.course",
+        w.section,
+        "es",
+        ("módulo", "módulos"),
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(gender().await, Some(Gender::Masculine));
+    assert_eq!(
+        c.term("testing.course", w.section, "en").await.unwrap().gender,
+        None
+    );
     w.drop().await;
 }
 

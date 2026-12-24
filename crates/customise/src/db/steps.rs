@@ -743,4 +743,13 @@ alter table {schema}.\"placement\" alter column \"position\" drop not null;",
         table: "package_import",
         column: Column::new("not_applicable", Type::Json("customise.package_not_applicable")).nullable(),
     }],
+}, Step {
+    sequence: 14,
+    name: "the gender of a renamed word",
+    revert: &[],
+    action: None,
+    changes: &[Change::AddColumn {
+        table: "term_override",
+        column: Column::new("gender", Type::Text).nullable(),
+    }],
 }];

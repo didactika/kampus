@@ -57,9 +57,9 @@ pub use condition::{
     ConditionWrite, nothing_depends,
 };
 pub use customise::{
-    Band, Cells, FieldKindDeclaration, FlagDeclaration, Grid, MenuKindDeclaration, OutlineDeclaration,
-    PageKindDeclaration, Resize, RowHeight, TermDeclaration, TermForms, WidgetDeclaration, WidgetSetting,
-    WidgetSize,
+    Band, Cells, FieldKindDeclaration, FlagDeclaration, Gender, Grid, MenuKindDeclaration,
+    OutlineDeclaration, PageKindDeclaration, Resize, RowHeight, TermDeclaration, TermForms,
+    WidgetDeclaration, WidgetSetting, WidgetSize,
 };
 pub use event::{Event, EventDeclaration, EventRun, ListenerDeclaration};
 pub use file::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};

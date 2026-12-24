@@ -6766,6 +6766,8 @@ export type components = {
             /** @description Its kind. */
             kind: components["schemas"]["ReferencedKind"];
         };
+        /** @description The grammatical gender of a word, for the languages where the words around it agree with it. */
+        Gender: "masculine" | "feminine" | "neuter";
         /** @description The current grade of a person on a record. */
         Grade: {
             /**
@@ -7996,6 +7998,8 @@ export type components = {
         PackageTerm: {
             /** @description The term. */
             code: string;
+            /** @description Its gender, when it is another than that of the word it stands for. */
+            gender?: components["schemas"]["Gender"] | null;
             /** @description The language. */
             language: string;
             /**
@@ -9702,6 +9706,8 @@ export type components = {
         Term: {
             /** @description The term. */
             code: string;
+            /** @description The gender of the word, in a language where the words around it agree with it. */
+            gender: components["schemas"]["Gender"] | null;
             /** @description The language of the forms. */
             language: string;
             /** @description Where the forms came from. */
@@ -16850,6 +16856,8 @@ export interface operations {
                     terms?: {
                         /** @description The term. */
                         code: string;
+                        /** @description Its gender, when it is another than that of the word it stands for. */
+                        gender?: ("masculine" | "feminine" | "neuter") | null;
                         /** @description The language. */
                         language: string;
                         /**
@@ -17576,6 +17584,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description Its gender, in a language where the words around it agree with it; that of the declared word when it is not said.
+                     * @default null
+                     */
+                    gender?: ("masculine" | "feminine" | "neuter") | null;
                     /**
                      * @description The language.
                      * @default en

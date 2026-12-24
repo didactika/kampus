@@ -38,6 +38,7 @@
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
+use kampus_module::Gender;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
@@ -271,9 +272,9 @@ impl Customise {
     ) -> Result<()> {
         for term in &package.terms {
             sqlx::query(sql(format!(
-                "insert into {t} (term_code, scope_id, language_code, singular, plural, locked) values ($1, $2, $3, $4, $5, $6)
+                "insert into {t} (term_code, scope_id, language_code, singular, plural, locked, gender) values ($1, $2, $3, $4, $5, $6, $7)
                  on conflict (term_code, scope_id, language_code) do update set singular = excluded.singular,
-                 plural = excluded.plural, locked = excluded.locked, version = {t}.version + 1",
+                 plural = excluded.plural, locked = excluded.locked, gender = excluded.gender, version = {t}.version + 1",
                 t = self.table("term_override")
             )))
             .bind(&term.code)
@@ -282,6 +283,7 @@ impl Customise {
             .bind(term.singular.trim())
             .bind(term.plural.trim())
             .bind(term.locked)
+            .bind(term.gender.map(Gender::as_str))
             .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;

@@ -3463,6 +3463,26 @@
         ],
         "type": "object"
       },
+      "Gender": {
+        "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+        "oneOf": [
+          {
+            "const": "masculine",
+            "description": "Masculine, as `el curso`.",
+            "type": "string"
+          },
+          {
+            "const": "feminine",
+            "description": "Feminine, as `la categoría`.",
+            "type": "string"
+          },
+          {
+            "const": "neuter",
+            "description": "Neuter, as `das Fach`.",
+            "type": "string"
+          }
+        ]
+      },
       "Grade": {
         "description": "The current grade of a person on a record.",
         "properties": {
@@ -6131,6 +6151,17 @@
           "code": {
             "description": "The term.",
             "type": "string"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its gender, when it is another than that of the word it stands for."
           },
           "language": {
             "description": "The language.",
@@ -10089,6 +10120,17 @@
             "description": "The term.",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The gender of the word, in a language where the words around it agree with it."
+          },
           "language": {
             "description": "The language of the forms.",
             "type": "string"
@@ -10111,6 +10153,7 @@
           "language",
           "singular",
           "plural",
+          "gender",
           "origin"
         ],
         "type": "object"
@@ -23651,6 +23694,34 @@
                           "description": "The term.",
                           "type": "string"
                         },
+                        "gender": {
+                          "anyOf": [
+                            {
+                              "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+                              "oneOf": [
+                                {
+                                  "const": "masculine",
+                                  "description": "Masculine, as `el curso`.",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "feminine",
+                                  "description": "Feminine, as `la categoría`.",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "neuter",
+                                  "description": "Neuter, as `das Fach`.",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Its gender, when it is another than that of the word it stands for."
+                        },
                         "language": {
                           "description": "The language.",
                           "type": "string"
@@ -25127,6 +25198,35 @@
               "schema": {
                 "description": "The word a scope gives a term.",
                 "properties": {
+                  "gender": {
+                    "anyOf": [
+                      {
+                        "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+                        "oneOf": [
+                          {
+                            "const": "masculine",
+                            "description": "Masculine, as `el curso`.",
+                            "type": "string"
+                          },
+                          {
+                            "const": "feminine",
+                            "description": "Feminine, as `la categoría`.",
+                            "type": "string"
+                          },
+                          {
+                            "const": "neuter",
+                            "description": "Neuter, as `das Fach`.",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Its gender, in a language where the words around it agree with it; that of the declared word when it is not said."
+                  },
                   "language": {
                     "default": "en",
                     "description": "The language.",

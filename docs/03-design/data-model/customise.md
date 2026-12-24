@@ -15,8 +15,8 @@ PostgreSQL schema `customise`, owned by `kampus-customise`, following DEC-014, D
 
 | Table | Columns | Constraints and indexes |
 | --- | --- | --- |
-| `term` | `code` PK, `module`, `forms` jsonb (singular and plural per language), `retired_at` | Synchronised from declarations (RN-212); a term no module declares is retired and its overrides stay |
-| `term_override` | `term_code` FK → `term` (`CASCADE`), `scope_id` FK → `access.scope` (`CASCADE`), `language_code`, `singular`, `plural`, `locked`, `version` | PK (`term_code`, `scope_id`, `language_code`); the foreign key to `i18n.language` arrives with languages |
+| `term` | `code` PK, `module`, `forms` jsonb (singular, plural and gender per language), `retired_at` | Synchronised from declarations (RN-212); a term no module declares is retired and its overrides stay |
+| `term_override` | `term_code` FK → `term` (`CASCADE`), `scope_id` FK → `access.scope` (`CASCADE`), `language_code`, `singular`, `plural`, `gender` (`masculine`, `feminine`, `neuter`; null is that of the declared word), `locked`, `version` | PK (`term_code`, `scope_id`, `language_code`); the foreign key to `i18n.language` arrives with languages |
 | `field_kind` | `code` PK, `module`, `summary`, `retired_at` | The kinds of entity that accept custom fields, synchronised from declarations |
 | `field` | `id`, `kind_code` FK → `field_kind` (`CASCADE`), `scope_id` FK → `access.scope` (`CASCADE`), `code`, `name`, `type` (`text`, `integer`, `date`, `boolean`, `choice`, `choices`, `account`), `required`, `visibility` (`public`, `private`), `max_length`, `sort_key` (`C` collation), `version` | `UNIQUE` (`kind_code`, `scope_id`, `code`); applies in its scope and below, and the nearest field with a code wins |
 | `field_choice` | `id`, `field_id` FK (`CASCADE`), `code`, `label`, `sort_key` (`C` collation) | `UNIQUE` (`field_id`, `code`) |

@@ -44,9 +44,9 @@ use kampus_common::{Clock, SystemClock};
 use kampus_customise::{Choice, Customise, FieldSpec, FieldType, FieldVisibility};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_module::{
-    Cells, EventDeclaration, FieldKindDeclaration, FlagDeclaration, Grid, JobFuture, MenuKindDeclaration,
-    Module, PageKindDeclaration, Resize, RuleActionDeclaration, RuleActionRun, RuleParameter,
-    TermDeclaration, TermForms, ValueKind, WidgetDeclaration, WidgetSetting, WidgetSize,
+    Cells, EventDeclaration, FieldKindDeclaration, FlagDeclaration, Gender, Grid, JobFuture,
+    MenuKindDeclaration, Module, PageKindDeclaration, Resize, RuleActionDeclaration, RuleActionRun,
+    RuleParameter, TermDeclaration, TermForms, ValueKind, WidgetDeclaration, WidgetSetting, WidgetSize,
 };
 use serde_json::Value;
 
@@ -58,11 +58,13 @@ const TERMS: &[TermDeclaration] = &[TermDeclaration {
             language: "en",
             singular: "course",
             plural: "courses",
+            gender: None,
         },
         TermForms {
             language: "es",
             singular: "curso",
             plural: "cursos",
+            gender: Some(Gender::Masculine),
         },
     ],
 }];

@@ -39,6 +39,7 @@ use std::collections::BTreeMap;
 
 use kampus_access::ScopeId;
 use kampus_common::Timestamp;
+use kampus_module::Gender;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -87,6 +88,9 @@ pub struct PackageTerm {
     pub singular: String,
     /// The word for several.
     pub plural: String,
+    /// Its gender, when it is another than that of the word it stands for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gender: Option<Gender>,
     /// Whether the scopes below keep it.
     #[serde(default)]
     pub locked: bool,

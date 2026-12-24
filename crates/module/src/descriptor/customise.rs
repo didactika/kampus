@@ -36,6 +36,40 @@
 //! feature switches it offers; the kinds of entity that accept custom fields; and the pages, widgets and
 //! menus a campus arranges.
 
+use serde::{Deserialize, Serialize};
+
+/// The grammatical gender of a word, for the languages where the words around it agree with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Gender {
+    /// Masculine, as `el curso`.
+    Masculine,
+    /// Feminine, as `la categoría`.
+    Feminine,
+    /// Neuter, as `das Fach`.
+    Neuter,
+}
+
+impl Gender {
+    /// The gender as stored.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Masculine => "masculine",
+            Self::Feminine => "feminine",
+            Self::Neuter => "neuter",
+        }
+    }
+
+    /// Reads a gender.
+    #[must_use]
+    pub fn read(text: &str) -> Option<Self> {
+        [Self::Masculine, Self::Feminine, Self::Neuter]
+            .into_iter()
+            .find(|gender| gender.as_str() == text)
+    }
+}
+
 /// The forms of a word in one language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TermForms {
@@ -45,6 +79,8 @@ pub struct TermForms {
     pub singular: &'static str,
     /// The word for several.
     pub plural: &'static str,
+    /// Its gender, in a language where the words around it agree with it.
+    pub gender: Option<Gender>,
 }
 
 /// A word of a module's domain, such as course or teacher, that a campus may rename.

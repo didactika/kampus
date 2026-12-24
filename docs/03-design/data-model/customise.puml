@@ -17,6 +17,7 @@ entity term_override {
   language_code
   singular
   plural
+  gender
   locked
   version
 }

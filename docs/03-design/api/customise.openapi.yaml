@@ -10,7 +10,7 @@ paths:
     get: { summary: Resolved terms with origin, parameters: [{ name: language, in: query, schema: { type: string } }], responses: { '200': { description: Terms } } }
   /api/v1/customise/scopes/{scope_id}/terms/{code}:
     get: { summary: 'The forms of a term in a language (English when absent), with origin', parameters: [{ name: language, in: query, schema: { type: string } }], responses: { '200': { description: Term }, '404': { description: Unknown term } } }
-    put: { summary: 'Rename a term in a language with its singular and plural, locked or not (RN-212)', responses: { '200': { description: Renamed }, '409': { description: Locked above }, '422': { description: Empty or long forms } } }
+    put: { summary: 'Rename a term in a language with its singular, its plural and its gender where the language has it, locked or not (RN-212)', responses: { '200': { description: Renamed }, '409': { description: Locked above }, '422': { description: Empty or long forms } } }
     delete: { summary: 'Remove the override of a language; the word above applies again', parameters: [{ name: language, in: query, schema: { type: string } }], responses: { '200': { description: The term as it now resolves } } }
   /api/v1/customise/scopes/{scope_id}/fields:
     get: { summary: Custom fields of an entity kind, parameters: [{ name: kind, in: query, required: true, schema: { type: string } }], responses: { '200': { description: 'Fields that apply in the scope; the nearest with a code wins' } } }

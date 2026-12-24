@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- A word the campus renames has its gender in the languages that have one (`gender` of a term: `masculine`, `feminine` or `neuter`), so that what is said around it agrees; without one it has that of the word it stands for (upgrade step `customise/14`). For developers of modules: `TermForms` gains `gender`, and the texts of the component repeat the declared word (`<code>.term.one`, `.many`, `.gender`).
 - Web client: what could not be done is listed and done again, one by one or all together (Administration → System), and the first page of the administration tells when a task or a reaction failed.
 - Web client: the background tasks are followed, repeated and cancelled, and what repeats is told in words, changed, stopped or done at once (Administration → System).
 - Web client: the activity log of the campus tells what happened, who did it, to whom, where and when, by person, by what happened and by days (Administration → System); a category and a course have theirs in a tab of their page.

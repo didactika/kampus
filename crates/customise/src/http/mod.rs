@@ -52,11 +52,11 @@ use kampus_common::{Error, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
-use kampus_module::{Operation, ServiceContext};
+use kampus_module::{Gender, Operation, ServiceContext};
 use serde::Deserialize;
 
 use crate::permissions::{FIELD_MANAGE, FLAG_MANAGE, TERM_MANAGE};
-use crate::{Customise, FieldId, FieldSpec};
+use crate::{Customise, FieldId, FieldSpec, Wording};
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
@@ -217,6 +217,9 @@ struct Rename {
     singular: String,
     /// The word for several.
     plural: String,
+    /// Its gender, in a language where the words around it agree with it; that of the declared word when it is not said.
+    #[serde(default)]
+    gender: Option<Gender>,
     /// Whether the scopes below keep it.
     #[serde(default)]
     locked: bool,
@@ -356,7 +359,11 @@ async fn rename_term(
             &code,
             scope,
             &body.language,
-            (&body.singular, &body.plural),
+            Wording {
+                singular: &body.singular,
+                plural: &body.plural,
+                gender: body.gender,
+            },
             body.locked,
         )
         .await?;

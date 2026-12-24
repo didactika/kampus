@@ -40,8 +40,9 @@ use std::collections::BTreeMap;
 use kampus_common::ErrorKind;
 use kampus_customise::{
     Choice, FieldSpec, FieldType, FieldVisibility, MenuItem, Package, PackageFile, PackageKind, Placement,
-    RuleAction, RuleSpec,
+    RuleAction, RuleSpec, Wording,
 };
+use kampus_module::Gender;
 use serde_json::json;
 
 use crate::world::{World, world};
@@ -65,7 +66,11 @@ async fn customised(w: &World) {
         "testing.course",
         w.category,
         "es",
-        ("asignatura", "asignaturas"),
+        Wording {
+            singular: "asignatura",
+            plural: "asignaturas",
+            gender: Some(Gender::Feminine),
+        },
         false,
     )
     .await
@@ -152,6 +157,7 @@ async fn a_package_exports_what_a_scope_sets_and_imports_once_into_another() {
     assert_eq!((package.menus.len(), package.rules.len()), (1, 1));
     assert_eq!(package.theme.as_ref().unwrap().tokens["radius"], json!(12));
     assert_eq!(exported.checksum.len(), 64);
+    assert_eq!(package.terms[0].gender, Some(Gender::Feminine));
     let only_terms = c
         .export(&w.admin, w.category, &[PackageKind::Terms])
         .await

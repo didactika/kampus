@@ -34,7 +34,7 @@
 
 //! The words of activities a campus may rename.
 
-use kampus_module::{TermDeclaration, TermForms};
+use kampus_module::{Gender, TermDeclaration, TermForms};
 
 /// The words of this module.
 pub const TERMS: &[TermDeclaration] = &[
@@ -45,11 +45,13 @@ pub const TERMS: &[TermDeclaration] = &[
                 language: "en",
                 singular: "activity",
                 plural: "activities",
+                gender: None,
             },
             TermForms {
                 language: "es",
                 singular: "actividad",
                 plural: "actividades",
+                gender: Some(Gender::Feminine),
             },
         ],
     },
@@ -60,11 +62,13 @@ pub const TERMS: &[TermDeclaration] = &[
                 language: "en",
                 singular: "material",
                 plural: "materials",
+                gender: None,
             },
             TermForms {
                 language: "es",
                 singular: "material",
                 plural: "materiales",
+                gender: Some(Gender::Masculine),
             },
         ],
     },

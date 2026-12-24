@@ -70,7 +70,7 @@ pub use model::theme::Theme;
 pub use model::value::{ChoiceId, FieldChoice, FieldValueView};
 pub use model::{
     Choice, Field, FieldEntry, FieldId, FieldSpec, FieldType, FieldValueId, FieldVisibility, Flag, Origin,
-    Term,
+    Term, Wording,
 };
 pub use module::MODULE;
 pub use ports::audiences::{AudienceGroups, AudienceView, Audiences, NoAudiences};
