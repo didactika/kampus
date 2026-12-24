@@ -1,0 +1,36 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Plugin developer" as a
+participant "moodle2kampus" as cli
+participant "Source" as source
+participant "Analysis" as analysis
+participant "Translators and logic" as translate
+participant "Writers and report" as write
+participant "Work" as work
+
+a -> cli : analyse <package>
+cli -> source : read, within its limits
+source --> cli : files
+cli -> analysis : what it holds and its equivalences
+analysis --> a : analysis
+a -> cli : convert <package> --out <folder>
+cli -> source : read again
+cli -> analysis : analyse
+cli -> translate : declarations and certain functions
+translate --> cli : plugin in terms of Kampus
+cli -> write : files, all of them in memory
+write --> a : folder with the plugin, its report and the work that waits
+loop while a function waits
+  a -> cli : finish <plugin> --work <folder>/work
+  cli -> work : the package of the function and its answer
+  work -> work : build and test on a copy
+  alt it passes
+    work --> a : the function is kept
+  else it does not
+    work --> a : it waits, with what was wrong
+  end
+end
+@enduml
