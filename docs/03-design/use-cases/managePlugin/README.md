@@ -22,6 +22,9 @@ Analysis: [README](../../../02-analysis/use-cases/managePlugin/README.md)
 | Enabling, disabling, turning down | service | `crates/plugins/src/service/state.rs` |
 | Removing | service | `crates/plugins/src/service/remove.rs` |
 | Failures | service | `crates/plugins/src/service/failure.rs` |
+| The list of plugins | page | `web/src/features/admin/plugins/PluginsList.tsx` |
+| The page of a plugin and its failures | page | `web/src/features/admin/plugins/PluginPage.tsx`, `PluginFailures.tsx` |
+| Removing it | dialog | `web/src/features/admin/plugins/RemoveDialog.tsx` |
 | `/api/v1/plugins/installations/{component}` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
 
 ## Sequence

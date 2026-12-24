@@ -105,6 +105,19 @@ export type PluginShown = Schema<"PluginShown">;
 /** What an action of a plugin ended in. */
 export type PluginActed = Schema<"PluginActed">;
 
+/** A plugin of the campus, as it is listed. */
+export type PluginInfo = Schema<"PluginInfo">;
+/** A plugin with everything there is to know of it. */
+export type PluginDetail = Schema<"PluginDetail">;
+/** A page of the plugins of the campus. */
+export type PluginPage = Answer<"/plugins/installations">;
+/** Something a plugin asks for. */
+export type PluginAsked = Schema<"PluginDetail">["granted"][number];
+/** A page of the failures of a plugin. */
+export type PluginFailurePage = Answer<"/plugins/installations/{component}/failures">;
+/** A publisher whose signature is trusted. */
+export type Publisher = Schema<"Publisher">;
+
 /** A setting of a widget as its module declares it; the API sends it as free JSON. */
 export interface DeclaredSetting {
   readonly key: string;

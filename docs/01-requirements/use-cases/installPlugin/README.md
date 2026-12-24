@@ -58,11 +58,13 @@ Plugins are signed WebAssembly packages with a manifest; they run only after the
 | A2 | 1 | The name of another plugin, or a plugin of another publisher | `409`; nothing is kept | Failure |
 | A3 | 2 | The actor does not want to grant it | Turns it down; it is forgotten | Failure |
 | A4 | 2 | Its tables cannot be made | `409`; nothing of them is left, and it waits | Failure |
+| A5 | 2 | The last sign-in is not recent | The password is asked for, and the grant goes on (RN-032) | Success |
 
 ## Business rules
 
 | ID | Rule |
 | --- | --- |
+| RN-032 | Recent sign-in |
 | RN-203 | Verified packages |
 | RN-204 | Declarative manifest |
 | RN-205 | Granted capabilities |
