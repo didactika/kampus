@@ -85,7 +85,7 @@ pub const MODULE: Module = Module {
 | `src/http/` | `mod.rs` with `routes`, and one file per area of routes with their request and response types | when it has any |
 | `src/privacy/` | `mod.rs` with `HANDLERS`: what personal data it keeps, how it is exported, erased and purged (DEC-061) | when it keeps the id of an account |
 | `tests/` | Integration tests against the real ports, one test per business rule or use case | yes |
-| `web/` | Its part of the web client (DEC-004) | from the web client (T-C.13) |
+| `web/` | Its part of the web client (DEC-004) | with the web client |
 | `lang/` | Its messages (DEC-062) | from the i18n module |
 | `README.md` | Optional notes for developers | no |
 

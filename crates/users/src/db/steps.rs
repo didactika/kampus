@@ -231,4 +231,15 @@ pub const STEPS: &[Step] = &[
             column: Column::new("search_name", Type::Text).default(ColumnDefault::Text("")),
         }],
     },
+    Step {
+        sequence: 6,
+        name: "a system group a page template reaches is not deleted",
+        revert: &[],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "alter table {schema}.\"page_template_system_group\" drop constraint \"page_template_system_group_group_id_fkey\";
+alter table {schema}.\"page_template_system_group\" add constraint \"page_template_system_group_group_id_fkey\" foreign key (\"group_id\") references {schema}.\"system_group\" (\"id\") on delete restrict;",
+            reason: "the neutral schema cannot change what a foreign key does; a template that lost its only audience would reach everybody",
+        }],
+    },
 ];

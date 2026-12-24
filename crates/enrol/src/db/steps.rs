@@ -295,4 +295,14 @@ alter table {schema}.\"instance\" add constraint \"instance_method_code_check\" 
     revert: &[],
     action: None,
     changes: &[kampus_db::reference_table!("enrolment_reference", "enrolment")],
+}, Step {
+    sequence: 3,
+    name: "a system group that enrols people is not deleted",
+    revert: &[],
+    action: None,
+    changes: &[Change::Postgres {
+        sql: "alter table {schema}.\"linked_group\" drop constraint \"linked_group_system_group_id_fkey\";
+alter table {schema}.\"linked_group\" add constraint \"linked_group_system_group_id_fkey\" foreign key (\"system_group_id\") references {schema:users}.\"system_group\" (\"id\") on delete restrict;",
+        reason: "the neutral schema cannot change what a foreign key does; a method without its group would keep the people it enrolled for ever",
+    }],
 }];

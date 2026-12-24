@@ -32959,7 +32959,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "A template of a campus for a type, a channel and a language.",
+                "description": "The words to preview, with an example for each placeholder that should show one.",
                 "properties": {
                   "body": {
                     "description": "The text, with placeholders taken from the notification.",
@@ -32968,6 +32968,14 @@
                   "channel": {
                     "description": "The channel, `email` or `push`.",
                     "type": "string"
+                  },
+                  "examples": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "default": {},
+                    "description": "What to show in the place of each placeholder, by its name.",
+                    "type": "object"
                   },
                   "locale": {
                     "description": "The language, such as `es`.",
@@ -41920,6 +41928,55 @@
       }
     },
     "/users/system-groups/{id}": {
+      "delete": {
+        "operationId": "delete_users_system_groups_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a system group with its memberships",
+        "tags": [
+          "users"
+        ]
+      },
       "get": {
         "operationId": "get_users_system_groups_id",
         "parameters": [

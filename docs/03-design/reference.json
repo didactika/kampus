@@ -1853,6 +1853,17 @@
         },
         {
           "audited": true,
+          "code": "users.system_group_deleted",
+          "fields": [
+            "group",
+            "code"
+          ],
+          "personal_fields": [],
+          "summary": "A system group was deleted, with its memberships",
+          "version": 1
+        },
+        {
+          "audited": true,
           "code": "users.profile_updated",
           "fields": [
             "account",

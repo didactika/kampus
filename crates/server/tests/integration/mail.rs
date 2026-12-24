@@ -261,6 +261,19 @@ async fn whoever_writes_the_templates_sees_how_a_notification_looks_by_mail() {
     assert!(written.body["subject"].as_str().unwrap().starts_with("Hola: "));
     assert!(!written.body["html"].as_str().unwrap().contains("<script>"));
 
+    let mut exemplified = ask("{{about}}", "{{course_name}} {{unknown}}");
+    exemplified["examples"] = json!({ "about": "Final essay", "course_name": "Biology" });
+    let shown = site
+        .call(Method::POST, &path, Some(&admin), &[], Some(exemplified))
+        .await;
+    assert_eq!(shown.body["subject"], "Final essay");
+    assert!(
+        shown.body["text"]
+            .as_str()
+            .unwrap()
+            .contains("Biology {{unknown}}")
+    );
+
     let unknown = site
         .call(
             Method::POST,
