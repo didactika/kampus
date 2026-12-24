@@ -305,3 +305,94 @@ fn a_function_that_is_declared_and_is_not_there_waits_with_its_signature() {
     assert!(logic.receiver && logic.actor && logic.fails && !logic.answers.is_empty());
     assert!(write::write(&model, &write::Options::default()).is_ok());
 }
+
+#[test]
+fn a_method_that_other_classes_have_too_is_not_taken_for_that_of_its_own() {
+    let model = model(&[
+        (
+            "classes/shape.php",
+            "<?php namespace local_sample;
+            abstract class shape {
+                abstract public function sides(): int;
+                public function colour(): string { return 'red'; }
+                public function round(): bool { return $this->sides() == 0; }
+                public function says(): string { return $this->colour(); }
+                public static function wide(): int { return 3; }
+                public static function half(): int { return static::wide() - 1; }
+                public static function more(): int { return self::wide() + 1; }
+            }",
+        ),
+        (
+            "classes/ring.php",
+            "<?php namespace local_sample;
+            class ring extends shape {
+                public function sides(): int { return 0; }
+                public function colour(): string { return 'gold'; }
+                public static function wide(): int { return 9; }
+            }",
+        ),
+    ]);
+    let why = |name: &str| {
+        let logic = &piece(&model, name).logic;
+        assert_ne!(logic.state, LogicState::Written, "{name}: {}", logic.code);
+        logic.why.clone()
+    };
+    assert_eq!(
+        why("round"),
+        "which `sides` runs depends on the class of the object"
+    );
+    assert_eq!(
+        why("says"),
+        "which `colour` runs depends on the class of the object"
+    );
+    assert_eq!(
+        why("half"),
+        "which `wide` runs depends on the class of the object"
+    );
+    assert_eq!(piece(&model, "more").logic.state, LogicState::Written);
+}
+
+#[test]
+fn a_text_that_is_part_of_a_statement_is_not_kept() {
+    let model = plugin(
+        "function local_sample_join(bool $all): string {
+            $what = $all ? '*' : 'b.name';
+            return $what . ' FROM {local_sample_box} b';
+        }
+        function local_sample_order(): string {
+            return 'ORDER BY weight';
+        }
+        function local_sample_hint(): string {
+            return 'Select one from the list';
+        }",
+    );
+    for name in ["join", "order"] {
+        let logic = &piece(&model, name).logic;
+        assert_ne!(logic.state, LogicState::Written, "{name}: {}", logic.code);
+        assert_eq!(logic.why, "it puts together a statement of the database");
+    }
+    assert_eq!(piece(&model, "hint").logic.state, LogicState::Written);
+}
+
+#[test]
+fn an_error_with_a_sentence_has_its_first_words_as_its_code() {
+    let model = plugin(
+        "function local_sample_weigh(int $weight): void {
+            if ($weight > 9) {
+                throw new \\coding_exception('Too heavy: ' . $weight);
+            }
+            if ($weight < 0) {
+                throw new \\moodle_exception(\"The weight {$weight} is not one\");
+            }
+            throw new \\coding_exception($weight);
+        }",
+    );
+    let found = code(piece(&model, "weigh"));
+    for expected in [
+        r#"Error::internal("local_sample.too_heavy")"#,
+        r#"Error::conflict("local_sample.the_weight")"#,
+        r#"Error::internal("local_sample.coding")"#,
+    ] {
+        assert!(found.contains(expected), "{expected} in {found}");
+    }
+}

@@ -307,6 +307,31 @@ impl<'m> Program<'m> {
         None
     }
 
+    /// Whether a class that extends another one has a member of its own in place of that of the other.
+    fn replaced(&self, class: Option<&ClassDecl>, has: impl Fn(&ClassDecl) -> bool) -> bool {
+        let Some(base) = class else { return false };
+        self.classes.values().any(|other| {
+            let mut above = *other;
+            for _ in 0..8 {
+                let Some(next) = above.extends.as_ref().and_then(|name| self.class(name)) else {
+                    return false;
+                };
+                if next.full_name == base.full_name {
+                    return has(other);
+                }
+                above = next;
+            }
+            false
+        })
+    }
+
+    /// Whether which method runs depends on the object it is asked of.
+    fn depends(&self, class: Option<&ClassDecl>, method: &str) -> bool {
+        self.replaced(class, |other| {
+            other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
+        })
+    }
+
     /// The class a name means inside another one.
     fn meant(&self, inside: Option<&'m ClassDecl>, class: &str) -> Option<&'m ClassDecl> {
         match class.to_ascii_lowercase().as_str() {
@@ -352,6 +377,11 @@ impl<'m> Program<'m> {
                 self.constants.get(short).cloned()
             }
             ExprKind::ClassConst(of, name) => {
+                if of.eq_ignore_ascii_case("static")
+                    && self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name))
+                {
+                    return None;
+                }
                 let mut class = self.meant(class, of)?;
                 for _ in 0..8 {
                     if let Some(found) = class.constants.iter().find(|c| c.name == *name) {
