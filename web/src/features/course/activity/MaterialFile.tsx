@@ -42,38 +42,14 @@ import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-import { Button, Loading } from "@kampus/ui";
+import { Button } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FileInPlace, shownAs } from "../../files/FileInPlace";
 import { FileThumbnail } from "../../files/FileThumbnail";
 import { downloadUrl, signedUrl } from "../../files/signed-url";
 import { type FileView, sizeText } from "../../files/upload";
 import { useAction } from "../../shell/useAction";
-import { useRead } from "../../shell/useRead";
-
-/** What a browser shows in place. */
-type Shown = "image" | "video" | "audio" | "document";
-
-/** How a file is shown in place, by its media type; nothing for one a browser only saves. */
-function shownAs(type: string): Shown | undefined {
-  if (type === "application/pdf") return "document";
-  if (type === "image/svg+xml") return undefined;
-  return (["image", "video", "audio"] as const).find((kind) => type.startsWith(`${kind}/`));
-}
-
-/** Whether a link is of the store of files and not of the campus, which never shows a document inside a page. */
-const ofStore = (url: string) => new URL(url, window.location.href).origin !== window.location.origin;
-
-/** A file in place, once the link that reads it is made. */
-function InPlace({ file, as }: { readonly file: FileView; readonly as: Shown }) {
-  const { t } = useI18n();
-  const { data: url, failure } = useRead(file.id, signedUrl);
-  if (failure) return null;
-  if (!url) return <Loading label={t("loading")} />;
-  if (as === "image") return <Box component="img" src={url} alt={file.name} sx={{ display: "block", maxInlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
-  if (as === "document") return ofStore(url) ? <Box component="iframe" src={url} title={file.name} sx={{ display: "block", border: 0, inlineSize: "100%", blockSize: { xs: "60vh", md: "75vh" }, borderRadius: "var(--k-shape-borderRadius)" }} /> : null;
-  return <Box component={as} controls preload="metadata" src={url} aria-label={file.name} sx={{ display: "block", inlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
-}
 
 /** The props of `MaterialFile`. */
 export interface MaterialFileProps {
@@ -93,7 +69,7 @@ export function MaterialFile({ file, shown = true }: MaterialFileProps) {
     <Card>
       <CardContent>
         <Stack spacing={2.5}>
-          {as ? <InPlace file={file} as={as} /> : null}
+          {as ? <FileInPlace file={file} as={as} /> : null}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minInlineSize: 0 }}>
               {as ? null : <FileThumbnail file={file.id} name={file.name} size={96} />}
