@@ -36,19 +36,25 @@
 
 import { expect } from "@playwright/test";
 import crypto from "node:crypto";
-import fs from "node:fs";
 
 import { test } from "./fixtures";
-import { enrol, firstCourse, SOON, stamp, t, wayInto } from "./support";
+import { freshPage, signIn } from "./people";
+import { enrol, firstCourse, reachable, SOON, stamp, t, wayInto } from "./support";
+import { tunnelTo } from "./tunnel";
 
-test("a file of a message goes on from where a cut left it, and its reader downloads it whole", async ({ page, undo, person }) => {
+test("a file of a message goes on from where a cut left it, and its reader opens it whole", async ({ page, undo, person, browser }) => {
   test.setTimeout(150_000);
   const [ana, luis] = [await person("Ana"), await person("Luis")];
   await enrol(page, await wayInto(page, undo, await firstCourse(page), { name: `E2E way ${stamp()}` }), [ana.id, luis.id]);
+  const tunnel = await tunnelTo(test.info().project.use.baseURL!);
+  undo(tunnel.close);
+  const away = await freshPage(browser, tunnel.address);
+  undo(() => away.context().close());
+  await signIn(away, ana.email, ana.password);
 
-  await ana.page.goto("/messages");
-  await ana.page.getByRole("button", { name: t("messages.new"), exact: true }).click();
-  const dialog = ana.page.getByRole("dialog", { name: t("messages.new") });
+  await away.goto("/messages");
+  await away.getByRole("button", { name: t("messages.new"), exact: true }).click();
+  const dialog = away.getByRole("dialog", { name: t("messages.new") });
   await dialog.getByRole("textbox", { name: t("messages.new.find") }).fill(luis.name);
   await dialog.getByRole("list", { name: t("messages.new.people") }).getByRole("button", { name: luis.name }).click();
   await dialog.getByRole("button", { name: t("messages.new.open") }).click();
@@ -57,23 +63,13 @@ test("a file of a message goes on from where a cut left it, and its reader downl
   // A text no part of which repeats, so a piece lost or sent twice would show.
   const content = Buffer.from(crypto.randomBytes(4_500_000).toString("hex"));
   const sent: { readonly from: string | undefined }[] = [];
-  ana.page.on("request", (request) => {
+  away.on("request", (request) => {
     if (request.method() === "PUT" && /\/files\/uploads\//.test(request.url())) sent.push({ from: request.headers()["content-range"] });
   });
-  const network = await ana.page.context().newCDPSession(ana.page);
-  await network.send("Network.enable");
-  const connection = (state: { readonly offline: boolean; readonly up: number }) => network.send("Network.emulateNetworkConditions", { offline: state.offline, latency: 0, downloadThroughput: -1, uploadThroughput: state.up });
-  // Slow enough to be cut half-way.
-  await connection({ offline: false, up: 1_500_000 });
-  await ana.page.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: content });
-  const progress = ana.page.getByRole("progressbar", { name: t("messages.file.sending") });
-  await expect.poll(async () => Number((await progress.getAttribute("aria-valuenow")) ?? 0), { timeout: 30_000, intervals: [100] }).toBeGreaterThan(60);
-  await connection({ offline: true, up: 0 });
-  await expect(progress, "the file waits for the connection").toBeVisible();
-  await ana.page.waitForTimeout(1_500);
-  await connection({ offline: false, up: -1 });
-  await expect(ana.page.getByText(/^notes\.txt · /)).toBeVisible({ timeout: 45_000 });
-  await connection({ offline: false, up: -1 });
+  const back = tunnel.cutAfter(6_500_000, 1_500);
+  await away.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: content });
+  await back;
+  await expect(away.getByText(/^notes\.txt · /)).toBeVisible({ timeout: 45_000 });
 
   expect(sent.length, "the upload was cut").toBeGreaterThan(1);
   expect(sent[0]!.from, "the first time it is sent from its beginning").toBeUndefined();
@@ -81,15 +77,18 @@ test("a file of a message goes on from where a cut left it, and its reader downl
   expect(Number(last[1]), "what had arrived is not sent again").toBeGreaterThan(0);
   expect(Number(last[3])).toBe(content.length);
 
-  await ana.page.getByPlaceholder(t("messages.write")).fill("The notes of today.");
-  await ana.page.getByRole("button", { name: t("messages.send") }).click();
-  await expect(ana.page.getByText("The notes of today.").last()).toBeVisible(SOON);
+  await away.getByPlaceholder(t("messages.write")).fill("The notes of today.");
+  await away.getByRole("button", { name: t("messages.send") }).click();
+  await expect(away.getByText("The notes of today.").last()).toBeVisible(SOON);
 
   await luis.page.goto("/messages");
   await luis.page.getByRole("list", { name: t("messages.conversations") }).getByText(ana.name).click();
-  const taken = luis.page.context().waitForEvent("page").then((opened) => opened.waitForEvent("download"));
+  const linked = luis.page.waitForResponse(/\/files\/files\/[0-9a-f-]+\/url$/);
+  const opened = luis.page.context().waitForEvent("page");
   await luis.page.getByRole("button", { name: "notes.txt" }).click();
-  const file = await taken;
-  expect(file.suggestedFilename()).toBe("notes.txt");
-  expect(fs.readFileSync(await file.path()).equals(content), "the file arrives whole").toBe(true);
+  const { url } = (await (await linked).json()) as { readonly url: string };
+  await opened;
+  const answer = await luis.page.request.get(reachable(luis.page, url));
+  expect(answer.headers()["content-disposition"]).toContain("notes.txt");
+  expect((await answer.body()).equals(content), "the file arrives whole").toBe(true);
 });
