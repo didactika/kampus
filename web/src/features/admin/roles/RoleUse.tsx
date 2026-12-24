@@ -36,6 +36,8 @@
 
 /** What a role is called, where it is assigned and which roles it may act on, as fields of the draft of the role. */
 
+import Stack from "@mui/material/Stack";
+
 import { MultiSelectField, SectionCard, TextField } from "@kampus/ui";
 
 import type { RoleView } from "../../../api/types";
@@ -61,37 +63,39 @@ export function RoleUse({ role, roles, draft, onChange, problems }: RoleUseProps
   const options = roles.map((one) => ({ value: one.id, label: roleName(t, one) })).sort((a, b) => a.label.localeCompare(b.label));
   return (
     <SectionCard title={t("admin.roles.use")} lead={t("admin.roles.use.lead")}>
-      <TextField
-        label={t("admin.roles.name")}
-        hint={role.standard ? t("admin.roles.name.standard") : t("admin.roles.name.hint")}
-        width="medium"
-        required
-        value={draft.name ?? roleName(t, role)}
-        error={problems["short_name"]}
-        onChange={(event) => onChange({ ...draft, name: event.target.value })}
-      />
-      <MultiSelectField
-        label={t("admin.roles.places")}
-        hint={t("admin.roles.places.hint")}
-        required
-        value={draft.kinds ?? role.kinds}
-        options={places.map((kind) => ({ value: kind, label: t(`admin.roles.place.${kind}`) }))}
-        error={problems["kinds"]}
-        onChange={(kinds) => onChange({ ...draft, kinds })}
-        noMatch={t("admin.roles.none.match")}
-      />
-      {DEALINGS.map((dealing) => (
+      <Stack spacing={2.5}>
+        <TextField
+          label={t("admin.roles.name")}
+          hint={role.standard ? t("admin.roles.name.standard") : t("admin.roles.name.hint")}
+          width="medium"
+          required
+          value={draft.name ?? roleName(t, role)}
+          error={problems["short_name"]}
+          onChange={(event) => onChange({ ...draft, name: event.target.value })}
+        />
         <MultiSelectField
-          key={dealing}
-          label={t(`admin.roles.may.${dealing}`)}
-          hint={t(`admin.roles.may.${dealing}.hint`)}
-          value={rolesIn(role, draft, dealing)}
-          options={options}
-          onChange={(chosen) => onChange({ ...draft, allowances: { ...draft.allowances, [dealing]: chosen } })}
-          placeholder={t("admin.roles.may.none")}
+          label={t("admin.roles.places")}
+          hint={t("admin.roles.places.hint")}
+          required
+          value={draft.kinds ?? role.kinds}
+          options={places.map((kind) => ({ value: kind, label: t(`admin.roles.place.${kind}`) }))}
+          error={problems["kinds"]}
+          onChange={(kinds) => onChange({ ...draft, kinds })}
           noMatch={t("admin.roles.none.match")}
         />
-      ))}
+        {DEALINGS.map((dealing) => (
+          <MultiSelectField
+            key={dealing}
+            label={t(`admin.roles.may.${dealing}`)}
+            hint={t(`admin.roles.may.${dealing}.hint`)}
+            value={rolesIn(role, draft, dealing)}
+            options={options}
+            onChange={(chosen) => onChange({ ...draft, allowances: { ...draft.allowances, [dealing]: chosen } })}
+            placeholder={t("admin.roles.may.none")}
+            noMatch={t("admin.roles.none.match")}
+          />
+        ))}
+      </Stack>
     </SectionCard>
   );
 }
