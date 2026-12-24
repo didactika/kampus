@@ -324,6 +324,8 @@ impl Plugins {
             new
         });
         let weight = self.weight(&id, &plugin.component).await?;
+        // One that was removed and waits again keeps the date of the other time.
+        let installed_at = current.as_ref().and_then(|_| instant(row, "installed_at"));
         Ok(PluginDetail {
             id: Some(id),
             license,
@@ -336,7 +338,7 @@ impl Plugins {
             failures: weight.get("failures"),
             settings,
             pages: current.map_or_default(|m| m.pages.into_iter().map(|p| p.name).collect()),
-            installed_at: instant(row, "installed_at"),
+            installed_at,
             plugin,
         })
     }

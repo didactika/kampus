@@ -58,6 +58,7 @@ import {
   ChangesBar,
   ConfirmDialog,
   CoverArt,
+  FactList,
   FilterGroup,
   Icon,
   IconTile,
@@ -377,6 +378,15 @@ const PICTURES: readonly Picture[] = [
           </ScrollRegion>
         </SectionCard>
       </>
+    ),
+  },
+  {
+    name: "fact-list",
+    shows: ["FactList"],
+    node: (
+      <SectionCard title="About the course">
+        <FactList facts={[{ label: "Teacher", value: "Lea Ferrer" }, { label: "Language", value: "English" }, false, { label: "State", value: <StatusBadge tone="success" label="Open" /> }]} />
+      </SectionCard>
     ),
   },
   {

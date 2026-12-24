@@ -214,7 +214,7 @@ async fn a_widget_shows_at_its_place_with_the_settings_of_the_page_and_to_whoeve
     let place = json!({ "page": "courses.course", "scope": scope, "x": 8, "y": 0, "language": "es" });
     let body = json!({ "place": place, "input": { "title": "Other" } });
     let acted = site
-        .call(Method::POST, &action, Some(&lea), &[], Some(body.clone()))
+        .call(Method::POST, &action, Some(&lea), &[], Some(body))
         .await;
     assert_eq!(acted.status, StatusCode::OK, "{}", acted.body);
     assert_eq!(acted.body["shown"]["view"]["title"], "Other");
@@ -228,20 +228,50 @@ async fn a_widget_shows_at_its_place_with_the_settings_of_the_page_and_to_whoeve
         .await;
     assert_eq!(large.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", large.body);
 
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_sees_as_another_role_looks_at_plugins_and_runs_none_of_their_actions() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let key = site.trusted_key(&admin).await;
+    let guest = Guest {
+        render: &echoes(4, 5),
+        act: ANSWERS_INPUT,
+        data: DATA,
+        ..Guest::default()
+    };
+    site.installed(&admin, packed(WIDGET, &guest, Some(&key))).await;
+    site.installed(&admin, packed(LOCAL, &guest, Some(&key))).await;
+    let (_, course) = site.open_course(&admin).await;
+    let scope = site.board(&admin, &course, json!({})).await;
+    let action = format!("{PLUGINS}/widgets/widget_board/actions/save");
+    let place = json!({ "page": "courses.course", "scope": scope, "x": 8, "y": 0 });
+    let body = json!({ "place": place, "input": { "title": "Other" } });
+
     let seen = site.see_as(&admin, &scope, "learner").await;
     assert_eq!(seen.status, StatusCode::CREATED);
     let shown = site
         .call(Method::GET, &at(&scope, 8, "en"), Some(&admin), &[], None)
         .await;
     assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
-    let refused = site
+    let of_a_widget = site
+        .call(Method::POST, &action, Some(&admin), &[], Some(body.clone()))
+        .await;
+    let of_a_page = site.minutes_act(Some(&admin), json!({ "title": "Other" })).await;
+    for refused in [of_a_widget, of_a_page] {
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+        assert_eq!(refused.code(), "access.view_as_read_only");
+    }
+
+    let leaves = format!("/api/v1/access/scopes/{scope}/view-as");
+    let left = site.call(Method::DELETE, &leaves, Some(&admin), &[], None).await;
+    assert_eq!(left.status, StatusCode::NO_CONTENT, "{}", left.body);
+    let acted = site
         .call(Method::POST, &action, Some(&admin), &[], Some(body))
         .await;
-    assert_eq!(
-        refused.status,
-        StatusCode::FORBIDDEN,
-        "nothing changes while seeing as another role"
-    );
+    assert_eq!(acted.status, StatusCode::OK, "{}", acted.body);
     site.drop().await;
 }
 

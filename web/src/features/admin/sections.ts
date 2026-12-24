@@ -78,12 +78,12 @@ export function pageName(t: Translate, page: AdminPage): string {
 /** The icons of the settings of the modules of the core. */
 const MODULE_ICONS: Readonly<Record<string, string>> = {
   identity: "shield_person",
+  plugins: "tune",
   courses: "school",
   notify: "forum",
   progress: "trending_up",
   files: "attach_file",
   privacy: "verified",
-  plugins: "extension",
 };
 
 /** The icon of the settings of a module: for a plugin, the one it brings as `icon`; otherwise, the one of settings. */
@@ -247,7 +247,18 @@ const TABS: readonly { readonly id: string; readonly groups: readonly Omit<Admin
     ],
   },
   { id: "grades", groups: [{ id: "grades", pages: [{ href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading", needs: ["records.manage"] }] }] },
-  { id: "plugins", groups: [{ id: "plugins", pages: [] }] },
+  {
+    id: "plugins",
+    groups: [
+      {
+        id: "plugins",
+        pages: [
+          { href: "/admin/plugins", label: "admin.page.plugins", icon: "extension", needs: ["plugins.manage"] },
+          { href: "/admin/plugins/publishers", label: "admin.page.publishers", icon: "verified", needs: ["plugins.manage"] },
+        ],
+      },
+    ],
+  },
   {
     id: "appearance",
     groups: [

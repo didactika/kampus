@@ -51,7 +51,7 @@ pub mod view;
 
 use std::sync::{Arc, OnceLock};
 
-use kampus_access::Actor;
+use kampus_access::{Acting, Actor};
 use kampus_common::{Error, Result};
 use kampus_events::Publish;
 use kampus_module::{Modules, ServiceContext};
@@ -111,6 +111,18 @@ impl Plugins {
             .0
             .require_everywhere(MANAGE)
             .await
+    }
+
+    /// Requires managing the plugins of the installation with a recent sign-in, for what brings the code of others to
+    /// the campus or takes data away from it.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` as [`Plugins::require_manager`], and (`access.step_up_required`) when the last sign-in of
+    /// the browser is too old.
+    async fn require_deciding(&self, acting: &Acting) -> Result<()> {
+        self.require_manager(&acting.actor).await?;
+        self.0.access.require_recent_sign_in(acting)
     }
 
     /// Takes the turn to change the plugins of the installation, which ends with the transaction: only one change is
