@@ -39,7 +39,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askedOf, FOLLOWED, GRADED, gradesAddress, progressAddress } from "../../src/features/course/reports";
 import { EVERYONE, once, peopleAddress, type ParticipantView } from "../../src/features/course/participants/types";
-import { listAddress, type PageAddress } from "../../src/features/lists/pages";
+import { coursesAddress } from "../../src/features/admin/courses/courses-address";
+import { lengthOf, listAddress, type PageAddress } from "../../src/features/lists/pages";
 import { type PagedRead, type Served, usePagedRead } from "../../src/features/lists/usePagedRead";
 import { running } from "./support/render";
 
@@ -129,6 +130,62 @@ describe("a list read a page at a time", () => {
     total = 20;
     const short = { address: address(50), page: await server(() => total)(address(50)) };
     await list.give({ address, served: short });
+    expect(list.now().pager).toBeNull();
+  });
+});
+
+describe("a list whose length the server does not say", () => {
+  interface Open {
+    readonly items: readonly number[];
+    readonly next: string | null;
+  }
+  const address = coursesAddress("c");
+  const pager = (list: PagedRead<Open>) => (list.pager as { readonly props: { readonly page: number; readonly size: number; readonly total: number; readonly more: boolean; readonly onPage: (page: number) => void; readonly onSize: (size: number) => void } } | null)?.props;
+  const start = async (total: () => number) => {
+    const counted = server(total);
+    const answers = async (at: string): Promise<Open> => {
+      const { rows, next } = await counted(at);
+      return { items: rows, next };
+    };
+    read.mockReset();
+    read.mockImplementation(answers);
+    const served = { address: address(50), page: await answers(address(50)) };
+    type Shown = { readonly address: PageAddress; readonly served: Served<Open> };
+    return { answers, list: await running<Shown, PagedRead<Open>>((given) => usePagedRead(given.address, given.served), { address, served }) };
+  };
+
+  it("says how many are known and whether more follow", () => {
+    expect(lengthOf({ items: [1, 2], next: "2" }, 50)).toEqual({ total: 52, more: true });
+    expect(lengthOf({ items: [1, 2], next: null }, 50)).toEqual({ total: 52, more: false });
+    expect(lengthOf({ total: 120, next: "2" }, 50)).toEqual({ total: 120, more: false });
+  });
+
+  it("goes on while more follow, and back", async () => {
+    const { list } = await start(() => 120);
+    expect(pager(list.now())).toMatchObject({ page: 0, size: 50, total: 50, more: true });
+    await act(async () => pager(list.now())!.onPage(1));
+    expect(read).toHaveBeenLastCalledWith("/courses/categories/c/courses?limit=50&after=50");
+    expect(pager(list.now())).toMatchObject({ page: 1, total: 100, more: true });
+    await act(async () => pager(list.now())!.onPage(2));
+    expect(pager(list.now())).toMatchObject({ page: 2, total: 120, more: false });
+    expect(list.now().page.items).toHaveLength(20);
+    await act(async () => pager(list.now())!.onPage(3));
+    expect(pager(list.now())!.page, "nothing follows the last one").toBe(2);
+    await act(async () => pager(list.now())!.onPage(1));
+    expect(list.now().page.items[0]).toBe(50);
+  });
+
+  it("goes back when the rows of the last page are gone, and has no pager when it is short", async () => {
+    let total = 60;
+    const { answers, list } = await start(() => total);
+    await act(async () => pager(list.now())!.onPage(1));
+    expect(list.now().page.items).toHaveLength(10);
+    total = 50;
+    await list.give({ address, served: { address: address(50), page: await answers(address(50)) } });
+    await act(async () => undefined);
+    expect([pager(list.now())!.page, list.now().page.items.length]).toEqual([0, 50]);
+    total = 25;
+    await list.give({ address, served: { address: address(50), page: await answers(address(50)) } });
     expect(list.now().pager).toBeNull();
   });
 });

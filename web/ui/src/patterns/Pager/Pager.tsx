@@ -39,7 +39,8 @@
  * The pages of a list, under it, as Didactika's lists have them: how many items per page on one side, from the sizes
  * the list offers (12, 24, 48 and 96 unless it says others), only those smaller than the list, and All when the list
  * has at most 500 items, chosen only on purpose; and on the other the range shown and the previous and next arrows.
- * With 5, 10 and 200 offered and 10 items, the choice is 5 or All; when only one choice is left, none is shown.
+ * With 5, 10 and 200 offered and 10 items, the choice is 5 or All; when only one choice is left, none is shown. Of a
+ * list read by a cursor, whose length nobody counts, it says how many are known and whether more follow.
  */
 
 import IconButton from "@mui/material/IconButton";
@@ -81,8 +82,10 @@ export function pageSize(asked: number, total: number, preferred = 0, sizes: rea
 
 /** The props of `Pager`. */
 export interface PagerProps {
-  /** How many items the list has. */
+  /** How many items the list has, or is known to have when `more` follow. */
   readonly total: number;
+  /** Whether more items follow those known, how many nobody says: there is a next page, and no All. */
+  readonly more?: boolean;
   /** The page shown, from 0. */
   readonly page: number;
   /** The items per page; 0 is the whole list. */
@@ -103,15 +106,15 @@ export interface PagerProps {
     readonly all: string;
     readonly previous: string;
     readonly next: string;
-    /** The range, as "1–12 of 62". */
-    readonly range: (from: number, to: number, total: number) => string;
+    /** The range, as "1–12 of 62", or "1–12 of more than 12" when more follow. */
+    readonly range: (from: number, to: number, total: number, more: boolean) => string;
   };
 }
 
 /** `<Pager total={62} page={0} size={12} … />` */
-export function Pager({ total, page, size, onPage, onSize, labels, preferred = 0, sizes = PAGE_SIZES, allUpTo = ALL_UP_TO }: PagerProps) {
+export function Pager({ total, more = false, page, size, onPage, onSize, labels, preferred = 0, sizes = PAGE_SIZES, allUpTo = ALL_UP_TO }: PagerProps) {
   const select = useId();
-  const offered = pageSizes(total, preferred, sizes, allUpTo);
+  const offered = pageSizes(more ? Infinity : total, preferred, sizes, allUpTo);
   const per = size === 0 ? total : size;
   const pages = Math.max(1, Math.ceil(total / Math.max(per, 1)));
   const from = total === 0 ? 0 : page * per + 1;
@@ -139,12 +142,12 @@ export function Pager({ total, page, size, onPage, onSize, labels, preferred = 0
       )}
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         <Typography variant="caption" color="text.secondary" aria-live="polite" sx={{ mr: 1 }}>
-          {labels.range(from, to, total)}
+          {labels.range(from, to, total, more)}
         </Typography>
         <IconButton size="small" aria-label={labels.previous} disabled={page === 0} onClick={() => onPage(page - 1)} sx={{ "&:hover, &:focus-visible": { color: "primary.main" } }}>
           <Icon name="chevron_left" />
         </IconButton>
-        <IconButton size="small" aria-label={labels.next} disabled={page >= pages - 1} onClick={() => onPage(page + 1)} sx={{ "&:hover, &:focus-visible": { color: "primary.main" } }}>
+        <IconButton size="small" aria-label={labels.next} disabled={!more && page >= pages - 1} onClick={() => onPage(page + 1)} sx={{ "&:hover, &:focus-visible": { color: "primary.main" } }}>
           <Icon name="chevron_right" />
         </IconButton>
       </Stack>

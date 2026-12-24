@@ -43,12 +43,23 @@ export const TABLE_SIZE = TABLE_SIZES[1];
 /** The most rows the server gives at once. */
 export const AT_ONCE = TABLE_SIZES[3];
 
-/** What every page of a list says besides its rows. */
-export interface ListPage {
+/** What every page of a list says: how many rows the list has in all or, where the server does not count them, its own rows. */
+export type ListPage = {
   /** The cursor of the next page, or nothing on the last one. */
   readonly next?: string | null;
-  /** How many rows the list has in all. */
+} & ({ readonly total: number } | { readonly items: readonly unknown[] });
+
+/** How long a list is, as far as a page of it tells. */
+export interface Length {
+  /** How many rows it has, or is known to have. */
   readonly total: number;
+  /** Whether more follow those, how many the server does not say. */
+  readonly more: boolean;
+}
+
+/** `lengthOf({ items, next }, 50)`: how long a list is, by a page and how many rows come before it. */
+export function lengthOf(page: ListPage, before: number): Length {
+  return "total" in page ? { total: page.total, more: false } : { total: before + page.items.length, more: Boolean(page.next) };
 }
 
 /** Where a page of a list is read, by how many rows it holds and the cursor it follows. */

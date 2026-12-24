@@ -52,7 +52,7 @@ export function ListPager(props: Omit<PagerProps, "labels">) {
       all: t("pager.all"),
       previous: t("pager.previous"),
       next: t("pager.next"),
-      range: (from: number, to: number, total: number) => t("pager.range", { from, to, total }),
+      range: (from: number, to: number, total: number, more: boolean) => t(more ? "pager.range.more" : "pager.range", { from, to, total }),
     }),
     [t],
   );

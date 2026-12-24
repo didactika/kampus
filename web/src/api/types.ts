@@ -38,7 +38,7 @@
  * generated in `@kampus/sdk`, so a field the client reads is a field the server sends.
  */
 
-import type { Schema } from "@kampus/sdk";
+import type { Answer, Schema } from "@kampus/sdk";
 
 /** The account that is signed in. */
 export type Me = Schema<"Account">;
@@ -51,6 +51,8 @@ export type SessionSummary = Schema<"SessionSummary">;
 export type SecondFactor = Schema<"SecondFactor">;
 /** A course. */
 export type Course = Schema<"Course">;
+/** A page of the courses of a category. */
+export type CoursePage = Answer<"/courses/categories/{id}/courses">;
 /** A course with its owners, as one course is read. */
 export type CourseWithOwners = Schema<"WithOwners">;
 /** Where a course is in its life. */
