@@ -47,6 +47,7 @@ mod equivalence;
 mod golden;
 mod installable;
 mod php;
+mod report;
 mod schema;
 mod source;
 mod strings;

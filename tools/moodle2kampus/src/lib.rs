@@ -36,10 +36,12 @@
 //! what it declares and what it uses of its platform, and says what each thing is in Kampus.
 
 pub mod analysis;
+pub mod conversion;
 pub mod equivalence;
 pub mod failure;
 pub mod model;
 pub mod php;
+pub mod report;
 pub mod source;
 pub mod translate;
 pub mod write;
