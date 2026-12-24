@@ -16,6 +16,7 @@
 
 use kampus_access::Actor;
 use kampus_common::{Error, Result};
+use kampus_events::Publish;
 use serde_json::json;
 use uuid::Uuid;
 

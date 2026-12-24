@@ -16,6 +16,7 @@
 
 use kampus_access::Actor;
 use kampus_common::{Error, Result, Timestamp};
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::db::rows::ItemRow;
@@ -174,7 +175,7 @@ impl Loans {
     ///
     /// What is left, as the plugin did it:
     ///
-    /// - Answers what it worked out.
+    /// - Answers a record with `lent`, `overdue`, `returned`.
     ///
     /// It stops here because it gives a record that has no type (line 137 of `classes/manager.php`).
     ///
@@ -186,22 +187,12 @@ impl Loans {
     }
 
     /// The state of a loan at a moment.
-    ///
-    /// What is left, as the plugin did it:
-    ///
-    /// - Answers what it worked out.
-    ///
-    /// It stops here because it compares an instant with a whole number (line 152 of `classes/manager.php`).
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` (`local_loans.not_written`) until somebody writes the rest.
-    pub async fn state(&self, returned_at: Option<Timestamp>, due_at: Timestamp, now: i64) -> Result<String> {
-        if let Some(returned_at) = returned_at {
-            return Ok("returned".to_owned());
+    #[must_use]
+    pub fn state(returned_at: Option<Timestamp>, due_at: Timestamp, now: Timestamp) -> String {
+        if returned_at.is_some() {
+            return "returned".to_owned();
         }
-        let _ = (due_at, now);
-        waiting("local_loans\\manager::state").await
+        (if due_at < now { "overdue" } else { "lent" }).to_owned()
     }
 
     /// What a person has borrowed too long, with the name of each thing.
@@ -209,7 +200,7 @@ impl Loans {
     /// What is left, as the plugin did it:
     ///
     /// - Asks the database with a statement of its own.
-    /// - Answers what it worked out.
+    /// - Answers what that gives.
     ///
     /// It stops here because it asks the database with a statement of its own (line 168 of `classes/manager.php`).
     ///

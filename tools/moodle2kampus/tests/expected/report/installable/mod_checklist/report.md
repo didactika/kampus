@@ -10,6 +10,7 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin
 
 - 3 places for its data, joined to the people and the courses they are about
 - 1 permission, with the roles that hold it
+- 1 setting
 - 1 language with its texts
 - The personal data it keeps is given to its owner, and erased, when they ask
 

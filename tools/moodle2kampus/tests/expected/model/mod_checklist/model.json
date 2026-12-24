@@ -317,14 +317,26 @@
     "single": false,
     "does": true,
     "features": [
-      "copy"
+      "COPY"
     ],
-    "fields": []
+    "fields": [
+      {
+        "source": "intro",
+        "name": "introduction",
+        "group": "",
+        "summary": "Introduction",
+        "kind": {
+          "type": "content",
+          "max": 100000
+        }
+      }
+    ]
   },
   "strings": {
     "en": {
       "activity_checklist.about": "Checklist",
       "activity_checklist.name": "Checklist",
+      "activity_checklist.setting.introduction": "Introduction",
       "activity_checklist.tick.data": "What each person has done",
       "activity_checklist.view.permission": "See a checklist"
     }

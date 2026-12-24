@@ -1009,7 +1009,7 @@
         "line": 137,
         "why": "it gives a record that has no type",
         "left": [
-          "Answers what it worked out"
+          "Answers a record with `lent`, `overdue`, `returned`"
         ]
       }
     },
@@ -1024,8 +1024,8 @@
         "called_by": "plugin"
       },
       "logic": {
-        "state": "partly",
-        "receiver": true,
+        "state": "written",
+        "receiver": false,
         "actor": false,
         "takes": [
           {
@@ -1038,20 +1038,13 @@
           },
           {
             "name": "now",
-            "ty": "i64"
+            "ty": "Timestamp"
           }
         ],
         "answers": "String",
-        "awaits": true,
-        "fails": true,
-        "errors": [
-          "`unavailable` (`local_loans.not_written`) until somebody writes the rest"
-        ],
-        "line": 152,
-        "why": "it compares an instant with a whole number",
-        "left": [
-          "Answers what it worked out"
-        ]
+        "awaits": false,
+        "fails": false,
+        "errors": []
       }
     },
     {
@@ -1084,7 +1077,7 @@
         "why": "it asks the database with a statement of its own",
         "left": [
           "Asks the database with a statement of its own",
-          "Answers what it worked out"
+          "Answers what that gives"
         ]
       }
     },
@@ -1146,7 +1139,7 @@
         "line": 45,
         "why": "it uses `days`, which its object keeps",
         "left": [
-          "Answers what it worked out"
+          "Answers `days` of what it has"
         ]
       }
     },
@@ -1174,7 +1167,7 @@
         "line": 54,
         "why": "it uses `name`, which its object keeps",
         "left": [
-          "Answers what it worked out"
+          "Answers `name` of what it has"
         ]
       }
     },
@@ -1202,7 +1195,7 @@
         "line": 63,
         "why": "it uses `days`, which its object keeps",
         "left": [
-          "Answers what it worked out"
+          "Answers whether a condition holds"
         ]
       }
     },

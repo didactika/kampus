@@ -15,6 +15,7 @@
 //! What was in `observer`.
 
 use kampus_common::Result;
+use serde_json::Value;
 
 use crate::support::waiting;
 

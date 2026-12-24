@@ -15,6 +15,7 @@
 //! What was in `period`.
 
 use kampus_common::Result;
+use serde_json::Value;
 
 use crate::support::waiting;
 
@@ -25,7 +26,7 @@ impl Loans {
     ///
     /// What is left, as the plugin did it:
     ///
-    /// - Answers what it worked out.
+    /// - Answers `days` of what it has.
     ///
     /// It stops here because it uses `days`, which its object keeps (line 45 of `classes/period.php`).
     ///
@@ -40,7 +41,7 @@ impl Loans {
     ///
     /// What is left, as the plugin did it:
     ///
-    /// - Answers what it worked out.
+    /// - Answers `name` of what it has.
     ///
     /// It stops here because it uses `name`, which its object keeps (line 54 of `classes/period.php`).
     ///
@@ -55,7 +56,7 @@ impl Loans {
     ///
     /// What is left, as the plugin did it:
     ///
-    /// - Answers what it worked out.
+    /// - Answers whether a condition holds.
     ///
     /// It stops here because it uses `days`, which its object keeps (line 63 of `classes/period.php`).
     ///
