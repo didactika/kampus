@@ -34,7 +34,7 @@
 
 //! The types of material activities provides itself: a page of text, and a file.
 
-use kampus_module::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind};
+use kampus_module::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, ValueKind, feature};
 
 /// The type of a page of text.
 pub const PAGE: &str = "activities.page";
@@ -49,18 +49,19 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[
         kind: ActivityKind::Material,
         summary: "A page of text",
         icon: "description",
-        features: &["copy"],
+        features: &[feature::COPY],
         settings: &[ActivitySetting {
             key: "content",
-            kind: ValueKind::RichText { max: 100_000 },
+            kind: ValueKind::Content { max: 100_000 },
         }],
+        ..ActivityTypeDeclaration::EMPTY
     },
     ActivityTypeDeclaration {
         code: FILE,
         kind: ActivityKind::Material,
         summary: "A file to download",
         icon: "attach_file",
-        features: &["copy", "files"],
-        settings: &[],
+        features: &[feature::COPY, feature::FILES],
+        ..ActivityTypeDeclaration::EMPTY
     },
 ];

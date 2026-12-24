@@ -17,6 +17,7 @@
   "activities.module_deleted.event": "{Activities.activity:a} or resource went to the recycle bin",
   "activities.module_moved.event": "{Activities.activity:a} or resource was moved",
   "activities.module_purged.event": "{Activities.activity:a} or resource was removed for good",
+  "activities.module_reset.event": "What people did in {activities.activity:a} was taken away, to start again",
   "activities.module_restored.event": "{Activities.activity:a} or resource came back from the recycle bin",
   "activities.module_updated.event": "{Activities.activity:a} or resource changed",
   "activities.name": "{Activities.activity:many}",

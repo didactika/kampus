@@ -19,6 +19,7 @@
   "activities.module_deleted.event": "{Activities.activity:un} o un recurso pasó a la papelera",
   "activities.module_moved.event": "Se movió {activities.activity:un} o un recurso",
   "activities.module_purged.event": "Se eliminó definitivamente {activities.activity:un} o un recurso",
+  "activities.module_reset.event": "Se eliminó lo que las personas hicieron en {activities.activity:a}, para empezar de nuevo",
   "activities.module_restored.event": "{Activities.activity:un} o un recurso se recuperó de la papelera",
   "activities.module_updated.event": "Cambió {activities.activity:un} o un recurso",
   "activities.name": "{Activities.activity:many}",

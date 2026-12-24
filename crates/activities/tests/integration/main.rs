@@ -40,6 +40,10 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod content;
 mod exceptions;
+mod lifecycle;
+mod opened;
 mod queries;
 mod rules;
+mod transfer;

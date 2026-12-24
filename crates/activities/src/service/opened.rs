@@ -1,0 +1,247 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   kampus-activities
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// -----------------------------------------------------------------------------//! What every type asks first of a course module: that the person may open it, what applies to them there, whether it is
+//! open now, and whose work they may look at in it.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use kampus_access::{Actor, PrincipalId, ScopeId};
+use kampus_common::{Error, Result, Timestamp};
+use kampus_courses::permissions::GROUPS_ACCESS_ALL;
+use kampus_courses::{CourseId, GroupId, GroupMode};
+use kampus_module::{Reviewed, ServiceContext, feature};
+
+use super::exception::own_values;
+use super::principal;
+use crate::{Activities, Module, ModuleId, Values};
+
+/// A course module a person opened.
+#[derive(Debug, Clone)]
+pub struct Opened {
+    /// The course module, with its settings.
+    pub module: Module,
+    /// Its course.
+    pub course: CourseId,
+    /// The dates, the time limit and the attempts that apply to them.
+    pub values: Values,
+}
+
+/// Where a moment falls between the dates that apply to a person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Window {
+    /// Before it opens.
+    Early,
+    /// Open.
+    Open,
+    /// Past the due date, and still accepted.
+    Late,
+    /// Closed, or past the last moment a late one is accepted.
+    Closed,
+}
+
+impl Values {
+    /// Where a moment falls between these dates.
+    #[must_use]
+    pub fn window(&self, at: Timestamp) -> Window {
+        let past = |date: Option<Timestamp>| date.is_some_and(|date| at >= date);
+        if self.opens_at.is_some_and(|opens| at < opens) {
+            Window::Early
+        } else if past(self.closes_at) || past(self.cutoff_at) {
+            Window::Closed
+        } else if past(self.due_at) {
+            Window::Late
+        } else {
+            Window::Open
+        }
+    }
+}
+
+impl Activities {
+    /// A course module of a type for whoever does something in it: they see it and meet its access conditions.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for one the actor does not see or of another type, which answer the same, and `permission_denied`
+    /// (`activities.module_unavailable`) for one whose access conditions they do not meet.
+    pub async fn opened(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        type_code: &str,
+        services: &ServiceContext,
+    ) -> Result<Opened> {
+        let module = self.available_module(actor, id, services).await?;
+        if module.type_code != type_code {
+            return Err(Error::not_found("activities.module_not_found"));
+        }
+        if !module.available {
+            return Err(Error::permission_denied("activities.module_unavailable"));
+        }
+        let course = self.courses.section(module.section).await?.course;
+        let values = match actor {
+            Actor::Principal(person) => self
+                .effective_values_among(std::slice::from_ref(&module), *person)
+                .await?
+                .remove(&id)
+                .unwrap_or_default(),
+            Actor::Visitor(_) | Actor::ViewAs(..) => own_values(&module),
+        };
+        Ok(Opened {
+            module,
+            course,
+            values,
+        })
+    }
+
+    /// Whose work an actor looks at, with a permission, in each of some course modules of a course: everyone's, or in
+    /// separate groups, without `courses.groups.access_all`, that of the members of their own groups. A course module
+    /// where they do not hold the permission is left out. The number of queries does not grow with how many there are.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn reviewed_among(
+        &self,
+        actor: &Actor,
+        permission: &str,
+        course: CourseId,
+        modules: &[&Module],
+    ) -> Result<Vec<Reviewed>> {
+        let scopes: Vec<ScopeId> = modules.iter().map(|m| m.scope).collect();
+        let held = self
+            .access
+            .allowed_among_while_frozen(actor, permission, &scopes)
+            .await?;
+        let modules: Vec<&&Module> = modules.iter().filter(|m| held.contains(&m.scope)).collect();
+        let grouped: Vec<ScopeId> = modules
+            .iter()
+            .filter(|m| {
+                self.type_declaration(&m.type_code)
+                    .is_some_and(|t| t.has(feature::GROUPS))
+            })
+            .map(|m| m.scope)
+            .collect();
+        let apart = self.apart_among(actor, &grouped).await?;
+        let people: Vec<uuid::Uuid> = if apart.is_empty() {
+            Vec::new()
+        } else {
+            self.group_companions(actor, course).await?
+        };
+        Ok(modules
+            .into_iter()
+            .map(|m| Reviewed {
+                module: m.id.as_uuid(),
+                people: apart.contains(&m.scope).then(|| people.clone()),
+            })
+            .collect())
+    }
+
+    /// Whose work an actor looks at in one course module, as [`Activities::reviewed_among`] answers for many: the
+    /// people, or none for everyone's. With a group, only the members of that one, when they may look at it.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission, or for a group whose work is not theirs to look at.
+    pub async fn reviewed(
+        &self,
+        actor: &Actor,
+        permission: &str,
+        (course, module): (CourseId, &Module),
+        group: Option<GroupId>,
+    ) -> Result<Option<Vec<uuid::Uuid>>> {
+        let denied =
+            || Error::permission_denied("access.denied").with_param("permission", permission.to_owned());
+        let found = self
+            .reviewed_among(actor, permission, course, &[module])
+            .await?
+            .pop()
+            .ok_or_else(denied)?;
+        let Some(group) = group else {
+            return Ok(found.people);
+        };
+        let of_course = self.courses.group(group).await?.course == course;
+        let mine = match principal(actor) {
+            _ if !of_course => false,
+            _ if found.people.is_none() => true,
+            Some(account) => self
+                .courses
+                .groups_of(course, PrincipalId::from_uuid(account))
+                .await?
+                .contains(&group),
+            None => false,
+        };
+        if !mine {
+            return Err(Error::permission_denied("activities.group_not_yours"));
+        }
+        let members = self.courses.group_members_of(group).await?;
+        Ok(Some(members.iter().map(PrincipalId::as_uuid).collect()))
+    }
+
+    /// The scopes, among those given, where groups work apart and the actor does not see beyond their own.
+    async fn apart_among(&self, actor: &Actor, scopes: &[ScopeId]) -> Result<HashSet<ScopeId>> {
+        let modes: BTreeMap<ScopeId, GroupMode> = self.courses.group_modes(scopes).await?;
+        let separate: Vec<ScopeId> = modes
+            .into_iter()
+            .filter(|(_, mode)| *mode == GroupMode::Separate)
+            .map(|(scope, _)| scope)
+            .collect();
+        let beyond = self
+            .access
+            .allowed_among_while_frozen(actor, GROUPS_ACCESS_ALL, &separate)
+            .await?;
+        Ok(separate.into_iter().filter(|s| !beyond.contains(s)).collect())
+    }
+
+    /// The members of the groups of a course an actor belongs to.
+    async fn group_companions(&self, actor: &Actor, course: CourseId) -> Result<Vec<uuid::Uuid>> {
+        let Some(account) = principal(actor) else {
+            return Ok(Vec::new());
+        };
+        let mine = self
+            .courses
+            .groups_of(course, PrincipalId::from_uuid(account))
+            .await?;
+        let people = self.courses.members_of_groups(&mine).await?;
+        Ok(people.iter().map(PrincipalId::as_uuid).collect())
+    }
+}
+
+/// Course modules by their type.
+pub(super) fn by_type(modules: &[Module]) -> HashMap<&str, Vec<&Module>> {
+    let mut found: HashMap<&str, Vec<&Module>> = HashMap::new();
+    for module in modules {
+        found.entry(module.type_code.as_str()).or_default().push(module);
+    }
+    found
+}
