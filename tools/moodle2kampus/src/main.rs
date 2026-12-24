@@ -45,6 +45,7 @@ use moodle2kampus::conversion::{self, Conversion};
 use moodle2kampus::equivalence::Table;
 use moodle2kampus::failure::{Failure, Result};
 use moodle2kampus::source::{Limits, Source};
+use moodle2kampus::suite;
 use moodle2kampus::work::{self, Outcome};
 use moodle2kampus::write::Form;
 use moodle2kampus::{translate, write};
@@ -75,6 +76,28 @@ enum Command {
     Convert(Convert),
     /// Finishes the functions a conversion left, with an assistant whose answers are checked, or says which ones wait.
     Finish(Finish),
+    /// Converts all the plugins of a folder, builds them with Kampus and installs each one in a campus. What it says of
+    /// each plugin stays, so that it goes on where it was stopped.
+    Suite(Suite),
+}
+
+/// What the suite takes.
+#[derive(Debug, Args)]
+struct Suite {
+    /// The folder with the plugins, in folders or packages, however deep they are.
+    plugins: PathBuf,
+    /// The folder to write: what is known of each plugin in `results`, and the last ones that were built in `build`.
+    #[arg(long)]
+    out: PathBuf,
+    /// The folder of the repository of Kampus.
+    #[arg(long, value_name = "FOLDER", default_value = ".")]
+    kampus: PathBuf,
+    /// How many plugins are built together.
+    #[arg(long, default_value_t = 25)]
+    size: usize,
+    /// How many seconds a command may take.
+    #[arg(long, value_name = "SECONDS", default_value_t = 3600)]
+    limit: u64,
 }
 
 /// What a conversion takes.
@@ -157,6 +180,7 @@ fn run(arguments: Arguments) -> Result<String> {
         }
         Command::Convert(chosen) => convert(&chosen),
         Command::Finish(chosen) => finish(chosen),
+        Command::Suite(chosen) => suite(chosen),
     }
 }
 
@@ -179,6 +203,22 @@ fn convert(chosen: &Convert) -> Result<String> {
     let done = conversion::convert(&chosen.plugin, &options)?;
     let plugin = done.save(&chosen.out)?;
     Ok(said(&done, options.write.form, &plugin, &chosen.out))
+}
+
+/// Tries the plugins of a folder, and answers the table of what is known.
+fn suite(chosen: Suite) -> Result<String> {
+    let task = suite::Task {
+        plugins: chosen.plugins,
+        out: chosen.out,
+        kampus: chosen.kampus,
+        size: chosen.size,
+        limit: Duration::from_secs(chosen.limit),
+        commands: suite::Commands::default(),
+    };
+    let tried = suite::suite(&task, &mut |line| {
+        let _ = writeln!(std::io::stderr(), "{line}");
+    })?;
+    Ok(suite::summary(&tried))
 }
 
 /// Finishes a plugin, and says how each function ended.

@@ -53,6 +53,7 @@ mod report;
 mod schema;
 mod source;
 mod strings;
+mod suite;
 mod support;
 mod upgrades;
 mod values;
