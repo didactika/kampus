@@ -40,7 +40,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const crateOf = { enrol: 'kampus-enrol', api: 'kampus-api', plugins: 'kampus-plugin-host' };
+const crateOf = { enrol: 'kampus-enrol', api: 'kampus-api' };
 
 export function checkSchemaDependencies(root) {
   const design = path.join(root, 'docs/03-design');

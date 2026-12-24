@@ -19,11 +19,14 @@ Design: [README](../../../03-design/use-cases/buildPlugin/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| SDK and test harness | tool | `crates/sdk`, `crates/plugin-host/src/harness.rs` | no (to build) |
-| WIT packages | contract | `docs/03-design/sdk/kampus.wit` | no (to build) |
+| SDK and test harness | tool | `crates/sdk`, `crates/plugin-host/src/harness/mod.rs` | no (to build) |
+| WIT packages | contract | `crates/plugin-host/wit/kampus.wit` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
-| Unit and integration tests of the module | RN-203 to RN-211 | `crates/plugin-host/tests/` | planned |
+| A component that misbehaves ends alone, and what it asks for is checked | RN-204, RN-206, RN-208 | `crates/plugin-host/tests/integration/isolation.rs` | pass |
+| The manifest, the capabilities, the tables and the requests | RN-204, RN-206 | `crates/plugin-host/tests/unit/` | pass |
+| The harness answers as the database does | RN-206 | `crates/plugin-host/tests/integration/storage.rs` | pass |
+| Building, packing and testing a plugin | RN-203 to RN-211 | `crates/sdk` | planned |
