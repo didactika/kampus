@@ -102,7 +102,7 @@ test("the bar shows the name of the campus and its places whole in the longest l
     await own.waitForLoadState("networkidle");
     const cut = await own.locator("header").evaluate((bar) =>
       [...bar.querySelectorAll<HTMLElement>("nav a, nav button, a[href='/'] span, label span")]
-        .filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflow === "hidden")
+        .filter((part) => part.textContent && part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflow === "hidden")
         .map((part) => part.textContent),
     );
     expect.soft(cut, `cut at ${width}`).toEqual([]);
