@@ -100,40 +100,21 @@ impl Body<'_, '_> {
             }
             "record_exists" | "record_exists_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(Self::asked(&table, "exists (select 1", ")", "bool", &filter, Ty::Bool))
+                Ok(Self::asked(
+                    &table,
+                    "exists (select 1",
+                    ")",
+                    "bool",
+                    &filter,
+                    Ty::Bool,
+                ))
             }
             "count_records" | "count_records_select" => {
                 let filter = where_of(self, 1)?;
                 Ok(Self::asked(&table, "count(*)", "", "i64", &filter, Ty::Int))
             }
-            "insert_record" => {
-                let answers = !matches!(
-                    at(2).map(|a| self.program.fixed(self.class, a)),
-                    Some(Some(Fixed::Bool(false)))
-                );
-                let Some(record) = at(1) else {
-                    return stop(e, "it adds a row without its values");
-                };
-                self.insert(e, &table, record, answers)
-            }
-            "update_record" => {
-                let Some(record) = at(1) else {
-                    return stop(e, "it changes a row without its values");
-                };
-                self.update(e, &table, record)
-            }
-            "set_field" | "set_field_select" => {
-                let (Some(column), Some(value)) = (at(1), at(2)) else {
-                    return stop(e, "it changes a column without its value");
-                };
-                self.set_field(
-                    e,
-                    &table,
-                    (column, value),
-                    at(3),
-                    at(4).filter(|_| selects),
-                    selects,
-                )
+            "insert_record" | "update_record" | "set_field" | "set_field_select" => {
+                self.written_row(e, &table, method, arguments)
             }
             "delete_records" | "delete_records_select" | "delete_records_list" => {
                 let filter = if method.ends_with("_list") {
@@ -142,16 +123,42 @@ impl Body<'_, '_> {
                     where_of(self, 1)?
                 };
                 let text = format!("delete from {{}}{}", filter.clause());
-                self.change(
-                    e,
-                    &table,
-                    &Change {
-                        text,
-                        filter: &filter,
-                    },
-                )
+                let filter = &filter;
+                self.change(e, &table, &Change { text, filter })
             }
             _ => stop(e, format!("it uses `{method}` of the database")),
+        }
+    }
+
+    /// A call of the database that adds a row or changes some.
+    fn written_row(
+        &mut self,
+        e: &Expr,
+        table: &str,
+        method: &str,
+        arguments: &[Argument],
+    ) -> Done<Code> {
+        let at = |position: usize| arguments.get(position).map(|a| &a.value);
+        let Some(given) = at(1) else {
+            return stop(e, "it changes a row without its values");
+        };
+        match method {
+            "insert_record" => {
+                let answers = !matches!(
+                    at(2).map(|a| self.program.fixed(self.class, a)),
+                    Some(Some(Fixed::Bool(false)))
+                );
+                self.insert(e, table, given, answers)
+            }
+            "update_record" => self.update(e, table, given),
+            _ => {
+                let Some(value) = at(2) else {
+                    return stop(e, "it changes a column without its value");
+                };
+                let selects = method.ends_with("_select");
+                let values = at(4).filter(|_| selects);
+                self.set_field(e, table, (given, value), at(3), values, selects)
+            }
         }
     }
 

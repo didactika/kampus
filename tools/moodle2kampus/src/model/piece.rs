@@ -80,7 +80,10 @@ pub struct Taken {
 
 /// The function of a piece in Rust, as far as the converter is certain of it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
-#[allow(clippy::struct_excessive_bools, reason = "each one is something else its writer has to know")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each one is something else its writer has to know"
+)]
 pub struct Logic {
     /// How far it is.
     pub state: LogicState,

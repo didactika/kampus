@@ -154,7 +154,9 @@ fn state(file: &FileReport, analysis: &Analysis, model: &Model, written: &Writte
         model
             .pieces
             .iter()
-            .filter(|p| form == Form::Native && p.file == file.path && state.is_none_or(|s| p.logic.state == s))
+            .filter(|p| {
+                form == Form::Native && p.file == file.path && state.is_none_or(|s| p.logic.state == s)
+            })
             .count()
     };
     let declared = matches!(file.role, Role::External | Role::Task)

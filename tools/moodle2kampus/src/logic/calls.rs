@@ -599,7 +599,7 @@ impl Body<'_, '_> {
             SettingKind::Boolean { .. } => ("setting_on", Ty::Bool),
             SettingKind::Integer { .. } => ("setting_number", Ty::Int),
             SettingKind::Choice { .. } | SettingKind::Text { .. } => ("setting_text", Ty::Text),
-            SettingKind::RichText { .. } => return stop(e, "it reads a setting with format"),
+            _ => return stop(e, "it reads a setting that is not a text or a number"),
         };
         let scope = self
             .known

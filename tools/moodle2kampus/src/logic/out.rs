@@ -215,7 +215,7 @@ pub(super) fn answers(block: &[Out], found: &mut Vec<Option<Code>>) {
 }
 
 /// Some code without what is between its quotes.
-fn outside(code: &str) -> String {
+pub(crate) fn outside(code: &str) -> String {
     let mut text = String::with_capacity(code.len());
     let (mut quoted, mut escaped) = (false, false);
     for c in code.chars() {

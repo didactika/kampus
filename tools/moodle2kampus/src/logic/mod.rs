@@ -66,6 +66,7 @@ use out::{Out, Writing};
 use taken::Parameter;
 use value::{Code, Fixed, How, Ty, fit};
 
+pub(crate) use out::outside;
 pub(crate) use value::row_type;
 
 /// Writes the function of each piece of a plugin.
@@ -97,7 +98,10 @@ struct Own<'m> {
 
 /// What whoever calls a function has to know of it.
 #[derive(Debug, Clone)]
-#[allow(clippy::struct_excessive_bools, reason = "each one is something else a call has to know")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each one is something else a call has to know"
+)]
 struct Signature {
     /// Its name.
     name: String,
@@ -801,50 +805,55 @@ impl<'m> Program<'m> {
         }
     }
 
+    /// The function of a piece whose body was read whole.
+    fn whole(piece: &Piece, run: Run, answers: &Ty, takes: Vec<Taken>) -> Logic {
+        let mut out = run.out;
+        out::tidy(&mut out);
+        out::together(&mut out);
+        let fails = out::fails(&out);
+        let writing = Writing {
+            changes: &run.changes,
+            answers,
+            fails,
+        };
+        let mut code = writing.block(&out, true);
+        if fails && !out::ends(&out) {
+            code.push_str("Ok(())\n");
+        }
+        let code = out::plain(&code);
+        let uses = |name: &str| out::uses(&code, name);
+        Logic {
+            state: LogicState::Written,
+            receiver: uses("self"),
+            actor: uses("actor"),
+            takes: takes
+                .into_iter()
+                .filter(|t| piece.caller != Caller::Plugin || uses(&t.name))
+                .collect(),
+            answers: answers.name(),
+            awaits: out::awaits(&code),
+            fails,
+            errors: run.errors.into_iter().collect(),
+            code,
+            line: None,
+            why: String::new(),
+            left: Vec::new(),
+        }
+    }
+
     /// The function of a piece from what was read of its body.
-    fn finish(&mut self, own: usize, piece: &Piece, run: Run, answers: &Ty, takes: Vec<Taken>) -> Logic {
+    fn finish(&mut self, own: usize, piece: &Piece, mut run: Run, answers: &Ty, takes: Vec<Taken>) -> Logic {
+        let Some((position, stop)) = run.stop.take() else {
+            return Self::whole(piece, run, answers, takes);
+        };
         let Run {
             mut out,
             changes,
-            stop,
             marks,
             errors,
             ..
         } = run;
         let mut errors: Vec<String> = errors.into_iter().collect();
-        let Some((position, stop)) = stop else {
-            out::tidy(&mut out);
-            out::together(&mut out);
-            let fails = out::fails(&out);
-            let writing = Writing {
-                changes: &changes,
-                answers,
-                fails,
-            };
-            let mut code = writing.block(&out, true);
-            if fails && !out::ends(&out) {
-                code.push_str("Ok(())\n");
-            }
-            let code = out::plain(&code);
-            let uses = |name: &str| out::uses(&code, name);
-            return Logic {
-                state: LogicState::Written,
-                receiver: uses("self"),
-                actor: uses("actor"),
-                takes: takes
-                    .into_iter()
-                    .filter(|t| piece.caller != Caller::Plugin || uses(&t.name))
-                    .collect(),
-                answers: answers.name(),
-                awaits: out::awaits(&code),
-                fails,
-                errors,
-                code,
-                line: None,
-                why: String::new(),
-                left: Vec::new(),
-            };
-        };
         let changed = out.iter().position(Out::changes);
         let from = marks
             .iter()

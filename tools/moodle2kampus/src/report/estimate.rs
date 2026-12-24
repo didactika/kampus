@@ -142,8 +142,16 @@ pub(super) fn estimate(
         .collect();
     let (done, waiting): (Vec<_>, Vec<_>) = functions.iter().partition(|(_, written)| *written);
     let lines_of = |list: &[(usize, bool)]| list.iter().map(|(lines, _)| lines).sum::<usize>();
-    add(FUNCTIONS, waiting.len(), by_hand(waiting.len(), lines_of(&waiting)));
-    add("Written functions to read", done.len(), done.len() * minutes::WRITTEN);
+    add(
+        FUNCTIONS,
+        waiting.len(),
+        by_hand(waiting.len(), lines_of(&waiting)),
+    );
+    add(
+        "Written functions to read",
+        done.len(),
+        done.len() * minutes::WRITTEN,
+    );
     let decisions = analysis
         .uses
         .iter()
@@ -227,9 +235,10 @@ fn declares(role: Role, function: &FunctionSymbol) -> bool {
 
 /// Whether the converter wrote a function.
 fn is_written(model: &Model, function: &FunctionSymbol) -> bool {
-    model.pieces.iter().any(|p| {
-        p.logic.state == LogicState::Written && p.file == function.file && p.line == function.line
-    })
+    model
+        .pieces
+        .iter()
+        .any(|p| p.logic.state == LogicState::Written && p.file == function.file && p.line == function.line)
 }
 
 /// The minutes a person takes to write some functions.

@@ -107,10 +107,7 @@ fn only_named(function: &Function, variable: &str) -> bool {
 
 impl Program<'_> {
     /// What a function takes, with what its body holds of it.
-    pub(super) fn taken(
-        &self,
-        function: &Function,
-    ) -> (Vec<Parameter>, Vec<(String, Held)>) {
+    pub(super) fn taken(&self, function: &Function) -> (Vec<Parameter>, Vec<(String, Held)>) {
         let mut parameters: Vec<Parameter> = Vec::new();
         let mut given = Vec::new();
         for (position, parameter) in function.parameters.iter().enumerate() {
