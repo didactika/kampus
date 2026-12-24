@@ -1881,3 +1881,27 @@ async fn a_change_that_does_not_happen_tells_nothing() {
     assert_eq!(events[1].2["parent"], w.section.to_string());
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_role_is_granted_only_in_the_campus_it_belongs_to() {
+    let w = world().await;
+    let someone = PrincipalId::generate();
+    w.access.create_principal(someone, w.campus).await.unwrap();
+    let platform = w.access.platform().await.unwrap().unwrap();
+    let elsewhere = w.access.create_scope(platform, ScopeKind::Campus).await.unwrap();
+    let foreign = w.access.install_campus_roles(elsewhere).await.unwrap();
+    let refused = w
+        .access
+        .grant_for_module("setup", foreign["learner"], w.course, someone, None)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "access.role_of_another_campus");
+    assert_eq!(refused.fields()[0].field, "role");
+    assert!(
+        w.access
+            .grant_for_module("setup", w.roles["learner"], w.course, someone, None)
+            .await
+            .is_ok()
+    );
+    w.drop().await;
+}

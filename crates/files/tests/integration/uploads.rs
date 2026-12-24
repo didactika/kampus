@@ -390,3 +390,35 @@ async fn content_no_record_knows_is_found_in_the_store_and_removed() {
     assert_eq!(w.storage.head(&left).await.unwrap(), None);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn an_upload_past_its_hour_takes_nothing_and_a_file_has_one_owner() {
+    let w = world().await;
+    let f = &w.files;
+    let late = f
+        .open_upload(&w.ana, ("testing.docs", w.campus), "late.txt", 16, None)
+        .await
+        .unwrap();
+    w.run(&format!(
+        "update {{s}}.upload set expires_at = now() - interval '1 minute' where id = '{}'",
+        late.id
+    ))
+    .await;
+    let refused = f
+        .send_upload(&w.ana, late.id, Bytes::from_static(b"too late"))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "files.upload_expired");
+    assert_eq!(
+        f.complete_upload(&w.ana, late.id).await.unwrap_err().code(),
+        "files.upload_expired"
+    );
+    let file = w.upload("notes.txt", b"some notes").await;
+    w.attach(&file).await.unwrap();
+    assert_eq!(
+        w.attach(&file).await.unwrap_err().code(),
+        "files.already_attached",
+        "what one thing owns is not given to another"
+    );
+    w.drop().await;
+}

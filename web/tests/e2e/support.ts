@@ -194,3 +194,20 @@ export const PAGES: readonly string[] = [
 export function coursePages(course: string): readonly string[] {
   return ["/calendar", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
 }
+
+/**
+ * The same page, whose `goto` and `reload` end once it holds one copy of its content. The server sends the content of
+ * a page after its frame, in a hidden element, and for an instant it may be there beside the one the browser drew, so
+ * whatever is looked for would be found twice.
+ */
+export function settling(page: Page): Page {
+  const goto = page.goto.bind(page);
+  const reload = page.reload.bind(page);
+  const settled = async <T>(answer: T): Promise<T> => {
+    await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
+    return answer;
+  };
+  page.goto = async (...asked) => settled(await goto(...asked));
+  page.reload = async (...asked) => settled(await reload(...asked));
+  return page;
+}

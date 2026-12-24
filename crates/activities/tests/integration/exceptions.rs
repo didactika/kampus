@@ -419,3 +419,89 @@ async fn a_course_module_without_dates_or_limits_takes_no_exceptions_and_one_nev
         .unwrap();
     w.drop().await;
 }
+
+#[tokio::test]
+async fn an_exception_says_everything_that_is_wrong_with_it() {
+    let w = world().await;
+    let learner = person(&w.learner);
+    let module = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.first.id,
+            QUIZ,
+            quiz("2030-01-10T10:00:00Z", 1800, 1),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    let problems = async |values: Values| -> Vec<String> {
+        let refused = w
+            .activities
+            .set_exception(&w.admin, module.id, Target::Person(learner), values, None)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), "activities.exception_invalid");
+        refused
+            .fields()
+            .iter()
+            .map(|f| format!("{} {}", f.field, f.rule))
+            .collect()
+    };
+    assert_eq!(problems(Values::default()).await, ["values required"]);
+    assert_eq!(
+        problems(Values {
+            time_limit_seconds: Some(0),
+            attempts: Some(-1),
+            ..Values::default()
+        })
+        .await,
+        ["time_limit_seconds positive", "attempts min"]
+    );
+    let backwards = problems(Values {
+        opens_at: Some(at("2030-01-12T10:00:00Z")),
+        closes_at: Some(at("2030-01-11T10:00:00Z")),
+        ..Values::default()
+    })
+    .await;
+    assert!(
+        backwards.contains(&"closes_at after_opens_at".to_owned()),
+        "{backwards:?}"
+    );
+    assert_eq!(
+        w.activities.exceptions(&w.admin, module.id).await.unwrap().len(),
+        0
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_type_turned_off_adds_nothing_new_and_what_there_was_stays() {
+    let w = world().await;
+    let add = async || {
+        w.activities
+            .create_module(
+                &w.admin,
+                w.first.id,
+                QUIZ,
+                quiz("2030-01-10T10:00:00Z", 1800, 1),
+                Place::Last,
+            )
+            .await
+    };
+    let there = add().await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.activity_type set enabled = false where code = $1",
+        w.db.prefix().schema("activities")
+    )))
+    .bind(QUIZ)
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(add().await.unwrap_err().code(), "activities.type_disabled");
+    assert_eq!(
+        w.activities.module(&w.learner, there.id).await.unwrap().title,
+        "Quiz"
+    );
+    w.drop().await;
+}
