@@ -68,6 +68,7 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 | 33 | shows a file of another plugin, of another course or of a person | links are given only to the images the plugin keeps in the scope of the call, by the same rule as reading them | `plugin_views` |
 | 34 | gets the browser to fill in what it keeps, or passes for the campus | no field for a password, and no field has a name in the page; its name is under everything it shows; its texts never take the place of those of the campus | client |
 | 35 | makes every page slow | its limits of time; a page waits less than a second for the widgets of plugins, which then arrive later | client |
+| 36 | is reached with an API token that was given for something else | what a plugin shows is for the person who looks at it, and no API token reaches it | `tokens` |
 
 ## What is left
 

@@ -80,7 +80,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
     .returns::<Names>(),
 ];
 
-/// The routes.
+/// The routes. What a plugin shows is for the person who looks at it: no API token carries it.
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/widgets/{widget}/view", get(widget))
@@ -88,6 +88,7 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/pages/{plugin}/{page}", get(page))
         .route("/pages/{plugin}/{page}/actions/{action}", post(page_action))
         .route("/names/{language}", get(names))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only))
 }
 
 /// Where a widget is and how it is read.
