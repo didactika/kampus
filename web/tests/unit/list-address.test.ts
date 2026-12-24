@@ -39,7 +39,7 @@ import { describe, expect, it } from "vitest";
 import { codeOf } from "../../src/features/admin/code";
 import { accountsById, NOBODY } from "../../src/features/admin/people/by-id";
 import { accountsAddress, EVERYONE } from "../../src/features/admin/people/query";
-import { readFrom, written } from "../../src/features/lists/useAddress";
+import { readFrom, written } from "../../src/features/lists/address";
 
 const USUAL = { q: "", status: "all" };
 

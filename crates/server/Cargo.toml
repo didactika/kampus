@@ -73,6 +73,7 @@ kampus-widget-course-content = { path = "../widget/plugins/course_content" }
 kampus-widget-course-grades = { path = "../widget/plugins/course_grades" }
 kampus-widget-course-progress = { path = "../widget/plugins/course_progress" }
 kampus-widget-course-summary = { path = "../widget/plugins/course_summary" }
+kampus-widget-my-courses = { path = "../widget/plugins/my_courses" }
 kampus-widget-notifications = { path = "../widget/plugins/notifications" }
 kampus-widget-text = { path = "../widget/plugins/text" }
 kampus-widget-upcoming = { path = "../widget/plugins/upcoming" }

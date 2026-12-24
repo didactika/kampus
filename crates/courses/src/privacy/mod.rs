@@ -44,7 +44,7 @@ use crate::{Courses, sql};
 /// The handlers of this module.
 pub const HANDLERS: &[PrivacyHandlerDeclaration] = &[PrivacyHandlerDeclaration {
     code: "courses.groups",
-    purpose: "The groups of courses the person is in, the courses they own and the searches they saved for others",
+    purpose: "The groups of courses the person is in, the courses they own, the marks they put on their courses and the searches they saved for others",
     export,
     erase,
 }];
@@ -70,7 +70,7 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 }
 
 impl Courses {
-    /// Takes an account out of its groups and ends its ownership of courses; `purge` forgets who saved each search.
+    /// Takes an account out of its groups and forgets its ownership of courses and its marks on them; `purge` forgets who saved each search.
     /// Returns how many rows of each table.
     ///
     /// # Errors
@@ -80,6 +80,7 @@ impl Courses {
         let mut statements = vec![
             ("course_owner", "delete from {t} where account_id = $1"),
             ("group_member", "delete from {t} where account_id = $1"),
+            ("course_mark", "delete from {t} where account_id = $1"),
         ];
         if purge {
             statements.push((
@@ -118,6 +119,9 @@ impl Courses {
                  'course_owner', (select coalesce(jsonb_agg(jsonb_build_object('course', c.full_name,
                          'since', o.since) order by o.since), '[]'::jsonb)
                      from {owner} o join {course} c on c.id = o.course_id where o.account_id = $1),
+                 'course_mark', (select coalesce(jsonb_agg(jsonb_build_object('course', c.full_name,
+                         'starred', m.starred, 'put_away', m.put_away) order by c.full_name), '[]'::jsonb)
+                     from {mark} m join {course} c on c.id = m.course_id where m.account_id = $1),
                  'saved_search', (select coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'labels', s.labels,
                          'created_at', s.created_at) order by s.created_at), '[]'::jsonb)
                      from {search} s where s.created_by = $1))",
@@ -125,6 +129,7 @@ impl Courses {
             group = self.table("group"),
             course = self.table("course"),
             owner = self.table("course_owner"),
+            mark = self.table("course_mark"),
             search = self.table("saved_search"),
         )))
         .bind(account.as_uuid())

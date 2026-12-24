@@ -2182,7 +2182,7 @@
       "privacy_handlers": [
         {
           "code": "courses.groups",
-          "purpose": "The groups of courses the person is in, the courses they own and the searches they saved for others"
+          "purpose": "The groups of courses the person is in, the courses they own, the marks they put on their courses and the searches they saved for others"
         }
       ],
       "progress_rules": [],
@@ -4896,6 +4896,94 @@
       "flags": [],
       "jobs": [],
       "menu_kinds": [],
+      "name": "widget_my_courses",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "The courses the person takes part in now, with how far they have gone in each",
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_my_courses",
+          "icon": "school",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            },
+            {
+              "accepts": {
+                "default": "in_progress",
+                "options": [
+                  "in_progress",
+                  "starred",
+                  "all"
+                ],
+                "type": "choice"
+              },
+              "key": "view",
+              "required": false,
+              "translatable": false
+            },
+            {
+              "accepts": {
+                "default": 6,
+                "max": 24,
+                "min": 3,
+                "type": "integer"
+              },
+              "key": "size",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": false,
+          "sizes": [
+            {
+              "default": [
+                8,
+                8
+              ],
+              "grows": false,
+              "max": [
+                12,
+                16
+              ],
+              "min": [
+                4,
+                4
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
+            }
+          ],
+          "summary": "The courses the person takes part in now, with how far they have gone in each"
+        }
+      ]
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
       "name": "widget_notifications",
       "notification_types": [],
       "outlines": [],
@@ -5060,7 +5148,7 @@
       "progress_rules": [],
       "rule_actions": [],
       "settings": [],
-      "summary": "The dates of the course ahead",
+      "summary": "The dates ahead: of the person on their home, of the course on its page",
       "terms": [],
       "widgets": [
         {
@@ -5098,9 +5186,26 @@
               ],
               "page_kind": "courses.course",
               "resize": "both"
+            },
+            {
+              "default": [
+                4,
+                5
+              ],
+              "grows": false,
+              "max": [
+                6,
+                12
+              ],
+              "min": [
+                3,
+                4
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
             }
           ],
-          "summary": "The dates of the course ahead"
+          "summary": "The dates ahead: of the person on their home, of the course on its page"
         }
       ]
     },

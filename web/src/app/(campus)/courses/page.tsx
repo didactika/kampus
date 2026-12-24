@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 
-/** Every course of the campus: the catalogue as a page, with what the person asks kept in the address. */
+/** Every course of the campus: the catalogue as a page, with what the person asks kept in the address. Those the person takes part in have a page of their own. */
 
 import Box from "@mui/material/Box";
 import type { Metadata } from "next";
@@ -50,7 +50,7 @@ import { requestI18n } from "../../../i18n/server";
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await requestI18n();
-  return { title: t("courses.title") };
+  return { title: t("catalogue.title") };
 }
 
 /** The props of the page. */
@@ -74,7 +74,7 @@ export default async function CoursesPage({ searchParams }: CoursesProps) {
   const [found, waiting] = await Promise.all([searchCatalogue(account.campus, new URLSearchParams(asked), language), optional<OwnRequest[]>("/enrol/me/requests", [])]);
   return (
     <>
-      <PageHeader title={t("courses.title")} lead={t("courses.page.lead")} />
+      <PageHeader title={t("catalogue.title")} lead={t("courses.page.lead")} />
       {waiting.length ? (
         <Box sx={{ mb: 3 }}>
           <WaitingRequests requests={waiting} />

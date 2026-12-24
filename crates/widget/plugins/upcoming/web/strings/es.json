@@ -1,5 +1,5 @@
 {
-  "widget_upcoming.about": "Fechas {courses.course:del} en los próximos días",
+  "widget_upcoming.about": "Fechas de los próximos días: las de la persona en su inicio y las {courses.course:del} en su página",
   "widget_upcoming.name": "Próximas fechas",
   "widget_upcoming.setting.days": "Días mostrados"
 }

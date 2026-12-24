@@ -145,8 +145,8 @@ export function GradesCard({ heading, grades, records }: { readonly heading?: un
 /** The icon of each kind of date. */
 const DATE_ICONS: Readonly<Record<string, string>> = { opens: "event", due: "schedule", closes: "event", cutoff: "warning", entry: "calendar_month" };
 
-/** The dates of the course in the days ahead, with where its whole calendar is. */
-export function CalendarCard({ items, days, href }: { readonly items: readonly CalendarItem[]; readonly days: number; readonly href?: string }) {
+/** The dates of the days ahead, each with the name of its place when there are several, and where the whole calendar is. */
+export function CalendarCard({ items, days, href, places }: { readonly items: readonly CalendarItem[]; readonly days: number; readonly href?: string; readonly places?: Readonly<Record<string, string>> }) {
   const { t, date } = useI18n();
   const until = Date.now() + days * 864e5;
   const shown = items.filter((item) => new Date(item.starts_at).getTime() <= until);
@@ -160,7 +160,7 @@ export function CalendarCard({ items, days, href }: { readonly items: readonly C
       ) : (
         <List disablePadding>
           {shown.map((item) => (
-            <ListItem key={`${item.kind}-${item.starts_at}-${item.title}`} disableGutters>
+            <ListItem key={`${item.kind}-${item.starts_at}-${item.scope ?? ""}-${item.title}`} disableGutters>
               <ListItemIcon sx={{ minInlineSize: 48 }}>
                 <Box sx={{ display: "grid", placeItems: "center", inlineSize: 36, blockSize: 36, borderRadius: "var(--k-shape-borderRadius)", bgcolor: "accent.container", color: "accent.onContainer" }}>
                   <Icon name={DATE_ICONS[item.kind] ?? "event"} size="small" />
@@ -171,6 +171,7 @@ export function CalendarCard({ items, days, href }: { readonly items: readonly C
                 secondary={
                   <>
                     <strong>{t(`calendar.${item.kind}`)}</strong> · <time dateTime={item.starts_at}>{date(item.starts_at)}</time>
+                    {item.scope && places?.[item.scope] ? <> · {places[item.scope]}</> : null}
                   </>
                 }
               />

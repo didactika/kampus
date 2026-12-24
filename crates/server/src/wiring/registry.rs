@@ -63,6 +63,7 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_widget_course_grades::MODULE,
     &kampus_widget_course_progress::MODULE,
     &kampus_widget_course_summary::MODULE,
+    &kampus_widget_my_courses::MODULE,
     &kampus_widget_notifications::MODULE,
     &kampus_widget_text::MODULE,
     &kampus_widget_upcoming::MODULE,

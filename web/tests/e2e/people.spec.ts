@@ -88,9 +88,12 @@ test("two people accept their invitations, come into a course by its door, talk,
     await ana.page.getByRole("button", { name: t("messages.send") }).click();
     await expect(ana.page.getByText("Shall we do the exercise together?").first()).toBeVisible(SOON);
 
-    await luis.page.goto("/messages");
+    await luis.page.goto("/");
+    const bar = luis.page.getByRole("banner");
+    await bar.getByRole("link", { name: t("nav.messages.unread", { n: 1 }), exact: true }).click();
     await luis.page.getByRole("list", { name: t("messages.conversations") }).getByText(ana.name).click();
     await expect(luis.page.getByText("Shall we do the exercise together?").last()).toBeVisible(SOON);
+    await expect(bar.getByRole("link", { name: t("nav.messages"), exact: true }), "once read, nothing waits").toBeVisible(SOON);
     await luis.page.getByPlaceholder(t("messages.write")).fill("Yes, tomorrow at ten.");
     await luis.page.getByRole("button", { name: t("messages.send") }).click();
     await expect(ana.page.getByText("Yes, tomorrow at ten.").last()).toBeVisible({ timeout: 40_000 });

@@ -38,6 +38,7 @@
 
 pub mod catalogue;
 pub mod catalogue_config;
+pub mod my_courses;
 pub mod named;
 pub mod saved_search;
 

@@ -34,10 +34,12 @@
 
 //! The settings records declares: how the grades of a course are shown.
 
+use std::collections::BTreeMap;
+
 use kampus_access::ScopeId;
 use kampus_common::Result;
 use kampus_module::{ScopeKind, SettingDeclaration, ValueKind};
-use kampus_settings::Settings;
+use kampus_settings::{Resolved, Settings};
 
 use crate::permissions::MANAGE;
 use crate::{Display, DisplayKind, Records};
@@ -93,16 +95,35 @@ impl Records {
         let resolved = Settings::new(self.db.clone(), self.access.clone())
             .resolve_prefix("records.", scope)
             .await?;
-        let kind = match resolved.get(DISPLAY).and_then(|r| r.value.as_str()) {
-            Some("percentage") => DisplayKind::Percentage,
-            Some("letter") => DisplayKind::Letter,
-            _ => DisplayKind::Points,
-        };
-        let decimals = resolved
-            .get(DECIMALS)
-            .and_then(|r| r.value.as_u64())
-            .and_then(|d| u32::try_from(d).ok())
-            .unwrap_or(DEFAULT_DECIMALS);
-        Ok(Display { kind, decimals })
+        Ok(display_of(&resolved))
     }
+
+    /// How the grades of some courses are shown, by the scope of each, as [`Records::display`] answers for one.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub(crate) async fn display_among(&self, scopes: &[ScopeId]) -> Result<BTreeMap<ScopeId, Display>> {
+        Ok(Settings::new(self.db.clone(), self.access.clone())
+            .resolve_prefix_among("records.", scopes)
+            .await?
+            .into_iter()
+            .map(|(scope, resolved)| (scope, display_of(&resolved)))
+            .collect())
+    }
+}
+
+/// How grades are shown, from the settings resolved in a scope.
+fn display_of(resolved: &BTreeMap<String, Resolved>) -> Display {
+    let kind = match resolved.get(DISPLAY).and_then(|r| r.value.as_str()) {
+        Some("percentage") => DisplayKind::Percentage,
+        Some("letter") => DisplayKind::Letter,
+        _ => DisplayKind::Points,
+    };
+    let decimals = resolved
+        .get(DECIMALS)
+        .and_then(|r| r.value.as_u64())
+        .and_then(|d| u32::try_from(d).ok())
+        .unwrap_or(DEFAULT_DECIMALS);
+    Display { kind, decimals }
 }

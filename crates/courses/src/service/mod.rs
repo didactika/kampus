@@ -42,6 +42,7 @@ pub mod course;
 pub mod entrance;
 pub mod field;
 pub mod group;
+pub mod my_courses;
 pub mod named;
 pub mod reference;
 pub mod saved_search;

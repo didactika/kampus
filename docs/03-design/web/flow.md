@@ -31,7 +31,11 @@ How a person moves through the web client: what is always in sight, what each pl
 | Account | The profile, *My grades*, the calendar, the preferences of notifications, the language, signing out |
 | Under the bar | A thin line while the next page is read; the bar of *Seen as another role* while it lasts |
 
-The main menu is data of the campus (`customise.main`): a campus that never changed it gets the entries above, and one that arranged its own keeps it.
+The main menu is data of the campus (`customise.main`): a campus that never changed it gets the entries above, and one that arranged its own keeps it. The page that edits it starts from those entries. A page of a course belongs to *My courses* in the menu, or to the catalogue in a campus whose menu does not have it. The foot repeats the places and starts at the edge of the page over it.
+
+## The home
+
+Until a campus or a person arranges it, the home has a welcome, the dates ahead across everything the person follows, their courses in progress with how far they have gone in each, and the latest notifications. Each leads to the page that has the whole of it.
 
 ## A course
 
@@ -86,7 +90,7 @@ The settings of an activity hold who may open it and what completes it, as well 
 
 | Place | Address | Holds |
 | --- | --- | --- |
-| My courses | `/my-courses` | The courses the person takes part in: in progress, future, past, with a star, or hidden. They are searched, ordered and shown as cards or as a list, each with its progress |
+| My courses | `/my-courses` | The courses the person takes part in: in progress, future, past, with a star, or hidden, each view with how many it has. They are searched, ordered and shown as cards or as a list, each with its progress; what is asked stays in the address |
 | Catalogue | `/courses` | Every course the campus shows to the person, with its facets and its saved searches |
 | My grades | `/my-grades` | The total of the person in each of their courses, each leading to the grades of that course |
 

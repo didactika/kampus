@@ -39,7 +39,7 @@ import { useId } from "react";
 
 /**
  * The welcome of the home of a campus: a band in the colours of the brand that greets the person, says what the page
- * is for and shows at a glance how many courses, categories and unread notifications there are.
+ * is for and shows their figures at a glance.
  */
 
 import Box from "@mui/material/Box";
@@ -51,23 +51,7 @@ import { Icon } from "@kampus/ui";
 
 import { EditableText, useI18n } from "@kampus/web/host/client";
 
-/** One figure of the welcome. */
-interface Figure {
-  readonly icon: string;
-  readonly label: string;
-  readonly value: number;
-  readonly href?: string;
-}
-
-/** The figures of the welcome. */
-export interface WelcomeFigures {
-  /** How many courses the catalogue has. */
-  readonly courses: number;
-  /** How many categories hold them, when the catalogue tells it. */
-  readonly categories: number | null;
-  /** How many notifications are unread, when the person may see them. */
-  readonly unread: number | null;
-}
+import type { Figure } from "./figures";
 
 /** The props of `Welcome`. */
 export interface WelcomeProps {
@@ -75,22 +59,15 @@ export interface WelcomeProps {
   readonly name: string;
   /** A heading of the scope instead of the greeting: a text, or one per language. */
   readonly heading?: unknown;
-  /** The figures, when the welcome shows them. */
-  readonly figures: WelcomeFigures | null;
+  /** The figures it shows; none when it is short. */
+  readonly figures: readonly Figure[];
 }
 
-/** `<Welcome name="lea" courses={12} categories={3} unread={2} />` */
-export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
+/** `<Welcome name="lea" figures={figuresOf({ inProgress: 3, dates: 2, unread: 0 })} />` */
+export function Welcome({ name, heading, figures }: WelcomeProps) {
   const { t, number } = useI18n();
   // A page may hold more than one welcome, so each names its own heading.
   const title = useId();
-  const figures: Figure[] = counts
-    ? [
-        { icon: "school", label: t("stats.courses"), value: counts.courses, href: "/courses" },
-        ...(counts.categories === null ? [] : [{ icon: "category", label: t("stats.categories"), value: counts.categories }]),
-        ...(counts.unread === null ? [] : [{ icon: "notifications", label: t("stats.unread"), value: counts.unread, href: "/notifications" }]),
-      ]
-    : [];
   return (
     <Box
       component="section"
@@ -151,7 +128,7 @@ export function Welcome({ name, heading, figures: counts }: WelcomeProps) {
                     {number(figure.value)}
                   </Typography>
                   <Typography variant="caption" sx={{ opacity: 0.85 }}>
-                    {figure.label}
+                    {t(figure.label)}
                   </Typography>
                 </Box>
               </Stack>
