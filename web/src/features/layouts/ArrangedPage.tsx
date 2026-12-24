@@ -263,7 +263,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
     <>
       {editing ? (
         <Stack direction="row" role="toolbar" aria-label={t("dashboard.tools")} sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, mb: 1 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ marginInlineEnd: "auto" }}>
+          <Typography variant="body2" color="text.secondary" sx={{ marginInlineEnd: "auto", inlineSize: { xs: "100%", sm: "auto" } }}>
             {t("dashboard.tools")}
           </Typography>
           <Button variant="text" size="small" icon="add" onClick={() => setAdding(true)} disabled={offered.length === 0}>
