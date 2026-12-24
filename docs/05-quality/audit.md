@@ -8,7 +8,7 @@ Result: **no blocking findings**. Every finding below is fixed except AUD-B12 an
 
 | Item | Count | Traced |
 | --- | --- | --- |
-| Functional requirements of tier 1 (Must) | every one | to a use case, or to the architecture traceability table for the cross-cutting ones (RF-001, RF-003, RF-007, RF-008); RF-101 is designed with the migration tool (AUD-B12) |
+| Functional requirements of tier 1 (Must) | every one | to a use case, or to the architecture traceability table for the cross-cutting ones (RF-001, RF-003, RF-007, RF-008) |
 | Use cases | 60 (UC-001 to UC-060) | four cards each (requirements, analysis, design, implementation), a sequence, a wireframe, and a row in [traceability.csv](./traceability.csv) with its code and test locations |
 | Business rules | RN-001 to RN-222 | each defined once, in its module's domain model, and covered by at least one use case |
 | Non-functional requirements | RNF-001 to RNF-021 | each traced in the [architecture](../03-design/architecture.md#traceability) |
@@ -32,7 +32,7 @@ Result: **no blocking findings**. Every finding below is fixed except AUD-B12 an
 | AUD-B09 | major | Eleven Must non-functional requirements were not traced in the architecture | `03-design/architecture.md` | no evidence of where they are met | traceability table completed | fixed (this review) |
 | AUD-B10 | minor | Twenty-three business rules were covered by no use case | domain models | rules without a scenario or a test | added to the use cases that exercise them | fixed (this review) |
 | AUD-B11 | major | Thirty summaries and descriptions of the API fragments broke the OpenAPI schema (unquoted commas turned into extra keys) | `03-design/api/*.openapi.yaml` | invalid documents | quoted; OpenAPI validation added to CI | fixed (this review) |
-| AUD-B12 | minor | RF-101 (the plugin migration tool) has no use case yet | `01-requirements/requirements.md` | not part of the tier 1 platform | designed with the tool, after the plugin SDK it targets (`docs/03-design/sdk/`) | planned |
+| AUD-B12 | minor | RF-101 (the plugin migration tool) has no use case yet | `01-requirements/requirements.md` | not part of the tier 1 platform | UC-066, with its design in `docs/03-design/moodle2kampus/` | fixed (#212) |
 | AUD-B13 | minor | The API fragments have no operation ids, security schemes or declared path parameters | lint warnings of the fragments | the published document needs them | the document is generated from the routes the modules declare (RN-195), which carry them | planned |
 
 ## Checks executed
