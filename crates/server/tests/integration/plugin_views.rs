@@ -268,7 +268,9 @@ async fn whoever_sees_as_another_role_looks_at_plugins_and_runs_none_of_their_ac
     let leaves = format!("/api/v1/access/scopes/{scope}/view-as");
     let left = site.call(Method::DELETE, &leaves, Some(&admin), &[], None).await;
     assert_eq!(left.status, StatusCode::NO_CONTENT, "{}", left.body);
-    let acted = site.call(Method::POST, &action, Some(&admin), &[], Some(body)).await;
+    let acted = site
+        .call(Method::POST, &action, Some(&admin), &[], Some(body))
+        .await;
     assert_eq!(acted.status, StatusCode::OK, "{}", acted.body);
     site.drop().await;
 }
