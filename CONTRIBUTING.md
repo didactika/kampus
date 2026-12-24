@@ -34,10 +34,9 @@
 
 ## Toolchain
 
-Everything runs in containers: nothing but Git and Docker is needed on the host. The `rust` service of `compose.yaml` is a toolbox with the pinned toolchain (`rust-toolchain.toml`), `cargo deny` and `cargo audit`, next to PostgreSQL 17. It runs 16 tests at a time (`RUST_TEST_THREADS`), so one run needs about 50 connections; tests reach the development PostgreSQL (300 connections) through PgBouncer in session mode, which caps them at 200, so several runs can share it.
+Everything runs in containers: nothing but Git and Docker is needed on the host. The `rust` service of `compose.yaml` is a toolbox with the pinned toolchain (`rust-toolchain.toml`), `cargo deny` and `cargo audit`, next to PostgreSQL 17. It runs 16 tests at a time (`RUST_TEST_THREADS`), so one run needs about 50 connections; tests reach a PostgreSQL of their own (`test-postgres`, 300 connections) through PgBouncer in session mode, which caps them at 200, so several runs can share it. That server is disposable: it does not wait for the disk, and nothing of the local site is in it. `docker compose rm -sfv test-pgbouncer test-postgres` throws it away, and the next run starts a new one.
 
 ```bash
-docker compose up -d postgres                     # PostgreSQL 17 on localhost:55432 (kampus / kampus)
 docker compose run --rm rust cargo fmt --all
 docker compose run --rm rust cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 docker compose run --rm rust cargo test --workspace --all-features --locked
