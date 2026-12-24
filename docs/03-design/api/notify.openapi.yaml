@@ -7,7 +7,7 @@ info:
     (RN-152 to RN-155). Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/notify/inbox:
-    get: { summary: 'The inbox of the caller, newest first, with the count of unread', parameters: [{ name: unread, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
+    get: { summary: 'The inbox of the caller, newest first, with the count of unread and that of the conversations that hold a message not read, those silenced left out', parameters: [{ name: unread, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
   /api/v1/notify/inbox/{notification_id}/read:
     post: { summary: Mark a notification read, responses: { '200': { description: Marked } } }
   /api/v1/notify/inbox/read-all:

@@ -535,4 +535,25 @@ alter table {schema}.\"saved_search\" add constraint \"saved_search_sort_check\"
             reason: "the neutral schema has no check on the items of a list, and its exclusive arc needs one column set where a saved search may set none",
         },
     ],
+}, Step {
+    sequence: 6,
+    name: "the marks a person puts on their courses",
+    revert: &[],
+    action: None,
+    changes: &[Change::CreateTable(Table {
+        name: "course_mark",
+        columns: &[
+            Column::new("course_id", Type::Uuid),
+            Column::new("account_id", Type::Uuid),
+            Column::new("starred", Type::Boolean).default(ColumnDefault::Bool(false)),
+            Column::new("put_away", Type::Boolean).default(ColumnDefault::Bool(false)),
+        ],
+        primary_key: &["course_id", "account_id"],
+        foreign_keys: &[own(&["course_id"], "course", &["id"], OnDelete::Cascade), ACCOUNT],
+        indexes: &[Index {
+            columns: &["account_id"],
+            unique: false,
+        }],
+        ..Table::EMPTY
+    })],
 }];

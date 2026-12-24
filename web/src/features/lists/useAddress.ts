@@ -42,21 +42,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** `written("tab=people&q=ada", { q: "", status: "all" }, { q: "lin", status: "all" })`: an address with some values, leaving out the usual ones and keeping its other parameters. */
-export function written<K extends string>(address: string, usual: Readonly<Record<K, string>>, values: Readonly<Record<K, string>>): string {
-  const params = new URLSearchParams(address);
-  for (const name of Object.keys(usual) as K[]) {
-    if (values[name] === usual[name]) params.delete(name);
-    else params.set(name, values[name]);
-  }
-  return params.toString();
-}
-
-/** `readFrom("q=ada", { q: "", status: "all" })`: the values of an address, the usual ones where it says none. */
-export function readFrom<K extends string>(address: string, usual: Readonly<Record<K, string>>): Record<K, string> {
-  const params = new URLSearchParams(address);
-  return Object.fromEntries((Object.keys(usual) as K[]).map((name) => [name, params.get(name) ?? usual[name]])) as Record<K, string>;
-}
+import { readFrom, written } from "./address";
 
 /** `const [asked, ask] = useAddress(USUAL)`, with `USUAL` a constant such as `{ q: "", status: "all" }`; `ask({ q: "ada" })` changes some. */
 export function useAddress<K extends string>(usual: Readonly<Record<K, string>>): readonly [Readonly<Record<K, string>>, (change: Partial<Record<K, string>>) => void] {

@@ -277,3 +277,52 @@ async fn a_person_finds_whom_they_may_write_to_and_reads_the_names_of_those_they
     assert_eq!(names(&recipients(&site, &lea, "").await), NOBODY);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn the_inbox_tells_how_many_conversations_wait_to_be_read_and_leaves_the_muted_out() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.course(&admin).await;
+    let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
+    let (max_id, max) = site.learner(&admin, "max@example.org").await;
+    for account in [&lea_id, &max_id] {
+        site.enrol(&admin, &course, account, "learner").await;
+    }
+    let waiting = async |session: &str| {
+        site.done(session, Method::GET, "/notify/inbox?limit=1", None)
+            .await["unread_conversations"]
+            .clone()
+    };
+    assert_eq!(waiting(&lea).await, 0);
+    let opened = json!({ "kind": "direct", "account": lea_id });
+    let opened = site
+        .done(&max, Method::POST, "/notify/conversations", Some(opened))
+        .await;
+    let conversation = format!("/notify/conversations/{}", opened["id"].as_str().unwrap());
+    for text in ["Hello", "Are you there?"] {
+        let messages = format!("{conversation}/messages");
+        site.done(&max, Method::POST, &messages, Some(json!({ "body": text })))
+            .await;
+    }
+    assert_eq!(
+        waiting(&lea).await,
+        1,
+        "two messages of one conversation count once"
+    );
+    assert_eq!(
+        waiting(&max).await,
+        0,
+        "what a person writes does not wait for them"
+    );
+    let mute = format!("{conversation}/mute");
+    site.done(&lea, Method::PUT, &mute, Some(json!({ "muted": true })))
+        .await;
+    assert_eq!(waiting(&lea).await, 0);
+    site.done(&lea, Method::PUT, &mute, Some(json!({ "muted": false })))
+        .await;
+    assert_eq!(waiting(&lea).await, 1);
+    site.done(&lea, Method::POST, &format!("{conversation}/read"), None)
+        .await;
+    assert_eq!(waiting(&lea).await, 0);
+    site.drop().await;
+}

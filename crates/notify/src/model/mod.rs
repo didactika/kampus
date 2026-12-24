@@ -89,6 +89,8 @@ pub struct Inbox {
     pub notifications: Vec<Notification>,
     /// How many of all of them the person has not read.
     pub unread: i64,
+    /// How many of the conversations they take part in hold messages they have not read; those muted do not count.
+    pub unread_conversations: i64,
     /// Where the next page starts, when there is one.
     pub next: Option<NotificationId>,
 }

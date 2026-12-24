@@ -36,7 +36,7 @@
 //! `If-Match`, moved between sections of their course, and deleted to the recycle bin of their course,
 //! from where they are restored or removed for good when it expires.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use kampus_access::{Actor, ScopeId, ScopeKind};
 use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
@@ -152,6 +152,26 @@ impl Activities {
     pub async fn course_modules(&self, actor: &Actor, course: CourseId) -> Result<Vec<Module>> {
         let sections = self.courses.sections(actor, course).await?;
         self.modules_among(actor, &sections, false).await
+    }
+
+    /// The course modules of some courses the actor sees, each with its course, in a fixed number of queries.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn modules_of_courses(
+        &self,
+        actor: &Actor,
+        courses: &[CourseId],
+    ) -> Result<Vec<(CourseId, ModuleId)>> {
+        let sections = self.courses.sections_among(actor, courses).await?;
+        let course_of: HashMap<SectionId, CourseId> = sections.iter().map(|s| (s.id, s.course)).collect();
+        Ok(self
+            .modules_among(actor, &sections, false)
+            .await?
+            .iter()
+            .filter_map(|m| course_of.get(&m.section).map(|course| (*course, m.id)))
+            .collect())
     }
 
     /// The course modules the actor sees in some sections they see already, section by section as given: those shown,

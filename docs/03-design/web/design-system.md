@@ -136,7 +136,7 @@ A theme overrides any icon by name with the address of an image, drawn as a mask
 | Forms in dialogs | `FormDialog`: its title, what it is for, its fields and at its foot Cancel and the button that sends it, which Enter does too. While it is sent it stays open and is not sent twice; what the API says of a field shows under that field |
 | Cards of items | A grid of cards that open their item: a cover, its code and place ("CHE-132 · Chemistry"), its name, the start of its description and its facts (dates, language), with its state on the cover only when it is not the usual one. The same items can be shown as a list of rows (`ViewToggle`) |
 | Covers | `CoverArt`: an item without an image of its own gets a cover composed from the colour roles of the theme, chosen from its id (the same item always looks the same, neighbours differ), with an icon of its subject |
-| Welcome | The home opens with a band in the colours of the brand that greets the person and shows their figures at a glance, each a way into its page |
+| Welcome | The home opens with a band in the colours of the brand that greets the person and shows their figures at a glance (courses in progress, dates ahead and unread notifications), each a way into its page; whoever takes part in no course sees how much the catalogue holds |
 | Progress | `ProgressRing` for the whole (a course), a thin bar for its parts (a section) |
 | How many of a whole | `Tally`: a thin bar with its number beside it, one under another for the options of a question. One colour for all, since the length tells them apart and the text names them |
 | Wizards | A stepper and the step in a card, with Previous and Next at its foot |
