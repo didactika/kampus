@@ -65,10 +65,29 @@ export function pluginAbout(t: Translate, language: string, plugin: Pick<PluginI
 /** The name of a type of plugin. */
 export const typeName = (t: Translate, type: string): string => textOr(t, `plugins.type.${type}`, type);
 
-/** The icon of a plugin: its own, or the one of a plugin that brings none. */
-export function pluginIcon(plugin: Pick<PluginInfo, "component" | "icon">): string {
+/** The types in the order they are looked for; those that are not here go after them. */
+const TYPE_ORDER: readonly string[] = ["activity", "widget", "outline", "local"];
+
+/** The plugins of a type. */
+export interface TypeGroup {
+  readonly type: string;
+  readonly plugins: readonly PluginInfo[];
+}
+
+/** `byType(plugins)`: the plugins of each type, in the order they came, the types that are looked for the most first. */
+export function byType(plugins: readonly PluginInfo[]): readonly TypeGroup[] {
+  const place = (type: string) => (TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length);
+  const types = [...new Set(plugins.map((plugin) => plugin.type))].sort((a, b) => place(a) - place(b));
+  return types.map((type) => ({ type, plugins: plugins.filter((plugin) => plugin.type === type) }));
+}
+
+/** The name of the plugins of a type together. */
+export const typesName = (t: Translate, type: string): string => textOr(t, `plugins.types.${type}`, typeName(t, type));
+
+/** The icon of a plugin: the one it brings, the one it says of what it adds, or the one of a plugin that has none. */
+export function pluginIcon(plugin: Pick<PluginInfo, "component" | "icon"> & Partial<Pick<PluginInfo, "symbol">>): string {
   const own = `${plugin.component}.icon`;
-  return plugin.icon || iconOf(own) ? own : "extension";
+  return plugin.icon || iconOf(own) ? own : (plugin.symbol ?? "extension");
 }
 
 /** Where a plugin is in its life, as people are told. */

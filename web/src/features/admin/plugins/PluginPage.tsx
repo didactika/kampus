@@ -195,7 +195,6 @@ function Plugin({ plugin, tab, failures }: PluginPageProps) {
   return (
     <Stack spacing={3}>
       <PageHeader
-        back={{ href: "/admin/plugins", label: t("admin.page.plugins") }}
         title={name}
         lead={pluginAbout(t, language, plugin)}
         leading={<IconTile name={pluginIcon(plugin)} size="large" />}

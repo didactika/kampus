@@ -76,6 +76,14 @@ fn type_of(module: &Module) -> Option<&'static str> {
     })
 }
 
+/// The icon a plugin built with the campus declares for what it adds.
+fn symbol(module: &Module) -> Option<&'static str> {
+    let widget = module.widgets.first().map(|w| w.icon);
+    let activity = module.activity_types.first().map(|a| a.icon);
+    let outline = module.outlines.first().map(|o| o.icon);
+    widget.or(activity).or(outline).filter(|icon| !icon.is_empty())
+}
+
 /// A plugin built with the campus, as it is listed.
 fn native(module: &Module, plugin_type: &str) -> PluginInfo {
     PluginInfo {
@@ -92,6 +100,7 @@ fn native(module: &Module, plugin_type: &str) -> PluginInfo {
         name: BTreeMap::new(),
         about: BTreeMap::new(),
         icon: None,
+        symbol: symbol(module).map(str::to_owned),
     }
 }
 
@@ -157,6 +166,7 @@ impl Plugins {
             name: document(row, "names")?,
             about: document(row, "abouts")?,
             icon: document(row, "icon")?,
+            symbol: None,
             component,
         })
     }
