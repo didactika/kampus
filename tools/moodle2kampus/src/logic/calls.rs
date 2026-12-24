@@ -38,9 +38,9 @@
 use super::body::{Body, Done, Fields, Held, stop};
 use super::expr::short;
 use super::out::{ASKS, CHANGES, Out, PUBLISHES};
-use super::value::{Code, Fixed, How, Ty};
+use super::value::{Absent, Code, Fixed, How, Seen, Ty};
 use crate::model::{SettingKind, name};
-use crate::php::{Argument, Expr, ExprKind};
+use crate::php::{Argument, Expr, ExprKind, expressions_of};
 use crate::translate::events::field as payload_field;
 use crate::write::text::constant;
 
@@ -58,12 +58,33 @@ const NOTHING: &[&str] = &[
 /// Why a call is not read.
 const ARGUMENTS: &str = "it gives the arguments of a call in a way the converter does not read";
 
+/// Why the values of an expression are not worked out one after the other.
+pub(super) const MEANWHILE: &str = "it does something in the middle of an expression";
+
 /// The answer of a question, as a condition in one piece.
 fn question(text: &str) -> Code {
     Code {
         whole: true,
         ..Code::condition(text, format!("!{text}"))
     }
+}
+
+/// Whether some expressions only give values, so nothing is lost when they are not worked out.
+fn only_values(arguments: &[Argument]) -> bool {
+    let mut only = true;
+    for argument in arguments {
+        expressions_of(&argument.value, &mut |e| {
+            only &= !matches!(
+                e.kind,
+                ExprKind::Assign(..)
+                    | ExprKind::Step(..)
+                    | ExprKind::MethodCall(..)
+                    | ExprKind::StaticCall(..)
+                    | ExprKind::Unknown(..)
+            );
+        });
+    }
+    only
 }
 
 /// Whether an expression is the database of the platform.
@@ -93,10 +114,10 @@ impl Body<'_, '_> {
                     self.push(e, Out::Do(told))?;
                     Ok(true)
                 }
-                name => Ok(NOTHING.contains(&name)),
+                name => Ok(NOTHING.contains(&name) && only_values(arguments)),
             },
-            ExprKind::StaticCall(class, method, _) => {
-                Ok(method == "validate_context" || short(class) == "core_php_time_limit")
+            ExprKind::StaticCall(class, method, arguments) => {
+                Ok(method == "validate_context" || short(class) == "core_php_time_limit" && only_values(arguments))
             }
             ExprKind::MethodCall(object, method, arguments) => self.done_by(e, object, method, arguments),
             _ => Ok(false),
@@ -143,6 +164,9 @@ impl Body<'_, '_> {
         let Some(context) = arguments.get(1) else {
             return stop(e, "it asks for a permission without saying where");
         };
+        if arguments.len() > 3 {
+            return stop(e, "it asks for a permission in a way of its own");
+        }
         let Some(capability) = self.fixed_text(arguments, 0) else {
             return stop(e, "the permission it asks for is worked out while the code runs");
         };
@@ -186,7 +210,7 @@ impl Body<'_, '_> {
     /// The identifier of what is given: itself, or that of the row or the record.
     fn identified(e: &Expr, held: &Held) -> Done<Code> {
         let code = match held {
-            Held::Fields(fields) if !fields.unsure => match fields.get("id") {
+            Held::Fields(fields) => match fields.get("id") {
                 Some(Held::Value(code)) => code.clone(),
                 _ => return stop(e, "what it gives has no identifier"),
             },
@@ -213,7 +237,7 @@ impl Body<'_, '_> {
 
     /// Publishes an event.
     fn publish(&mut self, e: &Expr, event: usize, fields: &Fields) -> Done<String> {
-        if fields.unsure {
+        if !fields.sure() {
             return stop(e, "what an event carries depends on a condition");
         }
         let Some(declared) = self.program.model.events.get(event) else {
@@ -243,9 +267,15 @@ impl Body<'_, '_> {
                         carried.push((payload_field(key), self.settle(e, held, None)?));
                     }
                 }
-                "contextid" | "courseid" | "userid" | "anonymous" => {}
+                "contextid" if fields.get("context").is_none() => {
+                    return stop(e, "an event says where it happens by a number");
+                }
+                "contextid" | "courseid" | "anonymous" => {}
                 other => return stop(e, format!("an event is given `{other}`")),
             }
+        }
+        if let Some((name, _)) = carried.iter().find(|(name, _)| !declared.fields.contains(name)) {
+            return stop(e, format!("an event carries `{name}`, which it does not declare"));
         }
         let payload: Vec<String> = declared
             .fields
@@ -281,7 +311,7 @@ impl Body<'_, '_> {
 
     /// Sends a notification.
     fn tell(&mut self, e: &Expr, fields: &Fields) -> Done<String> {
-        if fields.unsure {
+        if !fields.sure() {
             return stop(e, "what a notification says depends on a condition");
         }
         let kind = match fields.get("name") {
@@ -359,7 +389,17 @@ impl Body<'_, '_> {
                 return Ok(Some(Held::Event(event, Fields::default())));
             };
             return match self.hold(&given.value, None)? {
-                Held::Fields(fields) => Ok(Some(Held::Event(event, fields))),
+                Held::Fields(mut fields) => {
+                    if let Some(who) = fields.get("userid") {
+                        let is_actor =
+                            matches!(who, Held::Value(code) if code.text.starts_with("person("));
+                        if !is_actor {
+                            return stop(e, "an event says that somebody else did it");
+                        }
+                        fields.list.retain(|(name, _)| name != "userid");
+                    }
+                    Ok(Some(Held::Event(event, fields)))
+                }
                 Held::Value(code) if super::filter::is_empty(&code) => {
                     Ok(Some(Held::Event(event, Fields::default())))
                 }
@@ -388,7 +428,9 @@ impl Body<'_, '_> {
             ("context_system" | "context\\system", "instance") => {
                 Ok(Code::free(format!("{ASKS}self.platform().await?"), Ty::Scope))
             }
-            ("core_text", "strtolower" | "strtoupper") => self.call(e, method, arguments),
+            ("core_text", "strtolower" | "strtoupper") => {
+                self.language(e, &format!("mb_{method}"), arguments)
+            }
             _ => stop(e, format!("it uses `{}::{method}` of the platform", short(class))),
         }
     }
@@ -398,6 +440,13 @@ impl Body<'_, '_> {
         let Some(course) = arguments.first() else {
             return stop(e, "it looks for a course without saying which");
         };
+        let must = arguments
+            .iter()
+            .skip(1)
+            .all(|a| matches!(&a.value.kind, ExprKind::Const(name) if name == "MUST_EXIST"));
+        if !must {
+            return stop(e, "it looks for a course that may not be there");
+        }
         if !self.program.model.needs_courses() {
             return stop(e, "it uses courses, and nothing the plugin declares is of one");
         }
@@ -470,6 +519,8 @@ impl Body<'_, '_> {
         if arguments.iter().any(|a| a.spread || a.name.is_some()) {
             return stop(e, ARGUMENTS);
         }
+        let before = self.out.len();
+        let of = self.program.owns[own].class;
         let mut given = Vec::new();
         if signature.actor {
             given.push("actor".to_owned());
@@ -484,9 +535,15 @@ impl Body<'_, '_> {
                     } else {
                         self.settle(argument, &held, Some(&parameter.ty))?
                     };
+                    let is_yes_or_no = parameter.ty == Ty::Bool && parameter.seen.exact;
+                    let value = if is_yes_or_no && value.ty == Ty::Int {
+                        self.truth_value(argument)?
+                    } else {
+                        value
+                    };
                     (argument, value)
                 }
-                (None, Some(default)) => match (self.program.fixed(self.class, default), &default.kind) {
+                (None, Some(default)) => match (self.program.fixed(of, default), &default.kind) {
                     (Some(fixed), _) => (e, Code::fixed(fixed)),
                     (None, ExprKind::Array(items)) if items.is_empty() => {
                         (e, Code::lent("&[]", parameter.ty.clone()))
@@ -495,7 +552,17 @@ impl Body<'_, '_> {
                 },
                 (None, None) => return stop(e, "a call gives fewer values than the function takes"),
             };
-            given.push(self.fitted(at, &value, &parameter.ty)?.lend());
+            let value = self.fitted(at, &value, &parameter.ty)?;
+            if matches!(parameter.ty, Ty::Opt(_)) && !parameter.seen.absent.takes(value.seen().absent) {
+                return stop(
+                    at,
+                    format!("`{}` tells nothing, no and zero apart, and it is given another one", signature.name),
+                );
+            }
+            given.push(value.lend());
+        }
+        if self.out.len() != before {
+            return stop(e, MEANWHILE);
         }
         self.errors.extend(signature.errors.iter().cloned());
         if !signature.whole {
@@ -521,7 +588,7 @@ impl Body<'_, '_> {
         Ok(if signature.answers == Ty::Bool {
             question(&text)
         } else {
-            Code::free(text, signature.answers.clone())
+            Code::free(text, signature.answers.clone()).with(signature.seen)
         })
     }
 
@@ -535,7 +602,7 @@ impl Body<'_, '_> {
         }
         match function {
             "isset" | "empty" | "is_null" => self.truth_value(e),
-            "time" if arguments.is_empty() => Ok(Code::free("self.now()", Ty::Instant)),
+            "time" if arguments.is_empty() => Ok(Code::free("self.now()", Ty::Instant).exact()),
             "has_capability" => Ok(question(&self.permission(e, arguments, "may")?)),
             "get_config" => self.setting(e, arguments),
             "get_string" => self.text(e, arguments),
@@ -622,11 +689,15 @@ impl Body<'_, '_> {
             "{ASKS}self.{reads}(crate::settings::campus::{}, {scope}).await?",
             constant(&setting.name)
         );
-        Ok(if ty == Ty::Bool {
+        let code = if ty == Ty::Bool {
             question(&text)
         } else {
             Code::free(text, ty)
-        })
+        };
+        Ok(code.with(Seen {
+            absent: Absent::Several,
+            ..Seen::default()
+        }))
     }
 
     /// The key of a text of the plugin.
@@ -656,33 +727,36 @@ impl Body<'_, '_> {
     /// A function of the language.
     fn language(&mut self, e: &Expr, function: &str, arguments: &[Argument]) -> Done<Code> {
         let mut values = Vec::with_capacity(arguments.len());
+        let before = self.out.len();
         for argument in arguments {
             values.push(self.value(&argument.value)?);
         }
+        if self.out.len() != before && values.len() > 1 {
+            return stop(e, MEANWHILE);
+        }
         let types: Vec<Ty> = values.iter().map(|v| v.ty.clone()).collect();
-        let text = |code: String| Ok(Code::free(code, Ty::Text));
+        let text = |code: String| Ok(Code::free(code, Ty::Text).exact());
+        let not_empty = |value: &Code| matches!(&value.fixed, Some(Fixed::Text(text)) if !text.is_empty());
         match (function, types.as_slice()) {
             ("trim", [Ty::Text]) => {
-                let trimmed = format!("{}.trim()", values[0].piece());
+                let trimmed = format!("trimmed({})", values[0].lend());
                 if values[0].how == How::Free {
                     text(trimmed + ".to_owned()")
                 } else {
-                    Ok(Code::lent(trimmed, Ty::Text))
+                    Ok(Code::lent(trimmed, Ty::Text).exact())
                 }
             }
-            ("strtolower" | "mb_strtolower", [Ty::Text]) => {
-                text(format!("{}.to_lowercase()", values[0].piece()))
-            }
-            ("strtoupper" | "mb_strtoupper", [Ty::Text]) => {
-                text(format!("{}.to_uppercase()", values[0].piece()))
-            }
+            ("strtolower", [Ty::Text]) => text(format!("{}.to_ascii_lowercase()", values[0].piece())),
+            ("strtoupper", [Ty::Text]) => text(format!("{}.to_ascii_uppercase()", values[0].piece())),
+            ("mb_strtolower", [Ty::Text]) => text(format!("{}.to_lowercase()", values[0].piece())),
+            ("mb_strtoupper", [Ty::Text]) => text(format!("{}.to_uppercase()", values[0].piece())),
             ("count" | "sizeof", [Ty::List(_)]) => {
-                Ok(Code::free(format!("count({})", values[0].lend()), Ty::Int))
+                Ok(Code::free(format!("count({})", values[0].lend()), Ty::Int).exact())
             }
             ("implode" | "join", [Ty::Text, Ty::List(of)]) if **of == Ty::Text => {
                 text(format!("{}.join({})", values[1].piece(), values[0].lend()))
             }
-            ("explode", [Ty::Text, Ty::Text]) => Ok(Code::free(
+            ("explode", [Ty::Text, Ty::Text]) if not_empty(&values[0]) => Ok(Code::free(
                 format!(
                     "{}.split({}).map(ToOwned::to_owned).collect::<Vec<String>>()",
                     values[1].piece(),
@@ -690,7 +764,7 @@ impl Body<'_, '_> {
                 ),
                 Ty::List(Box::new(Ty::Text)),
             )),
-            ("str_replace", [Ty::Text, Ty::Text, Ty::Text]) => text(format!(
+            ("str_replace", [Ty::Text, Ty::Text, Ty::Text]) if not_empty(&values[0]) => text(format!(
                 "{}.replace({}, {})",
                 values[2].piece(),
                 values[0].lend(),
@@ -703,11 +777,18 @@ impl Body<'_, '_> {
                     values[first].ty.clone(),
                 ))
             }
-            ("in_array", [needle, Ty::List(of), ..]) if *needle == **of && of.is_copy() => Ok(question(
+            ("in_array", [needle, Ty::List(of)]) if *needle == **of && of.is_copy() => Ok(question(
                 &format!("{}.contains(&{})", values[1].piece(), values[0].piece()),
             )),
-            ("array_values", [Ty::List(_)]) => Ok(values.remove(0)),
-            ("array_keys", [Ty::List(of)]) if matches!(**of, Ty::Row(_)) => Ok(Code::free(
+            ("array_values", [Ty::List(_)]) => {
+                let list = values.remove(0);
+                let seen = Seen {
+                    keyed: false,
+                    ..list.seen()
+                };
+                Ok(list.with(seen))
+            }
+            ("array_keys", [Ty::List(of)]) if matches!(**of, Ty::Row(_)) && values[0].seen().keyed => Ok(Code::free(
                 format!(
                     "{}.iter().map(|row| row.id).collect::<Vec<Uuid>>()",
                     values[0].piece()
@@ -716,13 +797,14 @@ impl Body<'_, '_> {
             )),
             ("reset" | "current", [Ty::List(of)]) if !of.is_open() => {
                 let ty = Ty::Opt(of.clone());
-                Ok(if values[0].how == How::Free {
+                let first = if values[0].how == How::Free {
                     Code::free(format!("{}.into_iter().next()", values[0].piece()), ty)
                 } else if of.is_copy() {
                     Code::free(format!("{}.first().copied()", values[0].piece()), ty)
                 } else {
                     Code::lent(format!("{}.first()", values[0].piece()), ty)
-                })
+                };
+                Ok(first.missing(Absent::False))
             }
             _ => stop(e, format!("it uses `{function}` of the language")),
         }

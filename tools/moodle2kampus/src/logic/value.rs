@@ -104,6 +104,21 @@ impl Ty {
         }
     }
 
+    /// What is known of a field of the messages, which has the type it says.
+    pub(super) fn seen_of_field(field: &Field) -> Seen {
+        use serde_json::Value;
+        let absent = match &field.default {
+            None | Some(Value::Null) => Absent::Null,
+            Some(Value::Number(number)) if number.as_f64() == Some(0.0) => Absent::Zero,
+            Some(Value::String(text)) if text.is_empty() => Absent::Zero,
+            Some(_) => Absent::Several,
+        };
+        Seen {
+            absent: if field.optional { absent } else { Absent::Never },
+            ..Seen::EXACT
+        }
+    }
+
     /// Whether a value is copied when it is used.
     pub(super) fn is_copy(&self) -> bool {
         match self {
@@ -322,7 +337,7 @@ pub(super) struct Code {
     /// The course a scope is of.
     pub(super) course: Option<Box<Code>>,
     /// What is known of it besides its type.
-    seen: Seen,
+    pub(super) seen: Seen,
 }
 
 impl Code {
@@ -412,6 +427,15 @@ impl Code {
         self.with(seen)
     }
 
+    /// What is known of it once a variable has it: a row somebody else holds is not only its own.
+    pub(super) fn given(&self) -> Seen {
+        let seen = self.seen();
+        Seen {
+            lone: seen.lone && self.how == How::Free,
+            ..seen
+        }
+    }
+
     /// What is known of it besides its type.
     pub(super) fn seen(&self) -> Seen {
         let absent = match (self.seen.absent, &self.ty) {
@@ -489,7 +513,8 @@ pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
     let absent = match (&value.ty, &value.fixed) {
         (Ty::Bool, _) if done.text == "None" => Absent::False,
         (Ty::Int, _) if done.text == "None" => Absent::Zero,
-        _ => seen.absent,
+        (Ty::Opt(_) | Ty::Null, _) => seen.absent,
+        _ => Absent::Never,
     };
     let inner = |ty: &Ty| match ty {
         Ty::Opt(inner) => simple(inner),

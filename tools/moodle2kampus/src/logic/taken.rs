@@ -36,7 +36,7 @@
 //! names of its parameters.
 
 use super::body::Held;
-use super::value::{Code, Ty};
+use super::value::{Absent, Code, Seen, Ty};
 use super::{Program, parameter_name};
 use crate::model::name;
 use crate::php::{Expr, ExprKind, Function, expressions};
@@ -48,6 +48,8 @@ pub(super) struct Parameter {
     pub(super) name: String,
     /// Its type.
     pub(super) ty: Ty,
+    /// What is known of it.
+    pub(super) seen: Seen,
     /// Its value when nobody gives it.
     pub(super) default: Option<Expr>,
     /// Whether it was a whole record and only its identifier is taken now.
@@ -60,7 +62,10 @@ pub(super) struct Parameter {
 const THINGS: &[&str] = &["user", "course", "cm", "group", "cohort"];
 
 /// The names the code of every function may use.
-const TAKEN: &[&str] = &["actor", "asked", "event", "tx", "kept", "row", "self"];
+const TAKEN: &[&str] = &[
+    "actor", "asked", "between", "carried", "count", "event", "filled", "kept", "later", "only", "person", "row",
+    "self", "trimmed", "tx",
+];
 
 /// Why a function cannot be written with what it takes.
 pub(super) fn refused(function: &Function) -> Option<&'static str> {
@@ -71,6 +76,11 @@ pub(super) fn refused(function: &Function) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// Whether a declared type is one PHP makes a value have.
+pub(super) fn is_simple(ty: &str) -> bool {
+    matches!(ty, "int" | "string" | "float" | "bool")
 }
 
 /// The type a function says it answers, when it says it.
@@ -89,6 +99,17 @@ pub(super) fn answers(function: &Function) -> Option<Ty> {
         "int" | "integer" => Some(Ty::Int),
         _ => None,
     }
+}
+
+/// What a parameter has when it is given nothing, from the type it says and its default.
+fn absent(said: &str, default: Option<&super::Fixed>) -> Absent {
+    let nothing = said.starts_with('?') || said.split('|').any(|t| t.trim().eq_ignore_ascii_case("null"));
+    let given = match default {
+        Some(super::Fixed::Null) => Absent::Null,
+        Some(super::Fixed::Int(0)) => Absent::Zero,
+        _ => Absent::Never,
+    };
+    if nothing { given.or(Absent::Null) } else { given }
 }
 
 /// Whether a function only reads the identifier of a variable, whatever it does with it.
@@ -119,6 +140,13 @@ impl Program<'_> {
                 (Some(ty), Some(told)) if ty == "array" && told.ends_with("[]") => told,
                 (ty, told) => ty.or(told).unwrap_or_default(),
             };
+            let declared = parameter.ty.as_deref().unwrap_or_default();
+            let default = parameter.default.as_ref().and_then(|d| self.fixed(None, d));
+            let seen = Seen {
+                absent: absent(&said, default.as_ref()),
+                exact: is_simple(declared.trim_start_matches('?')),
+                ..Seen::default()
+            };
             let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
             let mut named = parameter_name(&parameter.name, &ty);
             while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {
@@ -130,6 +158,14 @@ impl Program<'_> {
                 } else {
                     Code::lent(named.clone(), ty.clone())
                 };
+                let code = if matches!(ty, Ty::Opt(_)) {
+                    code.with(seen)
+                } else {
+                    code.with(Seen {
+                        absent: Absent::Never,
+                        ..seen
+                    })
+                };
                 let held = if thing {
                     Held::Thing(code)
                 } else {
@@ -140,6 +176,7 @@ impl Program<'_> {
             parameters.push(Parameter {
                 name: named,
                 ty,
+                seen,
                 default: parameter.default.clone(),
                 thing,
                 position,

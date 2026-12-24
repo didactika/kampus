@@ -47,6 +47,8 @@ mod condition;
 mod data;
 mod expr;
 mod filter;
+mod known;
+mod objects;
 mod out;
 mod taken;
 mod told;
@@ -58,13 +60,13 @@ use std::rc::Rc;
 use crate::analysis::{Analysis, Parsed};
 use crate::equivalence::Table as Equivalences;
 use crate::model::{
-    Caller, ColumnKind, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
+    Caller, ColumnKind, Emptied, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
 };
 use crate::php::{Block, ClassDecl, Expr, ExprKind, Function, Resolver, Value};
 use body::{Body, Held};
 use out::{Out, Writing};
 use taken::Parameter;
-use value::{Code, Fixed, How, Ty, fit};
+use value::{Absent, Code, Fixed, How, Seen, Ty, fit};
 
 pub(crate) use out::outside;
 pub(crate) use value::row_type;
@@ -114,6 +116,8 @@ struct Signature {
     parameters: Vec<Parameter>,
     /// What it answers.
     answers: Ty,
+    /// What is known of what it answers.
+    seen: Seen,
     /// Whether it belongs to the service.
     receiver: bool,
     /// Whether it asks who asks.
@@ -158,8 +162,8 @@ struct Program<'m> {
     equivalences: &'m Equivalences,
     /// Its tables as they are now.
     tables: Vec<Table>,
-    /// Its constants outside classes.
-    constants: BTreeMap<String, Fixed>,
+    /// Its constants outside classes; none for one that is worked out or that has several values.
+    constants: BTreeMap<String, Option<Fixed>>,
     /// Its classes, by name in lower case.
     classes: BTreeMap<String, &'m ClassDecl>,
     /// Its functions.
@@ -237,12 +241,17 @@ impl<'m> Program<'m> {
         for file in parsed.php.values() {
             let mut resolver = Resolver::default();
             resolver.follow(&file.statements);
-            constants.extend(
-                resolver
-                    .constants
-                    .iter()
-                    .filter_map(|(name, value)| Some((name.clone(), known(value)?))),
-            );
+            for (name, value) in &resolver.constants {
+                let value = known(value);
+                constants
+                    .entry(name.clone())
+                    .and_modify(|before| {
+                        if *before != value {
+                            *before = None;
+                        }
+                    })
+                    .or_insert(value);
+            }
             for class in &file.classes {
                 classes
                     .entry(class.full_name.to_ascii_lowercase())
@@ -374,7 +383,7 @@ impl<'m> Program<'m> {
             ExprKind::Text(value) => Some(Fixed::Text(value.clone())),
             ExprKind::Const(name) => {
                 let short = name.rsplit('\\').next().unwrap_or(name);
-                self.constants.get(short).cloned()
+                self.constants.get(short).cloned().flatten()
             }
             ExprKind::ClassConst(of, name) => {
                 if of.eq_ignore_ascii_case("static")
@@ -445,6 +454,48 @@ impl<'m> Program<'m> {
         self.columns(table)
             .find(|(s, ..)| *s == source)
             .map(|(_, name, ty)| (name.to_owned(), ty))
+    }
+
+    /// What a column by the name it had was when it had no value.
+    fn emptied(&self, table: &str, source: &str) -> Absent {
+        let found = self
+            .tables
+            .iter()
+            .filter(|t| t.name == table)
+            .flat_map(|t| &t.columns)
+            .find(|c| c.source == source);
+        match found {
+            Some(column) if !column.nullable => Absent::Never,
+            Some(column) => match column.emptied {
+                Emptied::Null => Absent::Null,
+                Emptied::Zero => Absent::Zero,
+                Emptied::Either => Absent::Several,
+            },
+            None => Absent::Several,
+        }
+    }
+
+    /// What is known of a column that is read: only a text has there the type it had in the plugin, where the database
+    /// gave the numbers as texts or as numbers.
+    fn read(&self, table: &str, source: &str) -> Seen {
+        let is_text = self
+            .column(table, source)
+            .is_some_and(|(_, ty)| matches!(ty, Ty::Text) || matches!(ty, Ty::Opt(of) if *of == Ty::Text));
+        Seen {
+            absent: self.emptied(table, source),
+            exact: is_text,
+            ..Seen::default()
+        }
+    }
+
+    /// Whether some columns with one value each are those of one row at most.
+    fn is_one(&self, table: &str, columns: &[String]) -> bool {
+        columns.iter().any(|c| c == "id")
+            || self.tables.iter().filter(|t| t.name == table).any(|t| {
+                t.unique
+                    .iter()
+                    .any(|unique| !unique.is_empty() && unique.iter().all(|c| columns.contains(c)))
+            })
     }
 
     /// The type of a column by the name it has now.
@@ -730,6 +781,11 @@ impl<'m> Program<'m> {
                 .or_else(|| fields.get(position));
             if let Some(field) = field {
                 let held = Code::held(format!("asked.{}", field.name), Ty::of_field(field, true));
+                let mut seen = Ty::seen_of_field(field);
+                if !matches!(held.ty, Ty::Opt(_)) {
+                    seen.absent = Absent::Never;
+                }
+                let held = held.with(seen);
                 given.push((parameter.name.clone(), Held::Value(held)));
             }
         }
@@ -803,7 +859,7 @@ impl<'m> Program<'m> {
         let mut answers = Vec::new();
         out::answers(&body.out, &mut answers);
         Run {
-            changes: body.types.iter().map(|(_, changes)| *changes).collect(),
+            changes: body.types.iter().map(|slot| slot.changes).collect(),
             out: body.out,
             stop,
             marks,
@@ -818,6 +874,10 @@ impl<'m> Program<'m> {
         let function = self.owns[own].function;
         let (parameters, given) = self.taken(function);
         let said = taken::answers(function);
+        let declares = function
+            .returns
+            .as_deref()
+            .is_some_and(|ty| taken::is_simple(ty.trim_start_matches('?')));
         let mut frame = Frame {
             given,
             wanted: match &said {
@@ -861,6 +921,18 @@ impl<'m> Program<'m> {
             ));
         }
         let answers = answers.unwrap_or(Ty::Json);
+        let seen = run
+            .answers
+            .iter()
+            .flatten()
+            .map(Code::seen)
+            .reduce(Seen::or)
+            .unwrap_or_default();
+        let seen = Seen {
+            exact: seen.exact || declares,
+            lone: seen.lone && !parameters.iter().any(|p| matches!(p.ty, Ty::Row(_) | Ty::List(_))),
+            ..seen
+        };
         let writes = run.writes;
         let errors = run.errors.clone();
         let every: Vec<Taken> = parameters
@@ -880,6 +952,7 @@ impl<'m> Program<'m> {
             name: piece.name.clone(),
             parameters,
             answers,
+            seen,
             receiver: logic.receiver,
             actor: logic.actor,
             awaits: logic.awaits,

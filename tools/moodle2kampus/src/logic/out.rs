@@ -393,6 +393,16 @@ pub(super) fn uses(code: &str, name: &str) -> bool {
     names(code).contains(&name)
 }
 
+/// Whether some code uses what a name holds, and not a field that is called the same.
+pub(super) fn rests_on(code: &str, name: &str) -> bool {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    code.match_indices(name).any(|(at, _)| {
+        let before = &code[..at];
+        let of_another = before.ends_with('.') && !before.ends_with("..");
+        !of_another && !before.ends_with(is_name) && !code[at + name.len()..].starts_with(is_name)
+    })
+}
+
 /// Whether some code may fail or wait, so it is kept even when nobody uses its value.
 fn acts(code: &str) -> bool {
     may_fail(code) || awaits(code) || code.contains([READS, WRITES, PUBLISHES, ASKS, CHANGES])

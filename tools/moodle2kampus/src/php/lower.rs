@@ -39,7 +39,7 @@ use tree_sitter::{Node, Parser};
 use super::text::{double_quoted, integer, single_quoted};
 use super::{
     Argument, ArrayItem, Block, ClassDecl, ClassKind, Closure, Constant, DocBlock, Expr, ExprKind, Function,
-    If, Import, Parameter, Part, PhpFile, Property, Span, Stmt, StmtKind, Visibility,
+    If, Import, Parameter, Part, PhpFile, Property, SHARES, Span, Stmt, StmtKind, Visibility,
 };
 
 /// How deep the code of a file may nest before the rest is left unread.
