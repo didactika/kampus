@@ -73,7 +73,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/accounts/{id}/profile", get(profile).put(update_profile))
         .route("/me/preferences", get(preferences).patch(set_preferences))
         .route("/scopes/{scope}/system-groups", get(groups).post(create_group))
-        .route("/system-groups/{id}", get(group))
+        .route("/system-groups/{id}", get(group).delete(delete_group))
         .route("/system-groups/{id}/members", get(members))
         .route(
             "/system-groups/{id}/members/{account}",
@@ -137,6 +137,11 @@ const USERS: &[Operation] = &[
     .body::<GroupBody>()
     .creates::<Identified<GroupId>>(),
     Operation::get("/system-groups/{id}", "A system group").returns::<SystemGroup>(),
+    Operation::delete(
+        "/system-groups/{id}",
+        "Delete a system group with its memberships",
+    )
+    .no_content(),
     Operation::get("/system-groups/{id}/members", "The members of a system group").returns::<Vec<Member>>(),
     Operation::put("/system-groups/{id}/members/{account}", "Add a member by hand").no_content(),
     Operation::delete("/system-groups/{id}/members/{account}", "Remove a member").no_content(),
@@ -371,6 +376,18 @@ async fn group(
     let group: GroupId = id(&group)?;
     managing(&shared, &caller, group).await?;
     Ok(Json(shared.users()?.group(group).await?).into_response())
+}
+
+/// Deletes a system group.
+async fn delete_group(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(group): Path<String>,
+) -> ApiResult<StatusCode> {
+    let group: GroupId = id(&group)?;
+    let actor = managing(&shared, &caller, group).await?;
+    shared.users()?.delete_group(actor, group).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The members of a system group.
