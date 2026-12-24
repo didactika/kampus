@@ -35,9 +35,13 @@
 //! The jobs of enrolment, run by the task runner: system group instances kept in step with their groups,
 //! the expiry rule applied to ended enrolments, and the old attempts with keys deleted.
 
+use kampus_common::Error;
 use kampus_module::{JobDeclaration, JobFuture, JobRun, ScheduleDeclaration};
 
 use crate::Enrol;
+
+/// The job that brings one instance in step with its group: when it is added, and when it is changed while enabled.
+pub const SYNC_INSTANCE: &str = "enrol.sync_instance";
 
 /// The jobs of enrolment.
 pub const JOBS: &[JobDeclaration] = &[
@@ -49,6 +53,15 @@ pub const JOBS: &[JobDeclaration] = &[
         timeout_seconds: 1800,
         concurrency: Some("all"),
         run: run_sync,
+    },
+    JobDeclaration {
+        code: SYNC_INSTANCE,
+        summary: "Bring the enrolments of one system group instance in step with its group",
+        max_attempts: 5,
+        backoff_seconds: 60,
+        timeout_seconds: 1800,
+        concurrency: Some("instance"),
+        run: run_sync_instance,
     },
     JobDeclaration {
         code: "enrol.run_expiry",
@@ -94,6 +107,23 @@ fn run_sync(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         run.services.service::<Enrol>()?.sync_all().await?;
         Ok(())
+    })
+}
+
+/// Runs the sync of the instance of a job.
+fn run_sync_instance(run: JobRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        // Without an instance there is nothing to bring in step.
+        let Some(instance) = run.payload.get("instance").filter(|i| !i.is_null()) else {
+            return Ok(());
+        };
+        let instance = serde_json::from_value(instance.clone())
+            .map_err(|_| Error::validation("enrol.job_invalid", vec![]))?;
+        run.services
+            .service::<Enrol>()?
+            .sync_queued(instance)
+            .await
+            .map(drop)
     })
 }
 
