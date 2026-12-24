@@ -19,11 +19,19 @@ Design: [README](../../../03-design/use-cases/installPlugin/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| Plugin installer | service | `crates/plugins/src/service/install.rs` | no (to build) |
-| `/api/v1/plugins/plugins` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` | no (to build) |
+| Taking a package | service | `crates/plugins/src/service/upload.rs` | yes |
+| Granting it | service | `crates/plugins/src/service/grant.rs` | yes |
+| Its tables | service | `crates/plugins/src/service/migrate.rs` | yes |
+| Trusted publishers | service | `crates/plugins/src/service/publisher.rs` | yes |
+| The plugins of a process | service | `crates/plugins/src/service/load.rs` | yes |
+| `/api/v1/plugins/packages`, `/api/v1/plugins/installations/{component}/grant` | API endpoints | `crates/plugins/src/http/mod.rs` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
-| Unit and integration tests of the module | RN-203 to RN-207 | `crates/plugins/tests/` | planned |
+| a_plugin_is_installed_once_its_publisher_is_trusted_and_what_it_asks_for_is_granted | RN-203, RN-204, RN-205, RN-207 | `crates/server/tests/integration/plugins.rs` | pass |
+| only_whoever_manages_plugins_reaches_them | `plugins.manage` | `crates/server/tests/integration/plugins.rs` | pass |
+| a_plugin_cannot_take_the_place_of_another_publisher_nor_lose_its_signature | RN-203 | `crates/server/tests/integration/plugins.rs` | pass |
+| a_name_of_the_build_is_nobody_elses | RN-204 | `crates/server/tests/integration/plugins.rs` | pass |
+| the_campus_answers_a_plugin_as_whoever_it_works_for_would_be_answered | RN-206 | `crates/server/tests/integration/plugins.rs` | pass |
