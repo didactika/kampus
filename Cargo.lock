@@ -2324,6 +2324,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-activity-checklist"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-module",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-cache"
 version = "0.1.0"
 dependencies = [
@@ -2596,6 +2610,31 @@ dependencies = [
  "kampus-common",
  "kampus-db",
  "kampus-module",
+]
+
+[[package]]
+name = "kampus-local-loans"
+version = "1.2.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "kampus-access",
+ "kampus-cache",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-identity",
+ "kampus-local",
+ "kampus-module",
+ "kampus-notify",
+ "kampus-settings",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "uuid",
 ]
 
 [[package]]
@@ -3159,6 +3198,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-widget-notice"
+version = "2.0.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-widget",
+]
+
+[[package]]
 name = "kampus-widget-notifications"
 version = "0.1.0"
 dependencies = [
@@ -3496,10 +3545,12 @@ name = "moodle2kampus"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "kampus-plugin-host",
  "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "toml",
  "tree-sitter",
  "tree-sitter-php",
