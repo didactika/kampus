@@ -243,7 +243,7 @@ impl Files {
         .map_err(kampus_db::classify)?
         .rows_affected();
         if done > 0 {
-            self.use_blob_in(&mut tx, blob).await?;
+            self.use_blobs_in(&mut tx, &[blob]).await?;
             let mut event = kampus_events::Publish::new(
                 crate::events::CONVERTED,
                 Some(conversion),

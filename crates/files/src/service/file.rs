@@ -33,12 +33,12 @@
 // ------------------------------------------------------------------------------
 
 //! Files and their owners: a file is readable exactly when its owner is, which the module that declares
-//! its area answers; until a module attaches it, only its uploader reads it. Modules attach and detach
-//! files inside the transaction that links them to their records, and the count of the uses of the content
-//! moves in that same transaction.
+//! its area answers; until a module attaches it, only its uploader reads it. Modules detach files inside the
+//! transaction that unlinks them from their records, and the count of the uses of the content moves in that same
+//! transaction.
 
 use kampus_access::Actor;
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, Result};
 use kampus_module::{FileRead, ServiceContext};
 use serde_json::json;
 use sqlx::{PgConnection, Row};
@@ -130,63 +130,6 @@ impl Files {
         }
     }
 
-    /// Attaches a file of an area to the record of the calling module that owns it, in the transaction that
-    /// links them; only the uploader's own files, when one is given.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an unknown file or one of someone else, `validation` (`files.area_mismatch`) for a
-    /// file of another area, `conflict` (`files.already_attached`), or `too_large` (`files.quota_exceeded`) when it no
-    /// longer fits a quota.
-    pub async fn attach_in(
-        &self,
-        conn: &mut PgConnection,
-        id: FileId,
-        area: &str,
-        uploader: Option<uuid::Uuid>,
-    ) -> Result<File> {
-        let row = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} f where f.id = $1 for update",
-            self.table("file")
-        )))
-        .bind(id.as_uuid())
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?
-        .ok_or_else(|| Error::not_found("files.file_not_found"))?;
-        let found = file(&row);
-        if uploader.is_some() && uploader != found.uploader {
-            return Err(Error::not_found("files.file_not_found"));
-        }
-        if found.area != area {
-            return Err(
-                Error::validation("files.area_mismatch", vec![FieldError::new("file", "area")])
-                    .with_param("area", area.to_owned()),
-            );
-        }
-        if found.attached {
-            return Err(Error::conflict("files.already_attached"));
-        }
-        sqlx::query(sql(format!(
-            "update {} set attached = true where id = $1",
-            self.table("file")
-        )))
-        .bind(id.as_uuid())
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        self.count_in(conn, found.scope, found.uploader, found.size)
-            .await?;
-        let attached = File {
-            attached: true,
-            ..found
-        };
-        let payload = json!({ "file": attached.id, "area": attached.area });
-        self.publish_in(conn, crate::events::ATTACHED, &attached, payload)
-            .await?;
-        Ok(attached)
-    }
-
     /// Detaches a file from its owner, which deletes it, in the transaction that unlinks them; content no
     /// file uses any more goes to the trash.
     ///
@@ -217,50 +160,6 @@ impl Files {
 }
 
 impl Files {
-    /// Copies an attached file as a file of its own, attached at once and counted in the quotas of a scope,
-    /// sharing the content: for a module that copies what owns the file.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an unknown file, `conflict` (`files.not_attached`) for one nobody attached,
-    /// `too_large` (`files.quota_exceeded`) when the copy no longer fits.
-    pub async fn copy_attached_in(
-        &self,
-        conn: &mut PgConnection,
-        id: FileId,
-        scope: kampus_access::ScopeId,
-    ) -> Result<File> {
-        let source = self.stored_in(&mut *conn, id).await?;
-        if !source.attached {
-            return Err(Error::conflict("files.not_attached"));
-        }
-        let (copy, blob) = self.duplicate_as_in(&mut *conn, id, scope, true).await?;
-        self.use_blob_in(conn, blob).await?;
-        self.count_in(conn, copy.scope, copy.uploader, copy.size).await?;
-        let payload = json!({ "file": copy.id, "area": copy.area });
-        self.publish_in(conn, crate::events::ATTACHED, &copy, payload)
-            .await?;
-        Ok(copy)
-    }
-
-    /// Makes a file of its own out of another, sharing the content and attached to nothing yet: what is brought into a
-    /// course attaches it as if it had been uploaded there, and it goes away if nothing does.
-    ///
-    /// # Errors
-    ///
-    /// `not_found` for an unknown file.
-    pub async fn duplicate_in(
-        &self,
-        conn: &mut PgConnection,
-        id: FileId,
-        scope: kampus_access::ScopeId,
-    ) -> Result<File> {
-        self.stored_in(&mut *conn, id).await?;
-        let (copy, blob) = self.duplicate_as_in(&mut *conn, id, scope, false).await?;
-        self.use_blob_in(conn, blob).await?;
-        Ok(copy)
-    }
-
     /// The files with some identifiers, whoever asks, for a module that takes out what it keeps with them; one that is
     /// gone is left out.
     ///
@@ -298,29 +197,5 @@ impl Files {
             return Err(Error::not_found("files.file_not_found"));
         }
         Ok(())
-    }
-
-    /// Writes the row of a file with the content of another, and tells which content it is.
-    async fn duplicate_as_in(
-        &self,
-        conn: &mut PgConnection,
-        id: FileId,
-        scope: kampus_access::ScopeId,
-        attached: bool,
-    ) -> Result<(File, uuid::Uuid)> {
-        let row = sqlx::query(sql(format!(
-            "insert into {t} as f (id, blob_id, area_code, scope_id, name, media_type, size, uploader, attached)
-             select $2, blob_id, area_code, $3, name, media_type, size, uploader, $4 from {t} where id = $1
-             returning {COLUMNS}, f.blob_id",
-            t = self.table("file")
-        )))
-        .bind(id.as_uuid())
-        .bind(FileId::generate().as_uuid())
-        .bind(scope.as_uuid())
-        .bind(attached)
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        Ok((file(&row), row.get("blob_id")))
     }
 }
