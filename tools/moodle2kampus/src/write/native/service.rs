@@ -245,13 +245,13 @@ fn used(code: &str, name: &str) -> bool {
         .flat_map(|line| [line, "\n"])
         .collect();
     outside(&code).lines().any(|line| {
-            line.match_indices(&wanted).any(|(at, _)| {
-                let before = &line[..at];
-                let of_another = before.ends_with("::") || before.ends_with('.') && !before.ends_with("..");
-                let follows = line[at + wanted.len()..].chars().next();
-                let goes_on = wanted.ends_with(is_name) && follows.is_some_and(is_name);
-                !(of_another || before.ends_with(is_name) || goes_on)
-            })
+        line.match_indices(&wanted).any(|(at, _)| {
+            let before = &line[..at];
+            let of_another = before.ends_with("::") || before.ends_with('.') && !before.ends_with("..");
+            let follows = line[at + wanted.len()..].chars().next();
+            let goes_on = wanted.ends_with(is_name) && follows.is_some_and(is_name);
+            !(of_another || before.ends_with(is_name) || goes_on)
+        })
     })
 }
 

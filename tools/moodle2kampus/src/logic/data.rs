@@ -131,13 +131,7 @@ impl Body<'_, '_> {
     }
 
     /// A call of the database that adds a row or changes some.
-    fn written_row(
-        &mut self,
-        e: &Expr,
-        table: &str,
-        method: &str,
-        arguments: &[Argument],
-    ) -> Done<Code> {
+    fn written_row(&mut self, e: &Expr, table: &str, method: &str, arguments: &[Argument]) -> Done<Code> {
         let at = |position: usize| arguments.get(position).map(|a| &a.value);
         let Some(given) = at(1) else {
             return stop(e, "it changes a row without its values");

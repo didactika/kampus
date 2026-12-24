@@ -87,7 +87,13 @@ async fn stage() -> Stage {
     site.enrol(&course, "learner", &[&learner]).await;
     let loans: Loans = site.context.service().unwrap();
     let item = loans
-        .add_item(&site.administrator, course.id.parse().unwrap(), "CAM", "A camera", 2)
+        .add_item(
+            &site.administrator,
+            course.id.parse().unwrap(),
+            "CAM",
+            "A camera",
+            2,
+        )
         .await
         .unwrap();
     Stage {
@@ -187,9 +193,7 @@ async fn who_leaves_a_course_gives_back_what_they_had() {
     let refused = s.loans.enrolment_deleted(&event(json!({}))).await.unwrap_err();
     assert_eq!(refused.code(), "local_loans.event_incomplete");
     s.loans
-        .enrolment_deleted(&event(
-            json!({ "course": s.course.id, "account": s.learner.id }),
-        ))
+        .enrolment_deleted(&event(json!({ "course": s.course.id, "account": s.learner.id })))
         .await
         .unwrap();
     assert!(!s.loans.has_loan(s.item, s.learner.id).await.unwrap());

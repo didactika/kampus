@@ -38,11 +38,6 @@ pub(crate) fn carried(event: &Event, field: &str) -> Result<Uuid> {
         .ok_or_else(|| Error::internal("local_loans.event_incomplete").with_param("field", field))
 }
 
-/// How many elements a list has.
-pub(crate) fn count<T>(list: &[T]) -> i64 {
-    i64::try_from(list.len()).unwrap_or(i64::MAX)
-}
-
 /// An instant some seconds after another one, or before it when they are negative.
 pub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {
     let span = time::Duration::seconds(seconds);

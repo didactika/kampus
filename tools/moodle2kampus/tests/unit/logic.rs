@@ -120,8 +120,16 @@ fn changes_that_go_together_go_in_one_transaction() {
     let double = piece(&model, "double");
     assert_eq!(double.logic.state, LogicState::Written, "{}", double.logic.why);
     let code_of_double = code(double);
-    assert_eq!(code_of_double.matches("self.db.begin()").count(), 1, "{code_of_double}");
-    assert_eq!(code_of_double.matches("tx.commit()").count(), 1, "{code_of_double}");
+    assert_eq!(
+        code_of_double.matches("self.db.begin()").count(),
+        1,
+        "{code_of_double}"
+    );
+    assert_eq!(
+        code_of_double.matches("tx.commit()").count(),
+        1,
+        "{code_of_double}"
+    );
     let rename = piece(&model, "rename");
     assert_eq!(rename.logic.state, LogicState::Written, "{}", rename.logic.why);
     assert!(!code(rename).contains("begin()"));
@@ -166,7 +174,10 @@ fn a_function_that_stops_changes_nothing_and_keeps_its_permission() {
     assert_eq!(empty.logic.why, "it uses `an_unknown_thing` of the platform");
     assert_eq!(empty.logic.line, Some(6));
     let code = code(empty);
-    assert!(code.contains("self.require(actor, crate::permissions::MANAGE"), "{code}");
+    assert!(
+        code.contains("self.require(actor, crate::permissions::MANAGE"),
+        "{code}"
+    );
     assert!(!code.contains("delete from"), "{code}");
     assert!(code.ends_with("waiting(\"local_sample_empty\").await"), "{code}");
     assert_eq!(empty.logic.left[0], "Takes rows out of `box`");

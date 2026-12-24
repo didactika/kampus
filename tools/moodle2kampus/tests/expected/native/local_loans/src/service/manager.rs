@@ -20,7 +20,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::db::rows::ItemRow;
-use crate::support::{count, person, waiting};
+use crate::support::{person, waiting};
 
 use crate::{Loans, sql};
 
