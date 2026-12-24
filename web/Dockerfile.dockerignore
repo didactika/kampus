@@ -34,7 +34,7 @@
 
 **/node_modules
 **/dist
-target
-.git
+**/target
+**/.git
 docs
 **/.next

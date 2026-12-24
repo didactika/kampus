@@ -1,6 +1,156 @@
 {
+  "adapters": [
+    {
+      "name": "cache_moka",
+      "options": [
+        {
+          "kind": "text",
+          "name": "max_entries",
+          "required": false,
+          "summary": "The entries the in-process cache holds at most; 100000 when absent"
+        }
+      ],
+      "port": "cache",
+      "schemes": [
+        "memory"
+      ],
+      "summary": "In-process cache adapter of Kampus on moka"
+    },
+    {
+      "name": "cache_redis",
+      "options": [],
+      "port": "cache",
+      "schemes": [
+        "redis",
+        "rediss",
+        "valkey"
+      ],
+      "summary": "Shared cache adapter of Kampus on Redis or Valkey"
+    },
+    {
+      "name": "mail_smtp",
+      "options": [
+        {
+          "kind": "text",
+          "name": "from",
+          "required": true,
+          "summary": "The sender of every message: Kampus <no-reply@example.org>"
+        },
+        {
+          "kind": "text",
+          "name": "username",
+          "required": false,
+          "summary": "The account to sign in to the mail server with"
+        },
+        {
+          "kind": "secret",
+          "name": "password",
+          "required": false,
+          "summary": "The password of that account"
+        }
+      ],
+      "port": "mail",
+      "schemes": [
+        "smtp",
+        "smtps"
+      ],
+      "summary": "Mail adapter of Kampus for SMTP servers, in the clear, with STARTTLS or over TLS"
+    },
+    {
+      "name": "push_webpush",
+      "options": [
+        {
+          "kind": "secret",
+          "name": "vapid_private_key",
+          "required": true,
+          "summary": "The VAPID key of the installation, from kampus-server push-key"
+        },
+        {
+          "kind": "text",
+          "name": "subject",
+          "required": true,
+          "summary": "Who push services contact: mailto: or https:"
+        }
+      ],
+      "port": "push",
+      "schemes": [
+        "webpush"
+      ],
+      "summary": "Push adapter of Kampus for the push services of browsers, with Web Push encryption and VAPID"
+    },
+    {
+      "name": "scan_clamd",
+      "options": [],
+      "port": "scan",
+      "schemes": [
+        "clamd"
+      ],
+      "summary": "Malware scanning adapter of Kampus for ClamAV's clamd, over TCP"
+    },
+    {
+      "name": "storage_opendal",
+      "options": [
+        {
+          "kind": "url",
+          "name": "s3_endpoint",
+          "required": false,
+          "summary": "The endpoint of an S3-compatible store"
+        },
+        {
+          "kind": "text",
+          "name": "s3_region",
+          "required": false,
+          "summary": "The region of the S3 store"
+        },
+        {
+          "kind": "secret",
+          "name": "s3_access_key_id",
+          "required": false,
+          "summary": "The access key of the S3 store"
+        },
+        {
+          "kind": "secret",
+          "name": "s3_secret_access_key",
+          "required": false,
+          "summary": "The secret key of the S3 store"
+        },
+        {
+          "kind": "url",
+          "name": "public_url",
+          "required": false,
+          "summary": "The address browsers reach the S3 store at; it then serves files that cannot run itself"
+        }
+      ],
+      "port": "storage",
+      "schemes": [
+        "file",
+        "s3"
+      ],
+      "summary": "File storage adapters of Kampus on Apache OpenDAL: local disk and S3-compatible stores"
+    }
+  ],
   "modules": [
     {
+      "activity_types": [],
+      "commands": [
+        {
+          "summary": "List the latest deliveries in a state: pending, done or dead (the default)",
+          "usage": "kampus-server events deliveries [state]"
+        },
+        {
+          "summary": "Run the dead deliveries again, of one event or all",
+          "usage": "kampus-server events replay [event]"
+        },
+        {
+          "summary": "Turn a listener off or on; while off its deliveries wait",
+          "usage": "kampus-server events listener <module> <name> <on-or-off>"
+        },
+        {
+          "summary": "Show the latest entries of the audit log",
+          "usage": "kampus-server events audit"
+        }
+      ],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -11,6 +161,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -23,15 +175,62 @@
           "summary": "Remove events and audit entries past their retention"
         }
       ],
+      "menu_kinds": [],
       "name": "events",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "events.actions",
+          "purpose": "What the person did and what was done to their account that the audit log records"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Events with their outbox, listeners and the audit log",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [
+        {
+          "summary": "List the latest jobs, optionally in one state (queued, running, succeeded, failed, cancelled)",
+          "usage": "kampus-server tasks jobs [state]"
+        },
+        {
+          "summary": "Show a job with its attempts",
+          "usage": "kampus-server tasks job <id>"
+        },
+        {
+          "summary": "Queue a failed job again",
+          "usage": "kampus-server tasks retry <id>"
+        },
+        {
+          "summary": "Cancel a job; a running one stops at its next step",
+          "usage": "kampus-server tasks cancel <id>"
+        },
+        {
+          "summary": "List the schedules with their rules and next runs",
+          "usage": "kampus-server tasks schedules"
+        },
+        {
+          "summary": "Change the rule of a schedule, or turn it on or off",
+          "usage": "kampus-server tasks schedule <job> <cron> <time-zone> [on-or-off]"
+        },
+        {
+          "summary": "Run a scheduled job now, outside its rule",
+          "usage": "kampus-server tasks run <job>"
+        }
+      ],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -44,14 +243,25 @@
           "summary": "Remove finished jobs and their attempts past their retention"
         }
       ],
+      "menu_kinds": [],
       "name": "tasks",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Durable job queue and schedules",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -195,10 +405,15 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "access",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "access.grant.create",
@@ -307,11 +522,45 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "access.roles",
+          "purpose": "The roles the person holds and where, and what they changed in the access of others"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Scopes, principals, roles, grants, overrides and permission checks",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [
+        {
+          "summary": "List the declared settings with their defaults and levels",
+          "usage": "kampus-server settings list"
+        },
+        {
+          "summary": "Show the value of a setting in a scope and where it comes from",
+          "usage": "kampus-server settings get <key> <scope>"
+        },
+        {
+          "summary": "Set a setting in a scope, with a JSON value (true, 12, \"text\"), optionally locked",
+          "usage": "kampus-server settings set <key> <scope> <value> [locked]"
+        },
+        {
+          "summary": "Remove the value of a setting in a scope, so it comes from above again",
+          "usage": "kampus-server settings unset <key> <scope>"
+        },
+        {
+          "summary": "Show the changes of a setting in a scope",
+          "usage": "kampus-server settings history <key> <scope>"
+        }
+      ],
+      "condition_kinds": [],
       "events": [
         {
           "audited": true,
@@ -325,16 +574,39 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "settings",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "settings.changes",
+          "purpose": "The settings the person changed, and when"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Typed settings resolved through the scope tree",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [
+        {
+          "summary": "Remove expired one-time tokens and sessions, and sign-in attempts past their retention",
+          "usage": "kampus-server identity purge"
+        }
+      ],
+      "condition_kinds": [],
       "events": [
         {
           "audited": true,
@@ -540,6 +812,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -558,8 +832,11 @@
           "summary": "Deliver a notice to the owner of an account, such as an invitation"
         }
       ],
+      "menu_kinds": [],
       "name": "identity",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "identity.account.invite",
@@ -679,6 +956,15 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "identity.account",
+          "purpose": "Who the person is for the campus, how they sign in and from where"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -949,9 +1235,13 @@
         }
       ],
       "summary": "Accounts, credentials, sign-in, second factors, sessions and API tokens",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -1001,6 +1291,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -1028,8 +1320,11 @@
           "summary": "Find the content of the store no record knows, and put it in the trash"
         }
       ],
+      "menu_kinds": [],
       "name": "files",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "files.quota.manage",
@@ -1045,6 +1340,15 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "files.uploads",
+          "purpose": "The files the person uploaded and the room they take"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -1080,9 +1384,13 @@
         }
       ],
       "summary": "Uploads, de-duplicated storage and permission-checked serving of files",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": true,
@@ -1109,6 +1417,20 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "image/png",
+            "image/jpeg",
+            "image/webp"
+          ],
+          "code": "customise.brand",
+          "max_size": 1048576,
+          "summary": "The logo and the mark of a scope",
+          "upload_permission": "customise.theme.manage"
+        }
+      ],
       "flags": [],
       "jobs": [
         {
@@ -1127,8 +1449,28 @@
           "summary": "Remove the runs of rules and the imports of packages past their retention"
         }
       ],
+      "menu_kinds": [
+        {
+          "code": "customise.main",
+          "summary": "The main navigation of the site"
+        },
+        {
+          "code": "customise.footer",
+          "summary": "The links at the foot of every page"
+        }
+      ],
       "name": "customise",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [
+        {
+          "code": "customise.dashboard",
+          "columns": 12,
+          "personal": true,
+          "row": 72,
+          "summary": "The home of the site"
+        }
+      ],
       "permissions": [
         {
           "code": "customise.term.manage",
@@ -1290,6 +1632,15 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "customise.pages",
+          "purpose": "The pages the person arranged for themselves, and where the campus names them in its customisation"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -1353,9 +1704,13 @@
         }
       ],
       "summary": "Terminology, feature flags, custom fields, layouts, menus and themes resolved through the scope tree",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -1381,10 +1736,28 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "image/png",
+            "image/jpeg",
+            "image/gif",
+            "image/webp"
+          ],
+          "code": "users.picture",
+          "max_size": 5242880,
+          "summary": "The profile picture of a person",
+          "upload_permission": "users.profile.update_own"
+        }
+      ],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "users",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "users.profile.update_own",
@@ -1425,11 +1798,24 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "users.profile",
+          "purpose": "The name, picture, language and preferences of the person, and the system groups they are in"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Profiles, preferences and system groups",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -1465,6 +1851,13 @@
           "version": 1
         }
       ],
+      "field_kinds": [
+        {
+          "code": "courses.course",
+          "summary": "Courses"
+        }
+      ],
+      "file_areas": [],
       "flags": [
         {
           "code": "courses.groups",
@@ -1483,8 +1876,19 @@
           "summary": "Delete the courses whose scheduled deletion is due, with everything they own"
         }
       ],
+      "menu_kinds": [],
       "name": "courses",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [
+        {
+          "code": "courses.course",
+          "columns": 12,
+          "personal": false,
+          "row": 72,
+          "summary": "The page of a course"
+        }
+      ],
       "permissions": [
         {
           "code": "courses.category.manage",
@@ -1634,6 +2038,36 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "courses.groups",
+          "purpose": "The groups of courses the person is in, the courses they own and the searches they saved for others"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [
+        {
+          "code": "courses.add_to_group",
+          "needs": [
+            "account"
+          ],
+          "params": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 36,
+                "type": "text"
+              },
+              "key": "group",
+              "required": true
+            }
+          ],
+          "permission": "courses.groups.manage",
+          "publishes": [],
+          "summary": "Adds the account of the event to a group; the membership belongs to rules"
+        }
+      ],
       "settings": [
         {
           "accepts": {
@@ -1758,9 +2192,22 @@
             }
           ]
         }
-      ]
+      ],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [
+        {
+          "summary": "Bring the enrolments of every system group instance in step with its group",
+          "usage": "kampus-server enrol sync"
+        },
+        {
+          "summary": "Apply the expiry rule to the enrolments whose end has passed",
+          "usage": "kampus-server enrol run-expiry"
+        }
+      ],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -1830,6 +2277,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -1866,6 +2315,7 @@
           "summary": "Delete the old attempts with self-enrolment keys"
         }
       ],
+      "menu_kinds": [],
       "name": "enrol",
       "notification_types": [
         {
@@ -1887,6 +2337,8 @@
           "summary": "Your request to join a course was rejected"
         }
       ],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "enrol.instance.manage",
@@ -1959,11 +2411,68 @@
           "risks": []
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "enrol.enrolments",
+          "purpose": "The courses the person takes or took part in, and how they asked to join them"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Method instances, enrolments and requests to join",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [
+        {
+          "code": "activities.page",
+          "features": [
+            "copy"
+          ],
+          "icon": "description",
+          "kind": "material",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100000,
+                "type": "rich_text"
+              },
+              "key": "content"
+            }
+          ],
+          "summary": "A page of text"
+        },
+        {
+          "code": "activities.file",
+          "features": [
+            "copy",
+            "files"
+          ],
+          "icon": "attach_file",
+          "kind": "material",
+          "settings": [],
+          "summary": "A file to download"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [
+        {
+          "code": "activities.date",
+          "summary": "From a moment, until a moment, or between both"
+        },
+        {
+          "code": "activities.group",
+          "summary": "Belonging to a group, to one of the groups of a set, or to any group of the course"
+        },
+        {
+          "code": "activities.profile",
+          "summary": "A field of the profile of the person is, is not, contains, starts or ends with a value, or is empty"
+        }
+      ],
       "events": [
         {
           "audited": false,
@@ -2061,6 +2570,18 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activities.material",
+          "max_size": 104857600,
+          "summary": "The file of a material",
+          "upload_permission": "activities.module.manage"
+        }
+      ],
       "flags": [],
       "jobs": [
         {
@@ -2073,8 +2594,11 @@
           "summary": "Remove the course modules whose time in the recycle bin ended"
         }
       ],
+      "menu_kinds": [],
       "name": "activities",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "activities.module.manage",
@@ -2131,6 +2655,15 @@
           "risks": []
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "activities.exceptions",
+          "purpose": "The dates, time and attempts agreed with the person for some course modules, and why"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Course modules: activities and materials placed in the sections of a course",
       "terms": [
@@ -2164,9 +2697,18 @@
             }
           ]
         }
-      ]
+      ],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [
+        {
+          "code": "records.grade",
+          "summary": "A grade of the course is at least a percentage of its range, below one, or between both"
+        }
+      ],
       "events": [
         {
           "audited": false,
@@ -2257,6 +2799,18 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "text/csv"
+          ],
+          "code": "records.export",
+          "max_size": 268435456,
+          "summary": "An export of the grades of a course",
+          "upload_permission": "records.export"
+        }
+      ],
       "flags": [],
       "jobs": [
         {
@@ -2287,6 +2841,7 @@
           "summary": "Remove the files of the exports of grades whose week ended"
         }
       ],
+      "menu_kinds": [],
       "name": "records",
       "notification_types": [
         {
@@ -2298,6 +2853,8 @@
           "summary": "You have a new grade"
         }
       ],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "records.view_own",
@@ -2420,6 +2977,15 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "records.grades",
+          "purpose": "Grades and the history of the changes to them"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -2460,9 +3026,18 @@
         }
       ],
       "summary": "Academic records: the grade records of a course, their categories and the grades people get",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [
+        {
+          "code": "progress.state",
+          "summary": "Another course module of the course is done, not done, passed or failed"
+        }
+      ],
       "events": [
         {
           "audited": false,
@@ -2565,6 +3140,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -2595,6 +3172,7 @@
           "summary": "Queue the people of the courses whose criteria depend on a date or a duration"
         }
       ],
+      "menu_kinds": [],
       "name": "progress",
       "notification_types": [
         {
@@ -2614,6 +3192,8 @@
           "summary": "You completed a course"
         }
       ],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "progress.view_own",
@@ -2687,6 +3267,15 @@
           "risks": []
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "progress.activity",
+          "purpose": "What the person has done on course modules and decisions about it"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -2705,9 +3294,13 @@
         }
       ],
       "summary": "Progress: whether a person has done what a course module asks, derived from rules and kept apart from teacher decisions",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -2738,6 +3331,28 @@
           ],
           "summary": "The delivery of a notification by email or push was given up",
           "version": 1
+        }
+      ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "image/*",
+            "application/pdf",
+            "text/plain",
+            "text/csv",
+            "application/zip",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.oasis.opendocument.text",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.presentation"
+          ],
+          "code": "notify.message",
+          "max_size": 10485760,
+          "summary": "The files attached to a message",
+          "upload_permission": "notify.message.attach"
         }
       ],
       "flags": [],
@@ -2776,6 +3391,7 @@
           "summary": "Remove the notifications older than their campus keeps, with their deliveries"
         }
       ],
+      "menu_kinds": [],
       "name": "notify",
       "notification_types": [
         {
@@ -2788,6 +3404,8 @@
           "summary": "You received a message"
         }
       ],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "notify.template.manage",
@@ -2840,6 +3458,15 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "notify.notifications",
+          "purpose": "Notifications, choices about them, devices, conversations, messages and blocks"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [
         {
           "accepts": {
@@ -2892,9 +3519,13 @@
         }
       ],
       "summary": "Notifications: types declared by modules, the inbox of each person and their preferences, and messaging",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": false,
@@ -2966,6 +3597,8 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [
         {
@@ -2978,8 +3611,11 @@
           "summary": "Read again the calendars scopes subscribe to whose time came"
         }
       ],
+      "menu_kinds": [],
       "name": "calendar",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "calendar.view",
@@ -3008,11 +3644,24 @@
           "risks": []
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "calendar.entries",
+          "purpose": "Personal calendar entries and the feeds they are read from"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Calendar: entries of campuses, courses and people, and the dates of activities",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [
         {
           "audited": true,
@@ -3131,6 +3780,18 @@
           "version": 1
         }
       ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "application/json"
+          ],
+          "code": "privacy.package",
+          "max_size": 536870912,
+          "summary": "The package of an export of personal data",
+          "upload_permission": "privacy.request.manage"
+        }
+      ],
       "flags": [],
       "jobs": [
         {
@@ -3161,8 +3822,11 @@
           "summary": "Purge the data of deleted accounts whose retention period ended"
         }
       ],
+      "menu_kinds": [],
       "name": "privacy",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [
         {
           "code": "privacy.request.manage",
@@ -3226,119 +3890,667 @@
           ]
         }
       ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "privacy.acceptances",
+          "purpose": "Which version of each policy the person accepted, and when"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "Privacy: exports of personal data answered by each module, and the policies of a campus",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "outline_sections",
       "notification_types": [],
+      "outlines": [
+        {
+          "code": "outline_sections",
+          "icon": "view_agenda",
+          "summary": "The sections of a course in their order, each with its activities"
+        }
+      ],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The sections of a course in their order, each with its activities",
-      "terms": []
+      "terms": [],
+      "widgets": []
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_catalogue",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The courses of the campus, to search, filter and open",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_catalogue",
+          "icon": "school",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            },
+            {
+              "accepts": {
+                "default": "grid",
+                "options": [
+                  "grid",
+                  "list"
+                ],
+                "type": "choice"
+              },
+              "key": "view",
+              "required": false,
+              "translatable": false
+            },
+            {
+              "accepts": {
+                "default": 8,
+                "max": 48,
+                "min": 4,
+                "type": "integer"
+              },
+              "key": "size",
+              "required": false,
+              "translatable": false
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 60,
+                "type": "text"
+              },
+              "key": "sizes",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": false,
+          "sizes": [
+            {
+              "default": [
+                8,
+                8
+              ],
+              "grows": false,
+              "max": [
+                12,
+                16
+              ],
+              "min": [
+                6,
+                5
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
+            }
+          ],
+          "summary": "The courses of the campus, to search, filter and open"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_course_content",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The sections of the course the reader sees",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_course_content",
+          "icon": "menu_book",
+          "required": true,
+          "settings": [
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "collapsed",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                8,
+                10
+              ],
+              "grows": false,
+              "max": [
+                8,
+                10
+              ],
+              "min": [
+                8,
+                10
+              ],
+              "page_kind": "courses.course",
+              "resize": "none"
+            }
+          ],
+          "summary": "The sections of the course the reader sees"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_course_grades",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The grades of the reader in the course",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_course_grades",
+          "icon": "check_circle",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                4,
+                4
+              ],
+              "grows": false,
+              "max": [
+                6,
+                8
+              ],
+              "min": [
+                3,
+                3
+              ],
+              "page_kind": "courses.course",
+              "resize": "both"
+            }
+          ],
+          "summary": "The grades of the reader in the course"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_course_progress",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The progress of the reader in the course",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_course_progress",
+          "icon": "trending_up",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                4,
+                3
+              ],
+              "grows": false,
+              "max": [
+                6,
+                5
+              ],
+              "min": [
+                3,
+                2
+              ],
+              "page_kind": "courses.course",
+              "resize": "both"
+            }
+          ],
+          "summary": "The progress of the reader in the course"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_course_summary",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The summary and dates of the course",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_course_summary",
+          "icon": "info",
+          "required": true,
+          "settings": [],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                4,
+                4
+              ],
+              "grows": false,
+              "max": [
+                4,
+                4
+              ],
+              "min": [
+                4,
+                4
+              ],
+              "page_kind": "courses.course",
+              "resize": "none"
+            }
+          ],
+          "summary": "The summary and dates of the course"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_notifications",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The latest notifications of the reader",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_notifications",
+          "icon": "notifications",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": 5,
+                "max": 20,
+                "min": 3,
+                "type": "integer"
+              },
+              "key": "limit",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": false,
+          "sizes": [
+            {
+              "default": [
+                4,
+                5
+              ],
+              "grows": false,
+              "max": [
+                6,
+                10
+              ],
+              "min": [
+                3,
+                3
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
+            }
+          ],
+          "summary": "The latest notifications of the reader"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_text",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "A heading and a text, on any page",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_text",
+          "icon": "description",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "rich_text"
+              },
+              "key": "text",
+              "required": true,
+              "translatable": true
+            }
+          ],
+          "single": false,
+          "sizes": [
+            {
+              "default": [
+                4,
+                2
+              ],
+              "grows": true,
+              "max": [
+                12,
+                2
+              ],
+              "min": [
+                2,
+                2
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "horizontal"
+            },
+            {
+              "default": [
+                4,
+                2
+              ],
+              "grows": true,
+              "max": [
+                12,
+                2
+              ],
+              "min": [
+                2,
+                2
+              ],
+              "page_kind": "courses.course",
+              "resize": "horizontal"
+            }
+          ],
+          "summary": "A heading and a text, on any page"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_upcoming",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "The dates of the course ahead",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_upcoming",
+          "icon": "calendar_month",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": 30,
+                "max": 90,
+                "min": 7,
+                "type": "integer"
+              },
+              "key": "days",
+              "required": false,
+              "translatable": false
+            }
+          ],
+          "single": false,
+          "sizes": [
+            {
+              "default": [
+                4,
+                4
+              ],
+              "grows": false,
+              "max": [
+                6,
+                8
+              ],
+              "min": [
+                3,
+                3
+              ],
+              "page_kind": "courses.course",
+              "resize": "both"
+            }
+          ],
+          "summary": "The dates of the course ahead"
+        }
+      ]
     },
     {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
+      "field_kinds": [],
+      "file_areas": [],
       "flags": [],
       "jobs": [],
+      "menu_kinds": [],
       "name": "widget_welcome",
       "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
       "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
       "settings": [],
       "summary": "A greeting in the colours of the brand, with the figures of the reader",
-      "terms": []
+      "terms": [],
+      "widgets": [
+        {
+          "code": "widget_welcome",
+          "icon": "home",
+          "required": false,
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100,
+                "type": "text"
+              },
+              "key": "heading",
+              "required": false,
+              "translatable": true
+            }
+          ],
+          "single": true,
+          "sizes": [
+            {
+              "default": [
+                8,
+                5
+              ],
+              "grows": false,
+              "max": [
+                12,
+                6
+              ],
+              "min": [
+                6,
+                3
+              ],
+              "page_kind": "customise.dashboard",
+              "resize": "both"
+            }
+          ],
+          "summary": "A greeting in the colours of the brand, with the figures of the reader when it is tall enough"
+        }
+      ]
     }
   ],
   "version": "0.1.0"

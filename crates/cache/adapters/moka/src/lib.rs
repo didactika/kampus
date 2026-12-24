@@ -38,16 +38,14 @@
 mod store;
 
 use kampus_cache::Cache;
+use kampus_common::adapter::{AdapterOption, OptionKind};
 
 pub use store::MokaCache;
 
 /// The registration of this adapter: `memory://` gives an in-process cache, the local level of
 /// every installation; the option `max_entries` bounds it (100 000 by default).
-pub const ADAPTER: kampus_cache::Adapter = kampus_cache::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "moka",
-    schemes: &["memory"],
-    open: |settings| {
+pub const ADAPTER: kampus_cache::Adapter =
+    kampus_cache::Adapter::new(kampus_common::manifest!(), &["memory"], |settings| {
         Box::pin(async move {
             let max_entries = settings
                 .option("max_entries")
@@ -55,5 +53,12 @@ pub const ADAPTER: kampus_cache::Adapter = kampus_cache::Adapter {
                 .unwrap_or(100_000);
             Ok(std::sync::Arc::new(MokaCache::new(max_entries)) as std::sync::Arc<dyn Cache>)
         })
-    },
-};
+    })
+    .with_options(OPTIONS);
+
+/// The options of this adapter.
+const OPTIONS: &[AdapterOption] = &[AdapterOption::new(
+    "max_entries",
+    OptionKind::Text,
+    "The entries the in-process cache holds at most; 100000 when absent",
+)];

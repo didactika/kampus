@@ -34,7 +34,7 @@
 //! What deletions leave behind. A scope that is deleted takes the rows of its files by cascade, which counts nothing,
 //! so whoever deletes one releases them first, and the purge finds the content of those nobody released. A record
 //! deleted by a cascade takes its link to a file and leaves the file, which the purge finds by the table its module
-//! declares.
+//! declares. A plugin that is uninstalled takes its tables, and leaves the files of its areas, which go with it.
 
 use std::collections::BTreeMap;
 
@@ -139,28 +139,74 @@ impl Files {
                     owner.table,
                     owner.column
                 );
-                loop {
-                    let mut tx = self.db.begin().await?;
-                    let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-                        "select f.id {left} limit $2 for update of f skip locked"
-                    )))
-                    .bind(area.code)
-                    .bind(i64::from(CHUNK))
-                    .fetch_all(&mut *tx)
-                    .await
-                    .map_err(kampus_db::classify)?;
-                    if ids.is_empty() {
-                        break;
-                    }
-                    for id in &ids {
-                        self.detach_in(&mut tx, FileId::from_uuid(*id)).await?;
-                    }
-                    tx.commit().await.map_err(kampus_db::classify)?;
-                    removed += u64::try_from(ids.len()).unwrap_or(0);
-                }
+                removed += self.detach_every(&left, area.code).await?;
             }
         }
         Ok(removed)
+    }
+
+    /// Deletes what a component that is no longer installed kept: the files of the areas no module declares any more
+    /// whose module has no schema left, with their quotas and content, and then the areas. An area whose tables are
+    /// still there keeps its files, for the component may come back. Returns how many files it deleted.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails; what was removed before stays removed, and the next purge goes on.
+    pub async fn forget_uninstalled(&self) -> Result<u64> {
+        let retired: Vec<(String, String)> = sqlx::query_as(sql(format!(
+            "select code, module from {} where retired_at is not null order by code",
+            self.table("area")
+        )))
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut removed = 0;
+        for (area, module) in retired {
+            let installed: bool = sqlx::query_scalar("select to_regnamespace($1) is not null")
+                .bind(self.db.prefix().schema(&module))
+                .fetch_one(self.db.pool())
+                .await
+                .map_err(kampus_db::classify)?;
+            if installed {
+                continue;
+            }
+            let left = format!("from {} f where f.area_code = $1", self.table("file"));
+            removed += self.detach_every(&left, &area).await?;
+            sqlx::query(sql(format!(
+                "delete from {} a where a.code = $1 and not exists (select 1 from {} f where f.area_code = a.code)",
+                self.table("area"),
+                self.table("file")
+            )))
+            .bind(&area)
+            .execute(self.db.pool())
+            .await
+            .map_err(kampus_db::classify)?;
+        }
+        Ok(removed)
+    }
+
+    /// Detaches, some at a time, every file `f` a query of one area finds; returns how many.
+    async fn detach_every(&self, found: &str, area: &str) -> Result<u64> {
+        let mut removed = 0;
+        loop {
+            let mut tx = self.db.begin().await?;
+            let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+                "select f.id {found} limit $2 for update of f skip locked"
+            )))
+            .bind(area)
+            .bind(i64::from(CHUNK))
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            if ids.is_empty() {
+                return Ok(removed);
+            }
+            for id in &ids {
+                self.detach_in(&mut tx, FileId::from_uuid(*id)).await?;
+            }
+            tx.commit().await.map_err(kampus_db::classify)?;
+            removed += u64::try_from(ids.len()).unwrap_or(0);
+        }
     }
 
     /// Counts some uses less of each of several blobs; those no file uses any more go to the trash.

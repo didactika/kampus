@@ -133,6 +133,7 @@ pub struct GroupSummary {
 /// Where a membership comes from; a rule or a sync removes only the memberships it made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "MembershipOrigin")]
 pub enum Origin {
     /// Added by a person.
     Manual,
@@ -181,6 +182,7 @@ pub struct SystemGroup {
 
 /// A member of a system group, once per origin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "SystemGroupMember")]
 pub struct Member {
     /// The account.
     pub account: AccountId,

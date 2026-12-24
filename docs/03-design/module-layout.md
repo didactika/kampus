@@ -407,7 +407,7 @@ Foundation, port, adapter and server crates follow the same principle: `src/` ho
 | `port` | `lib.rs` | `port/` (the trait and its types), `registry/` (`Adapter` and `open`), `conformance/` (the suite every adapter passes) | `adapters/` |
 | `adapter` | `lib.rs` with `ADAPTER` | `store/` (the implementation) | — |
 | `type` | `lib.rs` with `TYPE` | `declaration/` (what its plugins declare), `conformance/` (the rules they keep) | `plugins/`, `web/`, `assets/`, `version.toml` |
-| `server` | `lib.rs`, `main.rs` | `commands/`, `config/`, `http/`, `wiring/` (the generated registries and the composition) | `adapters.toml`, `modules.toml` |
+| `server` | `lib.rs`, `main.rs` | `commands/`, `config/`, `http/`, `wiring/` (the generated registries and the composition) | — |
 | `module` | `lib.rs`, `module.rs` | `db/`, `permissions/`, and the folders above | `web/`, `lang/`, `assets/` |
 
 The crates of the repository today:
@@ -433,7 +433,7 @@ The name of a component comes from its package, and its folder follows from its 
 | Plugin type | `kampus-widget` | `widget` | `crates/widget` |
 | Plugin of a type | `kampus-widget-catalogue` | `widget_catalogue` | `crates/<type>/plugins/<name>` |
 
-Plugins and adapters carry their type as prefix, so their names never collide with the core. Only plugins and adapters may come from outside the repository; they are declared in `crates/server/modules.toml` or `crates/server/adapters.toml`. A plugin depends on core modules and on the crate of its type only. The types, their folders and their rules are in the [plugins guide](./plugins/README.md); a module whose contract defines a type that has no crate yet lists it in `plugin_types` of its descriptor.
+Plugins and adapters carry their type as prefix, so their names never collide with the core. Only plugins and adapters may come from outside the repository; `tools/plugins` brings them and `plugins.toml` declares them. A plugin depends on core modules and on the crate of its type only. The types, their folders and their rules are in the [plugins guide](./plugins/README.md); a module whose contract defines a type that has no crate yet lists it in `plugin_types` of its descriptor.
 
 `tools/repo-check` checks that every package matches its folder. The server checks names, versions, supported releases and requirements before it installs, upgrades or starts, and refuses with the list of problems.
 
@@ -542,16 +542,10 @@ Step {
 
 The server's registry, `crates/server/src/wiring/registry.rs`, lists every module of the build in dependency order, and the `# modules:start` block of `crates/server/Cargo.toml` depends on each. `tools/repo-check --fix` writes both:
 
-- from every crate of kind `module` under `crates/`, ordered by the module table of the [architecture](./architecture.md#modules);
-- then from `crates/server/modules.toml`, for modules published outside the repository:
+- from every core crate of kind `module` under `crates/`, ordered by the module table of the [architecture](./architecture.md#modules);
+- then from the plugins in `crates/<type>/plugins/<name>`, by name, whether they are of this repository or were brought from another (see [plugins of other repositories](./plugins/README.md#plugins-of-other-repositories)).
 
-```toml
-[[module]]
-crate = "kampus-attendance"
-source = 'git = "https://example.org/kampus-attendance", tag = "v1.0.0"'
-```
-
-An external module depends only on published Kampus crates, follows this layout, and passes the same checks.
+A module that keeps services builds them in `services` of its descriptor, a function that takes the context with those of the modules before it and gives it back with its own. The context always has the `Database`, the `Arc<dyn Clock>` and the `Arc<dyn Cache>` of the process and every service of the core. A descriptor names only what its module adds and takes the rest from `Module::EMPTY`, so a new kind of contribution breaks no module.
 
 ## Adding a kind of contribution
 

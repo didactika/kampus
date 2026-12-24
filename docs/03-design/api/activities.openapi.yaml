@@ -52,6 +52,8 @@ paths:
     put: { summary: 'Grant an exception to a group of the course, replacing its own (RN-084, RN-085)', responses: { '200': { description: Granted }, '422': { description: 'As for a person, or a group of another course' } } }
   /api/v1/activities/exceptions/{exception_id}:
     delete: { summary: Remove an exception, responses: { '204': { description: Removed } } }
+  /api/v1/activities/course-modules/{course_module_id}/requirements:
+    get: { summary: "What the caller still needs to open a course module they see, condition by condition; empty when they may open it", responses: { '200': { description: The conditions left } } }
   /api/v1/activities/course-modules/{course_module_id}/effective-values/{account_id}:
     get: { summary: "What applies to a person (RN-086): their own exception, then the most generous of their groups, then the course module; a person reads their own", responses: { '200': { description: Effective values } } }
 components:

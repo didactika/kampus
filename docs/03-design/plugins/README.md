@@ -36,15 +36,15 @@ The folder `plugins/` has the same name in every type. Adapters of the ports are
 | --- | --- | --- | --- | --- |
 | [Widget](./widget.md) | `kampus-widget` | Pages arranged as grids: the home, the page of a course (DEC-090) | welcome, text, catalogue, notifications, course content, course summary, course progress, course grades, upcoming | built |
 | [Outline](./outline.md) | `kampus-outline` | How the content of a course presents its sections and activities; the page of a course renders the outline the course chooses and gives it to the content widget (DEC-092) | sections (standard) | built |
-| Activity | `kampus-activity` (to come) | What a course holds: assignments, quizzes, pages, files… rendered inside the outline (RN-075, DEC-092) | — | designed; the contract lives in `activities` until its first plugin |
+| [Activity](./activity.md) | `kampus-activity` | What a course holds, something people do or read; the client opens each in a page with the same frame, and its plugin gives the view | — (the page of text and the file are of `activities`) | built |
+| [Local](./local.md) | `kampus-local` | Listeners, jobs, routes, commands and rule actions with no place of their own on a page | — | built |
 | Enrolment method | `kampus-method` (to come) | Ways into a course (DEC-040) | — | contract in `enrol` |
 | Authentication | `kampus-auth` (to come) | Steps of the sign-in pipeline (DEC-030) | — | planned |
 | Report | `kampus-report` (to come) | Reports over the data of the campus | — | planned |
 | Question | `kampus-question` (to come) | Types of question of the question bank | — | planned |
 | Theme | `kampus-theme` (to come) | Design tokens and assets, no code (RN-217) | — | planned |
-| Local | `kampus-local` (to come) | Listeners, jobs, routes and rule actions anywhere | — | planned |
 
-A type whose contract still lives in a module (activity in `activities`, method in `enrol`) moves to its own crate when its first plugin arrives, in the same pull request.
+A type whose contract still lives in a module (method in `enrol`) moves to its own crate when its first plugin arrives, in the same pull request.
 
 ## Dependencies: clear and one way
 
@@ -53,11 +53,33 @@ A type whose contract still lives in a module (activity in `activities`, method 
 - When a plugin needs what another type offers, it asks the **core**, which owns the registry of that type: the content widget asks `courses` for the outline of the course, and the outline asks `activities` for how each activity shows. The core reuses its services, permissions, cache and events, so a plugin never reimplements them.
 - The web part of a plugin imports only `@kampus/ui`, `@kampus/sdk` and the host API of the client: `@kampus/web/host` on the server and `@kampus/web/host/client` in the browser (a client component may still import types from the server host). The host exports only what plugins may rely on; the rest of the client may change at any time.
 
-## Installing, removing and external plugins
+## Installing and removing
 
 - A plugin of the repository is installed by its folder: the registries of the server and of the web client are written from the folders, so adding or removing a plugin is adding or removing its folder.
-- A plugin from outside the repository has the same structure and is declared in `crates/server/modules.toml` with its git or registry source; its web part is a package of the same name. Installing one from a git repository, and going back to a version the code registers, will be offered by the administration with the settings module.
-- Removing a plugin leaves the data that pointed to it unused, never broken: a layout skips a widget no plugin declares (RN-216).
+- Removing a plugin leaves the data that pointed to it unused, never broken: a layout skips a widget no plugin declares (RN-216). `kampus-server uninstall <type>_<name> --yes`, run with a build that no longer has it, deletes its tables, its data and the files of its areas.
+- The server checks every plugin when it starts: its names, its version, the releases of Kampus it supports, what it requires and the rules of its type. One that breaks them stops the start with the list of problems.
+
+## Plugins of other repositories
+
+A plugin of another repository has the same structure, with `Cargo.toml` at the root of the repository or in a folder of it. `tools/plugins` brings it to the folder of its type and declares it in `plugins.toml`, with its address and its exact commit:
+
+```bash
+docker compose -f tools/plugins/compose.yaml run --rm plugins add https://example.org/kampus-widget-agenda.git --tag v1.0.0
+```
+
+| Command | What it does |
+| --- | --- |
+| `add <address> [--tag, --branch or --commit <version>] [--path <folder>]` | Brings a plugin and declares it |
+| `update <package> [--tag, --branch or --commit <version>]` | Brings another version of it |
+| `remove <package>` | Takes it out of the build |
+| `fetch` | Brings every declared plugin again, at its commit |
+| `list` | Says which there are |
+
+Each writes the registries and the lock files too. Whoever runs the campus commits the folder of the plugin with `plugins.toml`, the registries and the lock files, so the build needs nothing from the repository of the plugin and is the same tomorrow; then builds both images as always. From there on it is a plugin like any other: its server half, its web part, its texts and its icons are found where those of the repository are.
+
+- **Kampus by its address.** To build and test on its own, a plugin asks for the crates of Kampus by the address of the repository (`kampus-module = { git = "https://github.com/didactika/kampus", tag = "v0.1.0" }`). Two copies of a crate are two sets of types, which do not fit, so `tools/repo-check --fix` writes in the root `Cargo.toml` the `[patch]` that gives such a plugin the crates of the build.
+- **Written in place.** A plugin may be written where it goes: a clone of its repository in `crates/<type>/plugins/<name>` is taken as a plugin of another repository because of its own `.git`, and `tools/plugins` never overwrites it.
+- **Its own rules.** The headers of its files, and what the root of its repository holds, are of its authors; `tools/repo-check` checks the layout of its crate and what its web part imports.
 
 ## Checklist for any plugin
 

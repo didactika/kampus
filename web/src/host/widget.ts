@@ -50,7 +50,7 @@ export interface PageContext {
   readonly outline?: (options: { readonly collapsed: boolean }) => ReactNode | Promise<ReactNode>;
 }
 
-/** What an outline receives: the course as its page read it, whether its sections start folded, and the language. */
+/** What an outline receives: the course with the activities its page lists, whether its sections start folded, and the language. */
 export interface OutlineProps {
   readonly course: CourseData;
   readonly collapsed: boolean;

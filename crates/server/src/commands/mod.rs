@@ -42,9 +42,11 @@ pub mod status;
 
 use std::sync::Arc;
 
-use kampus_common::{Error, PLATFORM_VERSION, Result};
+use kampus_access::Access;
+use kampus_common::{Error, PLATFORM_VERSION, Result, SystemClock};
 use kampus_db::{Database, UpgradePlan, Upgrader};
 use kampus_events::{Dispatcher, Events};
+use kampus_files::Files;
 use kampus_identity::LogCourier;
 use kampus_module::run::stopped_for;
 use kampus_tasks::{Scheduler, Tasks, Worker};
@@ -55,6 +57,7 @@ use crate::http::campus::Campuses;
 use crate::http::{Api, AppState, router};
 use crate::wiring::components;
 use crate::wiring::modules::SCHEMAS;
+use crate::wiring::registry::MODULES;
 use crate::wiring::services::{Parts, Services};
 
 /// How long requests in hand may go on once the process was told to stop; the background work has as long.
@@ -158,20 +161,14 @@ pub async fn serve(config: &Config) -> Result<()> {
     if let Some(services) = services.as_ref().filter(|_| config.role.runs_jobs()) {
         let worker = Worker::new(
             Tasks::new(db.clone()),
-            crate::wiring::registry::MODULES
-                .iter()
-                .flat_map(|m| m.jobs.iter().copied()),
+            MODULES.iter().flat_map(|m| m.jobs.iter().copied()),
             services.context.clone(),
             worker_name(config),
         )
         .with_runners(runners(config));
         background.push(tokio::spawn(worker.run(stopped.clone())));
-        let dispatcher = Dispatcher::new(
-            Events::new(db.clone()),
-            crate::wiring::registry::MODULES,
-            services.context.clone(),
-        )
-        .with_runners(runners(config));
+        let dispatcher = Dispatcher::new(Events::new(db.clone()), MODULES, services.context.clone())
+            .with_runners(runners(config));
         background.push(tokio::spawn(dispatcher.run(stopped.clone())));
     }
     if config.role.runs_schedules() {
@@ -220,7 +217,8 @@ pub async fn serve(config: &Config) -> Result<()> {
 ///
 /// # Errors
 ///
-/// `validation` when such a role has no secret key, or serves the API without a site address.
+/// `validation` when such a role has no secret key, or serves the API without a site address; the error of a module
+/// that cannot build its services.
 fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports) -> Result<Option<Services>> {
     if !config.role.serves_api() && !config.role.runs_jobs() {
         return Ok(None);
@@ -240,14 +238,11 @@ fn services(config: &Config, db: &Database, ports: &crate::wiring::ports::Ports)
         .secret_key
         .clone()
         .ok_or_else(|| missing("KAMPUS_SECURITY_SECRET_KEY"))?;
-    Ok(Some(Services::build(Parts {
-        storage: ports.storage.clone(),
-        scanner: ports.scanner.clone(),
-        mailer: ports.mailer.clone(),
-        pusher: ports.pusher.clone(),
+    Services::build(Parts {
         client_url: config.client_url.clone(),
-        ..Parts::new(db.clone(), site_url, secret_key, Arc::new(LogCourier))
-    })))
+        ..Parts::new(db.clone(), ports, site_url, secret_key, Arc::new(LogCourier))
+    })
+    .map(Some)
 }
 
 /// Applies every pending upgrade step, from whichever release the installation is on.
@@ -302,14 +297,23 @@ pub async fn downgrade(config: &Config) -> Result<kampus_db::DowngradeReport> {
     report
 }
 
-/// Removes a component that is installed but no longer in this build, unless a component of the build
-/// requires it.
+/// What an uninstall removed.
+#[derive(Debug, Clone)]
+pub struct Uninstalled {
+    /// The component and the version it had.
+    pub change: kampus_db::ComponentChange,
+    /// The files of its areas.
+    pub files: u64,
+}
+
+/// Removes a component that is installed but no longer in this build, with its tables, its data and its files, unless a
+/// component of the build requires it. The content of its files leaves the store with the purge that follows.
 ///
 /// # Errors
 ///
 /// A `conflict` error when a component of the build requires it or it is still in the build,
 /// `not_found` when it is not installed.
-pub async fn uninstall(config: &Config, component: &str) -> Result<kampus_db::ComponentChange> {
+pub async fn uninstall(config: &Config, component: &str) -> Result<Uninstalled> {
     let needed_by: Vec<String> = components::build()
         .iter()
         .filter(|c| c.manifest.requires.iter().any(|r| r.component == component))
@@ -324,9 +328,19 @@ pub async fn uninstall(config: &Config, component: &str) -> Result<kampus_db::Co
     let change = Upgrader::new(&db, &SCHEMAS, PLATFORM_VERSION)
         .with_components(components::records())
         .uninstall(component)
-        .await;
+        .await?;
+    // The areas of the component are retired by the start of a build without it, which may not have happened yet.
+    let files = Files::new(
+        db.clone(),
+        Access::new(db.clone(), Arc::new(SystemClock)),
+        None,
+        [0; 32],
+        String::new(),
+    );
+    files.sync_declarations(MODULES).await?;
+    let files = files.forget_uninstalled().await?;
     db.close().await;
-    change
+    Ok(Uninstalled { change, files })
 }
 
 /// The connection of the commands that only read.

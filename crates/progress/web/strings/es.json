@@ -1,4 +1,5 @@
 {
+  "progress.about": "Qué se comunica a las personas sobre su progreso.",
   "progress.activity.data": "Actividad en los cursos y las decisiones sobre ella",
   "progress.activity_changed.event": "Cambió el progreso de una persona en una actividad",
   "progress.approved.event": "Se aprobó a una persona en un criterio de un curso",
@@ -11,8 +12,9 @@
   "progress.group.completion": "Finalización",
   "progress.manage.permission": "Definir las reglas de finalización",
   "progress.mark_own.permission": "Marcar su propio progreso",
-  "progress.notify": "Avisar a las personas cuando completan un curso",
-  "progress.notify.hint": "Las personas reciben un aviso cuando completan un curso o un profesor decide su progreso.",
+  "progress.name": "Progreso",
+  "progress.setting.notify": "Avisar a las personas cuando completan un curso",
+  "progress.setting.notify.hint": "Las personas reciben un aviso cuando completan un curso o un profesor decide su progreso.",
   "progress.state_decided.mail": "Un profesor ha actualizado su progreso en una actividad. Abra el campus para consultarlo.",
   "progress.state_decided.notification": "Actualización del progreso en una actividad",
   "progress.tracked.permission": "Tener seguimiento de su progreso",

@@ -66,6 +66,7 @@ mod privacy;
 mod progress;
 mod records;
 mod reports;
+mod services;
 mod settings;
 mod site;
 mod templates;

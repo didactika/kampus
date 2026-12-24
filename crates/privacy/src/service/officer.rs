@@ -49,6 +49,7 @@ use crate::{Hold, Privacy, Request, sql};
 
 /// Something about a person, with the name they show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "About{T}")]
 pub struct About<T> {
     /// The name of the person; empty for someone who is gone or for the whole campus.
     pub name: String,

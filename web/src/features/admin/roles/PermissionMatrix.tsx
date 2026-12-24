@@ -58,8 +58,8 @@ import { Icon, ScrollRegion, TextField } from "@kampus/ui";
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentName } from "../../../i18n/names";
 import { useAction } from "../../shell/useAction";
-import { moduleName } from "../names";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
 /** The cell a menu is open for. */
@@ -87,7 +87,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
     const words = query.trim().toLowerCase();
     const byModule = new Map<string, PermissionInfo[]>();
     for (const permission of permissions) {
-      if (words && !`${permission.code} ${permissionName(t, permission.code)} ${moduleName(t, permission.module)}`.toLowerCase().includes(words)) continue;
+      if (words && !`${permission.code} ${permissionName(t, permission.code)} ${componentName(t, permission.module)}`.toLowerCase().includes(words)) continue;
       byModule.set(permission.module, [...(byModule.get(permission.module) ?? []), permission]);
     }
     return [...byModule.entries()];
@@ -162,7 +162,7 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
             {groups.map(([module, items]) => [
               <tr key={module}>
                 <Box component="th" scope="colgroup" colSpan={roles.length + 1} sx={{ ...sticky, textAlign: "start", px: 2, pt: 2, pb: 1, bgcolor: "action.hover" }}>
-                  <Typography variant="subtitle2">{moduleName(t, module)}</Typography>
+                  <Typography variant="subtitle2">{componentName(t, module)}</Typography>
                 </Box>
               </tr>,
               ...items.map((permission) => (

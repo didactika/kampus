@@ -37,7 +37,7 @@
 use axum::http::Method;
 use kampus_module::PrivacyRun;
 use kampus_privacy::Privacy;
-use kampus_server::wiring::registry::MODULES;
+use kampus_server::wiring::registry::{EXTERNAL, MODULES};
 use serde_json::{Value, json};
 use sqlx::Row;
 
@@ -165,7 +165,10 @@ async fn an_export_answers_for_every_data_category_of_the_build() {
     let admin = site.session("admin").await;
     let ids = furnished(&site, &admin).await;
     let mut empty = Vec::new();
-    for handler in MODULES.iter().flat_map(|m| m.privacy_handlers) {
+    let categories = MODULES
+        .iter()
+        .flat_map(|m| m.privacy_handlers.iter().map(move |handler| (m, handler)));
+    for (module, handler) in categories {
         let data = (handler.export)(PrivacyRun {
             account: ids["account"].parse().unwrap(),
             services: &site.context,
@@ -180,7 +183,7 @@ async fn an_export_answers_for_every_data_category_of_the_build() {
             Value::Array(items) => !items.is_empty(),
             _ => false,
         };
-        if !held {
+        if !held && !EXTERNAL.contains(&module.manifest.package) {
             empty.push(handler.code);
         }
     }

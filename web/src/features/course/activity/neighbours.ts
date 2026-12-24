@@ -32,32 +32,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/**
- * The words of the administration for what the server declares: the name of a setting, of one of its options and of
- * the module that declares it, from the texts of that module, or what the server says when a language has none.
- */
+/** The activities a person goes through one after another: those listed on the course page that they may open. */
 
-import type { ScopeSetting } from "../../api/types";
-import { textOr, type Translate } from "../../i18n/translator";
+import type { CourseModule } from "../../../api/types";
 
-/** `settingName(t, setting)`: its name in the language of the reader, or its summary. */
-export function settingName(t: Translate, setting: Pick<ScopeSetting, "key" | "summary">): string {
-  return textOr(t, setting.key, setting.summary);
+/** An activity beside another. */
+export interface Neighbour {
+  readonly id: string;
+  readonly title: string;
 }
 
-/** `settingHint(t, setting)`: what helps fill it, when its module says. */
-export function settingHint(t: Translate, setting: Pick<ScopeSetting, "key">): string | undefined {
-  const key = `${setting.key}.hint`;
-  const text = t(key);
-  return text === key ? undefined : text;
-}
-
-/** `optionName(t, "notify.messaging", "campus")`: the name of an option, or the option itself. */
-export function optionName(t: Translate, key: string, option: string): string {
-  return textOr(t, `${key}.${option}`, option);
-}
-
-/** `moduleName(t, "identity")`: the name of a module in the administration, or its code. */
-export function moduleName(t: Translate, module: string): string {
-  return textOr(t, `admin.module.${module}`, module);
+/** `neighbours(modules, id)`: the activities before and after one, in the order of the course. */
+export function neighbours(modules: readonly CourseModule[], id: string): { readonly previous: Neighbour | null; readonly next: Neighbour | null } {
+  const at = modules.findIndex((m) => m.id === id);
+  if (at < 0) return { previous: null, next: null };
+  const opens = (m: CourseModule) => m.on_course_page && m.available;
+  const named = (m: CourseModule | undefined) => (m ? { id: m.id, title: m.title } : null);
+  return { previous: named(modules.slice(0, at).findLast(opens)), next: named(modules.slice(at + 1).find(opens)) };
 }

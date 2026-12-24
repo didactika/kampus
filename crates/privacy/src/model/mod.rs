@@ -70,6 +70,7 @@ pub struct Policy {
 
 /// One part of a request: a data category and where it stands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PrivacyItem")]
 pub struct Item {
     /// The data category.
     pub category: String,
@@ -81,6 +82,7 @@ pub struct Item {
 
 /// A request to export or to delete the personal data of an account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PrivacyRequest")]
 pub struct Request {
     /// The request.
     pub id: RequestId,

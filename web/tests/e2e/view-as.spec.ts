@@ -97,10 +97,10 @@ test("a teacher sees their course as a learner, changes nothing meanwhile, and l
   });
 
   await test.step("the bar goes with the person through the course and stays after reading it again", async () => {
-    const activity = own.locator(`a[href^="/courses/${course.id}/modules/"]`).first();
+    const activity = own.locator(`a[href^="/courses/${course.id}/activities/"]`).first();
     if (await activity.count()) {
       await activity.click();
-      await expect(own).toHaveURL(/\/modules\//, SOON);
+      await expect(own).toHaveURL(/\/activities\//, SOON);
       await expect(own.getByRole("heading", { level: 1 })).toBeVisible(SOON);
     }
     await own.reload();

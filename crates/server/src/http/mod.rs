@@ -80,6 +80,25 @@ pub struct AppState {
     pub trusted_proxies: std::sync::Arc<client::TrustedProxies>,
 }
 
+/// The description of the API of this build, from its routes.
+fn description(routes: &Router) -> serde_json::Value {
+    openapi::document(
+        routes,
+        API_PREFIX,
+        crate::wiring::registry::MODULES,
+        kampus_common::PLATFORM_VERSION,
+    )
+}
+
+/// The description of the API of this build, as it serves it, without a configuration or a database.
+#[must_use]
+pub fn api_of_the_build() -> serde_json::Value {
+    description(&crate::wiring::services::routes(
+        crate::wiring::registry::MODULES,
+        &kampus_module::ServiceContext::default(),
+    ))
+}
+
 /// The API of the modules: their services and how the campus of a request is found.
 #[derive(Debug, Clone)]
 pub struct Api {
@@ -93,13 +112,7 @@ impl Api {
     /// The routes of every module, behind the campus of the request and its authentication.
     fn router(&self) -> Router {
         let routes = self.services.routes();
-        let document = openapi::document(
-            &routes,
-            API_PREFIX,
-            crate::wiring::registry::MODULES,
-            kampus_common::PLATFORM_VERSION,
-        );
-        let document = axum::body::Bytes::from(document.to_string());
+        let document = axum::body::Bytes::from(description(&routes).to_string());
         routes
             .route(
                 "/openapi.json",
