@@ -50,6 +50,7 @@ import { Button, Loading } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import type { Translate } from "../../../i18n/translator";
 import { Failure } from "../../shell/Failure";
 import { useRead } from "../../shell/useRead";
 import type { MailPreview as Preview, NotificationTemplate } from "./types";
@@ -62,10 +63,16 @@ export interface MailPreviewProps {
   readonly onClose: () => void;
 }
 
+/** What a preview shows in the place of what changes from one notification to another. */
+const EXAMPLES = ["about", "course_name", "reason"] as const;
+
+/** The examples in the language of the reader. */
+const examplesOf = (t: Translate) => Object.fromEntries(EXAMPLES.map((name) => [name, t(`admin.notifications.templates.example.${name}`)]));
+
 /** `<MailPreview campus={campus} template={draft} onClose={close} />` */
 export function MailPreview({ campus, template, onClose }: MailPreviewProps) {
   const { t } = useI18n();
-  const { data: shown, failure, again } = useRead(`/notify/campuses/${campus}/templates/preview`, (address) => browserApi<Preview>(address, { method: "POST", body: template }));
+  const { data: shown, failure, again } = useRead(`/notify/campuses/${campus}/templates/preview`, (address) => browserApi<Preview>(address, { method: "POST", body: { ...template, examples: examplesOf(t) } }));
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>{t("admin.notifications.templates.preview")}</DialogTitle>

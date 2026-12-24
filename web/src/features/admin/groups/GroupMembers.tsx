@@ -42,9 +42,10 @@
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, RowList, Row, SectionCard, StatusBadge, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, RowList, Row, SectionCard, StatusBadge, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { Me } from "../../../api/types";
@@ -67,7 +68,9 @@ export interface MemberView {
 export function GroupMembers({ campus, group, members }: { readonly campus: string; readonly group: GroupView; readonly members: readonly MemberView[] }) {
   const { t } = useI18n();
   const toast = useToast();
-  const { busy, run } = useAction({ refresh: true, words: { "users.group_member_owned": t("admin.groups.member.owned") } });
+  const router = useRouter();
+  const { busy, run } = useAction({ refresh: true, words: { "users.group_member_owned": t("admin.groups.member.owned"), "users.group_in_use": t("admin.groups.delete.used") } });
+  const [deleting, setDeleting] = useState(false);
   const [person, setPerson] = useState<Me | null>(null);
   const rule = ruleOf(group.kind);
   const people = new Set(members.map((m) => m.account)).size;
@@ -87,6 +90,14 @@ export function GroupMembers({ campus, group, members }: { readonly campus: stri
       const applied = await browserApi<{ readonly members: number }>(`/users/system-groups/${group.id}/apply-rule`, { method: "POST" });
       toast(t("admin.groups.applied", { n: applied.members }), "success");
     });
+  const drop = () =>
+    run(
+      async () => {
+        await browserApi(`/users/system-groups/${group.id}`, { method: "DELETE" });
+        router.push("/admin/people/groups");
+      },
+      { done: t("admin.groups.deleted") },
+    ).finally(() => setDeleting(false));
   const { shown, pager } = usePages(members);
 
   return (
@@ -97,11 +108,16 @@ export function GroupMembers({ campus, group, members }: { readonly campus: stri
         meta={t("admin.groups.members.count", { n: people, count: people })}
         back={{ href: "/admin/people/groups", label: t("admin.page.groups") }}
         actions={
-          rule ? (
-            <Button variant="tonal" icon="sync" busy={busy} onClick={() => void apply()}>
-              {t("admin.groups.apply")}
+          <>
+            {rule ? (
+              <Button variant="tonal" icon="sync" busy={busy} onClick={() => void apply()}>
+                {t("admin.groups.apply")}
+              </Button>
+            ) : null}
+            <Button variant="text" tone="danger" icon="delete" busy={busy} onClick={() => setDeleting(true)}>
+              {t("admin.groups.delete")}
             </Button>
-          ) : undefined
+          </>
         }
       />
       <SectionCard title={t("admin.groups.add")} lead={t("admin.groups.add.lead")}>
@@ -152,6 +168,9 @@ export function GroupMembers({ campus, group, members }: { readonly campus: stri
           <Typography color="text.secondary">{rule ? t("admin.groups.members.none.rule") : t("admin.groups.members.none")}</Typography>
         )}
       </SectionCard>
+      <ConfirmDialog open={deleting} title={t("admin.groups.delete")} confirmLabel={t("admin.groups.delete")} cancelLabel={t("action.cancel")} tone="danger" busy={busy} onClose={() => setDeleting(false)} onConfirm={() => void drop()}>
+        {t("admin.groups.delete.lead", { name: group.name })}
+      </ConfirmDialog>
     </Stack>
   );
 }

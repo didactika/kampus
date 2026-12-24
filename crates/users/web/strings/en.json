@@ -5,5 +5,6 @@
   "users.profile.update_own.permission": "Change one's own profile",
   "users.profile_updated.event": "The profile of a person changed",
   "users.system_group.manage.permission": "Manage system groups",
+  "users.system_group_deleted.event": "A group of the campus was deleted",
   "users.system_group_members_changed.event": "The members of a group of the campus changed"
 }

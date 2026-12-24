@@ -287,6 +287,57 @@ async fn the_system_groups_of_a_campus_are_listed_by_name_with_their_people() {
 }
 
 #[tokio::test]
+async fn a_system_group_is_deleted_unless_a_course_takes_its_people_from_it() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let ada = person(&site, &admin, "ada").await;
+    let groups = format!("/api/v1/users/scopes/{}/system-groups", site.campus);
+    let mut made = Vec::new();
+    for code in ["staff", "alumni"] {
+        let group = json!({ "code": code, "name": code });
+        let answer = site
+            .call(Method::POST, &groups, Some(&admin), &[], Some(group))
+            .await;
+        made.push(answer.body["id"].as_str().unwrap().to_owned());
+    }
+    let member = format!("/api/v1/users/system-groups/{}/members/{ada}", made[0]);
+    site.call(Method::PUT, &member, Some(&admin), &[], None).await;
+    let (_, course) = site.course(&admin).await;
+    let method = json!({ "method": "system_group", "name": "Alumni", "role": site.roles["learner"], "source": made[1] });
+    let linked = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/enrol/courses/{course}/enrolment-instances"),
+            Some(&admin),
+            &[],
+            Some(method),
+        )
+        .await;
+    assert_eq!(linked.status, StatusCode::CREATED, "{}", linked.body);
+
+    let staff = format!("/api/v1/users/system-groups/{}", made[0]);
+    let refused = site
+        .call(
+            Method::DELETE,
+            &staff,
+            Some(&signed_in(&site, "ada").await),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    let deleted = site.call(Method::DELETE, &staff, Some(&admin), &[], None).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
+    let again = site.call(Method::DELETE, &staff, Some(&admin), &[], None).await;
+    assert_eq!(again.status, StatusCode::NOT_FOUND);
+    let alumni = format!("/api/v1/users/system-groups/{}", made[1]);
+    let used = site.call(Method::DELETE, &alumni, Some(&admin), &[], None).await;
+    assert_eq!(used.status, StatusCode::CONFLICT, "{}", used.body);
+    assert_eq!(used.body["code"], "users.group_in_use");
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn a_picture_is_taken_away_only_by_whoever_may_change_the_profiles_of_others() {
     let site = site().await;
     let admin = site.session("admin").await;

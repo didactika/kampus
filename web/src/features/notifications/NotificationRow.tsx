@@ -37,7 +37,7 @@
 
 /**
  * One notification: the icon of its type in its colour, what it says, how long ago, and a dot while it is unread.
- * When it is about a course it opens the course (and is marked read); an unread one can be marked read.
+ * It names what it is about, and when that has a page it opens it (and is marked read); an unread one can be marked read.
  */
 
 import Box from "@mui/material/Box";
@@ -53,7 +53,7 @@ import { Icon } from "@kampus/ui";
 import type { Notification } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { describe } from "./describe";
-import { courseOf, lookOf } from "./look";
+import { aboutOf, lookOf, placeOf } from "./look";
 
 /** The props of `NotificationRow`. */
 export interface NotificationRowProps {
@@ -68,7 +68,8 @@ export interface NotificationRowProps {
 export function NotificationRow({ notification: n, onRead, dense = false }: NotificationRowProps) {
   const { t, relative, date } = useI18n();
   const look = lookOf(n.type);
-  const course = courseOf((n.payload ?? {}) as Readonly<Record<string, unknown>>);
+  const payload = (n.payload ?? {}) as Readonly<Record<string, unknown>>;
+  const [about, place] = [aboutOf(payload), placeOf(payload)];
   const unread = !n.read_at;
   const content = (
     <Stack direction="row" spacing={dense ? 1.5 : 2} sx={{ alignItems: "center", flex: 1, minInlineSize: 0, p: dense ? 1.25 : 1.75, textAlign: "start" }}>
@@ -90,11 +91,15 @@ export function NotificationRow({ notification: n, onRead, dense = false }: Noti
         <Typography variant={dense ? "subtitle2" : "subtitle1"} noWrap={dense} sx={{ fontWeight: unread ? 700 : 500 }}>
           {describe(t, n.type)}
         </Typography>
+        {about ? (
+          <Typography variant={dense ? "caption" : "body2"} noWrap={dense} sx={{ display: "block" }}>
+            {about}
+          </Typography>
+        ) : null}
         <Typography variant="caption" color="text.secondary">
           <time dateTime={n.created_at} title={date(n.created_at)} suppressHydrationWarning>
             {relative(n.created_at)}
           </time>
-          {course && !dense ? ` · ${t("notifications.open")}` : null}
         </Typography>
       </Box>
       {unread ? <Box aria-hidden sx={{ inlineSize: 10, blockSize: 10, borderRadius: "50%", flex: "none", backgroundImage: "var(--k-palette-gradient-primary)" }} /> : null}
@@ -111,8 +116,8 @@ export function NotificationRow({ notification: n, onRead, dense = false }: Noti
         "&:hover": { bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 10%, transparent)" },
       }}
     >
-      {course ? (
-        <ButtonBase component={Link} href={`/courses/${course}`} onClick={() => unread && onRead?.(n.id)} sx={{ flex: 1, minInlineSize: 0, borderRadius: "var(--k-shape-large)", justifyContent: "flex-start" }}>
+      {place ? (
+        <ButtonBase component={Link} href={place} onClick={() => unread && onRead?.(n.id)} sx={{ flex: 1, minInlineSize: 0, borderRadius: "var(--k-shape-large)", justifyContent: "flex-start" }}>
           {content}
         </ButtonBase>
       ) : (

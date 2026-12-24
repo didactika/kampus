@@ -67,6 +67,7 @@ fn services(w: &World) -> ServiceContext {
     ServiceContext::default()
         .with(w.records.clone())
         .with(w.notify.clone())
+        .with(w.activities.clone())
         .with(w.progress.clone())
         .with(w.courses.clone())
         .with(w.enrol.clone())
@@ -124,6 +125,11 @@ async fn a_new_grade_is_announced_only_when_the_person_may_see_it() {
     assert_eq!(inbox.notifications.len(), 1, "the same event notifies once");
     assert_eq!(inbox.notifications[0].type_code, "records.grade_posted");
     assert_eq!(inbox.notifications[0].payload["course"], json!(w.course.id));
+    assert_eq!(inbox.notifications[0].payload["about"], "Quiz");
+    assert_eq!(
+        inbox.notifications[0].payload["course_name"],
+        json!(w.course.full_name)
+    );
 
     let empty = GradeWrite {
         account: lea,
@@ -192,6 +198,7 @@ async fn a_state_decided_by_a_teacher_is_announced() {
     assert_eq!(inbox.notifications.len(), 1);
     assert_eq!(inbox.notifications[0].type_code, "progress.state_decided");
     assert_eq!(inbox.notifications[0].payload["state"], "done");
+    assert_eq!(inbox.notifications[0].payload["about"], "Lab");
     w.drop().await;
 }
 
