@@ -41,6 +41,7 @@
 
 import Chip from "@mui/material/Chip";
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -124,12 +125,14 @@ export function NewConversation({ open, onOpened, onClose }: NewConversationProp
       {found === undefined ? null : listed.length ? (
         <List aria-label={t("messages.new.people")} dense disablePadding sx={{ maxBlockSize: 260, overflowY: "auto", border: 1, borderColor: "divider", borderRadius: "var(--k-shape-borderRadius)" }}>
           {listed.map((person) => (
-            <ListItemButton key={person.account} onClick={() => choose(person)}>
-              <ListItemIcon sx={{ minInlineSize: 36 }}>
-                <Icon name="person_add" size="small" />
-              </ListItemIcon>
-              <ListItemText primary={person.name || t("messages.unnamed")} />
-            </ListItemButton>
+            <ListItem key={person.account} disablePadding>
+              <ListItemButton onClick={() => choose(person)}>
+                <ListItemIcon sx={{ minInlineSize: 36 }}>
+                  <Icon name="person_add" size="small" />
+                </ListItemIcon>
+                <ListItemText primary={person.name || t("messages.unnamed")} />
+              </ListItemButton>
+            </ListItem>
           ))}
         </List>
       ) : (

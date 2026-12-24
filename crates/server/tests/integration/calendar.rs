@@ -45,7 +45,7 @@ use crate::site::site;
 async fn a_teacher_adds_an_entry_to_a_course_and_a_learner_sees_it_with_the_personal_ones() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
     let (_, max) = site.learner(&admin, "max@example.org").await;
     let instance = site
@@ -169,7 +169,7 @@ async fn a_teacher_adds_an_entry_to_a_course_and_a_learner_sees_it_with_the_pers
         .await;
     assert_eq!(
         not_member.status,
-        StatusCode::FORBIDDEN,
+        StatusCode::NOT_FOUND,
         "someone who does not take part does not see it"
     );
     site.drop().await;

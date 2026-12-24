@@ -1,5 +1,7 @@
 {
   "calendar.entries.data": "Personal calendar entries",
+  "calendar.feed_created.event": "A calendar address was created",
+  "calendar.feed_revoked.event": "A calendar address was revoked",
   "calendar.manage.permission": "Manage calendar events",
   "calendar.name": "Calendar",
   "calendar.view.permission": "See the calendar"

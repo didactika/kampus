@@ -235,7 +235,7 @@ impl Services {
         .with_customise(customise.clone())
         .with_files(files.clone());
         audiences.bind(users.clone(), courses.clone());
-        let learning = Learning::build(&parts.db, &access, &courses, &files);
+        let learning = Learning::build(&parts.db, &access, &courses, &files, &users);
         let (email, push) = transports(parts.mailer.clone(), &letterhead, parts.pusher.clone());
         let notify = kampus_notify::Notify::new(parts.db.clone())
             .with_transports(email, push)
@@ -333,18 +333,24 @@ struct Learning {
 
 impl Learning {
     /// Builds them on the services they need.
-    fn build(db: &Database, access: &Access, courses: &Courses, files: &Files) -> Self {
+    fn build(db: &Database, access: &Access, courses: &Courses, files: &Files, users: &Users) -> Self {
         let activities =
             kampus_activities::Activities::new(db.clone(), access.clone(), courses.clone(), files.clone())
                 .with_modules(MODULES);
-        let records =
-            kampus_records::Records::new(db.clone(), access.clone(), courses.clone(), activities.clone());
+        let records = kampus_records::Records::new(
+            db.clone(),
+            access.clone(),
+            courses.clone(),
+            activities.clone(),
+            users.clone(),
+        );
         let progress = kampus_progress::Progress::new(
             db.clone(),
             access.clone(),
             courses.clone(),
             activities.clone(),
             records.clone(),
+            users.clone(),
         )
         .with_modules(MODULES);
         Self {

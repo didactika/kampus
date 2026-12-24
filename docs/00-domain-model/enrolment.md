@@ -43,7 +43,7 @@ Module `kampus-enrol` (level 4, [architecture](../03-design/architecture.md#modu
 | RN-069 | **Ending a participation never deletes academic records or progress.** They stay with the person in the course, hidden while the person is not an active participant, and come back when the person returns. They are deleted only by course deletion, retention rules or a privacy request (DEC-043). |
 | RN-070 | Suspending an enrolment keeps it and its data; the person loses access to the course at the next request (RN-060, DEC-031). |
 | RN-071 | Disabling a method instance suspends the participation it gives without deleting anything; deleting an instance removes its enrolments, and with them its grants and group memberships, by cascade. |
-| RN-072 | Guest access is not an enrolment: a course can allow guests, optionally with a key; guests get the guest role for their session only and never write (RN-009). |
+| RN-072 | Guest access is not an enrolment: a course can allow guests, optionally with a key; guests get the guest role for their session only and never write (RN-009). A `guest` method instance, while it is enabled and within its period, opens the content of the course to whoever sees the course and holds `courses.guest.view`: everyone with an account of the campus, and visitors when the campus allows it to its guest role. Guests are on no list and leave no progress. |
 | RN-073 | Bulk enrolments (a file, a list, a system group) validate every row first, apply the same rules as single ones and report per row; they run as jobs (DEC-016). |
 | RN-074 | Every enrolment change (create, status, dates, removal) publishes an event; other modules (records, progress, groups, notifications) react to events, never by reading the enrolment tables. |
 
@@ -76,6 +76,7 @@ Module `kampus-enrol` (level 4, [architecture](../03-design/architecture.md#modu
 | Service API | `is_active_participant`, `participants` (filtered, paged), `enrol`, `enrol_many`, `update_enrolment`, `remove_enrolment`, `request`, `decide_request`, `self_enrol`, `link_source`, `sync_instance` |
 | Events | `enrol.instance_created`, `enrol.instance_updated`, `enrol.instance_deleted`, `enrol.enrolment_created`, `enrol.enrolment_updated`, `enrol.enrolment_suspended`, `enrol.enrolment_ended`, `enrol.enrolment_removed`, `enrol.request_created`, `enrol.request_decided` |
 | API | [enrolment.openapi.yaml](../03-design/api/enrolment.openapi.yaml) |
+| Provided port | `Participants` of courses: who takes part in a course, and which courses are open to guests |
 | Permissions | `enrol.instance.manage`, `enrol.enrolment.manage`, `enrol.enrolment.read`, `enrol.request.decide`, `enrol.self` |
 | Extension points | Enrolment method plugins (DEC-003); the payment port |
 | Data | [enrolment data model](../03-design/data-model/enrolment.md) |

@@ -86,6 +86,7 @@ describe("a failure told to the person", () => {
     expect(explain(t, new ApiError(412, "x"))).toBe(t("error.conflict"));
     expect(explain(t, new ApiError(500, "x"), {}, "Could not save")).toBe("Could not save");
     expect(explain(t, new TypeError("x"))).toBe(t("error.generic"));
+    expect(explain(t, new ApiError(409, "customise.feature_off"), {}, "Could not save")).toBe(t("error.feature_off"));
   });
 
   it("says a second factor is asked for now, and not only that the session ended", () => {

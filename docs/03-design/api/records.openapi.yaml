@@ -14,6 +14,8 @@ paths:
   /api/v1/records/record-categories/{category_id}:
     put: { summary: 'Change name, method, drop lowest, keep highest, exclude empty', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated }, '412': { description: Changed since it was read } } }
     delete: { summary: Delete an empty category with its total, responses: { '204': { description: Deleted }, '409': { description: The category is the root or is not empty } } }
+  /api/v1/records/record-categories/{category_id}/move:
+    post: { summary: 'Move a category, with everything in it and its total, under another (parent, the root when left out) and/or to another place', responses: { '200': { description: 'Moved, with its version as ETag' }, '409': { description: 'The root, a parent inside the category, or a locked total' }, '422': { description: 'A formula would read itself, or an unknown sibling' } } }
   /api/v1/records/courses/{course_id}/records/items:
     post: { summary: Add a manual grade record, responses: { '201': { description: Added } } }
   /api/v1/records/records/{record_id}:
@@ -42,7 +44,10 @@ paths:
     put: { summary: Lock a record, responses: { '200': { description: Locked } } }
     delete: { summary: Unlock a record, responses: { '200': { description: Unlocked } } }
   /api/v1/records/courses/{course_id}/grader-report:
-    get: { summary: 'Grader report, paginated on the server (RN-109); people who no longer take part are left out unless include_inactive (RN-105)', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }, { name: include_inactive, in: query, schema: { type: boolean, default: false } }], responses: { '200': { description: A page of the report } } }
+    get:
+      summary: 'A page of the grader report, by name: everyone who takes part, graded or not, and those who left and keep their grades, each with the grades the caller may see'
+      parameters: [{ name: search, in: query, schema: { type: string } }, { name: active, in: query, description: 'true, only who takes part; false, only who left', schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
+      responses: { '200': { description: 'rows, each with account, name, active and grades; next, the cursor of the next page; total, how many people the search finds' } }
   /api/v1/records/courses/{course_id}/my-grades:
     get: { summary: 'The caller''s grades as they may see them', responses: { '200': { description: Grades } } }
   /api/v1/records/courses/{course_id}/grades/{account_id}:

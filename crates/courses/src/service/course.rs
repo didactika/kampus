@@ -36,13 +36,13 @@
 //! categories, and taken through their lifecycle, draft, published, archived and deletion scheduled.
 
 use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
+use kampus_common::text::fold::folded;
 use kampus_common::{Error, ErrorKind, FieldError, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use super::{arrange_in, check_version, instant, optional, required, taken, valid, visibility_of, window_of};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
-use crate::support::fold::folded;
 use crate::support::sort_key;
 use crate::{
     CategoryId, Course, CourseFields, CourseId, CourseState, Courses, DEFAULT_LAYOUT, DELETION_GRACE, Place,
@@ -272,8 +272,7 @@ impl Courses {
         .map_err(kampus_db::classify)?;
         let parent = self.category(category).await?;
         let all = rows.iter().map(course).collect::<Result<Vec<_>>>()?;
-        self.visible_children(actor, parent.scope, all, |c: &Course| (c.scope, c.visibility))
-            .await
+        self.visible_children(actor, parent.scope, all).await
     }
 
     /// The owners of a course.

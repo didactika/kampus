@@ -56,11 +56,6 @@ const ANSWERED: &[(&str, &str)] = &[
         "GET /files/files/{id}",
         "a material is for whoever signs in and sees its course module",
     ),
-    (
-        "GET /files/files/{id}/conversions/{kind}",
-        "as the file it is made from",
-    ),
-    ("POST /files/files/{id}/url", "as the file it reads"),
 ];
 
 /// Where the paths start of the operations for whoever holds what they ask for, signed in or not.
@@ -273,8 +268,16 @@ async fn a_token_gets_from_every_route_only_what_it_carries_or_what_a_visitor_re
             continue;
         }
         if token.status == StatusCode::NOT_FOUND {
-            let person = site.call(Method::GET, &uri, Some(&admin), &[], None).await;
-            if person.status.is_success() || foreign(&path) {
+            // Not found is a refusal only of what is there for someone: whoever runs the site reads it or, when it is not
+            // read, the same request of theirs finds it.
+            let read = site.call(Method::GET, &uri, Some(&admin), &[], None).await;
+            if read.status.is_success() || foreign(&path) {
+                continue;
+            }
+            let theirs = site
+                .call(method.clone(), &uri, Some(&admin), &versioned[1..], body.clone())
+                .await;
+            if theirs.status != StatusCode::NOT_FOUND {
                 continue;
             }
         }

@@ -66,12 +66,14 @@ const UNTIL_PURGED: &[&str] = &[
     "activities.exception.account_id",
     "enrol.enrolment.account_id",
     "files.principal_quota.principal_id",
+    "records.entry.account_id",
+    "records.grade.account_id",
+    "records.recalculation.account_id",
 ];
 
 /// The categories of which the site the test starts with holds nothing of the person.
 const NOTHING_MADE: &[&str] = &[
     "settings.changes",
-    "records.grades",
     "progress.activity",
     "calendar.entries",
     "privacy.acceptances",

@@ -327,6 +327,14 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         json!({ "title": "Essay" }),
     )
     .await;
+    done(
+        site,
+        admin,
+        Method::PUT,
+        &format!("/records/records/{record}/grades"),
+        Some(json!({ "grades": [{ "account": account, "raw": 7 }] })),
+    )
+    .await;
     let record_category = made(
         site,
         admin,

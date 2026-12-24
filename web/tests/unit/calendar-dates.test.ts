@@ -37,6 +37,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addDays, dayKey, dayOf, daysOf, daysWith, readRule, ruleOf, startOfWeek, step } from "../../src/features/calendar/dates";
+import { draftOfNew, withAllDay } from "../../src/features/calendar/draft";
 
 describe("the days of a calendar", () => {
   const anchor = new Date(2030, 0, 15);
@@ -85,5 +86,18 @@ describe("the rule of an entry that repeats", () => {
 
   it("says when a rule holds more than the form writes", () => {
     expect(readRule("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE").simple).toBe(false);
+  });
+});
+
+describe("an entry that starts lasting whole days", () => {
+  const late = draftOfNew(new Date(2030, 0, 15), "me", new Date(2030, 0, 15, 23, 35));
+
+  it("does not take the day that begins when it ends", () => {
+    expect([late.starts, late.ends]).toEqual(["2030-01-15T23:00", "2030-01-16T00:00"]);
+    expect(withAllDay(late, true)).toMatchObject({ starts: "2030-01-15", ends: "2030-01-15" });
+  });
+
+  it("keeps every day it goes into", () => {
+    expect(withAllDay({ ...late, ends: "2030-01-16T00:30" }, true)).toMatchObject({ starts: "2030-01-15", ends: "2030-01-16" });
   });
 });

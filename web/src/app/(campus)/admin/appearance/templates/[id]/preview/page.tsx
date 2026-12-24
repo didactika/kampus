@@ -38,7 +38,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../../../api/server";
-import type { Layout, Me } from "../../../../../../../api/types";
+import type { Layout, Me, Profile } from "../../../../../../../api/types";
+import { nameOf } from "../../../../../../../features/account/names";
 import { WidgetPlaceholder } from "../../../../../../../features/admin/templates/WidgetPlaceholder";
 import { labelOf, type TemplateView } from "../../../../../../../features/admin/templates/types";
 import { DASHBOARD } from "../../../../../../../features/dashboard/default-layout";
@@ -64,7 +65,11 @@ export default async function PreviewPage({ params, searchParams }: PreviewProps
   const person = (await searchParams)["for"];
   if (typeof person !== "string") notFound();
   const { t, or, language } = await requestI18n();
-  const [template, account] = await Promise.all([optional<TemplateView | null>(`/customise/templates/${id}`, null), optional<Me | null>(`/identity/accounts/${person}`, null)]);
+  const [template, account, profile] = await Promise.all([
+    optional<TemplateView | null>(`/customise/templates/${id}`, null),
+    optional<Me | null>(`/identity/accounts/${person}`, null),
+    optional<Profile | null>(`/users/accounts/${person}/profile`, null),
+  ]);
   if (!template || !account) notFound();
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}?for=${person}`, null);
   if (!layout) notFound();
@@ -73,7 +78,7 @@ export default async function PreviewPage({ params, searchParams }: PreviewProps
   const why = origin.from === "template" ? (origin.template === id ? t("admin.templates.preview.this") : t("admin.templates.preview.other")) : origin.from === "scope" ? t("admin.templates.preview.scope") : t("admin.templates.preview.declared");
   return (
     <>
-      <PageHeader title={t("admin.templates.preview.of", { name: account.username ?? account.email ?? "" })} lead={why} back={{ href: `/admin/appearance/templates/${id}?tab=apply`, label: labelOf(template, language) }} />
+      <PageHeader title={t("admin.templates.preview.of", { name: nameOf(profile, account) })} lead={why} back={{ href: `/admin/appearance/templates/${id}?tab=apply`, label: labelOf(template, language) }} />
       <ArrangedPage scope={account.scope} pageKind={DASHBOARD} grid={{ columns: layout.grid.columns, row: layout.grid.row_pixels }} widgets={widgets} editable={false} available={[]} />
     </>
   );

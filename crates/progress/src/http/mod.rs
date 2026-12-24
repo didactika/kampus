@@ -42,7 +42,7 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{Activities, ModuleId};
-use kampus_common::{Error, ErrorKind, Result};
+use kampus_common::{Error, ErrorKind, PageRequest, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
@@ -50,7 +50,7 @@ use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 
 use crate::permissions::{EXCEPTION, MANAGE};
-use crate::{Progress, RuleKind, State as ProgressState};
+use crate::{Progress, ReportFilter, RuleKind, State as ProgressState};
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[Operation]] = &[ACTIVITIES, COURSES];
@@ -160,7 +160,7 @@ const COURSES: &[Operation] = &[
     .returns::<Vec<crate::ModuleRules>>(),
     Operation::get(
         "/courses/{id}/progress-report",
-        "A page of the progress report of a course (query `limit`, `after`)",
+        "A page of the progress report of a course, by name (query `search`, `active`, `completed`, `limit`, `after`)",
     )
     .returns::<crate::ProgressReport>(),
     Operation::get(
@@ -538,20 +538,24 @@ async fn course_rules(
     .into_response())
 }
 
-/// A page of the progress report.
+/// Which page of the progress report to read.
 #[derive(Debug, Deserialize)]
-struct Page {
-    /// The most people.
-    #[serde(default = "fifty")]
-    limit: i64,
-    /// The last person of the page before.
+struct ReportQuery {
+    /// The words the names of the people have.
     #[serde(default)]
-    after: Option<PrincipalId>,
-}
-
-/// The people of a page when none is asked for.
-const fn fifty() -> i64 {
-    50
+    search: Option<String>,
+    /// Only those who take part now, or only those who no longer do; both without it.
+    #[serde(default)]
+    active: Option<bool>,
+    /// Only those who completed the course, or only those who did not; both without it.
+    #[serde(default)]
+    completed: Option<bool>,
+    /// How many people a page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
 }
 
 /// A page of the progress report of a course.
@@ -559,12 +563,18 @@ async fn progress_report(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(course): Path<String>,
-    Query(page): Query<Page>,
+    Query(query): Query<ReportQuery>,
 ) -> ApiResult<Response> {
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
+    let filter = ReportFilter {
+        search: query.search,
+        active: query.active,
+        completed: query.completed,
+    };
     Ok(Json(
         shared
             .progress()?
-            .progress_report(&caller.actor, id(&course)?, page.limit, page.after)
+            .progress_report(&caller.actor, id(&course)?, &filter, &page)
             .await?,
     )
     .into_response())

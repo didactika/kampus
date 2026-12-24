@@ -49,11 +49,13 @@ export interface ScrollRegionProps {
   readonly tall?: boolean;
   /** Whether it is drawn as a card; without it, it has no edge of its own. */
   readonly framed?: boolean;
+  /** Whether what it holds is about to change, such as while another page of a list is read: it shows faded. */
+  readonly busy?: boolean;
   readonly children: ReactNode;
 }
 
 /** `<ScrollRegion label="Participants" framed><Table>…</Table></ScrollRegion>` */
-export function ScrollRegion({ label, tall = false, framed = false, children }: ScrollRegionProps) {
+export function ScrollRegion({ label, tall = false, framed = false, busy = false, children }: ScrollRegionProps) {
   const region = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
 
@@ -70,10 +72,12 @@ export function ScrollRegion({ label, tall = false, framed = false, children }: 
   return (
     <Box
       ref={region}
+      aria-busy={busy || undefined}
       {...(scrolls ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
       sx={{
         ...(tall ? { overflow: "auto", maxBlockSize: "70vh" } : { overflowX: "auto" }),
         ...(framed ? { border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" } : {}),
+        "& > *": { opacity: busy ? 0.6 : 1, transition: "opacity var(--k-motion-short, 150ms)" },
         "&:focus-visible": { outline: "2px solid var(--k-palette-primary-main)", outlineOffset: -2 },
       }}
     >

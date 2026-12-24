@@ -32,13 +32,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** What the page of an activity reads once, on the server, for the person of the request. */
+/**
+ * What the page of an activity reads once, on the server, for the person of the request. Whoever is not let into the
+ * course is sent to its door.
+ */
+
+import { redirect } from "next/navigation";
 
 import { optional } from "../../../api/server";
 import type { ActivityState, ActivityValues, CourseModule, CourseWithOwners, Requirement, Section, Tree } from "../../../api/types";
 import type { Translate } from "../../../i18n/translator";
 import { type ModuleType, typeIcon, typeName } from "../builder/types";
-import { modulesOf, type Mark, NO_RECORDS } from "../course-data";
+import { type Mark, modulesOf, NO_RECORDS } from "../course-data";
 import type { ActivityFrameProps } from "./ActivityFrame";
 import { neighbours } from "./neighbours";
 import type { Names } from "./requirements";
@@ -55,23 +60,34 @@ export interface ActivityData {
   readonly frame: Omit<ActivityFrameProps, "children">;
 }
 
+/**
+ * The state of a person on an activity: none for one that asks for nothing to be done, nor for whoever keeps no progress
+ * in the course, such as a guest.
+ */
+export function stateOn(id: string, progress: readonly ActivityState[] | null, tracked: readonly string[]): ActivityState["state"] | null {
+  if (!progress || !tracked.includes(id)) return null;
+  return progress.find((p) => p.course_module === id)?.state ?? "not_started";
+}
+
 /** Reads what the page of an activity shows; none when the person does not see it, or it is of another course. */
 export async function activityData(course: string, id: string, account: string, t: Translate): Promise<ActivityData | null> {
   const listing = optional<Section[]>(`/courses/courses/${course}/sections`, []);
-  const [found, module, sections, modules, types, progress, marks, values] = await Promise.all([
+  const [found, module, sections, modules, types, progress, rules, marks, values] = await Promise.all([
     optional<CourseWithOwners | null>(`/courses/courses/${course}`, null),
     optional<CourseModule | null>(`/activities/course-modules/${id}`, null),
     listing,
-    listing.then(modulesOf),
+    listing.then((all) => modulesOf(course, all)),
     optional<ModuleType[]>("/activities/types", []),
-    optional<ActivityState[]>(`/progress/courses/${course}/my-progress`, []),
+    optional<ActivityState[] | null>(`/progress/courses/${course}/my-progress`, null),
+    optional<readonly { readonly course_module: string }[]>(`/progress/courses/${course}/rules`, []),
     optional<Mark[]>(`/progress/courses/${course}/my-marks`, []),
     optional<ActivityValues | null>(`/activities/course-modules/${id}/effective-values/${account}`, null),
   ]);
+  if (found && !found.enters) redirect(`/courses/${course}`);
   const at = sections.findIndex((s) => s.id === module?.section);
   if (!found || !module || at < 0) return null;
   const type = types.find((one) => one.code === module.type);
-  const state = progress.find((p) => p.course_module === id)?.state ?? null;
+  const state = stateOn(id, progress, rules.map((r) => r.course_module));
   return {
     course: found,
     module,

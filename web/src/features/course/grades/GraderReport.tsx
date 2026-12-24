@@ -52,19 +52,23 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { Button, Row, RowList, ScrollRegion, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { usePages } from "../../lists/ListPager";
 import { useAddress } from "../../lists/useAddress";
+import { type Served, usePagedRead } from "../../lists/usePagedRead";
+import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
+import { useSettled } from "../../shell/useRead";
+import { GRADED, gradesAddress } from "../reports";
+import { WhoSelect } from "../WhoSelect";
 import { GradeCell } from "./GradeCell";
 import { gradeText, scaleItems, type Showing } from "./show";
-import type { GradeView, RecordView, ReportRow } from "./types";
+import type { GradeView, RecordView, ReportPage } from "./types";
 
 /** A far date, for a grade hidden until it is shown again by hand. */
 const HIDDEN_UNTIL = "2999-12-31T00:00:00Z";
@@ -76,35 +80,27 @@ interface History {
   readonly entries: readonly { readonly id: string; readonly at: string; readonly raw: string | null; readonly text?: string | null; readonly source: string; readonly feedback: string | null }[];
 }
 
-/** What the report shows when nobody asks anything. */
-const EVERYONE = { q: "" } as const;
-
 /** The props of `GraderReport`. */
 export interface GraderReportProps {
   /** The records in the order of the tree. */
   readonly records: readonly RecordView[];
-  readonly rows: readonly ReportRow[];
-  readonly names: Readonly<Record<string, string>>;
+  readonly course: string;
+  /** The first page of the people the address asks for, and where the server read it. */
+  readonly people: Served<ReportPage>;
   /** How the course shows its grades. */
   readonly showing: Showing;
 }
 
-/** `<GraderReport records={ordered} rows={rows} names={names} showing={tree} />` */
-export function GraderReport({ records, rows, names, showing }: GraderReportProps) {
+/** `<GraderReport course={id} records={ordered} people={{ address, page }} showing={tree} />` */
+export function GraderReport({ course, records, people, showing }: GraderReportProps) {
   const { t, number, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "422": t("grades.invalid"), "records.locked": t("grades.locked") } });
-  const [{ q: query }, ask] = useAddress(EVERYONE);
+  const [asked, ask] = useAddress(GRADED);
+  const { page, reading, failure, again, pager } = usePagedRead(gradesAddress(course, { ...asked, q: useSettled(asked.q) }), people);
   const [overriding, setOverriding] = useState<{ readonly record: RecordView; readonly grade: GradeView } | null>(null);
   const [override, setOverride] = useState({ value: "", feedback: "" });
   const [history, setHistory] = useState<History | null>(null);
-  const shown = useMemo(() => {
-    const words = query.trim().toLowerCase();
-    return rows.filter((r) => !words || (names[r.account] ?? "").toLowerCase().includes(words));
-  }, [rows, query, names]);
-
   const path = (record: string, account: string, what: string) => `/records/records/${record}/grades/${account}/${what}`;
-
-  const { shown: listed, pager } = usePages(shown);
 
   /** The items the overridden grade is chosen among, when its record grades with a scale. */
   const items = overriding ? scaleItems(overriding.record, showing) : [];
@@ -122,13 +118,15 @@ export function GraderReport({ records, rows, names, showing }: GraderReportProp
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-        <TextField label={t("grades.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
+        <TextField label={t("grades.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
+        <WhoSelect value={asked.who} onChange={(who) => ask({ who })} />
         <Typography variant="body2" color="text.secondary">
           {t("grades.hint")}
         </Typography>
       </Stack>
-      <ScrollRegion framed tall label={t("grades.report")}>
+      {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
+      <ScrollRegion framed tall label={t("grades.report")} busy={reading}>
         <Table size="small" stickyHeader aria-label={t("grades.report")}>
           <TableHead>
             <TableRow>
@@ -141,8 +139,8 @@ export function GraderReport({ records, rows, names, showing }: GraderReportProp
             </TableRow>
           </TableHead>
           <TableBody>
-            {listed.map((row) => {
-              const name = names[row.account] ?? row.account;
+            {page.rows.map((row) => {
+              const { name } = row;
               const grades = new Map(row.grades.map((g) => [g.record, g]));
               return (
                 <TableRow key={row.account} hover sx={{ opacity: row.active ? 1 : 0.6 }}>
@@ -184,11 +182,11 @@ export function GraderReport({ records, rows, names, showing }: GraderReportProp
                 </TableRow>
               );
             })}
-            {shown.length === 0 ? (
+            {page.rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={records.length + 1}>
                   <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                    {rows.length ? t("grades.none.found") : t("grades.none")}
+                    {asked.q.trim() || asked.who !== GRADED.who ? t("grades.none.found") : t("grades.none")}
                   </Typography>
                 </TableCell>
               </TableRow>

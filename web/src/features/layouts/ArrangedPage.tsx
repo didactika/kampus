@@ -56,6 +56,7 @@ import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
 import type { AvailableWidget, DeclaredSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { settingName } from "../../i18n/names";
 import { useOfferEditMode } from "../shell/EditMode";
 import { useLeaveGuard } from "../shell/LeaveGuard";
 import { useAction } from "../shell/useAction";
@@ -239,7 +240,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
       // Its texts are edited on it: each change is a change of its settings, saved as any other.
       edit: held
         ? undefined
-        : { settings, declared: settingsOf(own), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
+        : { settings, declared: settingsOf(own), nameOf: (key: string) => settingName(t, `${widget}.${key}`, key), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
     };
   };
   const view = <GridView columns={grid.columns} row={grid.row} items={items.map((one) => ({ ...rectangle(one), node: one.node }))} />;

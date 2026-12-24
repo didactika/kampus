@@ -161,7 +161,7 @@ impl Calendar {
     ///
     /// `permission_denied`.
     pub async fn subscriptions(&self, actor: &Actor, scope: ScopeId) -> Result<Vec<Subscription>> {
-        self.access.require(actor, MANAGE, scope).await?;
+        self.access.require_while_frozen(actor, MANAGE, scope).await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where scope_id = $1 order by title, id",
             self.table("subscription")

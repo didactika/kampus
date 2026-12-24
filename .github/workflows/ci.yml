@@ -85,6 +85,9 @@ jobs:
   web:
     name: Web client
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -93,9 +96,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
       - run: npm run check
       - run: npm test
+      - run: npm run visual -w @kampus/ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures-that-differ
+          path: web/ui/.vitest
+          include-hidden-files: true
+          if-no-files-found: ignore
       - run: npm run build
       - run: npm run budget -w @kampus/web
 

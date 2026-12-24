@@ -52,6 +52,7 @@ pub mod visibility;
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::ModuleId;
 use kampus_common::{Error, Result, Timestamp};
+use kampus_courses::Entrance;
 use serde_json::json;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
@@ -266,8 +267,27 @@ impl Progress {
             .map(drop)
     }
 
-    /// Fails with `not_found` unless the actor sees the course module.
+    /// Fails with `not_found` unless the actor sees the course module and is no guest of its course: guests have no
+    /// progress.
     pub(crate) async fn require_module(
+        &self,
+        actor: &Actor,
+        module: ModuleId,
+    ) -> Result<kampus_activities::Module> {
+        let found = self.opened_module(actor, module).await?;
+        if self.is_guest(actor, &found).await? {
+            return Err(Error::not_found("progress.module_not_found"));
+        }
+        Ok(found)
+    }
+
+    /// Whether the actor reads a course module as a guest of its course.
+    pub(crate) async fn is_guest(&self, actor: &Actor, module: &kampus_activities::Module) -> Result<bool> {
+        Ok(self.courses.entrance(actor, module.scope).await? == Some(Entrance::Guest))
+    }
+
+    /// Fails with `not_found` unless the actor sees the course module.
+    pub(crate) async fn opened_module(
         &self,
         actor: &Actor,
         module: ModuleId,

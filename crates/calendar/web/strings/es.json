@@ -1,5 +1,7 @@
 {
   "calendar.entries.data": "Entradas propias del calendario",
+  "calendar.feed_created.event": "Se creó una dirección de calendario",
+  "calendar.feed_revoked.event": "Se revocó una dirección de calendario",
   "calendar.manage.permission": "Gestionar eventos del calendario",
   "calendar.name": "Calendario",
   "calendar.view.permission": "Ver el calendario"

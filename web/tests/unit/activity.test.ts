@@ -38,10 +38,12 @@ import { notFound } from "next/navigation";
 import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Requirement } from "../../src/api/types";
+import type { ActivityState, CourseModule, Requirement } from "../../src/api/types";
+import { stateOn } from "../../src/features/course/activity/activity-data";
 import { renderActivity } from "../../src/features/course/activity/render-activity";
 import { type Names, requirementText } from "../../src/features/course/activity/requirements";
 import { typeIcon, typeName } from "../../src/features/course/builder/types";
+import { listed } from "../../src/features/course/course-data";
 import { WidgetBoundary, WidgetFailed } from "../../src/features/layouts/WidgetBoundary";
 import { EmptyState } from "../../src/features/shell/EmptyState";
 import type { ActivityPlugin, ActivityProps } from "../../src/host/activity";
@@ -112,5 +114,26 @@ describe("a type of activity", () => {
     expect(typeName(texts, undefined)).toBe("activity.type.gone");
     expect(typeIcon({ icon: "ballot" })).toBe("ballot");
     expect(typeIcon(undefined)).toBe("extension");
+  });
+});
+
+describe("the state of a person on an activity", () => {
+  const done = [{ course_module: "m1", state: "done" }] as ActivityState[];
+
+  it("is what they have done, or that they have not started", () => {
+    expect(stateOn("m1", done, ["m1", "m2"])).toBe("done");
+    expect(stateOn("m2", done, ["m1", "m2"])).toBe("not_started");
+  });
+
+  it("is none for an activity that asks for nothing, nor for whoever keeps no progress", () => {
+    expect(stateOn("m1", done, [])).toBeNull();
+    expect(stateOn("m1", null, ["m1"])).toBeNull();
+  });
+});
+
+describe("what the page of a course lists", () => {
+  it("leaves out an activity kept out of it, and keeps each section in its place", () => {
+    const module = (id: string, on_course_page: boolean) => ({ id, on_course_page }) as CourseModule;
+    expect(listed([[module("m1", true), module("m2", false)], [module("m3", false)]]).map((list) => list.map((m) => m.id))).toEqual([["m1"], []]);
   });
 });

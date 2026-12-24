@@ -1890,6 +1890,34 @@
           "risks": []
         },
         {
+          "code": "courses.course.view",
+          "granted_by": [
+            "campus_administrator",
+            "learner",
+            "manager",
+            "mentor",
+            "non_editing_teacher",
+            "platform_administrator",
+            "section_leader",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "section",
+          "risks": []
+        },
+        {
+          "code": "courses.guest.view",
+          "granted_by": [
+            "authenticated_user",
+            "campus_administrator",
+            "manager",
+            "platform_administrator"
+          ],
+          "kind": "read",
+          "lowest_scope": "course",
+          "risks": []
+        },
+        {
           "code": "courses.course.update",
           "granted_by": [
             "campus_administrator",
@@ -2256,7 +2284,26 @@
       ],
       "menu_kinds": [],
       "name": "enrol",
-      "notification_types": [],
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "enrol.request_approved",
+          "required": false,
+          "summary": "Your request to join a course was approved"
+        },
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "enrol.request_rejected",
+          "required": false,
+          "summary": "Your request to join a course was rejected"
+        }
+      ],
       "outlines": [],
       "page_kinds": [],
       "permissions": [

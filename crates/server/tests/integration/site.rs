@@ -36,6 +36,7 @@
 //! send requests, sign in and read the links identity mailed.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::body::Body;
@@ -43,12 +44,14 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use kampus_access::{Access, ScopeId, ScopeKind};
 use kampus_db::{Database, Prefix, Upgrader};
+use kampus_events::{Dispatcher, Events};
 use kampus_identity::{MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_server::config::Tenancy;
 use kampus_server::http::campus::Campuses;
 use kampus_server::http::{Api, AppState, router};
 use kampus_server::wiring::modules::{SCHEMAS, sync_declarations};
 use kampus_server::wiring::ports::Ports;
+use kampus_server::wiring::registry::MODULES;
 use kampus_server::wiring::services::{Parts, Services};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -335,12 +338,31 @@ impl Site {
 }
 
 impl Site {
+    /// Delivers the events published to their listeners until none is left that was never tried. A delivery is due from
+    /// the moment it is written: with the clock of the database set back since, it is waited for.
+    pub(crate) async fn deliver_events(&self) {
+        let dispatcher = Dispatcher::new(Events::new(self.db.clone()), MODULES, self.context.clone());
+        let waiting = format!(
+            "select exists (select 1 from {}.\"delivery\" where state = 'pending' and attempts = 0)",
+            self.db.prefix().schema("events")
+        );
+        let limit = Instant::now() + Duration::from_secs(10);
+        loop {
+            while dispatcher.run_once().await.unwrap() {}
+            let waiting: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(waiting.clone()))
+                .fetch_one(self.db.pool())
+                .await
+                .unwrap();
+            if !waiting || Instant::now() > limit {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
     /// Drops the installation, every schema of its prefix.
     pub(crate) async fn drop(self) {
-        let names = kampus_server::wiring::registry::MODULES
-            .iter()
-            .map(|m| m.name)
-            .chain(["db"]);
+        let names = MODULES.iter().map(|m| m.name).chain(["db"]);
         for name in names {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",

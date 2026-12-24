@@ -51,7 +51,7 @@ export function NoteView({ module, state }: { readonly module: string; readonly 
       .then((noted) => {
         if (current && noted && noted.state !== (state ?? "not_started")) router.refresh();
       })
-      // Whoever has no progress to follow, such as a teacher, still reads the activity.
+      // Whoever has no progress to keep, such as a guest or a teacher, still reads the activity.
       .catch(() => undefined);
     return () => {
       current = false;

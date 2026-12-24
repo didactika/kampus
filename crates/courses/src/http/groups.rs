@@ -47,7 +47,7 @@ use serde::Deserialize;
 
 use super::Shared;
 use crate::permissions::GROUPS_MANAGE;
-use crate::{CourseId, Group, GroupFields, GroupId, GroupSet, GroupSetId, Member};
+use crate::{CourseId, Group, GroupFields, GroupId, GroupSet, GroupSetId, NamedMember};
 
 /// The operations of groups and group sets.
 pub(super) const OPERATIONS: &[Operation] = &[
@@ -71,8 +71,11 @@ pub(super) const OPERATIONS: &[Operation] = &[
         .body::<GroupFields>()
         .returns::<Group>(),
     Operation::delete("/groups/{id}", "Delete a group").no_content(),
-    Operation::get("/groups/{id}/members", "The members of a group with their origin")
-        .returns::<Vec<Member>>(),
+    Operation::get(
+        "/groups/{id}/members",
+        "The members of a group with their names and their origin; deleted accounts are left out",
+    )
+    .returns::<Vec<NamedMember>>(),
     Operation::post("/groups/{id}/members", "Add a participant to a group by hand")
         .body::<MemberBody>()
         .no_content(),
@@ -216,6 +219,17 @@ async fn members(
     Path(group): Path<String>,
 ) -> ApiResult<Response> {
     let members = shared.courses()?.members(&caller.actor, id(&group)?).await?;
+    let accounts: Vec<_> = members.iter().map(|m| m.account).collect();
+    let deleted = shared.users()?.deleted_among(&accounts).await?;
+    let names = shared.users()?.names(&accounts).await?;
+    let members: Vec<NamedMember> = members
+        .into_iter()
+        .filter(|member| !deleted.contains(&member.account))
+        .map(|member| NamedMember {
+            name: names.get(&member.account).cloned().unwrap_or_default(),
+            member,
+        })
+        .collect();
     Ok(Json(members).into_response())
 }
 

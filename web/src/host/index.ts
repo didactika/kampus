@@ -50,7 +50,7 @@ export type { Inbox } from "../api/types";
 export { requestI18n } from "../i18n/server";
 export { requestTerms } from "../features/terms/server";
 export type { TermForms, Terms } from "../features/terms/terms";
-export { currentAccount } from "../features/session/current-account";
+export { currentAccount, currentName } from "../features/session/current-account";
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
 export { listSizes } from "../features/lists/list-sizes";
@@ -61,3 +61,4 @@ export { gradeText, type Showing } from "../features/course/grades/show";
 export { DAYS_AHEAD } from "../features/course/course-data";
 export { EmptyState } from "../features/shell/EmptyState";
 export { isDone } from "../features/course/activity-look";
+export { advanceOf, type Advance } from "../features/course/advance";

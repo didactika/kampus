@@ -85,8 +85,27 @@ test("a page and a file of a course are opened from its content, and being seen 
     await page.getByRole("button", { name: t("activity.file.open") }).click();
     await (await opened).close();
 
+    // Only the first sections of a course come open.
     await page.goto(`/courses/${course}`);
+    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) });
+    if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
     await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
+
+    // The section is given its own access in its editor, and it is taken away with its last condition.
+    await page.goto(`/courses/${course}/content`);
+    const card = page.getByRole("region", { name: `E2E activities ${stamp}`, exact: true });
+    const conditions = async () => (await (await page.request.get(`/api/v1/activities/sections/${section.id}/conditions`)).json()) as { readonly tree: { readonly children: readonly { readonly kind: string }[] } } | null;
+    const dialog = page.getByRole("dialog", { name: t("builder.section.edit") });
+    const editing = async () => {
+      await card.getByRole("button", { name: t("builder.edit"), exact: true }).click();
+      await expect(dialog.getByRole("heading", { name: t("builder.module.access") })).toBeVisible();
+    };
+    await editing();
+    await dialog.getByRole("radio", { name: t("conditions.all") }).check();
+    await dialog.getByLabel(t("conditions.date.from")).fill("2030-01-01T09:00");
+    await dialog.getByRole("button", { name: t("builder.save") }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await conditions())?.tree.children[0]?.kind).toBe("activities.date");
   } finally {
     const listed = (await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as { readonly id: string; readonly version: number }[];
     const mine = listed.find((s) => s.id === section.id);

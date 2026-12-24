@@ -45,6 +45,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /repo/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/web/.next/static ./web/.next/static
 COPY --from=build --chown=node:node /repo/web/public ./web/public
+COPY --from=build --chown=node:node /repo/web/scripts/peer-address.ts ./web/scripts/peer-address.ts
 USER node
 EXPOSE 3000
-CMD ["node", "web/server.js"]
+CMD ["node", "--import", "./web/scripts/peer-address.ts", "web/server.js"]

@@ -63,6 +63,11 @@ const MODULES: &[Operation] = &[
     Operation::get("/types", "The types of activity and material this build provides")
         .returns::<Vec<crate::ActivityType>>(),
     Operation::get(
+        "/courses/{id}/course-modules",
+        "The course modules of a course, section by section, as the caller may see them",
+    )
+    .returns::<Vec<crate::Module>>(),
+    Operation::get(
         "/sections/{id}/course-modules",
         "The course modules of a section, as the caller may see them",
     )
@@ -205,6 +210,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     };
     Router::new()
         .route("/types", get(types))
+        .route("/courses/{id}/course-modules", get(of_course))
         .route("/sections/{id}/course-modules", get(list).post(create))
         .route("/course-modules/{id}", get(read).put(update).delete(remove))
         .route("/course-modules/{id}/move", post(move_to))
@@ -338,6 +344,19 @@ async fn list(
     let modules = shared
         .activities()?
         .available_modules(&caller.actor, id(&section)?, &shared.context)
+        .await?;
+    Ok(Json(modules).into_response())
+}
+
+/// The course modules of a course the caller enters.
+async fn of_course(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<Response> {
+    let modules = shared
+        .activities()?
+        .available_course_modules(&caller.actor, id(&course)?, &shared.context)
         .await?;
     Ok(Json(modules).into_response())
 }

@@ -35,10 +35,9 @@
 //! The texts every course and category is searched by, folded once for the rows that existed before the catalogue
 //! searched them; from then on each change writes its own.
 
+use kampus_common::text::fold::folded;
 use kampus_db::{ActionContext, ActionFuture};
 use sqlx::{AssertSqlSafe, PgConnection, Row};
-
-use crate::support::fold::folded;
 
 /// How many rows are folded at a time.
 const CHUNK: i64 = 1000;

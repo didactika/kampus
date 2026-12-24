@@ -45,7 +45,7 @@ use crate::site::site;
 async fn a_learner_opens_a_page_and_the_teacher_follows_their_progress() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let instance = site
         .call(

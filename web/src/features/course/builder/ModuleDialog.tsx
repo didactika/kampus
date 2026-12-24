@@ -48,9 +48,9 @@ import Switch from "@mui/material/Switch";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
-import { Loading, TextField } from "@kampus/ui";
+import { TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { isAbsent } from "../../../api/problem";
@@ -59,13 +59,13 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { settingHint, settingName } from "../../../i18n/names";
 import { SettingControl } from "../../admin/settings/SettingControl";
 import { UploadField } from "../../files/UploadField";
-import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import { useRead, type Read } from "../../shell/useRead";
+import { useRead } from "../../shell/useRead";
+import { AccessFields, Unread } from "./AccessFields";
 import { saveModule } from "./builder-api";
-import { ConditionsEditor, type Referable } from "./ConditionsEditor";
-import { type Access, accessOf, type Conditions, treeOf } from "./conditions";
+import type { Referable } from "./ConditionsEditor";
+import { type Access, conditionsOf } from "./conditions";
 import { typeName, type ModuleType } from "./types";
 
 /** What a course module may require of a person, in order. */
@@ -86,12 +86,6 @@ async function fileOf(address: string): Promise<{ readonly name: string } | null
     if (isAbsent(failure)) return null;
     throw failure;
   }
-}
-
-/** What a tab shows until what it changes is read, or when it could not be. */
-function Unread({ read }: { readonly read: Read<unknown> }) {
-  const { t } = useI18n();
-  return read.failure ? <Failure error={read.failure as Error} onRetry={read.again} /> : <Loading label={t("loading")} />;
 }
 
 /** The props of `ModuleDialog`. */
@@ -118,10 +112,8 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
 
   const own = module ? `/activities/course-modules/${module.id}` : null;
   const material = Boolean(type?.features.includes("files"));
-  const conditions = useRead<Conditions | null>(own && `${own}/conditions`);
   const required = useRead<readonly string[]>(module && `/progress/course-modules/${module.id}/rules`);
   const file = useRead(own && material ? `${own}/file` : null, fileOf);
-  const kept = useMemo(() => (conditions.data === undefined ? null : accessOf(conditions.data)), [conditions.data]);
 
   // Only another course module starts the draft again: a refresh of the page while it is open keeps what is typed.
   useEffect(() => {
@@ -141,7 +133,8 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
         // What is saved first has a new version, for another try when what follows fails.
         setVersion((await saveModule({ ...module, version }, draft)).version);
         if (rules) await browserApi(`/progress/course-modules/${module.id}/rules`, { method: "PUT", body: { kinds: rules } });
-        if (access?.listed) await browserApi(`${own}/conditions`, { method: "PUT", body: { show_when_unmet: access.shown, tree: treeOf(access.listed) } });
+        const conditions = conditionsOf(access);
+        if (conditions !== undefined) await browserApi(`${own}/conditions`, { method: "PUT", body: conditions });
         onSaved();
       },
       { done: t("builder.module.saved") },
@@ -156,7 +149,6 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
       { done: t("builder.module.file.saved") },
     );
 
-  const shownAccess = access ?? kept;
   const shownRules = rules ?? required.data ?? null;
   const offered = type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
   const label = (key: string) => settingName(t, `${module?.type}.${key}`, key);
@@ -214,22 +206,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
             ) : null}
           </>
         ) : tab === "access" ? (
-          <>
-            <Typography variant="body2" color="text.secondary">
-              {t("builder.module.access.lead")}
-            </Typography>
-            {shownAccess ? (
-              <ConditionsEditor
-                listed={shownAccess.listed}
-                shown={shownAccess.shown}
-                refer={{ ...refer, modules: refer.modules.filter((m) => m.id !== module?.id) }}
-                onChange={(listed) => setAccess({ ...shownAccess, listed })}
-                onShown={(shown) => setAccess({ ...shownAccess, shown })}
-              />
-            ) : (
-              <Unread read={conditions} />
-            )}
-          </>
+          <AccessFields address={own && `${own}/conditions`} lead={t("builder.module.access.lead")} access={access} refer={{ ...refer, modules: refer.modules.filter((m) => m.id !== module?.id) }} onChange={setAccess} />
         ) : (
           <>
             <Typography variant="body2" color="text.secondary">

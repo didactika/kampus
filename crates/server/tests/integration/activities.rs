@@ -45,7 +45,7 @@ use crate::site::site;
 async fn a_teacher_builds_a_section_with_a_page_and_a_file_and_a_learner_reads_them() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let sections = site
         .call(
             Method::GET,
@@ -132,7 +132,8 @@ async fn a_teacher_builds_a_section_with_a_page_and_a_file_and_a_learner_reads_t
         .await;
     assert_eq!(attached.status, StatusCode::OK, "{}", attached.body);
 
-    let (_, learner) = site.learner(&admin, "lea@example.org").await;
+    let (lea, learner) = site.learner(&admin, "lea@example.org").await;
+    site.enrol(&admin, &course, &lea, "learner").await;
     let listed = site
         .call(
             Method::GET,

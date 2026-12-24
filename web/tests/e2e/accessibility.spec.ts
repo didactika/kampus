@@ -35,8 +35,9 @@
 
 /** Every page of the client meets WCAG 2.2 AA, in the scheme of its project (light and dark). */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { test } from "./fixtures";
 import { coursePages, expectAccessible, PAGES, t } from "./support";
 
 for (const path of PAGES) {
@@ -50,7 +51,7 @@ for (const path of PAGES) {
   });
 }
 
-test("the home being arranged has no WCAG 2.2 AA violations", async ({ page }) => {
+test("the home being arranged has no WCAG 2.2 AA violations", async ({ page, undo }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const mode = page.getByRole("switch", { name: t("editmode.label") });
@@ -59,11 +60,10 @@ test("the home being arranged has no WCAG 2.2 AA violations", async ({ page }) =
   await mode.check();
   await page.getByRole("list", { name: t("grid.label") }).waitFor();
   await page.getByRole("group").first().focus();
-  try {
-    await expectAccessible(page);
-  } finally {
+  undo(async () => {
     await mode.uncheck();
-  }
+  });
+  await expectAccessible(page);
 });
 
 test("a course has no WCAG 2.2 AA violations", async ({ page }) => {
