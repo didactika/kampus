@@ -38,6 +38,8 @@
 
 pub mod customise;
 
+use std::collections::BTreeMap;
+
 use kampus_access::ScopeId;
 use kampus_common::Result;
 use kampus_module::{ScopeKind, SettingDeclaration, ValueKind};
@@ -159,10 +161,61 @@ impl Courses {
         let resolved = Settings::new(self.db.clone(), self.access.clone())
             .resolve(GROUP_MODE, scope)
             .await?;
-        Ok(match resolved.value.as_str() {
-            Some("separate") => GroupMode::Separate,
-            Some("visible") => GroupMode::Visible,
-            _ => GroupMode::None,
-        })
+        Ok(group_mode_of(&resolved.value))
+    }
+
+    /// The group mode in each of some activities, sections or courses, in a fixed number of queries.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn group_modes(&self, scopes: &[ScopeId]) -> Result<BTreeMap<ScopeId, GroupMode>> {
+        let resolved = Settings::new(self.db.clone(), self.access.clone())
+            .resolve_among(GROUP_MODE, scopes)
+            .await?;
+        Ok(resolved
+            .into_iter()
+            .map(|(scope, value)| (scope, group_mode_of(&value)))
+            .collect())
+    }
+
+    /// What a scope sets of its own, by the key of each setting, for whoever copies what is in it.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn own_settings_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        scope: ScopeId,
+    ) -> Result<BTreeMap<String, serde_json::Value>> {
+        Settings::new(self.db.clone(), self.access.clone())
+            .set_in(conn, scope)
+            .await
+    }
+
+    /// Sets in a scope that was just made what another had set of its own.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn carry_settings_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        scope: ScopeId,
+        values: &BTreeMap<String, serde_json::Value>,
+    ) -> Result<()> {
+        Settings::new(self.db.clone(), self.access.clone())
+            .carry_in(conn, scope, values)
+            .await
+    }
+}
+
+/// The group mode a value of its setting says.
+fn group_mode_of(value: &serde_json::Value) -> GroupMode {
+    match value.as_str() {
+        Some("separate") => GroupMode::Separate,
+        Some("visible") => GroupMode::Visible,
+        _ => GroupMode::None,
     }
 }
