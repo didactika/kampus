@@ -92,7 +92,7 @@ function Where({ entry, places, scope }: { readonly entry: AuditEntry; readonly 
   return (
     <span>
       {t(place.course ? "admin.log.course" : "admin.log.category")}{" "}
-      <MuiLink component={Link} href={href}>
+      <MuiLink component={Link} href={href} underline="always">
         {place.name}
       </MuiLink>
     </span>
@@ -111,7 +111,7 @@ export function ActivityLog({ campus, scope, types, address, first }: ActivityLo
   const known = (id: string | null | undefined): ReactNode => {
     const account = id ? page.people[id] : undefined;
     return account ? (
-      <MuiLink component={Link} href={`/admin/people/${account.id}`}>
+      <MuiLink component={Link} href={`/admin/people/${account.id}`} underline="always">
         {accountName(account)}
       </MuiLink>
     ) : null;
