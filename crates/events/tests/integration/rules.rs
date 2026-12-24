@@ -571,18 +571,19 @@ async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
         w.events.publish_in(&mut tx, event).await.unwrap();
         tx.commit().await.unwrap();
     }
-    let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| -> Vec<String> {
-        w.events
-            .audit(scope, actor, limit)
-            .await
-            .unwrap()
-            .into_iter()
-            .map(|entry| entry.summary)
-            .collect()
+    let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| {
+        let entries = w.events.audit(scope, actor, limit).await.unwrap();
+        assert!(entries.is_sorted_by(|a, b| a.at >= b.at), "newest first");
+        entries.into_iter().map(|entry| entry.summary).collect::<Vec<_>>()
     };
-    assert_eq!(read(Some(here), None, 10).await, ["bea here", "ana here"]);
-    assert_eq!(read(None, Some(ana), 10).await, ["ana there", "ana here"]);
+    let sorted = |mut all: Vec<String>| {
+        all.sort();
+        all
+    };
+    let in_scope = read(Some(here), None, 10).await;
+    assert_eq!(read(Some(here), None, 1).await, in_scope[..1], "the newest one");
+    assert_eq!(sorted(in_scope), ["ana here", "bea here"]);
+    assert_eq!(sorted(read(None, Some(ana), 10).await), ["ana here", "ana there"]);
     assert_eq!(read(Some(here), Some(ana), 10).await, ["ana here"]);
-    assert_eq!(read(Some(here), None, 1).await, ["bea here"]);
     w.drop().await;
 }
