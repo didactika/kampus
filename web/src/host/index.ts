@@ -55,7 +55,7 @@ export type { TermForms, Terms } from "../features/terms/terms";
 export { currentAccount, currentName } from "../features/session/current-account";
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
-export { myCourses } from "../features/courses/own-courses";
+export { myCourses, myCoursesCounts } from "../features/courses/own-courses";
 export type { OwnCourses } from "../features/courses/my-courses";
 export { listSizes } from "../features/lists/list-sizes";
 export { CourseCatalogue } from "../features/courses/LazyCourseCatalogue";

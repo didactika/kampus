@@ -3964,6 +3964,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/plugins/names/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names and the icons of the installed plugins, with those of their settings, permissions, events and pages */
+        get: operations["get_plugins_names_language"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plugins/packages": {
         parameters: {
             query?: never;
@@ -3975,6 +3992,40 @@ export type paths = {
         put?: never;
         /** Take a package: it is checked, and waits until what it asks for is granted */
         post: operations["post_plugins_packages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/pages/{plugin}/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a page of a plugin shows (query `path`, what follows it in its address, `query`, `language`, `time_zone`) */
+        get: operations["get_plugins_pages_plugin_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/pages/{plugin}/{page}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an action of what a page of a plugin shows */
+        post: operations["post_plugins_pages_plugin_page_actions_action"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4011,6 +4062,40 @@ export type paths = {
         post?: never;
         /** Trust a publisher no more; its plugins go on */
         delete: operations["delete_plugins_publishers_publisher"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/widgets/{widget}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an action of what a widget shows at its place on a page */
+        post: operations["post_plugins_widgets_widget_actions_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/widgets/{widget}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a widget shows at its place on a page (query `page`, `scope`, `x`, `y`, `language`, `time_zone`) */
+        get: operations["get_plugins_widgets_widget_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8780,6 +8865,15 @@ export type components = {
              */
             y: number;
         };
+        /** @description What an action of a view ended in. */
+        PluginActed: {
+            /** @description The page of the campus to go to, as a path. */
+            go_to: string | null;
+            /** @description A message to show. */
+            message: components["schemas"]["PluginMessage"] | null;
+            /** @description What takes the place of what was shown; none leaves it as it is. */
+            shown: components["schemas"]["PluginShown"] | null;
+        };
         /** @description A plugin of the campus with everything there is to know of it. */
         PluginDetail: {
             /** @description What it does by language, as its name. */
@@ -8826,7 +8920,13 @@ export type components = {
             };
             /** @description The version that waits. */
             next: components["schemas"]["NewVersion"] | null;
-            /** @description What this process found wrong when it loaded it, when it could not. */
+            /** @description Its pages, by their names in their address. */
+            pages: string[];
+            /**
+             * @description What this process found wrong when it loaded it, when it could not. One built with the campus says
+             *     `plugins.name_taken` when another that was installed had its name: that one runs no more, and removing it deletes what
+             *     it keeps.
+             */
             problem: string | null;
             /** @description Who publishes it; none for one built with the campus. */
             publisher: string | null;
@@ -8863,7 +8963,11 @@ export type components = {
             name: {
                 [key: string]: string;
             };
-            /** @description What this process found wrong when it loaded it, when it could not. */
+            /**
+             * @description What this process found wrong when it loaded it, when it could not. One built with the campus says
+             *     `plugins.name_taken` when another that was installed had its name: that one runs no more, and removing it deletes what
+             *     it keeps.
+             */
             problem: string | null;
             /** @description Who publishes it; none for one built with the campus. */
             publisher: string | null;
@@ -8882,8 +8986,42 @@ export type components = {
         };
         /** @description How a plugin came to the campus. */
         PluginKind: "native" | "installed";
+        /** @description A short message over the page. */
+        PluginMessage: {
+            /** @description Its text. */
+            text: string;
+            /** @description How it is shown. */
+            tone: components["schemas"]["PluginMessageTone"];
+        };
+        /** @description How a message is shown. */
+        PluginMessageTone: "neutral" | "success" | "warning" | "danger";
+        /** @description What the pages of the campus write and draw of the installed plugins. */
+        PluginNames: {
+            /** @description The icon of each plugin that brings one. */
+            icons: {
+                [key: string]: components["schemas"]["Icon"];
+            };
+            /**
+             * @description Their texts in a language, by key: the names of plugins, and of their settings, permissions, events, jobs and
+             *     pages.
+             */
+            texts: {
+                [key: string]: string;
+            };
+        };
         /** @description Why a plugin does not run. */
         PluginReason: "administrator" | "failures";
+        /** @description Something a plugin shows. */
+        PluginShown: {
+            /** @description The links to the images of the view, by file, good for a few minutes; one that is missing cannot be shown. */
+            images: {
+                [key: string]: string;
+            };
+            /** @description The name of the plugin that shows it, which the page tells beside it. */
+            plugin: string;
+            /** @description What it shows. */
+            view: components["schemas"]["View"];
+        };
         /** @description Where a plugin is in its life. */
         PluginState: "waiting" | "disabled" | "enabled";
         /** @description A policy of a campus, as of its latest version. */
@@ -10567,6 +10705,22 @@ export type components = {
              */
             time_limit_seconds: number | null;
         };
+        /** @description What a page or a widget shows. One with nothing in it shows nothing: a widget then leaves no room behind. */
+        View: {
+            /**
+             * @description What it shows, from top to bottom.
+             * @default []
+             */
+            body: components["schemas"]["ViewElement"][];
+            /** @description Its title: that of the page or, in a widget, the heading over its content. */
+            title?: string | null;
+            /**
+             * Format: uint32
+             * @description The version of its elements.
+             * @default 1
+             */
+            version: number;
+        };
         /** @description A scope seen as a role by the session of a browser. */
         ViewAs: {
             /**
@@ -10606,6 +10760,357 @@ export type components = {
             /** @description The template it was made from. */
             template: string;
         };
+        /** @description One of the options of a field. */
+        ViewChoice: {
+            /** @description What the person reads. */
+            text: string;
+            /** @description What the action receives. */
+            value: string;
+        };
+        /** @description A column of a table. */
+        ViewColumn: {
+            /** @description Whether it holds figures, which are lined up by their end. */
+            figures?: boolean;
+            /** @description Its name. */
+            label: string;
+        };
+        /** @description What is asked before something that cannot be undone. */
+        ViewConfirm: {
+            /** @description What is lost and what stays. */
+            text: string;
+            /** @description The question. */
+            title: string;
+        };
+        /**
+         * @description An element of a view. Those that fit on a line ([`Element::is_inline`]) also go in the cells of a table, in the
+         *     facts, at the end of an item and in a row.
+         */
+        ViewElement: {
+            /** @constant */
+            kind: "heading";
+            /**
+             * @description How much of a title it is.
+             * @default part
+             */
+            level: components["schemas"]["ViewLevel"];
+            /** @description Its text. */
+            text: string;
+        } | {
+            /** @constant */
+            kind: "text";
+            /**
+             * @description How it is written.
+             * @default normal
+             */
+            style: components["schemas"]["ViewStyle"];
+            /** @description What it says. */
+            text: string;
+        } | {
+            /** @constant */
+            kind: "number";
+            /**
+             * Format: double
+             * @description The number.
+             */
+            value: number;
+        } | {
+            /** @description The instant, in RFC 3339. */
+            at: string;
+            /** @constant */
+            kind: "moment";
+            /**
+             * @description How it is told.
+             * @default exact
+             */
+            told: components["schemas"]["ViewTelling"];
+        } | {
+            /** @constant */
+            kind: "day";
+            /** @description The day, such as `2027-01-31`. */
+            on: string;
+        } | {
+            /** @constant */
+            kind: "badge";
+            /** @description Its text, a word or two. */
+            text: string;
+            /**
+             * @description What it means.
+             * @default neutral
+             */
+            tone: components["schemas"]["ViewTone"];
+        } | {
+            /** @constant */
+            kind: "progress";
+            /** @description What it measures, which is read out with it. */
+            label: string;
+            /**
+             * Format: double
+             * @description How much there is.
+             */
+            of: number;
+            /**
+             * Format: double
+             * @description How much is done.
+             */
+            value: number;
+        } | {
+            /** @constant */
+            kind: "link";
+            /** @description Its text. */
+            text: string;
+            /** @description Where it leads: a path of the campus, such as `/courses`, or an address that starts with `https://`. */
+            to: string;
+        } | {
+            /** @description What is asked before. */
+            confirm?: components["schemas"]["ViewConfirm"] | null;
+            /** @description Whether it cannot be pressed now. */
+            disabled?: boolean;
+            /** @constant */
+            kind: "button";
+            /** @description What it does. */
+            press: components["schemas"]["ViewPress"];
+            /** @description Its text, a verb. */
+            text: string;
+            /**
+             * @description How much it calls for attention.
+             * @default normal
+             */
+            weight: components["schemas"]["ViewWeight"];
+        } | {
+            /** @description The elements, which fit on a line. */
+            items: components["schemas"]["ViewElement"][];
+            /** @constant */
+            kind: "row";
+        } | {
+            /** @description What it shows, for who does not see it; empty when it only decorates. */
+            alt: string;
+            /** @description The file. */
+            file: string;
+            /** @constant */
+            kind: "image";
+        } | {
+            /** @constant */
+            kind: "notice";
+            /** @description What it says. */
+            text: string;
+            /** @description Its title. */
+            title?: string | null;
+            /**
+             * @description What it means.
+             * @default neutral
+             */
+            tone: components["schemas"]["ViewTone"];
+        } | {
+            /** @description What is said when there are none. */
+            empty?: string | null;
+            /** @description The things. */
+            items: components["schemas"]["ViewItem"][];
+            /** @constant */
+            kind: "list";
+            /** @description Whether their order matters, so they are numbered. */
+            ordered?: boolean;
+            /** @description How to reach the others, when it is a page of a longer list. */
+            pages?: components["schemas"]["ViewPages"] | null;
+        } | {
+            /** @description The names, each with its value. */
+            items: components["schemas"]["ViewFact"][];
+            /** @constant */
+            kind: "facts";
+        } | {
+            /** @description Its columns. The first one names each row. */
+            columns: components["schemas"]["ViewColumn"][];
+            /** @description What is said when there are none. */
+            empty?: string | null;
+            /** @constant */
+            kind: "table";
+            /** @description What it is a table of, which is read out before it. */
+            label: string;
+            /** @description How to reach the other rows, when it is a page of a longer table. */
+            pages?: components["schemas"]["ViewPages"] | null;
+            /** @description Its rows, with a cell for each column that fits on a line. */
+            rows: components["schemas"]["ViewElement"][][];
+        } | {
+            /** @description Its fields. */
+            fields: components["schemas"]["ViewField"][];
+            /** @constant */
+            kind: "form";
+            /**
+             * @description The action it is sent to. It receives `{ "values": …, "input": … }`: what the person filled in, and the input
+             *     said here.
+             */
+            press: components["schemas"]["ViewPress"];
+            /** @description The text of the button that sends it, a verb. */
+            submit: string;
+        } | {
+            /** @description What it is for. */
+            about?: string | null;
+            /** @description What it holds. */
+            body: components["schemas"]["ViewElement"][];
+            /** @constant */
+            kind: "section";
+            /** @description Its title. */
+            title: string;
+        } | {
+            /** @description What each column holds: from two to four of them. */
+            columns: components["schemas"]["ViewElement"][][];
+            /** @constant */
+            kind: "columns";
+        };
+        /** @description A name with its value. */
+        ViewFact: {
+            /** @description Its name. */
+            label: string;
+            /** @description Its value, which fits on a line. */
+            value: components["schemas"]["ViewElement"];
+        };
+        /** @description A field of a form. */
+        ViewField: {
+            /** @description What helps to fill it in. */
+            hint?: string | null;
+            /** @description What it takes. */
+            input: components["schemas"]["ViewInput"];
+            /** @description Its label. */
+            label: string;
+            /** @description Its name, by which the action receives it and the plugin says what is wrong with it. */
+            name: string;
+            /** @description Whether it cannot be left empty. */
+            required?: boolean;
+        };
+        /** @description What a field takes, with the value it starts with. */
+        ViewInput: {
+            /**
+             * Format: uint32
+             * @description The longest it may be, in characters.
+             */
+            max: number;
+            /** @constant */
+            type: "line";
+            /**
+             * @description The value it starts with.
+             * @default
+             */
+            value: string;
+        } | {
+            /**
+             * Format: uint32
+             * @description The longest it may be, in characters.
+             */
+            max: number;
+            /** @constant */
+            type: "lines";
+            /**
+             * @description The value it starts with.
+             * @default
+             */
+            value: string;
+        } | {
+            /**
+             * Format: double
+             * @description The largest.
+             * @default null
+             */
+            max: number | null;
+            /**
+             * Format: double
+             * @description The smallest.
+             * @default null
+             */
+            min: number | null;
+            /** @constant */
+            type: "number";
+            /**
+             * Format: double
+             * @description The value it starts with.
+             * @default null
+             */
+            value: number | null;
+            /**
+             * @description Whether it only takes whole ones.
+             * @default false
+             */
+            whole: boolean;
+        } | {
+            /** @constant */
+            type: "day";
+            /**
+             * @description The value it starts with.
+             * @default null
+             */
+            value: string | null;
+        } | {
+            /** @constant */
+            type: "moment";
+            /**
+             * @description The value it starts with.
+             * @default null
+             */
+            value: string | null;
+        } | {
+            /** @constant */
+            type: "switch";
+            /**
+             * @description The value it starts with.
+             * @default false
+             */
+            value: boolean;
+        } | {
+            /** @description The options. */
+            options: components["schemas"]["ViewChoice"][];
+            /** @constant */
+            type: "one";
+            /**
+             * @description The value it starts with.
+             * @default
+             */
+            value: string;
+        } | {
+            /** @description The options. */
+            options: components["schemas"]["ViewChoice"][];
+            /** @constant */
+            type: "several";
+            /**
+             * @description The values it starts with.
+             * @default []
+             */
+            values: string[];
+        };
+        /** @description One of the things of a list. */
+        ViewItem: {
+            /** @description A line about it. */
+            about?: string | null;
+            /** @description What goes at its end, such as its state and what can be done with it. */
+            end?: components["schemas"]["ViewElement"][];
+            /** @description What it is. */
+            text: string;
+            /** @description Where it leads, as in [`Link::to`]. */
+            to?: string | null;
+        };
+        /** @description How much of a title a heading is. */
+        ViewLevel: "part" | "detail";
+        /** @description How to reach the other pages of a list or a table. */
+        ViewPages: {
+            /** @description What shows the page after; none on the last one. */
+            next?: components["schemas"]["ViewPress"] | null;
+            /** @description What shows the page before; none on the first one. */
+            previous?: components["schemas"]["ViewPress"] | null;
+            /** @description Which ones are shown, such as `11–20 of 57`. */
+            text?: string | null;
+        };
+        /** @description An action of the plugin, with what it receives. */
+        ViewPress: {
+            /** @description The action, by a name the plugin gives it. */
+            action: string;
+            /** @description What it receives, as it comes back from the browser: nobody but the plugin says whether it is right. */
+            input?: unknown;
+        };
+        /** @description How a text is written. */
+        ViewStyle: "normal" | "strong" | "quiet" | "large";
+        /** @description How an instant is told. */
+        ViewTelling: "exact" | "relative";
+        /** @description What something means, which gives it its colour. */
+        ViewTone: "neutral" | "info" | "success" | "warning" | "danger";
+        /** @description How much a button calls for attention. */
+        ViewWeight: "main" | "normal" | "quiet" | "danger";
         /**
          * @description Whether a node is shown. It is the node's own setting: what learners see also depends on every
          *     ancestor, and nothing is ever copied down.
@@ -23963,6 +24468,37 @@ export interface operations {
             };
         };
     };
+    get_plugins_names_language: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginNames"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_plugins_packages: {
         parameters: {
             query?: never;
@@ -23986,6 +24522,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_pages_plugin_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page: string;
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginShown"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_plugins_pages_plugin_page_actions_action: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                action: string;
+                page: string;
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What follows the page in its address, and how it is read. */
+                    address: {
+                        /**
+                         * @description The language of the page.
+                         * @default en
+                         */
+                        language?: string;
+                        /**
+                         * @description What follows the page, such as `2027/january`.
+                         * @default
+                         */
+                        path?: string;
+                        /**
+                         * @description The query, as the browser writes it, such as `order=name`.
+                         * @default
+                         */
+                        query?: string;
+                        /**
+                         * @description The time zone of the reader.
+                         * @default UTC
+                         */
+                        time_zone?: string;
+                    };
+                    /**
+                     * @description What the action receives.
+                     * @default null
+                     */
+                    input?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActed"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -24089,6 +24726,109 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_plugins_widgets_widget_actions_action: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                action: string;
+                widget: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What the action receives.
+                     * @default null
+                     */
+                    input?: unknown;
+                    /** @description Where the widget is and how it is read. */
+                    place: {
+                        /**
+                         * @description The language of the page.
+                         * @default en
+                         */
+                        language?: string;
+                        /** @description The kind of page, such as `customise.dashboard`. */
+                        page: string;
+                        /** @description The scope the page is of. */
+                        scope: string;
+                        /**
+                         * @description The time zone of the reader.
+                         * @default UTC
+                         */
+                        time_zone?: string;
+                        /**
+                         * Format: uint16
+                         * @description The column it starts at.
+                         */
+                        x: number;
+                        /**
+                         * Format: uint16
+                         * @description The row it starts at.
+                         */
+                        y: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginActed"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_widgets_widget_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                widget: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginShown"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

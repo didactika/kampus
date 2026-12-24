@@ -3136,6 +3136,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "state.not_started": "Not started",
   "stats.categories": "{Courses.category:many}",
   "stats.courses": "{Courses.course:many}",
+  "stats.inprogress": "{Courses.course:many} in progress",
   "stats.unread": "Unread",
   "stepup.failed": "The password is incorrect.",
   "stepup.lead": "For security, enter your password to continue.",
