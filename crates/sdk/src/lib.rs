@@ -83,8 +83,8 @@ pub mod prelude {
         Link, List, Moment, Notice, Number, Press, Progress, Row, Section, Table, Text, Tone, View, Weight,
     };
     pub use crate::{
-        Action, Answer, Happened, Page, Pages, Place, Plugin, Problem, Result, Widget, caller, log, may, new_id,
-        scope, setting, signed_in, storage, text, text_with,
+        Action, Answer, Happened, Page, Pages, Place, Plugin, Problem, Result, Widget, caller, log, may,
+        new_id, scope, setting, signed_in, storage, text, text_with,
     };
     pub use serde_json::{Value, json};
 }

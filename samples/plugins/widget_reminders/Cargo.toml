@@ -54,3 +54,9 @@ serde.workspace = true
 [dev-dependencies]
 kampus-sdk-tools.workspace = true
 serde_json.workspace = true
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -65,9 +65,7 @@ pub fn signed_in() -> Result<String> {
 ///
 /// `not_found` in a job or an event, which are about none.
 pub fn scope() -> Result<String> {
-    caller()
-        .scope
-        .ok_or_else(|| Problem::not_found("scope.required"))
+    caller().scope.ok_or_else(|| Problem::not_found("scope.required"))
 }
 
 /// A new identifier, ordered by time.

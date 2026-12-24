@@ -89,22 +89,26 @@ impl Pages for Suggestions {
 
 /// Keeps what somebody wrote.
 fn leave(action: &Action) -> Result<Answer> {
-        let New { text: said } = action.filled()?;
-        let said = said.trim().to_owned();
-        if said.is_empty() {
-            return Err(Problem::invalid("suggestions.empty").field("text", "required"));
-        }
-        let left = Suggestion {
-            id: new_id(),
-            account: Some(signed_in()?),
-            text: said,
-            left_at: caller().now,
-        };
-        storage::apply([
-            storage::insert("suggestion", &left)?,
-            storage::publish("suggestion_left", Some(&left.id), &json!({ "suggestion": left.id }))?,
-        ])?;
-        Ok(Answer::view(form()?).toast(Tone::Success, text("thanks")))
+    let New { text: said } = action.filled()?;
+    let said = said.trim().to_owned();
+    if said.is_empty() {
+        return Err(Problem::invalid("suggestions.empty").field("text", "required"));
+    }
+    let left = Suggestion {
+        id: new_id(),
+        account: Some(signed_in()?),
+        text: said,
+        left_at: caller().now,
+    };
+    storage::apply([
+        storage::insert("suggestion", &left)?,
+        storage::publish(
+            "suggestion_left",
+            Some(&left.id),
+            &json!({ "suggestion": left.id }),
+        )?,
+    ])?;
+    Ok(Answer::view(form()?).toast(Tone::Success, text("thanks")))
 }
 
 /// The page where a suggestion is left.
@@ -131,10 +135,7 @@ fn list(number: u32) -> Result<View> {
     let number = number.clamp(1, 500);
     let all = storage::rows("suggestion");
     let total = all.count()?;
-    let left: Vec<Suggestion> = all
-        .descending("left_at")
-        .page(PAGE, (number - 1) * PAGE)
-        .read()?;
+    let left: Vec<Suggestion> = all.descending("left_at").page(PAGE, (number - 1) * PAGE).read()?;
     let accounts: Vec<String> = left.iter().filter_map(|s| s.account.clone()).collect();
     let names = people::names(&accounts)?;
     let items = left.into_iter().map(|suggestion| {

@@ -341,5 +341,9 @@ fn the_memory_forgets_a_person_as_the_campus_does() {
     let left = tables.rows("note");
     assert_eq!(left.len(), 1, "what is of nobody else goes");
     assert_eq!(left[0]["author"], Cell::Uuid(luis));
-    assert_eq!(left[0]["reader"], Cell::Null, "what may be without a person stays without");
+    assert_eq!(
+        left[0]["reader"],
+        Cell::Null,
+        "what may be without a person stays without"
+    );
 }

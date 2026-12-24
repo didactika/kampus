@@ -193,9 +193,9 @@ fn new(start: Start) -> Said {
 fn titled(name: &str) -> String {
     let spaced = name.replace('_', " ");
     let mut letters = spaced.chars();
-    letters.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(letters).collect()
-    })
+    letters
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 /// Runs the tests of a plugin.
@@ -216,7 +216,8 @@ fn test(folder: &Path) -> Said {
 fn pack(folder: &Path, key: Option<&Path>, out: Option<PathBuf>) -> Said {
     let key = key
         .map(|file| {
-            let text = std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
+            let text =
+                std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
             PublisherKey::read(&text).map_err(|_| format!("{} is not the key of a publisher", file.display()))
         })
         .transpose()?;
@@ -224,16 +225,27 @@ fn pack(folder: &Path, key: Option<&Path>, out: Option<PathBuf>) -> Said {
     let package = Package::read(&archive).map_err(|error| error.with_causes())?;
     let out = out.unwrap_or_else(|| {
         let manifest = &package.manifest;
-        PathBuf::from(format!("{}-{}.kplugin", manifest.component(), manifest.plugin.version))
+        PathBuf::from(format!(
+            "{}-{}.kplugin",
+            manifest.component(),
+            manifest.plugin.version
+        ))
     });
     std::fs::write(&out, &archive).map_err(|error| format!("{}: {error}", out.display()))?;
-    Ok(format!("{}\n{} ({} KiB)", described(&package), out.display(), archive.len().div_ceil(1024)))
+    Ok(format!(
+        "{}\n{} ({} KiB)",
+        described(&package),
+        out.display(),
+        archive.len().div_ceil(1024)
+    ))
 }
 
 /// Makes the key of a publisher in a file that only its owner reads.
 fn key(file: &Path) -> Said {
     let secret = generate_key().map_err(|error| error.with_causes())?;
-    let public = PublisherKey::read(&secret).map_err(|error| error.with_causes())?.public();
+    let public = PublisherKey::read(&secret)
+        .map_err(|error| error.with_causes())?
+        .public();
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -260,7 +272,11 @@ fn show(file: &Path) -> Said {
             .iter()
             .map(|f| format!("{}: {}", f.field, f.rule))
             .collect();
-        format!("{} is not a package a campus takes: {}", file.display(), fields.join(", "))
+        format!(
+            "{} is not a package a campus takes: {}",
+            file.display(),
+            fields.join(", ")
+        )
     })?;
     Ok(described(&package))
 }
@@ -268,15 +284,28 @@ fn show(file: &Path) -> Said {
 /// What a package is, whose, and what it asks for.
 fn described(package: &Package) -> String {
     let plugin = &package.manifest.plugin;
-    let mut text = format!("{} {} of {}", package.manifest.component(), plugin.version, plugin.publisher);
-    text.push_str(if package.signature.is_some() { ", signed" } else { ", not signed" });
+    let mut text = format!(
+        "{} {} of {}",
+        package.manifest.component(),
+        plugin.version,
+        plugin.publisher
+    );
+    text.push_str(if package.signature.is_some() {
+        ", signed"
+    } else {
+        ", not signed"
+    });
     for capability in package.manifest.requested() {
         let reason = package
             .manifest
             .capabilities
             .get(&capability.to_string())
             .map_or("", String::as_str);
-        let _ = write!(text, "\n  {capability} ({} risk): {reason}", capability.risk().as_str());
+        let _ = write!(
+            text,
+            "\n  {capability} ({} risk): {reason}",
+            capability.risk().as_str()
+        );
     }
     text
 }

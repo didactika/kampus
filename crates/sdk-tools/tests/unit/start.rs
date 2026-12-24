@@ -56,7 +56,10 @@ fn file(files: &[(String, String)], path: &str) -> String {
 
 #[test]
 fn nothing_of_the_sample_is_left_but_its_code() {
-    for (kind, sample) in [(PluginType::Widget, "widget_reminders"), (PluginType::Local, "local_suggestions")] {
+    for (kind, sample) in [
+        (PluginType::Widget, "widget_reminders"),
+        (PluginType::Local, "local_suggestions"),
+    ] {
         let files = new(kind, "class_notes").files().unwrap();
         let manifest = Manifest::parse(&file(&files, "kampus-plugin.toml")).unwrap();
         assert_eq!(manifest.component(), format!("{}_class_notes", kind.as_str()));
@@ -64,7 +67,10 @@ fn nothing_of_the_sample_is_left_but_its_code() {
         assert_eq!(manifest.plugin.publisher, "org.example.school");
         for (path, content) in &files {
             assert!(!content.contains(sample), "{path}");
-            assert!(!content.contains("Knowledge Academic"), "{path} keeps the notice of Kampus");
+            assert!(
+                !content.contains("Knowledge Academic"),
+                "{path} keeps the notice of Kampus"
+            );
         }
         let texts: serde_json::Value = serde_json::from_str(&file(&files, "strings/es.json")).unwrap();
         assert_eq!(texts[format!("{}.name", manifest.component())], "Class \"notes\"");
@@ -76,7 +82,9 @@ fn nothing_of_the_sample_is_left_but_its_code() {
 fn it_takes_the_kit_from_a_release_or_from_a_folder() {
     let mut plugin = new(PluginType::Widget, "notes");
     let released = file(&plugin.files().unwrap(), "Cargo.toml");
-    assert!(released.contains(r#"kampus-sdk = { git = "https://github.com/didactika/kampus", tag = "v0.1.0" }"#));
+    assert!(
+        released.contains(r#"kampus-sdk = { git = "https://github.com/didactika/kampus", tag = "v0.1.0" }"#)
+    );
     plugin.source = Source::Folder("/work".into());
     let near = file(&plugin.files().unwrap(), "Cargo.toml");
     assert!(near.contains("kampus-sdk = { path = ") && near.contains("sdk-tools"));
@@ -84,8 +92,14 @@ fn it_takes_the_kit_from_a_release_or_from_a_folder() {
 
 #[test]
 fn a_name_no_campus_takes_a_type_without_sample_and_a_folder_in_use_are_refused() {
-    assert!(matches!(new(PluginType::Widget, "Class Notes").files(), Err(Unstarted::Refused(_))));
-    assert!(matches!(new(PluginType::Theme, "notes").files(), Err(Unstarted::Type(_))));
+    assert!(matches!(
+        new(PluginType::Widget, "Class Notes").files(),
+        Err(Unstarted::Refused(_))
+    ));
+    assert!(matches!(
+        new(PluginType::Theme, "notes").files(),
+        Err(Unstarted::Type(_))
+    ));
     let folder = tempfile::tempdir().unwrap();
     assert!(matches!(
         new(PluginType::Widget, "notes").write(folder.path()),

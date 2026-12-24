@@ -34,10 +34,7 @@
 
 //! Unit tests: what does not ask the campus for anything. What does is tested by the samples, in the engine.
 
-#![allow(
-    clippy::unwrap_used,
-    reason = "a failing test stops on the first error"
-)]
+#![allow(clippy::unwrap_used, reason = "a failing test stops on the first error")]
 
 use kampus_sdk::view::{Text, Tone, View};
 use kampus_sdk::{Action, Answer, Page, Place, Problem, ProblemKind, storage};
@@ -66,7 +63,10 @@ fn a_place_and_a_page_say_what_they_were_given() {
         settings: json!({ "shown": 5 }),
     };
     assert_eq!(place.setting::<u32>("shown").unwrap(), 5);
-    assert_eq!(place.setting::<u32>("other").unwrap_err().kind, ProblemKind::Internal);
+    assert_eq!(
+        place.setting::<u32>("other").unwrap_err().kind,
+        ProblemKind::Internal
+    );
     let page = Page {
         name: "index".to_owned(),
         path: String::new(),
@@ -86,14 +86,27 @@ fn a_problem_and_an_answer_are_built_step_by_step() {
 
 #[test]
 fn a_row_is_written_from_a_structure_and_nothing_else() {
-    let change = storage::insert("note", &json!({ "text": "a", "count": 2, "done": false, "of": null, "tags": ["b"] }));
+    let change = storage::insert(
+        "note",
+        &json!({ "text": "a", "count": 2, "done": false, "of": null, "tags": ["b"] }),
+    );
     let storage::Change::Insert(row) = change.unwrap() else {
         unreachable!("an insert is an insert")
     };
-    let value = |column: &str| row.values.iter().find(|c| c.column == column).unwrap().value.clone();
+    let value = |column: &str| {
+        row.values
+            .iter()
+            .find(|c| c.column == column)
+            .unwrap()
+            .value
+            .clone()
+    };
     assert_eq!(value("text"), storage::Value::from("a"));
     assert_eq!(value("count"), storage::Value::from(2));
     assert_eq!(value("of"), storage::Value::Null);
     assert_eq!(value("tags"), storage::Value::Json(r#"["b"]"#.to_owned()));
-    assert_eq!(storage::insert("note", &"a").unwrap_err().kind, ProblemKind::Internal);
+    assert_eq!(
+        storage::insert("note", &"a").unwrap_err().kind,
+        ProblemKind::Internal
+    );
 }

@@ -55,7 +55,11 @@ fn kampus(folder: &Path, arguments: &[&str]) -> Output {
 
 /// What it said, once it went well.
 fn said(output: &Output) -> String {
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
@@ -65,18 +69,34 @@ fn a_new_plugin_becomes_a_signed_package() {
     let folder = folder.path();
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let near = repository.to_str().unwrap();
-    said(&kampus(folder, &["new", "local", "notes", "--title", "Notes", "--kampus", near]));
-    std::fs::copy(repository.join("Cargo.lock"), folder.join("local_notes/Cargo.lock")).unwrap();
+    said(&kampus(
+        folder,
+        &["new", "local", "notes", "--title", "Notes", "--kampus", near],
+    ));
+    std::fs::copy(
+        repository.join("Cargo.lock"),
+        folder.join("local_notes/Cargo.lock"),
+    )
+    .unwrap();
 
     let made = said(&kampus(folder, &["key", "publisher.key"]));
     assert!(made.contains("The public key"));
     let again = kampus(folder, &["key", "publisher.key"]);
     assert!(!again.status.success(), "a key is never written over");
 
-    let packed = said(&kampus(folder, &["pack", "local_notes", "--key", "publisher.key"]));
-    assert!(packed.contains("local_notes 0.1.0 of org.example, signed"), "{packed}");
+    let packed = said(&kampus(
+        folder,
+        &["pack", "local_notes", "--key", "publisher.key"],
+    ));
+    assert!(
+        packed.contains("local_notes 0.1.0 of org.example, signed"),
+        "{packed}"
+    );
     let shown = said(&kampus(folder, &["show", "local_notes-0.1.0.kplugin"]));
-    assert!(shown.contains("read:people (high risk): Shows who left each one."), "{shown}");
+    assert!(
+        shown.contains("read:people (high risk): Shows who left each one."),
+        "{shown}"
+    );
     let wrong = kampus(folder, &["show", "publisher.key"]);
     assert!(String::from_utf8_lossy(&wrong.stderr).contains("is not a package"));
 }

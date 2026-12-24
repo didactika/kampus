@@ -46,12 +46,38 @@ use kampus_plugin_host::manifest::PluginType;
 macro_rules! sample {
     ($name:literal) => {
         &[
-            ("kampus-plugin.toml", include_str!(concat!("../../../../samples/plugins/", $name, "/kampus-plugin.toml"))),
-            ("src/lib.rs", include_str!(concat!("../../../../samples/plugins/", $name, "/src/lib.rs"))),
-            ("tests/plugin.rs", include_str!(concat!("../../../../samples/plugins/", $name, "/tests/plugin.rs"))),
-            ("strings/en.json", include_str!(concat!("../../../../samples/plugins/", $name, "/strings/en.json"))),
-            ("strings/es.json", include_str!(concat!("../../../../samples/plugins/", $name, "/strings/es.json"))),
-            ("icons/plugin.svg", include_str!(concat!("../../../../samples/plugins/", $name, "/icons/plugin.svg"))),
+            (
+                "kampus-plugin.toml",
+                include_str!(concat!(
+                    "../../../../samples/plugins/",
+                    $name,
+                    "/kampus-plugin.toml"
+                )),
+            ),
+            (
+                "src/lib.rs",
+                include_str!(concat!("../../../../samples/plugins/", $name, "/src/lib.rs")),
+            ),
+            (
+                "tests/plugin.rs",
+                include_str!(concat!("../../../../samples/plugins/", $name, "/tests/plugin.rs")),
+            ),
+            (
+                "strings/en.json",
+                include_str!(concat!("../../../../samples/plugins/", $name, "/strings/en.json")),
+            ),
+            (
+                "strings/es.json",
+                include_str!(concat!("../../../../samples/plugins/", $name, "/strings/es.json")),
+            ),
+            (
+                "icons/plugin.svg",
+                include_str!(concat!(
+                    "../../../../samples/plugins/",
+                    $name,
+                    "/icons/plugin.svg"
+                )),
+            ),
         ]
     };
 }
@@ -105,7 +131,11 @@ pub enum Unstarted {
 impl fmt::Display for Unstarted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Type(kind) => write!(f, "a campus does not run installable plugins of the type {} yet", kind.as_str()),
+            Self::Type(kind) => write!(
+                f,
+                "a campus does not run installable plugins of the type {} yet",
+                kind.as_str()
+            ),
             Self::Refused(error) => {
                 f.write_str("it would not be a plugin:")?;
                 for field in error.fields() {
@@ -186,9 +216,18 @@ impl New {
         };
         let renamed = content
             .replace(&format!("{kind}_{sample}"), &component)
-            .replace(&format!("org.example.{sample}"), &format!("{}.{}", self.publisher, self.name))
-            .replace("publisher = \"org.example\"", &format!("publisher = \"{}\"", self.publisher))
-            .replace(&format!("\nname = \"{sample}\"\n"), &format!("\nname = \"{}\"\n", self.name))
+            .replace(
+                &format!("org.example.{sample}"),
+                &format!("{}.{}", self.publisher, self.name),
+            )
+            .replace(
+                "publisher = \"org.example\"",
+                &format!("publisher = \"{}\"", self.publisher),
+            )
+            .replace(
+                &format!("\nname = \"{sample}\"\n"),
+                &format!("\nname = \"{}\"\n", self.name),
+            )
             .replace(&format!("/local/{sample}"), &format!("/local/{}", self.name));
         let mut lines: Vec<String> = renamed.lines().map(titled).collect();
         lines.push(String::new());
@@ -199,7 +238,10 @@ impl New {
     fn cargo(&self) -> String {
         let from = |krate: &str| match &self.source {
             Source::Release(tag) => {
-                format!("{{ git = \"{}\", tag = \"{tag}\" }}", env!("CARGO_PKG_REPOSITORY"))
+                format!(
+                    "{{ git = \"{}\", tag = \"{tag}\" }}",
+                    env!("CARGO_PKG_REPOSITORY")
+                )
             }
             Source::Folder(folder) => {
                 let path = folder.join("crates").join(krate);

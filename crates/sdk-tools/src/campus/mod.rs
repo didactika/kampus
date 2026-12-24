@@ -215,8 +215,12 @@ impl Campus {
     pub fn table(&self, name: &str) -> Vec<Value> {
         let inside = self.inside();
         let rows = inside.tables.rows(name).iter();
-        rows.map(|row| row.iter().map(|(column, cell)| (column.clone(), told(cell))).collect())
-            .collect()
+        rows.map(|row| {
+            row.iter()
+                .map(|(column, cell)| (column.clone(), told(cell)))
+                .collect()
+        })
+        .collect()
     }
 
     /// Deletes somebody, as the campus does: the rows of theirs go, and those that may be without them stay so.
@@ -298,7 +302,13 @@ impl Campus {
     /// # Panics
     ///
     /// For an event the manifest does not say the plugin listens to: a campus would never tell it.
-    pub fn happens(&self, code: &str, actor: Option<Uuid>, object: Option<Uuid>, payload: Value) -> Result<(), Refused> {
+    pub fn happens(
+        &self,
+        code: &str,
+        actor: Option<Uuid>,
+        object: Option<Uuid>,
+        payload: Value,
+    ) -> Result<(), Refused> {
         let manifest = self.plugin.manifest();
         assert!(
             manifest.listeners.iter().any(|l| l.event == code),
@@ -542,7 +552,7 @@ impl Seat<'_> {
             .collect();
         settings.extend(self.settings.clone());
         Place {
-            page_kind: size.map(|s| s.page.clone()).unwrap_or_default(),
+            page_kind: size.map_or_default(|s| s.page.clone()),
             width: size.map_or(4, |s| u16::from(s.default[0])),
             height: size.map_or(4, |s| u16::from(s.default[1])),
             settings: Value::Object(settings),

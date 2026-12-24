@@ -92,7 +92,8 @@ async fn the_sample_of_a_widget_keeps_the_reminders_of_each_person_on_their_home
 
     let place = json!({ "page": "customise.dashboard", "scope": scope, "x": at["x"], "y": at["y"], "language": "es" });
     let add = format!("{PLUGINS}/widgets/widget_reminders/actions/add");
-    let written = json!({ "place": place, "input": { "values": { "text": "Traer el libro" }, "input": null } });
+    let written =
+        json!({ "place": place, "input": { "values": { "text": "Traer el libro" }, "input": null } });
     let added = site
         .call(Method::POST, &add, Some(&lea), &[], Some(written))
         .await;

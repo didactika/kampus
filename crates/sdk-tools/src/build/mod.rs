@@ -95,7 +95,7 @@ pub fn component(folder: &Path) -> Result<Vec<u8>, Unbuilt> {
     ComponentEncoder::default()
         .validate(true)
         .module(&module)
-        .and_then(|mut encoder| encoder.encode())
+        .and_then(|encoder| encoder.encode())
         .map_err(|error| Unbuilt::Component(format!("{error:#}")))
 }
 
