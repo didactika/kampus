@@ -35,11 +35,12 @@
 //! Resolution: the value of a setting in a scope is the one of the nearest scope that sets it, unless a
 //! scope above locks it; without any, its declared default. One query reads every scope of the path.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use kampus_access::ScopeId;
+use kampus_access::{PathScope, ScopeId};
 use kampus_common::{Error, Result};
 use serde_json::Value;
+use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
 use crate::{Definition, Origin, Resolved, Settings, sql};
@@ -82,6 +83,34 @@ impl Settings {
     ) -> Result<BTreeMap<String, Resolved>> {
         self.resolve_where_in(conn, scope, "starts_with(d.key, $2)", prefix)
             .await
+    }
+
+    /// Every setting whose key starts with a prefix, resolved in each of some scopes, by key, in two queries; an unknown
+    /// scope is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn resolve_prefix_among(
+        &self,
+        prefix: &str,
+        scopes: &[ScopeId],
+    ) -> Result<BTreeMap<ScopeId, BTreeMap<String, Resolved>>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let paths = self.access.paths_in(&mut conn, scopes).await?;
+        let above: BTreeSet<uuid::Uuid> = paths.values().flatten().map(|s| s.id.as_uuid()).collect();
+        let rows = self
+            .candidates_in(
+                &mut conn,
+                &above.into_iter().collect::<Vec<_>>(),
+                "starts_with(d.key, $2)",
+                prefix,
+            )
+            .await?;
+        Ok(paths
+            .into_iter()
+            .map(|(scope, path)| (scope, resolved(&rows, &path)))
+            .collect())
     }
 
     /// The definitions of every declared setting, by key.
@@ -132,56 +161,73 @@ impl Settings {
         argument: &str,
     ) -> Result<BTreeMap<String, Resolved>> {
         let path = self.access.path(&mut *conn, scope).await?;
-        let depth: BTreeMap<uuid::Uuid, i32> = path.iter().map(|s| (s.id.as_uuid(), s.depth)).collect();
-        let ids: Vec<uuid::Uuid> = depth.keys().copied().collect();
-        let rows = sqlx::query(sql(format!(
+        let ids: Vec<uuid::Uuid> = path.iter().map(|s| s.id.as_uuid()).collect();
+        let rows = self.candidates_in(conn, &ids, condition, argument).await?;
+        Ok(resolved(&rows, &path))
+    }
+
+    /// The definitions a condition selects, each with the values some scopes give it.
+    async fn candidates_in(
+        &self,
+        conn: &mut PgConnection,
+        scopes: &[uuid::Uuid],
+        condition: &str,
+        argument: &str,
+    ) -> Result<Vec<PgRow>> {
+        sqlx::query(sql(format!(
             "select d.key, d.default_value, v.scope_id, v.value, v.locked from {definitions} d
              left join {values} v on v.definition_key = d.key and v.scope_id = any($1)
              where d.retired_at is null and {condition}",
             definitions = self.table("definition"),
             values = self.table("value")
         )))
-        .bind(&ids)
+        .bind(scopes)
         .bind(argument)
-        .fetch_all(&mut *conn)
+        .fetch_all(conn)
         .await
-        .map_err(kampus_db::classify)?;
-        let mut candidates: BTreeMap<String, (Value, Vec<SetIn>)> = BTreeMap::new();
-        for row in &rows {
-            let key: String = row.get("key");
-            let entry = candidates
-                .entry(key)
-                .or_insert_with(|| (row.get::<Value, _>("default_value"), Vec::new()));
-            if let Some(set_in) = row.get::<Option<uuid::Uuid>, _>("scope_id") {
-                let level = depth.get(&set_in).copied().unwrap_or(i32::MAX);
-                entry.1.push((
-                    level,
-                    ScopeId::from_uuid(set_in),
-                    row.get("value"),
-                    row.get("locked"),
-                ));
-            }
-        }
-        Ok(candidates
-            .into_iter()
-            .map(|(key, (default, mut set))| {
-                set.sort_by_key(|s| std::cmp::Reverse(s.0));
-                let chosen = set
-                    .iter()
-                    .find(|(_, _, _, locked)| *locked)
-                    .or_else(|| set.last())
-                    .map(|(_, scope, value, locked)| {
-                        (
-                            value.clone(),
-                            Origin::Scope {
-                                scope: *scope,
-                                locked: *locked,
-                            },
-                        )
-                    });
-                let (value, origin) = chosen.unwrap_or((default, Origin::Default));
-                (key.clone(), Resolved { key, value, origin })
-            })
-            .collect())
+        .map_err(kampus_db::classify)
     }
+}
+
+/// The value of each setting among its candidates along a path.
+fn resolved(rows: &[PgRow], path: &[PathScope]) -> BTreeMap<String, Resolved> {
+    let depth: BTreeMap<uuid::Uuid, i32> = path.iter().map(|s| (s.id.as_uuid(), s.depth)).collect();
+    let mut candidates: BTreeMap<String, (Value, Vec<SetIn>)> = BTreeMap::new();
+    for row in rows {
+        let key: String = row.get("key");
+        let entry = candidates
+            .entry(key)
+            .or_insert_with(|| (row.get::<Value, _>("default_value"), Vec::new()));
+        if let Some(set_in) = row.get::<Option<uuid::Uuid>, _>("scope_id")
+            && let Some(level) = depth.get(&set_in)
+        {
+            entry.1.push((
+                *level,
+                ScopeId::from_uuid(set_in),
+                row.get("value"),
+                row.get("locked"),
+            ));
+        }
+    }
+    candidates
+        .into_iter()
+        .map(|(key, (default, mut set))| {
+            set.sort_by_key(|s| std::cmp::Reverse(s.0));
+            let chosen = set
+                .iter()
+                .find(|(_, _, _, locked)| *locked)
+                .or_else(|| set.last())
+                .map(|(_, scope, value, locked)| {
+                    (
+                        value.clone(),
+                        Origin::Scope {
+                            scope: *scope,
+                            locked: *locked,
+                        },
+                    )
+                });
+            let (value, origin) = chosen.unwrap_or((default, Origin::Default));
+            (key.clone(), Resolved { key, value, origin })
+        })
+        .collect()
 }

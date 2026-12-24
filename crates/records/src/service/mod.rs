@@ -44,6 +44,7 @@ pub mod recalc;
 pub mod record;
 pub mod report;
 pub mod scale;
+pub mod total;
 mod visibility;
 
 use kampus_access::{Actor, PrincipalId};
