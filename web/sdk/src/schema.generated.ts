@@ -641,6 +641,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/courses/{id}/last-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When each of some people was last in a course: query `account`, once for each, up to a hundred */
+        get: operations["get_activities_courses_id_last_visits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/courses/{id}/overview": {
         parameters: {
             query?: never;
@@ -652,6 +669,23 @@ export type paths = {
         get: operations["get_activities_courses_id_overview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/courses/{id}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Note that the caller opened a course; a guest leaves none */
+        post: operations["post_activities_courses_id_visits"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1769,7 +1803,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The languages installed on the site and the one the campus of the request speaks by default */
+        /** The languages installed on the site, and the one and the time zone the campus of the request has by default */
         get: operations["get_customise_languages"];
         put?: never;
         post?: never;
@@ -5847,6 +5881,11 @@ export type components = {
             kind: components["schemas"]["AccountKind"];
             /**
              * Format: date-time
+             * @description When the account was last in, within a few minutes.
+             */
+            last_seen_at: string | null;
+            /**
+             * Format: date-time
              * @description When the account last signed in.
              */
             last_sign_in_at: string | null;
@@ -7965,6 +8004,34 @@ export type components = {
             default: string;
             /** @description The languages installed, by tag; only they are spoken and offered. */
             installed: string[];
+            /**
+             * @description The time zone of whoever has chosen none; none while the campus chose none, and each reads the time of their
+             *     device.
+             */
+            time_zone: string | null;
+        };
+        /** @description The last time a person was in a course. */
+        LastVisit: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+        };
+        /** @description The last visits of some people to a course. */
+        LastVisits: {
+            /**
+             * Format: date-time
+             * @description Since when visits are counted: of whoever is not here, nothing is known before it.
+             */
+            since: string;
+            /** @description The last visit of each of them who has any. */
+            visits: components["schemas"]["LastVisit"][];
         };
         /** @description The layout of a page kind in a scope. */
         Layout: {
@@ -8272,6 +8339,11 @@ export type components = {
             id: string;
             /** @description Person or service. */
             kind: components["schemas"]["AccountKind"];
+            /**
+             * Format: date-time
+             * @description When the account was last in, within a few minutes.
+             */
+            last_seen_at: string | null;
             /**
              * Format: date-time
              * @description When the account last signed in.
@@ -10475,6 +10547,9 @@ export type components = {
         } | {
             /** @constant */
             type: "instant";
+        } | {
+            /** @constant */
+            type: "time_zone";
         } | {
             /**
              * Format: int64
@@ -13302,6 +13377,37 @@ export interface operations {
             };
         };
     };
+    get_activities_courses_id_last_visits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastVisits"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_activities_courses_id_overview: {
         parameters: {
             query?: never;
@@ -13321,6 +13427,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Overview"][];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activities_courses_id_visits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

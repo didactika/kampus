@@ -233,6 +233,14 @@
             "$ref": "#/components/schemas/AccountKind",
             "description": "Person or service."
           },
+          "last_seen_at": {
+            "description": "When the account was last in, within a few minutes.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "last_sign_in_at": {
             "description": "When the account last signed in.",
             "format": "date-time",
@@ -295,6 +303,7 @@
           "status",
           "status_reason",
           "last_sign_in_at",
+          "last_seen_at",
           "deletion_due_at",
           "pseudonym",
           "pending_email",
@@ -5065,11 +5074,61 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "time_zone": {
+            "description": "The time zone of whoever has chosen none; none while the campus chose none, and each reads the time of their\ndevice.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "installed",
-          "default"
+          "default",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "LastVisit": {
+        "description": "The last time a person was in a course.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "at"
+        ],
+        "type": "object"
+      },
+      "LastVisits": {
+        "description": "The last visits of some people to a course.",
+        "properties": {
+          "since": {
+            "description": "Since when visits are counted: of whoever is not here, nothing is known before it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "visits": {
+            "description": "The last visit of each of them who has any.",
+            "items": {
+              "$ref": "#/components/schemas/LastVisit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "since",
+          "visits"
         ],
         "type": "object"
       },
@@ -5752,6 +5811,14 @@
             "$ref": "#/components/schemas/AccountKind",
             "description": "Person or service."
           },
+          "last_seen_at": {
+            "description": "When the account was last in, within a few minutes.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "last_sign_in_at": {
             "description": "When the account last signed in.",
             "format": "date-time",
@@ -5818,6 +5885,7 @@
           "status",
           "status_reason",
           "last_sign_in_at",
+          "last_seen_at",
           "deletion_due_at",
           "pseudonym",
           "pending_email",
@@ -10994,6 +11062,19 @@
             "properties": {
               "type": {
                 "const": "instant",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The name of a time zone, such as `Atlantic/Canary`.",
+            "properties": {
+              "type": {
+                "const": "time_zone",
                 "type": "string"
               }
             },
@@ -16887,6 +16968,55 @@
         ]
       }
     },
+    "/activities/courses/{id}/last-visits": {
+      "get": {
+        "operationId": "get_activities_courses_id_last_visits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastVisits"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "When each of some people was last in a course: query `account`, once for each, up to a hundred",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
     "/activities/courses/{id}/overview": {
       "get": {
         "operationId": "get_activities_courses_id_overview",
@@ -16934,6 +17064,57 @@
           }
         ],
         "summary": "What the caller has to do in each course module of a course and, for whoever looks at the work of others, how many handed something in",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/courses/{id}/visits": {
+      "post": {
+        "operationId": "post_activities_courses_id_visits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Note that the caller opened a course; a guest leaves none",
         "tags": [
           "activities"
         ]
@@ -25174,7 +25355,7 @@
             "token": []
           }
         ],
-        "summary": "The languages installed on the site and the one the campus of the request speaks by default",
+        "summary": "The languages installed on the site, and the one and the time zone the campus of the request has by default",
         "tags": [
           "customise"
         ]

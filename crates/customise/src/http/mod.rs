@@ -259,8 +259,9 @@ struct Languages {
     installed: Vec<String>,
     /// The language spoken to whoever has chosen none of them; always one of them.
     default: String,
-    /// The time zone of whoever has chosen none.
-    time_zone: String,
+    /// The time zone of whoever has chosen none; none while the campus chose none, and each reads the time of their
+    /// device.
+    time_zone: Option<String>,
 }
 
 /// The languages installed on the site and the default one of the campus of the request.
@@ -287,7 +288,7 @@ async fn languages(
     if installed.is_empty() {
         installed.push("en".to_owned());
     }
-    let time_zone = crate::settings::customise::time_zone(settings, caller.campus).await?;
+    let time_zone = crate::settings::customise::chosen_time_zone(settings, caller.campus).await?;
     let chosen = text(
         settings
             .resolve(crate::settings::customise::DEFAULT_LANGUAGE, caller.campus)

@@ -40,7 +40,7 @@ use kampus_module::{
     Grid, MenuKindDeclaration, PageKindDeclaration, ScopeKind, SettingDeclaration, ValueKind,
 };
 
-use kampus_settings::Settings;
+use kampus_settings::{Origin, Settings};
 
 use crate::permissions::{LANGUAGE_MANAGE, LAYOUT_MANAGE, THEME_MANAGE};
 
@@ -154,14 +154,28 @@ pub const SETTINGS: &[SettingDeclaration] = &[
 /// The time zone of a campus that sets none.
 const UTC: &str = "UTC";
 
-/// The time zone of the campus a scope is in.
+/// The time zone of the campus a scope is in, UTC while nobody chose one.
 ///
 /// # Errors
 ///
 /// `not_found` for an unknown scope.
 pub async fn time_zone(settings: &Settings, scope: ScopeId) -> Result<String> {
+    Ok(chosen_time_zone(settings, scope)
+        .await?
+        .unwrap_or_else(|| UTC.to_owned()))
+}
+
+/// The time zone chosen for the campus a scope is in, there or for the whole platform; none while nobody chose one.
+///
+/// # Errors
+///
+/// `not_found` for an unknown scope.
+pub async fn chosen_time_zone(settings: &Settings, scope: ScopeId) -> Result<Option<String>> {
     let zone = settings.resolve(TIME_ZONE, scope).await?;
-    Ok(zone.value.as_str().unwrap_or(UTC).to_owned())
+    Ok(match zone.origin {
+        Origin::Default => None,
+        Origin::Scope { .. } => zone.value.as_str().map(str::to_owned),
+    })
 }
 
 /// The page kind of the home of a site: what every person sees first, arranged with widgets per scope.

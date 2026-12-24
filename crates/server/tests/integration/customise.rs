@@ -430,6 +430,7 @@ async fn the_languages_of_the_site_are_read_by_anyone_and_the_default_is_install
         (read.body["installed"].clone(), read.body["default"].clone()),
         (json!(["en"]), json!("en"))
     );
+    assert_eq!(read.body["time_zone"], json!(null), "nobody chose one");
     let settings = site.context.service::<kampus_settings::Settings>().unwrap();
     let platform = site
         .context
@@ -456,12 +457,25 @@ async fn the_languages_of_the_site_are_read_by_anyone_and_the_default_is_install
         )
         .await
         .unwrap();
+    settings
+        .set_as_operator(
+            "customise.time_zone",
+            platform,
+            Some(json!("Atlantic/Canary")),
+            false,
+        )
+        .await
+        .unwrap();
     let read = site
         .call(Method::GET, "/api/v1/customise/languages", None, &[], None)
         .await;
     assert_eq!(
         (read.body["installed"].clone(), read.body["default"].clone()),
         (json!(["en", "es"]), json!("es"))
+    );
+    assert_eq!(
+        read.body["time_zone"], "Atlantic/Canary",
+        "the one of the platform"
     );
     site.drop().await;
 }

@@ -32,7 +32,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
@@ -67,10 +66,11 @@ import { useAddress } from "../../lists/useAddress";
 import { type Served, usePagedRead } from "../../lists/usePagedRead";
 import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
-import { useSettled } from "../../shell/useRead";
+import { useRead, useSettled } from "../../shell/useRead";
 import { courseHome } from "../../view-as/place";
 import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
 import { EnrolDialog } from "./EnrolDialog";
+import { lastVisits, visitAddresses } from "./last-visits";
 import { EVERYONE, type InstanceView, type ParticipantView, peopleAddress, type PeoplePage } from "./types";
 
 /** The props of `PeopleTab`. */
@@ -81,16 +81,20 @@ export interface PeopleTabProps {
   readonly instances: readonly InstanceView[];
   /** The roles the person may see the course as. */
   readonly viewable: readonly ViewAsRole[];
+  /** Whether the person sees when each was last in. */
+  readonly visits: boolean;
 }
 
-/** `<PeopleTab campus={campus} course={course} people={{ address, page }} instances={instances} viewable={roles} />` */
-export function PeopleTab({ campus, course, people, instances, viewable }: PeopleTabProps) {
-  const { t, calendarDay: when } = useI18n();
+/** `<PeopleTab campus={campus} course={course} people={{ address, page }} instances={instances} viewable={roles} visits />` */
+export function PeopleTab({ campus, course, people, instances, viewable, visits }: PeopleTabProps) {
+  const { t, calendarDay: when, relative, date } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [asked, ask] = useAddress(EVERYONE);
   const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(course.id, { ...asked, q: useSettled(asked.q) }), people);
   const shown = page.items;
+  const addresses = visits ? visitAddresses(course.id, [...new Set(shown.map((p) => p.account))]) : [];
+  const { data: seen, failure: unseen } = useRead(addresses.length ? addresses.join("\n") : null, (asked) => lastVisits(asked.split("\n")));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
   const [editing, setEditing] = useState<ParticipantView | null>(null);
@@ -103,6 +107,11 @@ export function PeopleTab({ campus, course, people, instances, viewable }: Peopl
   // Only who shows may be chosen, so nothing is changed out of sight.
   const picked = shown.filter((p) => chosen.has(p.id));
   const all = shown.length > 0 && shown.every((p) => chosen.has(p.id));
+
+  function lastOf(account: string): string {
+    const at = seen?.at.get(account);
+    return at ? relative(at) : t("participants.last.none", { date: date(seen?.since ?? "") });
+  }
 
   async function change(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
     setBusy(true);
@@ -153,6 +162,7 @@ export function PeopleTab({ campus, course, people, instances, viewable }: Peopl
               <TableCell>{t("participants.through")}</TableCell>
               <TableCell>{t("participants.status")}</TableCell>
               <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>{t("participants.period")}</TableCell>
+              {visits ? <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>{t("participants.last")}</TableCell> : null}
               <TableCell align="right">{t("participants.actions")}</TableCell>
             </TableRow>
           </TableHead>
@@ -187,6 +197,13 @@ export function PeopleTab({ campus, course, people, instances, viewable }: Peopl
                     {p.ends_at ? t("participants.period.until", { from: when(p.starts_at), to: when(p.ends_at) }) : t("participants.period.from", { from: when(p.starts_at) })}
                   </Typography>
                 </TableCell>
+                {visits ? (
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                    <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
+                      {unseen ? t("participants.last.unknown") : seen ? lastOf(p.account) : null}
+                    </Typography>
+                  </TableCell>
+                ) : null}
                 <TableCell align="right" sx={{ whiteSpace: { md: "nowrap" } }}>
                   {given.has(p.instance) ? (
                     <Button variant="text" size="small" icon="visibility" aria-label={t("viewas.of", { name: p.name })} onClick={() => setViewing({ name: p.name, role: given.get(p.instance)! })}>
@@ -210,7 +227,7 @@ export function PeopleTab({ campus, course, people, instances, viewable }: Peopl
             ))}
             {shown.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={visits ? 7 : 6}>
                   <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
                     {page.people ? t("participants.none.found") : t("participants.none")}
                   </Typography>

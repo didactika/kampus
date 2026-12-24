@@ -63,6 +63,7 @@ export function formatValue(t: Translate, setting: Pick<ScopeSetting, "key" | "k
     const unit = unitOf(setting.key);
     return typeof value === "number" && unit ? t(`admin.unit.${unit}`, { n: value }) : String(value ?? "");
   }
+  if (kind.type === "time_zone") return String(value ?? "").replaceAll("_", " ");
   const text = typeof value === "string" ? value.trim() : "";
   return text ? t("admin.quoted", { text: text.length > 60 ? `${text.slice(0, 60)}…` : text }) : t("admin.empty.value");
 }

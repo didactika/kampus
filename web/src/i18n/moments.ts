@@ -80,6 +80,12 @@ export function deviceZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
+/** `zoneChoices("UTC")`: the time zones to choose from, by their names, with the one chosen among them. */
+export function zoneChoices(chosen?: string): { readonly value: string; readonly label: string }[] {
+  const known = new Set(["UTC", ...(chosen ? [chosen] : []), ...Intl.supportedValuesOf("timeZone")]);
+  return [...known].map((value) => ({ value, label: value.replaceAll("_", " ") }));
+}
+
 /**
  * A day chosen as such, such as when a course starts, is kept as its midnight in UTC and told with `calendarDay`, the
  * same day wherever it is read: `dayInput` gives the value of its field, `dayStart` and `dayEnd` its first and last
