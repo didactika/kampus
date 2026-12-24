@@ -241,6 +241,17 @@ impl Site {
             .unwrap()
     }
 
+    /// Changes the component that is kept, as whoever writes in the database could.
+    async fn change_package(&self) {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "update {}.package set component = substring(component for length(component) - 1)",
+            self.db.prefix().schema_name("plugins")
+        )))
+        .execute(self.db.pool())
+        .await
+        .unwrap();
+    }
+
     /// Whether the plugin has a table.
     async fn has_table(&self, table: &str) -> bool {
         self.count(format!(
@@ -649,6 +660,16 @@ async fn every_process_learns_of_a_change_without_a_restart() {
         .plugins(Some(&admin), Method::PUT, &format!("{REGISTER}/enabled"), None)
         .await;
     assert_eq!(started.body["state"], "enabled");
+    assert_eq!(started.body["problem"], Value::Null);
+    site.change_package().await;
+    for method in [Method::DELETE, Method::PUT] {
+        site.plugins(Some(&admin), method, &format!("{REGISTER}/enabled"), None)
+            .await;
+    }
+    let changed = site.plugins(Some(&admin), Method::GET, REGISTER, None).await;
+    assert_eq!(changed.body["problem"], "plugins.package_changed", "{}", changed.body);
+    assert!(theirs.refresh().await.unwrap());
+    assert!(!theirs.loaded("local_register").unwrap().runs());
     let removed = site
         .plugins(
             Some(&admin),
