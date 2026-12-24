@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- A wrong rule of a schedule says which of its five parts is not right, in the field `cron` (`cron_minute`, `cron_hour`, `cron_day`, `cron_month`, `cron_weekday`).
 - Where a scope is: the course or the category it belongs to, with its name, for up to 200 at once and of those the caller sees (`GET /api/v1/courses/whereabouts`).
 - The background work of the installation is read, done again and cancelled, and what repeats is changed, stopped or done at once (`/api/v1/tasks/jobs`, `/api/v1/tasks/schedules`), with the new permission `tasks.job.manage`; each change is kept in the audit log.
 - What happened in the campus is read from its audit log (`GET /api/v1/events/scopes/{scope}/audit`, by person, object, type and dates, with the new permission `events.audit.view`): what a person did to others is told only to whoever may see those places.

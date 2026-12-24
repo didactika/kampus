@@ -81,9 +81,9 @@ pub struct Rule {
     zone: TimeZone,
 }
 
-/// The error of a rule that does not parse.
-fn invalid(field: &'static str) -> Error {
-    Error::validation("tasks.cron_invalid", vec![FieldError::new(field, "cron")])
+/// The error of a rule that does not parse, by the part of it that is wrong.
+fn invalid(part: &'static str) -> Error {
+    Error::validation("tasks.cron_invalid", vec![FieldError::new("cron", part)])
 }
 
 /// Parses one field between `low` and `high`.
@@ -133,15 +133,15 @@ impl Rule {
         let [minute, hour, day, month, weekday] = parts.as_slice() else {
             return Err(invalid("cron"));
         };
-        let mut weekday = field(weekday, "weekday", 0, 7)?;
+        let mut weekday = field(weekday, "cron_weekday", 0, 7)?;
         if weekday.matches(7) {
             weekday.allowed[0] = true;
         }
         Ok(Self {
-            minute: field(minute, "minute", 0, 59)?,
-            hour: field(hour, "hour", 0, 23)?,
-            day: field(day, "day", 1, 31)?,
-            month: field(month, "month", 1, 12)?,
+            minute: field(minute, "cron_minute", 0, 59)?,
+            hour: field(hour, "cron_hour", 0, 23)?,
+            day: field(day, "cron_day", 1, 31)?,
+            month: field(month, "cron_month", 1, 12)?,
             weekday,
             zone: TimeZone::get(time_zone).map_err(|_| {
                 Error::validation(

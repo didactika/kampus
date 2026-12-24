@@ -318,6 +318,11 @@ async fn what_repeats_is_changed_by_whoever_read_it_as_it_is_and_done_at_once() 
         )
         .await;
     assert_eq!(wrong.code(), "tasks.cron_invalid", "{}", wrong.body);
+    assert!(
+        wrong.body.to_string().contains("\"field\":\"cron\""),
+        "{}",
+        wrong.body
+    );
     let run = done(&site, &admin, Method::POST, &format!("{path}/run"), None).await;
     assert_eq!(
         (run["type_code"].as_str(), run["state"].as_str()),
