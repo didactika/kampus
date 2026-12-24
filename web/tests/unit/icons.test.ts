@@ -34,26 +34,10 @@
 
 /** An icon that is not defined draws nothing and fails nowhere, so every name written in the client is looked for here. */
 
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { SYMBOLS } from "../../ui/src/icons/symbols.generated";
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-
-/** The folders that hold no source of the client, however many files they have. */
-const SKIPPED = new Set(["node_modules", "target", "tests", "generated", "strings"]);
-
-/** The sources under a folder. */
-function sources(folder: string): string[] {
-  return readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
-    const path = `${folder}/${entry.name}`;
-    if (entry.isDirectory()) return SKIPPED.has(entry.name) || entry.name.startsWith(".") ? [] : sources(path);
-    return /\.tsx?$/.test(entry.name) && !entry.name.includes("generated") ? [path] : [];
-  });
-}
+import { sources, textOf } from "./sources";
 
 /** The names of icons a source writes: `icon="…"`, `<Icon name="…"`, `icon: "…"`, the choices of `icon={…}` and the tables `ICONS`. */
 function iconsIn(text: string): string[] {
@@ -66,7 +50,7 @@ function iconsIn(text: string): string[] {
 describe("icons", () => {
   it("are defined for every name the client writes", () => {
     const missing = ["web/src", "crates"].flatMap(sources).flatMap((file) =>
-      iconsIn(readFileSync(join(ROOT, file), "utf8"))
+      iconsIn(textOf(file))
         .filter((name) => !(name in SYMBOLS))
         .map((name) => `${name} in ${file}`),
     );

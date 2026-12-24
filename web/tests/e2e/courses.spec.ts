@@ -323,7 +323,8 @@ test("a course shows only its door to whoever does not take part in it, and its 
   const word = stamp();
   const { page: outside } = await person("Vera");
   await outside.goto(`/courses/${course}`);
-  await expect(outside.getByText(inEnglish("door.lead"))).toBeVisible(SOON);
+  const door = outside.getByRole("region", { name: inEnglish("door.title") });
+  await expect(door.getByText(inEnglish("door.lead"))).toBeVisible(SOON);
   await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toHaveCount(0);
   await expectAccessible(outside);
 
@@ -342,7 +343,7 @@ test("a course shows only its door to whoever does not take part in it, and its 
   await expect.poll(async () => (await mine()).length, SOON).toBe(1);
 
   await outside.reload();
-  await expect(outside.getByText(inEnglish("door.guest.reading"))).toBeVisible(SOON);
+  await expect(door.getByText(inEnglish("door.guest.reading"))).toBeVisible(SOON);
   await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toBeVisible(SOON);
   await expectAccessible(outside);
 });
