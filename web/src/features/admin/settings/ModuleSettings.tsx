@@ -48,8 +48,9 @@ import { ChangesBar, IconTile, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentAbout, componentName } from "../../../i18n/names";
 import { PageHeader } from "../../shell/PageHeader";
-import { MODULE_ICONS, ownPageOf } from "../sections";
+import { moduleIcon, ownPageOf } from "../sections";
 import { LevelChoice } from "./LevelChoice";
 import { same } from "./format";
 import { HistoryDialog } from "./HistoryDialog";
@@ -92,10 +93,10 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
   return (
     <Stack spacing={3}>
       <PageHeader
-        title={only ? only.title : t(`admin.module.${module}`)}
-        lead={only ? only.lead : t(`admin.module.${module}.lead`) === `admin.module.${module}.lead` ? null : t(`admin.module.${module}.lead`)}
+        title={only ? only.title : componentName(t, module)}
+        lead={only ? only.lead : componentAbout(t, module)}
         back={only?.back}
-        leading={<IconTile name={MODULE_ICONS[module] ?? "tune"} size="large" />}
+        leading={<IconTile name={moduleIcon(module)} size="large" />}
         actions={<LevelChoice level={level.kind} levels={levels} />}
       />
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mt: -1 }}>
@@ -123,7 +124,7 @@ export function ModuleSettings({ module, level, levels, settings: all, installed
         ))}
       <ChangesBar
         open={drafts.size > 0}
-        label={t(`admin.module.${module}`)}
+        label={componentName(t, module)}
         message={t("admin.changes", { n: drafts.size })}
         saveLabel={t("admin.save")}
         discardLabel={t("changes.discard")}

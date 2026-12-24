@@ -42,6 +42,7 @@ import type { ReactNode } from "react";
 import { KampusThemeProvider, ToastProvider, type ScopeTheme } from "@kampus/ui";
 
 import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
+import "../../plugins/icons.generated";
 
 /** The props of `Providers`. */
 export interface ProvidersProps {

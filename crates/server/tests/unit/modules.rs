@@ -79,47 +79,33 @@ fn every_widget_declares_sizes_that_fit_the_pages_it_goes_on() {
 }
 
 #[test]
-fn only_widget_plugins_declare_widgets_one_each_named_as_their_plugin() {
+fn every_module_keeps_the_rules_of_its_type() {
+    use kampus_server::wiring::components::conformance;
     use kampus_server::wiring::registry::MODULES;
-    let mut problems = Vec::new();
-    for module in MODULES {
-        let plugin = module.name.starts_with("widget_");
-        match (plugin, module.widgets) {
-            (false, []) => {}
-            (false, _) => problems.push(format!(
-                "{} declares widgets, but only widget plugins do",
-                module.name
-            )),
-            (true, [widget]) if widget.code == module.name => {}
-            (true, _) => problems.push(format!(
-                "{} declares one widget, whose code is its name",
-                module.name
-            )),
-        }
-    }
+    let problems: Vec<String> = MODULES.iter().flat_map(|m| conformance(m)).collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-}
-
-#[test]
-fn only_outline_plugins_declare_outlines_one_each_named_as_their_plugin() {
-    use kampus_server::wiring::registry::MODULES;
-    let mut problems = Vec::new();
-    for module in MODULES {
-        let plugin = module.name.starts_with("outline_");
-        match (plugin, module.outlines) {
-            (false, []) => {}
-            (false, _) => problems.push(format!(
-                "{} declares outlines, but only outline plugins do",
-                module.name
-            )),
-            (true, _) => problems.extend(kampus_outline::conformance::problems(module)),
-        }
-    }
     assert!(
         MODULES.iter().any(|m| m.name == "outline_sections"),
         "the standard outline is installed"
     );
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn a_module_that_offers_what_another_type_shows_is_refused() {
+    use kampus_module::Module;
+    use kampus_server::wiring::components::conformance;
+    use kampus_server::wiring::registry::MODULES;
+    let widget = MODULES.iter().find(|m| m.name == "widget_text").unwrap();
+    for name in [
+        "courses",
+        "widget_other",
+        "outline_text",
+        "activity_text",
+        "local_text",
+    ] {
+        let module = Module { name, ..**widget };
+        assert!(!conformance(&module).is_empty(), "{name}");
+    }
 }
 
 #[test]
@@ -215,6 +201,26 @@ fn every_module_that_keeps_the_id_of_an_account_declares_its_personal_data() {
     }
 }
 
+/// The folder of a module, or of a plugin inside the crate of its type.
+fn folder(name: &str) -> std::path::PathBuf {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    match name.split_once('_') {
+        Some((kind, plugin)) if crates.join(kind).join("plugins").is_dir() => {
+            crates.join(kind).join("plugins").join(plugin)
+        }
+        _ => crates.join(name),
+    }
+}
+
+/// The languages a component is told in: every one of the platform, or English at least for a plugin of others.
+fn languages(module: &kampus_module::Module) -> &'static [&'static str] {
+    if kampus_server::wiring::registry::EXTERNAL.contains(&module.manifest.package) {
+        &["en"]
+    } else {
+        &["en", "es"]
+    }
+}
+
 #[test]
 fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
     use kampus_server::wiring::registry::MODULES;
@@ -224,17 +230,13 @@ fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
             if !handler.code.starts_with(&format!("{}.", module.name)) {
                 problems.push(format!("{} is not named after {}", handler.code, module.name));
             }
-            for language in ["en", "es"] {
-                let path = format!(
-                    "{}/../{}/web/strings/{language}.json",
-                    env!("CARGO_MANIFEST_DIR"),
-                    module.name
-                );
+            for language in languages(module) {
+                let path = folder(module.name).join(format!("web/strings/{language}.json"));
                 let texts: std::collections::BTreeMap<String, String> =
                     serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
                         .unwrap();
                 if !texts.contains_key(&format!("{}.data", handler.code)) {
-                    problems.push(format!("{} has no text in {path}", handler.code));
+                    problems.push(format!("{} has no text in {}", handler.code, path.display()));
                 }
             }
         }

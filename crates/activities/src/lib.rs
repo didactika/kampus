@@ -56,7 +56,7 @@ use kampus_module::{ActivityTypeDeclaration, Module as Declared};
 
 pub use model::{
     ActivityType, Availability, BinItem, ConditionNode, Conditions, Module, ModuleFields, ModuleId,
-    ModuleState, Operator, Restricted, TypeSetting,
+    ModuleState, Operator, Requirement, Restricted, TypeSetting,
 };
 pub use module::MODULE;
 pub use service::dates::Dated;

@@ -166,6 +166,7 @@ struct TemplateLayout {
 
 /// The job that applies a template.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "AppliedTemplate")]
 struct Applied {
     /// The job, which goes on in the background.
     job: uuid::Uuid,

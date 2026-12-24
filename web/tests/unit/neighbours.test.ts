@@ -37,7 +37,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CourseModule } from "../../src/api/types";
-import { neighbours } from "../../src/features/course/module/neighbours";
+import { neighbours } from "../../src/features/course/activity/neighbours";
 
 const activity = (id: string, given: Partial<CourseModule> = {}) => ({ id, title: id.toUpperCase(), on_course_page: true, available: true, ...given }) as CourseModule;
 
@@ -45,15 +45,15 @@ describe("the activities beside one", () => {
   const course = [activity("a"), activity("b", { available: false }), activity("c"), activity("d", { on_course_page: false }), activity("e")];
 
   it("are the closest listed ones the person may open", () => {
-    expect(neighbours(course, "c")).toEqual({ before: { id: "a", title: "A" }, after: { id: "e", title: "E" } });
+    expect(neighbours(course, "c")).toEqual({ previous: { id: "a", title: "A" }, next: { id: "e", title: "E" } });
   });
 
   it("are none at the ends of the course", () => {
-    expect(neighbours(course, "a").before).toBeNull();
-    expect(neighbours(course, "e").after).toBeNull();
+    expect(neighbours(course, "a").previous).toBeNull();
+    expect(neighbours(course, "e").next).toBeNull();
   });
 
   it("are none for an activity the course does not show", () => {
-    expect(neighbours(course, "z")).toEqual({ before: null, after: null });
+    expect(neighbours(course, "z")).toEqual({ previous: null, next: null });
   });
 });

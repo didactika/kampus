@@ -35,17 +35,22 @@
 //! The configuration file of an installation, `config.toml`: its sections and keys, how it is read and
 //! written, and the environment variable of each key, which takes precedence over the file.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use kampus_common::FieldError;
+use kampus_common::adapter::OptionKind;
+
+use crate::wiring::adapters;
 
 /// One key of the configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Key {
     /// The section and the key, as written in the file (`database.url`).
-    pub path: &'static str,
+    pub path: Cow<'static, str>,
     /// What it sets, for the installer and the documentation.
     pub summary: &'static str,
     /// Whether it holds a secret, never printed.
@@ -55,7 +60,7 @@ pub struct Key {
 /// A key that is not secret.
 const fn key(path: &'static str, summary: &'static str) -> Key {
     Key {
-        path,
+        path: Cow::Borrowed(path),
         summary,
         secret: false,
     }
@@ -64,14 +69,15 @@ const fn key(path: &'static str, summary: &'static str) -> Key {
 /// A key that holds a secret.
 const fn secret(path: &'static str, summary: &'static str) -> Key {
     Key {
-        path,
+        path: Cow::Borrowed(path),
         summary,
         secret: true,
     }
 }
 
-/// Every key of the configuration, by section, in the order the file is written.
-pub const KEYS: &[Key] = &[
+/// The keys of the platform, by section, in the order the file is written. The options of the adapters of the build
+/// follow the URL of their port.
+const PLATFORM_KEYS: &[Key] = &[
     key(
         "site.url",
         "The public address of the site, used in links and mail",
@@ -103,17 +109,21 @@ pub const KEYS: &[Key] = &[
         "storage.url",
         "Where files are kept: file:///path or s3://bucket/prefix",
     ),
-    key("storage.s3_endpoint", "The endpoint of an S3-compatible store"),
-    key("storage.s3_region", "The region of the S3 store"),
-    secret("storage.s3_access_key_id", "The access key of the S3 store"),
-    secret("storage.s3_secret_access_key", "The secret key of the S3 store"),
-    key(
-        "storage.public_url",
-        "The address browsers reach the S3 store at; it then serves files that cannot run itself",
-    ),
     secret(
         "cache.url",
         "The shared cache: redis:// or valkey://; in-process when absent",
+    ),
+    key(
+        "scan.url",
+        "The malware scanner: clamd://host:port; uploads are kept unscanned when absent",
+    ),
+    secret(
+        "mail.url",
+        "The mail server: smtp://host:port or smtps://host:port; mail is written to the log when absent",
+    ),
+    key(
+        "push.url",
+        "webpush:// sends push notifications to browsers; they are written to the log when absent",
     ),
     secret(
         "security.secret_key",
@@ -130,6 +140,34 @@ pub const KEYS: &[Key] = &[
     key("log.level", "error, warn, info, debug or trace"),
     key("log.format", "json or text"),
 ];
+
+/// Every key of the configuration, with the options of the adapters of this build, by section and in the order the file
+/// is written.
+pub static KEYS: LazyLock<Vec<Key>> = LazyLock::new(|| {
+    let registrations = adapters::registrations();
+    let mut keys: Vec<Key> = Vec::new();
+    for key in PLATFORM_KEYS {
+        keys.push(key.clone());
+        let Some(port) = key.path.strip_suffix(".url") else {
+            continue;
+        };
+        for option in registrations
+            .iter()
+            .filter(|a| a.port == port)
+            .flat_map(|a| a.options)
+        {
+            let path = format!("{port}.{}", option.name);
+            if !keys.iter().any(|k| k.path == path) {
+                keys.push(Key {
+                    path: Cow::Owned(path),
+                    summary: option.summary,
+                    secret: option.kind == OptionKind::Secret,
+                });
+            }
+        }
+    }
+    keys
+});
 
 /// The environment variable of a key: `database.url` is `KAMPUS_DATABASE_URL`.
 #[must_use]
@@ -207,11 +245,11 @@ impl Values {
     pub fn render(&self) -> String {
         let mut out = String::new();
         let mut section = "";
-        for key in KEYS {
-            let Some(value) = self.get(key.path) else {
+        for key in KEYS.iter() {
+            let Some(value) = self.get(&key.path) else {
                 continue;
             };
-            let (current, name) = key.path.split_once('.').unwrap_or(("", key.path));
+            let (current, name) = key.path.split_once('.').unwrap_or(("", key.path.as_ref()));
             if current != section {
                 if !out.is_empty() {
                     out.push('\n');

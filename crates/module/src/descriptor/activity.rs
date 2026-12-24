@@ -76,6 +76,8 @@ pub struct ActivityTypeDeclaration {
     pub kind: ActivityKind,
     /// What it is, for the people who add it.
     pub summary: &'static str,
+    /// Its icon: a name of the set of the client, or `<plugin>.<icon>` for one the plugin brings.
+    pub icon: &'static str,
     /// What it supports, such as `grading` or `exceptions`.
     pub features: &'static [&'static str],
     /// The settings each of its course modules keeps.

@@ -72,6 +72,7 @@ pub struct Problem {
 
 /// The answer that names what an operation created or found by its identifier: `{ "id": ... }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "Identified{T}")]
 pub struct Identified<T> {
     /// The identifier.
     pub id: T,

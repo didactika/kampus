@@ -38,7 +38,64 @@
         ],
         "type": "object"
       },
-      "About": {
+      "AboutHold": {
+        "description": "Something about a person, with the name they show.",
+        "properties": {
+          "account": {
+            "description": "The account it protects; none for a hold on the whole campus.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "When it was placed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The hold.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of the person; empty for someone who is gone or for the whole campus.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why deletion waits.",
+            "type": "string"
+          },
+          "released_at": {
+            "description": "When it was released by hand.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "description": "When it ends by itself, when it does.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "account",
+          "reason",
+          "until",
+          "created_at",
+          "released_at"
+        ],
+        "type": "object"
+      },
+      "AboutPrivacyRequest": {
         "description": "Something about a person, with the name they show.",
         "properties": {
           "account": {
@@ -95,7 +152,7 @@
           "items": {
             "description": "Its parts.",
             "items": {
-              "$ref": "#/components/schemas/Item2"
+              "$ref": "#/components/schemas/PrivacyItem"
             },
             "type": "array"
           },
@@ -133,63 +190,6 @@
           "approved_by",
           "decision_reason",
           "items"
-        ],
-        "type": "object"
-      },
-      "About2": {
-        "description": "Something about a person, with the name they show.",
-        "properties": {
-          "account": {
-            "description": "The account it protects; none for a hold on the whole campus.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "created_at": {
-            "description": "When it was placed.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "description": "The hold.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "description": "The name of the person; empty for someone who is gone or for the whole campus.",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why deletion waits.",
-            "type": "string"
-          },
-          "released_at": {
-            "description": "When it was released by hand.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "until": {
-            "description": "When it ends by itself, when it does.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "id",
-          "account",
-          "reason",
-          "until",
-          "created_at",
-          "released_at"
         ],
         "type": "object"
       },
@@ -407,6 +407,13 @@
             },
             "type": "array"
           },
+          "icon": {
+            "description": "The name of its icon in the client; none when the build no longer has the type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "description": "`activity` or `material`.",
             "type": "string"
@@ -427,6 +434,7 @@
           "code",
           "kind",
           "summary",
+          "icon",
           "features",
           "enabled",
           "settings"
@@ -482,6 +490,51 @@
         ],
         "type": "object"
       },
+      "AggregationMethod": {
+        "description": "How a category aggregates its children.",
+        "oneOf": [
+          {
+            "const": "mean",
+            "description": "The mean of the grades.",
+            "type": "string"
+          },
+          {
+            "const": "weighted_mean",
+            "description": "The mean weighted by the weight of each record.",
+            "type": "string"
+          },
+          {
+            "const": "simple_weighted_mean",
+            "description": "The mean weighted by the maximum of each record.",
+            "type": "string"
+          },
+          {
+            "const": "natural",
+            "description": "The sum of the grades.",
+            "type": "string"
+          },
+          {
+            "const": "median",
+            "description": "The median.",
+            "type": "string"
+          },
+          {
+            "const": "lowest",
+            "description": "The lowest.",
+            "type": "string"
+          },
+          {
+            "const": "highest",
+            "description": "The highest.",
+            "type": "string"
+          },
+          {
+            "const": "mode",
+            "description": "The most frequent.",
+            "type": "string"
+          }
+        ]
+      },
       "Allowances": {
         "description": "The roles a role may act on.",
         "properties": {
@@ -523,21 +576,7 @@
         ],
         "type": "object"
       },
-      "Applied": {
-        "description": "The job that applies a template.",
-        "properties": {
-          "job": {
-            "description": "The job, which goes on in the background.",
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "job"
-        ],
-        "type": "object"
-      },
-      "Applied2": {
+      "AppliedGroupRule": {
         "description": "How many members a group has after its rule was applied.",
         "properties": {
           "members": {
@@ -549,6 +588,20 @@
         },
         "required": [
           "members"
+        ],
+        "type": "object"
+      },
+      "AppliedTemplate": {
+        "description": "The job that applies a template.",
+        "properties": {
+          "job": {
+            "description": "The job, which goes on in the background.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
         ],
         "type": "object"
       },
@@ -1072,73 +1125,6 @@
         ],
         "type": "object"
       },
-      "Category2": {
-        "description": "A node of the tree of records of a course, which aggregates its children.",
-        "properties": {
-          "course": {
-            "description": "Its course.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "drop_lowest": {
-            "description": "How many of the lowest grades it drops.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "exclude_empty": {
-            "description": "Whether an empty grade is left out instead of counted as zero.",
-            "type": "boolean"
-          },
-          "id": {
-            "description": "The category.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "keep_highest": {
-            "description": "How many of the highest grades it keeps; zero keeps all.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "method": {
-            "$ref": "#/components/schemas/Method2",
-            "description": "How it aggregates."
-          },
-          "name": {
-            "description": "Its name.",
-            "type": "string"
-          },
-          "parent": {
-            "description": "Its parent; none for the root of the course.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sort_key": {
-            "description": "Its place among its siblings.",
-            "type": "string"
-          },
-          "version": {
-            "description": "The version, for `If-Match`.",
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "course",
-          "parent",
-          "name",
-          "method",
-          "drop_lowest",
-          "keep_highest",
-          "exclude_empty",
-          "sort_key",
-          "version"
-        ],
-        "type": "object"
-      },
       "Choice": {
         "description": "A choice of a custom field.",
         "properties": {
@@ -1165,7 +1151,7 @@
             "type": "string"
           },
           "op": {
-            "$ref": "#/components/schemas/Operator2",
+            "$ref": "#/components/schemas/RuleOperator",
             "description": "How it is compared."
           },
           "value": {
@@ -2122,7 +2108,7 @@
           "entries": {
             "description": "Its history, oldest first.",
             "items": {
-              "$ref": "#/components/schemas/Entry2"
+              "$ref": "#/components/schemas/RecordEntry"
             },
             "type": "array"
           },
@@ -2462,77 +2448,6 @@
         ],
         "type": "object"
       },
-      "Entry2": {
-        "description": "An immutable change to the grade of a person.",
-        "properties": {
-          "account": {
-            "description": "The person.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "actor": {
-            "description": "Who made it, when a person did.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "at": {
-            "description": "When.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "feedback": {
-            "description": "What the grader said about it.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "description": "The entry.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "raw": {
-            "description": "The grade it set.",
-            "pattern": "^-?\\d+(\\.\\d+)?$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "record": {
-            "description": "The record.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "source": {
-            "$ref": "#/components/schemas/Source2",
-            "description": "Where it came from."
-          },
-          "text": {
-            "description": "The text it set.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "record",
-          "account",
-          "raw",
-          "text",
-          "feedback",
-          "source",
-          "actor",
-          "at"
-        ],
-        "type": "object"
-      },
       "ErrorKind": {
         "description": "The kind of an error, which decides how every client handles it.",
         "oneOf": [
@@ -2694,51 +2609,6 @@
           "attempts",
           "reason",
           "version"
-        ],
-        "type": "object"
-      },
-      "Exception2": {
-        "description": "A teacher's decision about the state of a person on a course module, which wins over the rules until it\nis removed.",
-        "properties": {
-          "account": {
-            "description": "The person.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "at": {
-            "description": "When.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "author": {
-            "description": "Who decided it.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "course_module": {
-            "description": "The course module.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why.",
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/State",
-            "description": "The state it sets."
-          }
-        },
-        "required": [
-          "course_module",
-          "account",
-          "state",
-          "reason",
-          "author",
-          "at"
         ],
         "type": "object"
       },
@@ -3368,7 +3238,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/RecordKind",
+            "$ref": "#/components/schemas/ReferencedKind",
             "description": "Its kind."
           }
         },
@@ -3915,7 +3785,7 @@
         ],
         "type": "object"
       },
-      "Identified": {
+      "IdentifiedGrantId": {
         "description": "The answer that names what an operation created or found by its identifier: `{ \"id\": ... }`.",
         "properties": {
           "id": {
@@ -3929,7 +3799,7 @@
         ],
         "type": "object"
       },
-      "Identified2": {
+      "IdentifiedGroupId": {
         "description": "The answer that names what an operation created or found by its identifier: `{ \"id\": ... }`.",
         "properties": {
           "id": {
@@ -3943,7 +3813,7 @@
         ],
         "type": "object"
       },
-      "Identified3": {
+      "IdentifiedPrincipalId": {
         "description": "The answer that names what an operation created or found by its identifier: `{ \"id\": ... }`.",
         "properties": {
           "id": {
@@ -3957,7 +3827,7 @@
         ],
         "type": "object"
       },
-      "Identified4": {
+      "IdentifiedProviderId": {
         "description": "The answer that names what an operation created or found by its identifier: `{ \"id\": ... }`.",
         "properties": {
           "id": {
@@ -4288,32 +4158,6 @@
         ],
         "type": "object"
       },
-      "Item2": {
-        "description": "One part of a request: a data category and where it stands.",
-        "properties": {
-          "category": {
-            "description": "The data category.",
-            "type": "string"
-          },
-          "error": {
-            "description": "Why it failed.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "state": {
-            "description": "`pending`, `completed` or `failed`.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "category",
-          "state",
-          "error"
-        ],
-        "type": "object"
-      },
       "ItemCategory": {
         "description": "The category a course is in, with the names from the top of its campus.",
         "properties": {
@@ -4604,25 +4448,6 @@
         ],
         "type": "object"
       },
-      "Member": {
-        "description": "A member of a system group, once per origin.",
-        "properties": {
-          "account": {
-            "description": "The account.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/Origin3",
-            "description": "Where the membership comes from."
-          }
-        },
-        "required": [
-          "account",
-          "origin"
-        ],
-        "type": "object"
-      },
       "MemberOrigin": {
         "description": "Where a group membership comes from; a module removes only what it added.",
         "oneOf": [
@@ -4655,6 +4480,26 @@
               "module"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "MembershipOrigin": {
+        "description": "Where a membership comes from; a rule or a sync removes only the memberships it made.",
+        "oneOf": [
+          {
+            "const": "manual",
+            "description": "Added by a person.",
+            "type": "string"
+          },
+          {
+            "const": "rule",
+            "description": "Added by the group's rule.",
+            "type": "string"
+          },
+          {
+            "const": "sync",
+            "description": "Added by a module that synchronises the group.",
+            "type": "string"
           }
         ]
       },
@@ -4801,51 +4646,6 @@
           {
             "const": "guest",
             "description": "Nobody is enrolled: while it is open, people read the course as guests.",
-            "type": "string"
-          }
-        ]
-      },
-      "Method2": {
-        "description": "How a category aggregates its children.",
-        "oneOf": [
-          {
-            "const": "mean",
-            "description": "The mean of the grades.",
-            "type": "string"
-          },
-          {
-            "const": "weighted_mean",
-            "description": "The mean weighted by the weight of each record.",
-            "type": "string"
-          },
-          {
-            "const": "simple_weighted_mean",
-            "description": "The mean weighted by the maximum of each record.",
-            "type": "string"
-          },
-          {
-            "const": "natural",
-            "description": "The sum of the grades.",
-            "type": "string"
-          },
-          {
-            "const": "median",
-            "description": "The median.",
-            "type": "string"
-          },
-          {
-            "const": "lowest",
-            "description": "The lowest.",
-            "type": "string"
-          },
-          {
-            "const": "highest",
-            "description": "The highest.",
-            "type": "string"
-          },
-          {
-            "const": "mode",
-            "description": "The most frequent.",
             "type": "string"
           }
         ]
@@ -5215,6 +5015,39 @@
         ],
         "type": "object"
       },
+      "NotificationTemplate": {
+        "description": "A template of a campus for a type, a channel and a language.",
+        "properties": {
+          "body": {
+            "description": "The text, with placeholders taken from the notification.",
+            "type": "string"
+          },
+          "channel": {
+            "description": "The channel, `email` or `push`.",
+            "type": "string"
+          },
+          "locale": {
+            "description": "The language, such as `es`.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The subject, or the title of a push notification, with placeholders like `{{summary}}`.",
+            "type": "string"
+          },
+          "type": {
+            "description": "The type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "channel",
+          "locale",
+          "subject",
+          "body"
+        ],
+        "type": "object"
+      },
       "OfferedRule": {
         "description": "A rule the type of a course module offers.",
         "properties": {
@@ -5254,31 +5087,6 @@
           {
             "const": "leaf",
             "description": "A condition of a kind, with its parameters.",
-            "type": "string"
-          }
-        ]
-      },
-      "Operator2": {
-        "description": "How a field of the payload is compared.",
-        "oneOf": [
-          {
-            "const": "eq",
-            "description": "Equal to the value.",
-            "type": "string"
-          },
-          {
-            "const": "ne",
-            "description": "Not equal to the value.",
-            "type": "string"
-          },
-          {
-            "const": "in",
-            "description": "One of the values of a list.",
-            "type": "string"
-          },
-          {
-            "const": "exists",
-            "description": "Present and not null.",
             "type": "string"
           }
         ]
@@ -5352,68 +5160,6 @@
               "locked"
             ],
             "type": "object"
-          }
-        ]
-      },
-      "Origin2": {
-        "description": "Where a resolved value came from.",
-        "oneOf": [
-          {
-            "description": "No scope sets it: the declared default.",
-            "properties": {
-              "from": {
-                "const": "default",
-                "type": "string"
-              }
-            },
-            "required": [
-              "from"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "Set in this scope, the nearest one or one that locks it.",
-            "properties": {
-              "from": {
-                "const": "scope",
-                "type": "string"
-              },
-              "locked": {
-                "description": "Whether that scope locks it, so no scope below may change it.",
-                "type": "boolean"
-              },
-              "scope": {
-                "description": "The scope.",
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "from",
-              "scope",
-              "locked"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "Origin3": {
-        "description": "Where a membership comes from; a rule or a sync removes only the memberships it made.",
-        "oneOf": [
-          {
-            "const": "manual",
-            "description": "Added by a person.",
-            "type": "string"
-          },
-          {
-            "const": "rule",
-            "description": "Added by the group's rule.",
-            "type": "string"
-          },
-          {
-            "const": "sync",
-            "description": "Added by a module that synchronises the group.",
-            "type": "string"
           }
         ]
       },
@@ -5844,126 +5590,6 @@
         ],
         "type": "object"
       },
-      "Page": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
-              "$ref": "#/components/schemas/Account"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
-      "Page2": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
-              "$ref": "#/components/schemas/Conversation"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
-      "Page3": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
-              "$ref": "#/components/schemas/Message"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
-      "Page4": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
-              "$ref": "#/components/schemas/About"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
-      "Page5": {
-        "description": "One page of a list, with the cursor of the next page when there is one.",
-        "properties": {
-          "items": {
-            "description": "The items of the page.",
-            "items": {
-              "$ref": "#/components/schemas/RoleMember"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "The cursor of the next page, absent on the last page.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "next"
-        ],
-        "type": "object"
-      },
       "PageGrid": {
         "description": "The grid of a page kind.",
         "properties": {
@@ -5990,6 +5616,126 @@
           "columns",
           "row",
           "row_pixels"
+        ],
+        "type": "object"
+      },
+      "PageOfAboutPrivacyRequest": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/AboutPrivacyRequest"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfAccount": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfConversation": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfMessage": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfRoleMember": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/RoleMember"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
         ],
         "type": "object"
       },
@@ -6452,6 +6198,125 @@
         ],
         "type": "object"
       },
+      "PrivacyItem": {
+        "description": "One part of a request: a data category and where it stands.",
+        "properties": {
+          "category": {
+            "description": "The data category.",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`pending`, `completed` or `failed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "state",
+          "error"
+        ],
+        "type": "object"
+      },
+      "PrivacyRequest": {
+        "description": "A request to export or to delete the personal data of an account.",
+        "properties": {
+          "account": {
+            "description": "Whose data.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "approved_by": {
+            "description": "Who approved a deletion.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "description": "When it was answered.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "When it was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "decision_reason": {
+            "description": "Why it was rejected.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "description": "When it must be answered by.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the data stops being available.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The request.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "description": "Its parts.",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyItem"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "What it asks for.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why a deletion was asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "kind",
+          "state",
+          "created_at",
+          "due_at",
+          "completed_at",
+          "expires_at",
+          "reason",
+          "approved_by",
+          "decision_reason",
+          "items"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "description": "The problem details (RFC 9457) every error is answered with, as `application/problem+json`.",
         "properties": {
@@ -6555,6 +6420,51 @@
           "language_code",
           "time_zone",
           "version"
+        ],
+        "type": "object"
+      },
+      "ProgressException": {
+        "description": "A teacher's decision about the state of a person on a course module, which wins over the rules until it\nis removed.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "author": {
+            "description": "Who decided it.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course_module": {
+            "description": "The course module.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "The state it sets."
+          }
+        },
+        "required": [
+          "course_module",
+          "account",
+          "state",
+          "reason",
+          "author",
+          "at"
         ],
         "type": "object"
       },
@@ -6856,7 +6766,7 @@
             ]
           },
           "kind": {
-            "$ref": "#/components/schemas/RecordKind2",
+            "$ref": "#/components/schemas/RecordKind",
             "description": "What it stands for."
           },
           "locked_at": {
@@ -6955,37 +6865,145 @@
         ],
         "type": "object"
       },
-      "RecordKind": {
-        "description": "A kind of record of courses that carries external references.",
-        "oneOf": [
-          {
-            "const": "category",
-            "description": "A category.",
+      "RecordCategory": {
+        "description": "A node of the tree of records of a course, which aggregates its children.",
+        "properties": {
+          "course": {
+            "description": "Its course.",
+            "format": "uuid",
             "type": "string"
           },
-          {
-            "const": "course",
-            "description": "A course.",
+          "drop_lowest": {
+            "description": "How many of the lowest grades it drops.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "exclude_empty": {
+            "description": "Whether an empty grade is left out instead of counted as zero.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The category.",
+            "format": "uuid",
             "type": "string"
           },
-          {
-            "const": "section",
-            "description": "A section.",
+          "keep_highest": {
+            "description": "How many of the highest grades it keeps; zero keeps all.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/AggregationMethod",
+            "description": "How it aggregates."
+          },
+          "name": {
+            "description": "Its name.",
             "type": "string"
           },
-          {
-            "const": "group",
-            "description": "A group.",
+          "parent": {
+            "description": "Its parent; none for the root of the course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_key": {
+            "description": "Its place among its siblings.",
             "type": "string"
           },
-          {
-            "const": "group_set",
-            "description": "A group set.",
-            "type": "string"
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
           }
-        ]
+        },
+        "required": [
+          "id",
+          "course",
+          "parent",
+          "name",
+          "method",
+          "drop_lowest",
+          "keep_highest",
+          "exclude_empty",
+          "sort_key",
+          "version"
+        ],
+        "type": "object"
       },
-      "RecordKind2": {
+      "RecordEntry": {
+        "description": "An immutable change to the grade of a person.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "actor": {
+            "description": "Who made it, when a person did.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedback": {
+            "description": "What the grader said about it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The entry.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "raw": {
+            "description": "The grade it set.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record": {
+            "description": "The record.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RecordSource",
+            "description": "Where it came from."
+          },
+          "text": {
+            "description": "The text it set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "record",
+          "account",
+          "raw",
+          "text",
+          "feedback",
+          "source",
+          "actor",
+          "at"
+        ],
+        "type": "object"
+      },
+      "RecordKind": {
         "description": "What a grade record stands for.",
         "oneOf": [
           {
@@ -7006,6 +7024,31 @@
           {
             "const": "course_total",
             "description": "The total of the course.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordSource": {
+        "description": "Where the change of a grade came from.",
+        "oneOf": [
+          {
+            "const": "activity",
+            "description": "The activity the record grades.",
+            "type": "string"
+          },
+          {
+            "const": "teacher",
+            "description": "A teacher.",
+            "type": "string"
+          },
+          {
+            "const": "import",
+            "description": "An import.",
+            "type": "string"
+          },
+          {
+            "const": "formula",
+            "description": "A formula.",
             "type": "string"
           }
         ]
@@ -7041,6 +7084,36 @@
           "methods"
         ],
         "type": "object"
+      },
+      "ReferencedKind": {
+        "description": "A kind of record of courses that carries external references.",
+        "oneOf": [
+          {
+            "const": "category",
+            "description": "A category.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "A course.",
+            "type": "string"
+          },
+          {
+            "const": "section",
+            "description": "A section.",
+            "type": "string"
+          },
+          {
+            "const": "group",
+            "description": "A group.",
+            "type": "string"
+          },
+          {
+            "const": "group_set",
+            "description": "A group set.",
+            "type": "string"
+          }
+        ]
       },
       "Refreshed": {
         "description": "What a read changed.",
@@ -7195,99 +7268,6 @@
         ],
         "type": "object"
       },
-      "Request2": {
-        "description": "A request to export or to delete the personal data of an account.",
-        "properties": {
-          "account": {
-            "description": "Whose data.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "approved_by": {
-            "description": "Who approved a deletion.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "completed_at": {
-            "description": "When it was answered.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "created_at": {
-            "description": "When it was made.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "decision_reason": {
-            "description": "Why it was rejected.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "due_at": {
-            "description": "When it must be answered by.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "expires_at": {
-            "description": "When the data stops being available.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "description": "The request.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "items": {
-            "description": "Its parts.",
-            "items": {
-              "$ref": "#/components/schemas/Item2"
-            },
-            "type": "array"
-          },
-          "kind": {
-            "description": "What it asks for.",
-            "type": "string"
-          },
-          "reason": {
-            "description": "Why a deletion was asked for.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "state": {
-            "description": "`pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "account",
-          "kind",
-          "state",
-          "created_at",
-          "due_at",
-          "completed_at",
-          "expires_at",
-          "reason",
-          "approved_by",
-          "decision_reason",
-          "items"
-        ],
-        "type": "object"
-      },
       "RequestState": {
         "description": "The state of a request to join.",
         "oneOf": [
@@ -7312,6 +7292,44 @@
             "type": "string"
           }
         ]
+      },
+      "Requirement": {
+        "description": "A node of what a person must meet to open a course module, with whether they meet it now.",
+        "properties": {
+          "children": {
+            "description": "Its children, for `all`, `any` and `not`.",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "The kind of a leaf, such as `activities.date`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "met": {
+            "description": "Whether the person meets it.",
+            "type": "boolean"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/Operator",
+            "description": "How it combines its children, or `leaf`."
+          },
+          "params": {
+            "description": "The parameters of a leaf; none when its kind is unknown or lost what it depends on, and then it is\nnever met."
+          }
+        },
+        "required": [
+          "operator",
+          "children",
+          "kind",
+          "params",
+          "met"
+        ],
+        "type": "object"
       },
       "Resize": {
         "description": "How a widget may be resized.",
@@ -7810,6 +7828,31 @@
           }
         ]
       },
+      "RuleOperator": {
+        "description": "How a field of the payload is compared.",
+        "oneOf": [
+          {
+            "const": "eq",
+            "description": "Equal to the value.",
+            "type": "string"
+          },
+          {
+            "const": "ne",
+            "description": "Not equal to the value.",
+            "type": "string"
+          },
+          {
+            "const": "in",
+            "description": "One of the values of a list.",
+            "type": "string"
+          },
+          {
+            "const": "exists",
+            "description": "Present and not null.",
+            "type": "string"
+          }
+        ]
+      },
       "RuleRun": {
         "description": "One evaluation of a rule for an event.",
         "properties": {
@@ -8186,7 +8229,7 @@
             "type": "string"
           },
           "origin": {
-            "$ref": "#/components/schemas/Origin2",
+            "$ref": "#/components/schemas/SettingOrigin",
             "description": "Where the value comes from."
           },
           "permission": {
@@ -8471,6 +8514,48 @@
         ],
         "type": "object"
       },
+      "SettingOrigin": {
+        "description": "Where a resolved value came from.",
+        "oneOf": [
+          {
+            "description": "No scope sets it: the declared default.",
+            "properties": {
+              "from": {
+                "const": "default",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Set in this scope, the nearest one or one that locks it.",
+            "properties": {
+              "from": {
+                "const": "scope",
+                "type": "string"
+              },
+              "locked": {
+                "description": "Whether that scope locks it, so no scope below may change it.",
+                "type": "boolean"
+              },
+              "scope": {
+                "description": "The scope.",
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "scope",
+              "locked"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "SignInAnswer": {
         "description": "What a sign-in answers, by its `status`.",
         "oneOf": [
@@ -8658,31 +8743,6 @@
           {
             "const": "exception",
             "description": "A teacher decided it.",
-            "type": "string"
-          }
-        ]
-      },
-      "Source2": {
-        "description": "Where the change of a grade came from.",
-        "oneOf": [
-          {
-            "const": "activity",
-            "description": "The activity the record grades.",
-            "type": "string"
-          },
-          {
-            "const": "teacher",
-            "description": "A teacher.",
-            "type": "string"
-          },
-          {
-            "const": "import",
-            "description": "An import.",
-            "type": "string"
-          },
-          {
-            "const": "formula",
-            "description": "A formula.",
             "type": "string"
           }
         ]
@@ -8984,6 +9044,25 @@
         ],
         "type": "object"
       },
+      "SystemGroupMember": {
+        "description": "A member of a system group, once per origin.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/MembershipOrigin",
+            "description": "Where the membership comes from."
+          }
+        },
+        "required": [
+          "account",
+          "origin"
+        ],
+        "type": "object"
+      },
       "Target": {
         "description": "Whom an exception is for.",
         "oneOf": [
@@ -9080,39 +9159,6 @@
           "inherited",
           "version",
           "audiences"
-        ],
-        "type": "object"
-      },
-      "Template2": {
-        "description": "A template of a campus for a type, a channel and a language.",
-        "properties": {
-          "body": {
-            "description": "The text, with placeholders taken from the notification.",
-            "type": "string"
-          },
-          "channel": {
-            "description": "The channel, `email` or `push`.",
-            "type": "string"
-          },
-          "locale": {
-            "description": "The language, such as `es`.",
-            "type": "string"
-          },
-          "subject": {
-            "description": "The subject, or the title of a push notification, with placeholders like `{{summary}}`.",
-            "type": "string"
-          },
-          "type": {
-            "description": "The type.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "channel",
-          "locale",
-          "subject",
-          "body"
         ],
         "type": "object"
       },
@@ -9403,7 +9449,7 @@
           "categories": {
             "description": "The categories, the root first.",
             "items": {
-              "$ref": "#/components/schemas/Category2"
+              "$ref": "#/components/schemas/RecordCategory"
             },
             "type": "array"
           },
@@ -10923,7 +10969,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified"
+                  "$ref": "#/components/schemas/IdentifiedGrantId"
                 }
               }
             },
@@ -12971,6 +13017,58 @@
           }
         ],
         "summary": "Give a course module the identifier a system uses for it",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/course-modules/{id}/requirements": {
+      "get": {
+        "operationId": "get_activities_course_modules_id_requirements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Requirement"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller must meet to open a course module they see, with whether they meet each part now",
         "tags": [
           "activities"
         ]
@@ -24333,7 +24431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Applied"
+                  "$ref": "#/components/schemas/AppliedTemplate"
                 }
               }
             },
@@ -29192,7 +29290,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/PageOfAccount"
                 }
               }
             },
@@ -29283,7 +29381,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified2"
+                  "$ref": "#/components/schemas/IdentifiedPrincipalId"
                 }
               }
             },
@@ -29594,7 +29692,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified3"
+                  "$ref": "#/components/schemas/IdentifiedProviderId"
                 }
               }
             },
@@ -29672,7 +29770,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified2"
+                  "$ref": "#/components/schemas/IdentifiedPrincipalId"
                 }
               }
             },
@@ -31017,7 +31115,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Template2"
+                    "$ref": "#/components/schemas/NotificationTemplate"
                   },
                   "type": "array"
                 }
@@ -31115,7 +31213,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Template2"
+                  "$ref": "#/components/schemas/NotificationTemplate"
                 }
               }
             },
@@ -31328,7 +31426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page2"
+                  "$ref": "#/components/schemas/PageOfConversation"
                 }
               }
             },
@@ -31602,7 +31700,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page3"
+                  "$ref": "#/components/schemas/PageOfMessage"
                 }
               }
             },
@@ -32543,7 +32641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page4"
+                  "$ref": "#/components/schemas/PageOfAboutPrivacyRequest"
                 }
               }
             },
@@ -32584,7 +32682,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/About2"
+                    "$ref": "#/components/schemas/AboutHold"
                   },
                   "type": "array"
                 }
@@ -33014,7 +33112,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Request2"
+                    "$ref": "#/components/schemas/PrivacyRequest"
                   },
                   "type": "array"
                 }
@@ -33102,7 +33200,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Request2"
+                  "$ref": "#/components/schemas/PrivacyRequest"
                 }
               }
             },
@@ -33143,7 +33241,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/About"
+                    "$ref": "#/components/schemas/AboutPrivacyRequest"
                   },
                   "type": "array"
                 }
@@ -33194,7 +33292,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Request2"
+                  "$ref": "#/components/schemas/PrivacyRequest"
                 }
               }
             },
@@ -33280,7 +33378,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Request2"
+                  "$ref": "#/components/schemas/PrivacyRequest"
                 }
               }
             },
@@ -33503,7 +33601,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Exception2"
+                    "$ref": "#/components/schemas/ProgressException"
                   },
                   "type": "array"
                 }
@@ -35737,7 +35835,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Category2"
+                  "$ref": "#/components/schemas/RecordCategory"
                 }
               }
             },
@@ -36214,7 +36312,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Category2"
+                  "$ref": "#/components/schemas/RecordCategory"
                 }
               }
             },
@@ -36361,7 +36459,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Category2"
+                  "$ref": "#/components/schemas/RecordCategory"
                 }
               }
             },
@@ -39295,7 +39393,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page5"
+                  "$ref": "#/components/schemas/PageOfRoleMember"
                 }
               }
             },
@@ -39470,7 +39568,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified4"
+                  "$ref": "#/components/schemas/IdentifiedGroupId"
                 }
               }
             },
@@ -39611,7 +39709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Identified4"
+                  "$ref": "#/components/schemas/IdentifiedGroupId"
                 }
               }
             },
@@ -39718,7 +39816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Applied2"
+                  "$ref": "#/components/schemas/AppliedGroupRule"
                 }
               }
             },
@@ -39768,7 +39866,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Member"
+                    "$ref": "#/components/schemas/SystemGroupMember"
                   },
                   "type": "array"
                 }

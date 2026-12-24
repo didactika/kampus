@@ -43,6 +43,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { externalFolders } from '../plugins/registry.mjs';
 import { checkAdapters } from './adapters.mjs';
 import { checkArchitecture } from './architecture.mjs';
 import { checkBoundary } from './boundary.mjs';
@@ -56,7 +57,7 @@ import { checkVersions, workspaceVersion } from './versions.mjs';
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const root = process.cwd();
-const ignored = new Set(['.git', 'node_modules', 'target', '.next', '.e2e-results', '.svelte-kit']);
+const ignored = new Set(['.git', 'node_modules', 'target', 'dist', '.next', 'next-env.d.ts', '.e2e-results', '.svelte-kit']);
 
 /**
  * Lists every file of the tree, relative to the root.
@@ -73,7 +74,10 @@ function walk(dir) {
 }
 
 const listed = option('--files');
-const files = listed ? fs.readFileSync(listed, 'utf8').split('\n').filter(Boolean) : walk('');
+const external = [...externalFolders(root)];
+/** The files of this repository: those of a plugin of another keep the header and the rules of its authors. */
+const files = (listed ? fs.readFileSync(listed, 'utf8').split('\n').filter(Boolean) : walk(''))
+  .filter((file) => !external.some((folder) => file.startsWith(`${folder}/`)));
 const changedFile = option('--changed');
 const changed = changedFile ? fs.readFileSync(changedFile, 'utf8').split('\n').filter(Boolean) : null;
 const branch = option('--branch') ?? process.env.GITHUB_HEAD_REF ?? process.env.GITHUB_REF_NAME ?? null;

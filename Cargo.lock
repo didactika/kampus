@@ -2062,6 +2062,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-activity"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+]
+
+[[package]]
 name = "kampus-cache"
 version = "0.1.0"
 dependencies = [
@@ -2323,6 +2332,15 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "kampus-local"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
 ]
 
 [[package]]
@@ -2590,6 +2608,7 @@ dependencies = [
  "http-body-util",
  "kampus-access",
  "kampus-activities",
+ "kampus-activity",
  "kampus-cache",
  "kampus-cache-moka",
  "kampus-cache-redis",
@@ -2602,6 +2621,7 @@ dependencies = [
  "kampus-events",
  "kampus-files",
  "kampus-identity",
+ "kampus-local",
  "kampus-mail",
  "kampus-mail-smtp",
  "kampus-module",

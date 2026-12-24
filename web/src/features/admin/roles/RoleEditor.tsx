@@ -56,10 +56,10 @@ import { ChangesBar, Icon, SectionCard, TextField } from "@kampus/ui";
 import { browserApi, versioned } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentName } from "../../../i18n/names";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { useAction } from "../../shell/useAction";
-import { moduleName } from "../names";
 import { DeleteRole } from "./DeleteRole";
 import type { MembersPage } from "./members";
 import { changeOf, type RoleDraft, UNTOUCHED, valueIn } from "./role-draft";
@@ -96,10 +96,10 @@ export function RoleEditor({ campus, role, roles, permissions, members }: RoleEd
     const words = query.trim().toLowerCase();
     const byModule = new Map<string, PermissionInfo[]>();
     for (const permission of permissions) {
-      if (words && !`${permission.code} ${permissionName(t, permission.code)} ${moduleName(t, permission.module)}`.toLowerCase().includes(words)) continue;
+      if (words && !`${permission.code} ${permissionName(t, permission.code)} ${componentName(t, permission.module)}`.toLowerCase().includes(words)) continue;
       byModule.set(permission.module, [...(byModule.get(permission.module) ?? []), permission]);
     }
-    return [...byModule.entries()].sort(([a], [b]) => moduleName(t, a).localeCompare(moduleName(t, b)));
+    return [...byModule.entries()].sort(([a], [b]) => componentName(t, a).localeCompare(componentName(t, b)));
   }, [permissions, query, t]);
 
   const choose = (code: string, value: Choice) => setDraft((current) => ({ ...current, values: new Map(current.values).set(code, value) }));
@@ -150,7 +150,7 @@ export function RoleEditor({ campus, role, roles, permissions, members }: RoleEd
         }
       />
       {groups.map(([module, items]) => (
-        <SectionCard key={module} title={moduleName(t, module)}>
+        <SectionCard key={module} title={componentName(t, module)}>
           {items.map((permission) => {
             const value = valueIn(role, draft, permission.code);
             const kept = role.protected.includes(permission.code);

@@ -41,6 +41,7 @@
 )]
 
 mod command;
+mod context;
 mod permission;
 mod problem;
 mod widget_size;

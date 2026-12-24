@@ -61,6 +61,7 @@ const KEY_LIMIT: usize = 128;
 
 /// A template of a campus for a type, a channel and a language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "NotificationTemplate")]
 pub struct Template {
     /// The type.
     #[serde(rename = "type")]

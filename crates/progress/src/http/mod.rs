@@ -41,8 +41,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_access::{Actor, PrincipalId};
-use kampus_activities::ModuleId;
-use kampus_common::{Error, PageRequest, Result};
+use kampus_activities::{Activities, ModuleId};
+use kampus_common::{Error, ErrorKind, PageRequest, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id};
@@ -203,6 +203,8 @@ pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         progress: context.service::<Progress>().ok(),
         identity: context.service::<Identity>().ok(),
+        activities: context.service::<Activities>().ok(),
+        context: context.clone(),
     };
     let personal = Router::new()
         .route("/course-modules/{id}/views", post(view))
@@ -246,9 +248,33 @@ struct Shared {
     progress: Option<Progress>,
     /// Identity, for the permissions API tokens carry.
     identity: Option<Identity>,
+    /// Activities, for whether a course module may be opened.
+    activities: Option<Activities>,
+    /// The services, for the access conditions.
+    context: ServiceContext,
 }
 
 impl Shared {
+    /// A course module the caller may open: what its access conditions keep closed is neither seen nor done.
+    async fn open(&self, caller: &Caller, id: ModuleId) -> Result<ModuleId> {
+        let activities = self
+            .activities
+            .as_ref()
+            .ok_or_else(|| Error::internal("progress.service_missing"))?;
+        let module = activities
+            .available_module(&caller.actor, id, &self.context)
+            .await
+            .map_err(|failure| match failure.kind() {
+                ErrorKind::NotFound => Error::not_found("progress.module_not_found"),
+                _ => failure,
+            })?;
+        if module.available {
+            Ok(id)
+        } else {
+            Err(Error::permission_denied("progress.module_not_available"))
+        }
+    }
+
     /// The service.
     fn progress(&self) -> Result<&Progress> {
         self.progress
@@ -312,7 +338,8 @@ async fn view(
     Extension(caller): Extension<Caller>,
     Path(module): Path<String>,
 ) -> ApiResult<Response> {
-    let found = shared.progress()?.view(&caller.actor, id(&module)?).await?;
+    let module = shared.open(&caller, id(&module)?).await?;
+    let found = shared.progress()?.view(&caller.actor, module).await?;
     Ok(Json(found).into_response())
 }
 
@@ -322,7 +349,8 @@ async fn mark(
     Extension(caller): Extension<Caller>,
     Path(module): Path<String>,
 ) -> ApiResult<Response> {
-    let found = shared.progress()?.mark(&caller.actor, id(&module)?, true).await?;
+    let module = shared.open(&caller, id(&module)?).await?;
+    let found = shared.progress()?.mark(&caller.actor, module, true).await?;
     Ok(Json(found).into_response())
 }
 

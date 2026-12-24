@@ -40,31 +40,20 @@ use kampus_common::Result;
 
 use crate::Scanner;
 
-/// What opening an adapter returns.
-pub type Opening = std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<dyn Scanner>>> + Send>>;
+/// What an adapter returns while it opens.
+pub type Opening = kampus_common::adapter::Opening<dyn Scanner>;
 
-/// The registration of a scanning adapter in a build.
-#[derive(Debug, Clone, Copy)]
-pub struct Adapter {
-    /// What it is, its version and what it requires.
-    pub manifest: kampus_common::component::Manifest,
-    /// Its name.
-    pub name: &'static str,
-    /// The URL schemes it opens, such as `clamd`.
-    pub schemes: &'static [&'static str],
-    /// Opens it with the settings of the configuration.
-    pub open: fn(kampus_common::AdapterSettings) -> Opening,
-}
+/// A scan adapter as it registers itself in a build.
+pub type Adapter = kampus_common::adapter::Adapter<dyn Scanner>;
 
-/// Opens the adapter of the build that serves the scheme of the configured URL.
+/// Opens the adapter, among those of the build, that serves the scheme of the settings' URL.
 ///
 /// # Errors
 ///
-/// `validation` when no adapter serves the scheme, and the errors of the adapter.
+/// `validation` when no adapter serves the scheme, or the adapter's own error when it cannot open.
 pub async fn open(
     adapters: &[Adapter],
     settings: kampus_common::AdapterSettings,
 ) -> Result<Arc<dyn Scanner>> {
-    let adapter = kampus_common::adapter::choose(adapters, |a| a.schemes, &settings, "scan")?;
-    (adapter.open)(settings).await
+    kampus_common::adapter::open(adapters, settings, "scan").await
 }

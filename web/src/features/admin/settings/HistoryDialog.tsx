@@ -50,9 +50,9 @@ import { browserApi } from "../../../api/browser";
 import { each } from "../../../api/each";
 import type { Me, ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { settingName } from "../../../i18n/names";
 import { Failure } from "../../shell/Failure";
 import { useRead } from "../../shell/useRead";
-import { settingName } from "../names";
 import { accountName } from "../people/words";
 import { formatValue } from "./format";
 
@@ -99,7 +99,7 @@ export function HistoryDialog({ scope, setting: open, onClose }: HistoryDialogPr
   const { data, failure, again } = useRead(open && `/settings/scopes/${scope}/${encodeURIComponent(open.key)}/history`, read);
   return (
     <Dialog open={Boolean(open)} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{setting ? t("admin.history.of", { name: settingName(t, setting) }) : null}</DialogTitle>
+      <DialogTitle>{setting ? t("admin.history.of", { name: settingName(t, setting.key, setting.summary) }) : null}</DialogTitle>
       <DialogContent>
         {failure ? (
           <Failure error={failure as Error} onRetry={again} />

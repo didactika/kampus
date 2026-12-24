@@ -45,8 +45,18 @@ import fs from "node:fs";
 
 import { translator } from "../../src/i18n/bundles";
 
+/** The texts of a language. One that does not exist fails at once: the page would be searched for its code, to no end. */
+function textsOf(language: string): ReturnType<typeof translator> {
+  const told = translator(language);
+  return (key, values) => {
+    const text = told(key, values);
+    if (text === key) throw new Error(`no text is called ${key}`);
+    return text;
+  };
+}
+
 /** The texts of the pages before signing in, in English. */
-export const t = translator("en");
+export const t = textsOf("en");
 
 /** Where the sign-in of the tests keeps the language of the profile of the account. */
 export const LANGUAGE_FILE = ".e2e-results/language.txt";
@@ -54,7 +64,7 @@ export const LANGUAGE_FILE = ".e2e-results/language.txt";
 /** The texts of the pages of the account, in the language of its profile; English when it has none. */
 export const tAccount: typeof t = (key, values) => {
   const language = fs.existsSync(LANGUAGE_FILE) ? fs.readFileSync(LANGUAGE_FILE, "utf8").trim() : "";
-  return translator(language || "en")(key, values);
+  return textsOf(language || "en")(key, values);
 };
 
 /** What every change says to the API. */

@@ -41,7 +41,7 @@ import type { Schema } from "@kampus/sdk";
 export type RecordView = Schema<"Record">;
 
 /** A category of the records of a course. */
-export type CategoryView = Schema<"Category2">;
+export type CategoryView = Schema<"RecordCategory">;
 
 /** A grade of a person in a record. */
 export type GradeView = Schema<"Grade">;

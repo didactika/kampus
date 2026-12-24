@@ -164,3 +164,31 @@ async fn a_copy_is_made_on_the_connection_of_the_change_that_asks_for_it() {
     drop(held);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn the_files_of_a_component_go_once_it_is_uninstalled_and_not_before() {
+    let w = world().await;
+    let schema = w.db.prefix().schema("testing");
+    let statement = |text: String| sqlx::raw_sql(sqlx::AssertSqlSafe(text)).execute(w.db.pool());
+    statement(format!("create schema {schema}")).await.unwrap();
+    w.attached_in(w.campus, "kept.txt", b"while its tables are there")
+        .await;
+    w.upload("pending.txt", b"never attached").await;
+    w.files.sync_declarations(&[]).await.unwrap();
+    assert_eq!(
+        w.files.forget_uninstalled().await.unwrap(),
+        0,
+        "a component out of the build may come back"
+    );
+    statement(format!("drop schema {schema}")).await.unwrap();
+    assert_eq!(w.files.forget_uninstalled().await.unwrap(), 2);
+    assert_eq!(w.files.quota(&w.ana, w.campus).await.unwrap().used_bytes, 0);
+    assert_eq!(w.count("select count(*) from {s}.area").await, 0);
+    assert_eq!(w.count("select count(*) from {s}.upload").await, 0);
+    assert_eq!(
+        w.count("select count(*) from {s}.trash").await,
+        2,
+        "their content leaves the store with the next purges"
+    );
+    w.drop().await;
+}

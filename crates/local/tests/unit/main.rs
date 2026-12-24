@@ -23,23 +23,21 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   kampus-local
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
 
-/**
- * How a widget names its settings: in the strings of its plugin, under `<plugin>.setting.<key>`, and the options of a
- * choice under `<plugin>.choice.<key>.<option>`; a text its plugin lacks shows its key.
- */
+//! The unit tests of this crate, one module per topic.
 
-import { textOr, type Translate } from "../../i18n/translator";
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a failing test stops on the first error"
+)]
 
-/** The name of a setting of a widget. */
-export const settingName = (t: Translate, widget: string, setting: string) => textOr(t, `${widget}.setting.${setting}`, setting);
-
-/** The name of an option of a setting of a widget. */
-export const optionName = (t: Translate, widget: string, setting: string, option: string) => textOr(t, `${widget}.choice.${setting}.${option}`, option);
+mod conformance;

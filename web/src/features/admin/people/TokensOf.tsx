@@ -55,12 +55,12 @@ import { Button, ConfirmDialog, MultiSelectField, RowList, Row, SectionCard, Sta
 import { browserApi } from "../../../api/browser";
 import type { PermissionInfo } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentName } from "../../../i18n/names";
 import { dayEnd } from "../../../i18n/moments";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
 import { useCopy } from "../../shell/useCopy";
 import { useStepUp } from "../../account/StepUp";
-import { moduleName } from "../names";
 import { permissionName } from "../roles/words";
 
 /** A token as the server lists it. */
@@ -128,8 +128,8 @@ export function TokensOf({ campus, account, tokens, permissions }: TokensOfProps
     );
 
   const options = [...permissions]
-    .sort((a, b) => moduleName(t, a.module).localeCompare(moduleName(t, b.module)) || permissionName(t, a.code).localeCompare(permissionName(t, b.code)))
-    .map((p) => ({ value: p.code, label: permissionName(t, p.code), group: moduleName(t, p.module) }));
+    .sort((a, b) => componentName(t, a.module).localeCompare(componentName(t, b.module)) || permissionName(t, a.code).localeCompare(permissionName(t, b.code)))
+    .map((p) => ({ value: p.code, label: permissionName(t, p.code), group: componentName(t, p.module) }));
 
   return (
     <SectionCard

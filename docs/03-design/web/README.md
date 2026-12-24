@@ -19,7 +19,7 @@ The client is one npm workspace at the root of the repository (`package.json`), 
 | --- | --- | --- |
 | `@kampus/web` | `web/` | The Next.js application: the shell and the registry of UI modules |
 | `@kampus/ui` | `web/ui/` | The design system: tokens, the MUI theme, components, patterns and icons |
-| `@kampus/sdk` | `web/sdk/` | The types of every route and schema of the API, generated from `openapi.json`, the document the server serves; a server test fails when the API changes without it (`KAMPUS_UPDATE_OPENAPI=1` rewrites it, `npm run generate -w @kampus/sdk` regenerates the types). Later, the UI module contract |
+| `@kampus/sdk` | `web/sdk/` | The types of every route and schema of the API, generated from `openapi.json`, the document the server serves; a server test fails when the API changes without it (`KAMPUS_UPDATE_OPENAPI=1` rewrites it, and `kampus-server openapi` prints it), and the build, the check and the tests of the client write the types again from it. Later, the UI module contract |
 | `@kampus/<module>-ui` | `crates/<module>/web/` | The UI module of a Kampus module, next to its Rust crate, as a plugin ships both in one package (RN-204) |
 
 `npm run check`, `npm test` and `npm run build` at the root run every package; CI runs them in the job *Web client*. Everything is TypeScript in strict mode; tests live in `tests/` of each package, never next to the code.
@@ -158,7 +158,7 @@ Every route of the API has a screen of the client, except those below. A new rou
 | --- | --- |
 | `…/by-reference/{system}/{external_id}` of every module | They are for the systems that know a record by their own identifier. The client uses the identifiers of Kampus, and the identifiers other systems give a record are seen and changed on its page |
 | `/activities/course-modules/{id}/references`, `/enrol/enrolments/{id}/references`, `/users/system-groups/{id}/references` | The integration that brought the record writes them; a person has no reason to change one by hand |
-| `/activities/course-modules/{id}/exceptions`, `/activities/exceptions/{id}`, `…/effective-values/{account}` | Exceptions move the dates, the time limit or the attempts of an activity, and no type of the core sets any. The screen comes with the first type that does |
+| `/activities/course-modules/{id}/exceptions`, `/activities/exceptions/{id}` | Exceptions move the dates, the time limit or the attempts of an activity, and no type of the core sets any; the page of an activity shows a person the values that apply to them. The screen comes with the first type that does |
 | `/progress/course-modules/{id}/type-rules` | The rules a type of activity brings of its own; no type of the core brings any |
 | `/courses/categories/{id}/catalogue` with its settings and saved searches | The catalogue of the client is that of the campus, narrowed to a category by its filter. The catalogue of one category serves the sites that show only that category |
 | `/users/me/preferences` | A module declares the preferences it keeps for a person, and none of the core declares any |

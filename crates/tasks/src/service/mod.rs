@@ -39,9 +39,24 @@ pub mod queue;
 pub mod runtime;
 pub mod schedule;
 
+use kampus_common::Result;
+use kampus_module::ServiceContext;
+
+use crate::Tasks;
+
 /// An instant of a row.
 pub(crate) fn instant(row: &sqlx::postgres::PgRow, column: &str) -> Option<kampus_common::Timestamp> {
     use sqlx::Row;
     row.get::<Option<time::OffsetDateTime>, _>(column)
         .map(kampus_common::Timestamp::from_offset_date_time)
+}
+
+/// Adds the task queue to the services of the process.
+///
+/// # Errors
+///
+/// `internal` (`module.service_missing`) when a service it needs is not there.
+pub fn register(context: ServiceContext) -> Result<ServiceContext> {
+    let tasks = Tasks::new(context.service()?);
+    Ok(context.with(tasks))
 }

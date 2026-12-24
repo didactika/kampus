@@ -42,11 +42,8 @@ use kampus_scan::Scanner;
 pub use store::Clamd;
 
 /// The registration of this adapter: `clamd://host:port`, port 3310 when absent.
-pub const ADAPTER: kampus_scan::Adapter = kampus_scan::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "clamd",
-    schemes: &["clamd"],
-    open: |settings| {
+pub const ADAPTER: kampus_scan::Adapter =
+    kampus_scan::Adapter::new(kampus_common::manifest!(), &["clamd"], |settings| {
         Box::pin(async move {
             let rest = settings.url.trim_start_matches("clamd://").trim_end_matches('/');
             let address = if rest.contains(':') {
@@ -56,5 +53,4 @@ pub const ADAPTER: kampus_scan::Adapter = kampus_scan::Adapter {
             };
             Ok(std::sync::Arc::new(Clamd::new(address)) as std::sync::Arc<dyn Scanner>)
         })
-    },
-};
+    });

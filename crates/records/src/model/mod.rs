@@ -70,6 +70,7 @@ kampus_common::define_id! {
 /// How a category aggregates its children.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "AggregationMethod")]
 pub enum Method {
     /// The mean of the grades.
     Mean,
@@ -125,6 +126,7 @@ impl Method {
 
 /// A node of the tree of records of a course, which aggregates its children.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "RecordCategory")]
 pub struct Category {
     /// The category.
     pub id: CategoryId,
@@ -368,6 +370,7 @@ impl RecordFields {
 /// Where the change of a grade came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "RecordSource")]
 pub enum Source {
     /// The activity the record grades.
     Activity,
@@ -429,6 +432,7 @@ pub struct Grade {
 
 /// An immutable change to the grade of a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "RecordEntry")]
 pub struct Entry {
     /// The entry.
     pub id: EntryId,

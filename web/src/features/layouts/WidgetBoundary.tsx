@@ -47,8 +47,8 @@ import { Component, startTransition, type ReactNode } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 
-/** `<WidgetFailed onRetry={…} />`: what stands in the place of a widget that failed, with a way to ask for the page again; `onRetry` goes with it. */
-export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
+/** `<WidgetFailed onRetry={…} />`: what stands in the place of a widget, or of what `message` says, that failed, with a way to ask for the page again; `onRetry` goes with it. */
+export function WidgetFailed({ message = "widget.failed", onRetry }: { readonly message?: string; readonly onRetry?: () => void }) {
   const { t } = useI18n();
   const router = useRouter();
   const again = () =>
@@ -60,7 +60,7 @@ export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
     <Card role="alert">
       <EmptyState
         icon="error"
-        message={t("widget.failed")}
+        message={t(message)}
         action={
           <Button variant="text" size="small" icon="refresh" onClick={again}>
             {t("error.retry")}
@@ -72,7 +72,7 @@ export function WidgetFailed({ onRetry }: { readonly onRetry?: () => void }) {
 }
 
 /** `<WidgetBoundary>{widget}</WidgetBoundary>`: what a widget shows, or that it failed while it was being used. */
-export class WidgetBoundary extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> {
+export class WidgetBoundary extends Component<{ readonly children: ReactNode; readonly message?: string }, { readonly failed: boolean }> {
   override state = { failed: false };
 
   /** Marks it failed; a redirection or a page that is not found is not a failure and goes on its way. */
@@ -82,6 +82,6 @@ export class WidgetBoundary extends Component<{ readonly children: ReactNode }, 
   }
 
   override render() {
-    return this.state.failed ? <WidgetFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+    return this.state.failed ? <WidgetFailed {...(this.props.message ? { message: this.props.message } : {})} onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }
