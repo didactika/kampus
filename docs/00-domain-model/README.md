@@ -19,6 +19,7 @@ The business concepts of Kampus, module by module. Each module has its own docum
 | `kampus-enrol`: methods, enrolments, requests | [enrolment.md](./enrolment.md) | accepted |
 | `kampus-activities`: course modules, access conditions, exceptions | [activities.md](./activities.md) | accepted |
 | `kampus-activities` and the plugins folder, link and label: what a course gives to read | [materials.md](./materials.md) | accepted |
+| The plugin assignment: work people hand in, graded and given back | [assignment.md](./assignment.md) | accepted |
 | `kampus-records`: academic records | [records.md](./records.md) | accepted |
 | `kampus-progress`: activity and course progress | [progress.md](./progress.md) | accepted |
 | `kampus-files`: blobs, files, uploads, quotas | [files.md](./files.md) | accepted |
@@ -62,6 +63,8 @@ The vertical position of an entity expresses its importance to the project objec
 
 ![Materials](./materials.svg)
 
+![Assignment](./assignment.svg)
+
 ![Records](./records.svg)
 
 ![Progress](./progress.svg)
@@ -90,11 +93,11 @@ The vertical position of an entity expresses its importance to the project objec
 
 ## Entity dictionary
 
-Per module: [access](./access.md#entities), [identity](./identity.md#entities), [courses](./courses.md#entities), [enrolment](./enrolment.md#entities), [activities](./activities.md#entities), [materials](./materials.md#entities), [records](./records.md#entities), [progress](./progress.md#entities), [files](./files.md#entities), [events](./events.md#entities), [notify](./notify.md#entities), [calendar](./calendar.md#entities), [settings](./settings.md#entities), [tasks](./tasks.md#entities), [privacy](./privacy.md#entities), [languages](./languages.md#entities), [integrations](./integrations.md#entities), [customisation](./customise.md#entities), [plugins](./plugins.md#entities).
+Per module: [access](./access.md#entities), [identity](./identity.md#entities), [courses](./courses.md#entities), [enrolment](./enrolment.md#entities), [activities](./activities.md#entities), [materials](./materials.md#entities), [assignment](./assignment.md#entities), [records](./records.md#entities), [progress](./progress.md#entities), [files](./files.md#entities), [events](./events.md#entities), [notify](./notify.md#entities), [calendar](./calendar.md#entities), [settings](./settings.md#entities), [tasks](./tasks.md#entities), [privacy](./privacy.md#entities), [languages](./languages.md#entities), [integrations](./integrations.md#entities), [customisation](./customise.md#entities), [plugins](./plugins.md#entities).
 
 ## Business rules
 
-Per module: [access](./access.md#business-rules) (RN-001 to RN-021), [identity](./identity.md#business-rules) (RN-022 to RN-039, RN-234, RN-324), [courses](./courses.md#business-rules) (RN-040 to RN-059), [enrolment](./enrolment.md#business-rules) (RN-060 to RN-074), [activities](./activities.md#business-rules) (RN-075 to RN-092, RN-235 to RN-243, RN-320 to RN-323), [materials](./materials.md#business-rules) (RN-244 to RN-251), [records](./records.md#business-rules) (RN-095 to RN-110), [progress](./progress.md#business-rules) (RN-115 to RN-125), [files](./files.md#business-rules) (RN-126 to RN-136), [events](./events.md#business-rules) (RN-137 to RN-146), [notify](./notify.md#business-rules) (RN-147 to RN-155), [calendar](./calendar.md#business-rules) (RN-156 to RN-161), [settings](./settings.md#business-rules) (RN-162 to RN-169), [tasks](./tasks.md#business-rules) (RN-170 to RN-177), [privacy](./privacy.md#business-rules) (RN-178 to RN-186), [languages](./languages.md#business-rules) (RN-187 to RN-194), [integrations](./integrations.md#business-rules) (RN-195 to RN-202), [plugins](./plugins.md#business-rules) (RN-203 to RN-211), [customisation](./customise.md#business-rules) (RN-212 to RN-229, RN-325).
+Per module: [access](./access.md#business-rules) (RN-001 to RN-021), [identity](./identity.md#business-rules) (RN-022 to RN-039, RN-234, RN-324), [courses](./courses.md#business-rules) (RN-040 to RN-059), [enrolment](./enrolment.md#business-rules) (RN-060 to RN-074), [activities](./activities.md#business-rules) (RN-075 to RN-092, RN-235 to RN-243, RN-320 to RN-323), [materials](./materials.md#business-rules) (RN-244 to RN-251), [assignment](./assignment.md#business-rules) (RN-280 to RN-292), [records](./records.md#business-rules) (RN-095 to RN-110), [progress](./progress.md#business-rules) (RN-115 to RN-125), [files](./files.md#business-rules) (RN-126 to RN-136), [events](./events.md#business-rules) (RN-137 to RN-146), [notify](./notify.md#business-rules) (RN-147 to RN-155), [calendar](./calendar.md#business-rules) (RN-156 to RN-161), [settings](./settings.md#business-rules) (RN-162 to RN-169), [tasks](./tasks.md#business-rules) (RN-170 to RN-177), [privacy](./privacy.md#business-rules) (RN-178 to RN-186), [languages](./languages.md#business-rules) (RN-187 to RN-194), [integrations](./integrations.md#business-rules) (RN-195 to RN-202), [plugins](./plugins.md#business-rules) (RN-203 to RN-211), [customisation](./customise.md#business-rules) (RN-212 to RN-229, RN-325).
 
 ## Lifecycles
 

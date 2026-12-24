@@ -1,0 +1,67 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus assignment
+
+class CourseModule <<activities>> {
+  title
+  opens_at
+  due_at
+  cutoff_at
+}
+class Assignment {
+  instructions
+  hand_in : files | text | both
+  limits
+  drafts
+  declaration
+  max_grade
+  pass_grade
+}
+class Work {
+  attempt
+  state : draft | submitted | returned
+  text
+  handed_in_at
+  returned_at
+  version
+}
+class FileOfWork {
+  position
+}
+class Grade {
+  value
+  feedback
+  graded_at
+  version
+}
+class Event {
+  what
+  at
+  grade_before
+  grade_after
+  note
+}
+class Account <<identity>>
+class Group <<courses>>
+class File <<files>>
+class GradeRecord <<records>>
+
+Assignment "0..1" --> "1" CourseModule
+CourseModule "1" --> "0..1" GradeRecord
+Assignment "1" *-- "*" Work
+Work "*" --> "0..1" Account : author
+Work "*" --> "0..1" Group : author
+Work "1" *-- "*" FileOfWork
+FileOfWork "1" --> "1" File
+Work "1" *-- "0..1" Grade
+Grade "1" *-- "0..20" File : given back
+Grade "*" --> "0..1" Account : who grades
+Work "1" *-- "*" Event
+Event "*" --> "0..1" Account : who
+note right of Work
+  The work of a person
+  or of a group, never both.
+end note
+@enduml

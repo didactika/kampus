@@ -116,6 +116,25 @@ impl Roster {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
+        self.page_among(actor, (opened, took_part), (asked, None), page, services)
+            .await
+    }
+
+    /// As [`Roster::page`], and with some people given those of them instead of the ones who took part or did not: a type
+    /// that sorts people in its own way, such as those whose work waits for a grade, knows who they are. How many are
+    /// expected and did is still told of all.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Roster::page`].
+    pub async fn page_among(
+        &self,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, among): (&Asked, Option<&[Uuid]>),
+        page: &PageRequest,
+        services: &ServiceContext,
+    ) -> Result<Participants> {
         let seen = services
             .service::<Activities>()?
             .reviewed(actor, self.review, (opened.course, &opened.module), asked.group)
@@ -131,10 +150,11 @@ impl Roster {
             .filter(is_seen)
             .collect();
         let did: BTreeSet<Uuid> = took_part.iter().copied().filter(is_seen).collect();
-        let found: Vec<Uuid> = match asked.took_part {
-            Some(true) => did.iter().copied().collect(),
-            Some(false) => expected.difference(&did).copied().collect(),
-            None => expected.union(&did).copied().collect(),
+        let found: BTreeSet<Uuid> = match (among, asked.took_part) {
+            (Some(among), _) => among.iter().copied().filter(is_seen).collect(),
+            (None, Some(true)) => did.clone(),
+            (None, Some(false)) => expected.difference(&did).copied().collect(),
+            (None, None) => expected.union(&did).copied().collect(),
         };
         let lines: Vec<_> = found
             .into_iter()

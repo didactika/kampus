@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Teacher" as user <<actor>>
+class "Submissions of the assignment, /assignments/{id}/submissions" as C0 <<boundary>>
+class "Assignment service" as C1 <<control>>
+class "Records service" as C2 <<control>>
+class "Work, grade, history" as C3 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: requests
+C1 --> C2 : 3: reads and updates
+C2 --> C3 : 4: reads and updates
+
+@enduml
