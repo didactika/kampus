@@ -157,9 +157,13 @@ pub fn unparse(expression: &Expr) -> String {
         }
         ExprKind::Unary(operator, inner) => format!("{operator}{}", unparse(inner)),
         ExprKind::Assign(target, operator, value) => format!(
-            "{} {}= {}",
+            "{} {} {}",
             unparse(target),
-            operator.as_deref().unwrap_or(""),
+            match operator.as_deref() {
+                None => "=".to_owned(),
+                Some(super::SHARES) => super::SHARES.to_owned(),
+                Some(operator) => format!("{operator}="),
+            },
             unparse(value)
         ),
         ExprKind::Step(target, operator) => format!("{}{operator}", unparse(target)),

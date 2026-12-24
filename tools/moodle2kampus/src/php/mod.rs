@@ -45,7 +45,7 @@ mod walk;
 
 pub use ast::{
     Argument, ArrayItem, Block, ClassDecl, ClassKind, Closure, Constant, Expr, ExprKind, Function, If,
-    Import, Parameter, Part, PhpFile, Property, Span, Stmt, StmtKind, Visibility,
+    Import, Parameter, Part, PhpFile, Property, SHARES, Span, Stmt, StmtKind, Visibility,
 };
 pub use doc::DocBlock;
 pub use text::unparse;

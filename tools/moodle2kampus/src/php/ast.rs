@@ -312,6 +312,9 @@ pub struct Closure {
     pub body: Block,
 }
 
+/// The operator of an assignment that makes a variable another name of something.
+pub const SHARES: &str = "=&";
+
 /// The kinds of expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
