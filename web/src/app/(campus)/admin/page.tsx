@@ -53,5 +53,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPage() {
   const campus = (await signedInAccount()).campus;
   const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
-  return <AdminOverview settings={settings} can={[...can]} />;
+  // What failed is told on the first page, or nobody would know until somebody missed it.
+  const any = async (permission: string, address: string) => can.has(permission) && (await optional<{ readonly items: readonly unknown[] }>(address, { items: [] })).items.length > 0;
+  const [reactions, tasks] = await Promise.all([any("events.delivery.manage", "/events/deliveries?limit=1"), any("tasks.job.manage", "/tasks/jobs?state=failed&limit=1")]);
+  return <AdminOverview settings={settings} can={[...can]} failed={{ reactions, tasks }} />;
 }

@@ -19,7 +19,7 @@ Requirements: [README](../../../01-requirements/use-cases/retryDeliveries/README
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Deliveries screen, `GET /deliveries/dead` | boundary | Collect the request |
+| Deliveries screen, `GET /events/deliveries` | boundary | Collect the request |
 | Dispatcher | control | Apply RN-137 to RN-142 |
 | Delivery, Listener, Event | entity | Persisted state |
 

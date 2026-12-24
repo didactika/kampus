@@ -185,6 +185,7 @@ function everyPage(modules: readonly string[]): readonly AdminCategory[] {
         { href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] },
         { href: "/admin/system/tasks", label: "admin.page.tasks", icon: "sync", needs: ["tasks.job.manage"] },
         { href: "/admin/system/schedules", label: "admin.page.schedules", icon: "event_repeat", needs: ["tasks.job.manage"] },
+        { href: "/admin/system/failures", label: "admin.page.failures", icon: "error", needs: ["events.delivery.manage"] },
       ],
     },
     {
