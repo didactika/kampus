@@ -266,7 +266,7 @@ function listTypes(root) {
 }
 
 /** The registry of the server. */
-function rustBody(modules, types) {
+export function rustBody(modules, types) {
   const entries = modules.map((m) => `&${m.crate.replace(/-/g, '_')}::MODULE`);
   return [
     '//! The modules of this build, in dependency order, written by `tools/repo-check --fix` from',
@@ -279,7 +279,7 @@ function rustBody(modules, types) {
     rustList('pub const TYPES: &[&str] =', types.map((t) => `${t.replace(/-/g, '_')}::TYPE`)),
     '',
     '/// The packages of the modules that come from outside the repository.',
-    `pub const EXTERNAL: &[&str] = &[${modules.filter((m) => m.external).map((m) => JSON.stringify(m.crate)).join(', ')}];`,
+    rustList('pub const EXTERNAL: &[&str] =', modules.filter((m) => m.external).map((m) => JSON.stringify(m.crate))),
     '',
   ].join('\n');
 }

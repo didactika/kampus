@@ -39,6 +39,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
+import { rustBody as adapterRegistry } from '../../repo-check/adapters.mjs';
+import { rustBody as moduleRegistry } from '../../repo-check/modules.mjs';
 import { declare, declared, externalFolders, folderOf, matches, patches, problems } from '../registry.mjs';
 import { attempt, bring } from '../source.mjs';
 
@@ -193,4 +195,12 @@ test('a requirement of versions is read as Cargo reads it', () => {
     ['1.0.0', '>=0.9, <1.0.0', false],
     ['1.0.0', '*', true],
   ]) assert.equal(matches(version, requirement), fits, `${version} in ${requirement}`);
+});
+
+test('a build with many plugins of others keeps its registries in the format the linter asks for', () => {
+  const many = ['agenda', 'bookmarks', 'countdown', 'dictionary', 'exhibition'].map((name) => ({ crate: `kampus-widget-${name}`, port: 'mail', external: true }));
+  for (const registry of [moduleRegistry(many, []), adapterRegistry(many)]) {
+    assert.match(registry, /pub const EXTERNAL: &\[&str\] = &\[\n {4}"kampus-widget-agenda",\n/);
+    assert.ok(registry.split('\n').every((line) => line.length <= 110 || line.startsWith('//')));
+  }
 });

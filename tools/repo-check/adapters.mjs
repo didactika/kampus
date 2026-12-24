@@ -96,7 +96,7 @@ function cargoBlock(adapters) {
  * @param {{port: string, crate: string}[]} adapters The adapters.
  * @returns {string} The Rust source after the header.
  */
-function rustBody(adapters) {
+export function rustBody(adapters) {
   const ports = [...new Set(adapters.map((a) => a.port))];
   const lines = [
     '//! The adapters of every port in this build, written by `tools/repo-check --fix` from',
@@ -122,7 +122,7 @@ function rustBody(adapters) {
     '}',
   );
   const external = adapters.filter((a) => a.external).map((a) => JSON.stringify(a.crate));
-  lines.push('', '/// The packages of the adapters that come from outside the repository.', `pub const EXTERNAL: &[&str] = &[${external.join(', ')}];`);
+  lines.push('', '/// The packages of the adapters that come from outside the repository.', rustList('pub const EXTERNAL: &[&str] =', external));
   return `${lines.join('\n')}\n`;
 }
 
