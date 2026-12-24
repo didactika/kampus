@@ -59,3 +59,4 @@ RF-118,UC-057,switchFeature,docs/02-analysis/use-cases/switchFeature,docs/03-des
 RF-004,UC-058,shareCustomisation,docs/02-analysis/use-cases/shareCustomisation,docs/03-design/use-cases/shareCustomisation,crates/customise/src/service/export.rs,crates/customise/tests
 RF-009,UC-059,openHelp,docs/02-analysis/use-cases/openHelp,docs/03-design/use-cases/openHelp,web/src/features/navigation/help.ts,web/tests/unit/help.test.ts
 RF-009,UC-060,takeGuidedTour,docs/02-analysis/use-cases/takeGuidedTour,docs/03-design/use-cases/takeGuidedTour,,
+RF-053,UC-061,resetActivity,docs/02-analysis/use-cases/resetActivity,docs/03-design/use-cases/resetActivity,crates/activities/src/service/reset.rs,crates/activities/tests

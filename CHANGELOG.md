@@ -6,6 +6,13 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- For developers of modules and plugins: a type of activity declares what it does at each moment of the life of a course module (created, changed, copied, started again, deleted, exported and imported), always in the transaction of the change, and the grades it gives, whose records follow the title and the settings of the course module. A module that keeps something about any course module has the same moments (`course_modules` of `Module`). An `ActivityTypeDeclaration` takes what it does not name from `EMPTY`, and an activity plugin runs the kit of tests of `crates/activity`.
+- An activity is started again: what people did in it goes, what teachers prepared stays (`POST /api/v1/activities/course-modules/{id}/reset`, `activities.module_reset` in the audit log).
+- What is told of every activity of a course at once: the dates and limits that apply to the person, where they stand and, for whoever looks at the work of others, how much was handed in and waits to be graded (`GET /api/v1/activities/courses/{id}/overview`).
+- A copy of an activity takes its permissions, how its groups work, its grade records and its rules of progress with it, as well as its settings.
+- The page of text of a course holds headings, tables, pictures, sound, video and files, kept by the course module and read by whoever may open it (upgrade step `activities/6`). For developers of plugins: any type has it with a setting of the kind `Content`, shown with `Content` of the host.
+- Settings of activities take dates with their time, numbers with decimals and lists of rows, and the editor of a course groups them and offers only the rules of progress the type supports. A date that was kept as text in a setting is refused when it is not one.
+- Several files are linked in one request (`POST /api/v1/files/links`).
 - A notification says what it is about, the graded item or the activity and its course, in the campus, by mail and on the phone, and opens the activity when it names one. For developers of modules: the payload of a notification names it in `about` and `course_name`, and `module` when it is of an activity.
 - A group of the campus is deleted from its page (`DELETE /api/v1/users/system-groups/{id}`, `users.system_group_deleted` in the audit log), unless a course or a page template takes its people from it, which answers `409` `users.group_in_use` (upgrade steps `users/6` and `enrol/3`).
 - The preview of a mail shows an example where each notification has its own words (`examples` of `POST /api/v1/notify/campuses/{id}/templates/preview`).

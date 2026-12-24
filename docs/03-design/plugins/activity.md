@@ -12,10 +12,12 @@ An activity is what a course holds in its sections: something people do, such as
 | The core | The plugin |
 |---|---|
 | Course modules: their title, place, visibility, conditions, exceptions, recycle bin, references | The settings each of its course modules keeps, by declaration |
+| The moments of their life, one transaction each: created, changed, copied, started again, deleted, exported, imported | What happens then to what it keeps in tables of its own, in that transaction |
+| The text teachers write with pictures and files inside, and those files | The setting it is written in |
 | The picker of the editor of a course and the dialog of a course module, with a field per declared setting | The name, the icon and the texts of its settings |
 | The page of the activity: title, course, dates and limits, what a person still needs, completion, previous and next | What is inside: its view, and the pages of its own beside it, such as what people handed in |
-| Progress: opening it and the mark by hand | Its own rules of progress, when it has any, and telling `progress` when a person meets them |
-| Grades and calendar | What it sends to `records`, and the dates among its settings (`opens_at`, `due_at`, `cutoff_at`, `closes_at`), which the calendar, the exceptions and the page read by those names |
+| Progress: opening it and the mark by hand, handing in, being graded | Its own rules of progress, when it has any, and telling `progress` when a person meets them |
+| Grade items, made from its declaration and named after the course module; the calendar | The grades it sends to `records`, and the dates among its settings (`opens_at`, `due_at`, `cutoff_at`, `closes_at`), which the calendar, the exceptions and the page read by those names |
 
 ## Structure
 
@@ -24,9 +26,10 @@ crates/activity/plugins/<name>/
 ├── Cargo.toml                       kampus-activity-<name>, kind module; depends on kampus-common, kampus-db,
 │                                    kampus-module, kampus-activity and the core modules it uses
 ├── version.toml                     [requires]: activities, and the core modules it uses
-├── src/settings/activities.rs       ACTIVITY_TYPES: its one declaration (code, kind, summary, icon, features, settings)
+├── src/settings/activities.rs       ACTIVITY_TYPES: its one declaration (below)
 ├── src/                             its tables, service, permissions and routes, when what people do is kept
 ├── tests/unit/conformance.rs        kampus_activity::conformance::problems(&MODULE) is empty
+├── tests/integration/contract.rs    the kit of crates/activity/tests/support, on the whole platform
 └── web/
     ├── package.json                 @kampus/activity-<name>, exports ./src/index.ts
     ├── src/index.ts                 export const activity: ActivityPlugin = { code: "activity_<name>", render, pages }
@@ -35,6 +38,99 @@ crates/activity/plugins/<name>/
 ```
 
 The type has the code of its plugin. A plugin with several types is several plugins.
+
+## The declaration
+
+```rust
+pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
+    code: crate::module::NAME,
+    kind: ActivityKind::Activity,
+    summary: "A question with options, each person votes once",
+    icon: "activity_poll.ballot",
+    features: &[feature::COPY, feature::EXCEPTIONS, feature::SUBMISSIONS],
+    settings: &[
+        ActivitySetting { key: "question", kind: ValueKind::Content { max: 20_000 } },
+        ActivitySetting { key: "options", kind: ValueKind::Rows { max: 50, fields: OPTION } },
+        ActivitySetting { key: "closes_at", kind: ValueKind::Instant },
+    ],
+    hooks: CourseModuleHooks {
+        reset: Some(crate::service::life::reset),
+        export: Some(crate::service::life::export),
+        import: Some(crate::service::life::import),
+        ..CourseModuleHooks::NONE
+    },
+    summarise: Some(SummaryDeclaration { review: VIEW_ANSWERS, read: crate::service::summary::read }),
+    ..ActivityTypeDeclaration::EMPTY
+}];
+```
+
+`EMPTY` gives what is not named, so a type goes on compiling when the contract grows. `contract` is the version it was written for: a build refuses one that is newer than itself.
+
+### What it supports
+
+| Feature | The core then |
+|---|---|
+| `copy` | Copies its course modules: settings, files in its texts, permissions, grade items and rules of progress (RN-237) |
+| `files` | Keeps the file of a material |
+| `exceptions` | Lets a teacher move its dates and limits for a person or a group |
+| `submissions` | Offers *handed in* among the rules of progress |
+| `grading` | Makes its grade items and offers *graded* and *passed* |
+| `groups` | Offers how its groups work: none, separate or visible (`courses.group_mode`) |
+| `inline` | Shows it in the content of the course, without a page of its own |
+
+### Settings
+
+A setting is checked by its kind, wherever it comes from, and the editor draws its field.
+
+| Kind | Holds | Field |
+|---|---|---|
+| `Boolean`, `Choice`, `Integer`, `Text` | As in the settings of a scope | A switch, a list, a number, one or several lines |
+| `Decimal { min, max, default }` | A number with two decimals at most, such as a grade | A number |
+| `Instant` | A date with its time, or none | Date and time, in the time zone of the person |
+| `RichText { max }` | Text with format, without files | The editor |
+| `Content { max }` | Text with headings, tables, pictures, media and files (RN-239) | The editor, with pictures and files |
+| `Rows { max, fields }` | A list, each row with the same fields and an `id` it keeps (RN-241) | Rows to add, order and remove |
+
+`opens_at`, `due_at`, `cutoff_at` and `closes_at` are instants; `time_limit_seconds` and `attempts` are whole numbers from 0, which is without a limit. `Values::window` says whether a moment is before, inside or after them.
+
+### Grades
+
+`grades` names each grade: its number, the setting with its highest grade and the one with the grade that passes. `records` adds them with the course module and keeps them in step with its title and settings (RN-240); the type only sends grades, with `Records::submit_activity_grades_in`, many people in one statement.
+
+## The moments of a course module
+
+| Hook | Runs | A type does |
+|---|---|---|
+| `created` | After one was added, also by a copy or an import | Makes the rows its tables need |
+| `updated` | After its title or settings changed | Follows them, and refuses with an error what people did not allow |
+| `copied` | After `created`, for a copy | Copies what teachers prepared in its tables, never what people did |
+| `reset` | When a teacher starts it again | Deletes what people did (RN-236) |
+| `deleted` | Before it is removed for good | What a foreign key with `CASCADE` does not reach |
+| `export`, `import` | For a copy of a course that another campus reads | Writes and reads its part, in the version `format` (RN-238) |
+
+Each receives the connection of the transaction and does everything on it: an error undoes the whole change (RN-235). `records` and `progress` have the same hooks in `Module.course_modules`, for any course module, so a type exports neither grades nor progress.
+
+In an export every identifier of a person, a group, a file or a course module stays as it was, and `import` asks `identities` what it is in the new place. What is not there did not come: an answer of a person who did not come is left out, not an error.
+
+## Text with files
+
+A setting of kind `Content` needs nothing else. The files are named in the text as `kampus-file:<id>`; `activities` keeps which course module owns each, takes in new ones from the area `activities.content`, lets go of those no longer named, copies them with the course module and gives them to whoever may open it. In the view, `<Content html={…} />` shows it with a link for each file, all asked in one request (`POST /api/v1/files/links`). Text written by learners is never `Content`: it is `RichText`, and its files go beside it, in an area of the plugin.
+
+## What people do
+
+| When | The service calls |
+|---|---|
+| Anything of a course module is read or changed | `Activities::opened(actor, id, NAME, services)`: the course module as the caller sees it, with their permission to open it checked |
+| It needs the dates and limits of the person | `Activities::effective_values(module, account)` and `Values::window` |
+| It looks at the work of others | `Activities::reviewed`: all of them, or those of the groups of whoever looks when groups are separate |
+| A person hands in, or takes it back | `Progress::notify_submission_in`, `withdraw_submission_in`, in its transaction |
+| A grade is given | `Records::submit_activity_grades_in`, in its transaction |
+
+A notification of a type carries `about` (the title of the activity), `course_name`, `course` and `module`, so it says what it is about and opens it.
+
+## The list of the activities of a course
+
+`summarise` tells, for all the course modules of the type at once, where the person stands and, where they hold the permission `review`, how many people handed something in and how many wait to be graded (RN-242). `GET /api/v1/activities/courses/{course}/overview` gives it with the dates that apply to the person.
 
 ## The page of an activity
 
@@ -78,9 +174,9 @@ A type of condition a plugin adds is told to people by the text `<kind>.conditio
 
 ## Checklist
 
-1. The declaration passes the conformance rules, and `tests/unit/conformance.rs` runs them.
+1. The declaration passes the conformance rules, and `tests/unit/conformance.rs` runs them; `tests/integration/contract.rs` gives the kit its settings, what a person does in it and what they read, and the kit checks visibility, conditions, permissions, being seen as another role, privacy, copy, starting again, the bin and the round trip of an export.
 2. Every route of the plugin asks `activities` for the course module as the caller sees it before it answers anything of it, so conditions and visibility hold there too.
 3. What people do in it is exported and erased by its privacy handler.
 4. The view and every page of its own read well empty, for whoever teaches and whoever learns, in light and dark and on a narrow screen.
-5. Its strings exist in every language of the repository.
+5. Its strings exist in every language of the repository: `activity_<name>.name`, `.about`, `.setting.<key>` with its `.hint`, `.choice.<key>.<option>`, `.setting.<rows>.<field>` and `.rule.<rule>`.
 6. `tools/repo-check` is green: folder, package, imports.

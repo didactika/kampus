@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 60 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-24. Scope: the 61 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **51 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 5 are covered by the tests of the server alone, and 4 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **51 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 4 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -60,6 +60,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-023 grantException](../01-requirements/use-cases/grantException/README.md) | [activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_resolve_person_then_groups_then_the_course_module`<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_are_replaced_validated_and_limited_to_types_that_support_them` | The types of this version, a page and a file, have no dates, time limit or attempts, so there is nothing to make an exception of: the screen comes with the first type that has them |
 | [UC-024 copyActivity](../01-requirements/use-cases/copyActivity/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was |  |
 | [UC-025 deleteActivity](../01-requirements/use-cases/deleteActivity/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was |  |
+| [UC-061 resetActivity](../01-requirements/use-cases/resetActivity/README.md) | [activities](../../crates/activities/tests/integration/lifecycle.rs): `a_type_hears_of_each_moment_of_the_life_of_its_course_modules`<br>[records](../../crates/records/tests/integration/lifecycle.rs): `a_copy_has_the_records_without_grades_and_a_reset_leaves_them_so`<br>[progress](../../crates/progress/tests/integration/lifecycle.rs): `a_copy_asks_for_the_same_and_a_reset_leaves_nobody_done` | The operation is in the API; its action in the editor of the course comes with the menu of each activity |
 
 ### Records and progress
 
