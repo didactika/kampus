@@ -49,9 +49,9 @@ use crate::{Profile, ProfileFields, Users, sql};
 /// The longest name.
 const MAX_NAME: usize = 100;
 
-/// Whether the actor is the account.
+/// Whether the actor is the account, also while it sees a scope as another role, which only reads.
 pub(crate) fn is_self(actor: &Actor, account: AccountId) -> bool {
-    matches!(actor, Actor::Principal(p) if *p == account)
+    matches!(actor, Actor::Principal(p) | Actor::ViewAs(p, _) if *p == account)
 }
 
 /// Checks the fields of a profile, every problem at once, and trims them.

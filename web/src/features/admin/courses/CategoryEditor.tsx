@@ -56,6 +56,8 @@ import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { useDraft } from "../../shell/useDraft";
+import { categoryHome } from "../../view-as/place";
+import { ViewAsButton } from "../../view-as/ViewAsButton";
 import { type Reference, ReferencesEditor } from "../ReferencesEditor";
 import { MoveDialog, type Moving } from "./MoveDialog";
 import type { ScopeData } from "./scope-data";
@@ -73,10 +75,12 @@ export interface CategoryEditorProps {
   readonly references: readonly Reference[];
   readonly tab: ScopeTab;
   readonly data: ScopeData;
+  /** Whether the person may see it as other roles do. */
+  readonly viewsAs?: boolean;
 }
 
 /** `<CategoryEditor campus={campus} category={category} path={["Sciences"]} tab="details" data={data} />` */
-export function CategoryEditor({ campus, category, path, references, tab, data }: CategoryEditorProps) {
+export function CategoryEditor({ campus, category, path, references, tab, data, viewsAs = false }: CategoryEditorProps) {
   const { t } = useI18n();
   const router = useRouter();
   const { busy, run, problems, forget } = useAction({ refresh: true });
@@ -118,7 +122,8 @@ export function CategoryEditor({ campus, category, path, references, tab, data }
         back={{ href: `/admin/courses?category=${category.id}`, label: t("admin.page.courses") }}
         meta={category.visibility.mode === "hidden" ? <StatusBadge label={t("admin.courses.hidden")} tone="neutral" /> : undefined}
         actions={
-          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+            {viewsAs ? <ViewAsButton place={{ scope: category.scope, name: category.name, home: categoryHome(category.id) }} /> : null}
             <Button variant="outlined" icon="drive_file_move" onClick={() => setMoving({ kind: "category", items: [{ id: category.id, version: category.version }], name: category.name })}>
               {t("admin.courses.move")}
             </Button>

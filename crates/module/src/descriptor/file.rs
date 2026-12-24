@@ -54,6 +54,8 @@ pub struct FileRead<'r> {
     pub file: uuid::Uuid,
     /// The principal asking; none for a visitor.
     pub principal: Option<uuid::Uuid>,
+    /// The view as a role the principal reads through; the file is then read as that role reads it.
+    pub viewing: Option<uuid::Uuid>,
     /// The services of the process.
     pub services: &'r ServiceContext,
 }

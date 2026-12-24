@@ -117,6 +117,14 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     let campus = site.campus.to_string();
     let (category, course) = site.course(admin).await;
     let (account, lea) = site.learner(admin, "lea@example.org").await;
+    let read = done(
+        site,
+        admin,
+        Method::GET,
+        &format!("/courses/courses/{course}"),
+        None,
+    )
+    .await;
     let sections = done(
         site,
         admin,
@@ -373,6 +381,10 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("campus", campus.clone()),
         ("scopes", campus.clone()),
         ("scope", campus),
+        (
+            "/courses/scopes/{scope}",
+            read["scope"].as_str().unwrap().to_owned(),
+        ),
         ("categories", category.clone()),
         ("category", category),
         ("courses", course.clone()),

@@ -134,11 +134,13 @@ pub struct OwnRequest {
     pub created_at: Option<Timestamp>,
 }
 
-/// The person behind an actor.
+/// The person behind an actor. Whoever sees a scope as another role has no door nor requests there: those are of a
+/// person, not of a role.
 fn person(actor: &Actor) -> Result<PrincipalId> {
     match actor {
         Actor::Principal(p) => Ok(*p),
-        _ => Err(Error::permission_denied("enrol.sign_in_required")),
+        Actor::ViewAs(..) => Err(Error::permission_denied("access.view_as_limit")),
+        Actor::Visitor(_) => Err(Error::permission_denied("enrol.sign_in_required")),
     }
 }
 

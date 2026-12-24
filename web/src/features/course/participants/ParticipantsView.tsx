@@ -44,6 +44,7 @@ import Link from "next/link";
 
 import { Icon } from "@kampus/ui";
 
+import type { ViewAsRole } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
@@ -56,11 +57,13 @@ import type { GroupSetView, GroupView, InstanceView, ParticipantTab, PeoplePage,
 /** The props of `ParticipantsView`. */
 export interface ParticipantsViewProps {
   readonly campus: string;
-  readonly course: { readonly id: string; readonly full_name: string };
+  readonly course: { readonly id: string; readonly scope: string; readonly full_name: string };
   readonly tab: ParticipantTab;
   /** The first page of the participants the address asks for, and where the server read it. */
   readonly people: Served<PeoplePage>;
   readonly instances: readonly InstanceView[];
+  /** The roles the person may see the course as, on the tab of people. */
+  readonly viewable: readonly ViewAsRole[];
   readonly requests: readonly RequestView[];
   readonly groups: readonly GroupView[];
   readonly sets: readonly GroupSetView[];
@@ -72,7 +75,7 @@ export interface ParticipantsViewProps {
 const ICONS: Readonly<Record<ParticipantTab, string>> = { people: "groups", methods: "login", requests: "mark_email_unread", groups: "workspaces" };
 
 /** `<ParticipantsView campus={campus} course={course} tab="people" … />` */
-export function ParticipantsView({ campus, course, tab, people, instances, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
+export function ParticipantsView({ campus, course, tab, people, instances, viewable, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/participants`;
   return (
@@ -91,7 +94,7 @@ export function ParticipantsView({ campus, course, tab, people, instances, reque
           />
         ))}
       </Tabs>
-      {tab === "people" ? <PeopleTab campus={campus} course={course.id} people={people} instances={instances} /> : null}
+      {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} /> : null}
       {tab === "methods" ? <MethodsTab course={course.id} instances={instances} roles={roles} groups={systemGroups} /> : null}
       {tab === "requests" ? <RequestsTab requests={requests} instances={instances} /> : null}
       {tab === "groups" ? <GroupsTab course={course.id} groups={groups} sets={sets} people={people} /> : null}

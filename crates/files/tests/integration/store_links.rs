@@ -36,7 +36,7 @@
 //! with the type, disposition and caching the API would set; the API's own link for active content and for
 //! stores that sign none.
 
-use crate::world::{png, who, world_on_s3};
+use crate::world::{png, world_on_s3};
 
 /// The value of a header of a response.
 fn header(response: &reqwest::Response, name: &str) -> Option<String> {
@@ -54,7 +54,7 @@ async fn content_that_cannot_run_is_read_from_the_store_signed_with_the_headers_
     let f = &w.files;
     let picture = png(40, 20);
     let file = w.upload_owned("the \"picture\".png", picture.clone()).await;
-    let link = f.signed_url(who(&w.ana), file.id, &w.services).await.unwrap();
+    let link = f.signed_url(&w.ana, file.id, &w.services).await.unwrap();
     assert!(
         link.url.starts_with(&endpoint),
         "{} is signed by the store",
@@ -71,12 +71,12 @@ async fn content_that_cannot_run_is_read_from_the_store_signed_with_the_headers_
     assert_eq!(response.status(), 200);
     assert_eq!(header(&response, "content-type").as_deref(), Some("image/png"));
     assert_eq!(&response.bytes().await.unwrap()[..], &picture[..]);
-    f.conversion(who(&w.ana), file.id, "thumbnail", &w.services)
+    f.conversion(&w.ana, file.id, "thumbnail", &w.services)
         .await
         .unwrap();
     w.run_conversions().await;
     let thumbnail = f
-        .conversion(who(&w.ana), file.id, "thumbnail", &w.services)
+        .conversion(&w.ana, file.id, "thumbnail", &w.services)
         .await
         .unwrap()
         .url
@@ -99,20 +99,12 @@ async fn active_content_and_stores_that_sign_no_links_are_read_through_the_api()
         .upload("page.html", b"<!doctype html><script>alert(1)</script>")
         .await;
     assert_eq!(page.media_type, "text/html");
-    let link = w
-        .files
-        .signed_url(who(&w.ana), page.id, &w.services)
-        .await
-        .unwrap();
+    let link = w.files.signed_url(&w.ana, page.id, &w.services).await.unwrap();
     assert!(link.url.starts_with(api), "{} is served by the API", link.url);
     w.drop().await;
     let w = world_on_s3(false).await;
     let file = w.upload_owned("picture.png", png(4, 4)).await;
-    let link = w
-        .files
-        .signed_url(who(&w.ana), file.id, &w.services)
-        .await
-        .unwrap();
+    let link = w.files.signed_url(&w.ana, file.id, &w.services).await.unwrap();
     assert!(link.url.starts_with(api), "{} is served by the API", link.url);
     w.drop().await;
 }

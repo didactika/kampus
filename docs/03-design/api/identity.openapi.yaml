@@ -93,6 +93,14 @@ paths:
       responses: { '204': { description: Changed; sessions and tokens revoked when suspending or deleting }, '409': { description: Transition not allowed from the current status }, '412': { description: Changed since it was read } }
   /api/v1/identity/accounts/{account_id}/tokens:
     post: { summary: 'Create an API token for another account, such as a service account', responses: { '201': { description: Created } } }
+  /api/v1/identity/accounts/{account_id}/second-factors:
+    get: { summary: 'The second factors of an account: their kind, name and last use, never a secret; needs identity.account.read', responses: { '200': { description: Second factors } } }
+    delete:
+      summary: 'Take every second factor and recovery code of another person away; needs identity.second_factor.reset and a recent sign-in, never with an API token (RN-234)'
+      responses:
+        '204': { description: Taken away; the sessions of the person ended and a notice tells them }
+        '403': { description: 'Without the permission, without a recent sign-in (identity.step_up_required), or the person holds more than the caller (identity.holds_more)' }
+        '409': { description: 'One''s own account (identity.own_account), or it has no second factor (identity.no_second_factor)' }
   /api/v1/identity/tokens/{token_id}:
     delete: { summary: Revoke the token of any account, responses: { '204': { description: Revoked } } }
   /api/v1/users/accounts/{account_id}/profile:

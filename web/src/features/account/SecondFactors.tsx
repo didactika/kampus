@@ -51,12 +51,10 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { EmptyState } from "../shell/EmptyState";
 import { FormDialog } from "../shell/FormDialog";
 import { useAction } from "../shell/useAction";
+import { FACTOR_ICONS } from "./factors";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { useStepUp } from "./StepUp";
 import { TotpDialog, type Added } from "./TotpDialog";
-
-/** The icon of each kind of factor. */
-const ICONS: Readonly<Record<string, string>> = { totp: "mobile_lock_portrait", email: "mail", passkey: "passkey" };
 
 /** `<SecondFactors factors={factors} />` */
 export function SecondFactors({ factors }: { readonly factors: readonly SecondFactor[] }) {
@@ -108,7 +106,7 @@ export function SecondFactors({ factors }: { readonly factors: readonly SecondFa
           {items.map((factor) => (
             <Row
               key={factor.id}
-              icon={ICONS[factor.kind] ?? "shield"}
+              icon={FACTOR_ICONS[factor.kind] ?? "shield"}
               title={factor.label}
               meta={<span suppressHydrationWarning>{[t(`factor.method.${factor.kind}`), t("factors.since", { date: date(factor.created_at) }), factor.last_used_at ? t("factors.used", { date: relative(factor.last_used_at) }) : t("factors.unused")].join(" · ")}</span>}
               actions={

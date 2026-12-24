@@ -103,6 +103,7 @@ impl Identity {
                 campus,
                 mfa_level,
                 strong_auth_at: now,
+                proven_until: later(now, policy.step_up_window),
                 expires_at,
             },
             token,
@@ -131,17 +132,19 @@ impl Identity {
         .map_err(kampus_db::classify)?
         .ok_or_else(invalid_session)?;
         let instant = |name: &str| Timestamp::from_offset_date_time(row.get(name));
+        let campus = ScopeId::from_uuid(row.get("campus_id"));
+        let policy = self.policies.policy(campus).await?;
         let session = Session {
             id: SessionId::from_uuid(row.get("id")),
             account: AccountId::from_uuid(row.get("account_id")),
-            campus: ScopeId::from_uuid(row.get("campus_id")),
+            campus,
             mfa_level: MfaLevel::parse(row.get("mfa_level")),
             strong_auth_at: instant("strong_auth_at"),
+            proven_until: later(instant("strong_auth_at"), policy.step_up_window),
             expires_at: instant("expires_at"),
         };
         let last_seen = instant("last_seen_at").as_offset_date_time();
         let now = self.now();
-        let policy = self.policies.policy(session.campus).await?;
         if now >= session.expires_at || now.as_offset_date_time() - last_seen >= policy.session_idle {
             self.end_session(session.id).await?;
             return Err(invalid_session());
@@ -165,21 +168,31 @@ impl Identity {
         Ok(session)
     }
 
-    /// Ends the session of a token: signing out. Unknown tokens are ignored.
+    /// Ends the session of a token, and what it was seeing as another role: signing out. Unknown tokens are ignored.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
     pub async fn sign_out(&self, token: &str) -> Result<()> {
-        sqlx::query(sql(format!(
-            "delete from {} where token_hash = $1",
+        let mut tx = self.db.begin().await?;
+        let ended = sqlx::query(sql(format!(
+            "delete from {} where token_hash = $1 returning id, account_id",
             self.table("session")
         )))
         .bind(token_hash(token))
-        .execute(self.db.pool())
+        .fetch_optional(&mut *tx)
         .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        if let Some(row) = ended {
+            self.access
+                .end_view_as_of_in(
+                    &mut tx,
+                    AccountId::from_uuid(row.get("account_id")),
+                    row.get("id"),
+                )
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Ends one session.
@@ -302,20 +315,26 @@ impl Identity {
         }
     }
 
+    /// Ends every session of an account.
+    pub(crate) async fn end_sessions_in(&self, conn: &mut PgConnection, account: AccountId) -> Result<()> {
+        sqlx::query(sql(format!(
+            "delete from {} where account_id = $1",
+            self.table("session")
+        )))
+        .bind(account.as_uuid())
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
+    }
+
     /// Ends every session, revokes every API token and voids every link and code that lets someone into an account.
     pub(crate) async fn revoke_everything_in(
         &self,
         conn: &mut PgConnection,
         account: AccountId,
     ) -> Result<()> {
-        sqlx::query(sql(format!(
-            "delete from {} where account_id = $1",
-            self.table("session")
-        )))
-        .bind(account.as_uuid())
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
+        self.end_sessions_in(&mut *conn, account).await?;
         self.void_links_in(&mut *conn, account).await?;
         sqlx::query(sql(format!(
             "update {} set revoked_at = $2 where account_id = $1 and revoked_at is null",
@@ -338,6 +357,7 @@ impl Identity {
     /// counts as one at sign-in.
     pub async fn step_up(&self, session: &Session, password: &str) -> Result<Session> {
         self.prove_password(session, password).await?;
+        let policy = self.policies.policy(session.campus).await?;
         let now = self.now();
         sqlx::query(sql(format!(
             "update {} set strong_auth_at = $2 where id = $1",
@@ -350,6 +370,7 @@ impl Identity {
         .map_err(kampus_db::classify)?;
         Ok(Session {
             strong_auth_at: now,
+            proven_until: later(now, policy.step_up_window),
             ..session.clone()
         })
     }

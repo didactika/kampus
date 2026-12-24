@@ -278,11 +278,16 @@ impl Identity {
     ///
     /// `unavailable` when the database fails.
     pub async fn second_factors(&self, session: &Session) -> Result<Vec<SecondFactor>> {
+        self.second_factors_of_account(session.account).await
+    }
+
+    /// The second factors of an account, oldest first.
+    pub(crate) async fn second_factors_of_account(&self, account: AccountId) -> Result<Vec<SecondFactor>> {
         let rows = sqlx::query(sql(format!(
             "select id, kind, label, created_at, last_used_at from {} where account_id = $1 order by created_at, id",
             self.table("second_factor")
         )))
-        .bind(session.account.as_uuid())
+        .bind(account.as_uuid())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

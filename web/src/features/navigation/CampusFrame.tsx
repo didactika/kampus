@@ -36,7 +36,7 @@
 
 /**
  * The frame of every page of a campus: a link that skips to the content, the bar of the brand with the main
- * navigation, the appearance and the account, and the content under it. On a narrow window the navigation folds into
+ * navigation, the appearance and the account, under it what is seen as another role, and the content. On a narrow window the navigation folds into
  * a drawer.
  */
 
@@ -75,6 +75,8 @@ import { LanguageMenu } from "./LanguageMenu";
 import { labelOf } from "./label";
 import { UnreadProvider, useUnread } from "../notifications/Unread";
 import { EditModeProvider, EditModeSwitch } from "../shell/EditMode";
+import type { Viewed } from "../view-as/place";
+import { ViewAsBar } from "../view-as/ViewAsBar";
 import { helpAddress } from "./help";
 import { initialsOf, nameOf } from "../account/names";
 
@@ -140,12 +142,14 @@ export interface CampusFrameProps {
   readonly help?: string | null;
   /** The logo and the mark of the campus, when it has them. */
   readonly brand?: { readonly name: string | null; readonly logo: string | null; readonly mark: string | null };
+  /** What the browser sees as another role, told by a bar over every page. */
+  readonly viewed?: Viewed | null;
   /** The page. */
   readonly children: ReactNode;
 }
 
 /** The frame of the pages of a campus. */
-export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, children, brand }: CampusFrameProps) {
+export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, viewed = null, children, brand }: CampusFrameProps) {
   const { t, language } = useI18n();
   const places: Place[] = menu.length
     ? placesOf(menu, language)
@@ -347,6 +351,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                 </MenuItem>
               </Menu>
             </Toolbar>
+            <ViewAsBar viewed={viewed} />
           </AppBar>
           <Drawer open={drawer} onClose={() => setDrawer(false)}>
             <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>

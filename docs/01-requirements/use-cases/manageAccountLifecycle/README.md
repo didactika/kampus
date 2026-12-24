@@ -57,6 +57,7 @@ Accounts move through a small state machine. Suspension and deletion revoke ever
 | --- | --- | --- | --- | --- |
 | A1 | 1 | A file of many rows | A job validates every row, then applies them and reports per row (RN-038) | Success |
 | A2 | 3 | The grace period ends | Privacy handlers erase personal data; the row becomes a tombstone (RN-034) | Success |
+| A3 | 1 | A person can no longer give their second factor nor a recovery code | The actor takes their second factors and recovery codes away; the person's sessions end, a notice tells them and they sign in with their password (RN-234) | Success |
 
 ## Business rules
 
@@ -67,6 +68,7 @@ Accounts move through a small state machine. Suspension and deletion revoke ever
 | RN-034 | Erasure and tombstone |
 | RN-035 | Grace period |
 | RN-038 | Bulk operations |
+| RN-234 | Second factors taken away by the administration |
 
 ## Specification
 
