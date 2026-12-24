@@ -7,6 +7,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 ### Changed
 
 - Each campus keeps the role it has from a template whatever others are made from it (upgrade step `access/5`, which keeps the part of the roles there are): it was the oldest by date, so with the clock of the database set back a new role took the place of the one modules give to people.
+- End-to-end tests of the web client: they open a course that speaks the language of the reader, and the pages of a course are also checked in Spanish, the longest language, in a narrow window.
 - Web client: what a role may do is changed in a section or in one activity too, from the editor of the content of the course, and each place offers only the permissions that mean something in it.
 - Web client: the pages of a course given in a language are shown in it, when it is installed, with the words of the course; the bar, the menus and the foot around them stay in the language of the person. The language of a course was kept and changed nothing.
 - Web client: what the campus renamed in the terminology (course, category, section, activity, material) is said with its words in every page, and the words around agree with them; it was saved and shown nowhere. The terminology asks for the gender of a word where the language has it. For developers of modules and plugins: a text names a term instead of writing it (`{courses.course}`, `{Courses.course:many}`, `{courses.course:a}`), with the forms each language writes in `grammar.*`.

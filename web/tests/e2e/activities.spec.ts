@@ -37,17 +37,14 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { expectAccessible, t } from "./support";
+import { expectAccessible, firstCourse, t } from "./support";
 
 const X = { "X-Kampus": "1" };
 
 test("a page and a file of a course are opened from its content, and being seen completes the one that asks for it", async ({ page }) => {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   test.skip(!(await page.getByRole("link", { name: t("builder.open") }).isVisible()), "the account does not build this course");
-  const course = page.url().split("/courses/")[1]!;
   const stamp = Date.now().toString(36);
   const send = async (path: string, data: unknown, method: "post" | "put" = "post") => {
     const answer = await page.request[method](`/api/v1${path}`, { headers: X, data: data as object });

@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { coursePages, expectAccessible, PAGES, settling, t } from "./support";
+import { coursePages, expectAccessible, firstCourse, PAGES, settling, t } from "./support";
 
 for (const path of PAGES) {
   test(`${path} has no WCAG 2.2 AA violations and no error in the browser`, async ({ page }) => {
@@ -67,8 +67,7 @@ test("the home being arranged has no WCAG 2.2 AA violations", async ({ page, und
 });
 
 test("a course has no WCAG 2.2 AA violations", async ({ page }) => {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
+  await firstCourse(page);
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
 });
@@ -102,10 +101,7 @@ test("a category and a course of the administration, in every tab, have no WCAG 
 test("the participants, the grades, the progress and the editor of the content of a course, in every tab, have no WCAG 2.2 AA violations", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
-  const course = page.url().split("/courses/")[1]!;
+  const course = await firstCourse(page);
   for (const path of coursePages(course)) {
     const answer = await page.goto(path);
     if (answer?.status() === 404) continue;

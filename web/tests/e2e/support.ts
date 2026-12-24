@@ -115,12 +115,17 @@ export function self(page: Page): Promise<{ readonly id: string; readonly campus
   return read(page, "/identity/me");
 }
 
-/** Opens the first course of the catalogue; its id. */
+/**
+ * Opens the first course of the catalogue that is not given in a language of its own, or the first one when all are, and
+ * answers its id. The pages of a course given in a language speak it, whatever the one of who reads them.
+ */
 export async function firstCourse(page: Page): Promise<string> {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
-  return page.url().split("/courses/")[1]!;
+  const { campus } = await self(page);
+  const { items } = await read<{ readonly items: readonly { readonly id: string; readonly language_code: string | null }[] }>(page, `/courses/campuses/${campus}/catalogue`);
+  const course = items.find((one) => !one.language_code) ?? items[0];
+  expect(course, "the campus has a course").toBeDefined();
+  await page.goto(`/courses/${course!.id}`);
+  return course!.id;
 }
 
 /**
