@@ -110,6 +110,36 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
     }
 }
 
+/// A course module of each plugin with routes of its own: a link shown inside its page, and a folder with a folder in it.
+async fn plugins(site: &Site, admin: &str, section: &str) -> (String, String, String) {
+    let sites = format!(
+        "/api/v1/settings/scopes/{}/activity_link.embed_sites",
+        site.campus
+    );
+    let allowed = site
+        .call(
+            Method::PUT,
+            &sites,
+            Some(admin),
+            &[("if-match", "\"0\"")],
+            Some(json!({ "value": "video.example.org" })),
+        )
+        .await;
+    assert!(allowed.status.is_success(), "{}", allowed.body);
+    let place = format!("/activities/sections/{section}/course-modules");
+    let link = json!({
+        "type": "activity_link",
+        "title": "Lecture",
+        "settings": { "address": "https://video.example.org/1", "opens": "inside" },
+    });
+    let link = made(site, admin, &place, link).await;
+    let folder = json!({ "type": "activity_folder", "title": "Readings" });
+    let folder = made(site, admin, &place, folder).await;
+    let entries = format!("/activity_folder/folders/{folder}/entries");
+    let inside = made(site, admin, &entries, json!({ "name": "Unit 1" })).await;
+    (link, folder, inside)
+}
+
 /// A site with one of each thing the routes name, most of them the administrator's, and their ids by what the paths
 /// call them.
 #[allow(clippy::too_many_lines, reason = "one thing after another")]
@@ -141,6 +171,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         json!({ "type": "activities.file", "title": "Syllabus" }),
     )
     .await;
+    let (link, folder, inside) = plugins(site, admin, &section).await;
     let (file, upload) = uploaded(site, admin, "activities.material", b"syllabus").await;
     done(
         site,
@@ -399,6 +430,9 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         ("sections", section.clone()),
         ("section", section),
         ("course-modules", module),
+        ("links", link),
+        ("folders", folder),
+        ("entry", inside),
         ("exceptions", first(site, "activities", "exception").await),
         ("groups", group.clone()),
         ("group", group),

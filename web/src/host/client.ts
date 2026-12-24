@@ -58,6 +58,7 @@ export { SettingControl, type SettingControlProps } from "../features/admin/sett
 export { registerEditorExtension, type EditorButton, type EditorExtension } from "../features/editor/registry";
 export { translated } from "../features/editor/translated";
 export { EmptyState } from "../features/shell/EmptyState";
+export { ItemMenu, type ItemAction, type ItemMenuProps } from "../features/shell/ItemMenu";
 export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
 export { useAction, type Action, type Ending } from "../features/shell/useAction";
 export { useRead, type Read } from "../features/shell/useRead";

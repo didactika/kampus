@@ -745,6 +745,109 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activity_folder/folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A folder as the caller finds it, by its course module: its files and folders by path */
+        get: operations["get_activity_folder_folders_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_folder/folders/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole folder in a ZIP file, when it is offered */
+        get: operations["get_activity_folder_folders_id_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_folder/folders/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a file sent to `activity_folder.files`, numbered when its name is taken, or a folder */
+        post: operations["post_activity_folder_folders_id_entries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_folder/folders/{id}/entries/{entry}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a file or a folder another path, with everything inside */
+        put: operations["put_activity_folder_folders_id_entries_entry"];
+        post?: never;
+        /** Delete a file, or a folder with everything inside */
+        delete: operations["delete_activity_folder_folders_id_entries_entry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_link/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A link as the caller finds it, by its course module: its address, its site and how it opens */
+        get: operations["get_activity_link_links_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_link/links/{id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The page that shows a link inside that of its activity, for a site the campus allows */
+        get: operations["get_activity_link_links_id_frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/agenda": {
         parameters: {
             query?: never;
@@ -2542,7 +2645,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** A signed link that reads the file for a few minutes */
+        /** A signed link that reads the file for a few minutes; with `download=true`, one that always saves it */
         post: operations["post_files_files_id_url"];
         delete?: never;
         options?: never;
@@ -5619,6 +5722,67 @@ export type components = {
         AccountKind: "person" | "service";
         /** @description The status of an account, a state machine. */
         AccountStatus: "invited" | "pending_confirmation" | "active" | "suspended" | "deleted";
+        /** @description Whether a folder is sent whole in one file. */
+        ActivityFolderArchive: "offered" | "off" | "too_large";
+        /** @description A file or a folder inside. */
+        ActivityFolderEntry: {
+            /**
+             * Format: date-time
+             * @description When it was added.
+             */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The file; none for a folder.
+             */
+            file: string | null;
+            /**
+             * Format: uuid
+             * @description The entry.
+             */
+            id: string;
+            /** @description The media type of the file. */
+            media_type: string | null;
+            /** @description Where it is: its name after those of the folders it is in, such as `Unit 1/Reading.pdf`. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The size of the file, in bytes.
+             */
+            size: number | null;
+        };
+        /** @description A folder as a person finds it. */
+        ActivityFolderFolder: {
+            /** @description Whether it is sent whole in one file. */
+            archive: components["schemas"]["ActivityFolderArchive"];
+            /** @description Its files and folders, by path. */
+            entries: components["schemas"]["ActivityFolderEntry"][];
+            /** @description Whether its folders come open. */
+            expanded: boolean;
+            /** @description Whether the person keeps its files. */
+            manages: boolean;
+            /**
+             * Format: int64
+             * @description The size of all its files, in bytes.
+             */
+            size: number;
+        };
+        /** @description A link as a person finds it. */
+        ActivityLinkLink: {
+            /** @description The address, whole. */
+            address: string;
+            /** @description How it opens for the person. */
+            opens: components["schemas"]["ActivityLinkOpens"];
+            /**
+             * @description Whether its teacher chose to show it inside the page and the campus does not allow that site: it opens in a new
+             *     tab instead. Only whoever builds the course is told.
+             */
+            refused: boolean;
+            /** @description The site it leads to, such as `example.org`; none for an address of mail or a telephone. */
+            site: string | null;
+        };
+        /** @description How a link opens. */
+        ActivityLinkOpens: "new_tab" | "same_tab" | "inside";
         /** @description The state of a person on a course module. */
         ActivityState: {
             /**
@@ -12862,6 +13026,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityType"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_folder_folders_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFolderFolder"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_folder_folders_id_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_folder_folders_id_entries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The file, sent to the area of folders; none for a folder.
+                     * @default null
+                     */
+                    file?: string | null;
+                    /**
+                     * @description The path of the folder it goes in, which is made when it is not there; the first level when it is empty.
+                     * @default
+                     */
+                    folder?: string;
+                    /**
+                     * @description The name of a new folder; for a file, the name it has here, or else its own.
+                     * @default null
+                     */
+                    name?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFolderEntry"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_folder_folders_id_entries_entry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                entry: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its new path, with its name at the end. */
+                    path: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_activity_folder_folders_id_entries_entry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                entry: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_link_links_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityLinkLink"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_link_links_id_frame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             /** @description A problem (RFC 9457) */

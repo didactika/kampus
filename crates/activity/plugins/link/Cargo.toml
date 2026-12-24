@@ -25,7 +25,7 @@
 #
 # @package   kampus-activity-link
 # @copyright 2026 Didactika
-# @author    unknown
+# @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 # @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 # @since     0.1.0
 #
@@ -64,6 +64,7 @@ axum.workspace = true
 http-body-util.workspace = true
 kampus-courses = { path = "../../../courses" }
 kampus-events = { path = "../../../events" }
+kampus-files = { path = "../../../files" }
 kampus-server = { path = "../../../server" }
 serde_json.workspace = true
 sqlx.workspace = true

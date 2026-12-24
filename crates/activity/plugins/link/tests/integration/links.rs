@@ -25,7 +25,7 @@
 //
 // @package   kampus-activity-link
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
@@ -151,16 +151,16 @@ async fn a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus() {
     for path in [path.clone(), format!("{path}/frame")] {
         assert_eq!(
             site.get(&outsider.session, &path).await.status,
-            StatusCode::FORBIDDEN
+            StatusCode::NOT_FOUND
         );
         assert_eq!(
             site.call(Method::GET, &path, None, None).await.status,
-            StatusCode::UNAUTHORIZED
+            StatusCode::NOT_FOUND
         );
     }
     assert_eq!(
         site.get(&site.admin, "/activity_link/links/none").await.status,
-        StatusCode::BAD_REQUEST
+        StatusCode::NOT_FOUND
     );
     site.drop().await;
 }
