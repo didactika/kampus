@@ -1,11 +1,11 @@
 {
-  "widget_catalogue.about": "Courses of the campus with search and filters",
+  "widget_catalogue.about": "{Courses.course:many} of the campus with search and filters",
   "widget_catalogue.choice.view.grid": "Cards",
   "widget_catalogue.choice.view.list": "List",
   "widget_catalogue.error.sizes": "Enter whole numbers from 1 to {max}, separated by commas, such as 5, 10, 200.",
-  "widget_catalogue.name": "Course catalogue",
+  "widget_catalogue.name": "{Courses.course} catalogue",
   "widget_catalogue.setting.heading": "Heading",
-  "widget_catalogue.setting.size": "Courses per page",
+  "widget_catalogue.setting.size": "{Courses.course:many} per page",
   "widget_catalogue.setting.sizes": "Page sizes offered (such as 5, 10, 200)",
   "widget_catalogue.setting.view": "View"
 }

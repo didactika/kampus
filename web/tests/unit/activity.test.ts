@@ -47,7 +47,7 @@ import { listed } from "../../src/features/course/course-data";
 import { WidgetBoundary, WidgetFailed } from "../../src/features/layouts/WidgetBoundary";
 import { EmptyState } from "../../src/features/shell/EmptyState";
 import type { ActivityPlugin, ActivityProps } from "../../src/host/activity";
-import EN from "../../src/i18n/strings/en.json";
+import { TEXTS as EN } from "../../src/i18n/generated/en";
 import { translatorOf } from "../../src/i18n/translator";
 
 const t = translatorOf("en", { ...EN, "activity_poll.voted.condition": "Vote at least {times} times." });

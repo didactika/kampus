@@ -22,7 +22,7 @@ extends:
 
 | Field | Value |
 | --- | --- |
-| Actor | Anyone holding `customise.terms.manage` in the scope |
+| Actor | Anyone holding `customise.term.manage` in the scope |
 | Package | customise |
 | Goal | Use the organisation's own words (for example "programme" for course) in every language |
 | Type | Primary, real |
@@ -36,7 +36,7 @@ Messages refer to terms by code, so one rename is right in every sentence and gr
 
 ## Preconditions
 
-- The actor holds `customise.terms.manage` in the scope.
+- The actor holds `customise.term.manage` in the scope.
 
 ## Postconditions
 
@@ -48,7 +48,7 @@ Messages refer to terms by code, so one rename is right in every sentence and gr
 | Step | Actor | System |
 | --- | --- | --- |
 | 1 | Opens the terms of a scope | Shows each term with its forms and origin (RN-213) |
-| 2 | Enters the forms for a language and saves | Validates the forms the language needs and stores the override (RN-212) |
+| 2 | Enters the forms for a language and saves | Validates the forms, one, several and the gender where the language has it, and stores the override (RN-212); every text of the client uses it from then on |
 
 ## Alternative flows
 

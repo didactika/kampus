@@ -1,5 +1,5 @@
 {
-  "widget_course_grades.about": "Calificaciones del usuario en el curso",
+  "widget_course_grades.about": "Calificaciones del usuario en {courses.course:el}",
   "widget_course_grades.name": "Calificaciones",
   "widget_course_grades.setting.heading": "Título"
 }

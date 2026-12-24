@@ -2,7 +2,7 @@
   "notify.about": "Who may write to whom and how long messages are kept.",
   "notify.announce_message.job": "Notify a new message of a conversation",
   "notify.choice.messaging.campus": "Anyone of the campus",
-  "notify.choice.messaging.course": "People who share a course",
+  "notify.choice.messaging.course": "People who share {courses.course:a}",
   "notify.choice.messaging.nobody": "Nobody",
   "notify.defaults.manage.permission": "Set notification and messaging defaults",
   "notify.deliver.job": "Send the notifications by email and to devices",

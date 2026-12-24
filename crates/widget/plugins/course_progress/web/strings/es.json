@@ -1,5 +1,5 @@
 {
-  "widget_course_progress.about": "Progreso del usuario en el curso",
+  "widget_course_progress.about": "Progreso del usuario en {courses.course:el}",
   "widget_course_progress.name": "Progreso",
   "widget_course_progress.setting.heading": "Título"
 }

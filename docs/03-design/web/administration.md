@@ -61,6 +61,8 @@ The ways people join and sign in (registration by email, invitation, identity pr
 
 The theme of a scope sets its colours, typefaces, size, corners, density, motion and scheme with a live preview, and its brand: the logo, wide, shown at the head of every page and of every mail, and the mark, square, shown beside the name of the campus when it has no logo. Each is set for the scope and what is below it, and a scope that sets none shows the one above, or Kampus's.
 
+The terminology says what the campus calls a course, a category, a section, an activity or a material, for one and for several and, in the languages that have it, with its gender: every text of the client uses those words and agrees with them ("Asignatura creada").
+
 ## Courses
 
 The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level.

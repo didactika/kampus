@@ -35,24 +35,30 @@
 /**
  * The language of the request a server component renders, and its messages and formatters. Only the languages
  * installed on the site are spoken: the one of the profile of the person first, then the one of the browser, then the
- * default one of the campus. Moments are told in the time zone of the profile, in UTC without one; a component that
- * tells a moment to the person does it in the browser, which knows the time of their device.
+ * default one of the campus. What the campus renamed, such as its courses, is told with its words. Moments are told in the time zone of the profile, in UTC without one; a component that tells a moment to the
+ * person does it in the browser, which knows the time of their device.
  */
 
 import { headers } from "next/headers";
 import { cache } from "react";
 
 import { optional } from "../api/server";
-import type { Profile } from "../api/types";
+import type { Me, Profile, Term } from "../api/types";
 
 import { languageOf, matching, spokenOf, translator } from "./bundles";
-import { directionOf, formatsOf, textOr } from "./translator";
+import { directionOf, formatsOf, textOr, type Words } from "./translator";
 
 /** The profile of the person of the request; none when nobody is signed in. */
 const profile = () => optional<Profile | null>("/users/me/profile", null);
 
 /** The languages installed on the site and the default one of the campus. */
 const site = () => optional<{ readonly installed: readonly string[]; readonly default: string }>("/customise/languages", { installed: ["en"], default: "en" });
+
+/** The words a scope has of its own in a language; the others are those of the texts. */
+async function wordsOf(scope: string | undefined, language: string): Promise<Words> {
+  const terms = scope ? await optional<readonly Term[]>(`/customise/scopes/${scope}/terms?language=${language}`, []) : [];
+  return Object.fromEntries(terms.filter((term) => term.origin.from !== "declared").map(({ code, singular, plural, gender }) => [code, { singular, plural, gender: gender ?? null }]));
+}
 
 /** Whether this server knows a time zone. */
 function known(timeZone: string): boolean {
@@ -66,11 +72,12 @@ function known(timeZone: string): boolean {
 
 /** The language of the request, the languages it may be spoken in, its direction, its time zone and its messages. */
 export const requestI18n = cache(async () => {
-  const [person, campus, asked] = await Promise.all([profile(), site(), headers()]);
+  const [person, campus, account, asked] = await Promise.all([profile(), site(), optional<Me | null>("/identity/me", null), headers()]);
   const languages = spokenOf(campus.installed);
-  const own = person?.language_code ? matching(person.language_code, languages) : undefined;
-  const language = own ?? languageOf(asked.get("accept-language"), languages, campus.default);
-  const t = translator(language);
+  const spoken = (language: string | null | undefined) => (language ? matching(language, languages) : undefined);
+  const language = spoken(person?.language_code) ?? languageOf(asked.get("accept-language"), languages, campus.default);
+  const words = await wordsOf(account?.campus, language);
+  const t = translator(language, words);
   const timeZone = person?.time_zone && known(person.time_zone) ? person.time_zone : null;
-  return { language, languages, timeZone, direction: directionOf(language), t, or: (key: string, fallback: string) => textOr(t, key, fallback), ...formatsOf(language, timeZone ?? "UTC") };
+  return { language, languages, words, timeZone, direction: directionOf(language), t, or: (key: string, fallback: string) => textOr(t, key, fallback), ...formatsOf(language, timeZone ?? "UTC") };
 });

@@ -34,7 +34,7 @@ Module `kampus-customise` (level 2, [architecture](../03-design/architecture.md#
 
 | ID | Rule |
 | --- | --- |
-| RN-212 | Terms are declared by modules with grammatical forms (singular, plural, gender, article where the language needs it); messages refer to terms by code, so a renamed term is right in every sentence. |
+| RN-212 | Terms are declared by modules with grammatical forms (singular, plural and, where the language has it, gender); messages refer to terms by code and by the form the sentence needs, which the grammar of each language writes (articles, contractions, agreement), so a renamed term is right in every sentence. What the server says by itself, such as a mail, uses the declared words. |
 | RN-213 | Every customisation is resolved from the most specific scope up and returns its origin; a level may lock a kind for the levels below (as RN-165). |
 | RN-214 | Custom fields are typed (text, number, date, choice, multiple choice, boolean, file, reference to an account), validated on write, and stored as typed values with a foreign key to the field and owned through each module's link table, like files (RN-127), so there is no polymorphic owner. |
 | RN-215 | Custom field visibility and editing follow permissions (`customise.field.view`, `.edit`) per field; private fields never reach the API or exports of people without them. |

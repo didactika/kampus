@@ -39,7 +39,7 @@
  */
 
 import { BUNDLES } from "./generated/bundles";
-import { translatorOf, type Translate } from "./translator";
+import { translatorOf, type Translate, type Words } from "./translator";
 
 /**
  * The languages the client has texts for: every language with a file in a strings folder. A site speaks only those of
@@ -91,13 +91,21 @@ export function languageOf(acceptLanguage: string | null | undefined, spoken: re
   return spoken.includes(fallback) ? fallback : (spoken[0] ?? "en");
 }
 
+/** `gendersOf("es")`: the genders of the words of a language that others agree with, by its `grammar.*` texts; none in English. */
+export function gendersOf(language: string): readonly string[] {
+  const keys = Object.keys(BUNDLES[language]?.texts ?? {}).filter((key) => key.startsWith("grammar."));
+  const others = ["feminine", "neuter"].filter((gender) => keys.some((key) => key.split(".").includes(gender)));
+  return others.length ? ["masculine", ...others] : [];
+}
+
 const translators = new Map<string, Translate>();
 
-/** The messages of a language; those of English for a language the client has no texts for. */
-export function translator(language: string): Translate {
-  const known = translators.get(language);
+/** The messages of a language, with the words of a campus where it has its own; those of English for a language the client has no texts for. */
+export function translator(language: string, words: Words = {}): Translate {
+  const own = Object.keys(words).length > 0;
+  const known = own ? undefined : translators.get(language);
   if (known) return known;
-  const made = translatorOf(language, (BUNDLES[language] ?? BUNDLES["en"])?.texts ?? {});
-  translators.set(language, made);
+  const made = translatorOf(language, (BUNDLES[language] ?? BUNDLES["en"])?.texts ?? {}, words);
+  if (!own) translators.set(language, made);
   return made;
 }

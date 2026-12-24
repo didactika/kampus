@@ -174,3 +174,6 @@ export type JobDetail = Schema<"JobDetail">;
 export type JobType = Schema<"JobType">;
 /** When a task that repeats is done. */
 export type Schedule = Schema<"Schedule">;
+
+/** What a scope calls something of the campus, such as a course. */
+export type Term = Schema<"Term">;

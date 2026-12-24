@@ -102,7 +102,8 @@ for (const language of languages) {
   const lines = Object.entries({ ...english, ...own })
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, text]) => `  ${JSON.stringify(key)}: ${JSON.stringify(text)},`);
-  const missing = Object.keys(english).filter((key) => !(key in own)).sort();
+  // The grammar of a language is its own: it lacks nothing of that of another.
+  const missing = Object.keys(english).filter((key) => !(key in own) && !key.startsWith("grammar.")).sort();
   writeFileSync(
     path.join(generated, `${language}.ts`),
     `${header}

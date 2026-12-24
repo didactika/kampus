@@ -54,6 +54,56 @@ export function directionOf(language: string): "ltr" | "rtl" {
   return RIGHT_TO_LEFT.has(language) ? "rtl" : "ltr";
 }
 
+/** What a campus calls something of its own, such as a course: the word for one, for several and its gender. */
+export interface Word {
+  readonly singular: string;
+  readonly plural: string;
+  /** Its gender, in a language where the words around it agree with it. */
+  readonly gender?: string | null;
+}
+
+/** The words a campus uses in place of those of the texts, by the code of the term, such as `courses.course`. */
+export type Words = Readonly<Record<string, Word>>;
+
+/** A word a message names: `{courses.course}`, `{Courses.course}` with a capital, `{courses.course:a}` in a form, `{courses.course:many}` for several. */
+const NAMED = /\{(\w+(?:\.\w+)+)((?::\w+)*)\}/g;
+
+/**
+ * Puts in a text the words it names, each as the campus calls it or else as the texts of the module do
+ * (`<code>.term.one`, `.many` and `.gender`). A form is a text of the language with what goes around the word or agrees
+ * with it (`grammar.el`: "el {word}"), of its own for several, for a gender and for the words `grammar.sound` matches, in
+ * that order: `grammar.el.many.feminine`, `grammar.a.sound`.
+ */
+function named(text: string, texts: Texts, words: Words): string {
+  return text.replace(NAMED, (whole, asked: string, forms: string) => {
+    const code = asked.charAt(0).toLowerCase() + asked.slice(1);
+    const own = words[code];
+    const wanted = forms.split(":").filter(Boolean);
+    const many = wanted.includes("many");
+    const word = many ? (own?.plural ?? texts[`${code}.term.many`]) : (own?.singular ?? texts[`${code}.term.one`]);
+    if (word === undefined) return whole;
+    const form = wanted.find((one) => one !== "many");
+    const told = form ? inForm(form, word, many, own?.gender ?? texts[`${code}.term.gender`], texts) : word;
+    return asked.charAt(0) === code.charAt(0) ? told : told.charAt(0).toUpperCase() + told.slice(1);
+  });
+}
+
+/** A word in a form of the language: the text of the form that says the most about it. */
+function inForm(form: string, word: string, many: boolean, gender: string | undefined, texts: Texts): string {
+  const sound = texts["grammar.sound"];
+  const sounds = sound !== undefined && new RegExp(sound, "iu").test(word);
+  let key = `grammar.${form}`;
+  let text = texts[key] ?? "{word}";
+  for (const [part, holds] of [["many", many], [gender ?? "", Boolean(gender)], ["sound", sounds]] as const) {
+    if (!holds) continue;
+    const more = texts[`${key}.${part}`];
+    if (more === undefined) continue;
+    key = `${key}.${part}`;
+    text = more;
+  }
+  return text.replace("{word}", word);
+}
+
 /** What fills the `{name}` placeholders of a message. */
 export type Values = Readonly<Record<string, string | number>>;
 
@@ -64,14 +114,24 @@ export interface Translate {
 
 /**
  * The messages of a language: a key with no text shows as itself. When the values carry a count `n` and the key has
- * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used.
+ * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. What it
+ * names of the campus, such as its courses, is told with the words given (see `named`).
  */
-export function translatorOf(language: string, texts: Texts): Translate {
+export function translatorOf(language: string, texts: Texts, words: Words = {}): Translate {
   const rules = new Intl.PluralRules(language);
+  const told = new Map<string, string>();
+  /** The text of a key with the words it names, put in it once. */
+  const worded = (key: string): string | undefined => {
+    const text = texts[key];
+    if (text === undefined || !text.includes(".")) return text;
+    const known = told.get(key) ?? named(text, texts, words);
+    told.set(key, known);
+    return known;
+  };
   return (key, values = {}) => {
     const count = values["n"];
-    const plural = typeof count === "number" ? (texts[`${key}.${rules.select(count)}`] ?? texts[`${key}.other`]) : undefined;
-    const text = plural ?? texts[key] ?? key;
+    const plural = typeof count === "number" ? (worded(`${key}.${rules.select(count)}`) ?? worded(`${key}.other`)) : undefined;
+    const text = plural ?? worded(key) ?? key;
     return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
   };
 }

@@ -1,4 +1,4 @@
 {
-  "outline_sections.about": "The sections of the course in their order, each with its activities",
-  "outline_sections.name": "Sections"
+  "outline_sections.about": "The {courses.section:many} of the {courses.course} in their order, each with its {activities.activity:many}",
+  "outline_sections.name": "{Courses.section:many}"
 }

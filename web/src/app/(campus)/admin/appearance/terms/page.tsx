@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../../api/server";
 import { TermsEditor, type TermView } from "../../../../../features/admin/appearance/TermsEditor";
 import { signedInAccount } from "../../../../../features/session/current-account";
+import { gendersOf } from "../../../../../i18n/bundles";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The title of the page, in the language of the request. */
@@ -59,5 +60,5 @@ export default async function TermsPage({ searchParams }: TermsProps) {
   const language = typeof asked === "string" && languages.includes(asked) ? asked : own;
   const campus = (await signedInAccount()).campus;
   const terms = await optional<TermView[]>(`/customise/scopes/${campus}/terms?language=${language}`, []);
-  return <TermsEditor key={language} scope={campus} language={language} terms={terms} />;
+  return <TermsEditor key={language} scope={campus} language={language} genders={gendersOf(language)} terms={terms} />;
 }

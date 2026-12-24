@@ -37,7 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { completenessOf, languageOf, matching, spokenOf, translator } from "../../src/i18n/bundles";
+import { completenessOf, gendersOf, languageOf, matching, spokenOf, translator } from "../../src/i18n/bundles";
 import { BUNDLES } from "../../src/i18n/generated/bundles";
 import { directionOf, formatsOf, languageNameOf } from "../../src/i18n/translator";
 
@@ -83,12 +83,26 @@ describe("messages", () => {
 
   it("are complete in English and Spanish, and no language has a key English lacks", () => {
     for (const [language, { missing }] of Object.entries(BUNDLES)) expect(missing, language).toEqual([]);
-    expect(Object.keys(BUNDLES["es"]!.texts)).toEqual(Object.keys(BUNDLES["en"]!.texts));
+    // Each language has its own grammar.
+    const own = (key: string) => key.startsWith("grammar.") || key.endsWith(".term.gender");
+    expect(Object.keys(BUNDLES["es"]!.texts).filter((key) => !own(key))).toEqual(Object.keys(BUNDLES["en"]!.texts).filter((key) => !own(key)));
   });
 
   it("fill the same values in every language", () => {
     const values = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((found) => found[1]).sort();
     for (const [key, text] of Object.entries(BUNDLES["en"]!.texts)) expect(values(BUNDLES["es"]!.texts[key]!), key).toEqual(values(text));
+  });
+
+  it("name what a module declares with words and forms the language has", () => {
+    for (const [language, { texts }] of Object.entries(BUNDLES)) {
+      const broken = Object.entries(texts).filter(([, text]) =>
+        [...text.matchAll(/\{(\w+(?:\.\w+)+)((?::\w+)*)\}/g)].some(([, code, forms]) => {
+          const word = code!.charAt(0).toLowerCase() + code!.slice(1);
+          return texts[`${word}.term.one`] === undefined || texts[`${word}.term.many`] === undefined || forms!.split(":").some((form) => form && form !== "many" && texts[`grammar.${form}`] === undefined);
+        }),
+      );
+      expect(broken, language).toEqual([]);
+    }
   });
 
   it("choose the plural form of a count", () => {
@@ -109,5 +123,31 @@ describe("messages", () => {
     expect(day("2030-01-15T02:00:00Z")).toBe("Jan 14, 2030");
     expect(calendarDay("2030-01-15T00:00:00Z")).toBe("Jan 15, 2030");
     expect(relative("2030-01-15T00:00:00Z", Date.parse("2030-01-15T02:00:00Z"))).toBe("2 hours ago");
+  });
+});
+
+describe("the words of a campus", () => {
+  const subject = { "courses.course": { singular: "asignatura", plural: "asignaturas", gender: "feminine" } };
+
+  it("take the place of those of the texts, and what goes with them agrees", () => {
+    const [t, renamed] = [translator("es"), translator("es", subject)];
+    expect([t("admin.courses.course.made"), renamed("admin.courses.course.made")]).toEqual(["Curso creado.", "Asignatura creada."]);
+    expect([t("catalogue.all"), renamed("catalogue.all")]).toEqual(["Todos los cursos", "Todas las asignaturas"]);
+    expect([t("builder.back"), renamed("builder.back")]).toEqual(["Volver al curso", "Volver a la asignatura"]);
+    expect(renamed("catalogue.found", { n: 2 })).toBe("2 asignaturas");
+    expect(translator("es")("catalogue.all"), "nobody else reads them").toBe("Todos los cursos");
+  });
+
+  it("take the article their sound asks for", () => {
+    const calls = (singular: string) => translator("en", { "courses.course": { singular, plural: `${singular}s` } })("admin.people.where.course");
+    expect(["course", "assignment", "unit"].map(calls)).toEqual(["In a course", "In an assignment", "In a unit"]);
+    const room = { "courses.course": { singular: "aula", plural: "aulas", gender: "feminine" } };
+    expect(translator("es", room)("builder.back")).toBe("Volver al aula");
+    expect(translator("es", room)("catalogue.all")).toBe("Todas las aulas");
+  });
+
+  it("have a gender only where others agree with them", () => {
+    expect(gendersOf("es")).toEqual(["masculine", "feminine"]);
+    expect(gendersOf("en")).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
   "notify.about": "Quién puede escribir a quién y cuánto tiempo se conservan los mensajes.",
   "notify.announce_message.job": "Avisar de un mensaje nuevo de una conversación",
   "notify.choice.messaging.campus": "Cualquier persona del campus",
-  "notify.choice.messaging.course": "Personas que comparten un curso",
+  "notify.choice.messaging.course": "Personas que comparten {courses.course:un}",
   "notify.choice.messaging.nobody": "Nadie",
   "notify.defaults.manage.permission": "Fijar los valores de notificaciones y mensajería",
   "notify.deliver.job": "Enviar las notificaciones por correo y a los dispositivos",

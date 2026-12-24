@@ -42,6 +42,7 @@ import type { ReactNode } from "react";
 import { KampusThemeProvider, ToastProvider, type ScopeTheme } from "@kampus/ui";
 
 import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
+import type { Words } from "../../i18n/translator";
 import "../../plugins/icons.generated";
 
 /** The props of `Providers`. */
@@ -52,6 +53,8 @@ export interface ProvidersProps {
   readonly languages: readonly string[];
   /** The time zone of the profile of the person, when they chose one. */
   readonly timeZone: string | null;
+  /** The words of the campus. */
+  readonly words: Words;
   /** The theme of the scope of the page. */
   readonly theme: ScopeTheme;
   /** The page. */
@@ -65,10 +68,10 @@ function Toasts({ children }: { readonly children: ReactNode }) {
 }
 
 /** Wraps a page in its theme, its language and its toasts; the addresses of its buttons open with the router. */
-export function Providers({ language, languages, timeZone, theme, children }: ProvidersProps) {
+export function Providers({ language, languages, timeZone, words, theme, children }: ProvidersProps) {
   return (
     <KampusThemeProvider theme={theme} link={Link}>
-      <I18nProvider language={language} languages={languages} timeZone={timeZone}>
+      <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words}>
         <Toasts>{children}</Toasts>
       </I18nProvider>
     </KampusThemeProvider>

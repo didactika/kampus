@@ -1,4 +1,4 @@
 {
-  "outline_sections.about": "Las secciones del curso en su orden, cada una con sus actividades",
-  "outline_sections.name": "Secciones"
+  "outline_sections.about": "{Courses.section:el:many} {courses.course:del} en su orden, cada un{courses.section:o} con sus {activities.activity:many}",
+  "outline_sections.name": "{Courses.section:many}"
 }
