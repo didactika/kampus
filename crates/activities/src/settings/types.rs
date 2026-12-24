@@ -62,6 +62,13 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[
         summary: "A file to download",
         icon: "attach_file",
         features: &[feature::COPY, feature::FILES],
+        settings: &[ActivitySetting {
+            key: "display",
+            kind: ValueKind::Choice {
+                options: &["page", "download"],
+                default: "page",
+            },
+        }],
         ..ActivityTypeDeclaration::EMPTY
     },
 ];

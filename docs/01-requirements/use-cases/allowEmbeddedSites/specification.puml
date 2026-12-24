@@ -1,0 +1,17 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Choose the sites links may show inside a page" as uc {
+  state "Shows the list, empty from the start" as S1
+  state "Keeps the list; each link follows it the next time it is opened" as S2
+  [*] --> S1 : Opens the settings of the campus and finds the sites shown inside a page
+  S1 --> S2 : Writes a site per line, or a whole domain with *. before it, and saves
+  S2 --> [*]
+  state "Its links open in a new tab from then on" as A1
+  S2 --> A1 : A site is taken from the list
+  A1 --> S2
+}
+
+@enduml

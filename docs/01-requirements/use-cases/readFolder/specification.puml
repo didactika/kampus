@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Read a folder, or take it whole" as uc {
+  state "Shows its tree, open or closed as the teacher chose, with the type and size of each file" as S1
+  state "Checks again that they may read it and opens it with a link that ends in minutes" as S2
+  state "Sends one ZIP with the files in their folders, written as it is sent" as S3
+  [*] --> S1 : Opens the folder
+  S1 --> S2 : Presses a file
+  S2 --> S3 : Presses to download everything
+  S3 --> [*]
+  state "Does not offer it whole and says why; its files are opened one by one" as A1
+  S1 --> A1 : The folder weighs more than the campus sends at once
+  A1 --> S2
+  state "Says so" as A2
+  S1 --> A2 : The folder is empty
+  A2 --> [*]
+}
+
+@enduml

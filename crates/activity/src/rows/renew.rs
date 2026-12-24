@@ -79,6 +79,7 @@ impl Place<'_> {
         match column.holds {
             Holds::Course => Some(self.course),
             Holds::Known(kind) => known(kind),
+            Holds::File(_) => known(Identities::FILE),
             Holds::Author => known(Identities::ACCOUNT).or(self.actor),
             Holds::Campus => matches!(self.from, Origin::Here(..)).then_some(old),
             Holds::Value | Holds::Decimal | Holds::Row(_) => Some(old),
@@ -87,7 +88,7 @@ impl Place<'_> {
 }
 
 /// The identifier a column of a row holds.
-fn identifier(row: &Map<String, Value>, column: &str) -> Option<Uuid> {
+pub(super) fn identifier(row: &Map<String, Value>, column: &str) -> Option<Uuid> {
     row.get(column)?.as_str()?.parse().ok()
 }
 

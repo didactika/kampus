@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Keep the files of a folder" as uc {
+  state "Shows its tree with what may be done with each file and folder" as S1
+  state "Uploads each file, keeps it with its name, numbered when the name is taken, and shows it i" as S2
+  state "Changes it with everything inside, in one transaction" as S3
+  [*] --> S1 : Opens the folder
+  S1 --> S2 : Adds one or several files to a folder, or makes a folder
+  S2 --> S3 : Renames, moves or deletes a file or a folder
+  S3 --> [*]
+  state "Says which one and why, and keeps the others" as A1
+  S2 --> A1 : A file is too large, or does not fit in the space of the course
+  A1 --> S2
+  state "Refuses it and says so" as A2
+  S3 --> A2 : Something else has that name there
+  A2 --> S3
+  state "Refuses it" as A3
+  S3 --> A3 : A folder would go inside itself
+  A3 --> S3
+  state "Refuses it and says so" as A4
+  S2 --> A4 : The folder already holds 2,000 files and folders
+  A4 --> [*]
+}
+
+@enduml

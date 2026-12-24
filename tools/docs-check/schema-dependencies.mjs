@@ -34,7 +34,8 @@
 
 /**
  * Checks dependency rule 2 of the architecture on the data models: a foreign key may point only to a
- * table of the same module or of a module earlier in the module table of `architecture.md`.
+ * table of the same module or of a module earlier in the module table of `architecture.md`. A plugin comes after
+ * every module of that table, which does not list plugins.
  * Returns the list of problems found.
  */
 import fs from 'node:fs';
@@ -42,12 +43,21 @@ import path from 'node:path';
 
 const crateOf = { enrol: 'kampus-enrol', api: 'kampus-api' };
 
+/** The schemas of the plugins of the repository: the type and the name of each. */
+function pluginSchemas(root) {
+  const crates = path.join(root, 'crates');
+  const inside = (type) => path.join(crates, type, 'plugins');
+  const types = fs.readdirSync(crates).filter((type) => fs.existsSync(inside(type)));
+  return new Set(types.flatMap((type) => fs.readdirSync(inside(type)).map((name) => `${type}_${name}`)));
+}
+
 export function checkSchemaDependencies(root) {
   const design = path.join(root, 'docs/03-design');
   const dir = path.join(design, 'data-model');
   if (!fs.existsSync(dir)) return [];
   const order = [...fs.readFileSync(path.join(design, 'architecture.md'), 'utf8').matchAll(/^\| [^|]+ \| `(kampus-[a-z0-9-]+)` \|/gm)].map((m) => m[1]);
-  const rank = (schema) => order.indexOf(crateOf[schema] ?? `kampus-${schema}`);
+  const plugins = pluginSchemas(root);
+  const rank = (schema) => (plugins.has(schema) ? order.length : order.indexOf(crateOf[schema] ?? `kampus-${schema}`));
   const problems = [];
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'conventions.md')) {
     let schema = null;

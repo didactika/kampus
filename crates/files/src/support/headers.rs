@@ -51,6 +51,17 @@ pub fn disposition(name: &str, media_type: &str) -> String {
     } else {
         "inline"
     };
+    named(kind, name)
+}
+
+/// The `Content-Disposition` of what is always saved, with its name.
+#[must_use]
+pub fn attachment(name: &str) -> String {
+    named("attachment", name)
+}
+
+/// A disposition with a name.
+fn named(kind: &str, name: &str) -> String {
     let plain: String = name
         .chars()
         .map(|c| match c {

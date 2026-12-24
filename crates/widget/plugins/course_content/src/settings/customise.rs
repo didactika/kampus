@@ -46,7 +46,11 @@ pub const WIDGETS: &[WidgetDeclaration] = &[WidgetDeclaration {
     icon: "menu_book",
     single: true,
     required: true,
-    sizes: &[WidgetSize::fixed(COURSE_PAGE, Cells::new(8, 10))],
+    // Its height is that of the course, however long: what does not fit would be out of reach.
+    sizes: &[WidgetSize {
+        grows: true,
+        ..WidgetSize::fixed(COURSE_PAGE, Cells::new(8, 10))
+    }],
     settings: &[WidgetSetting {
         key: "collapsed",
         kind: ValueKind::Boolean { default: false },

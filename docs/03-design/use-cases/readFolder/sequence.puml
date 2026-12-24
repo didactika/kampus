@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Folder service" as svc
+database "materials schema + outbox" as db
+
+a -> api : Opens the folder
+api -> svc : request
+svc -> db : Shows its tree, open or closed as the teacher chose, with the type and size of each file
+a -> api : Presses a file
+api -> svc : request
+svc -> db : Checks again that they may read it and opens it with a link that ends in minutes
+a -> api : Presses to download everything
+api -> svc : request
+svc -> db : Sends one ZIP with the files in their folders, written as it is sent (RN-248)
+svc --> a : result
+@enduml
