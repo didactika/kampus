@@ -40,6 +40,7 @@
   "activity_choice.left.other": "{n} places left of {total}",
   "activity_choice.mine": "Your answer",
   "activity_choice.name": "Choice",
+  "activity_choice.names": "Everyone who sees the results also sees who chose each option.",
   "activity_choice.none": "Nobody is expected to answer this choice yet.",
   "activity_choice.none.found": "Nobody matches what was searched.",
   "activity_choice.nothing": "Has not answered",

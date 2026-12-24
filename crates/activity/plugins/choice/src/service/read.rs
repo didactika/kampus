@@ -129,6 +129,7 @@ impl Choices {
                 shown,
                 named: whose.reviews || (rules.named && shown == Shown::Shown),
                 people: (shown == Shown::Shown).then_some(people),
+                tell_names: rules.tells_names(),
             },
             reviews: whose.reviews,
             manages,

@@ -40,6 +40,7 @@
   "activity_choice.left.other": "Quedan {n} plazas de {total}",
   "activity_choice.mine": "Su respuesta",
   "activity_choice.name": "Consulta",
+  "activity_choice.names": "Quien ve los resultados ve también quién eligió cada opción.",
   "activity_choice.none": "Todavía no se espera la respuesta de nadie en esta consulta.",
   "activity_choice.none.found": "Nadie coincide con la búsqueda.",
   "activity_choice.nothing": "No ha respondido",

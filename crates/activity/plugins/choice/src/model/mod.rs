@@ -65,6 +65,8 @@ pub struct Results {
     pub named: bool,
     /// How many people chose, among those the caller may count; none when they are not shown.
     pub people: Option<i64>,
+    /// Whether whoever sees the results also sees who chose what, now or when they are shown.
+    pub tell_names: bool,
 }
 
 /// An option.

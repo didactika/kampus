@@ -92,10 +92,13 @@ async fn names_are_read_only_where_they_are_shown() {
     let monday = format!("/activity_choice/choices/{module}/options/{MONDAY}/people");
     let hidden = site.get(&people[0].session, &monday).await;
     assert_eq!((hidden.status, hidden.code()), (StatusCode::FORBIDDEN, "activity_choice.names_hidden"));
+    let told = async || read(&site, &module, &people[0].session).await["results"]["tell_names"].clone();
+    assert_eq!(told().await, false);
     let all = site.get(&site.admin, &monday).await.ok().body;
     assert_eq!(names(&all), ["ana", "bea", "cris"], "teachers read them always");
 
     site.change(&module, json!({ "settings": { "named": true } })).await.ok();
+    assert_eq!(told().await, true, "who chooses knows that their name is seen");
     let page = site.get(&people[0].session, &format!("{monday}?limit=2")).await.ok().body;
     assert_eq!((names(&page), &page["total"]), (vec!["ana", "bea"], &json!(3)));
     let next = format!("{monday}?limit=2&after={}", page["next"].as_str().unwrap());

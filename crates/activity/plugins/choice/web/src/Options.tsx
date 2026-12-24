@@ -156,6 +156,11 @@ export function Options({ module, title, choice }: OptionsProps) {
         </Stack>
       ) : null}
       <Stack spacing={0.5}>
+        {results.tell_names && choice.may_answer ? (
+          <Typography variant="body2" color="text.secondary">
+            {t("activity_choice.names")}
+          </Typography>
+        ) : null}
         {choice.answered_at ? (
           <Typography variant="body2" color="text.secondary" suppressHydrationWarning>
             {t(choice.by_other ? "activity_choice.when.other" : "activity_choice.when", { when: date(choice.answered_at) })}

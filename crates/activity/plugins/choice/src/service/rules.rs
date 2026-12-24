@@ -135,6 +135,11 @@ impl Rules {
         Ok(asked.into_iter().collect())
     }
 
+    /// Whether learners ever see who chose what.
+    pub(super) fn tells_names(&self) -> bool {
+        self.named && self.when != When::Never
+    }
+
     /// Whether a learner sees the results, given whether they have chosen, the moment and how many people did.
     pub(super) fn shown(&self, answered: bool, window: Window, people: i64) -> Shown {
         match self.when {
