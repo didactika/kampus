@@ -7917,7 +7917,7 @@
             ]
           },
           "installed_at": {
-            "description": "When it was installed.",
+            "description": "When it was installed; nothing while it waits to be.",
             "format": "date-time",
             "type": [
               "string",

@@ -9,12 +9,12 @@
   --
   {
     1. Uploads a package | [ Upload ]
-    2. Reads what it asks for and grants it | [ Install ]
+    2. Reads what it asks for and grants it | [ Accept and install ]
   }
   --
   <&warning> Not signed by a trusted publisher: 422 with the reason
   <&warning> Its tables cannot be made: nothing of them is left
   --
-  [ Install ] | [ Cancel ] | [ ? Help ]
+  [ Accept and install ] | [ Discard ] | [ ? Help ]
 }
 @endsalt

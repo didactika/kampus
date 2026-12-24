@@ -63,13 +63,25 @@ function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
-/** The keys of the settings a plugin declares: those of a scope carry its name, those of what it offers do not. */
+/**
+ * The keys of the settings a plugin declares: those of a scope carry its name, those of what it offers do not, and those
+ * of the rows of a list come after the key of the list.
+ */
 function settingsOf(plugin, code) {
   const folder = path.join(plugin, 'src', 'settings');
   if (!fs.existsSync(folder)) return [];
   return walk(folder).filter((f) => f.endsWith('.rs'))
-    .flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/\b(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{[\s\S]*?\bkey: "([a-z0-9_.]+)"/g)])
-    .map(([, key]) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
+    .flatMap((file) => {
+      const source = fs.readFileSync(file, 'utf8');
+      const above = [];
+      return [...source.matchAll(/^( *)(?:.*\b)?(?:SettingDeclaration|WidgetSetting|ActivitySetting) \{[\s\S]*?\bkey: (?:"([a-z0-9_.]+)"|([A-Z_]+))/gm)].flatMap(([, { length: depth }, written, constant]) => {
+        const key = written ?? new RegExp(`const ${constant}: &str = "([a-z0-9_.]+)"`).exec(source)?.[1];
+        while (above.length && above.at(-1).depth >= depth) above.pop();
+        above.push({ depth, key });
+        return key ? [above.map((one) => one.key).join('.')] : [];
+      });
+    })
+    .map((key) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
 }
 
 /** The packages of its own the web part of a plugin brings, and what is wrong with them. */
