@@ -41,7 +41,7 @@ use kampus_courses::CourseId;
 use kampus_module::strings::{FALLBACK, Strings};
 use kampus_module::{
     ActivityFuture, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
-    ModuleExport, ModuleImport, ModuleReset,
+    ModuleExport, ModuleImport, ModuleReset, PeopleExport, PeopleHooks, PeoplePart,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,10 @@ pub const HOOKS: CourseModuleHooks = CourseModuleHooks {
     reset: Some(reset),
     export: Some(export),
     import: Some(import),
+    people: Some(PeopleHooks {
+        export: export_grades,
+        import: import_grades,
+    }),
     ..CourseModuleHooks::NONE
 };
 
@@ -133,7 +137,7 @@ fn export(export: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
     Box::pin(async move {
         let records = export.services.service::<Records>()?;
         let items = records
-            .exported_items_in(export.conn, export.module, export.people)
+            .exported_items_in(export.conn, export.module)
             .await?;
         Ok(json!(items))
     })
@@ -148,10 +152,43 @@ fn import(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
             .into
             .services
             .service::<Records>()?
-            .import_items_in(import.into.conn, import.into.module, &items, import.identities)
+            .import_items_in(import.into.conn, import.into.module, &items)
             .await
     })
 }
+
+/// Takes a part of the grades people have on a course module out.
+fn export_grades(export: PeopleExport<'_>) -> ActivityFuture<'_, PeoplePart> {
+    Box::pin(async move {
+        let after = export
+            .after
+            .and_then(|after| serde_json::from_value(after.clone()).ok())
+            .unwrap_or((i32::MIN, Uuid::nil()));
+        export
+            .services
+            .service::<Records>()?
+            .exported_grades_in(export.conn, export.module, after)
+            .await
+    })
+}
+
+/// Brings a part of the grades of the people who are here in.
+fn import_grades(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
+    Box::pin(async move {
+        let grades: Vec<ExportedGrade> = serde_json::from_value(import.data.clone())
+            .map_err(|_| Error::validation("activities.export_unreadable", Vec::new()))?;
+        let module = ModuleId::from_uuid(import.into.module);
+        import
+            .into
+            .services
+            .service::<Records>()?
+            .import_grades_in(import.into.conn, module, &grades, import.identities)
+            .await
+    })
+}
+
+/// How many grades go in a part.
+const PART: i64 = 1_000;
 
 /// What a teacher sets on the record of a grade beyond what the course module says of it.
 #[derive(Debug, Serialize, Deserialize)]
@@ -170,14 +207,13 @@ struct ExportedItem {
     offset: Decimal,
     /// Hidden until then.
     hidden_until: Option<Timestamp>,
-    /// The grades people have; none when only what teachers prepared was taken out.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    grades: Vec<ExportedGrade>,
 }
 
 /// The grade of a person.
 #[derive(Debug, Serialize, Deserialize)]
 struct ExportedGrade {
+    /// The number of the grade in the type.
+    number: i32,
     /// The person.
     account: Uuid,
     /// The grade as given.
@@ -372,29 +408,20 @@ impl Records {
         self.queue_course_in(conn, course.id).await
     }
 
-    /// What teachers set on the records of a course module, with the grades people have when asked.
-    async fn exported_items_in(
-        &self,
-        conn: &mut PgConnection,
-        module: Uuid,
-        people: bool,
-    ) -> Result<Vec<ExportedItem>> {
+    /// What teachers set on the records of a course module.
+    async fn exported_items_in(&self, conn: &mut PgConnection, module: Uuid) -> Result<Vec<ExportedItem>> {
         let rows = sqlx::query(sql(format!(
             "select {RECORD_COLUMNS} from {} where course_module_id = $1 order by item_number",
             self.table("record")
         )))
         .bind(module)
-        .fetch_all(&mut *conn)
+        .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut items = Vec::new();
-        for found in rows.iter().map(record) {
-            let grades = if people {
-                self.exported_grades_in(&mut *conn, found.id).await?
-            } else {
-                Vec::new()
-            };
-            items.push(ExportedItem {
+        Ok(rows
+            .iter()
+            .map(record)
+            .map(|found| ExportedItem {
                 number: found.item_number.unwrap_or_default(),
                 pass: found.pass_grade,
                 weight: found.weight,
@@ -402,33 +429,40 @@ impl Records {
                 multiplier: found.multiplier,
                 offset: found.offset,
                 hidden_until: found.hidden_until,
-                grades,
-            });
-        }
-        Ok(items)
+            })
+            .collect())
     }
 
-    /// The grades of a record as they are taken out, each with the last feedback written with it.
+    /// A part of the grades on a course module as they are taken out, after that of a person on one of its records, each
+    /// with the last feedback written with it.
     async fn exported_grades_in(
         &self,
         conn: &mut PgConnection,
-        record: RecordId,
-    ) -> Result<Vec<ExportedGrade>> {
+        module: Uuid,
+        (number, account): (i32, Uuid),
+    ) -> Result<PeoplePart> {
         let rows = sqlx::query(sql(format!(
-            "select g.account_id, g.raw, g.\"final\", g.\"text\", g.overridden, g.excluded, e.feedback from {} g
+            "select r.item_number, g.account_id, g.raw, g.\"final\", g.\"text\", g.overridden, g.excluded, e.feedback from {} g
+             join {} r on r.id = g.record_id
              left join lateral (select feedback from {} e where e.record_id = g.record_id
                  and e.account_id = g.account_id order by e.\"at\" desc, e.id desc limit 1) e on true
-             where g.record_id = $1 order by g.account_id",
+             where r.course_module_id = $1 and (r.item_number, g.account_id) > ($2, $3)
+             order by r.item_number, g.account_id limit $4",
             self.table("grade"),
+            self.table("record"),
             self.table("entry")
         )))
-        .bind(record.as_uuid())
+        .bind(module)
+        .bind(number)
+        .bind(account)
+        .bind(PART)
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
+        let grades: Vec<ExportedGrade> = rows
             .iter()
             .map(|r| ExportedGrade {
+                number: r.get("item_number"),
                 account: r.get("account_id"),
                 raw: r.get("raw"),
                 counts: r.get("final"),
@@ -437,16 +471,21 @@ impl Records {
                 overridden: r.get("overridden"),
                 excluded: r.get("excluded"),
             })
-            .collect())
+            .collect();
+        let whole = i64::try_from(grades.len()).is_ok_and(|n| n == PART);
+        let next = grades.last().filter(|_| whole);
+        Ok(PeoplePart {
+            next: next.map(|last| json!((last.number, last.account))),
+            data: json!(grades),
+        })
     }
 
-    /// Sets what came with a course module on its records, and gives the people who are here their grades.
+    /// Sets what came with a course module on its records.
     async fn import_items_in(
         &self,
         conn: &mut PgConnection,
         module: Uuid,
         items: &[ExportedItem],
-        identities: &Identities,
     ) -> Result<()> {
         let module = ModuleId::from_uuid(module);
         let mut course = None;
@@ -470,8 +509,6 @@ impl Records {
             .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
-            self.import_grades_in(&mut *conn, record.id, &item.grades, identities)
-                .await?;
         }
         match course {
             Some(course) => self.queue_course_in(conn, course).await,
@@ -479,20 +516,30 @@ impl Records {
         }
     }
 
-    /// Writes the grades that came with a record, those of the people who are here, in two statements.
+    /// Writes grades that came after a course module, those of the people who are here and on the records it has, in two
+    /// statements.
     async fn import_grades_in(
         &self,
         conn: &mut PgConnection,
-        record: RecordId,
+        module: ModuleId,
         grades: &[ExportedGrade],
         identities: &Identities,
     ) -> Result<()> {
+        let records: Vec<(i32, Uuid, Uuid)> = sqlx::query_as(sql(format!(
+            "select item_number, id, course_id from {} where course_module_id = $1",
+            self.table("record")
+        )))
+        .bind(module.as_uuid())
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let of = |number| records.iter().find(|(n, ..)| *n == number).map(|(_, id, _)| *id);
         let rows: Vec<Value> = grades
             .iter()
             .filter_map(|grade| {
                 let account = identities.get(Identities::ACCOUNT, grade.account)?;
                 Some(json!({
-                    "id": Uuid::now_v7(), "account_id": account, "raw": grade.raw, "counts": grade.counts,
+                    "id": Uuid::now_v7(), "record_id": of(grade.number)?, "account_id": account, "raw": grade.raw, "counts": grade.counts,
                     "text": grade.text, "feedback": grade.feedback, "overridden": grade.overridden,
                     "excluded": grade.excluded,
                 }))
@@ -504,28 +551,30 @@ impl Records {
         let rows = json!(rows);
         sqlx::query(sql(format!(
             "insert into {} (record_id, account_id, raw, \"final\", \"text\", overridden, excluded)
-             select $1, r.account_id, r.raw, r.counts, r.\"text\", r.overridden, r.excluded
-             from jsonb_to_recordset($2) as r(account_id uuid, raw numeric, counts numeric, \"text\" text,
-                 overridden boolean, excluded boolean) order by r.account_id
+             select r.record_id, r.account_id, r.raw, r.counts, r.\"text\", r.overridden, r.excluded
+             from jsonb_to_recordset($1) as r(record_id uuid, account_id uuid, raw numeric, counts numeric, \"text\" text,
+                 overridden boolean, excluded boolean) order by r.record_id, r.account_id
              on conflict do nothing",
             self.table("grade")
         )))
-        .bind(record.as_uuid())
         .bind(&rows)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         sqlx::query(sql(format!(
             "insert into {} (id, record_id, account_id, raw, \"text\", feedback, source)
-             select r.id, $1, r.account_id, r.raw, r.\"text\", r.feedback, 'import'
-             from jsonb_to_recordset($2) as r(id uuid, account_id uuid, raw numeric, \"text\" text, feedback text)",
+             select r.id, r.record_id, r.account_id, r.raw, r.\"text\", r.feedback, 'import'
+             from jsonb_to_recordset($1) as r(id uuid, record_id uuid, account_id uuid, raw numeric, \"text\" text,
+                 feedback text)",
             self.table("entry")
         )))
-        .bind(record.as_uuid())
         .bind(&rows)
-        .execute(conn)
+        .execute(&mut *conn)
         .await
-        .map(drop)
-        .map_err(kampus_db::classify)
+        .map_err(kampus_db::classify)?;
+        match records.first() {
+            Some((_, _, course)) => self.queue_course_in(conn, CourseId::from_uuid(*course)).await,
+            None => Ok(()),
+        }
     }
 }

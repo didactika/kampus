@@ -293,7 +293,7 @@ async fn grades_come_back_with_the_people_who_are_here() {
         (false, true, None),
     ] {
         let out = activities
-            .export_module(&w.admin, made.id, people, services)
+            .export_module(&w.admin, made.id, services)
             .await
             .unwrap();
         let mut here = Identities::default();
@@ -304,6 +304,21 @@ async fn grades_come_back_with_the_people_who_are_here() {
             .import_module(&w.admin, (made.section, Place::Last), &out, &mut here, services)
             .await
             .unwrap();
+        let mut after = None;
+        while people {
+            let part = activities
+                .export_people(&w.admin, made.id, after.as_ref(), services)
+                .await
+                .unwrap();
+            activities
+                .import_people(&w.admin, back.id, &part, &mut here, services)
+                .await
+                .unwrap();
+            after = part.next;
+            if after.is_none() {
+                break;
+            }
+        }
         let record = w.items(&back).await.remove(0);
         assert_eq!(w.mark(&record).await, expected, "{people} {known}");
     }
