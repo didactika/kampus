@@ -373,6 +373,7 @@ const PICTURES: readonly Picture[] = [
           <Row key={title} icon="folder" title={title} meta={`${index + 2} activities`} marked={index === 1} actions={<OrderButtons index={index} count={3} onMove={nothing} labels={{ up: `Move ${title} up`, down: `Move ${title} down` }} />} />
         ))}
         <Row icon="error" tone="error" title="Solutions" meta="Could not be read" />
+        <Row icon="folder" title="Mixtures of more than two substances" status={<StatusBadge label="Draft" tone="neutral" />} meta="No activities" />
       </RowList>
     ),
   },
