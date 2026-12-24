@@ -13,5 +13,9 @@
   "outline": [
     "outline_sections"
   ],
-  "activity": []
+  "activity": [
+    "activity_folder",
+    "activity_label",
+    "activity_link"
+  ]
 }
