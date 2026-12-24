@@ -237,6 +237,73 @@ pub(super) enum Fixed {
     Text(String),
 }
 
+/// What a value that is not there was in the plugin, where nothing, no, zero and an empty text are different things.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Absent {
+    /// Nobody said it: any of them when the value may not be there.
+    #[default]
+    Unsaid,
+    /// It is always there.
+    Never,
+    /// `null`.
+    Null,
+    /// `false`.
+    False,
+    /// Zero, or an empty text.
+    Zero,
+    /// More than one of them.
+    Several,
+}
+
+impl Absent {
+    /// What stands for the absence in a place that holds one value or another one.
+    pub(super) fn or(self, other: Self) -> Self {
+        match (self, other) {
+            (a, b) if a == b => a,
+            (Self::Never, known) | (known, Self::Never) => known,
+            _ => Self::Several,
+        }
+    }
+
+    /// Whether a place that had this for the absence of its value may be given one that had `value`.
+    pub(super) fn takes(self, value: Self) -> bool {
+        value == Self::Never || value == self || self == Self::Several
+    }
+}
+
+/// What is known of a value besides its type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct Seen {
+    /// What it was when it was not there.
+    pub(super) absent: Absent,
+    /// Whether the plugin had it with this very type, and not as a text that says it.
+    pub(super) exact: bool,
+    /// Whether the keys of the list are the identifiers of its rows.
+    pub(super) keyed: bool,
+    /// Whether nobody else holds the row, or those of the list.
+    pub(super) lone: bool,
+}
+
+impl Seen {
+    /// A value that is always there with its type.
+    pub(super) const EXACT: Self = Self {
+        absent: Absent::Never,
+        exact: true,
+        keyed: false,
+        lone: false,
+    };
+
+    /// What is known of a place that holds one value or another one.
+    pub(super) fn or(self, other: Self) -> Self {
+        Self {
+            absent: self.absent.or(other.absent),
+            exact: self.exact && other.exact,
+            keyed: self.keyed && other.keyed,
+            lone: self.lone && other.lone,
+        }
+    }
+}
+
 /// A value, as code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Code {
@@ -254,6 +321,8 @@ pub(super) struct Code {
     pub(super) fixed: Option<Fixed>,
     /// The course a scope is of.
     pub(super) course: Option<Box<Code>>,
+    /// What is known of it besides its type.
+    seen: Seen,
 }
 
 impl Code {
@@ -267,6 +336,7 @@ impl Code {
             contrary: None,
             fixed: None,
             course: None,
+            seen: Seen::default(),
         }
     }
 
@@ -298,6 +368,7 @@ impl Code {
     pub(super) fn condition(text: impl Into<String>, contrary: impl Into<String>) -> Self {
         Self {
             contrary: Some(contrary.into()),
+            seen: Seen::EXACT,
             ..Self::operation(text, Ty::Bool)
         }
     }
@@ -310,10 +381,45 @@ impl Code {
             Fixed::Int(value) => (crate::write::text::whole(value), Ty::Int),
             Fixed::Text(text) => (format!("{text:?}"), Ty::Text),
         };
+        let absent = if ty == Ty::Null { Absent::Null } else { Absent::Never };
         Self {
             fixed: Some(value),
+            seen: Seen {
+                absent,
+                ..Seen::EXACT
+            },
             ..Self::lent(text, ty)
         }
+    }
+
+    /// It, with what is known of it.
+    pub(super) fn with(self, seen: Seen) -> Self {
+        Self { seen, ..self }
+    }
+
+    /// It, with what it was when it was not there.
+    pub(super) fn missing(self, absent: Absent) -> Self {
+        let seen = Seen { absent, ..self.seen };
+        self.with(seen)
+    }
+
+    /// It, with the very type the plugin had.
+    pub(super) fn exact(self) -> Self {
+        let seen = Seen {
+            exact: true,
+            ..self.seen
+        };
+        self.with(seen)
+    }
+
+    /// What is known of it besides its type.
+    pub(super) fn seen(&self) -> Seen {
+        let absent = match (self.seen.absent, &self.ty) {
+            (Absent::Unsaid, Ty::Opt(_) | Ty::Null | Ty::Json | Ty::Unknown) => Absent::Several,
+            (Absent::Unsaid, _) => Absent::Never,
+            (known, _) => known,
+        };
+        Seen { absent, ..self.seen }
     }
 
     /// It beside an operator or before a dot.
@@ -362,11 +468,44 @@ impl Code {
     }
 }
 
+/// The type of a value in the plugin, where an identifier and an instant were numbers; none when it was not a simple one.
+pub(super) const fn simple(ty: &Ty) -> Option<Ty> {
+    match ty {
+        Ty::Int | Ty::Uuid | Ty::Instant => Some(Ty::Int),
+        Ty::Text => Some(Ty::Text),
+        Ty::Decimal => Some(Ty::Decimal),
+        Ty::Bool => Some(Ty::Bool),
+        _ => None,
+    }
+}
+
 /// A value of a type, from one of another when that is certain; why not, when it is not.
 pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
     if value.ty == *wanted {
         return Ok(value.clone());
     }
+    let done = changed(value, wanted)?;
+    let seen = value.seen();
+    let absent = match (&value.ty, &value.fixed) {
+        (Ty::Bool, _) if done.text == "None" => Absent::False,
+        (Ty::Int, _) if done.text == "None" => Absent::Zero,
+        _ => seen.absent,
+    };
+    let inner = |ty: &Ty| match ty {
+        Ty::Opt(inner) => simple(inner),
+        other => simple(other),
+    };
+    let same = value.ty == Ty::Null || inner(&value.ty) == inner(&done.ty);
+    Ok(done.with(Seen {
+        absent,
+        exact: seen.exact && same,
+        lone: seen.lone && value.how == How::Free,
+        ..seen
+    }))
+}
+
+/// A value of another type.
+fn changed(value: &Code, wanted: &Ty) -> Result<Code, String> {
     let done = |text: String| Ok(Code::free(text, wanted.clone()));
     match (&value.ty, wanted) {
         (Ty::Null, Ty::Opt(_)) => done("None".to_owned()),
@@ -385,11 +524,8 @@ pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
             done(format!("Some({})", inside.own()))
         }
         (Ty::Int, Ty::Bool) => match value.fixed {
-            Some(Fixed::Int(number)) => Ok(Code::fixed(Fixed::Bool(number != 0))),
-            _ => Ok(Code::condition(
-                format!("{} != 0", value.piece()),
-                format!("{} == 0", value.piece()),
-            )),
+            Some(Fixed::Int(number @ (0 | 1))) => Ok(Code::fixed(Fixed::Bool(number == 1))),
+            _ => Err("a number is kept where there is only yes or no now".to_owned()),
         },
         (Ty::Bool, Ty::Int) => match value.fixed {
             Some(Fixed::Bool(on)) => Ok(Code::fixed(Fixed::Int(i64::from(on)))),
