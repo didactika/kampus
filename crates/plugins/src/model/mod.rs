@@ -142,8 +142,10 @@ pub struct PluginInfo {
     pub name: BTreeMap<String, String>,
     /// What it does by language, as its name.
     pub about: BTreeMap<String, String>,
-    /// Its icon.
+    /// The drawing of its icon, when it was installed and brings one.
     pub icon: Option<Icon>,
+    /// The name of its icon in the set of the client, or among those its code brings; none for one that was installed.
+    pub symbol: Option<String>,
 }
 
 /// Something a plugin asks for.

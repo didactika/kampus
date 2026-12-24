@@ -36,7 +36,9 @@
 
 /** The settings a course module keeps for its type, each with the field of its kind, in groups. */
 
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import { useId } from "react";
 
@@ -53,12 +55,14 @@ export interface TypeSettingsProps {
   /** The scope of the course module, for the files inside its texts. */
   readonly scope: string;
   readonly values: Readonly<Record<string, unknown>>;
+  /** What the course refused of them, by `settings.<key>`. */
+  readonly problems?: Readonly<Record<string, string>>;
   readonly onChange: (values: Readonly<Record<string, unknown>>) => void;
   readonly disabled: boolean;
 }
 
 /** `<TypeSettings type={type} scope={module.scope} values={settings} onChange={set} disabled={busy} />` */
-export function TypeSettings({ type, scope, values, onChange, disabled }: TypeSettingsProps) {
+export function TypeSettings({ type, scope, values, problems = {}, onChange, disabled }: TypeSettingsProps) {
   const { t } = useI18n();
   const id = useId();
   return groupsOf(type.settings).map((group) => (
@@ -75,6 +79,33 @@ export function TypeSettings({ type, scope, values, onChange, disabled }: TypeSe
         const ids = { name: `${id}-${setting.key}`, hint: `${id}-${setting.key}-hint` };
         const value = values[setting.key] ?? "";
         const problem = value === "" ? null : problemOf(setting, value);
+        const refused = problems[`settings.${setting.key}`];
+        const change = (next: unknown) => onChange({ ...values, [setting.key]: next });
+        const wrong =
+          problem && "max" in setting.kind ? ("min" in setting.kind ? t("admin.range", { min: setting.kind.min, max: setting.kind.max }) : t("admin.length", { max: setting.kind.max })) : refused;
+        const told = wrong ? (
+          <Typography variant="caption" color="error" role="alert">
+            {wrong}
+          </Typography>
+        ) : null;
+        // On or off is a switch with its name beside it, as those of every activity.
+        if (setting.kind.type === "boolean") {
+          return (
+            <Stack key={setting.key} spacing={0.5}>
+              <FormControlLabel
+                disabled={disabled}
+                control={<Switch checked={value === true} onChange={(event) => change(event.target.checked)} slotProps={{ input: { "aria-labelledby": ids.name, "aria-describedby": hint ? ids.hint : undefined } }} />}
+                label={<span id={ids.name}>{name}</span>}
+              />
+              {hint ? (
+                <Typography variant="body2" color="text.secondary" id={ids.hint}>
+                  {hint}
+                </Typography>
+              ) : null}
+              {told}
+            </Stack>
+          );
+        }
         return (
           <Stack key={setting.key} spacing={0.75}>
             <Typography variant="subtitle2" id={ids.name}>
@@ -88,20 +119,16 @@ export function TypeSettings({ type, scope, values, onChange, disabled }: TypeSe
             <SettingControl
               setting={{ key, kind: setting.kind, summary: name }}
               value={value}
-              onChange={(next) => onChange({ ...values, [setting.key]: next })}
+              onChange={change}
               disabled={disabled}
               labelledBy={ids.name}
               describedBy={hint ? ids.hint : ids.name}
-              invalid={problem !== null}
+              invalid={Boolean(wrong)}
               installed={{}}
               scope={scope}
               lines
             />
-            {problem && "max" in setting.kind ? (
-              <Typography variant="caption" color="error" role="alert">
-                {"min" in setting.kind ? t("admin.range", { min: setting.kind.min, max: setting.kind.max }) : t("admin.length", { max: setting.kind.max })}
-              </Typography>
-            ) : null}
+            {told}
           </Stack>
         );
       })}

@@ -104,17 +104,22 @@ pub(super) struct Rules {
 impl Rules {
     /// Those of a course module.
     pub(super) fn of(module: &Module) -> Self {
+        Self::written(&module.settings)
+    }
+
+    /// Those of some settings.
+    pub(super) fn written(settings: &BTreeMap<String, Value>) -> Self {
         let on = |key: &str, default| {
-            let value = module.settings.get(key).and_then(Value::as_bool);
+            let value = settings.get(key).and_then(Value::as_bool);
             value.unwrap_or(default)
         };
         Self {
-            options: options(&module.settings),
+            options: options(settings),
             several: on(SEVERAL, false),
             change: on(CHANGE, true),
             show_left: on(SHOW_LEFT, true),
             named: on(NAMED, false),
-            when: match module.settings.get(RESULTS).and_then(Value::as_str) {
+            when: match settings.get(RESULTS).and_then(Value::as_str) {
                 Some("never") => When::Never,
                 Some("after_closing") => When::AfterClosing,
                 Some("always") => When::Always,

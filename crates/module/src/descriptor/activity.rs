@@ -120,6 +120,8 @@ pub struct ModuleChange<'c> {
     pub title: &'c str,
     /// What its type keeps for it, as it stays after the change.
     pub settings: &'c BTreeMap<String, Value>,
+    /// What its type kept for it before the change; none for one that is not changed, as when it is added.
+    pub before: Option<&'c BTreeMap<String, Value>>,
     /// Who does it; none for the platform itself.
     pub actor: Option<Uuid>,
     /// The transaction.

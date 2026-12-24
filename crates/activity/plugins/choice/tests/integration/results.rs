@@ -38,7 +38,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::support::site::site;
-use super::world::{MONDAY, TUESDAY, choice, choose, learners, names, read};
+use super::world::{MONDAY, TUESDAY, choice, choose, choose_for, learners, names, read};
 
 /// Whether the results are shown and how many people the first option has.
 fn told(found: &Value) -> (&str, &Value) {
@@ -106,8 +106,11 @@ async fn names_are_read_only_where_they_are_shown() {
     let course = site.course("R2").await;
     let people = learners(&site, &course, &["ana", "bea", "cris"]).await;
     let module = choice(&site, &course, 0, json!({})).await;
+    let shown = choice(&site, &course, 0, json!({ "named": true })).await;
     for person in &people {
-        choose(&site, &module, &person.session, &[MONDAY]).await.ok();
+        for one in [&module, &shown] {
+            choose(&site, one, &person.session, &[MONDAY]).await.ok();
+        }
     }
     let monday = format!("/activity_choice/choices/{module}/options/{MONDAY}/people");
     let hidden = site.get(&people[0].session, &monday).await;
@@ -115,15 +118,17 @@ async fn names_are_read_only_where_they_are_shown() {
         (hidden.status, hidden.code()),
         (StatusCode::FORBIDDEN, "activity_choice.names_hidden")
     );
-    let told = async || read(&site, &module, &people[0].session).await["results"]["tell_names"].clone();
-    assert_eq!(told().await, false);
+    let told = async |one: &str| read(&site, one, &people[0].session).await["results"]["tell_names"].clone();
+    assert_eq!(told(&module).await, false);
     let all = site.get(&site.admin, &monday).await.ok().body;
     assert_eq!(names(&all), ["ana", "bea", "cris"], "teachers read them always");
 
-    site.change(&module, json!({ "settings": { "named": true } }))
-        .await
-        .ok();
-    assert_eq!(told().await, true, "who chooses knows that their name is seen");
+    assert_eq!(
+        told(&shown).await,
+        true,
+        "who chooses knows that their name is seen"
+    );
+    let monday = format!("/activity_choice/choices/{shown}/options/{MONDAY}/people");
     let page = site
         .get(&people[0].session, &format!("{monday}?limit=2"))
         .await
@@ -141,12 +146,74 @@ async fn names_are_read_only_where_they_are_shown() {
         .ok()
         .body;
     assert_eq!(names(&found), ["bea"]);
-    let unknown = format!("/activity_choice/choices/{module}/options/{module}/people");
+    let unknown = format!("/activity_choice/choices/{shown}/options/{shown}/people");
     let gone = site.get(&site.admin, &unknown).await;
     assert_eq!(
         (gone.status, gone.code()),
         (StatusCode::NOT_FOUND, "activity_choice.option_unknown")
     );
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn names_nobody_was_told_of_are_not_shown_later() {
+    let site = site().await;
+    let course = site.course("R4").await;
+    let lea = learners(&site, &course, &["lea"]).await.remove(0);
+    let refused = async |module: &str, settings: Value| {
+        let answer = site.change(module, json!({ "settings": settings })).await;
+        let field = answer.body["fields"][0]["field"].as_str().unwrap_or_default();
+        (answer.status.as_u16(), answer.code().to_owned(), field.to_owned())
+    };
+    let promised = |field: &str| (422, "activity_choice.names_promised".to_owned(), field.to_owned());
+
+    let plain = choice(&site, &course, 0, json!({})).await;
+    site.change(&plain, json!({ "settings": { "named": true } }))
+        .await
+        .ok();
+    site.change(&plain, json!({ "settings": { "named": false } }))
+        .await
+        .ok();
+    choose(&site, &plain, &lea.session, &[MONDAY]).await.ok();
+    assert_eq!(
+        refused(&plain, json!({ "named": true })).await,
+        promised("settings.named")
+    );
+    site.change(&plain, json!({ "settings": { "results": "always" } }))
+        .await
+        .ok();
+
+    let never = choice(&site, &course, 0, json!({ "named": true, "results": "never" })).await;
+    choose(&site, &never, &lea.session, &[MONDAY]).await.ok();
+    assert_eq!(
+        refused(&never, json!({ "results": "after_closing" })).await,
+        promised("settings.results")
+    );
+    site.change(
+        &never,
+        json!({ "settings": { "results": "always", "named": false } }),
+    )
+    .await
+    .ok();
+
+    let told = choice(&site, &course, 0, json!({ "named": true })).await;
+    choose(&site, &told, &lea.session, &[MONDAY]).await.ok();
+    site.change(&told, json!({ "settings": { "results": "always" } }))
+        .await
+        .ok();
+    site.change(&told, json!({ "settings": { "named": false } }))
+        .await
+        .ok();
+    assert_eq!(
+        refused(&told, json!({ "named": true })).await.0,
+        422,
+        "nor back again"
+    );
+
+    choose_for(&site, &plain, &site.admin, &[&lea], &[]).await.ok();
+    site.change(&plain, json!({ "settings": { "named": true } }))
+        .await
+        .ok();
     site.drop().await;
 }
 

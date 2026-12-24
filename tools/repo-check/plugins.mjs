@@ -42,7 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** What the web part of a plugin may import: itself, React, the design system, the API types and the host API. */
-const ALLOWED = [/^\.\.?\//, /^react$/, /^react-dom$/, /^@mui\/material(\/|$)/, /^next\/link$/, /^next\/image$/, /^@kampus\/ui$/, /^@kampus\/sdk$/, /^@kampus\/web\/host(\/(client|lists))?$/];
+const ALLOWED = [/^\.\.?\//, /^react$/, /^react-dom$/, /^@mui\/material(\/|$)/, /^next\/link$/, /^next\/image$/, /^next\/dynamic$/, /^@kampus\/ui$/, /^@kampus\/sdk$/, /^@kampus\/web\/host(\/(client|lists))?$/];
 
 /** What a plugin may not bring as a dependency of its own: two copies of these on one page do not know each other. */
 const SHARED = /^(react|react-dom|next|@mui\/.*|@emotion\/.*|@kampus\/.*)$/;
@@ -82,6 +82,13 @@ function settingsOf(plugin, code) {
       });
     })
     .map((key) => `setting.${key.startsWith(`${code}.`) ? key.slice(code.length + 1) : key}`);
+}
+
+/** Whether a file next to another works in the browser and comes with the page, not once it is shown. */
+function comesAtOnce(folder, source) {
+  const file = ['.tsx', '.ts'].map((ending) => path.join(folder, `${source}${ending}`)).find((one) => fs.existsSync(one));
+  const text = file ? fs.readFileSync(file, 'utf8') : '';
+  return /^\s*["']use client["'];/m.test(text) && !/from ["']next\/dynamic["']/.test(text);
 }
 
 /** The packages of its own the web part of a plugin brings, and what is wrong with them. */
@@ -148,6 +155,8 @@ export function checkPlugins(root) {
           if (!ALLOWED.some((rule) => rule.test(source)) && !brought.some((name) => source === name || source.startsWith(`${name}/`))) {
             problems.push(`${rel}: a plugin imports ${source}; it may use only @kampus/ui, @kampus/sdk, @kampus/web/host, its client and lists, and what it lists in the dependencies of its package`);
           }
+          // The pages of every type of activity know each of them, so what works in the browser would come with all of them.
+          if (type === 'activity' && !client && /^\.\//.test(source) && !/^\s*import type /.test(statement) && comesAtOnce(path.dirname(file), source)) problems.push(`${rel}: ${source} works in the browser; bring it with next/dynamic, so that it comes only to the page that shows it`);
           // A type is erased when it compiles, so a client component may read the types of the server host.
           if (client && source === '@kampus/web/host' && !/^\s*import type /.test(statement)) problems.push(`${rel}: a client component imports @kampus/web/host/client, never the server host`);
         }

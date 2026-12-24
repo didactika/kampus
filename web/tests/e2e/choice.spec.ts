@@ -109,6 +109,15 @@ test("a teacher sees who is missing, answers for them and takes the list away", 
   await lea.page.goto(address(module));
   await expect(lea.page.getByRole("radio", { name: "Friday" })).toBeChecked();
 
+  await page.goto(`${address(module)}/settings`);
+  const named = page.getByRole("switch", { name: tAccount("activity_choice.setting.named"), exact: true });
+  await named.check();
+  await page.getByRole("button", { name: tAccount("builder.module.save"), exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: tAccount("activity_choice.refused.names_promised") }).first(), "who answered was told otherwise").toBeVisible();
+  await expectAccessible(page);
+  await named.uncheck();
+
+  await page.goto(`${address(module)}/answers`);
   await row.getByRole("checkbox").check();
   await page.getByRole("button", { name: tAccount("activity_choice.remove") }).click();
   const asked = page.getByRole("dialog", { name: tAccount("activity_choice.remove.title", { n: 1 }) });

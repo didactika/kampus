@@ -41,8 +41,9 @@ use kampus_common::{Error, FieldError, Result};
 use kampus_db::Database;
 use uuid::Uuid;
 
-use super::rules::options;
+use super::rules::{Rules, options};
 use super::{sql, table};
+use crate::settings::activities::{NAMED, RESULTS};
 
 /// What people chose, which stays out of a copy. The options are settings, which go with the course module by themselves
 /// and keep their identifiers.
@@ -68,9 +69,49 @@ pub(crate) fn created(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {
     Box::pin(keep(change))
 }
 
-/// Keeps the options of a choice that changed.
+/// Keeps the options of a choice that changed, and what was told to whoever answered it.
 pub(crate) fn updated(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {
-    Box::pin(keep(change))
+    Box::pin(async move {
+        let mut change = change;
+        promised(&mut change).await?;
+        keep(change).await
+    })
+}
+
+/// Refuses that names begin to be told once somebody answered: they were told that the others would not see them. Whoever
+/// is answering now holds the row of an option, so none of them is missed.
+async fn promised(change: &mut ModuleChange<'_>) -> Result<()> {
+    let Some(before) = change.before.map(Rules::written) else {
+        return Ok(());
+    };
+    if before.tells_names() || !Rules::written(change.settings).tells_names() {
+        return Ok(());
+    }
+    let db = change.services.service::<Database>()?;
+    sqlx::query(sql(format!(
+        "select id from {} where course_module_id = $1 order by id for update",
+        table(&db, "option")
+    )))
+    .bind(change.module)
+    .execute(&mut *change.conn)
+    .await
+    .map_err(kampus_db::classify)?;
+    let answered: bool = sqlx::query_scalar(sql(format!(
+        "select exists (select 1 from {} where course_module_id = $1)",
+        table(&db, "answer")
+    )))
+    .bind(change.module)
+    .fetch_one(&mut *change.conn)
+    .await
+    .map_err(kampus_db::classify)?;
+    if !answered {
+        return Ok(());
+    }
+    let field = if before.named { RESULTS } else { NAMED };
+    Err(Error::validation(
+        "activity_choice.names_promised",
+        vec![FieldError::new(format!("settings.{field}"), "promised")],
+    ))
 }
 
 /// Leaves the options as the settings say. One that somebody chose is not taken away under them: whoever answers holds
@@ -82,7 +123,7 @@ async fn keep(change: ModuleChange<'_>) -> Result<()> {
     if written.iter().any(|option| option.text.trim().is_empty()) {
         return Err(Error::validation(
             "activity_choice.option_empty",
-            vec![FieldError::new("options", "required")],
+            vec![FieldError::new("settings.options", "required")],
         ));
     }
     let ids: Vec<Uuid> = written.iter().map(|option| option.id).collect();
