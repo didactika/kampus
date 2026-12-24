@@ -2,6 +2,8 @@
   "activities.activity.term": "Activity",
   "activities.activity.term.many": "activities",
   "activities.activity.term.one": "activity",
+  "activities.choice.file.display.download": "Only to download",
+  "activities.choice.file.display.page": "Shown in the page when possible",
   "activities.conditions.ignore.permission": "Open {activities.activity:many} whatever their conditions",
   "activities.conditions.manage.permission": "Set the conditions of {activities.activity:many}",
   "activities.conditions_changed.event": "The conditions to enter {activities.activity:a} or {courses.section:a} changed",
@@ -23,5 +25,7 @@
   "activities.name": "{Activities.activity:many}",
   "activities.page.type": "Page",
   "activities.purge.job": "Empty the recycle bin of what has been there long enough",
+  "activities.setting.file.display": "How it is offered",
+  "activities.setting.file.display.hint": "Pictures, sounds, videos and PDF documents may be shown in the page. The others are always downloaded.",
   "activities.setting.page.content": "Content"
 }
