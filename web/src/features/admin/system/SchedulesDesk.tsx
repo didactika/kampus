@@ -62,7 +62,7 @@ export interface SchedulesDeskProps {
 
 /** `<SchedulesDesk schedules={schedules} types={types} />` */
 export function SchedulesDesk({ schedules, types }: SchedulesDeskProps) {
-  const { t, language, date, relative } = useI18n();
+  const { t, language, timeZone, date, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true });
   const [changing, setChanging] = useState<Schedule | null>(null);
   const [running, setRunning] = useState<string | null>(null);
@@ -81,6 +81,8 @@ export function SchedulesDesk({ schedules, types }: SchedulesDeskProps) {
     if (cadence === "weekly") return t("admin.schedules.often.weekly", { day: weekdayName(language, weekday), time });
     return t("admin.schedules.often.custom", { rule });
   };
+  /** Whether the hour of a task is told by another clock than that of the reader, who sees by theirs when it is done next. */
+  const elsewhere = (schedule: Schedule) => schedule.time_zone !== timeZone && !["minutes", "hourly"].includes(repeatsOf(schedule.cron).cadence);
   const now = (schedule: Schedule) => {
     setRunning(schedule.id);
     void run(() => browserApi(`/tasks/schedules/${schedule.id}/run`, { method: "POST" }), { done: t("admin.schedules.running") }).then(() => setRunning(null));
@@ -99,7 +101,7 @@ export function SchedulesDesk({ schedules, types }: SchedulesDeskProps) {
                   <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
                     <span>{module(schedule)}</span>
                     <span>{often(schedule)}</span>
-                    {schedule.time_zone === "UTC" ? null : <span>{t("admin.schedules.zone.of", { zone: schedule.time_zone.replaceAll("_", " ") })}</span>}
+                    {elsewhere(schedule) ? <span>{t("admin.schedules.zone.of", { zone: schedule.time_zone.replaceAll("_", " ") })}</span> : null}
                     {schedule.enabled ? null : <StatusBadge label={t("admin.schedules.stopped")} tone="warning" />}
                   </Stack>
                   <span suppressHydrationWarning>
