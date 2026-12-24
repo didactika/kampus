@@ -51,8 +51,9 @@ The functions that are begun go first. For each one:
 1. The plugin passes its checks before anything changes; otherwise nothing starts, because a fault that was there would be laid on every answer.
 2. The assistant answers a unified diff. Each change is put where the lines it shows are, and not by its line numbers.
 3. The answer is refused without building it when it leaves `src`, `tests` and `web`, takes a file or a test away, adds no test, silences a lint or a test, or leaves the function waiting.
-4. The checks run. When all pass, the answer stays. When one fails, the plugin is put back as it was and the assistant is asked again, with what the check said.
-5. When the attempts end, the function waits as before. Its last answer and why it was refused are kept beside its package, in `<function>.refused.txt`.
+4. When no function of a file waits any more, its import of the helper `waiting` goes, and after the last function of the plugin the helper goes too: an answer does not have to.
+5. The checks run. When all pass, the answer stays. When one fails, the plugin is put back as it was and the assistant is asked again, with what the check said.
+6. When the attempts end, the function waits as before. Its last answer and why it was refused are kept beside its package, in `<function>.refused.txt`.
 
 A function that waits no more is not asked for again, so the command can be stopped and run as many times as needed, and what a person writes by hand counts the same.
 
@@ -69,3 +70,8 @@ The checks build and run what an assistant answers, and its answer comes from co
 | `src/work/patch.rs` | Reads a diff and puts it on the files |
 | `src/work/command.rs` | Runs a command with a limit of time, and stops all it started |
 | `src/work/place.rs` | Finds a function in a file |
+| `src/work/tidy.rs` | Takes out what only the functions that waited needed |
+
+## The proof
+
+`tests/fixtures/local_keys` is an invented cabinet of keys with two functions the converter leaves. `tests/fixtures/answers/local_keys` has an answer for each one. The tests convert it, finish it with a command that gives those answers and compare the result with `tests/expected/finished/local_keys`, which is a crate of the build: it is compiled, linted and tested with the workspace, and its own tests say what the plugin said in its own.

@@ -40,7 +40,9 @@ use std::time::Duration;
 
 use moodle2kampus::conversion::{Options, convert};
 use moodle2kampus::work::{Outcome, Package, Task, apply, finish};
+use moodle2kampus::write::{self, Files};
 
+use super::golden;
 use super::support::fixture;
 
 /// The file of the plugin of these tests.
@@ -252,4 +254,58 @@ fn a_plugin_that_does_not_pass_is_not_touched_and_a_command_has_a_limit() {
     assert!(failure.contains("It did not end in"), "{failure}");
     task.only = vec!["cabinet::another".to_owned()];
     assert_eq!(finish(&task, &mut |_| ()).unwrap().0.len(), 0);
+}
+
+#[test]
+fn the_support_of_what_waits_goes_with_the_last_function() {
+    let folder = tempfile::tempdir().unwrap();
+    let task = task(folder.path(), "cat ../answer.diff", &["true"]);
+    let file = format!("use crate::support::{{person, waiting}};\n\n{WAITS}");
+    std::fs::write(task.plugin.join(FILE), file).unwrap();
+    let support = "/// Who.\nfn person() {}\n\n/// Nothing yet.\n/// At all.\nfn waiting() {}\n\n/// More.\nfn more() {}\n";
+    std::fs::create_dir_all(task.plugin.join("src/support")).unwrap();
+    std::fs::write(task.plugin.join("src/support/mod.rs"), support).unwrap();
+    assert_eq!(ended(&task), Outcome::Now { attempt: 1 });
+    let read = |path: &str| std::fs::read_to_string(task.plugin.join(path)).unwrap();
+    assert!(read(FILE).starts_with("use crate::support::person;\n\nimpl Keys"));
+    assert_eq!(
+        read("src/support/mod.rs"),
+        "/// Who.\nfn person() {}\n\n/// More.\nfn more() {}\n"
+    );
+}
+
+#[test]
+fn a_plugin_is_finished_to_its_last_function() {
+    let folder = tempfile::tempdir().unwrap();
+    let options = Options {
+        write: write::Options {
+            kampus: "../../../../../..".to_owned(),
+            date: "2026-12-24".to_owned(),
+            ..write::Options::default()
+        },
+        ..Options::default()
+    };
+    let done = convert(&fixture("local_keys"), &options).unwrap();
+    let plugin = done.save(folder.path()).unwrap();
+    let answers = fixture("answers/local_keys").to_string_lossy().replace('\\', "/");
+    let name = r#"sed -n 's/^    "name": "\(.*\)",$/\1/p' | head -n 1"#;
+    let task = Task {
+        plugin: plugin.clone(),
+        work: folder.path().join("work"),
+        assistant: Some(format!("cat \"{answers}/$({name}).diff\"")),
+        checks: vec!["true".to_owned()],
+        only: Vec::new(),
+        attempts: 1,
+        limit: Duration::from_secs(20),
+    };
+    let ended = finish(&task, &mut |_| ()).unwrap();
+    let now = Outcome::Now { attempt: 1 };
+    let expected = ["cabinet::next_code", "cabinet::rooms_line"].map(|name| (name.to_owned(), now.clone()));
+    assert_eq!(ended.0, expected);
+    let mut files = Files::default();
+    for (path, text) in golden::kept(&plugin) {
+        assert!(!text.contains("waiting"), "{path}");
+        files.add(path, text);
+    }
+    golden::compare("finished/local_keys", &files);
 }
