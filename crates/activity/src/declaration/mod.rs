@@ -37,6 +37,6 @@
 pub use kampus_module::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
     ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
-    ModuleExport, ModuleImport, ModuleReset, OwnWork, ROW_ID, Reviewed, SummaryAsk, SummaryDeclaration,
-    ValueKind, feature,
+    ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks, PeoplePart, ROW_ID,
+    Reviewed, SummaryAsk, SummaryDeclaration, ValueKind, feature,
 };

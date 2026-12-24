@@ -44,5 +44,6 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod people;
 mod rows;
 mod types;

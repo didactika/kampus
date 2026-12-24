@@ -141,7 +141,8 @@ pub struct Exception {
 }
 
 /// The columns of an exception.
-const COLUMNS: &str = "id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
+pub(super) const COLUMNS: &str =
+    "id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
     time_limit_seconds, attempts, reason, version";
 
 /// An instant read from a nullable column.
@@ -163,7 +164,7 @@ fn values_of(row: &PgRow) -> Values {
 }
 
 /// An exception from its row.
-fn exception(row: &PgRow) -> Exception {
+pub(super) fn exception(row: &PgRow) -> Exception {
     let target = match row.get::<Option<uuid::Uuid>, _>("account_id") {
         Some(account) => Target::Person(PrincipalId::from_uuid(account)),
         None => Target::Group(GroupId::from_uuid(row.get("group_id"))),
@@ -411,6 +412,23 @@ impl Activities {
             .await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.exceptions_in(&mut conn, module).await
+    }
+
+    /// The exceptions of a course module for its groups, whoever asks.
+    pub(super) async fn group_exceptions_in(
+        &self,
+        conn: &mut PgConnection,
+        module: ModuleId,
+    ) -> Result<Vec<Exception>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where course_module_id = $1 and group_id is not null order by created_at, id",
+            self.table("exception")
+        )))
+        .bind(module.as_uuid())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows.iter().map(exception).collect())
     }
 
     /// The exceptions of a course module, whoever asks.

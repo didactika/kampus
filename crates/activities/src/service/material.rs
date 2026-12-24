@@ -42,7 +42,7 @@ use kampus_files::FileId;
 use kampus_module::{ServiceContext, feature};
 use sqlx::PgConnection;
 
-use super::content::{ContentPlace, contents};
+use super::content::contents;
 use super::lifecycle::Around;
 use super::principal;
 use crate::permissions::MODULE_MANAGE;
@@ -229,10 +229,8 @@ impl Activities {
         let (new, mut settings) = self
             .insert_module_in(&mut tx, (&target, declared), fields, place)
             .await?;
-        for (place, html) in contents(declared, &mut settings) {
-            let to = ContentPlace { module: new, place };
-            *html = self.copy_content_in(&mut tx, to, html).await?;
-        }
+        self.copy_contents_in(&mut tx, new, &mut contents(declared, &mut settings))
+            .await?;
         self.write_settings_in(&mut tx, new, &settings).await?;
         let created = self.stored_in(&mut tx, new, false).await?;
         if let Some(file) = file {

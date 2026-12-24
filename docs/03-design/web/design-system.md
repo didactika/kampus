@@ -138,6 +138,7 @@ A theme overrides any icon by name with the address of an image, drawn as a mask
 | Covers | `CoverArt`: an item without an image of its own gets a cover composed from the colour roles of the theme, chosen from its id (the same item always looks the same, neighbours differ), with an icon of its subject |
 | Welcome | The home opens with a band in the colours of the brand that greets the person and shows their figures at a glance (courses in progress, dates ahead and unread notifications), each a way into its page; whoever takes part in no course sees how much the catalogue holds |
 | Progress | `ProgressRing` for the whole (a course), a thin bar for its parts (a section) |
+| How many of a whole | `Tally`: a thin bar with its number beside it, one under another for the options of a question. One colour for all, since the length tells them apart and the text names them |
 | Wizards | A stepper and the step in a card, with Previous and Next at its foot |
 | Empty, loading and failure | Empty says why and what to do; loading shows the indicator; a failure says so, offers to try again, and leaves the frame working. Each area has its own (`error.tsx`, `loading.tsx`), a part of a page that is read on its own shows `Failure`, and a widget that fails leaves the others. A part the person may not see is left out; one that could not be read is never shown as empty |
 

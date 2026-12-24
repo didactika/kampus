@@ -44,7 +44,7 @@ import { roleName } from "../../../../../features/admin/roles/words";
 import { ParticipantsView } from "../../../../../features/course/participants/ParticipantsView";
 import { type GroupSetView, type GroupView, EVERYONE, type InstanceView, PARTICIPANT_TABS, peopleAddress, type PeoplePage, type RequestView } from "../../../../../features/course/participants/types";
 import { signedInAccount } from "../../../../../features/session/current-account";
-import { askedOf } from "../../../../../features/course/reports";
+import { askedOf } from "../../../../../features/lists/address";
 import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { requestI18n } from "../../../../../i18n/server";
 
