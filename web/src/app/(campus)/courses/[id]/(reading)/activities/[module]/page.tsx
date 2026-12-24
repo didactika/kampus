@@ -40,15 +40,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { optional } from "../../../../../../api/server";
-import type { CourseModule } from "../../../../../../api/types";
-import { ActivityFrame } from "../../../../../../features/course/activity/ActivityFrame";
-import { namesFor } from "../../../../../../features/course/activity/activity-data";
-import { NoteView } from "../../../../../../features/course/activity/NoteView";
-import { openActivity, TYPES } from "../../../../../../features/course/activity/open-activity";
-import { renderActivity } from "../../../../../../features/course/activity/render-activity";
-import { RequirementList } from "../../../../../../features/course/activity/RequirementList";
-import { requestI18n } from "../../../../../../i18n/server";
+import { optional } from "../../../../../../../api/server";
+import type { CourseModule } from "../../../../../../../api/types";
+import { ActivityFrame } from "../../../../../../../features/course/activity/ActivityFrame";
+import { namesFor } from "../../../../../../../features/course/activity/activity-data";
+import { NoteView } from "../../../../../../../features/course/activity/NoteView";
+import { openActivity, TYPES } from "../../../../../../../features/course/activity/open-activity";
+import { renderActivity } from "../../../../../../../features/course/activity/render-activity";
+import { RequirementList } from "../../../../../../../features/course/activity/RequirementList";
+import { requestI18n } from "../../../../../../../i18n/server";
 
 /** The props of the page of an activity. */
 interface ActivityViewProps {
