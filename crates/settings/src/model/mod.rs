@@ -42,6 +42,7 @@ use serde_json::Value;
 /// Where a resolved value came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "from", rename_all = "snake_case")]
+#[schemars(rename = "SettingOrigin")]
 pub enum Origin {
     /// No scope sets it: the declared default.
     Default,

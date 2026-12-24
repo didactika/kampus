@@ -46,9 +46,6 @@ export const STATE_TONES: Readonly<Record<string, StatusTone>> = {
   done_failed: "danger",
 };
 
-/** The icon of each type of activity; the module that declares a type adds its icon here. */
-export const TYPE_ICONS: Readonly<Record<string, string>> = { "activities.page": "description", "activities.file": "attach_file" };
-
 /** Whether a state counts as done. */
 export function isDone(state: string | undefined): boolean {
   return state === "done" || state === "done_passed";

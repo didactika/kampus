@@ -38,6 +38,7 @@
 use kampus_common::PLATFORM;
 use kampus_common::component::{self, Manifest, Problem, Registered};
 use kampus_db::ComponentRecord;
+use kampus_module::Module;
 
 use super::{adapters, registry};
 
@@ -71,13 +72,27 @@ impl BuildComponent {
 /// those modules define.
 #[must_use]
 pub fn plugin_types() -> Vec<&'static str> {
-    let mut types = vec!["cache", "storage", kampus_widget::TYPE, kampus_outline::TYPE];
+    let mut types = [adapters::PORTS, registry::TYPES].concat();
     types.extend(
         registry::MODULES
             .iter()
             .flat_map(|m| m.plugin_types.iter().copied()),
     );
     types
+}
+
+/// The type of a component among some, from its name: `<type>_<name>`.
+fn type_among(types: &[&'static str], name: &str) -> Option<&'static str> {
+    types
+        .iter()
+        .copied()
+        .find(|kind| name.strip_prefix(kind).is_some_and(|rest| rest.starts_with('_')))
+}
+
+/// The plugin type of a component of this build, from its name; none for a core module.
+#[must_use]
+pub fn plugin_type_of(name: &str) -> Option<&'static str> {
+    type_among(&plugin_types(), name)
 }
 
 /// Every component of this build: modules in dependency order, then adapters.
@@ -87,7 +102,7 @@ pub fn build() -> Vec<BuildComponent> {
     let mut found = Vec::new();
     for module in registry::MODULES {
         let name = module.manifest.component();
-        let plugin_type = types.iter().copied().find(|t| name.starts_with(&format!("{t}_")));
+        let plugin_type = type_among(&types, &name);
         found.push(BuildComponent {
             manifest: &module.manifest,
             kind: if plugin_type.is_some() { "plugin" } else { "module" },
@@ -96,24 +111,17 @@ pub fn build() -> Vec<BuildComponent> {
             schema: Some(module.name),
         });
     }
-    let ports = [
-        (
-            "cache",
-            adapters::CACHE.iter().map(|a| &a.manifest).collect::<Vec<_>>(),
-        ),
-        ("storage", adapters::STORAGE.iter().map(|a| &a.manifest).collect()),
-    ];
-    for (port, manifests) in ports {
-        for manifest in manifests {
-            found.push(BuildComponent {
-                manifest,
+    found.extend(
+        adapters::registrations()
+            .into_iter()
+            .map(|adapter| BuildComponent {
+                manifest: adapter.manifest,
                 kind: "adapter",
-                plugin_type: Some(port),
-                external: adapters::EXTERNAL.contains(&manifest.package),
+                plugin_type: Some(adapter.port),
+                external: adapters::EXTERNAL.contains(&adapter.manifest.package),
                 schema: None,
-            });
-        }
-    }
+            }),
+    );
     found
 }
 
@@ -142,8 +150,30 @@ pub fn problems(platform: &str) -> Vec<Problem> {
                 blocking: true,
             });
         }
+        found.extend(conformance(module).into_iter().map(|message| Problem {
+            component: module.name.to_owned(),
+            message,
+            blocking: true,
+        }));
     }
     found
+}
+
+/// What is wrong with a module for its type: the rules the crate of its type gives a plugin, and that a core module
+/// offers nothing only plugins do.
+#[must_use]
+pub fn conformance(module: &Module) -> Vec<String> {
+    match plugin_type_of(module.name) {
+        Some(kampus_widget::TYPE) => kampus_widget::conformance::problems(module),
+        Some(kampus_outline::TYPE) => kampus_outline::conformance::problems(module),
+        Some(kampus_activity::TYPE) => kampus_activity::conformance::problems(module),
+        Some(kampus_local::TYPE) => kampus_local::conformance::problems(module),
+        _ if module.widgets.is_empty() && module.outlines.is_empty() => Vec::new(),
+        _ => vec![format!(
+            "{} offers widgets or outlines, which only plugins of those types do",
+            module.name
+        )],
+    }
 }
 
 /// The components as the upgrade registers them: the platform first, which owns the steps of the

@@ -734,3 +734,41 @@ async fn the_profiles_there_were_are_found_by_name_after_the_upgrade() {
     assert_eq!(page.total, 1);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_group_has_people_of_its_campus_and_a_rule_only_when_it_was_given_one() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let group = w
+        .users
+        .create_group(&w.admin, w.category, "lab", "Laboratory", GroupKind::Manual)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.users.apply_rule(&w.admin, group).await).1,
+        "users.group_without_rule"
+    );
+    assert_eq!(
+        error(
+            w.users
+                .replace_members(group, kampus_users::Origin::Manual, &[ana])
+                .await
+        )
+        .1,
+        "users.origin_manual"
+    );
+    let platform = w.access.platform().await.unwrap().unwrap();
+    let elsewhere = w.access.create_scope(platform, ScopeKind::Campus).await.unwrap();
+    w.access.install_campus_roles(elsewhere).await.unwrap();
+    let foreign = w
+        .identity
+        .install_administrator(elsewhere, "eva@example.org", "eva", "a-long-and-quiet-river")
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.users.add_member(&w.admin, group, foreign).await).1,
+        "users.member_of_another_campus"
+    );
+    w.users.add_member(&w.admin, group, ana).await.unwrap();
+    w.drop().await;
+}

@@ -34,8 +34,9 @@
 
 /** A person opens what a course holds: a page with its text and a file, one after another. */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { test } from "./fixtures";
 import { expectAccessible, t } from "./support";
 
 const X = { "X-Kampus": "1" };
@@ -71,16 +72,16 @@ test("a page and a file of a course are opened from its content, and being seen 
     const file = await send(`/files/uploads/${upload.id}`, {});
     await send(`/activities/course-modules/${material.id}/file`, { file: file.id }, "put");
 
-    await page.goto(`/courses/${course}/modules/${text.id}`);
+    await page.goto(`/courses/${course}/activities/${text.id}`);
     await expect(page.getByRole("heading", { level: 1, name: `Reading ${stamp}` })).toBeVisible();
-    await expect(page.getByText("chapter one")).toBeVisible();
+    await expect(page.getByRole("main").getByText("chapter one")).toBeVisible();
     await expect(page.locator("main script")).toHaveCount(0);
     await expect.poll(async () => ((await (await page.request.get(`/api/v1/progress/courses/${course}/my-progress`)).json()) as { readonly course_module: string; readonly state: string }[]).find((p) => p.course_module === text.id)?.state ?? "not followed").toMatch(/^(done|not followed)$/);
     await expectAccessible(page);
 
     await page.getByRole("link", { name: t("activity.next", { name: `Syllabus ${stamp}` }) }).click();
     await expect(page.getByRole("heading", { level: 1, name: `Syllabus ${stamp}` })).toBeVisible();
-    await expect(page.getByText("syllabus.txt")).toBeVisible();
+    await expect(page.getByRole("main").getByText("syllabus.txt")).toBeVisible();
     const opened = page.waitForEvent("popup");
     await page.getByRole("button", { name: t("activity.file.open") }).click();
     await (await opened).close();
@@ -89,7 +90,7 @@ test("a page and a file of a course are opened from its content, and being seen 
     await page.goto(`/courses/${course}`);
     const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) });
     if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
-    await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/modules/${text.id}`);
+    await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
 
     // The section is given its own access in its editor, and it is taken away with its last condition.
     await page.goto(`/courses/${course}/content`);

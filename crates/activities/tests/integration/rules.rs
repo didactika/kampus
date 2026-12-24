@@ -403,25 +403,6 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         json!(""),
         "defaults fill what is left out"
     );
-    let unsafe_page = w
-        .activities
-        .create_module(
-            &w.admin,
-            w.second.id,
-            "activities.page",
-            page(
-                "Unsafe",
-                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
-            ),
-            Place::Last,
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        unsafe_page.settings["content"],
-        json!("<p>Read <strong>this</strong></p>"),
-        "rich text is sanitised as it is stored"
-    );
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));
     wrong.settings.insert("colour".to_owned(), json!("red"));
@@ -472,6 +453,30 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         w.activities.types().await.unwrap().len(),
         3,
         "the two of activities and the quiz"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn rich_text_of_a_course_module_is_sanitised_as_it_is_stored() {
+    let w = world().await;
+    let unsafe_page = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.second.id,
+            "activities.page",
+            page(
+                "Unsafe",
+                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
+            ),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        unsafe_page.settings["content"],
+        json!("<p>Read <strong>this</strong></p>")
     );
     w.drop().await;
 }
@@ -1022,5 +1027,54 @@ async fn course_modules_added_at_the_same_moment_get_a_place_each() {
         added.await.unwrap().unwrap();
     }
     assert_eq!(w.titles(&w.admin, &w.first).await.len(), 5);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again() {
+    let w = world().await;
+    let page = w.add_page(&w.first, "Kept").await;
+    let other = w.add_page(&w.first, "Free").await;
+    for module in [page.id, other.id] {
+        w.activities.delete_module(&w.admin, module).await.unwrap();
+    }
+    let schema = w.db.prefix().schema("activities");
+    let run = async |statements: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statements))
+            .execute(w.db.pool())
+            .await
+            .unwrap();
+    };
+    run(format!(
+        "create table {schema}.holder (module uuid references {schema}.course_module (id));
+         insert into {schema}.holder values ('{}');
+         update {schema}.bin_item set expires_at = now() - interval '1 hour'",
+        page.id
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!(
+        (purged.removed, purged.failed),
+        (1, 1),
+        "the one that fails does not hold the other"
+    );
+    let bin = w.activities.bin(&w.admin, w.course.id).await.unwrap();
+    assert_eq!(bin.len(), 1);
+    assert_eq!(bin[0].module, page.id);
+    assert_eq!(bin[0].error.as_deref(), Some("db.foreign_key_violation"));
+    let restored = w.activities.restore_module(&w.admin, page.id).await.unwrap();
+    assert_eq!(w.titles(&w.admin, &w.first).await, ["Kept"]);
+    w.activities.delete_module(&w.admin, restored.id).await.unwrap();
+    assert_eq!(
+        w.activities.bin(&w.admin, w.course.id).await.unwrap()[0].error,
+        None,
+        "deleted again, it starts anew"
+    );
+    run(format!(
+        "drop table {schema}.holder; update {schema}.bin_item set expires_at = now() - interval '1 hour'"
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!((purged.removed, purged.failed), (1, 0));
     w.drop().await;
 }

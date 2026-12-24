@@ -35,8 +35,9 @@
 
 /** The pages before signing in: recovering the access, activating an account, and the rules of a new password. */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { test } from "./fixtures";
 import { t } from "./support";
 
 test.use({ storageState: { cookies: [], origins: [] } });

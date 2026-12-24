@@ -34,23 +34,69 @@
 
 //! Tests of `kampus-common`: adapter.
 
-use kampus_common::adapter::{AdapterSettings, choose};
+use std::sync::Arc;
+
+use kampus_common::adapter::{Adapter, AdapterOption, AdapterSettings, OptionKind, open};
+use kampus_common::component::Manifest;
+
+/// The port of these tests.
+trait Bell: Send + Sync {
+    /// How it sounds.
+    fn sound(&self) -> String;
+}
+
+/// A bell that sounds as its adapter says.
+struct Sound(String);
+
+impl Bell for Sound {
+    fn sound(&self) -> String {
+        self.0.clone()
+    }
+}
+
+/// The adapters of the port.
+const ADAPTERS: &[Adapter<dyn Bell>] = &[
+    Adapter::new(Manifest::DEFAULTS, &["memory"], |_| {
+        Box::pin(async { Ok(Arc::new(Sound("quiet".to_owned())) as Arc<dyn Bell>) })
+    }),
+    Adapter::new(Manifest::DEFAULTS, &["brass", "bronze"], |settings| {
+        Box::pin(async move {
+            let sound = settings.option("tone").unwrap_or("deep").to_owned();
+            Ok(Arc::new(Sound(sound)) as Arc<dyn Bell>)
+        })
+    })
+    .with_options(&[AdapterOption::new("tone", OptionKind::Text, "Its tone").required()]),
+];
+
+#[tokio::test]
+async fn the_scheme_chooses_the_adapter_which_receives_its_options() {
+    let settings = AdapterSettings {
+        url: "Bronze://tower:6379".into(),
+        options: [("tone".to_owned(), "high".to_owned())].into(),
+        ..AdapterSettings::default()
+    };
+    assert_eq!(settings.location(), "tower:6379");
+    let bell = open(ADAPTERS, settings, "bell").await.unwrap();
+    assert_eq!(bell.sound(), "high");
+}
+
+#[tokio::test]
+async fn a_scheme_nobody_serves_is_refused_with_those_of_the_build() {
+    let unknown = AdapterSettings {
+        url: "glass://x".into(),
+        ..AdapterSettings::default()
+    };
+    let error = open(ADAPTERS, unknown, "bell").await.err().unwrap();
+    assert_eq!(error.code(), "bell.adapter_unknown");
+    assert!(error.to_string().contains("known=memory, brass, bronze"));
+    assert!(AdapterSettings::default().scheme().is_err());
+}
 
 #[test]
-fn the_scheme_chooses_the_adapter() {
-    let adapters = [("memory", &["memory"][..]), ("redis", &["redis", "valkey"][..])];
-    let settings = AdapterSettings {
-        url: "Valkey://cache:6379".into(),
-        ..AdapterSettings::default()
-    };
-    assert_eq!(settings.location(), "cache:6379");
-    assert_eq!(choose(&adapters, |a| a.1, &settings, "cache").unwrap().0, "redis");
-    let unknown = AdapterSettings {
-        url: "memcached://x".into(),
-        ..AdapterSettings::default()
-    };
-    let error = choose(&adapters, |a| a.1, &unknown, "cache").unwrap_err();
-    assert_eq!(error.code(), "cache.adapter_unknown");
-    assert!(error.to_string().contains("known=memory, redis, valkey"));
-    assert!(AdapterSettings::default().scheme().is_err());
+fn an_adapter_registers_what_it_serves_and_takes() {
+    let registration = ADAPTERS[1].registration("bell");
+    assert_eq!(registration.port, "bell");
+    assert_eq!(registration.schemes, ["brass", "bronze"]);
+    assert!(registration.options[0].required);
+    assert_eq!(ADAPTERS[0].registration("bell").options, []);
 }

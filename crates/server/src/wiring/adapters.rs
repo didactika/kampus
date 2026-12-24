@@ -33,7 +33,9 @@
 // ------------------------------------------------------------------------------
 
 //! The adapters of every port in this build, written by `tools/repo-check --fix` from
-//! `crates/*/adapters/*` and `crates/server/adapters.toml`. Do not edit by hand.
+//! `crates/*/adapters/*`. Do not edit by hand.
+
+use kampus_common::adapter::Registration;
 
 /// The cache adapters of this build.
 pub const CACHE: &[kampus_cache::Adapter] = &[kampus_cache_moka::ADAPTER, kampus_cache_redis::ADAPTER];
@@ -49,6 +51,21 @@ pub const SCAN: &[kampus_scan::Adapter] = &[kampus_scan_clamd::ADAPTER];
 
 /// The storage adapters of this build.
 pub const STORAGE: &[kampus_storage::Adapter] = &[kampus_storage_opendal::ADAPTER];
+
+/// The ports with adapters in this build.
+pub const PORTS: &[&str] = &["cache", "mail", "push", "scan", "storage"];
+
+/// What every adapter of this build registers, by port.
+#[must_use]
+pub fn registrations() -> Vec<Registration> {
+    let mut found = Vec::new();
+    found.extend(CACHE.iter().map(|a| a.registration("cache")));
+    found.extend(MAIL.iter().map(|a| a.registration("mail")));
+    found.extend(PUSH.iter().map(|a| a.registration("push")));
+    found.extend(SCAN.iter().map(|a| a.registration("scan")));
+    found.extend(STORAGE.iter().map(|a| a.registration("storage")));
+    found
+}
 
 /// The packages of the adapters that come from outside the repository.
 pub const EXTERNAL: &[&str] = &[];

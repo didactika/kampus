@@ -56,6 +56,7 @@ import { browserApi } from "../../../api/browser";
 import { isAbsent } from "../../../api/problem";
 import type { CourseModule } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { settingHint, settingName } from "../../../i18n/names";
 import { SettingControl } from "../../admin/settings/SettingControl";
 import { UploadField } from "../../files/UploadField";
 import { FormDialog } from "../../shell/FormDialog";
@@ -99,7 +100,7 @@ export interface ModuleDialogProps {
 
 /** `<ModuleDialog module={module} type={type} refer={…} onClose={close} onSaved={refresh} />` */
 export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDialogProps) {
-  const { t, or } = useI18n();
+  const { t } = useI18n();
   const { busy, run, problems, forget } = useAction({ otherwise: t("builder.failed") });
   const id = useId();
   const [tab, setTab] = useState<(typeof TABS)[number]>("general");
@@ -150,7 +151,8 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
 
   const shownRules = rules ?? required.data ?? null;
   const offered = type?.kind === "material" ? RULES.filter((r) => MATERIAL_RULES.includes(r)) : RULES;
-  const label = (key: string) => or(`${module?.type}.${key}`, key);
+  const label = (key: string) => settingName(t, `${module?.type}.${key}`, key);
+  const hint = (key: string) => settingHint(t, `${module?.type}.${key}`);
 
   return (
     <FormDialog open={module !== null} title={module ? t("builder.module.edit", { name: module.title }) : ""} submit={t("builder.module.save")} busy={busy} ready={Boolean(draft.title.trim())} maxWidth="md" onSubmit={() => void save()} onClose={onClose}>
@@ -163,7 +165,7 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
         {tab === "general" ? (
           <>
             <Typography variant="body2" color="text.secondary">
-              {type ? typeName(t, type) : module?.type}
+              {typeName(t, type)}
             </Typography>
             <TextField label={t("builder.module.title")} required width="long" value={draft.title} error={problems["title"]} onChange={(event) => (forget("title"), setDraft({ ...draft, title: event.target.value }))} />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -175,15 +177,21 @@ export function ModuleDialog({ module, type, refer, onClose, onSaved }: ModuleDi
                 <Typography variant="subtitle2" id={`${id}-${setting.key}`}>
                   {label(setting.key)}
                 </Typography>
+                {hint(setting.key) ? (
+                  <Typography variant="body2" color="text.secondary" id={`${id}-${setting.key}-hint`}>
+                    {hint(setting.key)}
+                  </Typography>
+                ) : null}
                 <SettingControl
                   setting={{ key: `${module?.type}.${setting.key}`, kind: setting.kind, summary: label(setting.key) }}
                   value={draft.settings[setting.key] ?? ""}
                   onChange={(value) => setDraft({ ...draft, settings: { ...draft.settings, [setting.key]: value } })}
                   disabled={busy}
                   labelledBy={`${id}-${setting.key}`}
-                  describedBy={`${id}-${setting.key}`}
+                  describedBy={hint(setting.key) ? `${id}-${setting.key}-hint` : `${id}-${setting.key}`}
                   invalid={false}
                   installed={{}}
+                  lines
                 />
               </Stack>
             ))}

@@ -4,6 +4,7 @@
   "privacy.data_purged.event": "Se purgaron los datos de una cuenta eliminada",
   "privacy.hold.manage.permission": "Gestionar retenciones legales",
   "privacy.hold_placed.event": "Se estableció una retención legal",
+  "privacy.name": "Privacidad",
   "privacy.policy.manage.permission": "Publicar políticas",
   "privacy.policy_accepted.event": "Una persona aceptó una política",
   "privacy.request.approve.permission": "Aprobar solicitudes de eliminación",

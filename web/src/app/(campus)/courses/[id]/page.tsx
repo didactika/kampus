@@ -45,7 +45,7 @@ import { notFound } from "next/navigation";
 import { isAbsent } from "../../../../api/problem";
 import { optional } from "../../../../api/server";
 import type { CourseWithOwners, Layout, Placement } from "../../../../api/types";
-import { courseData } from "../../../../features/course/course-data";
+import { courseData, listed } from "../../../../features/course/course-data";
 import { type Door, CourseDoor } from "../../../../features/course/CourseDoor";
 import { CourseHeader } from "../../../../features/course/CourseHeader";
 import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
@@ -106,16 +106,17 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const placements = layout?.placements.length ? layout.placements : DEFAULT_COURSE;
   // The content is presented by the outline the course chooses, or the standard one when it is not installed.
   const outline = OUTLINES[data.course.outline] ?? OUTLINES["outline_sections"];
+  const page = { ...data, modules: listed(data.modules) };
   const context = {
     campus: account.campus,
     course: data,
-    outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: data, collapsed, language }) : null),
+    outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: page, collapsed, language }) : null),
   };
   const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
   const widgets = await renderWidgets(placements, context, language, grid.row);
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={data.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} />
+      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={page.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} />
       {door ? <CourseDoor door={door} reading={data.course.guest} /> : null}
       <ArrangedPage
         scope={data.course.scope}

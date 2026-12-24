@@ -52,7 +52,8 @@ use sqlx::{PgConnection, Row};
 
 use crate::permissions::{CONDITIONS_IGNORE, CONDITIONS_MANAGE};
 use crate::{
-    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, Operator, Restricted, events, sql,
+    Activities, Availability, ConditionNode, Conditions, Module, ModuleId, Operator, Requirement, Restricted,
+    events, sql,
 };
 
 /// The most nodes a tree may have.
@@ -472,6 +473,69 @@ impl Activities {
             }
         }
         Ok(met)
+    }
+
+    /// Builds a node and its children with whether a person meets each, so they are told all they miss and not only
+    /// the first of it.
+    fn required<'a>(
+        &'a self,
+        node: &'a Stored,
+        tree: &'a Tree,
+        met: &'a HashMap<uuid::Uuid, bool>,
+        services: &'a ServiceContext,
+    ) -> Boxed<'a, Requirement> {
+        Box::pin(async move {
+            let params = match node.kind.as_deref().and_then(|code| self.condition_kind(code)) {
+                Some(kind) => {
+                    (kind.params)(ConditionRead {
+                        condition: node.id,
+                        services,
+                    })
+                    .await?
+                }
+                None => None,
+            };
+            let mut children = Vec::new();
+            for child in tree.of(node) {
+                children.push(self.required(child, tree, met, services).await?);
+            }
+            Ok(Requirement {
+                operator: node.operator,
+                children,
+                kind: node.kind.clone(),
+                params,
+                met: tree.holds(node, met) == Some(true),
+            })
+        })
+    }
+
+    /// What the actor must meet to open a course module they see: the tree on it, then those on its section
+    /// and on the sections above, each node with whether they meet it now. Empty when nothing restricts it.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` when the actor does not see the course module.
+    pub async fn requirements(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<Vec<Requirement>> {
+        let module = self.available_module(actor, id, services).await?;
+        let account = principal_of(actor).map_or_else(uuid::Uuid::nil, |p| p.as_uuid());
+        let above = self.courses.sections_above(&[module.section]).await?;
+        let targets: Vec<Restricted> = std::iter::once(Restricted::Module(module.id))
+            .chain(above.into_values().flatten().map(Restricted::Section))
+            .collect();
+        let trees = self.trees(&targets).await?;
+        let met = self.met_leaves(&trees, account, services).await?;
+        let mut found = Vec::new();
+        for target in targets {
+            if let Some(tree) = trees.get(&Self::root_of(target).1) {
+                found.push(self.required(&tree.root, tree, &met, services).await?);
+            }
+        }
+        Ok(found)
     }
 
     /// Whether the actor may open a course module: the conditions on it and on its section and the sections

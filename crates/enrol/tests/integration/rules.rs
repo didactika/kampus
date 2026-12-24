@@ -1042,3 +1042,250 @@ async fn a_person_is_enrolled_and_found_by_the_identifier_a_system_gives_the_enr
     );
     w.drop().await;
 }
+
+/// A moment some days from now.
+fn in_days(days: i64) -> Timestamp {
+    Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc() + time::Duration::days(days))
+}
+
+/// The problems of a refused result, as the field and the rule it breaks.
+fn problems<T: std::fmt::Debug>(result: Result<T>) -> Vec<String> {
+    result
+        .expect_err("the operation fails")
+        .fields()
+        .iter()
+        .map(|f| format!("{} {}", f.field, f.rule))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_way_in_takes_nobody_before_it_opens_after_it_closes_or_while_it_is_off() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let bea = w.person("bea@example.org").await;
+    let windows = [
+        ("Later", Some(in_days(1)), None, true, false),
+        ("Over", None, Some(in_days(-1)), true, false),
+        ("Off", None, None, false, false),
+        ("Asked later", Some(in_days(1)), None, true, true),
+    ];
+    for (name, open_from, open_until, enabled, requires_approval) in windows {
+        let closed = w
+            .enrol
+            .create_instance(
+                &w.admin,
+                w.course.id,
+                Method::SelfEnrol,
+                InstanceFields {
+                    open_from,
+                    open_until,
+                    enabled,
+                    requires_approval,
+                    ..w.fields(name, "learner")
+                },
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            error(w.enrol.self_enrol(&ana, closed.id, None, None, None).await),
+            (ErrorKind::Conflict, "enrol.instance_closed".to_owned()),
+            "{name}"
+        );
+    }
+    let open = w
+        .enrol
+        .create_instance(
+            &w.admin,
+            w.course.id,
+            Method::SelfEnrol,
+            InstanceFields {
+                open_from: Some(in_days(-1)),
+                open_until: Some(in_days(1)),
+                capacity: Some(1),
+                ..w.fields("Open", "learner")
+            },
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    w.enrol.self_enrol(&ana, open.id, None, None, None).await.unwrap();
+    assert_eq!(
+        error(w.enrol.self_enrol(&bea, open.id, None, None, None).await),
+        (ErrorKind::Conflict, "enrol.instance_full".to_owned())
+    );
+    let visitor = Actor::Visitor(w.campus);
+    assert_eq!(
+        error(w.enrol.self_enrol(&visitor, open.id, None, None, None).await).0,
+        ErrorKind::PermissionDenied
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_way_in_takes_only_what_its_method_has() {
+    let w = world().await;
+    let create = async |method: Method, fields: InstanceFields, key: Option<&str>, source| {
+        w.enrol
+            .create_instance(&w.admin, w.course.id, method, fields, key, source)
+            .await
+    };
+    let group = w
+        .users
+        .create_group(&w.admin, w.campus, "all", "Everyone", GroupKind::Manual)
+        .await
+        .unwrap();
+    let named = |name: &str| w.fields(name, "learner");
+    assert_eq!(
+        problems(create(Method::Manual, named("A"), Some("a-long-key"), Some(group)).await),
+        ["source system_group_only", "key self_only"]
+    );
+    assert_eq!(
+        problems(create(Method::SystemGroup, named("B"), None, None).await),
+        ["source required"]
+    );
+    assert_eq!(
+        problems(
+            create(
+                Method::Manual,
+                InstanceFields {
+                    role: None,
+                    ..named("C")
+                },
+                None,
+                None
+            )
+            .await
+        ),
+        ["role required"]
+    );
+    assert_eq!(
+        problems(
+            create(
+                Method::Guest,
+                InstanceFields {
+                    capacity: Some(3),
+                    requires_approval: true,
+                    ..named("D")
+                },
+                None,
+                None
+            )
+            .await
+        ),
+        ["capacity not_for_guests", "requires_approval not_for_guests"]
+    );
+    assert_eq!(
+        problems(
+            create(
+                Method::SelfEnrol,
+                InstanceFields {
+                    open_from: Some(in_days(2)),
+                    open_until: Some(in_days(1)),
+                    capacity: Some(0),
+                    default_days: Some(0),
+                    ..named(" ")
+                },
+                None,
+                None
+            )
+            .await
+        ),
+        [
+            "name required",
+            "open_until after_open_from",
+            "capacity positive",
+            "default_days positive"
+        ]
+    );
+    let manual = create(Method::Manual, named("By hand"), None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(create(Method::Manual, named("By hand"), None, None).await),
+        (ErrorKind::Conflict, "enrol.instance_name_taken".to_owned())
+    );
+    let ana = w.person("ana@example.org").await;
+    assert_eq!(
+        error(w.enrol.self_enrol(&ana, manual.id, None, None, None).await).1,
+        "enrol.method_not_self"
+    );
+    let own = create(Method::SelfEnrol, named("Own"), None, None).await.unwrap();
+    assert_eq!(
+        error(
+            w.enrol
+                .enrol(&w.admin, own.id, &[id(&ana)], Period::default())
+                .await
+        )
+        .1,
+        "enrol.method_not_manual"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_enrolment_ends_after_it_starts_and_is_for_people_of_the_campus() {
+    let w = world().await;
+    let manual = w
+        .enrol
+        .create_instance(
+            &w.admin,
+            w.course.id,
+            Method::Manual,
+            w.fields("Manual", "learner"),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let ana = id(&w.person("ana@example.org").await);
+    let enrol = async |account: PrincipalId, period: Period| {
+        w.enrol
+            .enrol(&w.admin, manual.id, &[account], period)
+            .await
+            .unwrap()
+            .remove(0)
+            .1
+    };
+    let backwards = Period {
+        starts_at: Some(in_days(2)),
+        ends_at: Some(in_days(1)),
+    };
+    assert_eq!(problems(enrol(ana, backwards).await), ["ends_at after_starts_at"]);
+    assert_eq!(
+        error(enrol(PrincipalId::generate(), Period::default()).await).1,
+        "enrol.account_invalid"
+    );
+    let enrolment = enrol(ana, Period::default()).await.unwrap();
+    let change = |ends_at| EnrolmentChange {
+        status: Status::Active,
+        starts_at: None,
+        ends_at: Some(ends_at),
+        reason: None,
+    };
+    assert_eq!(
+        problems(
+            w.enrol
+                .update_enrolment(&w.admin, enrolment, change(in_days(-3)), None)
+                .await
+        ),
+        ["ends_at after_starts_at"]
+    );
+    let read = w.enrol.enrolment(enrolment).await.unwrap().version;
+    w.enrol
+        .update_enrolment(&w.admin, enrolment, change(in_days(3)), Some(read))
+        .await
+        .unwrap();
+    assert_eq!(
+        error(
+            w.enrol
+                .update_enrolment(&w.admin, enrolment, change(in_days(9)), Some(read))
+                .await
+        )
+        .0,
+        ErrorKind::PreconditionFailed
+    );
+    w.drop().await;
+}

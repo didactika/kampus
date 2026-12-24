@@ -50,6 +50,7 @@ import { Icon, IconTile, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { componentName } from "../../i18n/names";
 import { PageHeader } from "../shell/PageHeader";
 import { same } from "./settings/format";
 import { adminMap, ownPageOf, settingModules } from "./sections";
@@ -57,7 +58,7 @@ import { adminMap, ownPageOf, settingModules } from "./sections";
 /** `<AdminOverview settings={settings} />` */
 export function AdminOverview({ settings }: { readonly settings: readonly ScopeSetting[] }) {
   const { t } = useI18n();
-  const modules = useMemo(() => [...settingModules(settings)].sort((a, b) => t(`admin.module.${a}`).localeCompare(t(`admin.module.${b}`))), [settings, t]);
+  const modules = useMemo(() => [...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), [settings, t]);
   const map = adminMap(modules);
   const counts = (module: string) => {
     const own = settings.filter((s) => s.module === module && ownPageOf(s.group) === null);

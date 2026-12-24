@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 use axum::Router;
 use axum::http::{Method, StatusCode};
 use kampus_server::http::openapi::document;
-use kampus_server::wiring::registry::MODULES;
+use kampus_server::wiring::registry::{EXTERNAL, MODULES};
 use serde_json::{Value, json};
 
 use crate::furnished::furnished;
@@ -212,6 +212,14 @@ fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
     parts.join("/") + &query.unwrap_or_default()
 }
 
+/// Whether a path is of a plugin of others, of which the site of the test holds nothing.
+fn foreign(path: &str) -> bool {
+    MODULES
+        .iter()
+        .filter(|m| EXTERNAL.contains(&m.manifest.package))
+        .any(|m| path.starts_with(&format!("/{}/", m.name)))
+}
+
 /// Whether an answer refuses the request for who makes it.
 fn refused(answer: &Answer) -> bool {
     matches!(answer.status, StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED)
@@ -263,7 +271,7 @@ async fn a_token_gets_from_every_route_only_what_it_carries_or_what_a_visitor_re
             // Not found is a refusal only of what is there for someone: whoever runs the site reads it or, when it is not
             // read, the same request of theirs finds it.
             let read = site.call(Method::GET, &uri, Some(&admin), &[], None).await;
-            if read.status.is_success() {
+            if read.status.is_success() || foreign(&path) {
                 continue;
             }
             let theirs = site

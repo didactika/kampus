@@ -40,7 +40,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Placement } from "../../src/api/types";
 import { WidgetBoundary, WidgetFailed } from "../../src/features/layouts/WidgetBoundary";
 import { renderWidgets } from "../../src/features/layouts/render-widgets";
-import { optionName, settingName } from "../../src/features/layouts/setting-names";
+import { optionName, settingName } from "../../src/i18n/names";
 import type { WidgetPlugin } from "../../src/host/widget";
 
 /** A placement of a widget. */
@@ -79,9 +79,9 @@ describe("the settings of a widget", () => {
   it("are named by its plugin, and by their key when it does not", () => {
     const texts: Readonly<Record<string, string>> = { "widget_clock.setting.face": "Face", "widget_clock.choice.face.round": "Round" };
     const t = (key: string) => texts[key] ?? key;
-    expect(settingName(t, "widget_clock", "face")).toBe("Face");
-    expect(settingName(t, "widget_watch", "face")).toBe("face");
-    expect(optionName(t, "widget_clock", "face", "round")).toBe("Round");
-    expect(optionName(t, "widget_clock", "face", "square")).toBe("square");
+    expect(settingName(t, "widget_clock.face", "face")).toBe("Face");
+    expect(settingName(t, "widget_watch.face", "face")).toBe("face");
+    expect(optionName(t, "widget_clock.face", "round")).toBe("Round");
+    expect(optionName(t, "widget_clock.face", "square")).toBe("square");
   });
 });

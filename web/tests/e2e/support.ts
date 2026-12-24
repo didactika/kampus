@@ -45,8 +45,18 @@ import fs from "node:fs";
 
 import { translator } from "../../src/i18n/bundles";
 
+/** The texts of a language. One that does not exist fails at once: the page would be searched for its code, to no end. */
+function textsOf(language: string): ReturnType<typeof translator> {
+  const told = translator(language);
+  return (key, values) => {
+    const text = told(key, values);
+    if (text === key) throw new Error(`no text is called ${key}`);
+    return text;
+  };
+}
+
 /** The texts of the pages before signing in, in English. */
-export const t = translator("en");
+export const t = textsOf("en");
 
 /** Where the sign-in of the tests keeps the language of the profile of the account. */
 export const LANGUAGE_FILE = ".e2e-results/language.txt";
@@ -54,7 +64,7 @@ export const LANGUAGE_FILE = ".e2e-results/language.txt";
 /** The texts of the pages of the account, in the language of its profile; English when it has none. */
 export const tAccount: typeof t = (key, values) => {
   const language = fs.existsSync(LANGUAGE_FILE) ? fs.readFileSync(LANGUAGE_FILE, "utf8").trim() : "";
-  return translator(language || "en")(key, values);
+  return textsOf(language || "en")(key, values);
 };
 
 /** What every change says to the API. */
@@ -193,4 +203,21 @@ export const PAGES: readonly string[] = [
 /** The pages of a course that whoever teaches it opens, in every tab. */
 export function coursePages(course: string): readonly string[] {
   return ["/calendar", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+}
+
+/**
+ * The same page, whose `goto` and `reload` end once it holds one copy of its content. The server sends the content of
+ * a page after its frame, in a hidden element, and for an instant it may be there beside the one the browser drew, so
+ * whatever is looked for would be found twice.
+ */
+export function settling(page: Page): Page {
+  const goto = page.goto.bind(page);
+  const reload = page.reload.bind(page);
+  const settled = async <T>(answer: T): Promise<T> => {
+    await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
+    return answer;
+  };
+  page.goto = async (...asked) => settled(await goto(...asked));
+  page.reload = async (...asked) => settled(await reload(...asked));
+  return page;
 }

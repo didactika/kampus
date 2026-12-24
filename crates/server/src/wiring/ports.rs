@@ -42,7 +42,7 @@ use kampus_cache::{Cache, Layered};
 use kampus_common::{AdapterSettings, Result};
 use kampus_storage::Storage;
 
-use crate::config::Config;
+use crate::config::{Config, PortConfig};
 use crate::wiring::adapters;
 
 /// How long a value read from the shared cache stays in the in-process one.
@@ -70,80 +70,41 @@ impl Ports {
     ///
     /// A `validation` error when no adapter of this build serves a URL, or the adapter's error.
     pub async fn open(config: &Config) -> Result<Self> {
-        let prefix = config.database_prefix.as_str().to_owned();
-        let storage = match &config.storage_url {
-            Some(url) => {
-                let settings = AdapterSettings {
-                    url: url.clone(),
-                    prefix: prefix.clone(),
-                    options: config.storage_options.clone(),
-                };
-                Some(kampus_storage::open(adapters::STORAGE, settings).await?)
-            }
+        let settings = |port: &PortConfig| {
+            port.url.clone().map(|url| AdapterSettings {
+                url,
+                prefix: config.database_prefix.as_str().to_owned(),
+                options: port.options.clone(),
+            })
+        };
+        let storage = match settings(&config.storage) {
+            Some(settings) => Some(kampus_storage::open(adapters::STORAGE, settings).await?),
             None => None,
         };
-        let scanner = match &config.scan_url {
-            Some(url) => Some(
-                kampus_scan::open(
-                    adapters::SCAN,
-                    AdapterSettings {
-                        url: url.clone(),
-                        prefix: prefix.clone(),
-                        ..AdapterSettings::default()
-                    },
-                )
-                .await?,
-            ),
+        let scanner = match settings(&config.scan) {
+            Some(settings) => Some(kampus_scan::open(adapters::SCAN, settings).await?),
             None => None,
         };
-        let mailer = match &config.mail_url {
-            Some(url) => Some(
-                kampus_mail::open(
-                    adapters::MAIL,
-                    AdapterSettings {
-                        url: url.clone(),
-                        prefix: prefix.clone(),
-                        options: config.mail_options.clone(),
-                    },
-                )
-                .await?,
-            ),
+        let mailer = match settings(&config.mail) {
+            Some(settings) => Some(kampus_mail::open(adapters::MAIL, settings).await?),
             None => None,
         };
-        let pusher = match &config.push_url {
-            Some(url) => Some(
-                kampus_push::open(
-                    adapters::PUSH,
-                    AdapterSettings {
-                        url: url.clone(),
-                        prefix: prefix.clone(),
-                        options: config.push_options.clone(),
-                    },
-                )
-                .await?,
-            ),
+        let pusher = match settings(&config.push) {
+            Some(settings) => Some(kampus_push::open(adapters::PUSH, settings).await?),
             None => None,
         };
         let local = kampus_cache::open(
             adapters::CACHE,
             AdapterSettings {
                 url: "memory://".into(),
-                prefix: prefix.clone(),
-                ..AdapterSettings::default()
+                prefix: config.database_prefix.as_str().to_owned(),
+                options: config.cache.options.clone(),
             },
         )
         .await?;
-        let cache = match &config.cache_url {
-            Some(url) => {
-                let shared = kampus_cache::open(
-                    adapters::CACHE,
-                    AdapterSettings {
-                        url: url.clone(),
-                        prefix,
-                        ..AdapterSettings::default()
-                    },
-                )
-                .await?;
+        let cache = match settings(&config.cache) {
+            Some(settings) => {
+                let shared = kampus_cache::open(adapters::CACHE, settings).await?;
                 Arc::new(Layered::new(local, shared, LOCAL_TTL)) as Arc<dyn Cache>
             }
             None => local,

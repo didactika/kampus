@@ -42,14 +42,13 @@ use kampus_cache::Cache;
 pub use store::RedisCache;
 
 /// The registration of this adapter: `redis://`, `rediss://` and `valkey://` URLs.
-pub const ADAPTER: kampus_cache::Adapter = kampus_cache::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "redis",
-    schemes: &["redis", "rediss", "valkey"],
-    open: |settings| {
+pub const ADAPTER: kampus_cache::Adapter = kampus_cache::Adapter::new(
+    kampus_common::manifest!(),
+    &["redis", "rediss", "valkey"],
+    |settings| {
         Box::pin(async move {
             let cache = RedisCache::connect(&settings.url, &settings.prefix).await?;
             Ok(std::sync::Arc::new(cache) as std::sync::Arc<dyn Cache>)
         })
     },
-};
+);

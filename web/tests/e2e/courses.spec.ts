@@ -152,13 +152,13 @@ test("a course is created as a draft, given its dates, a field and how its conte
     await page.goto(`/admin/courses/${id}?tab=settings`);
     const outline = async () => (await read<readonly { readonly key: string; readonly origin: { readonly scope?: string } }[]>(page, `/settings/scopes/${(await course()).scope}`)).find((setting) => setting.key === "courses.outline")!.origin.scope;
     const { scope } = await course();
-    const row = page.getByRole("group", { name: t("courses.outline") });
+    const row = page.getByRole("group", { name: t("courses.setting.outline") });
     await row.getByRole("combobox").click();
     await page.getByRole("option").last().click();
     if (await page.getByRole("button", { name: t("admin.save") }).isVisible()) {
       await page.getByRole("button", { name: t("admin.save") }).click();
       await expect.poll(outline, SOON).toBe(scope);
-      await row.getByRole("button", { name: t("admin.actions.of", { name: t("courses.outline") }) }).click();
+      await row.getByRole("button", { name: t("admin.actions.of", { name: t("courses.setting.outline") }) }).click();
       await page.getByRole("menuitem", { name: t("admin.reset") }).click();
       await expect.poll(outline, SOON).not.toBe(scope);
     }

@@ -50,17 +50,18 @@ The same gates run in CI on every pull request (`.github/workflows/ci.yml`).
 
 ## Modules
 
-Every module crate follows the [module layout](docs/03-design/module-layout.md) (DEC-087): `src/lib.rs` and `src/module.rs` with the `MODULE` descriptor at the top of `src/`, and everything else in its folder (`db/`, `permissions/`, `model/`, `service/`, `ports/`, `support/`, `jobs/`…). After adding a module, run `docker compose -f tools/docs-check/compose.yaml run --rm repo --fix --author "Your Name <you@example.org>"`: it registers the module in `kampus-server` in dependency order. A module published outside the repository is declared in `crates/server/modules.toml`.
+Every module crate follows the [module layout](docs/03-design/module-layout.md) (DEC-087): `src/lib.rs` and `src/module.rs` with the `MODULE` descriptor at the top of `src/`, and everything else in its folder (`db/`, `permissions/`, `model/`, `service/`, `ports/`, `support/`, `jobs/`…). After adding a module, run `docker compose -f tools/docs-check/compose.yaml run --rm repo --fix --author "Your Name <you@example.org>"`: it registers the module in `kampus-server` in dependency order.
 
 ## Adapters
 
-An adapter of an infrastructure port lives in `crates/<port>/adapters/<name>`, is named `kampus-<port>-<name>`, exposes `ADAPTER` with the URL schemes it serves, and passes the port's conformance suite. After adding one, run `docker compose -f tools/docs-check/compose.yaml run --rm repo --fix --author "Your Name <you@example.org>"`: it registers the adapter in `kampus-server`. An adapter published outside the repository is declared in `crates/server/adapters.toml`:
+An adapter of an infrastructure port lives in `crates/<port>/adapters/<name>`, is named `kampus-<port>-<name>`, exposes `ADAPTER` with the URL schemes it serves, and passes the port's conformance suite. After adding one, run `docker compose -f tools/docs-check/compose.yaml run --rm repo --fix --author "Your Name <you@example.org>"`: it registers the adapter in `kampus-server`. The options it takes besides its URL are declared with it (`with_options`), and the configuration reads them from there.
 
-```toml
-[[adapter]]
-port = "cache"
-crate = "kampus-cache-memcached"
-source = 'git = "https://example.org/kampus-cache-memcached.git", tag = "v1.0.0"'
+## Plugins
+
+A plugin lives in `crates/<type>/plugins/<name>` and is named `kampus-<type>-<name>`; the types and their rules are in the [plugins guide](docs/03-design/plugins/README.md). One published in a repository of its own is brought to the build with one command, which writes its folder, `plugins.toml`, the registries and the lock files:
+
+```bash
+docker compose -f tools/plugins/compose.yaml run --rm plugins add https://example.org/kampus-local-attendance.git --tag v1.0.0
 ```
 
 ## Source files

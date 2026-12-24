@@ -36,7 +36,12 @@
 //! with, and how the scheme of its URL chooses it.
 
 use std::collections::BTreeMap;
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 
+use crate::component::Manifest;
 use crate::{Error, FieldError, Result};
 
 /// The settings an adapter is opened with.
@@ -46,7 +51,8 @@ pub struct AdapterSettings {
     pub url: String,
     /// The installation prefix, for adapters that share a backend between installations.
     pub prefix: String,
-    /// The adapter's own options, from `KAMPUS_<PORT>_<OPTION>` variables (`s3_endpoint` …).
+    /// The options its registration declares, from `<port>.<option>` of the configuration or the variable
+    /// `KAMPUS_<PORT>_<OPTION>` (`s3_endpoint` …).
     pub options: BTreeMap<String, String>,
 }
 
@@ -80,28 +86,150 @@ impl AdapterSettings {
     }
 }
 
-/// Picks the adapter that serves a scheme among those of a build.
+/// What an option of an adapter holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionKind {
+    /// Any text.
+    Text,
+    /// A web address, `http://` or `https://`.
+    Url,
+    /// A secret, never printed.
+    Secret,
+}
+
+/// An option of an adapter: `<port>.<name>` in the configuration file, `KAMPUS_<PORT>_<NAME>` in the environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdapterOption {
+    /// Its name, in snake case (`s3_endpoint`).
+    pub name: &'static str,
+    /// What it sets, for the installer and the documentation.
+    pub summary: &'static str,
+    /// What it holds.
+    pub kind: OptionKind,
+    /// Whether the adapter cannot open without it.
+    pub required: bool,
+}
+
+impl AdapterOption {
+    /// An option that may be left out.
+    #[must_use]
+    pub const fn new(name: &'static str, kind: OptionKind, summary: &'static str) -> Self {
+        Self {
+            name,
+            summary,
+            kind,
+            required: false,
+        }
+    }
+
+    /// The same, without which the adapter cannot open.
+    #[must_use]
+    pub const fn required(mut self) -> Self {
+        self.required = true;
+        self
+    }
+}
+
+/// What an adapter returns while it opens.
+pub type Opening<P> = Pin<Box<dyn Future<Output = Result<Arc<P>>> + Send>>;
+
+/// An adapter of the port `P` as it registers itself in a build: `Adapter<dyn Mailer>`.
+pub struct Adapter<P: ?Sized + 'static> {
+    /// What it says about itself; its name is `<port>_<name>`.
+    pub manifest: Manifest,
+    /// The URL schemes it serves (`redis`, `valkey`).
+    pub schemes: &'static [&'static str],
+    /// The options it takes besides its URL.
+    pub options: &'static [AdapterOption],
+    /// Opens it with the settings of the configuration.
+    pub open: fn(AdapterSettings) -> Opening<P>,
+}
+
+impl<P: ?Sized + 'static> Clone for Adapter<P> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<P: ?Sized + 'static> Copy for Adapter<P> {}
+
+impl<P: ?Sized + 'static> fmt::Debug for Adapter<P> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Adapter")
+            .field("package", &self.manifest.package)
+            .field("schemes", &self.schemes)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<P: ?Sized + 'static> Adapter<P> {
+    /// An adapter that takes no options.
+    #[must_use]
+    pub const fn new(
+        manifest: Manifest,
+        schemes: &'static [&'static str],
+        open: fn(AdapterSettings) -> Opening<P>,
+    ) -> Self {
+        Self {
+            manifest,
+            schemes,
+            options: &[],
+            open,
+        }
+    }
+
+    /// The same with the options it takes.
+    #[must_use]
+    pub const fn with_options(mut self, options: &'static [AdapterOption]) -> Self {
+        self.options = options;
+        self
+    }
+
+    /// What it registers, whatever its port.
+    #[must_use]
+    pub const fn registration(&'static self, port: &'static str) -> Registration {
+        Registration {
+            port,
+            manifest: &self.manifest,
+            schemes: self.schemes,
+            options: self.options,
+        }
+    }
+}
+
+/// What an adapter of any port registers.
+#[derive(Debug, Clone, Copy)]
+pub struct Registration {
+    /// Its port (`mail`).
+    pub port: &'static str,
+    /// What it says about itself.
+    pub manifest: &'static Manifest,
+    /// The URL schemes it serves.
+    pub schemes: &'static [&'static str],
+    /// The options it takes besides its URL.
+    pub options: &'static [AdapterOption],
+}
+
+/// Opens the adapter of a port, among those of the build, that serves the scheme of the settings' URL.
 ///
 /// # Errors
 ///
-/// A `validation` error naming the schemes of the build when none serves it.
-pub fn choose<'a, A>(
-    adapters: &'a [A],
-    schemes: impl Fn(&A) -> &'static [&'static str],
-    settings: &AdapterSettings,
+/// `validation` (`<port>.adapter_unknown`), naming the schemes of the build, when none serves it, or the adapter's
+/// own error when it cannot open.
+pub async fn open<P: ?Sized + 'static>(
+    adapters: &[Adapter<P>],
+    settings: AdapterSettings,
     port: &str,
-) -> Result<&'a A> {
+) -> Result<Arc<P>> {
     let scheme = settings.scheme()?;
-    adapters
-        .iter()
-        .find(|adapter| schemes(adapter).contains(&scheme.as_str()))
-        .ok_or_else(|| {
-            let known: Vec<&str> = adapters.iter().flat_map(|a| schemes(a).iter().copied()).collect();
-            Error::validation(
-                format!("{port}.adapter_unknown"),
-                vec![FieldError::new("url", "scheme")],
-            )
-            .with_param("scheme", scheme)
-            .with_param("known", known.join(", "))
-        })
+    let Some(adapter) = adapters.iter().find(|a| a.schemes.contains(&scheme.as_str())) else {
+        let known: Vec<&str> = adapters.iter().flat_map(|a| a.schemes.iter().copied()).collect();
+        return Err(Error::validation(
+            format!("{port}.adapter_unknown"),
+            vec![FieldError::new("url", "scheme")],
+        )
+        .with_param("scheme", scheme)
+        .with_param("known", known.join(", ")));
+    };
+    (adapter.open)(settings).await
 }

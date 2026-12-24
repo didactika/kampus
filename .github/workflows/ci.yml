@@ -79,6 +79,9 @@ jobs:
           --files "$RUNNER_TEMP/files.txt"
           $([ -n "${{ github.base_ref }}" ] && echo --changed "$RUNNER_TEMP/changed.txt")
 
+      - name: Test the tool of the plugins
+        run: node --test "tools/plugins/tests/*.test.mjs"
+
   web:
     name: Web client
     runs-on: ubuntu-latest

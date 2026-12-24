@@ -146,7 +146,6 @@ async fn site_with(size: u32, mailer: Option<Arc<dyn kampus_mail::Mailer>>) -> S
     let ports = Ports::for_tests(files.path().to_str().unwrap()).await.unwrap();
     let courier = Arc::new(MemoryCourier::default());
     let services = Services::build(Parts {
-        storage: ports.storage.clone(),
         mailer,
         client_url: Some(CLIENT.to_owned()),
         password_cost: Some(PasswordCost {
@@ -156,11 +155,13 @@ async fn site_with(size: u32, mailer: Option<Arc<dyn kampus_mail::Mailer>>) -> S
         }),
         ..Parts::new(
             db.clone(),
+            &ports,
             SITE.to_owned(),
             SecretKey::generate().unwrap(),
             courier.clone(),
         )
-    });
+    })
+    .unwrap();
     let access: Access = services.access.clone();
     let platform = access.create_platform().await.unwrap();
     let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();

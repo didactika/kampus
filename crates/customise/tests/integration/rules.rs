@@ -270,3 +270,47 @@ async fn a_scope_writes_a_bounded_number_of_rules_and_their_runs_go_with_time() 
     assert_eq!(left.iter().map(|r| r.event).collect::<Vec<_>>(), [new.id]);
     w.drop().await;
 }
+
+/// Conditions inside conditions, down to a depth.
+fn nested(depth: usize) -> Condition {
+    let innermost = Condition::Compare(Comparison {
+        field: "level".to_owned(),
+        op: Operator::Eq,
+        value: json!("high"),
+    });
+    (1..depth).fold(innermost, |inside, _| Condition::Not(Box::new(inside)))
+}
+
+#[tokio::test]
+async fn the_conditions_of_a_rule_are_bounded_and_say_where_they_are_wrong() {
+    let w = world().await;
+    let with = |conditions| {
+        let mut spec = noting("x");
+        spec.conditions = Some(conditions);
+        spec
+    };
+    let rule = w
+        .customise
+        .create_rule(&w.admin, w.course, with(nested(5)))
+        .await
+        .unwrap();
+    assert_eq!(rule.conditions, Some(nested(5)));
+    assert_eq!(
+        refused(&w, with(nested(6))).await,
+        ["conditions.not.not.not.not.not depth"]
+    );
+    assert_eq!(
+        refused(&w, with(Condition::Any(Vec::new()))).await,
+        ["conditions required"]
+    );
+    let among = Condition::All(vec![
+        nested(1),
+        Condition::Compare(Comparison {
+            field: "level".to_owned(),
+            op: Operator::In,
+            value: json!("high"),
+        }),
+    ]);
+    assert_eq!(refused(&w, with(among)).await, ["conditions[1].value type"]);
+    w.drop().await;
+}

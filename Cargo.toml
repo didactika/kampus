@@ -51,6 +51,8 @@ kampus-db = { path = "crates/db" }
 kampus-module = { path = "crates/module" }
 kampus-widget = { path = "crates/widget" }
 kampus-outline = { path = "crates/outline" }
+kampus-activity = { path = "crates/activity" }
+kampus-local = { path = "crates/local" }
 kampus-storage = { path = "crates/storage" }
 kampus-cache = { path = "crates/cache" }
 kampus-mail = { path = "crates/mail" }

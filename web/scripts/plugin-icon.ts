@@ -32,21 +32,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The activities a person goes through one after another: those listed on the course page that they may open. */
+/** The drawing of an icon a plugin brings, as the design system takes it. */
 
-import type { CourseModule } from "../../../api/types";
+/** What a drawing may hold: shapes, and nothing that runs, loads or styles. */
+const DRAWING = /^<svg(?: (?:xmlns|viewBox|width|height)="[^"<>]*")+>(?:<(?:path|circle|ellipse|rect|polygon|g)(?: [a-z][a-zA-Z-]*="[^"<>]*")*\/?>|<\/(?:path|circle|ellipse|rect|polygon|g)>)+<\/svg>$/;
 
-/** An activity beside another. */
-export interface Neighbour {
-  readonly id: string;
-  readonly title: string;
-}
+/** What an attribute of a shape may not be: the component gives the colour, and nothing else is taken from outside. */
+const FORBIDDEN = / (?:on[a-z]+|style|href|fill|class)="/i;
 
-/** `neighbours(modules, id)`: the activities before and after one, in the order of the course. */
-export function neighbours(modules: readonly CourseModule[], id: string): { readonly before: Neighbour | null; readonly after: Neighbour | null } {
-  const at = modules.findIndex((m) => m.id === id);
-  if (at < 0) return { before: null, after: null };
-  const opens = (m: CourseModule) => m.on_course_page && m.available;
-  const named = (m: CourseModule | undefined) => (m ? { id: m.id, title: m.title } : null);
-  return { before: named(modules.slice(0, at).findLast(opens)), after: named(modules.slice(at + 1).find(opens)) };
+/**
+ * `drawingOf("web/icons/compass.svg", text)`: the drawing without comments or room between its shapes.
+ *
+ * @throws When the file is not named as an icon, or holds more than shapes in the colour of the text.
+ */
+export function drawingOf(file: string, text: string): { readonly name: string; readonly svg: string } {
+  const name = /(?:^|[\\/])([a-z0-9_]+)\.svg$/.exec(file)?.[1];
+  if (!name) throw new Error(`${file}: an icon is <name>.svg, in lower-case letters, digits and _`);
+  const svg = text
+    .replace(/<\?xml[^>]*\?>|<!--[\s\S]*?-->/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/> </g, "><")
+    .replace(/ (?=\/?>)/g, "")
+    .trim();
+  if (!DRAWING.test(svg) || FORBIDDEN.test(svg)) throw new Error(`${file}: an icon is shapes in the colour of the text, without fill, styles, links or scripts`);
+  return { name, svg };
 }

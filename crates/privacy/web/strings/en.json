@@ -4,6 +4,7 @@
   "privacy.data_purged.event": "The data of a deleted account was purged",
   "privacy.hold.manage.permission": "Manage legal holds",
   "privacy.hold_placed.event": "A legal hold was placed",
+  "privacy.name": "Privacy",
   "privacy.policy.manage.permission": "Publish policies",
   "privacy.policy_accepted.event": "Someone accepted a policy",
   "privacy.request.approve.permission": "Approve deletion requests",

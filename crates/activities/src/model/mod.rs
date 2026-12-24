@@ -124,6 +124,8 @@ pub struct ActivityType {
     pub kind: String,
     /// What it is.
     pub summary: String,
+    /// The name of its icon in the client; none when the build no longer has the type.
+    pub icon: Option<String>,
     /// What it supports.
     pub features: Vec<String>,
     /// Whether course modules of it may be added.
@@ -224,6 +226,22 @@ pub struct Conditions {
     pub show_when_unmet: bool,
     /// The tree.
     pub tree: ConditionNode,
+}
+
+/// A node of what a person must meet to open a course module, with whether they meet it now.
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
+pub struct Requirement {
+    /// How it combines its children, or `leaf`.
+    pub operator: Operator,
+    /// Its children, for `all`, `any` and `not`.
+    pub children: Vec<Requirement>,
+    /// The kind of a leaf, such as `activities.date`.
+    pub kind: Option<String>,
+    /// The parameters of a leaf; none when its kind is unknown or lost what it depends on, and then it is
+    /// never met.
+    pub params: Option<Value>,
+    /// Whether the person meets it.
+    pub met: bool,
 }
 
 /// What access conditions are on.

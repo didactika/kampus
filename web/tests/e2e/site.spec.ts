@@ -97,8 +97,8 @@ test("the sizes of page of the campus are set in its settings and offered by its
     await expect.poll(sizes).toEqual(before);
   });
   await page.goto("/admin/settings/customise");
-  await expect(page.getByRole("heading", { level: 1, name: t("admin.module.customise") })).toBeVisible();
-  await page.getByRole("textbox", { name: t("customise.page_sizes"), exact: true }).fill("1, 2");
+  await expect(page.getByRole("heading", { level: 1, name: t("customise.name") })).toBeVisible();
+  await page.getByRole("textbox", { name: t("customise.setting.page_sizes"), exact: true }).fill("1, 2");
   await page.getByRole("button", { name: t("admin.save") }).click();
   await expect.poll(sizes).toEqual([1, 2]);
   await page.goto("/courses");
@@ -153,7 +153,7 @@ test("somebody creates their own account once the campus lets visitors do it, an
   await expect(visitor.getByRole("link", { name: english("signup.title") }), "nobody signs up where the campus does not let them").toBeHidden();
 
   await page.goto("/admin/people/methods/self_registration");
-  await page.getByRole("switch", { name: t(key) }).click();
+  await page.getByRole("switch", { name: t("identity.setting.self_sign_up") }).click();
   await page.getByRole("button", { name: t("admin.save") }).click();
   await expect.poll(async () => (await setting()).value, SOON).toBe(true);
 

@@ -142,6 +142,10 @@ pub struct Module {
     pub jobs: &'static [JobDeclaration],
     /// The schedules it declares, with their default rules, from `src/jobs/mod.rs`.
     pub schedules: &'static [ScheduleDeclaration],
+    /// Builds its services from those of the modules before it and adds them to the context, from `src/service/mod.rs`
+    /// or `src/lib.rs`. The context always has the `Database`, the `Arc<dyn Clock>` and the `Arc<dyn Cache>` of the
+    /// process, and every service of the core.
+    pub services: Option<fn(crate::ServiceContext) -> kampus_common::Result<crate::ServiceContext>>,
     /// Its HTTP routes, from `src/http/mod.rs`, built with the services the server composed.
     pub routes: Option<fn(&crate::ServiceContext) -> axum::Router>,
     /// The operations its routes answer, with the schemas of what they take and answer, from
@@ -150,6 +154,43 @@ pub struct Module {
 }
 
 impl Module {
+    /// A module that adds nothing: a descriptor names what it does add and takes the rest from here
+    /// (`..Module::EMPTY`), so a new kind of contribution never breaks the modules that do not make it.
+    pub const EMPTY: Self = Self {
+        manifest: kampus_common::component::Manifest::DEFAULTS,
+        name: "",
+        summary: "",
+        steps: &[],
+        permissions: &[],
+        templates: &[],
+        plugin_types: &[],
+        commands: &[],
+        preferences: &[],
+        settings: &[],
+        terms: &[],
+        flags: &[],
+        field_kinds: &[],
+        page_kinds: &[],
+        widgets: &[],
+        outlines: &[],
+        menu_kinds: &[],
+        rule_actions: &[],
+        file_areas: &[],
+        activity_types: &[],
+        notification_types: &[],
+        strings: &[],
+        privacy_handlers: &[],
+        condition_kinds: &[],
+        progress_rules: &[],
+        events: &[],
+        listeners: &[],
+        jobs: &[],
+        schedules: &[],
+        services: None,
+        routes: None,
+        operations: &[],
+    };
+
     /// The upgrade steps of the module, as the upgrade runner reads them.
     #[must_use]
     pub const fn schema(&self) -> ModuleSteps {

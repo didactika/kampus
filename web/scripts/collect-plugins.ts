@@ -40,12 +40,15 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { drawingOf } from "./plugin-icon.ts";
+
 const web = path.resolve(import.meta.dirname, "..");
 const crates = path.resolve(web, "../crates");
 
-/** A plugin type with a web part: what its plugins export, the contract of it and the registry the client reads. */
+/** A plugin type with a web part: the file of its registry, what its plugins export, the contract of it and the registry the client reads. */
 interface Kind {
   readonly type: string;
+  readonly file: string;
   readonly exported: string;
   readonly contract: string;
   readonly registry: string;
@@ -53,8 +56,9 @@ interface Kind {
 }
 
 const KINDS: readonly Kind[] = [
-  { type: "widget", exported: "widget", contract: "WidgetPlugin", registry: "WIDGETS", about: "Every widget the client renders; a placement of any other is skipped, so a page never breaks." },
-  { type: "outline", exported: "outline", contract: "OutlinePlugin", registry: "OUTLINES", about: "Every outline the client renders a course with; a course whose outline is not here gets the standard one." },
+  { type: "widget", file: "widgets", exported: "widget", contract: "WidgetPlugin", registry: "WIDGETS", about: "Every widget the client renders; a placement of any other is skipped, so a page never breaks." },
+  { type: "outline", file: "outlines", exported: "outline", contract: "OutlinePlugin", registry: "OUTLINES", about: "Every outline the client renders a course with; a course whose outline is not here gets the standard one." },
+  { type: "activity", file: "activities", exported: "activity", contract: "ActivityPlugin", registry: "ACTIVITIES", about: "Every type of activity a plugin shows; the page of one that is not here says so." },
 ];
 
 /** The packages of the web parts of the plugins of a type, by the name of their plugin. */
@@ -78,7 +82,7 @@ for (const kind of KINDS) {
   packages.push(...plugins.map((p) => p.pkg));
   installed[kind.type] = plugins.map((p) => p.name);
   writeFileSync(
-    path.join(web, `src/plugins/${kind.type}s.generated.ts`),
+    path.join(web, `src/plugins/${kind.file}.generated.ts`),
     `${header}
 
 /** The ${kind.type} plugins of this build, by code. Written by \`scripts/collect-plugins.ts\`; do not edit. */
@@ -93,6 +97,35 @@ ${plugins.map((p) => `  [${p.name}.code]: ${p.name},`).join("\n")}
 `,
   );
 }
+
+/** The icons of the plugins, by name: `web/icons/<icon>.svg` of a plugin is `<plugin>.<icon>`. */
+function icons(): readonly (readonly [string, string])[] {
+  return readdirSync(crates).sort().flatMap((type) => {
+    const plugins = path.join(crates, type, "plugins");
+    return (existsSync(plugins) ? readdirSync(plugins).sort() : []).flatMap((name) => {
+      const folder = path.join(plugins, name, "web/icons");
+      return (existsSync(folder) ? readdirSync(folder).sort() : []).map((file) => {
+        const icon = path.join(folder, file);
+        const { name: drawing, svg } = drawingOf(icon, readFileSync(icon, "utf8"));
+        return [`${type}_${name}.${drawing}`, svg] as const;
+      });
+    });
+  });
+}
+writeFileSync(
+  path.join(web, "src/plugins/icons.generated.ts"),
+  `${header}
+
+"use client";
+
+/** The icons the plugins of this build bring, by name. Written by \`scripts/collect-plugins.ts\`; do not edit. */
+
+import { defineIcons } from "@kampus/ui";
+
+defineIcons({
+${icons().map(([name, svg]) => `  ${JSON.stringify(name)}: ${JSON.stringify(svg)},\n`).join("")}});
+`,
+);
 // The packages alone, for the configuration of the build, which must not load the plugins themselves.
 writeFileSync(path.join(web, "src/plugins/packages.generated.json"), `${JSON.stringify(packages, null, 2)}\n`);
 // Their codes alone, for the pages that only name the plugins, which must not load them either.

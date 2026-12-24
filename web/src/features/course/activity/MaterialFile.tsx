@@ -37,15 +37,17 @@
 /** The file of a material: seen in place when the browser shows it as a picture, a video or a sound, and opened. */
 
 import Box from "@mui/material/Box";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-import { Button, Icon, Loading } from "@kampus/ui";
+import { Button, Loading } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
+import { FileThumbnail } from "../../files/FileThumbnail";
 import { signedUrl } from "../../files/signed-url";
 import { type FileView, sizeText } from "../../files/upload";
-import { EmptyState } from "../../shell/EmptyState";
 import { useAction } from "../../shell/useAction";
 import { useRead } from "../../shell/useRead";
 
@@ -63,31 +65,34 @@ function InPlace({ file, as }: { readonly file: FileView; readonly as: (typeof I
 }
 
 /** `<MaterialFile file={file} />` */
-export function MaterialFile({ file }: { readonly file: FileView | null }) {
+export function MaterialFile({ file }: { readonly file: FileView }) {
   const { t, language } = useI18n();
   const { busy, run } = useAction();
-  if (!file) return <EmptyState icon="attach_file" message={t("activity.file.none")} />;
   const as = IN_PLACE.find((kind) => file.media_type.startsWith(`${kind}/`) && file.media_type !== "image/svg+xml");
   const open = () => run(async () => void window.open(await signedUrl(file.id), "_blank", "noopener"));
   return (
-    <Stack spacing={2.5}>
-      {as ? <InPlace file={file} as={as} /> : null}
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minInlineSize: 0 }}>
-          <Icon name="attach_file" />
-          <Box sx={{ minInlineSize: 0 }}>
-            <Typography variant="subtitle1" sx={{ overflowWrap: "anywhere" }}>
-              {file.name}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {sizeText(file.size, language)}
-            </Typography>
-          </Box>
+    <Card>
+      <CardContent>
+        <Stack spacing={2.5}>
+          {as ? <InPlace file={file} as={as} /> : null}
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minInlineSize: 0 }}>
+              {as ? null : <FileThumbnail file={file.id} name={file.name} size={96} />}
+              <Box sx={{ minInlineSize: 0 }}>
+                <Typography variant="subtitle1" sx={{ overflowWrap: "anywhere" }}>
+                  {file.name}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {sizeText(file.size, language)}
+                </Typography>
+              </Box>
+            </Stack>
+            <Button variant="filled" icon="open_in_new" busy={busy} onClick={() => void open()}>
+              {t("activity.file.open")}
+            </Button>
+          </Stack>
         </Stack>
-        <Button variant="filled" icon="open_in_new" busy={busy} onClick={() => void open()}>
-          {t("activity.file.open")}
-        </Button>
-      </Stack>
-    </Stack>
+      </CardContent>
+    </Card>
   );
 }

@@ -35,7 +35,7 @@
 //! iCalendar: what a feed writes and what a subscription reads.
 
 use jiff::Timestamp;
-use kampus_calendar::support::ical::{Event, read, write};
+use kampus_calendar::support::ical::{Event, is_calendar, read, write};
 
 /// A moment from its text.
 fn at(text: &str) -> Timestamp {
@@ -131,4 +131,22 @@ fn a_whole_day_is_written_as_the_day_of_its_time_zone() {
     let text = write("My calendar", &[day], at("2030-01-01T00:00:00Z"));
     assert!(text.contains("DTSTART;VALUE=DATE:20300701"), "{text}");
     assert!(text.contains("DTEND;VALUE=DATE:20300702"));
+}
+
+#[test]
+fn only_a_whole_calendar_is_one() {
+    for whole in [
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n",
+        "\u{feff}begin:vcalendar\nend:vcalendar",
+    ] {
+        assert!(is_calendar(whole), "{whole}");
+    }
+    for other in [
+        "",
+        "<html><body>Back in five minutes</body></html>",
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\n",
+        "END:VCALENDAR",
+    ] {
+        assert!(!is_calendar(other), "{other}");
+    }
 }
