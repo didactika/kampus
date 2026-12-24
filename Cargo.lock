@@ -2240,6 +2240,7 @@ dependencies = [
  "kampus-files",
  "kampus-identity",
  "kampus-module",
+ "kampus-tasks",
  "kampus-users",
  "schemars 1.2.3",
  "serde",

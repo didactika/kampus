@@ -2264,6 +2264,12 @@
           "summary": "Bring the enrolments of every system group instance in step with its group"
         },
         {
+          "code": "enrol.sync_instance",
+          "max_attempts": 5,
+          "schedule": null,
+          "summary": "Bring the enrolments of one system group instance in step with its group"
+        },
+        {
           "code": "enrol.run_expiry",
           "max_attempts": 5,
           "schedule": {

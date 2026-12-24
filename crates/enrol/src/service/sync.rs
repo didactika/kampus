@@ -38,11 +38,11 @@
 use std::collections::BTreeSet;
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result};
-use sqlx::Row;
+use kampus_common::{Error, ErrorKind, Result};
+use sqlx::{PgConnection, Row};
 
 use crate::permissions::INSTANCE_MANAGE;
-use crate::{Enrol, InstanceId, Method, Period, Synced, sql};
+use crate::{Enrol, Instance, InstanceId, Method, Period, Synced, sql};
 
 impl Enrol {
     /// Brings the enrolments of a system group instance in step with its group; needs
@@ -76,6 +76,32 @@ impl Enrol {
     pub async fn sync_group(&self, group: kampus_users::GroupId) -> Result<Synced> {
         self.sync_where("system_group_id = $1", Some(group.as_uuid()))
             .await
+    }
+
+    /// Queues the sync of an instance in the transaction that adds or changes it, when it follows a group and is
+    /// enabled: the people of a large group enter in a job, and the request does not wait for them.
+    pub(super) async fn queue_sync_in(&self, conn: &mut PgConnection, instance: &Instance) -> Result<()> {
+        if instance.source.is_none() || !instance.enabled {
+            return Ok(());
+        }
+        kampus_tasks::Tasks::new(self.db.clone())
+            .enqueue_in(
+                conn,
+                crate::jobs::SYNC_INSTANCE,
+                &serde_json::json!({ "instance": instance.id }),
+                None,
+            )
+            .await
+            .map(drop)
+    }
+
+    /// Brings in step the instance of a queued sync; one deleted since has nothing to do.
+    pub(crate) async fn sync_queued(&self, id: InstanceId) -> Result<Synced> {
+        match self.instance(id).await {
+            Ok(_) => self.sync(id).await,
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Synced::default()),
+            Err(e) => Err(e),
+        }
     }
 
     /// Syncs the instances whose link meets a condition.

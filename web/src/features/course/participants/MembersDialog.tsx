@@ -69,7 +69,8 @@ export function MembersDialog({ course, group, busy, onAdd, onClose }: MembersDi
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
-  const { data, failure } = useRead<PeoplePage>(group ? peopleAddress(course, { ...EVERYONE, q: useSettled(query) })(SHOWN) : null);
+  const asked = useSettled(query);
+  const { data, failure } = useRead<PeoplePage>(group ? peopleAddress(course, { ...EVERYONE, q: asked })(SHOWN) : null);
   const inside = new Set(group?.members.map((member) => member.account));
   const found = once(data?.items ?? []).filter((person) => !inside.has(person.account));
   const toggle = (account: string, name: string) =>

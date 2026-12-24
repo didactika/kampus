@@ -73,14 +73,14 @@ test("a page and a file of a course are opened from its content, and being seen 
 
     await page.goto(`/courses/${course}/activities/${text.id}`);
     await expect(page.getByRole("heading", { level: 1, name: `Reading ${stamp}` })).toBeVisible();
-    await expect(page.getByText("chapter one")).toBeVisible();
+    await expect(page.getByRole("main").getByText("chapter one")).toBeVisible();
     await expect(page.locator("main script")).toHaveCount(0);
     await expect.poll(async () => ((await (await page.request.get(`/api/v1/progress/courses/${course}/my-progress`)).json()) as { readonly course_module: string; readonly state: string }[]).find((p) => p.course_module === text.id)?.state ?? "not followed").toMatch(/^(done|not followed)$/);
     await expectAccessible(page);
 
     await page.getByRole("link", { name: t("activity.next", { name: `Syllabus ${stamp}` }) }).click();
     await expect(page.getByRole("heading", { level: 1, name: `Syllabus ${stamp}` })).toBeVisible();
-    await expect(page.getByText("syllabus.txt")).toBeVisible();
+    await expect(page.getByRole("main").getByText("syllabus.txt")).toBeVisible();
     const opened = page.waitForEvent("popup");
     await page.getByRole("button", { name: t("activity.file.open") }).click();
     await (await opened).close();
