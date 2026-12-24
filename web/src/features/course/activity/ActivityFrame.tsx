@@ -105,7 +105,7 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
         variant="outlined"
         {...(way === "previous" ? { startIcon: <Icon name="arrow_back" size="small" /> } : { endIcon: <Icon name="arrow_forward" size="small" /> })}
         aria-label={t(`activity.${way}`, { name: one.title })}
-        sx={{ maxInlineSize: { xs: "100%", sm: "48%" }, marginInlineStart: way === "next" ? "auto" : 0 }}
+        sx={{ minInlineSize: 0, maxInlineSize: "calc(50% - 6px)", marginInlineStart: way === "next" ? "auto" : 0 }}
       >
         <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {one.title}
@@ -139,7 +139,7 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
       ) : null}
       {children}
       {own && (previous || next) ? (
-        <Stack component="nav" aria-label={t("activity.around")} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 4 }}>
+        <Stack component="nav" aria-label={t("activity.around")} direction="row" sx={{ gap: 1.5, mt: 4 }}>
           {beside(previous, "previous")}
           {beside(next, "next")}
         </Stack>
