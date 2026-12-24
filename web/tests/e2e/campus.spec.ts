@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, enrol, expectAccessible, firstCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { change, courseTab, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -519,11 +519,13 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   await remove.click();
   await expect.poll(async () => (await modules()).length).toBe(1);
   await expect(list.getByText("E2E page")).toHaveCount(1);
-  const bin = page.getByRole("region", { name: t("builder.bin") });
+  await (await moreOfCourse(page)).getByRole("menuitem", { name: t("course.page.bin") }).click();
+  const bin = page.getByRole("list", { name: t("course.page.bin") });
   const restore = bin.getByRole("listitem").filter({ hasText: "E2E page" }).first().getByRole("button", { name: t("builder.restore") });
   await expect(restore).toBeEnabled();
   await restore.click();
   await expect.poll(async () => (await modules()).length).toBe(2);
+  await page.goto(`/courses/${course}/content`);
   await expect(list.getByText("E2E page")).toHaveCount(2);
 });
 
@@ -531,7 +533,7 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
   test.setTimeout(180_000);
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  const link = page.getByRole("link", { name: t("participants.open") });
+  const link = courseTab(page, "participants");
   test.skip(!(await link.isVisible()), "the account does not manage the participants of this course");
   const stamp = Date.now().toString(36);
   type Instance = { readonly id: string; readonly name: string; readonly expiry_action: string; readonly version: number };
@@ -596,7 +598,7 @@ test("a grade record is added by hand, a grade written in the report, and the re
   const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  const link = page.getByRole("link", { name: t("grades.open") });
+  const link = courseTab(page, "grades");
   test.skip(!(await link.isVisible()), "the account does not grade this course");
   const title = `E2E record ${Date.now().toString(36)}`;
   type Tree = { readonly records: readonly { readonly id: string; readonly title: string; readonly version: number }[] };

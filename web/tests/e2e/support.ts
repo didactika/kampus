@@ -40,7 +40,7 @@
  */
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import fs from "node:fs";
 
 import { translator } from "../../src/i18n/bundles";
@@ -213,7 +213,18 @@ export const PAGES: readonly string[] = [
 
 /** The pages of a course that whoever teaches it opens, in every tab. */
 export function coursePages(course: string): readonly string[] {
-  return ["/calendar", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+  return ["/settings", "/settings?tab=settings", "/activities", "/calendar", "/permissions", "/permissions?tab=permissions", "/log", "/bin", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+}
+
+/** `courseTab(page, "grades")`: a page of a course in its tabs, by its part of the address; the menu of the tabs holds those not in sight. */
+export function courseTab(page: Page, place: string): Locator {
+  return page.getByRole("navigation", { name: tAccount("course.pages") }).getByRole("link", { name: tAccount(`course.page.${place}`), exact: true });
+}
+
+/** Opens the menu of the tabs of the course shown, and answers it. */
+export async function moreOfCourse(page: Page): Promise<Locator> {
+  await page.getByRole("navigation", { name: tAccount("course.pages") }).getByRole("button").click();
+  return page.getByRole("menu", { name: tAccount("nav.more") });
 }
 
 /**
