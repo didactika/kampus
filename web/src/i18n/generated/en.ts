@@ -1885,6 +1885,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "identity.recovery_minutes.hint": "How long the link to choose a new password works.",
   "identity.second_factor_required": "Every account needs a second factor",
   "identity.second_factor_required.hint": "Every person must add an authenticator app or another second factor to sign in.",
+  "identity.second_factor.reset.permission": "Remove the second factors of other people",
   "identity.self_sign_up": "Visitors may sign up by themselves",
   "identity.self_sign_up.hint": "When off, people join only by invitation or through an identity provider.",
   "identity.session_idle_hours": "Hours a session lasts without use",

@@ -20,6 +20,7 @@ Design: [README](../../../03-design/use-cases/manageAccountLifecycle/README.md)
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
 | Account lifecycle service | service | `crates/identity/src/service/lifecycle.rs` | no (to build) |
+| Second factors taken away | service | `crates/identity/src/service/factor_reset.rs` | yes |
 | Deletion job | job | `crates/identity/src/jobs/delete_account.rs` | no (to build) |
 | `/api/v1/identity/accounts/{account_id}/transitions`, bulk | API endpoints | `docs/03-design/api/identity.openapi.yaml` | no (to build) |
 | `identity.account`, `identity.account_transition` | tables | `docs/03-design/data-model/identity.md` | no (to build) |
@@ -29,3 +30,4 @@ Design: [README](../../../03-design/use-cases/manageAccountLifecycle/README.md)
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
 | Unit and integration tests of the module | RN-023, RN-031, RN-034, RN-035, RN-038 | `crates/identity/tests/` | planned |
+| Integration tests of the second factors taken away | RN-234 | `crates/identity/tests/integration/rules.rs` | done |

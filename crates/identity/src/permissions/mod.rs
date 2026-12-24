@@ -51,6 +51,8 @@ pub const ACCOUNT_DELETE: &str = "identity.account.delete";
 pub const ACCOUNT_READ: &str = "identity.account.read";
 /// Configure the identity providers of a campus.
 pub const PROVIDER_MANAGE: &str = "identity.provider.manage";
+/// Take the second factors and the recovery codes of another person away.
+pub const SECOND_FACTOR_RESET: &str = "identity.second_factor.reset";
 /// Create and revoke one's own API tokens.
 pub const TOKEN_MANAGE_OWN: &str = "identity.token.manage_own";
 /// Create and revoke the API tokens of any account, such as service accounts.
@@ -82,6 +84,12 @@ pub const PERMISSIONS: &[PermissionDeclaration] = &[
         code: ACCOUNT_READ,
         kind: PermissionKind::Read,
         risks: &[Risk::PersonalData],
+        lowest_kind: ScopeKind::Campus,
+    },
+    PermissionDeclaration {
+        code: SECOND_FACTOR_RESET,
+        kind: PermissionKind::Write,
+        risks: &[Risk::TrustEscalation, Risk::PersonalData],
         lowest_kind: ScopeKind::Campus,
     },
     PermissionDeclaration {

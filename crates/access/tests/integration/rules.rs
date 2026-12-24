@@ -969,6 +969,44 @@ async fn view_as_starts_only_from_a_browser_signed_in_a_moment_ago() {
 }
 
 #[tokio::test]
+async fn whoever_holds_a_risky_permission_somewhere_holds_more_than_one_who_does_not() {
+    let w = world().await;
+    let more = async |person: Actor, actor: Actor| {
+        let mut conn = w.db.pool().acquire().await.unwrap();
+        w.access
+            .holds_more_in(&mut conn, id(person), &actor)
+            .await
+            .unwrap()
+    };
+    assert_eq!(more(w.learner, w.outsider).await, None, "reading is no power");
+    assert_eq!(more(w.manager, w.admin).await, None);
+    assert!(more(w.admin, w.manager).await.is_some());
+    assert_eq!(more(w.admin, w.admin).await, None);
+    assert_eq!(
+        more(w.teacher, w.outsider).await.as_deref(),
+        Some(GRANT_CREATE),
+        "a power over one course is one"
+    );
+    w.access
+        .set_override(
+            &w.admin,
+            w.section,
+            w.roles["learner"],
+            SCRIPT,
+            Some(Value::Allow),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        more(w.learner, w.outsider).await.as_deref(),
+        Some(SCRIPT),
+        "and so is one an override gives below"
+    );
+    assert_eq!(more(w.learner, w.teacher).await, None);
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn every_check_explains_itself() {
     let w = world().await;
     w.access

@@ -258,6 +258,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/access/scopes/{scope}/view-as": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The roles the caller may see a scope as; none for whoever may not */
+        get: operations["get_access_scopes_scope_view_as"];
+        put?: never;
+        /** See a scope and everything below it as a role: the session of the browser only reads, and only what the role reads there, until it leaves, an hour goes by or it ends */
+        post: operations["post_access_scopes_scope_view_as"];
+        /** Stop seeing a scope as a role */
+        delete: operations["delete_access_scopes_scope_view_as"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/view-as": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the session of the browser sees as another role now; not found when it sees nothing so */
+        get: operations["get_access_view_as"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/campuses/{campus}/course-modules/by-reference/{system}/{external_id}": {
         parameters: {
             query?: never;
@@ -2426,6 +2462,24 @@ export type paths = {
         post?: never;
         /** Remove the identifier a system gave an account */
         delete: operations["delete_identity_accounts_id_references_system"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/accounts/{id}/second-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The second factors of an account, oldest first */
+        get: operations["get_identity_accounts_id_second_factors"];
+        put?: never;
+        post?: never;
+        /** Take every second factor and recovery code of another person away; their sessions end */
+        delete: operations["delete_identity_accounts_id_second_factors"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8929,6 +8983,45 @@ export type components = {
              */
             time_limit_seconds: number | null;
         };
+        /** @description A scope seen as a role by the session of a browser. */
+        ViewAs: {
+            /**
+             * Format: date-time
+             * @description When it ends by itself.
+             */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description The "view as" session.
+             */
+            id: string;
+            /** @description The kind of the scope. */
+            kind: components["schemas"]["ScopeKind"];
+            /** @description The role it is seen as. */
+            role: components["schemas"]["ViewAsRole"];
+            /**
+             * Format: uuid
+             * @description The scope seen, with everything below it.
+             */
+            scope: string;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            started_at: string;
+        };
+        /** @description A role a scope may be seen as. */
+        ViewAsRole: {
+            /**
+             * Format: uuid
+             * @description The role.
+             */
+            id: string;
+            /** @description Its short name, unique in its campus. */
+            short_name: string;
+            /** @description The template it was made from. */
+            template: string;
+        };
         /**
          * @description Whether a node is shown. It is the node's own setting: what learners see also depends on every
          *     ancestor, and nothing is ever copied down.
@@ -9609,6 +9702,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAsRole"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The role.
+                     */
+                    role: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAs"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_view_as: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAs"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -18278,6 +18507,69 @@ export interface operations {
             path: {
                 id: string;
                 system: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_identity_accounts_id_second_factors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactor"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_identity_accounts_id_second_factors: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
             };
             cookie?: never;
         };

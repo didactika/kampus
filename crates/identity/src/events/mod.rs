@@ -73,6 +73,9 @@ pub const SECOND_FACTOR_ADDED: &str = "identity.second_factor_added";
 /// A person removed a second factor.
 pub const SECOND_FACTOR_REMOVED: &str = "identity.second_factor_removed";
 
+/// The administration took every second factor and the recovery codes of a person away.
+pub const SECOND_FACTORS_RESET: &str = "identity.second_factors_reset";
+
 /// A person set a new password with a recovery link.
 pub const RECOVERY_USED: &str = "identity.recovery_used";
 
@@ -183,6 +186,13 @@ pub const EVENTS: &[EventDeclaration] = &[
         SECOND_FACTOR_REMOVED,
         "A person removed a second factor",
         &["account", "factor"],
+        true,
+        &["account"],
+    ),
+    event(
+        SECOND_FACTORS_RESET,
+        "The administration took the second factors and the recovery codes of a person away, and their sessions ended",
+        &["account"],
         true,
         &["account"],
     ),

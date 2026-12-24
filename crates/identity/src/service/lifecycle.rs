@@ -109,7 +109,7 @@ impl Identity {
     }
 
     /// Locks an account for a manager's change: checks the permission in its campus and `If-Match`.
-    async fn lock_for_change(
+    pub(crate) async fn lock_for_change(
         &self,
         conn: &mut PgConnection,
         actor: &Actor,

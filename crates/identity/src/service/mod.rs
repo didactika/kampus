@@ -38,6 +38,7 @@ pub mod account;
 pub mod api_token;
 pub mod directory;
 pub mod email;
+pub mod factor_reset;
 pub mod lifecycle;
 pub mod link;
 pub mod notice;
