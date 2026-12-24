@@ -129,7 +129,7 @@ pub(super) fn hours(minutes: usize) -> String {
 
 /// The place of a note.
 fn place(note: &Note) -> String {
-    if note.line == 0 {
+    if note.line == 0 || note.list.iter().any(|i| i.line > 0) {
         format!("`{}`", note.file)
     } else {
         format!("`{}:{}`", note.file, note.line)
@@ -145,6 +145,14 @@ fn notes(out: &mut String, title: &str, notes: &[Note], crossed: bool) -> std::f
     let mark = if crossed { "- [ ]" } else { "-" };
     for note in notes {
         writeln!(out, "{mark} {}: {}", place(note), one_line(&note.text))?;
+        for item in &note.list {
+            let line = if item.line == 0 {
+                String::new()
+            } else {
+                format!("line {}: ", item.line)
+            };
+            writeln!(out, "  - {line}{}", one_line(&item.text))?;
+        }
     }
     writeln!(out)
 }

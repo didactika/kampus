@@ -4,7 +4,7 @@ Checklist.
 
 Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin of the type activity. Licence: GPL-3.0-or-later.
 
-**The plugin cannot be used yet. About 43 % of the work is done, and a developer needs between 2 and 4 hours for the rest.**
+**No campus can install it: installable plugins of the type activity do not run yet. Convert it as a native plugin, or wait for that type. The plugin cannot be used yet. About 43 % of the work is done, and a developer needs between 2 and 4 hours for the rest.**
 
 ### What is ready
 
@@ -20,7 +20,7 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin
 
 - 4 pieces of what the plugin does, to write
 - 4 things to do, listed below
-- 4 things to check, listed below
+- 3 things to check, listed below
 
 ## In detail
 
@@ -28,7 +28,7 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin
 | --- | ---: | ---: |
 | Things to do | 4 | 1½ |
 | Functions to write | 4 | 1 |
-| Things to check | 4 | ½ |
+| Things to check | 3 | ½ |
 
 | Files | How many |
 | --- | ---: |
@@ -41,8 +41,10 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin
 ## To do
 
 - [ ] `kampus-plugin.toml`: A campus does not install plugins of the type activity yet: convert it as a native one, or wait for that type.
-- [ ] `kampus-plugin.toml`: The permission view was denied to a role: an installed plugin only says who holds it, so whoever manages the campus denies it.
-- [ ] `kampus-plugin.toml`: checklist.updated_at took the present instant by itself: the component gives it when it writes a row.
+- [ ] `kampus-plugin.toml`: These permissions were denied to a role: an installed plugin only says who holds them, so whoever manages the campus denies them.
+  - view
+- [ ] `kampus-plugin.toml`: These took the present instant by themselves: the component gives it when it writes a row.
+  - checklist.updated_at
 - [ ] `kampus-plugin.toml`: Write the component that answers for the plugin with the SDK, and put it in the package as component.wasm.
 
 ## Files
@@ -58,10 +60,13 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as an installable plugin
 ## To check
 
 - [ ] `db/access.php`: Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them.
-- [ ] `db/install.xml:7`: checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null.
-- [ ] `db/install.xml:10`: checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
-- [ ] `db/install.xml:20`: checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null.
+- [ ] `db/install.xml`: These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.
+  - line 7: checklist.course: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null
+  - line 20: checklist_entry.checklist: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null
+- [ ] `db/install.xml`: These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
+  - line 10: checklist.introformat
 
 ## Left out
 
-- `db/access.php:11`: mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+- `db/access.php`: These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+  - line 11: mod/checklist:addinstance

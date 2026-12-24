@@ -4,7 +4,7 @@ Lends the things of a course and takes them back.
 
 Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable plugin of the type local. Licence: GPL-3.0-or-later.
 
-**The plugin cannot be used yet. About 27 % of the work is done, and a developer needs between 11 and 22 hours for the rest.**
+**The plugin cannot be used yet. About 27 % of the work is done, and a developer needs between 10 and 22 hours for the rest.**
 
 ### What is ready
 
@@ -28,16 +28,16 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 - 27 pieces of what the plugin does, to write
 - 2 pages and scripts, to make again as screens of Kampus
 - 1 file of tests, to write again
-- 12 things to do, listed below
-- 20 things to check, listed below
+- 11 things to do, listed below
+- 17 things to check, listed below
 
 ## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |
 | Functions to write | 27 | 7½ |
-| Things to do | 12 | 4 |
-| Things to check | 20 | 1½ |
+| Things to do | 11 | 3½ |
+| Things to check | 17 | 1½ |
 | Pages and scripts | 2 | 1 |
 | Decisions about what the platform did | 2 | ½ |
 | Tests to write again | 1 | ½ |
@@ -57,8 +57,9 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 - [ ] `settings.php:47`: The setting secret is a secret, and settings are not encrypted: give it to the process in its environment, or keep it with `kampus_common::crypto`.
 - [ ] `templates/items.mustache`: It starts a script (local_loans/items): what answers to a click is a component of the browser, with its own state.
 - [ ] `kampus-plugin.toml`: The schedules of an installed plugin are in UTC, and at least five minutes apart: check their hours.
-- [ ] `kampus-plugin.toml`: item.created_at took the present instant by itself: the component gives it when it writes a row.
-- [ ] `kampus-plugin.toml`: item.updated_at took the present instant by itself: the component gives it when it writes a row.
+- [ ] `kampus-plugin.toml`: These took the present instant by themselves: the component gives it when it writes a row.
+  - item.created_at
+  - item.updated_at
 - [ ] `kampus-plugin.toml`: An installed plugin has no operations of its own in the API; its pages and their actions take the place of: local_loans_get_items, local_loans_lend.
 - [ ] `kampus-plugin.toml`: An installed plugin sends no notifications: publish an event for each of overdue, and let a rule of the campus tell people.
 - [ ] `kampus-plugin.toml`: An installed plugin has no cache: read the data each time in place of lentcount.
@@ -121,24 +122,35 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 - [ ] `classes/privacy/provider.php:34`: People are exported and erased by the tables that name them. If the plugin exported or erased anything else, such as files, add it to `src/privacy`.
 - [ ] `db/access.php`: Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them.
 - [ ] `db/events.php`: Listeners run after the change is kept, in the background and perhaps more than once: what they do twice has to be the same as once.
-- [ ] `db/install.xml`: item names people in modified_by and the plugin did not say it: it is exported and erased with the rest.
-- [ ] `db/install.xml:7`: local_loans_loan.itemid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null.
-- [ ] `db/install.xml:8`: local_loans_loan.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null.
-- [ ] `db/install.xml:12`: local_loans_loan.timedue was 0 when it had no value, and is empty now: compare it as such.
-- [ ] `db/install.xml:27`: local_loans_item.courseid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null.
-- [ ] `db/install.xml:31`: local_loans_item.descriptionformat is left out: local_loans_item.description is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
-- [ ] `db/install.xml:34`: local_loans_item.visible is yes or no now; if it took more values than 0 and 1, make it a number again.
-- [ ] `db/install.xml:35`: local_loans_item.usermodified was 0 when it named nothing, and is empty now.
-- [ ] `db/install.xml:35`: local_loans_item.usermodified has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0.
-- [ ] `db/messages.php:19`: overdue was offered to whoever holds local/loans:view; a notification goes to whom the plugin sends it.
+- [ ] `db/install.xml`: These name people and the plugin did not say it: they are exported and erased with the rest.
+  - item: modified_by
+- [ ] `db/install.xml`: These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.
+  - line 7: local_loans_loan.itemid: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null
+  - line 8: local_loans_loan.userid: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null
+  - line 27: local_loans_item.courseid: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null
+  - line 35: local_loans_item.usermodified: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0
+- [ ] `db/install.xml`: These were 0 when there was no instant, and are empty now: compare them as such.
+  - line 12: local_loans_loan.timedue
+- [ ] `db/install.xml`: These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
+  - line 31: local_loans_item.descriptionformat
+- [ ] `db/install.xml`: These are yes or no now; make a number again any that took more values than 0 and 1.
+  - line 34: local_loans_item.visible
+- [ ] `db/install.xml`: These had a number when they named nothing, and are empty now.
+  - line 35: local_loans_item.usermodified (0)
+- [ ] `db/messages.php`: These were offered to whoever holds a permission; a notification goes to whom the plugin sends it.
+  - line 19: overdue: local/loans:view
 - [ ] `db/services.php:36`: The service "Register of loans" was a list of functions with its own tokens: an account of a service has a token with the permissions it needs.
-- [ ] `db/tasks.php:19`: local_loans\task\send_reminders ran at a time chosen at random; it runs by 28 7 * * 1-5.
-- [ ] `db/tasks.php:19`: local_loans\task\send_reminders runs by 28 7 * * 1-5 in UTC, and not in the time zone of the server.
+- [ ] `db/tasks.php`: These ran at a time chosen at random, and have one now.
+  - line 19: local_loans\task\send_reminders: 28 7 * * 1-5
+- [ ] `db/tasks.php`: These run in UTC, and not in the time zone of the server.
+  - line 19: local_loans\task\send_reminders: 28 7 * * 1-5
 - [ ] `db/upgrade.php:27`: The first upgrade step has the tables as they are now, with what these versions changed: 2026030200, 2026050100.
 - [ ] `lang/en/local_loans.php`: These texts had HTML, which is taken out: overduebody.
 - [ ] `settings.php`: The settings are set for the platform and for each campus; add a level to a setting when a category or a course may have its own value.
-- [ ] `templates/actions.mustache`: help was written as HTML: it has to be rich text the server cleaned, or a view of its own.
+- [ ] `templates/actions.mustache`: These were written as HTML: they have to be rich text the server cleaned, or a view of their own.
+  - help
 
 ## Left out
 
-- `db/events.php:23`: Nothing publishes core\event\course_viewed. Looking is not an event; progress knows who opened an activity.
+- `db/events.php`: Nothing publishes these.
+  - line 23: core\event\course_viewed: Looking is not an event; progress knows who opened an activity.

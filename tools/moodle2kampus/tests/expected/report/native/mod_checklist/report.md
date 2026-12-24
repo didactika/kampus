@@ -19,14 +19,14 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of th
 ### What a developer has to do
 
 - 4 pieces of what the plugin does, to write
-- 4 things to check, listed below
+- 3 things to check, listed below
 
 ## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |
 | Functions to write | 4 | 1 |
-| Things to check | 4 | ½ |
+| Things to check | 3 | ½ |
 
 | Files | How many |
 | --- | ---: |
@@ -49,10 +49,13 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of th
 ## To check
 
 - [ ] `db/access.php`: Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them.
-- [ ] `db/install.xml:7`: checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null.
-- [ ] `db/install.xml:10`: checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
-- [ ] `db/install.xml:20`: checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null.
+- [ ] `db/install.xml`: These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.
+  - line 7: checklist.course: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null
+  - line 20: checklist_entry.checklist: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null
+- [ ] `db/install.xml`: These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
+  - line 10: checklist.introformat
 
 ## Left out
 
-- `db/access.php:11`: mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+- `db/access.php`: These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+  - line 11: mod/checklist:addinstance

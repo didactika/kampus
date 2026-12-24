@@ -69,6 +69,8 @@ mod minutes {
     pub(super) const TO_DO: usize = 20;
     /// Something to check.
     pub(super) const TO_CHECK: usize = 4;
+    /// One of the things a note says the same of.
+    pub(super) const ITEM: usize = 1;
     /// A function, whatever its length.
     pub(super) const FUNCTION: usize = 8;
     /// Ten lines of a function.
@@ -179,7 +181,18 @@ pub(super) fn estimate(
     let to_do = notes(NoteState::Do);
     add("Things to do", to_do, to_do * minutes::TO_DO);
     let to_check = notes(NoteState::Check);
-    add("Things to check", to_check, to_check * minutes::TO_CHECK);
+    let things: usize = model
+        .notes
+        .iter()
+        .chain(&written.notes)
+        .filter(|n| n.state == NoteState::Check)
+        .map(|n| n.list.len())
+        .sum();
+    add(
+        "Things to check",
+        to_check,
+        to_check * minutes::TO_CHECK + things * minutes::ITEM,
+    );
     left.sort_by_key(|part| std::cmp::Reverse(part.minutes));
     let remaining: usize = left.iter().map(|p| p.minutes).sum();
     let ready = ready(model);

@@ -46,7 +46,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-pub use note::{Note, NoteState};
+pub use note::{Item, Note, NoteState};
 pub use operation::{Field, Operation, Shape, Verb};
 pub use piece::{Caller, Piece};
 pub use schema::{Column, ColumnDefault, ColumnKind, Origin, Reference, Step, Table};

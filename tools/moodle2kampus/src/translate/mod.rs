@@ -208,9 +208,6 @@ pub fn translate(
     let mut views = templates::read(&mut context, &mut texts);
     let (strings, text_keys) = texts.write(&mut context, &identity.component);
     templates::name_texts(&mut views, &text_keys, &identity.component);
-    let mut notes = context.notes;
-    notes.sort_by(|a, b| (&a.file, a.line, a.state).cmp(&(&b.file, b.line, b.state)));
-    notes.dedup();
     Ok(Model {
         identity,
         tables,
@@ -229,7 +226,7 @@ pub fn translate(
         strings,
         text_keys,
         views,
-        notes,
+        notes: Note::gathered(context.notes),
     })
 }
 
@@ -337,6 +334,7 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
                 "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
                 dependency.component
             ),
+            list: Vec::new(),
         });
     }
     let license = plugin.license.clone().unwrap_or_else(|| {

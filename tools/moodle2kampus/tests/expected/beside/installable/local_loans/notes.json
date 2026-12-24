@@ -9,13 +9,17 @@
     "state": "do",
     "file": "kampus-plugin.toml",
     "line": 0,
-    "text": "item.created_at took the present instant by itself: the component gives it when it writes a row."
-  },
-  {
-    "state": "do",
-    "file": "kampus-plugin.toml",
-    "line": 0,
-    "text": "item.updated_at took the present instant by itself: the component gives it when it writes a row."
+    "text": "These took the present instant by themselves: the component gives it when it writes a row.",
+    "list": [
+      {
+        "line": 0,
+        "text": "item.created_at"
+      },
+      {
+        "line": 0,
+        "text": "item.updated_at"
+      }
+    ]
   },
   {
     "state": "do",

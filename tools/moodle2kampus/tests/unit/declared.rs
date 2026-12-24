@@ -65,11 +65,7 @@ fn a_capability_is_a_permission_with_the_roles_of_a_new_campus() {
             ("learner", "Forbid"),
         ]
     );
-    assert!(says(
-        &model,
-        NoteState::Left,
-        "local/sample:addinstance is not needed"
-    ));
+    assert!(says(&model, NoteState::Left, "local/sample:addinstance"));
 }
 
 #[test]
@@ -108,7 +104,7 @@ fn a_task_is_a_job_and_its_hours_are_told() {
     assert!(says(
         &model,
         NoteState::Check,
-        "was off until somebody turned it on"
+        "were off until somebody turned them on"
     ));
 }
 
@@ -127,11 +123,7 @@ fn an_observer_listens_to_the_event_that_says_the_same() {
         .map(|l| (l.event.as_str(), l.name.as_str()))
         .collect();
     assert_eq!(heard, [("courses.course_deleted", "gone")]);
-    assert!(says(
-        &model,
-        NoteState::Do,
-        "mod_board\\event\\post_created has no known equal"
-    ));
+    assert!(says(&model, NoteState::Do, "mod_board\\event\\post_created, for"));
 }
 
 #[test]

@@ -238,25 +238,41 @@
       "state": "left",
       "file": "db/access.php",
       "line": 11,
-      "text": "mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core."
+      "text": "These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.",
+      "list": [
+        {
+          "line": 11,
+          "text": "mod/checklist:addinstance"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
-      "line": 7,
-      "text": "checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null."
+      "line": 0,
+      "text": "These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.",
+      "list": [
+        {
+          "line": 7,
+          "text": "checklist.course: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null"
+        },
+        {
+          "line": 20,
+          "text": "checklist_entry.checklist: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 10,
-      "text": "checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 20,
-      "text": "checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null."
+      "text": "These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.",
+      "list": [
+        {
+          "line": 10,
+          "text": "checklist.introformat"
+        }
+      ]
     }
   ]
 }

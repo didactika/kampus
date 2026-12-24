@@ -943,67 +943,109 @@
       "state": "left",
       "file": "db/events.php",
       "line": 23,
-      "text": "Nothing publishes core\\event\\course_viewed. Looking is not an event; progress knows who opened an activity."
+      "text": "Nothing publishes these.",
+      "list": [
+        {
+          "line": 23,
+          "text": "core\\event\\course_viewed: Looking is not an event; progress knows who opened an activity."
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 0,
-      "text": "item names people in modified_by and the plugin did not say it: it is exported and erased with the rest."
+      "text": "These name people and the plugin did not say it: they are exported and erased with the rest.",
+      "list": [
+        {
+          "line": 0,
+          "text": "item: modified_by"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
-      "line": 7,
-      "text": "local_loans_loan.itemid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 8,
-      "text": "local_loans_loan.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null."
+      "line": 0,
+      "text": "These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.",
+      "list": [
+        {
+          "line": 7,
+          "text": "local_loans_loan.itemid: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null"
+        },
+        {
+          "line": 8,
+          "text": "local_loans_loan.userid: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null"
+        },
+        {
+          "line": 27,
+          "text": "local_loans_item.courseid: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null"
+        },
+        {
+          "line": 35,
+          "text": "local_loans_item.usermodified: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 12,
-      "text": "local_loans_loan.timedue was 0 when it had no value, and is empty now: compare it as such."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 27,
-      "text": "local_loans_item.courseid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null."
+      "text": "These were 0 when there was no instant, and are empty now: compare them as such.",
+      "list": [
+        {
+          "line": 12,
+          "text": "local_loans_loan.timedue"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 31,
-      "text": "local_loans_item.descriptionformat is left out: local_loans_item.description is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
+      "text": "These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.",
+      "list": [
+        {
+          "line": 31,
+          "text": "local_loans_item.descriptionformat"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 34,
-      "text": "local_loans_item.visible is yes or no now; if it took more values than 0 and 1, make it a number again."
+      "text": "These are yes or no now; make a number again any that took more values than 0 and 1.",
+      "list": [
+        {
+          "line": 34,
+          "text": "local_loans_item.visible"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 35,
-      "text": "local_loans_item.usermodified was 0 when it named nothing, and is empty now."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 35,
-      "text": "local_loans_item.usermodified has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0."
+      "text": "These had a number when they named nothing, and are empty now.",
+      "list": [
+        {
+          "line": 35,
+          "text": "local_loans_item.usermodified (0)"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/messages.php",
       "line": 19,
-      "text": "overdue was offered to whoever holds local/loans:view; a notification goes to whom the plugin sends it."
+      "text": "These were offered to whoever holds a permission; a notification goes to whom the plugin sends it.",
+      "list": [
+        {
+          "line": 19,
+          "text": "overdue: local/loans:view"
+        }
+      ]
     },
     {
       "state": "check",
@@ -1015,13 +1057,25 @@
       "state": "check",
       "file": "db/tasks.php",
       "line": 19,
-      "text": "local_loans\\task\\send_reminders ran at a time chosen at random; it runs by 28 7 * * 1-5."
+      "text": "These ran at a time chosen at random, and have one now.",
+      "list": [
+        {
+          "line": 19,
+          "text": "local_loans\\task\\send_reminders: 28 7 * * 1-5"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/tasks.php",
       "line": 19,
-      "text": "local_loans\\task\\send_reminders runs by 28 7 * * 1-5 in UTC, and not in the time zone of the server."
+      "text": "These run in UTC, and not in the time zone of the server.",
+      "list": [
+        {
+          "line": 19,
+          "text": "local_loans\\task\\send_reminders: 28 7 * * 1-5"
+        }
+      ]
     },
     {
       "state": "check",
@@ -1063,7 +1117,13 @@
       "state": "check",
       "file": "templates/actions.mustache",
       "line": 0,
-      "text": "help was written as HTML: it has to be rich text the server cleaned, or a view of its own."
+      "text": "These were written as HTML: they have to be rich text the server cleaned, or a view of their own.",
+      "list": [
+        {
+          "line": 0,
+          "text": "help"
+        }
+      ]
     },
     {
       "state": "do",
