@@ -40,6 +40,7 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod activity;
 mod analysis;
 mod cli;
 mod declared;
