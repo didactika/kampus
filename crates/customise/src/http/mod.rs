@@ -77,7 +77,7 @@ const CUSTOMISE: &[kampus_module::Operation] = &[
     .returns::<Lists>(),
     Operation::get(
         "/languages",
-        "The languages installed on the site and the one the campus of the request speaks by default",
+        "The languages installed on the site, and the one and the time zone the campus of the request has by default",
     )
     .returns::<Languages>(),
     Operation::get(
@@ -259,6 +259,8 @@ struct Languages {
     installed: Vec<String>,
     /// The language spoken to whoever has chosen none of them; always one of them.
     default: String,
+    /// The time zone of whoever has chosen none.
+    time_zone: String,
 }
 
 /// The languages installed on the site and the default one of the campus of the request.
@@ -285,6 +287,7 @@ async fn languages(
     if installed.is_empty() {
         installed.push("en".to_owned());
     }
+    let time_zone = crate::settings::customise::time_zone(settings, caller.campus).await?;
     let chosen = text(
         settings
             .resolve(crate::settings::customise::DEFAULT_LANGUAGE, caller.campus)
@@ -297,7 +300,12 @@ async fn languages(
     } else {
         installed[0].clone()
     };
-    Ok(Json(Languages { installed, default }).into_response())
+    Ok(Json(Languages {
+        installed,
+        default,
+        time_zone,
+    })
+    .into_response())
 }
 
 /// How the lists of a campus page.

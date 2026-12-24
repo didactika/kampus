@@ -34,9 +34,13 @@
 
 //! The kinds of menu, the page kind of the home and the widgets customisation declares.
 
+use kampus_access::ScopeId;
+use kampus_common::Result;
 use kampus_module::{
     Grid, MenuKindDeclaration, PageKindDeclaration, ScopeKind, SettingDeclaration, ValueKind,
 };
+
+use kampus_settings::Settings;
 
 use crate::permissions::{LANGUAGE_MANAGE, LAYOUT_MANAGE, THEME_MANAGE};
 
@@ -46,6 +50,9 @@ pub const LANGUAGES: &str = "customise.languages";
 
 /// The language a campus speaks to whoever has chosen none it has installed.
 pub const DEFAULT_LANGUAGE: &str = "customise.default_language";
+
+/// The time zone of a campus: where its days start for what is counted by days, and the one of whoever chose none.
+pub const TIME_ZONE: &str = "customise.time_zone";
 
 /// The sizes of page a list offers when it sets none of its own, separated by commas; All is added to lists short
 /// enough for it.
@@ -133,7 +140,29 @@ pub const SETTINGS: &[SettingDeclaration] = &[
         permission: LANGUAGE_MANAGE,
         restart_required: false,
     },
+    SettingDeclaration {
+        key: TIME_ZONE,
+        summary: "The time zone of the campus: when its days start, and the one of whoever has chosen none",
+        group: "page.languages",
+        kind: ValueKind::TimeZone { default: UTC },
+        levels: &[ScopeKind::Platform, ScopeKind::Campus],
+        permission: LANGUAGE_MANAGE,
+        restart_required: false,
+    },
 ];
+
+/// The time zone of a campus that sets none.
+const UTC: &str = "UTC";
+
+/// The time zone of the campus a scope is in.
+///
+/// # Errors
+///
+/// `not_found` for an unknown scope.
+pub async fn time_zone(settings: &Settings, scope: ScopeId) -> Result<String> {
+    let zone = settings.resolve(TIME_ZONE, scope).await?;
+    Ok(zone.value.as_str().unwrap_or(UTC).to_owned())
+}
 
 /// The page kind of the home of a site: what every person sees first, arranged with widgets per scope.
 pub const DASHBOARD: &str = "customise.dashboard";
