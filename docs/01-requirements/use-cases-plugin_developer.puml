@@ -8,9 +8,11 @@ actor "Plugin developer" as A_Plugin_developer
 rectangle "Kampus" {
   package "plugins" {
     usecase "Build and package a plugin" as UC_buildPlugin
+    usecase "Convert a plugin of another platform" as UC_convertPlugin
   }
 }
 
 A_Plugin_developer --> UC_buildPlugin
+A_Plugin_developer --> UC_convertPlugin
 
 @enduml

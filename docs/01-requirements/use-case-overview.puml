@@ -102,6 +102,7 @@ rectangle "Kampus" {
     usecase "Install a plugin" as UC_installPlugin
     usecase "Upgrade, disable or remove a plugin" as UC_managePlugin
     usecase "Build and package a plugin" as UC_buildPlugin
+    usecase "Convert a plugin of another platform" as UC_convertPlugin
   }
   package "customise" {
     usecase "Rename terms" as UC_renameTerms
@@ -191,6 +192,7 @@ A_Integrator --> UC_subscribeWebhook
 A_Campus_administrator --> UC_installPlugin
 A_Campus_administrator --> UC_managePlugin
 A_Plugin_developer --> UC_buildPlugin
+A_Plugin_developer --> UC_convertPlugin
 A_Campus_administrator --> UC_renameTerms
 A_Manager --> UC_renameTerms
 A_Campus_administrator --> UC_defineCustomField

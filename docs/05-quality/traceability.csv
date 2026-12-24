@@ -49,6 +49,7 @@ RF-103,UC-047,registerApiClient,docs/02-analysis/use-cases/registerApiClient,doc
 RF-104,UC-048,subscribeWebhook,docs/02-analysis/use-cases/subscribeWebhook,docs/03-design/use-cases/subscribeWebhook,,
 RF-100,UC-049,installPlugin,docs/02-analysis/use-cases/installPlugin,docs/03-design/use-cases/installPlugin,crates/plugins/src/service/upload.rs,crates/server/tests/integration/plugins.rs
 RF-100,UC-050,managePlugin,docs/02-analysis/use-cases/managePlugin,docs/03-design/use-cases/managePlugin,crates/plugins/src/service/state.rs,crates/server/tests/integration/plugins.rs
+RF-101,UC-066,convertPlugin,docs/02-analysis/use-cases/convertPlugin,docs/03-design/use-cases/convertPlugin,tools/moodle2kampus/src,tools/moodle2kampus/tests
 RF-102,UC-051,buildPlugin,docs/02-analysis/use-cases/buildPlugin,docs/03-design/use-cases/buildPlugin,crates/widget/src,crates/widget/tests/unit/conformance.rs
 RF-006,UC-052,renameTerms,docs/02-analysis/use-cases/renameTerms,docs/03-design/use-cases/renameTerms,crates/customise/src/service/term.rs,crates/customise/tests
 RF-006,UC-053,defineCustomField,docs/02-analysis/use-cases/defineCustomField,docs/03-design/use-cases/defineCustomField,crates/customise/src/service/field.rs,crates/customise/tests
@@ -64,5 +65,5 @@ RF-052,UC-062,manageFolder,docs/02-analysis/use-cases/manageFolder,docs/03-desig
 RF-052,UC-063,readFolder,docs/02-analysis/use-cases/readFolder,docs/03-design/use-cases/readFolder,crates/activity/plugins/folder/src/service/archive.rs,crates/activity/plugins/folder/tests
 RF-052,UC-064,openLink,docs/02-analysis/use-cases/openLink,docs/03-design/use-cases/openLink,crates/activity/plugins/link/src/service/mod.rs,crates/activity/plugins/link/tests
 RF-052,UC-065,allowEmbeddedSites,docs/02-analysis/use-cases/allowEmbeddedSites,docs/03-design/use-cases/allowEmbeddedSites,crates/activity/plugins/link/src/settings/campus.rs,crates/activity/plugins/link/tests
-RF-052,UC-066,answerChoice,docs/02-analysis/use-cases/answerChoice,docs/03-design/use-cases/answerChoice,crates/activity/plugins/choice/src/service/answer.rs,crates/activity/plugins/choice/tests
-RF-052,UC-067,reviewChoice,docs/02-analysis/use-cases/reviewChoice,docs/03-design/use-cases/reviewChoice,crates/activity/plugins/choice/src/service/people.rs,crates/activity/plugins/choice/tests
+RF-052,UC-067,answerChoice,docs/02-analysis/use-cases/answerChoice,docs/03-design/use-cases/answerChoice,crates/activity/plugins/choice/src/service/answer.rs,crates/activity/plugins/choice/tests
+RF-052,UC-068,reviewChoice,docs/02-analysis/use-cases/reviewChoice,docs/03-design/use-cases/reviewChoice,crates/activity/plugins/choice/src/service/people.rs,crates/activity/plugins/choice/tests

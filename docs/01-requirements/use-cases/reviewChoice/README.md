@@ -1,5 +1,5 @@
 ---
-id: UC-067
+id: UC-068
 name: reviewChoice
 title: See who chose what
 actor: Teacher
@@ -12,7 +12,7 @@ includes:
 extends: 
 ---
 
-# UC-067 See who chose what
+# UC-068 See who chose what
 
 | Overview | Requirements | Analysis | Design | Implementation | Tests |
 | --- | --- | --- | --- | --- | --- |

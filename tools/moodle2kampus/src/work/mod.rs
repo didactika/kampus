@@ -35,7 +35,7 @@
 //! The work a conversion leaves: a package for each function that waits for somebody, with all that whoever writes it
 //! needs, and the loop that gives the packages to an assistant and keeps only the answers that pass.
 
-mod command;
+pub(crate) mod command;
 mod finish;
 mod packages;
 mod patch;

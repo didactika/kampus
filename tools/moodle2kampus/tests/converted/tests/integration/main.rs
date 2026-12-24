@@ -44,5 +44,9 @@
 #[path = "../../../../../../crates/activity/tests/support/mod.rs"]
 mod support;
 
+#[path = "../support/installs.rs"]
+mod installs;
+
 mod checklist;
+mod installed;
 mod loans;

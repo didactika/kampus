@@ -33,8 +33,8 @@ A question with options, to which each person of a course gives an answer: the d
 
 ## Main flows
 
-- **Answer a choice** (UC-066), and read its results when they are shown.
-- **See who chose what** (UC-067): find people, choose for them, take away what they chose and take the list to a file.
+- **Answer a choice** (UC-067), and read its results when they are shown.
+- **See who chose what** (UC-068): find people, choose for them, take away what they chose and take the list to a file.
 - **Make a choice**: it is adding an activity (UC-021).
 
 ## Lifecycles

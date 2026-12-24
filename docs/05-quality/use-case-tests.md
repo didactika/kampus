@@ -1,6 +1,6 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 67 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-24. Scope: the 68 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
 Result: **58 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
@@ -65,8 +65,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-063 readFolder](../01-requirements/use-cases/readFolder/README.md) | [resources](../../web/tests/e2e/resources.spec.ts): a teacher fills a folder where everybody reads it, and it is downloaded whole<br>[folder](../../crates/activity/plugins/folder/tests/integration/archive.rs): `a_folder_is_not_offered_whole_when_its_teacher_or_the_campus_do_not` |  |
 | [UC-064 openLink](../01-requirements/use-cases/openLink/README.md) | [resources](../../web/tests/e2e/resources.spec.ts): a link opens as its teacher chose, and what is not an address is not kept<br>[link](../../crates/activity/plugins/link/tests/integration/links.rs): `an_address_that_could_run_something_is_refused_when_it_is_written` |  |
 | [UC-065 allowEmbeddedSites](../01-requirements/use-cases/allowEmbeddedSites/README.md) | [link](../../crates/activity/plugins/link/tests/integration/links.rs): `a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus` | The setting is changed as any other of the campus, which UC-041 does in a browser; that a site is shown is a test of the server, as the browser tests open no other site |
-| [UC-066 answerChoice](../01-requirements/use-cases/answerChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a learner answers, changes the answer and sees who chose what, and a place is given once<br>[choice](../../crates/activity/plugins/choice/tests/integration/places.rs): `people_who_choose_at_once_never_take_more_places_than_there_are` |  |
-| [UC-067 reviewChoice](../01-requirements/use-cases/reviewChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a teacher sees who is missing, answers for them and takes the list away<br>[choice](../../crates/activity/plugins/choice/tests/integration/others.rs): `a_teacher_chooses_for_others_at_any_time_and_takes_it_away` |  |
+| [UC-067 answerChoice](../01-requirements/use-cases/answerChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a learner answers, changes the answer and sees who chose what, and a place is given once<br>[choice](../../crates/activity/plugins/choice/tests/integration/places.rs): `people_who_choose_at_once_never_take_more_places_than_there_are` |  |
+| [UC-068 reviewChoice](../01-requirements/use-cases/reviewChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a teacher sees who is missing, answers for them and takes the list away<br>[choice](../../crates/activity/plugins/choice/tests/integration/others.rs): `a_teacher_chooses_for_others_at_any_time_and_takes_it_away` |  |
 
 ### Records and progress
 
@@ -135,6 +135,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | --- | --- | --- |
 | [UC-048 subscribeWebhook](../01-requirements/use-cases/subscribeWebhook/README.md) | — | Webhooks come with the phase of integrations, after the plugins: nothing sends them yet, so there is no screen either |
 | [UC-051 buildPlugin](../01-requirements/use-cases/buildPlugin/README.md) | [widget](../../crates/widget/tests/unit/conformance.rs): `a_plugin_with_one_widget_named_as_itself_keeps_the_rules` | For developers: there is no harness of its own yet; every plugin in the repository runs the conformance tests of its type |
+| [UC-066 convertPlugin](../01-requirements/use-cases/convertPlugin/README.md) | [cli](../../tools/moodle2kampus/tests/unit/cli.rs): `a_conversion_writes_the_plugin_and_its_report_and_never_over_another`<br>[work](../../tools/moodle2kampus/tests/unit/work.rs): `a_plugin_is_finished_to_its_last_function`<br>[installed](../../tools/moodle2kampus/tests/converted/tests/integration/installed.rs): `each_plugin_installs_and_leaves_nothing_behind` | For developers: a program of the command line, without a screen |
 | [UC-060 takeGuidedTour](../01-requirements/use-cases/takeGuidedTour/README.md) | — | Tours come with the help inside the product, in a later phase; the help of every page opens the handbook meanwhile |
 
 ## Alternative flows
