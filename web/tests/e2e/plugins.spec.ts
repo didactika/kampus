@@ -37,13 +37,13 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { expectAccessible, read, remove, SOON, stamp, t } from "./support";
+import { change, expectAccessible, read, SOON, stamp, t } from "./support";
 
 test("every plugin is in one list, and is found by its name and its origin", async ({ page }) => {
   await page.goto("/admin/plugins");
   const list = page.getByRole("list", { name: t("plugins.admin.list"), exact: true });
   await expect(list.getByRole("link", { name: t("widget_text.name"), exact: true })).toBeVisible();
-  await page.getByRole("searchbox", { name: t("plugins.admin.search") }).fill(t("outline_sections.name"));
+  await page.getByRole("searchbox", { name: t("plugins.admin.search") }).fill(t("outline_sections.about"));
   await expect(list.getByRole("listitem")).toHaveCount(1, SOON);
   await expect(page).toHaveURL(/\?q=/);
 
@@ -72,7 +72,7 @@ test("a publisher is accepted by its key, and only by one", async ({ page, undo 
   const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   undo(async () => {
     const all = await read<readonly { readonly id: string; readonly name: string }[]>(page, "/plugins/publishers");
-    for (const one of all.filter((p) => p.name === name)) await remove(page, `/plugins/publishers/${one.id}`);
+    for (const one of all.filter((p) => p.name === name)) await change(page, "DELETE", `/plugins/publishers/${one.id}`);
   });
   await page.goto("/admin/plugins/publishers");
   await page.getByRole("button", { name: t("plugins.publishers.trust") }).first().click();
@@ -88,5 +88,6 @@ test("a publisher is accepted by its key, and only by one", async ({ page, undo 
 
   await added.getByRole("button", { name: t("plugins.publishers.remove.of", { name }) }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("plugins.publishers.remove"), exact: true }).click();
+  await expect(page.getByText(t("plugins.publishers.removed"))).toBeVisible(SOON);
   await expect(added).toHaveCount(0, SOON);
 });

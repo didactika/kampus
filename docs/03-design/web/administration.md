@@ -27,6 +27,7 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
 | Settings | One page per module that declares settings |
 | Appearance | Theme, menus, terminology, languages, features, custom fields, the home of the campus |
+| Plugins | Every plugin of the campus, and the publishers whose packages it accepts |
 | Communication | Notification channels and templates |
 | Privacy | Policies, retention, requests |
 | Automation | Rules, packages |
@@ -87,6 +88,17 @@ What happened in the campus and what the platform does by itself, in the words o
 - **What could not be done** lists the reactions to an event that failed after every attempt, to do them again one by one or all together.
 
 The last three belong to every campus of the installation, so they are only for whoever administers them all; whoever administers some is told so.
+
+## Plugins
+
+Every plugin is in one list, those the campus was built with and those installed from a package, found by name and kept by type, state and origin with how many there are of each. The ones somebody has to look at come first: a version that waits for a decision, one that was disabled because it kept failing, one that cannot start. The first page of the administration says so too. The pages are for whoever manages plugins in every campus of the installation, since a plugin runs in all of them; whoever administers some is told so.
+
+- **Installing and updating** are the same: a `.kplugin` file is dropped or chosen, and it is checked before anything of it runs. A package that is refused says why in plain words, with the detail its publisher needs apart. One that is taken opens the page of the plugin, which says what the version asks to do in plain words, the riskiest first and marked, what its publisher says it needs it for, what is new since the version before and the tables it will keep. It is accepted whole or discarded; meanwhile, the version before goes on.
+- **The page of a plugin** says what it is, whose it is and whether its signature was checked, what it may do, how much it keeps and the pages it has, with its failures of the last days in a tab. From its head it is enabled and disabled, and its settings are opened; updating and removing are in its menu. A plugin built with the campus is only looked at.
+- **Removing** says how much is lost, offers to disable it instead, and asks to write the name of the plugin.
+- **The publishers** are added with their name and their public key, and taken off without touching the plugins that are installed.
+
+Accepting a version, adding a publisher and removing a plugin ask for the password when the last sign-in is not recent.
 
 ## How a module adds pages
 

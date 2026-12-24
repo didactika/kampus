@@ -119,8 +119,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 
 | Use case | Tests | Note |
 | --- | --- | --- |
-| [UC-049 installPlugin](../01-requirements/use-cases/installPlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_plugin_is_installed_once_its_publisher_is_trusted_and_what_it_asks_for_is_granted` | The pages of the administration for it come next |
-| [UC-050 managePlugin](../01-requirements/use-cases/managePlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_new_version_takes_its_place_with_its_tables_and_anything_else_is_refused`, `a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back_empty`, `a_plugin_that_keeps_failing_is_disabled_and_whoever_manages_plugins_is_told` | As installPlugin |
+| [UC-049 installPlugin](../01-requirements/use-cases/installPlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_plugin_is_installed_once_its_publisher_is_trusted_and_what_it_asks_for_is_granted`, `what_brings_code_or_takes_data_away_needs_a_recent_sign_in`; [plugins](../../web/tests/e2e/plugins.spec.ts): `a file that is not a package is refused, and says why`; [plugin-admin](../../web/tests/unit/plugin-admin.test.tsx): `is upgraded by accepting all it asks for, of the package that was read` | |
+| [UC-050 managePlugin](../01-requirements/use-cases/managePlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_new_version_takes_its_place_with_its_tables_and_anything_else_is_refused`, `a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back_empty`, `a_plugin_that_keeps_failing_is_disabled_and_whoever_manages_plugins_is_told`; [plugins](../../web/tests/e2e/plugins.spec.ts): `every plugin is in one list, and is found by its name and its origin`; [plugin-admin](../../web/tests/unit/plugin-admin.test.tsx): `is removed once its name is written, and says what is lost` | |
 
 ### Not in this version
 
