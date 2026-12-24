@@ -38,7 +38,7 @@
  */
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { optional } from "../../../../../../../api/server";
 import type { CourseModule } from "../../../../../../../api/types";
@@ -48,6 +48,7 @@ import { NoteView } from "../../../../../../../features/course/activity/NoteView
 import { openActivity, TYPES } from "../../../../../../../features/course/activity/open-activity";
 import { renderActivity } from "../../../../../../../features/course/activity/render-activity";
 import { RequirementList } from "../../../../../../../features/course/activity/RequirementList";
+import { isInline } from "../../../../../../../features/course/inline";
 import { requestI18n } from "../../../../../../../i18n/server";
 
 /** The props of the page of an activity. */
@@ -61,14 +62,15 @@ export async function generateMetadata({ params }: ActivityViewProps): Promise<M
   return { title: (await optional<CourseModule | null>(`/activities/course-modules/${module}`, null))?.title ?? "" };
 }
 
-/** An activity as the person sees it. */
+/** An activity as the person sees it; one read in the content of the course is found there. */
 export default async function ActivityView({ params }: ActivityViewProps) {
   const { id, module } = await params;
   const [open, { t }] = await Promise.all([openActivity(id, module), requestI18n()]);
   if (!open) notFound();
-  const { data, props, pages } = open;
+  const { data, props, frame } = open;
+  if (data.module.available && isInline(data.type)) redirect(`/courses/${id}#activity-${module}`);
   return (
-    <ActivityFrame {...data.frame} pages={pages.map(({ code, label, icon }) => ({ code, label, icon }))}>
+    <ActivityFrame {...frame}>
       {data.module.available ? (
         <>
           <NoteView module={data.module.id} state={data.state} />

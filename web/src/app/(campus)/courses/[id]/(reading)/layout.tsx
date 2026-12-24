@@ -63,7 +63,7 @@ export default async function ReadingLayout({ params, children }: ReadingLayoutP
     optional<readonly { readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
   ]);
   return (
-    <CourseIndex course={id} sections={indexOf(sections, withPage(types, modules), progress, rules.map((rule) => rule.course_module))}>
+    <CourseIndex course={id} sections={indexOf(sections, withPage(types, modules), progress, rules.map((rule) => rule.course_module), types)}>
       {children}
     </CourseIndex>
   );

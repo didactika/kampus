@@ -37,12 +37,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { optional } from "../../../../../../../../api/server";
-import type { CourseModule } from "../../../../../../../../api/types";
 import { ActivityFrame } from "../../../../../../../../features/course/activity/ActivityFrame";
+import { activityTitle } from "../../../../../../../../features/course/activity/activity-title";
 import { openActivity } from "../../../../../../../../features/course/activity/open-activity";
 import { ItemPermissions } from "../../../../../../../../features/course/ItemPermissions";
-import { requestI18n } from "../../../../../../../../i18n/server";
 
 /** The props of the page. */
 interface ActivityPermissionsProps {
@@ -50,10 +48,7 @@ interface ActivityPermissionsProps {
 }
 
 /** The title of the page, in the language of the request. */
-export async function generateMetadata({ params }: ActivityPermissionsProps): Promise<Metadata> {
-  const [{ t }, module] = await Promise.all([requestI18n(), optional<CourseModule | null>(`/activities/course-modules/${(await params).module}`, null)]);
-  return { title: `${t("builder.permissions")} · ${module?.title ?? ""}` };
-}
+export const generateMetadata = async ({ params }: ActivityPermissionsProps): Promise<Metadata> => activityTitle((await params).module, "builder.permissions");
 
 /** The permissions changed in an activity. */
 export default async function ActivityPermissionsPage({ params }: ActivityPermissionsProps) {
@@ -62,7 +57,7 @@ export default async function ActivityPermissionsPage({ params }: ActivityPermis
   if (!open) notFound();
   const permissions = await ItemPermissions({ scope: open.data.module.scope, kind: "activity" });
   return (
-    <ActivityFrame {...open.data.frame} pages={open.pages.map(({ code, label, icon }) => ({ code, label, icon }))} page="permissions">
+    <ActivityFrame {...open.frame} page="permissions">
       {permissions}
     </ActivityFrame>
   );

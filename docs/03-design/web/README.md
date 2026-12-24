@@ -160,7 +160,6 @@ Every route of the API has a screen of the client, except those below. A new rou
 | --- | --- |
 | `…/by-reference/{system}/{external_id}` of every module | They are for the systems that know a record by their own identifier. The client uses the identifiers of Kampus, and the identifiers other systems give a record are seen and changed on its page |
 | `/activities/course-modules/{id}/references`, `/enrol/enrolments/{id}/references`, `/users/system-groups/{id}/references` | The integration that brought the record writes them; a person has no reason to change one by hand |
-| `/activities/course-modules/{id}/exceptions`, `/activities/exceptions/{id}` | Exceptions move the dates, the time limit or the attempts of an activity, and no type of the core sets any; the page of an activity shows a person the values that apply to them. The screen comes with the first type that does |
 | `/progress/course-modules/{id}/type-rules` | The rules a type of activity brings of its own; no type of the core brings any |
 | `/courses/categories/{id}/catalogue` with its settings and saved searches | The catalogue of the client is that of the campus, narrowed to a category by its filter. The catalogue of one category serves the sites that show only that category |
 | `/users/me/preferences` | A module declares the preferences it keeps for a person, and none of the core declares any |

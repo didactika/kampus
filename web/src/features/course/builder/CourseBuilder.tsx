@@ -165,7 +165,7 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
   };
 
   return (
-    <Stack spacing={2} component="section" aria-label={t("builder.title")}>
+    <Stack spacing={1.5} component="section" aria-label={t("builder.title")}>
       {undone ? (
         <Alert
           severity="info"
@@ -191,6 +191,8 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
             key={section.id}
             section={section}
             name={nameOf(section)}
+            number={index + 1}
+            count={own.length}
             depth={depthOf(section, sections)}
             busy={busy}
             editable={arranges}

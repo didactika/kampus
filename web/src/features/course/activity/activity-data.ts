@@ -34,7 +34,7 @@
 
 /**
  * What the page of an activity reads once, on the server, for the person of the request. Whoever is not let into the
- * course is sent to its door, and an activity shown in the content of the course is found there.
+ * course is sent to its door.
  */
 
 import { redirect } from "next/navigation";
@@ -42,9 +42,9 @@ import { redirect } from "next/navigation";
 import { optional } from "../../../api/server";
 import type { ActivityState, ActivityValues, CourseModule, CourseWithOwners, Requirement, Section, Tree } from "../../../api/types";
 import type { Translate } from "../../../i18n/translator";
-import { typeIcon, typeName } from "../builder/types";
+import { type ModuleType, typeIcon, typeName } from "../builder/types";
 import { type Mark, modulesOf, NO_RECORDS, typesOf } from "../course-data";
-import { isInline, withPage } from "../inline";
+import { withPage } from "../inline";
 import type { ActivityFrameProps } from "./ActivityFrame";
 import { neighbours } from "./neighbours";
 import type { Names } from "./requirements";
@@ -53,12 +53,13 @@ import type { Names } from "./requirements";
 export interface ActivityData {
   readonly course: CourseWithOwners;
   readonly module: CourseModule;
+  readonly type: ModuleType | undefined;
   readonly modules: readonly (readonly CourseModule[])[];
   readonly state: ActivityState["state"] | null;
   /** What the person must meet, when they may not open it yet. */
   readonly requirements: readonly Requirement[];
   /** What the frame of the page shows. */
-  readonly frame: Omit<ActivityFrameProps, "children">;
+  readonly frame: Omit<ActivityFrameProps, "children" | "places" | "page">;
 }
 
 /**
@@ -88,11 +89,11 @@ export async function activityData(course: string, id: string, account: string, 
   const at = sections.findIndex((s) => s.id === module?.section);
   if (!found || !module || at < 0) return null;
   const type = types.find((one) => one.code === module.type);
-  if (module.available && isInline(type)) redirect(`/courses/${course}#activity-${id}`);
   const state = stateOn(id, progress, rules.map((r) => r.course_module));
   return {
     course: found,
     module,
+    type,
     modules,
     state,
     requirements: module.available ? [] : await optional<Requirement[]>(`/activities/course-modules/${id}/requirements`, []),

@@ -50,6 +50,25 @@ async function status(page: Page, path: string): Promise<number> {
   return (await page.goto(path))!.status();
 }
 
+/** A course of the test alone; its id. It is deleted when the test ends. */
+async function ownCourse(page: Page, undo: (back: () => Promise<unknown>) => void): Promise<string> {
+  const word = stamp();
+  const { campus } = await self(page);
+  const [category] = await read<readonly { readonly id: string }[]>(page, `/courses/campuses/${campus}/categories`);
+  const { id } = await change<{ readonly id: string }>(page, "POST", `/courses/categories/${category!.id}/courses`, { short_name: `E2E-${word}`, full_name: `E2E course ${word}` });
+  undo(async () => {
+    const { version } = await read<{ readonly version: number }>(page, `/courses/courses/${id}`);
+    await change(page, "PUT", `/courses/courses/${id}/state`, { to: "deletion_scheduled" }, { "If-Match": `"${version}"` });
+  });
+  return id;
+}
+
+/** A section added to a course. */
+const section = (page: Page, course: string, title: string) => change<{ readonly id: string }>(page, "POST", `/courses/courses/${course}/sections`, { title });
+
+/** A page added to a section. */
+const addPage = (page: Page, to: string, title: string) => change<{ readonly id: string }>(page, "POST", `/activities/sections/${to}/course-modules`, { type: "activities.page", title, settings: {} });
+
 test("a teacher goes from one page of a course to any other by its tabs, and the course stays around them", async ({ page }) => {
   const course = await firstCourse(page);
   const name = await page.getByRole("heading", { level: 1 }).innerText();
@@ -178,21 +197,54 @@ test("the index of a course goes with the person from one activity to another, a
   await expect(index).toHaveCount(0);
 });
 
+test("an activity keeps the frame of its course and has its own tabs: what it shows, its settings and, under more, its permissions", async ({ page, undo }) => {
+  test.setTimeout(120_000);
+  const course = await ownCourse(page, undo);
+  const { id } = await addPage(page, (await section(page, course, "One")).id, "First");
+  const address = `/courses/${course}/activities/${id}`;
+  const own = page.getByRole("navigation", { name: t("activity.pages") });
+  await page.goto(address);
+  await expect(courseTab(page, "grades")).toBeVisible();
+  await expect(own.getByRole("link", { name: t("activity.page.itself") })).toHaveAttribute("aria-current", "page");
+
+  await own.getByRole("link", { name: t("course.page.settings") }).click();
+  await expect(page).toHaveURL(`${address}/settings`, SOON);
+  await expect(page.getByRole("region", { name: t("builder.module.access") })).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.reload();
+    await expect(own).toBeVisible();
+    await expectAccessible(page);
+  }
+
+  // Its three parts are saved together, and the page then has nothing to save.
+  const save = page.getByRole("button", { name: t("builder.module.save") });
+  await page.getByRole("textbox", { name: t("builder.module.title") }).fill("Welcome");
+  await page.getByRole("checkbox", { name: t("builder.rule.view") }).check();
+  await save.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome", exact: true })).toBeVisible(SOON);
+  await expect(save).toHaveCount(0);
+  expect(await read(page, `/progress/course-modules/${id}/rules`)).toEqual(["view"]);
+  await page.getByRole("checkbox", { name: t("builder.rule.view") }).uncheck();
+  await page.getByRole("button", { name: t("changes.discard") }).click();
+  await expect(page.getByRole("checkbox", { name: t("builder.rule.view") })).toBeChecked();
+
+  await own.getByRole("button", { name: t("nav.more") }).click();
+  await page.getByRole("menuitem", { name: t("builder.permissions") }).click();
+  await expect(page).toHaveURL(`${address}/permissions`, SOON);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // It limits nothing and is not graded, so it has no exceptions and no grades.
+  for (const place of ["exceptions", "history", "nothing"]) expect(await status(page, `${address}/${place}`), place).toBe(404);
+});
+
 test("the content of a course is edited where it is read: named in place, hidden, moved to another section and dragged", async ({ page, undo }) => {
   test.setTimeout(120_000);
-  const word = stamp();
-  const { campus } = await self(page);
-  const [category] = await read<readonly { readonly id: string }[]>(page, `/courses/campuses/${campus}/categories`);
-  const { id } = await change<{ readonly id: string }>(page, "POST", `/courses/categories/${category!.id}/courses`, { short_name: `E2E-${word}`, full_name: `E2E course ${word}` });
-  undo(async () => {
-    const { version } = await read<{ readonly version: number }>(page, `/courses/courses/${id}`);
-    await change(page, "PUT", `/courses/courses/${id}/state`, { to: "deletion_scheduled" }, { "If-Match": `"${version}"` });
-  });
-  const section = (title: string) => change<{ readonly id: string }>(page, "POST", `/courses/courses/${id}/sections`, { title });
-  const [one, two] = [await section("One"), await section("Two")];
-  const add = (title: string) => change<{ readonly id: string }>(page, "POST", `/activities/sections/${one.id}/course-modules`, { type: "activities.page", title, settings: {} });
-  await add("First");
-  await add("Second");
+  const id = await ownCourse(page, undo);
+  const [one, two] = [await section(page, id, "One"), await section(page, id, "Two")];
+  await addPage(page, one.id, "First");
+  await addPage(page, one.id, "Second");
   type Module = { readonly title: string; readonly section: string; readonly visibility: { readonly mode: string } };
   const modules = () => read<readonly Module[]>(page, `/activities/courses/${id}/course-modules`);
   const inside = async (of: string) => (await modules()).filter((module) => module.section === of).map((module) => module.title);

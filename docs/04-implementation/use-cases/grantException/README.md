@@ -21,9 +21,11 @@ Design: [README](../../../03-design/use-cases/grantException/README.md)
 | --- | --- | --- | --- |
 | Exception resolver | service | `crates/activities/src/exceptions.rs` | no (to build) |
 | `/api/v1/activities/course-modules/{course_module_id}/exceptions`, effective values | API endpoints | `docs/03-design/api/activities.openapi.yaml` | no (to build) |
+| The exceptions of an activity in its own page | component | `web/src/features/course/activity/ExceptionsView.tsx` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
 | Unit and integration tests of the module | RN-084 to RN-087 | `crates/activities/tests/` | planned |
+| exceptions.test.tsx | The exceptions of an activity are listed, changed and limited to what it sets | `web/tests/unit/exceptions.test.tsx` | passed |
