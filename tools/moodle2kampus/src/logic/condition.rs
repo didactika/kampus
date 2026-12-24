@@ -36,6 +36,7 @@
 //! own once it is known to be.
 
 use super::body::{Body, Done, Held, stop};
+use super::out::{awaits, may_fail};
 use super::value::{Code, Fixed, How, Ty};
 use crate::model::name;
 use crate::php::{Expr, ExprKind};
@@ -156,6 +157,9 @@ impl Test {
         if let ([Part::There(_), Part::Is(_)], Some(contrary)) = (parts.as_slice(), contrary) {
             return Some(Code::condition(format!("!{contrary}"), contrary.clone()));
         }
+        if let Some(code) = Self::of_what_is_there(parts) {
+            return Some(code);
+        }
         let mut pieces: Vec<Code> = Vec::new();
         for part in parts {
             match part {
@@ -187,6 +191,33 @@ impl Test {
             .map(|p| beside(&p.turned(), "&&"))
             .collect::<Vec<_>>();
         Some(Code::condition(text.join(" && "), contrary.join(" || ")))
+    }
+
+    /// Something that is there and what is so of it, as a value; none when it is another thing.
+    fn of_what_is_there(parts: &[Part]) -> Option<Code> {
+        let [Part::There(asked), others @ ..] = parts else {
+            return None;
+        };
+        let mut found: Vec<&Code> = Vec::new();
+        for part in others {
+            match part {
+                Part::Is(code) if !may_fail(&code.text) && !awaits(&code.text) => found.push(code),
+                _ => return None,
+            }
+        }
+        if !found.iter().any(|code| super::out::uses(&code.text, &asked.name)) {
+            return None;
+        }
+        let lent = if asked.source.starts_with('&') { ".as_ref()" } else { "" };
+        let on = format!("{}{lent}", asked.probe);
+        let all: Vec<String> = found.iter().map(|c| beside(c, "||")).collect();
+        let any: Vec<String> = found.iter().map(|c| beside(&c.turned(), "&&")).collect();
+        let mut code = Code::condition(
+            format!("{on}.is_some_and(|{}| {})", asked.name, all.join(" && ")),
+            format!("{on}.is_none_or(|{}| {})", asked.name, any.join(" || ")),
+        );
+        code.whole = true;
+        Some(code)
     }
 
     /// The contrary; none when it cannot be said without the name of something.

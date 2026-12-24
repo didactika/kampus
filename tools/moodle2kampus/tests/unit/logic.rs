@@ -80,7 +80,13 @@ fn code(piece: &Piece) -> String {
 #[test]
 fn a_function_is_written_whole_with_its_types() {
     let model = plugin(
-        "/** Whether a box is closed. @param int $boxid The box. @param int $now The moment. @return bool */
+        "/**
+         * Whether a box is closed.
+         *
+         * @param int $boxid The box.
+         * @param int $now The moment.
+         * @return bool
+         */
         function local_sample_is_closed($boxid, $now) {
             global $DB;
             $box = $DB->get_record('local_sample_box', ['id' => $boxid], '*', MUST_EXIST);
@@ -136,17 +142,37 @@ fn changes_that_go_together_go_in_one_transaction() {
 }
 
 #[test]
+fn a_text_is_empty_and_a_list_says_of_what_it_is() {
+    let model = plugin(
+        "/**
+         * Rooms in one line.
+         *
+         * @param string[] $rooms The rooms.
+         * @param string $before What goes before.
+         * @return string
+         */
+        function local_sample_line(array $rooms, string $before): string {
+            if ($before === '') {
+                return implode(', ', $rooms);
+            }
+            return $before . implode(', ', $rooms);
+        }",
+    );
+    let line = piece(&model, "line");
+    assert_eq!(line.logic.state, LogicState::Written, "{}", line.logic.why);
+    assert_eq!(line.logic.takes[0].ty, "&[String]");
+    assert!(code(line).starts_with("if before.is_empty() {"), "{}", code(line));
+}
+
+#[test]
 fn what_is_worked_out_stays_in_its_range() {
     let model = plugin(
-        "/** Works out. @param int $many How many. @return int */
-        function local_sample_work(int $many): int {
+        "function local_sample_work(int $many): int {
             return 2 * $many + 3 * 4 - (10 - $many);
         }
-        /** Works out. @param int $many How many. @return int */
         function local_sample_opposite(int $many): int {
             return -$many;
         }
-        /** The term. @param int $from From when. @param int $days How many days. @return int */
         function local_sample_term(int $timefrom, int $days): int {
             return $timefrom - $days * DAYSECS;
         }",
@@ -208,7 +234,7 @@ fn a_function_that_stops_changes_nothing_and_keeps_its_permission() {
     );
     assert!(!code.contains("delete from"), "{code}");
     assert!(code.ends_with("waiting(\"local_sample_empty\").await"), "{code}");
-    assert_eq!(empty.logic.left[0], "Takes rows out of `box`");
+    assert_eq!(empty.logic.left[0], "Takes rows out of `box_value`");
     assert!(empty.logic.left[1].contains("an_unknown_thing"));
 }
 
@@ -245,5 +271,5 @@ fn a_statement_written_by_hand_waits_and_says_over_what() {
     let logic = &piece(&model, "count").logic;
     assert_eq!(logic.state, LogicState::Waiting);
     assert_eq!(logic.why, "it asks the database with a statement of its own");
-    assert_eq!(logic.left[0], "Asks the database with a statement over `box`");
+    assert_eq!(logic.left[0], "Asks the database with a statement over `box_value`");
 }
