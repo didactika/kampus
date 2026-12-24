@@ -53,6 +53,24 @@ impl Files {
         self.stored_in(&mut conn, id).await
     }
 
+    /// Some files as stored, by identifier, whoever asks; one that does not exist is left out. For a module that already
+    /// decided who may have them.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn files_among(&self, ids: &[FileId]) -> Result<Vec<File>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} f where f.id = any($1) order by f.id",
+            self.table("file")
+        )))
+        .bind(ids.iter().map(FileId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows.iter().map(file).collect())
+    }
+
     /// A file as stored, whoever asks, read on a connection the caller holds.
     async fn stored_in(&self, conn: &mut PgConnection, id: FileId) -> Result<File> {
         let row = sqlx::query(sql(format!(
