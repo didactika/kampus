@@ -215,6 +215,52 @@ impl Users {
         group_of(&row)
     }
 
+    /// Deletes a system group with its memberships; needs `users.system_group.manage` in its scope.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission, `conflict` (`users.group_in_use`) while a method of enrolment or a
+    /// page template takes its people from it.
+    pub async fn delete_group(&self, actor: &Actor, group: GroupId) -> Result<()> {
+        let group = self.managed(actor, group).await?;
+        let mut tx = self.db.begin().await?;
+        let deleted = sqlx::query(sql(format!(
+            "delete from {} where id = $1",
+            self.table("system_group")
+        )))
+        .bind(group.id.as_uuid())
+        .execute(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)
+        .map_err(|error| {
+            if error.code() == "db.foreign_key_violation" {
+                Error::conflict("users.group_in_use")
+            } else {
+                error
+            }
+        })?
+        .rows_affected();
+        if deleted > 0 {
+            let campus = self.campus_of_scope(group.scope).await?;
+            let mut event = kampus_events::Publish::new(
+                crate::events::GROUP_DELETED,
+                Some(group.id.as_uuid()),
+                serde_json::json!({ "group": group.id, "code": group.code }),
+            );
+            event.scope = Some(group.scope.as_uuid());
+            event.campus = Some(campus.as_uuid());
+            event.actor = match actor {
+                Actor::Principal(principal) => Some(principal.as_uuid()),
+                _ => None,
+            };
+            event.summary = Some(format!("Deleted the group {}", group.name));
+            kampus_events::Events::new(self.db.clone())
+                .publish_in(&mut tx, event)
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)
+    }
+
     /// Adds a person to a group by hand; the person must belong to the group's campus.
     ///
     /// # Errors

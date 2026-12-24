@@ -41,7 +41,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-/** The icons of the design system, by their name in Material Symbols. */
+/** The icons of the design system, by their name in Material Symbols; one that ends in `_fill` is the filled one. */
 const NAMES = [
   "account_tree",
   "add",
@@ -50,6 +50,7 @@ const NAMES = [
   "add_moderator",
   "add_row_above",
   "archive",
+  "bar_chart",
   "arrow_back",
   "arrow_downward",
   "arrow_forward",
@@ -151,6 +152,7 @@ const NAMES = [
   "menu",
   "menu_book",
   "mobile_lock_portrait",
+  "more_horiz",
   "more_vert",
   "notifications",
   "open_in_new",
@@ -183,6 +185,8 @@ const NAMES = [
   "shield_person",
   "smart_toy",
   "sort",
+  "star",
+  "star_fill",
   "space_dashboard",
   "strikethrough_s",
   "subdirectory_arrow_right",
@@ -190,6 +194,7 @@ const NAMES = [
   "table_view",
   "task_alt",
   "text_fields",
+  "toc",
   "translate",
   "trending_up",
   "tune",
@@ -211,7 +216,7 @@ const NAMES = [
 const require = createRequire(import.meta.url);
 const header = readFileSync(new URL("../src/icons/registry.ts", import.meta.url), "utf8").split("\n").slice(0, 33).join("\n");
 const entries = NAMES.map((name) => {
-  const svg = readFileSync(require.resolve(`@material-symbols/svg-400/rounded/${name}.svg`), "utf8");
+  const svg = readFileSync(require.resolve(`@material-symbols/svg-400/rounded/${name.replace(/_fill$/, "-fill")}.svg`), "utf8");
   const path = /<path d="([^"]+)"/.exec(svg)?.[1];
   if (!path) throw new Error(`no path in ${name}`);
   return `  ${name}: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="${path}"/></svg>',`;

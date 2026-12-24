@@ -43,8 +43,10 @@
  *   and `signedUrl` gives a link that reads it for a few minutes.
  * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
  * - The words of the campus for what its modules name: `useTerms`.
+ * - The address of an activity and of the pages of its own: `activityHref`.
  */
 
+export { activityHref } from "./activity";
 export { useI18n } from "../i18n/I18nProvider";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { RichText } from "../features/editor/RichText";

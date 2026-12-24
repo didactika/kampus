@@ -57,7 +57,25 @@ export function lookOf(type: string): Look {
   return LOOKS[type] ?? { icon: "notifications", tone: "primary" };
 }
 
-/** The course a notification is about, when its payload names one. */
-export function courseOf(payload: Readonly<Record<string, unknown>>): string | null {
-  return typeof payload["course"] === "string" ? payload["course"] : null;
+/** What a notification carries about itself. */
+type Payload = Readonly<Record<string, unknown>>;
+
+/** A field of a payload, when it is a text with something in it. */
+function text(payload: Payload, field: string): string | null {
+  const value = payload[field];
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** What a notification is about, by name: the graded item or the activity, and its course. */
+export function aboutOf(payload: Payload): string {
+  return [text(payload, "about"), text(payload, "course_name")].filter(Boolean).join(" · ");
+}
+
+/** Where a notification leads: the activity it names or its course; none when it names none. */
+export function placeOf(payload: Payload): string | null {
+  const course = text(payload, "course");
+  if (!course) return null;
+  const module = text(payload, "module");
+  if (module) return `/courses/${course}/activities/${module}`;
+  return `/courses/${course}`;
 }

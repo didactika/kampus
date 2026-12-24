@@ -68,4 +68,6 @@ A delivery takes its subject and its text from the first of these that has them:
 2. the texts the module of the type brings in `web/strings/<language>.json`: `<type>.notification`, the title, and `<type>.mail`, the text of its mail; the module lists those files in `Module::strings`;
 3. the summary of the type.
 
-The language is the one the person chose or, when they chose none, the default one of their campus (`customise.default_language`). `POST /notify/campuses/{id}/templates/preview` answers how a mail would look with the brand of the campus, with the words being written or with those that would be sent now.
+The language is the one the person chose or, when they chose none, the default one of their campus (`customise.default_language`). `POST /notify/campuses/{id}/templates/preview` answers how a mail would look with the brand of the campus, with the words being written or with those that would be sent now, and with an example in the place of what each notification says of itself.
+
+The payload of a notification says what it is about, so it can be read without opening the campus: `about` (the graded item or the activity) and `course_name`, with `course` and, when it is of an activity, `module`, which the client opens.
