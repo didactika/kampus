@@ -47,6 +47,6 @@ export const DASHBOARD = "customise.dashboard";
 export const DEFAULT_DASHBOARD: readonly Placement[] = [
   { widget: "widget_welcome", x: 0, y: 0, w: 8, h: 5, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
   { widget: "widget_upcoming", x: 8, y: 0, w: 4, h: 5, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_my_courses", x: 0, y: 5, w: 8, h: 8, settings: { heading: "", view: "in_progress", size: 6 }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: "widget_my_courses", x: 0, y: 5, w: 8, h: 8, settings: { heading: "", view: "in_progress", size: 6 }, pinned: false, locked: false, held: false, grows: true, permission: null },
   { widget: "widget_notifications", x: 8, y: 5, w: 4, h: 8, settings: { limit: 8 }, pinned: false, locked: false, held: false, grows: false, permission: null },
 ];
