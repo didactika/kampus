@@ -14,6 +14,7 @@
 
 //! The database of the plugin: the upgrade steps of its schema. Its queries live with the service that runs them.
 
+pub mod kept;
 pub mod steps;
 
 pub use steps::STEPS;

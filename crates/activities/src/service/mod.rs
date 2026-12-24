@@ -36,12 +36,18 @@
 //! their rows, who sees one, and the types modules provide.
 
 pub mod condition;
+pub mod content;
 pub mod dates;
 pub mod exception;
+pub(crate) mod lifecycle;
 pub mod material;
 pub mod module;
+pub mod opened;
 pub mod purge;
 pub mod reference;
+pub mod reset;
+pub mod summary;
+pub mod transfer;
 
 use std::collections::BTreeMap;
 

@@ -37,25 +37,28 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { act, editMode, expectAccessible, firstCourse, t } from "./support";
+import { act, change, editMode, expectAccessible, firstCourse, reachable, remove, stamp, t } from "./support";
 
 const X = { "X-Kampus": "1" };
+
+/** A picture of one point. */
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 test("a page and a file of a course are opened from its content, and being seen completes the one that asks for it", async ({ page }) => {
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   test.skip(!(await editMode(page).isVisible()), "the account does not build this course");
-  const stamp = Date.now().toString(36);
+  const mark = Date.now().toString(36);
   const send = async (path: string, data: unknown, method: "post" | "put" = "post") => {
     const answer = await page.request[method](`/api/v1${path}`, { headers: X, data: data as object });
     expect(answer.ok(), `${method} ${path}: ${answer.status()}`).toBe(true);
     return (await answer.json().catch(() => null)) as { readonly id: string; readonly scope: string; readonly version: number };
   };
-  const section = await send(`/courses/courses/${course}/sections`, { title: `E2E activities ${stamp}` });
+  const section = await send(`/courses/courses/${course}/sections`, { title: `E2E activities ${mark}` });
   const made: string[] = [];
   try {
     const add = async (type: string, title: string, settings: object = {}) => {
-      const added = await send(`/activities/sections/${section.id}/course-modules`, { type, title: `${title} ${stamp}`, settings });
+      const added = await send(`/activities/sections/${section.id}/course-modules`, { type, title: `${title} ${mark}`, settings });
       made.push(added.id);
       return added;
     };
@@ -70,14 +73,14 @@ test("a page and a file of a course are opened from its content, and being seen 
     await send(`/activities/course-modules/${material.id}/file`, { file: file.id }, "put");
 
     await page.goto(`/courses/${course}/activities/${text.id}`);
-    await expect(page.getByRole("heading", { level: 1, name: `Reading ${stamp}` })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: `Reading ${mark}` })).toBeVisible();
     await expect(page.getByRole("main").getByText("chapter one")).toBeVisible();
     await expect(page.locator("main script")).toHaveCount(0);
     await expect.poll(async () => ((await (await page.request.get(`/api/v1/progress/courses/${course}/my-progress`)).json()) as { readonly course_module: string; readonly state: string }[]).find((p) => p.course_module === text.id)?.state ?? "not followed").toMatch(/^(done|not followed)$/);
     await expectAccessible(page);
 
-    await page.getByRole("link", { name: t("activity.next", { name: `Syllabus ${stamp}` }) }).click();
-    await expect(page.getByRole("heading", { level: 1, name: `Syllabus ${stamp}` })).toBeVisible();
+    await page.getByRole("link", { name: t("activity.next", { name: `Syllabus ${mark}` }) }).click();
+    await expect(page.getByRole("heading", { level: 1, name: `Syllabus ${mark}` })).toBeVisible();
     await expect(page.getByRole("main").getByText("syllabus.txt")).toBeVisible();
     const opened = page.waitForEvent("popup");
     await page.getByRole("button", { name: t("activity.file.open") }).click();
@@ -85,17 +88,17 @@ test("a page and a file of a course are opened from its content, and being seen 
 
     // Only the first sections of a course come open.
     await page.goto(`/courses/${course}`);
-    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) }).last();
+    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${mark}`) }).last();
     if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
-    await expect(page.getByRole("link", { name: `Reading ${stamp}` }).last()).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
+    await expect(page.getByRole("link", { name: `Reading ${mark}` }).last()).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
 
     // The section is given its own access in its editor, and it is taken away with its last condition.
     await page.goto(`/courses/${course}/content`);
-    const card = page.getByRole("region", { name: `E2E activities ${stamp}`, exact: true });
+    const card = page.getByRole("region", { name: `E2E activities ${mark}`, exact: true });
     const conditions = async () => (await (await page.request.get(`/api/v1/activities/sections/${section.id}/conditions`)).json()) as { readonly tree: { readonly children: readonly { readonly kind: string }[] } } | null;
     const dialog = page.getByRole("dialog", { name: t("builder.section.edit") });
     const editing = async () => {
-      await act(card, `E2E activities ${stamp}`, "builder.settings");
+      await act(card, `E2E activities ${mark}`, "builder.settings");
       await expect(dialog.getByRole("heading", { name: t("builder.module.access") })).toBeVisible();
     };
     await editing();
@@ -113,4 +116,40 @@ test("a page and a file of a course are opened from its content, and being seen 
     }
     if (mine) await page.request.delete(`/api/v1/courses/sections/${mine.id}`, { headers: { ...X, "If-Match": `"${mine.version}"` } });
   }
+});
+
+test("a picture and a file go into the text of a page, and its reader sees one in its place and opens the other", async ({ page, undo }) => {
+  const course = await firstCourse(page);
+  test.skip(!(await editMode(page).isVisible()), "the account does not build this course");
+  const name = `E2E ${stamp()}`;
+  const title = `Reading ${name}`;
+  const section = await change<{ readonly id: string }>(page, "POST", `/courses/courses/${course}/sections`, { title: name });
+  undo(() => remove(page, `/courses/sections/${section.id}`));
+  const text = await change<{ readonly id: string }>(page, "POST", `/activities/sections/${section.id}/course-modules`, { type: "activities.page", title, settings: { content: "<p>Read chapter one.</p>" } });
+  undo(async () => {
+    await change(page, "DELETE", `/activities/course-modules/${text.id}`);
+    await change(page, "DELETE", `/activities/course-modules/${text.id}/bin`);
+  });
+
+  await page.goto(`/courses/${course}/content`);
+  const card = page.getByRole("region", { name, exact: true });
+  await act(card, title, "builder.settings");
+  const writing = page.getByRole("dialog", { name: t("builder.module.edit", { name: title }) });
+  const into = writing.locator("input[type=file]");
+  await writing.locator("[contenteditable=true]").press("ControlOrMeta+End");
+  await into.setInputFiles({ name: "figure.png", mimeType: "image/png", buffer: PICTURE });
+  await page.getByLabel(t("editor.picture.alt")).fill("Two regions");
+  await page.getByRole("button", { name: t("dashboard.apply") }).click();
+  await expect(writing.getByRole("img", { name: "Two regions" })).toBeVisible();
+  await into.setInputFiles({ name: "glossary.txt", mimeType: "text/plain", buffer: Buffer.from("glossary") });
+  await expect(writing.getByText("glossary.txt")).toBeVisible();
+  await writing.getByRole("button", { name: t("builder.save") }).click();
+  await expect(writing).toBeHidden();
+  await page.goto(`/courses/${course}/activities/${text.id}`);
+  const shown = page.getByRole("main").getByRole("img", { name: "Two regions" });
+  await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const address = await page.getByRole("main").getByRole("link", { name: "glossary.txt" }).getAttribute("href");
+  expect(await (await page.request.get(reachable(page, address!))).text()).toBe("glossary");
+  await expect(page.getByRole("main").getByText("chapter one")).toBeVisible();
+  await expectAccessible(page);
 });

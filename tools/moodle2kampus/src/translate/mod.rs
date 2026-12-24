@@ -37,6 +37,7 @@
 mod caches;
 mod declared;
 pub(crate) mod events;
+mod instance;
 mod messages;
 mod observers;
 pub(crate) mod operations;
@@ -188,7 +189,8 @@ pub fn translate(
     };
     let mut texts = Texts::read(&mut context);
     let identity = identity(&mut context, &mut texts);
-    let (tables, steps) = tables(&mut context)?;
+    let (mut tables, mut steps) = tables(&mut context)?;
+    instance::tie(&mut context, &mut tables, &mut steps);
     let mut permissions = permissions::read(&mut context, &mut texts);
     let settings = settings::read(&mut context, &mut texts);
     if !settings.is_empty() {

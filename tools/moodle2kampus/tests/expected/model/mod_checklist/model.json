@@ -33,6 +33,22 @@
           "origin": "row"
         },
         {
+          "source": "",
+          "name": "course_module_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": "activities",
+            "table": "course_module",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
           "source": "course",
           "name": "course_id",
           "comment": "",
@@ -87,7 +103,11 @@
           "origin": "seconds"
         }
       ],
-      "unique": [],
+      "unique": [
+        [
+          "course_module_id"
+        ]
+      ],
       "indexes": [
         [
           "course_id"
@@ -166,6 +186,81 @@
         ]
       ],
       "dropped": []
+    },
+    {
+      "source": "checklist_tick",
+      "name": "tick",
+      "comment": "What each person has done",
+      "columns": [
+        {
+          "source": "id",
+          "name": "id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "row"
+        },
+        {
+          "source": "entryid",
+          "name": "entry_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": null,
+            "table": "entry",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "userid",
+          "name": "account_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": "identity",
+            "table": "account",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "timecreated",
+          "name": "created_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": false,
+          "default": "now",
+          "reference": null,
+          "origin": "seconds"
+        }
+      ],
+      "unique": [
+        [
+          "entry_id",
+          "account_id"
+        ]
+      ],
+      "indexes": [
+        [
+          "account_id"
+        ]
+      ],
+      "dropped": []
     }
   ],
   "steps": [],
@@ -204,7 +299,18 @@
   "notifications": [],
   "operations": [],
   "pieces": [],
-  "personal": [],
+  "personal": [
+    {
+      "table": "tick",
+      "columns": [
+        {
+          "name": "account_id",
+          "deletes": true
+        }
+      ],
+      "purpose": "What each person has done"
+    }
+  ],
   "caches": [],
   "shown": {
     "pages": [],
@@ -219,6 +325,7 @@
     "en": {
       "activity_checklist.about": "Checklist",
       "activity_checklist.name": "Checklist",
+      "activity_checklist.tick.data": "What each person has done",
       "activity_checklist.view.permission": "See a checklist"
     }
   },
@@ -238,41 +345,49 @@
       "state": "left",
       "file": "db/access.php",
       "line": 11,
-      "text": "These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.",
-      "list": [
-        {
-          "line": 11,
-          "text": "mod/checklist:addinstance"
-        }
-      ]
+      "text": "mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core."
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 0,
-      "text": "These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.",
-      "list": [
-        {
-          "line": 7,
-          "text": "checklist.course: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null"
-        },
-        {
-          "line": 20,
-          "text": "checklist_entry.checklist: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null"
-        }
-      ]
+      "text": "Each row of checklist names its course module now, and goes with it: before, the course module named the row. Whoever brings data gives each row the course module whose instance it was."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 0,
+      "text": "tick names people in account_id and the plugin did not say it: it is exported and erased with the rest."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 7,
+      "text": "checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null."
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 10,
-      "text": "These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.",
-      "list": [
-        {
-          "line": 10,
-          "text": "checklist.introformat"
-        }
-      ]
+      "text": "checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 20,
+      "text": "checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 32,
+      "text": "checklist_tick.entryid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_tick} t left join {checklist_entry} r on r.id = t.entryid where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 33,
+      "text": "checklist_tick.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_tick} t left join {user} r on r.id = t.userid where r.id is null."
     }
   ]
 }

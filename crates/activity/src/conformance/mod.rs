@@ -30,13 +30,14 @@
 // @since     0.1.0
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// ------------------------------------------------------------------------------
-//! The rules every activity plugin keeps, which its own tests and the server's run: one type of activity, named as its
-//! plugin, whose rules of progress are of that type, and nothing that a plugin of another type offers.
+// -----------------------------------------------------------------------------//! The rules every activity plugin keeps, which its own tests and the server's run: one type of activity, named as its
+//! plugin, written for a contract this build speaks, whose settings, grades, dates and rules of progress say the same
+//! as what it supports, and that does something with what it keeps at each moment of the life of a course module.
 
-use std::collections::BTreeSet;
+mod life;
+mod settings;
 
-use kampus_module::Module;
+use kampus_module::{ACTIVITY_CONTRACT, ActivityTypeDeclaration, Module, feature};
 
 /// What is wrong with an activity plugin; nothing when it keeps every rule.
 #[must_use]
@@ -59,18 +60,33 @@ pub fn problems(plugin: &Module) -> Vec<String> {
             plugin.name, activity.code
         ));
     }
+    if activity.contract == 0 || activity.contract > ACTIVITY_CONTRACT {
+        problems.push(format!(
+            "{} is written for the version {} of the contract, and this build speaks up to {ACTIVITY_CONTRACT}",
+            activity.code, activity.contract
+        ));
+    }
     if activity.summary.is_empty() {
         problems.push(format!("{} has no summary", activity.code));
     }
     if activity.icon.is_empty() {
         problems.push(format!("{} has no icon", activity.code));
     }
-    let mut keys = BTreeSet::new();
-    for setting in activity.settings {
-        if !keys.insert(setting.key) {
-            problems.push(format!("{} has two settings {}", activity.code, setting.key));
-        }
+    for unknown in activity.features.iter().filter(|f| !feature::ALL.contains(f)) {
+        problems.push(format!(
+            "{} supports {unknown}, which is not a feature",
+            activity.code
+        ));
     }
+    problems.extend(settings::problems(activity));
+    problems.extend(life::problems(plugin, activity));
+    problems.extend(of_plugin(plugin, activity));
+    problems
+}
+
+/// What is wrong with what the plugin declares beside its type.
+fn of_plugin(plugin: &Module, activity: &ActivityTypeDeclaration) -> Vec<String> {
+    let mut problems = Vec::new();
     for rule in plugin.progress_rules {
         if rule.activity_type != activity.code {
             problems.push(format!(
@@ -78,6 +94,23 @@ pub fn problems(plugin: &Module) -> Vec<String> {
                 rule.code, rule.activity_type
             ));
         }
+    }
+    let own = format!("{}.", plugin.name);
+    let codes = (plugin.progress_rules.iter().map(|r| r.code))
+        .chain(plugin.permissions.iter().map(|p| p.code))
+        .chain(plugin.file_areas.iter().map(|a| a.code))
+        .chain(plugin.notification_types.iter().map(|n| n.code))
+        .chain(plugin.privacy_handlers.iter().map(|h| h.code));
+    for code in codes.filter(|code| !code.starts_with(&own)) {
+        problems.push(format!("{code} does not start with the name of its plugin"));
+    }
+    if let Some(summary) = activity.summarise
+        && !plugin.permissions.iter().any(|p| p.code == summary.review)
+    {
+        problems.push(format!(
+            "{} counts work by the permission {}, which its plugin does not declare",
+            activity.code, summary.review
+        ));
     }
     if !plugin.widgets.is_empty() || !plugin.outlines.is_empty() {
         problems.push(format!(

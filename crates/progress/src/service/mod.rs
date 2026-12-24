@@ -41,6 +41,7 @@ pub mod completion;
 pub mod course;
 pub mod course_rules;
 pub mod exception;
+pub mod lifecycle;
 pub mod prerequisite;
 pub mod read;
 pub mod recalc;

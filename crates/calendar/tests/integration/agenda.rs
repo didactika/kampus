@@ -127,6 +127,7 @@ async fn a_person_sees_their_entries_and_those_of_the_calendars_they_follow_and_
                 settings: BTreeMap::from([("due_at".to_owned(), json!("2030-06-10T20:00:00Z"))]),
             },
             Place::Last,
+            &w.services,
         )
         .await
         .unwrap();

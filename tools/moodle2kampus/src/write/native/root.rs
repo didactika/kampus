@@ -48,7 +48,7 @@ const KAMPUS: &str = ">=0.1.0, <0.2.0";
 /// Writes the files.
 pub(super) fn write(files: &mut Crate<'_>, options: &Options) {
     let head = notice::marked(files.model, options, "#");
-    let packages = packages(files.model, options);
+    let packages = packages(files, options);
     files.files.add("Cargo.toml", format!("{head}{packages}"));
     let version = version(files.model);
     files.files.add("version.toml", format!("{head}{version}"));
@@ -124,13 +124,15 @@ fn referenced(model: &Model) -> BTreeSet<&'static str> {
 }
 
 /// `Cargo.toml`.
-fn packages(model: &Model, options: &Options) -> String {
+fn packages(files: &Crate<'_>, options: &Options) -> String {
+    let model = files.model;
     let identity = &model.identity;
     let mut needed: Vec<String> = ["kampus-common", "kampus-db", "kampus-module"]
         .map(|n| format!("{n}.workspace = true\n"))
         .to_vec();
-    if identity.kind == "widget" {
-        needed.push("kampus-widget.workspace = true\n".to_owned());
+    let typed = identity.kind == "widget" || files.hooks.is_some();
+    if typed {
+        needed.push(format!("kampus-{}.workspace = true\n", identity.kind));
     }
     for module in modules(model) {
         needed.push(depends(module, options));
@@ -163,7 +165,7 @@ fn packages(model: &Model, options: &Options) -> String {
             || uses_type(model, &Shape::Uuid),
     );
     let mut tests = String::new();
-    if identity.kind != "widget" {
+    if !typed {
         tests.push_str(&format!("kampus-{}.workspace = true\n", identity.kind));
     }
     let used = modules(model);

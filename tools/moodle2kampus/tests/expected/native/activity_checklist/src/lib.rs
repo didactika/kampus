@@ -17,6 +17,7 @@
 pub mod db;
 pub mod module;
 pub mod permissions;
+pub mod privacy;
 pub mod service;
 pub mod settings;
 pub mod support;
@@ -62,4 +63,14 @@ impl Checklist {
             courses,
         }
     }
+
+    /// The quoted name of a table of this plugin.
+    fn table(&self, name: &str) -> String {
+        format!("{}.\"{name}\"", self.db.prefix().schema(module::NAME))
+    }
+}
+
+/// Wraps SQL built by this plugin as audited: only quoted, prefixed names are interpolated, and every value is bound.
+fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
+    sqlx::AssertSqlSafe(text)
 }

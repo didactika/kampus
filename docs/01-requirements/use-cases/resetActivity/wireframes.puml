@@ -1,0 +1,20 @@
+@startsalt
+{+
+  {* Kampus | activities | Search | Help | Account }
+  ==
+  Home > activities > Course editor
+  --
+  <b>Start an activity again
+  Use the same activity with other people, without what those before did
+  --
+  {
+    1. Chooses to start the activity again | ^to start the activity again^
+    2. Confirms | [ Confirm ]
+  }
+  --
+  <&warning> A grade of the activity is locked: Refuses it and says so; nothing is take…
+  <&warning> The type fails to take away what …: Nothing is taken away
+  --
+  [ Confirm ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

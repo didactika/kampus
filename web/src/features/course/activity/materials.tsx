@@ -42,7 +42,7 @@ import CardContent from "@mui/material/CardContent";
 import { optional } from "../../../api/server";
 import type { ActivityPlugin, ActivityProps } from "../../../host/activity";
 import { requestI18n } from "../../../i18n/server";
-import { RichText } from "../../editor/RichText";
+import { Content } from "../../editor/Content";
 import { EmptyState } from "../../shell/EmptyState";
 import type { FileView } from "../../files/upload";
 import { MaterialFile } from "./MaterialFile";
@@ -55,7 +55,7 @@ async function PageText({ settings }: ActivityProps) {
   return (
     <Card>
       <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
-        <RichText html={content} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} />
+        <Content html={content} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} />
       </CardContent>
     </Card>
   );

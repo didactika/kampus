@@ -59,8 +59,12 @@ pub use model::{
     ModuleState, Operator, Requirement, Restricted, TypeSetting,
 };
 pub use module::MODULE;
+pub use service::content::ContentPlace;
 pub use service::dates::Dated;
 pub use service::exception::{Exception, ExceptionId, Target, Values};
+pub use service::opened::{Opened, Window};
+pub use service::summary::Overview;
+pub use service::transfer::Exported;
 
 /// How long a course module stays in the recycle bin.
 pub const BIN_RETENTION: time::Duration = time::Duration::days(30);
@@ -111,11 +115,24 @@ impl Activities {
     }
 
     /// The type a module of the build declares with a code.
-    fn type_declaration(&self, code: &str) -> Option<&'static ActivityTypeDeclaration> {
-        self.modules
-            .iter()
-            .flat_map(|m| m.activity_types.iter())
-            .find(|t| t.code == code)
+    #[must_use]
+    pub fn type_declaration(&self, code: &str) -> Option<&'static ActivityTypeDeclaration> {
+        self.type_provider(code).map(|(_, declared)| declared)
+    }
+
+    /// The module of the build that declares a type, and the type.
+    #[must_use]
+    pub fn type_provider(
+        &self,
+        code: &str,
+    ) -> Option<(&'static kampus_module::Module, &'static ActivityTypeDeclaration)> {
+        self.modules.iter().find_map(|module| {
+            module
+                .activity_types
+                .iter()
+                .find(|t| t.code == code)
+                .map(|declared| (module, declared))
+        })
     }
 
     /// The quoted name of a table of this module.

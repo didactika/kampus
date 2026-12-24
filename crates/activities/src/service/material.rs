@@ -39,12 +39,16 @@ use kampus_access::Actor;
 use kampus_common::{Error, FieldError, Result};
 use kampus_courses::{Place, SectionId};
 use kampus_files::FileId;
+use kampus_module::{ServiceContext, feature};
+use sqlx::PgConnection;
 
+use super::content::{ContentPlace, contents};
+use super::lifecycle::Around;
 use super::principal;
 use crate::permissions::MODULE_MANAGE;
 use crate::settings::files::MATERIAL_AREA;
 use crate::settings::types::FILE;
-use crate::{Activities, Module, ModuleFields, ModuleId, ModuleState, sql};
+use crate::{Activities, Module, ModuleFields, ModuleId, ModuleState, Restricted, sql};
 
 impl Activities {
     /// The file of a course module the actor sees, if it has one.
@@ -58,7 +62,7 @@ impl Activities {
     }
 
     /// The file of a course module, whoever asks.
-    async fn file_of(&self, id: ModuleId) -> Result<Option<FileId>> {
+    pub(super) async fn file_of(&self, id: ModuleId) -> Result<Option<FileId>> {
         let file: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select file_id from {} where course_module_id = $1",
             self.table("module_file")
@@ -106,16 +110,7 @@ impl Activities {
         if let Some(old) = old {
             self.files.detach_in(&mut tx, FileId::from_uuid(old)).await?;
         }
-        sqlx::query(sql(format!(
-            "insert into {} (course_module_id, file_id) values ($1, $2)
-             on conflict (course_module_id) do update set file_id = excluded.file_id",
-            self.table("module_file")
-        )))
-        .bind(id.as_uuid())
-        .bind(file.as_uuid())
-        .execute(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
+        self.own_file_in(&mut tx, id, file).await?;
         sqlx::query(sql(format!(
             "update {} set version = version + 1 where id = $1",
             self.table("course_module")
@@ -131,8 +126,8 @@ impl Activities {
         Ok(file)
     }
 
-    /// Whether a person, or a visitor of the campus when there is none, may read a file of a material: when they see
-    /// the course module that owns it and meet its access conditions.
+    /// Whether a person, or a visitor of the campus when there is none, may read a file of a material or one
+    /// inside a text: when they see the course module that owns it and meet its access conditions.
     ///
     /// # Errors
     ///
@@ -141,11 +136,13 @@ impl Activities {
         &self,
         reader: Option<Actor>,
         file: uuid::Uuid,
-        services: &kampus_module::ServiceContext,
+        services: &ServiceContext,
     ) -> Result<bool> {
         let owner: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select course_module_id from {} where file_id = $1",
-            self.table("module_file")
+            "select course_module_id from {} where file_id = $1
+             union select course_module_id from {} where file_id = $1 limit 1",
+            self.table("module_file"),
+            self.table("content_file")
         )))
         .bind(file)
         .fetch_optional(self.db.pool())
@@ -165,24 +162,42 @@ impl Activities {
         Ok(self.availability(&reader, &module, services).await?.available)
     }
 
-    /// Copies a course module the actor sees to a place in a section, with its settings and, for a file
-    /// material, its file as a file of its own; needs `activities.module.manage` in the section. The copy is
-    /// one transaction.
+    /// Copies a course module to a place in a section with what teachers prepared in it: its settings and its texts, its
+    /// files as files of its own, what its type and the other modules keep of it, its group mode and the like, in the
+    /// same campus the changes of permissions made on it, and in the same course its access conditions. What people did
+    /// stays with the original. Needs `activities.module.manage` in both places, as a copy shows all a teacher wrote;
+    /// it is one transaction.
     ///
     /// # Errors
     ///
-    /// Those of adding a course module, and `not_found` for one the actor does not see.
+    /// Those of adding a course module, `not_found` for one the actor does not see, and `conflict`
+    /// (`activities.copy_unsupported`) for a type whose course modules are not copied.
     pub async fn copy_module(
         &self,
         actor: &Actor,
         id: ModuleId,
         section: SectionId,
         place: Place<ModuleId>,
+        services: &ServiceContext,
     ) -> Result<Module> {
         let source = self.module(actor, id).await?;
+        self.access
+            .require_while_frozen(actor, MODULE_MANAGE, source.scope)
+            .await?;
         let target = self.courses.section(section).await?;
         self.access.require(actor, MODULE_MANAGE, target.scope).await?;
         let declared = self.enabled_type(&source.type_code).await?;
+        if !declared.has(feature::COPY) {
+            return Err(Error::conflict("activities.copy_unsupported"));
+        }
+        let from = self.courses.section(source.section).await?.course;
+        let same_campus = from == target.course
+            || self.courses.course(from).await?.campus == self.courses.course(target.course).await?.campus;
+        let conditions = if from == target.course {
+            self.stored_conditions(Restricted::Module(id), services).await?
+        } else {
+            None
+        };
         let fields = ModuleFields {
             title: source.title.clone(),
             on_course_page: source.on_course_page,
@@ -191,25 +206,68 @@ impl Activities {
         };
         let file = self.file_of(id).await?;
         let mut tx = self.db.begin().await?;
-        let new = self
-            .insert_module_in(&mut tx, actor, (&target, declared), fields, place)
+        let (new, mut settings) = self
+            .insert_module_in(&mut tx, (&target, declared), fields, place)
             .await?;
+        for (place, html) in contents(declared, &mut settings) {
+            let to = ContentPlace { module: new, place };
+            *html = self.copy_content_in(&mut tx, to, html).await?;
+        }
+        self.write_settings_in(&mut tx, new, &settings).await?;
         let created = self.stored_in(&mut tx, new, false).await?;
         if let Some(file) = file {
             let copy = self.files.copy_attached_in(&mut tx, file, created.scope).await?;
-            sqlx::query(sql(format!(
-                "insert into {} (course_module_id, file_id) values ($1, $2)",
-                self.table("module_file")
-            )))
-            .bind(new.as_uuid())
-            .bind(copy.id.as_uuid())
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
+            self.own_file_in(&mut tx, new, copy.id).await?;
         }
+        let own = self.courses.own_settings_in(&mut tx, source.scope).await?;
+        self.courses
+            .carry_settings_in(&mut tx, created.scope, &own)
+            .await?;
+        if same_campus {
+            self.access
+                .copy_overrides_in(&mut tx, actor, source.scope, created.scope)
+                .await?;
+        }
+        if let Some(conditions) = conditions {
+            self.write_tree_in(
+                &mut tx,
+                Restricted::Module(new),
+                &conditions,
+                target.course,
+                services,
+            )
+            .await?;
+        }
+        let around = Around {
+            course: target.course,
+            actor: principal(actor),
+            services,
+        };
+        self.tell_copied_in(&mut tx, (&source, from), &created, around)
+            .await?;
         self.publish_in(&mut tx, crate::events::MODULE_CREATED, &created, principal(actor))
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(created)
+    }
+
+    /// Notes the file of a course module, in place of the one it had.
+    pub(super) async fn own_file_in(
+        &self,
+        conn: &mut PgConnection,
+        id: ModuleId,
+        file: FileId,
+    ) -> Result<()> {
+        sqlx::query(sql(format!(
+            "insert into {} (course_module_id, file_id) values ($1, $2)
+             on conflict (course_module_id) do update set file_id = excluded.file_id",
+            self.table("module_file")
+        )))
+        .bind(id.as_uuid())
+        .bind(file.as_uuid())
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
     }
 }

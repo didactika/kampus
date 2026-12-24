@@ -56,7 +56,7 @@ use kampus_db::Database;
 use kampus_module::{FileAreaDeclaration, Modules};
 use kampus_storage::Storage;
 
-pub use model::{File, FileId, SignedUrl, Upload, UploadId};
+pub use model::{File, FileId, LinkedFile, SignedUrl, Upload, UploadId};
 pub use module::MODULE;
 pub use service::quota::Quota;
 
