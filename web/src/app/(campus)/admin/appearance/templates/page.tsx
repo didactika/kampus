@@ -37,6 +37,7 @@
 import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { TemplatesList } from "../../../../../features/admin/templates/TemplatesList";
 import { TEMPLATE_KINDS, type TemplateSummary } from "../../../../../features/admin/templates/types";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -55,6 +56,7 @@ interface TemplatesProps {
 
 /** The templates of a kind of page in the campus, with those of the scopes above. */
 export default async function TemplatesPage({ searchParams }: TemplatesProps) {
+  await openAdmin("/admin/appearance/templates");
   const asked = (await searchParams)["kind"];
   const kind = TEMPLATE_KINDS.find((value) => value === asked) ?? "customise.dashboard";
   const account = await signedInAccount();

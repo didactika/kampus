@@ -75,6 +75,7 @@ import { LanguageMenu } from "./LanguageMenu";
 import { labelOf } from "./label";
 import { UnreadProvider, useUnread } from "../notifications/Unread";
 import { EditModeProvider, EditModeSwitch } from "../shell/EditMode";
+import { NavigationProgress } from "../shell/NavigationProgress";
 import type { Viewed } from "../view-as/place";
 import { ViewAsBar } from "../view-as/ViewAsBar";
 import { helpAddress } from "./help";
@@ -360,6 +361,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               </Menu>
             </Toolbar>
             <ViewAsBar viewed={viewed} />
+            <NavigationProgress />
           </AppBar>
           <Drawer lang={language} open={drawer} onClose={() => setDrawer(false)}>
             <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>

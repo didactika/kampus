@@ -39,6 +39,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { PermissionInfo, RoleView } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { RoleEditor } from "../../../../../features/admin/roles/RoleEditor";
 import { membersAddress, type MembersPage, NO_MEMBERS } from "../../../../../features/admin/roles/members";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -57,6 +58,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A role of the campus. */
 export default async function RolePage({ params }: RoleProps) {
+  await openAdmin("/admin/roles");
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
   const [role, roles, permissions, members] = await Promise.all([

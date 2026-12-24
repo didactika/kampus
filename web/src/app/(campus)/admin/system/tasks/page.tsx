@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { JobPage, JobType } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { EveryCampus } from "../../../../../features/admin/system/EveryCampus";
 import { type Asked, askedOf } from "../../../../../features/admin/system/log-data";
 import { EVERY_TASK, tasksAddress } from "../../../../../features/admin/system/tasks";
@@ -58,6 +59,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The tasks, kept by `?type=` and `?state=`. */
 export default async function TasksPage({ searchParams }: { readonly searchParams: Promise<Asked> }) {
+  await openAdmin("/admin/system/tasks");
   const [{ campus }, { t }, asked] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   if (!(await abilitiesIn(campus)).has("tasks.job.manage")) notFound();
   const address = tasksAddress(askedOf(EVERY_TASK, asked))(TABLE_SIZE);

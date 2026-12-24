@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { DeliveryPage } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { EveryCampus } from "../../../../../features/admin/system/EveryCampus";
 import { FailuresDesk } from "../../../../../features/admin/system/FailuresDesk";
 import { type Asked, askedOf } from "../../../../../features/admin/system/log-data";
@@ -58,6 +59,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** What failed, or what waits with `?state=pending`. */
 export default async function FailuresPage({ searchParams }: { readonly searchParams: Promise<Asked> }) {
+  await openAdmin("/admin/system/failures");
   const [{ campus }, { t }, asked] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   if (!(await abilitiesIn(campus)).has("events.delivery.manage")) notFound();
   const address = deliveriesAddress(askedOf(FAILED, asked))(TABLE_SIZE);

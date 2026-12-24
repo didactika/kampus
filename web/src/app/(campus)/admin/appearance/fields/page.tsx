@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { type FieldKind, FieldsEditor, type FieldView } from "../../../../../features/admin/appearance/FieldsEditor";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -54,6 +55,7 @@ interface FieldsProps {
 
 /** The custom fields of the campus. */
 export default async function FieldsPage({ searchParams }: FieldsProps) {
+  await openAdmin("/admin/appearance/fields");
   const asked = (await searchParams)["kind"];
   const [{ campus }, kinds] = await Promise.all([signedInAccount(), optional<FieldKind[]>("/customise/field-kinds", [])]);
   const kind = kinds.find((k) => k.code === asked)?.code ?? kinds[0]?.code ?? "";

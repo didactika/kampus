@@ -42,6 +42,7 @@ import { optional } from "../../../../../api/server";
 import { Defaults } from "../../../../../features/admin/notifications/Defaults";
 import { Templates } from "../../../../../features/admin/notifications/Templates";
 import type { CampusDefault, NotificationTemplate, TypeChannel } from "../../../../../features/admin/notifications/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
 import { requestI18n } from "../../../../../i18n/server";
@@ -54,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The notifications of the campus, for whoever manages its defaults or its templates. */
 export default async function NotificationsAdminPage() {
+  await openAdmin("/admin/communication/notifications");
   const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const [types, defaults, templates] = await Promise.all([

@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   web/src
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,8 +32,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-"use client";
+/** What a page of the administration that does not exist, or is not for the person, shows inside its frame. */
 
-/** What a page of the administration shows while it is read, beside the map of its pages. */
-
-export { PageLoading as default } from "../../../features/shell/PageStates";
+export { default } from "../not-found";

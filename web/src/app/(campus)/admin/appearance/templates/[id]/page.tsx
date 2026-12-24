@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../../api/server";
 import type { Layout, RoleView } from "../../../../../../api/types";
+import { openAdmin } from "../../../../../../features/admin/open-admin";
 import { roleName } from "../../../../../../features/admin/roles/words";
 import { ApplyPanel } from "../../../../../../features/admin/templates/ApplyPanel";
 import { AudienceEditor } from "../../../../../../features/admin/templates/AudienceEditor";
@@ -66,6 +67,7 @@ export async function generateMetadata({ params }: TemplateProps): Promise<Metad
 
 /** A page template of the campus. */
 export default async function TemplatePage({ params, searchParams }: TemplateProps) {
+  await openAdmin("/admin/appearance/templates");
   const { id } = await params;
   const asked = (await searchParams)["tab"];
   const tab = TEMPLATE_TABS.find((value) => value === asked) ?? "arrangement";

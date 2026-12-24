@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   web/src
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,8 +32,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-"use client";
+/** Whether a page of the administration is for the person, decided on the server before anything of it is read. */
 
-/** What a page of a campus shows while it is read, inside the frame of the campus. */
+import { notFound } from "next/navigation";
 
-export { PageLoading as default } from "../../features/shell/PageStates";
+import { abilitiesIn } from "../session/abilities";
+import { signedInAccount } from "../session/current-account";
+import { adminMap } from "./sections";
+
+/** `await openAdmin("/admin/people")`: goes on for whoever may open that page of the map; it is not found for anybody else. */
+export async function openAdmin(page: string): Promise<void> {
+  const can = await abilitiesIn((await signedInAccount()).campus);
+  if (!adminMap([], [...can]).some((category) => category.pages.some(({ href }) => href === page))) notFound();
+}

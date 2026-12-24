@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
 import type { Person } from "../../../../api/types";
+import { openAdmin } from "../../../../features/admin/open-admin";
 import { AccountsList } from "../../../../features/admin/people/AccountsList";
 import { accountsAddress, EVERYONE } from "../../../../features/admin/people/query";
 import { EmptyState } from "../../../../features/shell/EmptyState";
@@ -57,6 +58,7 @@ interface PeopleProps {
 
 /** The accounts of the campus of the person, those the address asks for. */
 export default async function PeoplePage({ searchParams }: PeopleProps) {
+  await openAdmin("/admin/people");
   const [{ campus }, { t }, params] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const one = (name: keyof typeof EVERYONE) => (typeof params[name] === "string" ? params[name] : EVERYONE[name]);
   const address = accountsAddress(campus, { q: one("q"), status: one("status"), kind: one("kind") });

@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../../api/server";
 import { GroupMembers, type MemberView } from "../../../../../../features/admin/groups/GroupMembers";
+import { openAdmin } from "../../../../../../features/admin/open-admin";
 import { accountsById, NOBODY } from "../../../../../../features/admin/people/by-id";
 import type { GroupView } from "../../../../../../features/admin/groups/words";
 import { signedInAccount } from "../../../../../../features/session/current-account";
@@ -53,6 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A system group. */
 export default async function GroupPage({ params }: { readonly params: Promise<{ readonly id: string }> }) {
+  await openAdmin("/admin/people/groups");
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
   const group = await optional<GroupView | null>(`/users/system-groups/${id}`, null);

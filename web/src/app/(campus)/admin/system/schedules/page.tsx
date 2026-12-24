@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { JobType, Schedule } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { EveryCampus } from "../../../../../features/admin/system/EveryCampus";
 import { SchedulesDesk } from "../../../../../features/admin/system/SchedulesDesk";
 import { abilitiesIn } from "../../../../../features/session/abilities";
@@ -55,6 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Each task that repeats, with when it is done. */
 export default async function SchedulesPage() {
+  await openAdmin("/admin/system/schedules");
   const [{ campus }, { t }] = await Promise.all([signedInAccount(), requestI18n()]);
   if (!(await abilitiesIn(campus)).has("tasks.job.manage")) notFound();
   const [types, schedules] = await Promise.all([optional<JobType[]>("/tasks/job-types", []), optional<Schedule[] | null>("/tasks/schedules", null)]);
