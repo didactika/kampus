@@ -13,6 +13,7 @@
   "identity.name": "Accounts and access",
   "identity.policy.manage.permission": "Change sign-in and account settings",
   "identity.provider.manage.permission": "Manage identity providers",
+  "identity.second_factor.reset.permission": "Remove the second factors of other people",
   "identity.setting.allowed_domains": "Email domains allowed to sign up",
   "identity.setting.allowed_domains.hint": "Separated by commas; empty allows any domain.",
   "identity.setting.attempt_retention_days": "Days sign-in attempts are kept",

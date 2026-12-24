@@ -4759,6 +4759,53 @@
         ],
         "type": "object"
       },
+      "NamedPlace": {
+        "description": "The course or the category of a scope, as a page names where somebody is.",
+        "properties": {
+          "category": {
+            "description": "The category, for a category.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course, for a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enters": {
+            "description": "Whether the caller is let into it, which for a category is seeing it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name: the full name of a course, the name of a category.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Whether the caller sees it; false only for whoever looks at it as a role that does not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "course",
+          "category",
+          "name",
+          "seen",
+          "enters"
+        ],
+        "type": "object"
+      },
       "NamedRequest": {
         "description": "A pending request with the name its person shows, as the requests of a course list it.",
         "properties": {
@@ -9545,6 +9592,72 @@
         ],
         "type": "object"
       },
+      "ViewAs": {
+        "description": "A scope seen as a role by the session of a browser.",
+        "properties": {
+          "expires_at": {
+            "description": "When it ends by itself.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The \"view as\" session.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScopeKind",
+            "description": "The kind of the scope."
+          },
+          "role": {
+            "$ref": "#/components/schemas/ViewAsRole",
+            "description": "The role it is seen as."
+          },
+          "scope": {
+            "description": "The scope seen, with everything below it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "When it started.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "kind",
+          "role",
+          "started_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ViewAsRole": {
+        "description": "A role a scope may be seen as.",
+        "properties": {
+          "id": {
+            "description": "The role.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "short_name": {
+            "description": "Its short name, unique in its campus.",
+            "type": "string"
+          },
+          "template": {
+            "description": "The template it was made from.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "short_name",
+          "template"
+        ],
+        "type": "object"
+      },
       "Visibility": {
         "description": "Whether a node is shown. It is the node's own setting: what learners see also depends on every\nancestor, and nothing is ever copied down.",
         "oneOf": [
@@ -10925,6 +11038,224 @@
           }
         ],
         "summary": "Create a role in a campus from a template",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/scopes/{scope}/view-as": {
+      "delete": {
+        "operationId": "delete_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Stop seeing a scope as a role",
+        "tags": [
+          "access"
+        ]
+      },
+      "get": {
+        "operationId": "get_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ViewAsRole"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The roles the caller may see a scope as; none for whoever may not",
+        "tags": [
+          "access"
+        ]
+      },
+      "post": {
+        "operationId": "post_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The role to see a scope as.",
+                "properties": {
+                  "role": {
+                    "description": "The role.",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewAs"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "See a scope and everything below it as a role: the session of the browser only reads, and only what the role reads there, until it leaves, an hour goes by or it ends",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/view-as": {
+      "get": {
+        "operationId": "get_access_view_as",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewAs"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the session of the browser sees as another role now; not found when it sees nothing so",
         "tags": [
           "access"
         ]
@@ -19343,6 +19674,55 @@
         ]
       }
     },
+    "/courses/scopes/{scope}": {
+      "get": {
+        "operationId": "get_courses_scopes_scope",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedPlace"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course or the category of a scope, by its name, for whoever sees it or looks at it as another role",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/courses/sections/{id}": {
       "delete": {
         "operationId": "delete_courses_sections_id",
@@ -27098,6 +27478,107 @@
           }
         ],
         "summary": "Give an account the identifier a system uses for it",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/identity/accounts/{id}/second-factors": {
+      "delete": {
+        "operationId": "delete_identity_accounts_id_second_factors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take every second factor and recovery code of another person away; their sessions end",
+        "tags": [
+          "identity"
+        ]
+      },
+      "get": {
+        "operationId": "get_identity_accounts_id_second_factors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecondFactor"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The second factors of an account, oldest first",
         "tags": [
           "identity"
         ]

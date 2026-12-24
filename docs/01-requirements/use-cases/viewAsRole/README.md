@@ -37,6 +37,7 @@ Teachers check what learners see before opening a section; managers check what a
 ## Preconditions
 
 - The actor holds `access.view_as` in the scope and may view as the role (RN-018).
+- The actor works in a browser and signed in, or proved their password again, a moment ago (RN-032).
 
 ## Postconditions
 
@@ -47,16 +48,18 @@ Teachers check what learners see before opening a section; managers check what a
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Chooses "view as" and a role in a scope | Checks RN-018 and starts the session |
+| 1 | Chooses "view as" and a role in a scope: a course, a category, or a course from the row of a participant with the role they hold | Checks RN-018 and starts the session; a bar on every page says the role, the place and until when, and offers to leave |
 | 2 | Browses | Every check uses only that role, read permissions only, inside the scope |
-| 3 | Ends the session | Records `access.view_as_ended` |
+| 3 | Ends the session | Records `access.view_as_ended` and shows the page with the actor's own roles |
 
 ## Alternative flows
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 2 | The person tries to change something | Refused: the session is read-only | Failure |
+| A1 | 2 | The person tries to change something, in the scope or anywhere else | Refused: the session is read-only | Failure |
 | A2 | 2 | The person leaves the scope | The session ends automatically | Success |
+| A3 | 2 | An hour goes by, or the person signs out | The session ends automatically | Success |
+| A4 | 1 | The role comes from the row of a participant | The course is seen with that role; nothing of the participant is shown | Success |
 
 ## Business rules
 

@@ -52,7 +52,6 @@ use kampus_module::ServiceContext;
 use kampus_module::http::{ApiResult, Body, id, problem_as};
 use serde::Deserialize;
 
-use crate::service::principal;
 use crate::service::receive::{Sent, content_range};
 use crate::service::serve::Part;
 use crate::support::headers;
@@ -101,7 +100,8 @@ const FILES: &[Operation] = &[
         "/files/{id}/url",
         "A signed link that reads the file for a few minutes",
     )
-    .returns::<crate::SignedUrl>(),
+    .returns::<crate::SignedUrl>()
+    .while_viewing(),
     Operation::get(
         "/files/{id}/conversions/{kind}",
         "A conversion of a file, such as its thumbnail; 202 while it is queued",
@@ -238,7 +238,7 @@ async fn read(
     let file: FileId = id(&file)?;
     let found = shared
         .files()?
-        .file(principal(&caller.actor), file, &shared.services)
+        .file(&caller.actor, file, &shared.services)
         .await?;
     Ok(Json(found).into_response())
 }
@@ -252,7 +252,7 @@ async fn url(
     let file: FileId = id(&file)?;
     let link = shared
         .files()?
-        .signed_url(principal(&caller.actor), file, &shared.services)
+        .signed_url(&caller.actor, file, &shared.services)
         .await?;
     Ok(Json(link).into_response())
 }
@@ -328,7 +328,7 @@ async fn conversion(
     let file: FileId = id(&file)?;
     let found = shared
         .files()?
-        .conversion(principal(&caller.actor), file, &kind, &shared.services)
+        .conversion(&caller.actor, file, &kind, &shared.services)
         .await?;
     let status = if found.state == "queued" {
         StatusCode::ACCEPTED

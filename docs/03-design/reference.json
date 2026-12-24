@@ -385,10 +385,11 @@
           "fields": [
             "session",
             "scope",
-            "role"
+            "role",
+            "expires_at"
           ],
           "personal_fields": [],
-          "summary": "Someone began to see a scope as a role",
+          "summary": "Someone began to see a scope as a role, until the moment it says at the latest",
           "version": 1
         },
         {
@@ -761,6 +762,18 @@
         },
         {
           "audited": true,
+          "code": "identity.second_factors_reset",
+          "fields": [
+            "account"
+          ],
+          "personal_fields": [
+            "account"
+          ],
+          "summary": "The administration took the second factors and the recovery codes of a person away, and their sessions ended",
+          "version": 1
+        },
+        {
+          "audited": true,
           "code": "identity.recovery_used",
           "fields": [
             "account"
@@ -875,6 +888,20 @@
           "kind": "read",
           "lowest_scope": "campus",
           "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "identity.second_factor.reset",
+          "granted_by": [
+            "campus_administrator",
+            "manager",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "trust_escalation",
             "personal_data"
           ]
         },

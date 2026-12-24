@@ -46,7 +46,7 @@ use serde::Deserialize;
 
 use super::{Shared, hidden};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
-use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Place};
+use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, NamedPlace, Place};
 use kampus_access::PrincipalId;
 
 /// The operations of courses.
@@ -62,6 +62,11 @@ pub(super) const OPERATIONS: &[Operation] = &[
     )
     .body::<NewCourse>()
     .creates::<Course>(),
+    Operation::get(
+        "/scopes/{scope}",
+        "The course or the category of a scope, by its name, for whoever sees it or looks at it as another role",
+    )
+    .returns::<NamedPlace>(),
     Operation::get(
         "/courses/{id}",
         "A course with its owners, with its version as ETag",
@@ -108,6 +113,7 @@ struct WithOwners {
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/categories/{id}/courses", get(list).post(create))
+        .route("/scopes/{scope}", get(place))
         .route("/courses/{id}", get(read).put(update))
         .route("/courses/{id}/state", put(transition))
         .route("/courses/{id}/move", post(move_to))
@@ -139,6 +145,16 @@ struct MoveBody {
     /// Where among its courses.
     #[serde(default)]
     place: Place<CourseId>,
+}
+
+/// The course or the category of a scope.
+async fn place(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(scope): Path<String>,
+) -> ApiResult<Response> {
+    let place = shared.courses()?.place(&caller.as_acting(), id(&scope)?).await?;
+    Ok(Json(place).into_response())
 }
 
 /// The courses of a category the caller sees.

@@ -97,7 +97,7 @@ const WORDS: &[(&str, &str)] = &[
 ];
 
 /// The bodies the simplest one a schema allows is not enough for.
-fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Value> {
+pub(crate) fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Value> {
     Some(match operation {
         "POST /enrol/enrolment-instances/{id}/enrolments" => json!({ "accounts": [ids["account"]] }),
         "POST /identity/campuses/{campus}/accounts/transitions" => {
@@ -129,7 +129,7 @@ fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Value> {
 }
 
 /// Every operation of the build, as its document describes them.
-fn operations() -> Vec<(Method, String, Value)> {
+pub(crate) fn operations() -> Vec<(Method, String, Value)> {
     let context = kampus_module::ServiceContext::default();
     let router = MODULES
         .iter()
@@ -150,7 +150,7 @@ fn operations() -> Vec<(Method, String, Value)> {
 }
 
 /// A value a schema accepts, with what it requires and nothing else; a field named as something of the site is it.
-fn sample(name: &str, schema: &Value, ids: &BTreeMap<&str, String>) -> Value {
+pub(crate) fn sample(name: &str, schema: &Value, ids: &BTreeMap<&str, String>) -> Value {
     if let Some(known) = ids.get(name) {
         return json!(known);
     }
@@ -188,7 +188,7 @@ fn sample(name: &str, schema: &Value, ids: &BTreeMap<&str, String>) -> Value {
 }
 
 /// A path with its parameters filled in: with what the site has when it has it.
-fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
+pub(crate) fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
     let mut parts: Vec<String> = Vec::new();
     let mut before = "";
     for part in path.split('/') {
@@ -196,7 +196,7 @@ fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
         let known = match part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
             None => Some(part.to_owned()),
             Some("id") => ids.get(path).or_else(|| ids.get(before)).cloned(),
-            Some(name) => ids.get(name).cloned().or_else(|| {
+            Some(name) => ids.get(path).or_else(|| ids.get(name)).cloned().or_else(|| {
                 word(&format!("{before}/{part}"))
                     .or_else(|| word(part))
                     .map(|(_, word)| (*word).to_owned())

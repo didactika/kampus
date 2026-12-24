@@ -41,15 +41,17 @@ import { Button } from "@kampus/ui";
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useAction } from "../shell/useAction";
+import { useViewing } from "../view-as/Viewing";
 
 /** `<MarkDone module={id} title="Read me" marked={false} />` */
 export function MarkDone({ module, title, marked }: { readonly module: string; readonly title: string; readonly marked: boolean }) {
   const { t } = useI18n();
+  const viewing = useViewing();
   const { busy, run } = useAction({ refresh: true, words: { "403": t("tracking.denied") } });
   const toggle = () => run(() => browserApi(`/progress/course-modules/${module}/mark`, { method: marked ? "DELETE" : "PUT" }), { done: marked ? t("course.mark.undone") : t("course.mark.done") });
 
   return (
-    <Button variant={marked ? "tonal" : "outlined"} icon={marked ? "undo" : "check"} busy={busy} aria-label={marked ? t("course.mark.undo", { name: title }) : t("course.mark.for", { name: title })} onClick={() => void toggle()}>
+    <Button variant={marked ? "tonal" : "outlined"} icon={marked ? "undo" : "check"} busy={busy} disabled={viewing} aria-label={marked ? t("course.mark.undo", { name: title }) : t("course.mark.for", { name: title })} onClick={() => void toggle()}>
       {marked ? t("course.mark.take") : t("course.mark")}
     </Button>
   );

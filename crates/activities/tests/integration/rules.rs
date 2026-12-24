@@ -345,14 +345,6 @@ impl World {
     }
 }
 
-/// The principal of an actor.
-fn who(actor: &Actor) -> Option<uuid::Uuid> {
-    match actor {
-        Actor::Principal(p) => Some(p.as_uuid()),
-        _ => None,
-    }
-}
-
 #[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() {
@@ -403,6 +395,12 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         json!(""),
         "defaults fill what is left out"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_module_is_refused_with_wrong_settings_an_unknown_type_or_no_permission() {
+    let w = world().await;
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));
     wrong.settings.insert("colour".to_owned(), json!("red"));
@@ -694,11 +692,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
         )
         .await
         .unwrap();
-    let before = w
-        .files
-        .file(who(&w.learner), file.id, &w.services)
-        .await
-        .unwrap_err();
+    let before = w.files.file(&w.learner, file.id, &w.services).await.unwrap_err();
     assert_eq!(
         before.kind(),
         ErrorKind::NotFound,
@@ -708,7 +702,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
         .set_module_file(&w.admin, notes.id, file.id)
         .await
         .unwrap();
-    w.files.file(who(&w.learner), file.id, &w.services).await.unwrap();
+    w.files.file(&w.learner, file.id, &w.services).await.unwrap();
     assert_eq!(
         w.activities.module_file(&w.learner, notes.id).await.unwrap(),
         Some(file.id)
@@ -728,7 +722,7 @@ async fn a_file_material_is_read_by_who_sees_it_and_copied_with_its_file() {
         .unwrap();
     assert_eq!(
         w.files
-            .file(who(&w.learner), file.id, &w.services)
+            .file(&w.learner, file.id, &w.services)
             .await
             .unwrap_err()
             .kind(),

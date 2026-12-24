@@ -38,6 +38,7 @@
 
 use std::io::Cursor;
 
+use kampus_access::Actor;
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_module::ServiceContext;
 use serde::Serialize;
@@ -103,21 +104,21 @@ fn thumbnail(content: &[u8]) -> std::result::Result<Vec<u8>, String> {
 }
 
 impl Files {
-    /// A conversion of a file the principal may read: queued the first time it is asked for, and with a
+    /// A conversion of a file the actor may read: queued the first time it is asked for, and with a
     /// link to its result once done.
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown file, one the principal may not read, or an unknown kind; `validation`
+    /// `not_found` for an unknown file, one the actor may not read, or an unknown kind; `validation`
     /// (`files.conversion_unsupported`) for content that does not convert into the kind.
     pub async fn conversion(
         &self,
-        principal: Option<uuid::Uuid>,
+        actor: &Actor,
         id: FileId,
         kind: &str,
         services: &ServiceContext,
     ) -> Result<Conversion> {
-        let found = self.file(principal, id, services).await?;
+        let found = self.file(actor, id, services).await?;
         let kind = CONVERSION_KINDS
             .iter()
             .find(|k| **k == kind)

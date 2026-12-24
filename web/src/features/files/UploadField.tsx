@@ -52,6 +52,7 @@ import { Button, Icon } from "@kampus/ui";
 
 import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useViewing } from "../view-as/Viewing";
 import { type Destination, type FileView, sizeText, uploadFile, uploadWords } from "./upload";
 
 /** A file being added. */
@@ -80,6 +81,7 @@ let counter = 0;
 /** `<UploadField area="activities.material" scope={course} label="Files" onUploaded={add} multiple />` */
 export function UploadField({ area, scope, label, hint, accept, multiple = false, onUploaded }: UploadFieldProps) {
   const { t, language } = useI18n();
+  const viewing = useViewing();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<readonly Item[]>([]);
@@ -115,6 +117,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
   }
 
   const add = (files: FileList | null) => {
+    if (viewing) return;
     for (const file of Array.from(files ?? []).slice(0, multiple ? undefined : 1)) start(file);
   };
 
@@ -123,7 +126,7 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
       <Box
         onDragOver={(event) => {
           event.preventDefault();
-          setOver(true);
+          setOver(!viewing);
         }}
         onDragLeave={() => setOver(false)}
         onDrop={(event) => {
@@ -139,9 +142,9 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
             {label}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            {hint ?? (multiple ? t("files.drop.many") : t("files.drop.one"))}
+            {viewing ? t("error.viewing") : hint ?? (multiple ? t("files.drop.many") : t("files.drop.one"))}
           </Typography>
-          <Button variant="outlined" icon="folder_open" onClick={() => input.current?.click()} aria-describedby={`${id}-label`}>
+          <Button variant="outlined" icon="folder_open" disabled={viewing} onClick={() => input.current?.click()} aria-describedby={`${id}-label`}>
             {multiple ? t("files.choose.many") : t("files.choose.one")}
           </Button>
           <input ref={input} hidden type="file" accept={accept} multiple={multiple} onChange={(event) => { add(event.target.files); event.target.value = ""; }} />

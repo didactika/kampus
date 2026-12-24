@@ -36,7 +36,7 @@
 
 /**
  * The frame of every page of a campus: a link that skips to the content, the bar of the brand with the main
- * navigation, the appearance and the account, and the content under it. On a narrow window the navigation folds into
+ * navigation, the appearance and the account, under it what is seen as another role, and the content. On a narrow window the navigation folds into
  * a drawer.
  */
 
@@ -75,6 +75,8 @@ import { LanguageMenu } from "./LanguageMenu";
 import { labelOf } from "./label";
 import { UnreadProvider, useUnread } from "../notifications/Unread";
 import { EditModeProvider, EditModeSwitch } from "../shell/EditMode";
+import type { Viewed } from "../view-as/place";
+import { ViewAsBar } from "../view-as/ViewAsBar";
 import { helpAddress } from "./help";
 import { initialsOf, nameOf } from "../account/names";
 
@@ -85,6 +87,9 @@ interface Place {
   readonly icon: string;
   readonly children: readonly Place[];
 }
+
+/** The widths at which the bar shows the places but has no room for their icons in every language. */
+const NO_ROOM_FOR_ICONS = "@media (max-width: 1439px)";
 
 /** The icon of a place by where it leads. */
 function iconOf(target: string): string {
@@ -140,12 +145,14 @@ export interface CampusFrameProps {
   readonly help?: string | null;
   /** The logo and the mark of the campus, when it has them. */
   readonly brand?: { readonly name: string | null; readonly logo: string | null; readonly mark: string | null };
+  /** What the browser sees as another role, told by a bar over every page. */
+  readonly viewed?: Viewed | null;
   /** The page. */
   readonly children: ReactNode;
 }
 
 /** The frame of the pages of a campus. */
-export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, children, brand }: CampusFrameProps) {
+export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, viewed = null, children, brand }: CampusFrameProps) {
   const { t, language } = useI18n();
   const places: Place[] = menu.length
     ? placesOf(menu, language)
@@ -219,10 +226,10 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
             }}
           >
             <Toolbar sx={{ gap: { xs: 0.5, sm: 1 } }}>
-              <IconButton color="inherit" aria-label={t("nav.primary")} onClick={() => setDrawer(true)} sx={{ display: { md: "none" } }}>
+              <IconButton color="inherit" aria-label={t("nav.primary")} onClick={() => setDrawer(true)} sx={{ display: { lg: "none" } }}>
                 <Icon name="menu" />
               </IconButton>
-              <Box component={Link} href="/" aria-label={brand?.name ?? t("app.name")} sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", minInlineSize: 0, mr: { md: 3 } }}>
+              <Box component={Link} href="/" aria-label={brand?.name ?? t("app.name")} sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none", minInlineSize: 0, mr: { lg: 2, xl: 3 } }}>
                 {brand?.logo ? (
               <Box component="img" src={brand.logo} alt={brand.name ?? t("app.name")} sx={{ blockSize: 36, maxInlineSize: "min(200px, 100%)", minInlineSize: 0, objectFit: "contain" }} />
                 ) : (
@@ -234,13 +241,16 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                   </>
                 )}
               </Box>
-              <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}>
+              <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", lg: "flex" }, gap: 0.5 }}>
                 {shown.map((place) => {
                   const here = holds(place.href, path) || place.children.some((c) => holds(c.href, path));
                   const look = {
                     color: "inherit",
                     borderRadius: "var(--k-shape-full)",
                     px: 1.75,
+                    whiteSpace: "nowrap",
+                    // The names of the places come before their icons where the bar has no room for both.
+                    [NO_ROOM_FOR_ICONS]: { "& .MuiButton-startIcon": { display: "none" } },
                     bgcolor: here ? "color-mix(in srgb, currentColor 18%, transparent)" : "transparent",
                     "&:hover:not(.Mui-disabled)": { bgcolor: "color-mix(in srgb, currentColor 12%, transparent)" },
                   };
@@ -347,6 +357,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                 </MenuItem>
               </Menu>
             </Toolbar>
+            <ViewAsBar viewed={viewed} />
           </AppBar>
           <Drawer open={drawer} onClose={() => setDrawer(false)}>
             <Box component="nav" aria-label={t("nav.primary")} sx={{ inlineSize: 280, pt: 2 }}>

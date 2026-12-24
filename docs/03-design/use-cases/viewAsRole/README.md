@@ -20,7 +20,10 @@ Analysis: [README](../../../02-analysis/use-cases/viewAsRole/README.md)
 | Design element | Kind | Code target |
 | --- | --- | --- |
 | View-as service | service | `crates/access/src/service/view_as.rs` |
-| `/api/v1/access/scopes/{scope_id}/view-as` | API endpoint | `docs/03-design/api/access.openapi.yaml` |
+| Actor of a session that views as a role | HTTP layer | `crates/identity/src/http/mod.rs` |
+| Refusal of every change while viewing, except the operations declared `while_viewing` | HTTP layer | `crates/server/src/http/viewing.rs` |
+| Bar of the view, dialog that starts it | client | `web/src/features/view-as/` |
+| `/api/v1/access/view-as`, `/api/v1/access/scopes/{scope_id}/view-as` | API endpoints | `docs/03-design/api/access.openapi.yaml` |
 | `access.view_as_session` | table | `docs/03-design/data-model/access.md` |
 
 ## Sequence

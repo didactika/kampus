@@ -13,6 +13,7 @@
   "identity.name": "Cuentas y acceso",
   "identity.policy.manage.permission": "Cambiar los ajustes de acceso y cuentas",
   "identity.provider.manage.permission": "Gestionar proveedores de identidad",
+  "identity.second_factor.reset.permission": "Quitar los segundos factores de otras personas",
   "identity.setting.allowed_domains": "Dominios de correo admitidos en el registro",
   "identity.setting.allowed_domains.hint": "Separados por comas; si se deja vacío, se admite cualquier dominio.",
   "identity.setting.attempt_retention_days": "Días que se conservan los intentos de acceso",

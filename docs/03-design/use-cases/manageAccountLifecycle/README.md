@@ -20,8 +20,11 @@ Analysis: [README](../../../02-analysis/use-cases/manageAccountLifecycle/README.
 | Design element | Kind | Code target |
 | --- | --- | --- |
 | Account lifecycle service | service | `crates/identity/src/service/lifecycle.rs` |
+| Second factors taken away | service | `crates/identity/src/service/factor_reset.rs` |
+| Whether someone holds more than another | service | `crates/access/src/service/rank.rs` |
 | Deletion job | job | `crates/identity/src/jobs/delete_account.rs` |
 | `/api/v1/identity/accounts/{account_id}/transitions`, bulk | API endpoints | `docs/03-design/api/identity.openapi.yaml` |
+| `/api/v1/identity/accounts/{account_id}/second-factors` | API endpoint | `docs/03-design/api/identity.openapi.yaml` |
 | `identity.account`, `identity.account_transition` | tables | `docs/03-design/data-model/identity.md` |
 
 ## Sequence
@@ -35,4 +38,5 @@ Analysis: [README](../../../02-analysis/use-cases/manageAccountLifecycle/README.
 | identity.account | update |
 | identity.account_transition | insert |
 | identity.session, identity.api_token | delete or revoke |
+| identity.second_factor, identity.recovery_code | delete when they are taken away |
 | every module | erase personal data on deletion |

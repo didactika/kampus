@@ -80,6 +80,8 @@ pub enum Notice {
     SecondFactorAdded,
     /// A second factor was removed.
     SecondFactorRemoved,
+    /// The administration took every second factor and the recovery codes away; sessions were closed.
+    SecondFactorsReset,
     /// An identity provider account was linked, a new way to sign in.
     IdentityLinked,
     /// An identity provider account was taken away.
@@ -108,6 +110,7 @@ impl Notice {
             Self::RecoveryUsed => "recovery_used",
             Self::SecondFactorAdded => "second_factor_added",
             Self::SecondFactorRemoved => "second_factor_removed",
+            Self::SecondFactorsReset => "second_factors_reset",
             Self::IdentityLinked => "identity_linked",
             Self::IdentityUnlinked => "identity_unlinked",
             Self::ConfirmNewEmail { .. } => "confirm_new_email",

@@ -34,18 +34,21 @@
 
 "use client";
 
-/** Notes that the person opened an activity, which may be what completes it: once per visit, and in the browser, so a page the client reads ahead is no visit. */
+/** Notes that the person opened an activity, which may be what completes it: once per visit, and in the browser, so a page the client reads ahead is no visit. Seen as another role, nobody visits it. */
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { browserApi } from "../../../api/browser";
 import type { ActivityState } from "../../../api/types";
+import { useViewing } from "../../view-as/Viewing";
 
 /** `<NoteView module={id} state="not_started" />`; the page is read again when opening it changed the state. */
 export function NoteView({ module, state }: { readonly module: string; readonly state: string | null }) {
   const router = useRouter();
+  const viewing = useViewing();
   useEffect(() => {
+    if (viewing) return undefined;
     let current = true;
     browserApi<ActivityState | null>(`/progress/course-modules/${module}/views`, { method: "POST" })
       .then((noted) => {

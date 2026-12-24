@@ -446,10 +446,10 @@ async fn files_of_a_message_are_read_by_its_members_and_go_with_the_message() {
         .unwrap();
     assert_eq!(listed.items[0].files, [notes.id.as_uuid()]);
     let read = |actor: &Actor| {
-        let principal = Some(who(actor).as_uuid());
+        let actor = *actor;
         let files = w.files.clone();
         let services = services.clone();
-        async move { files.file(principal, notes.id, &services).await }
+        async move { files.file(&actor, notes.id, &services).await }
     };
     assert!(read(&w.max).await.is_ok(), "the other member reads it");
     assert_eq!(read(&w.admin).await.unwrap_err().code(), "files.file_not_found");

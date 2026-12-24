@@ -42,6 +42,7 @@ pub mod metrics;
 pub mod no_store;
 pub mod openapi;
 pub mod problems;
+pub mod viewing;
 
 use axum::Router;
 use axum::extract::{Request, State};
@@ -120,6 +121,7 @@ impl Api {
                     async move { ([(CONTENT_TYPE, "application/json")], document) }
                 }),
             )
+            .layer(middleware::from_fn(viewing::read_only))
             .layer(middleware::from_fn_with_state(
                 self.services.identity.clone(),
                 kampus_identity::http::authenticate,

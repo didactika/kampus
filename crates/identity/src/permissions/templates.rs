@@ -39,7 +39,7 @@ use kampus_access::{RoleTemplateDeclaration, Value};
 
 use super::{
     ACCOUNT_DELETE, ACCOUNT_INVITE, ACCOUNT_READ, ACCOUNT_SUSPEND, POLICY_MANAGE, PROVIDER_MANAGE,
-    TOKEN_MANAGE_ANY, TOKEN_MANAGE_OWN,
+    SECOND_FACTOR_RESET, TOKEN_MANAGE_ANY, TOKEN_MANAGE_OWN,
 };
 
 /// Every permission of this module, allowed: what an administrator holds.
@@ -48,6 +48,7 @@ const ALL_ALLOWED: &[(&str, Value)] = &[
     (ACCOUNT_SUSPEND, Value::Allow),
     (ACCOUNT_DELETE, Value::Allow),
     (ACCOUNT_READ, Value::Allow),
+    (SECOND_FACTOR_RESET, Value::Allow),
     (PROVIDER_MANAGE, Value::Allow),
     (TOKEN_MANAGE_OWN, Value::Allow),
     (TOKEN_MANAGE_ANY, Value::Allow),
@@ -74,6 +75,7 @@ pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
             (ACCOUNT_INVITE, Value::Allow),
             (ACCOUNT_SUSPEND, Value::Allow),
             (ACCOUNT_READ, Value::Allow),
+            (SECOND_FACTOR_RESET, Value::Allow),
             (TOKEN_MANAGE_OWN, Value::Allow),
         ],
     },

@@ -50,7 +50,7 @@ import { useMemo, useState } from "react";
 import { Button, ChangesBar, ConfirmDialog, Icon, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
-import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary } from "../../../api/types";
+import type { GrantView, Me, PermissionInfo, Profile, RoleView, SecondFactor, SessionSummary } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { SessionList } from "../../account/SessionList";
 import { ReferencesEditor } from "../ReferencesEditor";
@@ -60,6 +60,7 @@ import { useAction } from "../../shell/useAction";
 import { useDraft } from "../../shell/useDraft";
 import { StepUpProvider } from "../../account/StepUp";
 import { AccountPicture } from "./AccountPicture";
+import { FactorsOf } from "./FactorsOf";
 import { TokensOf, type TokenView } from "./TokensOf";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { roleName } from "../roles/words";
@@ -82,6 +83,10 @@ export interface AccountViewProps {
   readonly tab: AccountTab;
   /** The open sessions of a person, on the tab of sessions. */
   readonly sessions?: readonly SessionSummary[] | null;
+  /** The second factors of a person, on the tab of sessions; null for whoever may not read them. */
+  readonly factors?: readonly SecondFactor[] | null;
+  /** Whether they may be taken away: never one's own, which are managed in one's account. */
+  readonly resets?: boolean;
   /** The tokens of a service account, on the tab of tokens. */
   readonly tokens?: readonly TokenView[] | null;
   /** The permissions a token may carry, on the tab of tokens. */
@@ -94,7 +99,7 @@ export interface AccountViewProps {
 const FIELDS = ["given_name", "family_name", "display_name"] as const;
 
 /** `<AccountView campus={campus} account={a} profile={p} grants={g} roles={r} references={x} tab="profile" />` */
-export function AccountView({ campus, account, profile, grants, roles, references, sessions, tokens, permissions, quota, tab }: AccountViewProps) {
+export function AccountView({ campus, account, profile, grants, roles, references, sessions, factors, resets = false, tokens, permissions, quota, tab }: AccountViewProps) {
   const { t, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true });
   const [confirm, setConfirm] = useState<Transition | null>(null);
@@ -151,7 +156,7 @@ export function AccountView({ campus, account, profile, grants, roles, reference
         {account.kind === "service" ? (
           <Tab value="tokens" component={Link} href={`/admin/people/${account.id}?tab=tokens`} label={t("admin.people.tab.tokens")} icon={<Icon name="key" size="small" />} iconPosition="start" />
         ) : (
-          <Tab value="sessions" component={Link} href={`/admin/people/${account.id}?tab=sessions`} label={t("admin.people.tab.sessions")} icon={<Icon name="devices" size="small" />} iconPosition="start" />
+          <Tab value="sessions" component={Link} href={`/admin/people/${account.id}?tab=sessions`} label={t("admin.people.tab.sessions")} icon={<Icon name="lock" size="small" />} iconPosition="start" />
         )}
         <Tab value="references" component={Link} href={`/admin/people/${account.id}?tab=references`} label={t("admin.people.tab.references")} icon={<Icon name="link" size="small" />} iconPosition="start" />
       </Tabs>
@@ -163,7 +168,10 @@ export function AccountView({ campus, account, profile, grants, roles, reference
       ) : tab === "roles" ? (
         <RolesOf campus={campus} account={account} grants={grants} roles={roles} />
       ) : tab === "sessions" ? (
-        <SessionList sessions={sessions ?? []} path={`/identity/accounts/${account.id}/sessions`} lead={t("admin.people.sessions.lead")} everywhere />
+        <Stack spacing={3}>
+          <SessionList key={sessions?.map((session) => session.id).join()} sessions={sessions ?? []} path={`/identity/accounts/${account.id}/sessions`} lead={t("admin.people.sessions.lead")} everywhere />
+          {factors ? <FactorsOf account={account.id} name={name} factors={factors} resets={resets} /> : null}
+        </Stack>
       ) : tab === "tokens" ? (
         <StepUpProvider>
           <TokensOf campus={campus} account={account.id} tokens={tokens ?? []} permissions={permissions} />

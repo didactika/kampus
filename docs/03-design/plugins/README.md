@@ -81,10 +81,22 @@ Each writes the registries and the lock files too. Whoever runs the campus commi
 - **Written in place.** A plugin may be written where it goes: a clone of its repository in `crates/<type>/plugins/<name>` is taken as a plugin of another repository because of its own `.git`, and `tools/plugins` never overwrites it.
 - **Its own rules.** The headers of its files, and what the root of its repository holds, are of its authors; `tools/repo-check` checks the layout of its crate and what its web part imports.
 
+## Seen as another role
+
+Whoever may (`access.view_as`) sees a course or a category as another role would, without changing anything (RN-018). A plugin works there without doing anything of its own, as long as it keeps these rules:
+
+- **Pass the actor on.** A route gives `caller.actor` to its service as it comes, and the service to `Access::check`, `Courses::enters`, `Activities::available_module` or whatever it asks. Building `Actor::Principal` again from the person asks what they may do as themselves, and shows it. A file area has `FileRead`, and `Actor::reading(read.principal, read.viewing)` gives who reads.
+- **Read with `GET` and nothing else.** While somebody sees as another role the server refuses every other method, in every module, with `403` and `access.view_as_read_only`. A `GET` that keeps something, such as a visit, would keep it; a `POST` that only reads, such as a search with a long body, is declared with `Operation::while_viewing`.
+- **What is personal is of the person who looks, or is nothing.** The role is of nobody: there are no answers, attempts or grades of "a learner" to show. What a plugin finds by the account of the caller is their own, and is usually empty: a view reads well empty.
+- **Do not write by oneself.** A client component that saves, notes or asks for something to be made when it is drawn asks `useViewing` of `@kampus/web/host/client` first. What a person presses may stay as the role sees it: `explain` says why it was refused. `UploadField` already takes nothing.
+
+The server tests check every route of the build, those of the plugins too: `no_route_changes_anything_for_whoever_sees_as_another_role`.
+
 ## Checklist for any plugin
 
 1. The folder and the package follow the rule above, and `version.toml` says what it requires.
 2. `tests/unit/conformance.rs` runs the rules of its type and passes.
 3. Its texts are in `web/strings`, in English and in every language of the repository, under its prefix.
 4. Its web part imports only the host API, and `tools/repo-check` is green.
-5. Its page in this guide or the guide of its type says what it does, and the CHANGELOG says it arrived.
+5. Seen as another role it shows what that role sees and changes nothing.
+6. Its page in this guide or the guide of its type says what it does, and the CHANGELOG says it arrived.
