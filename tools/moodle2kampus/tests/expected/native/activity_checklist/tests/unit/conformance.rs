@@ -23,7 +23,9 @@ fn the_plugin_keeps_the_rules_of_its_type() {
 #[test]
 fn its_tables_keep_the_rules_of_every_schema() {
     let schemas = [
+        kampus_activities::MODULE.schema(),
         kampus_courses::MODULE.schema(),
+        kampus_identity::MODULE.schema(),
         kampus_activity_checklist::MODULE.schema(),
     ];
     let findings: Vec<String> = kampus_db::lint::lint(&schemas, "0.1.0")

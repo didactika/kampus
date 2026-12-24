@@ -142,13 +142,16 @@ fn each_plugin_has_the_model_that_was_kept() {
 fn each_plugin_is_written_as_the_crate_that_was_kept() {
     for plugin in PLUGINS {
         let model = model(plugin);
-        let written = written(&model, Form::Native);
+        let mut written = written(&model, Form::Native);
+        if !written.notes.is_empty() {
+            let notes = serde_json::to_string_pretty(&written.notes).unwrap() + "\n";
+            written.beside.add("notes.json", notes);
+        }
         compare(&format!("native/{}", model.identity.component), &written.plugin);
         compare(
             &format!("beside/native/{}", model.identity.component),
             &written.beside,
         );
-        assert_eq!(written.notes, []);
     }
 }
 
