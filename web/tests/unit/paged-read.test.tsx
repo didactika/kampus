@@ -40,7 +40,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FOLLOWED, GRADED, gradesAddress, progressAddress } from "../../src/features/course/reports";
 import { EVERYONE, once, peopleAddress, type ParticipantView } from "../../src/features/course/participants/types";
 import { coursesAddress } from "../../src/features/admin/courses/courses-address";
-import { askedOf, lengthOf, listAddress, type PageAddress } from "../../src/features/lists/pages";
+import { askedOf } from "../../src/features/lists/address";
+import { lengthOf, listAddress, type PageAddress } from "../../src/features/lists/pages";
 import { type PagedRead, type Served, usePagedRead } from "../../src/features/lists/usePagedRead";
 import { running } from "./support/render";
 

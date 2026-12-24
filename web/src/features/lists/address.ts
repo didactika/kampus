@@ -49,3 +49,8 @@ export function readFrom<K extends string>(address: string, usual: Readonly<Reco
   const params = new URLSearchParams(address);
   return Object.fromEntries((Object.keys(usual) as K[]).map((name) => [name, params.get(name) ?? usual[name]])) as Record<K, string>;
 }
+
+/** `askedOf(USUAL, await searchParams)`: what the address of a page asks of its list, the usual where it says nothing. */
+export function askedOf<K extends string>(usual: Readonly<Record<K, string>>, params: Readonly<Record<string, string | readonly string[] | undefined>>): Readonly<Record<K, string>> {
+  return Object.fromEntries(Object.entries<string>(usual).map(([name, value]) => [name, typeof params[name] === "string" ? params[name] : value])) as Record<K, string>;
+}

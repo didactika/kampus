@@ -37,7 +37,8 @@
 import { optional } from "../../../api/server";
 import type { AuditedType, AuditPage } from "../../../api/types";
 import { requestI18n } from "../../../i18n/server";
-import { askedOf, TABLE_SIZE } from "../../lists/pages";
+import { askedOf } from "../../lists/address";
+import { TABLE_SIZE } from "../../lists/pages";
 import { EVERYTHING, logAddress, type LogAsked, type LogPage, withNames } from "./log";
 
 /** The parameters of the address of a page. */
