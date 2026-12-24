@@ -1843,6 +1843,39 @@
         ],
         "type": "object"
       },
+      "CourseAdvance": {
+        "description": "How far a person has gone through a course.",
+        "properties": {
+          "completed": {
+            "description": "Whether they completed the course.",
+            "type": "boolean"
+          },
+          "course": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "done": {
+            "description": "How many of the course modules that count they have done.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many course modules count: those they see that ask for something.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course",
+          "done",
+          "total",
+          "completed"
+        ],
+        "type": "object"
+      },
       "CourseCriteria": {
         "description": "What a course requires and how.",
         "properties": {
@@ -1868,6 +1901,24 @@
           "aggregation",
           "final",
           "criteria"
+        ],
+        "type": "object"
+      },
+      "CourseMark": {
+        "description": "The marks a person puts on a course they take part in.",
+        "properties": {
+          "put_away": {
+            "description": "Whether they put it away, out of every list of their courses but the one of those put away.",
+            "type": "boolean"
+          },
+          "starred": {
+            "description": "Whether it is one of their favourites.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "starred",
+          "put_away"
         ],
         "type": "object"
       },
@@ -1937,6 +1988,54 @@
             "type": "string"
           }
         ]
+      },
+      "CourseTotal": {
+        "description": "The total of a person in a course, with what is needed to show it.",
+        "properties": {
+          "course": {
+            "description": "The course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "display": {
+            "$ref": "#/components/schemas/Display",
+            "description": "How the grades of the course are shown."
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grade, when there is one the person may see."
+          },
+          "letters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterSet"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The letters that apply in the course, if any scope sets them."
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record",
+            "description": "The grade record of the total."
+          }
+        },
+        "required": [
+          "course",
+          "record",
+          "grade",
+          "letters",
+          "display"
+        ],
+        "type": "object"
       },
       "Criterion": {
         "description": "One thing a course requires.",
@@ -4214,11 +4313,17 @@
             "description": "How many of all of them the person has not read.",
             "format": "int64",
             "type": "integer"
+          },
+          "unread_conversations": {
+            "description": "How many of the conversations they take part in hold messages they have not read; those muted do not count.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "notifications",
           "unread",
+          "unread_conversations",
           "next"
         ],
         "type": "object"
@@ -5264,6 +5369,102 @@
             "type": "string"
           }
         ]
+      },
+      "MyCourse": {
+        "description": "A course of a person.",
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/CatalogueItem",
+            "description": "The course, as its card in the catalogue tells it, without the fields a catalogue chooses."
+          },
+          "mark": {
+            "$ref": "#/components/schemas/CourseMark",
+            "description": "The marks of the person."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage",
+            "description": "Where it is in time."
+          }
+        },
+        "required": [
+          "course",
+          "stage",
+          "mark"
+        ],
+        "type": "object"
+      },
+      "MyCourses": {
+        "description": "A page of the courses of a person.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MyCoursesCounts",
+            "description": "How many each view holds."
+          },
+          "items": {
+            "description": "The courses of the page, in order.",
+            "items": {
+              "$ref": "#/components/schemas/MyCourse"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "MyCoursesCounts": {
+        "description": "How many courses each view holds, of those the search finds.",
+        "properties": {
+          "all": {
+            "description": "Every one not put away.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "future": {
+            "description": "Those that have not started.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "in_progress": {
+            "description": "Those that go on now.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "past": {
+            "description": "Those that ended.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "put_away": {
+            "description": "Those put away.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "starred": {
+            "description": "Those starred.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "in_progress",
+          "future",
+          "past",
+          "starred",
+          "put_away"
+        ],
+        "type": "object"
       },
       "NamedAccount": {
         "description": "An account with the name it shows.",
@@ -9595,6 +9796,26 @@
           {
             "const": "exception",
             "description": "A teacher decided it.",
+            "type": "string"
+          }
+        ]
+      },
+      "Stage": {
+        "description": "Where a course is in time: one archived or past its end is past, one that has not started is future.",
+        "oneOf": [
+          {
+            "const": "in_progress",
+            "description": "It goes on now, or has no dates.",
+            "type": "string"
+          },
+          {
+            "const": "future",
+            "description": "It has not started.",
+            "type": "string"
+          },
+          {
+            "const": "past",
+            "description": "It ended or was archived.",
             "type": "string"
           }
         ]
@@ -17117,6 +17338,55 @@
         ]
       }
     },
+    "/courses/campuses/{campus}/my-courses": {
+      "get": {
+        "operationId": "get_courses_campuses_campus_my_courses",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCourses"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of the courses of a campus the caller takes part in, with how many each view holds: query `q` (every word, ignoring case and accents), `view` (`all`, `in_progress`, `future`, `past`, `starred` or `put_away`; one put away is only in the last), `sort` (`name` or `newest`), `locale` (the reader's language), `limit` and `after`",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/courses/campuses/{campus}/saved-searches": {
       "get": {
         "operationId": "get_courses_campuses_campus_saved_searches",
@@ -19878,6 +20148,89 @@
           }
         ],
         "summary": "Move a course to another category and/or another place",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/courses/{id}/my-mark": {
+      "put": {
+        "operationId": "put_courses_courses_id_my_mark",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The marks a person puts on a course they take part in.",
+                "properties": {
+                  "put_away": {
+                    "description": "Whether they put it away, out of every list of their courses but the one of those put away.",
+                    "type": "boolean"
+                  },
+                  "starred": {
+                    "description": "Whether it is one of their favourites.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "starred",
+                  "put_away"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseMark"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Star a course the caller takes part in, or put it away in their own lists; nobody else sees it",
         "tags": [
           "courses"
         ]
@@ -36951,6 +37304,49 @@
         ]
       }
     },
+    "/progress/my-courses": {
+      "get": {
+        "operationId": "get_progress_my_courses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CourseAdvance"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "How far the caller has gone through each of some courses: query `course`, once for each, up to a hundred; one where progress does not follow the caller is left out",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
     "/records/courses/{id}/exports": {
       "get": {
         "operationId": "get_records_courses_id_exports",
@@ -37842,6 +38238,49 @@
           }
         ],
         "summary": "An export of grades",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/records/my-courses": {
+      "get": {
+        "operationId": "get_records_my_courses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CourseTotal"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The total of the caller in each of some courses: query `course`, once for each, up to a hundred; one without a total, or whose grades the caller may not see, is left out",
         "tags": [
           "records"
         ]

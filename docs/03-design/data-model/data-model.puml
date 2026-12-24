@@ -67,6 +67,7 @@ package "courses" as courses_pkg {
     course
     course_layout_setting
     course_owner
+    course_mark
     section
     group
     group_member
