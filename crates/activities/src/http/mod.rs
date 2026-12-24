@@ -41,7 +41,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
-use kampus_access::ScopeId;
+use kampus_access::{PrincipalId, ScopeId};
 use kampus_common::{Error, Result};
 use kampus_courses::{CourseId, Place, SectionId};
 use kampus_db::references::ExternalReference;
@@ -52,11 +52,11 @@ use kampus_module::http::{ApiResult, Body, id, if_match, with_etag};
 use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 
-use crate::permissions::{CONDITIONS_MANAGE, EXCEPTION_MANAGE, MODULE_MANAGE};
+use crate::permissions::{CONDITIONS_MANAGE, EXCEPTION_MANAGE, MODULE_MANAGE, VISITS_VIEW};
 use crate::{Activities, Conditions, ExceptionId, ModuleFields, ModuleId, Restricted, Target, Values};
 
 /// The operations of the routes, one list per file of routes.
-pub const OPERATIONS: &[&[Operation]] = &[MODULES, EXCEPTIONS];
+pub const OPERATIONS: &[&[Operation]] = &[MODULES, EXCEPTIONS, VISITS];
 
 /// The operations of course modules, their files, conditions, recycle bin and identifiers.
 const MODULES: &[Operation] = &[
@@ -204,6 +204,23 @@ const EXCEPTIONS: &[Operation] = &[
     Operation::delete("/exceptions/{id}", "Remove an exception").no_content(),
 ];
 
+/// The operations of visits.
+const VISITS: &[Operation] = &[
+    Operation::post(
+        "/courses/{id}/visits",
+        "Note that the caller opened a course; a guest leaves none",
+    )
+    .no_content(),
+    Operation::get(
+        "/courses/{id}/last-visits",
+        "When each of some people was last in a course: query `account`, once for each, up to a hundred",
+    )
+    .returns::<crate::LastVisits>(),
+];
+
+/// The most people whose last visit is asked for at once.
+const MOST_PEOPLE: usize = 100;
+
 /// The file of a material.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 struct MaterialFile {
@@ -218,6 +235,9 @@ pub fn routes(context: &ServiceContext) -> Router {
         identity: context.service::<Identity>().ok(),
         context: context.clone(),
     };
+    let personal = Router::new()
+        .route("/courses/{id}/visits", post(visit))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/types", get(types))
         .route("/courses/{id}/course-modules", get(of_course))
@@ -267,6 +287,8 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/sections/{id}/course-modules/by-reference/{system}/{external_id}",
             put(upsert),
         )
+        .route("/courses/{id}/last-visits", get(last_visits))
+        .merge(personal)
         .with_state(shared)
 }
 
@@ -767,6 +789,37 @@ async fn upsert(
         StatusCode::OK
     };
     Ok((status, Json(module)).into_response())
+}
+
+/// Notes that the caller opened a course.
+async fn visit(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+) -> ApiResult<StatusCode> {
+    let course: CourseId = id(&course)?;
+    shared.activities()?.visit_course(&caller.actor, course).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// When each of some people was last in a course.
+async fn last_visits(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(course): Path<String>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let course: CourseId = id(&course)?;
+    let people = pairs
+        .iter()
+        .filter(|(name, _)| name == "account")
+        .take(MOST_PEOPLE)
+        .map(|(_, account)| id::<PrincipalId>(account))
+        .collect::<Result<Vec<_>, _>>()?;
+    let activities = shared.activities()?;
+    let scope = activities.course_scope(course).await?;
+    let actor = shared.acting(&caller, VISITS_VIEW, scope).await?;
+    Ok(Json(activities.last_visits(actor, course, &people).await?).into_response())
 }
 
 /// An exception to grant.

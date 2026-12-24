@@ -53,8 +53,10 @@ kampus-module.workspace = true
 kampus-access.workspace = true
 kampus-courses = { path = "../courses" }
 kampus-events = { path = "../events" }
+kampus-customise = { path = "../customise" }
 kampus-files = { path = "../files" }
 kampus-identity = { path = "../identity" }
+kampus-settings = { path = "../settings" }
 kampus-users = { path = "../users" }
 axum.workspace = true
 schemars.workspace = true
@@ -67,8 +69,6 @@ uuid.workspace = true
 [dev-dependencies]
 kampus-events = { path = "../events" }
 kampus-tasks = { path = "../tasks" }
-kampus-settings = { path = "../settings" }
-kampus-customise = { path = "../customise" }
 kampus-common.workspace = true
 kampus-storage.workspace = true
 kampus-storage-opendal = { path = "../storage/adapters/opendal" }
