@@ -4,25 +4,28 @@ info:
   version: 0.1.0
   description: >-
     Jobs and schedules for administrators: states, attempts, retry, cancel (RN-172, RN-176) and schedules
-    (RN-174, RN-175). Conventions of DEC-025 and DEC-026.
+    (RN-174, RN-175). They belong to the installation: `tasks.job.manage` is asked in every campus. Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/tasks/jobs:
-    get: { summary: 'Jobs filtered by type, state and dates', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
+    get: { summary: 'Jobs of the installation, newest first, filtered by type and state', parameters: [{ $ref: '#/components/parameters/Type' }, { $ref: '#/components/parameters/State' }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
   /api/v1/tasks/jobs/{job_id}:
     get: { summary: A job with its attempts and progress, responses: { '200': { description: Job } } }
   /api/v1/tasks/jobs/{job_id}/retry:
-    post: { summary: Retry a failed job, responses: { '202': { description: Queued }, '409': { description: Not failed } } }
+    post: { summary: Retry a failed job, responses: { '202': { description: Queued }, '409': { description: 'It did not fail (tasks.job_not_failed)' } } }
   /api/v1/tasks/jobs/{job_id}/cancel:
     post: { summary: 'Cancel; a running job stops at its next step (RN-176)', responses: { '202': { description: Cancelling } } }
+  /api/v1/tasks/job-types:
+    get: { summary: The types of jobs, responses: { '200': { description: Types } } }
   /api/v1/tasks/schedules:
     get: { summary: Schedules with next and last runs, responses: { '200': { description: Schedules } } }
   /api/v1/tasks/schedules/{schedule_id}:
-    patch: { summary: 'Change the rule, time zone or state (RN-175)', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Changed } } }
+    patch: { summary: 'Change the rule, time zone or state (RN-175)', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Changed }, '412': { description: 'Somebody else changed it (tasks.schedule_changed)' }, '422': { description: 'The rule or the time zone is not one' } } }
   /api/v1/tasks/schedules/{schedule_id}/run:
-    post: { summary: Run now, parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '202': { description: Job queued } } }
+    post: { summary: 'Run now; asking twice does the job twice, which every job allows (RN-171)', responses: { '202': { description: Job queued } } }
 components:
   parameters:
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    Type: { name: type, in: query, schema: { type: string } }
+    State: { name: state, in: query, schema: { type: string, enum: [queued, running, succeeded, failed, cancelled] } }
     After: { name: after, in: query, schema: { type: string } }
     IfMatch: { name: If-Match, in: header, required: true, schema: { type: string } }
-    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }

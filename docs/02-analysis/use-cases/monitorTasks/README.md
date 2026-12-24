@@ -19,7 +19,7 @@ Requirements: [README](../../../01-requirements/use-cases/monitorTasks/README.md
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Task monitor, `GET /jobs` | boundary | Collect the request |
+| Background tasks and scheduled tasks, `GET /tasks/jobs`, `GET /tasks/schedules` | boundary | Collect the request |
 | Job runner and scheduler | control | Apply RN-170 to RN-177 |
 | Job, Job attempt, Schedule | entity | Persisted state |
 

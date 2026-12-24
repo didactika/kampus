@@ -22,7 +22,7 @@ extends:
 
 | Field | Value |
 | --- | --- |
-| Actor | Campus administrator or operator (with `tasks.manage`) |
+| Actor | Whoever administers every campus of the installation (with `tasks.job.manage` in each), or the operator on the command line |
 | Package | tasks |
 | Goal | See what runs in the background, fix failures and adjust schedules |
 | Type | Primary, real |
@@ -36,7 +36,7 @@ Every job and schedule has a visible state; failures alert and can be retried af
 
 ## Preconditions
 
-- The actor holds `tasks.manage`.
+- The actor holds `tasks.job.manage` in every campus: the background work belongs to the whole installation, so whoever administers only some of its campuses may not see nor change what the others ask for.
 
 ## Postconditions
 
@@ -47,7 +47,7 @@ Every job and schedule has a visible state; failures alert and can be retried af
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Opens the task monitor | Lists jobs by state with attempts, progress and errors (RN-172) |
+| 1 | Opens the task monitor | Lists jobs by type and state with attempts, progress and errors, never what a job carries, which may hold personal data (RN-172) |
 | 2 | Retries or cancels a job | Queues it again, or stops it at its next step (RN-176) |
 | 3 | Changes or runs a schedule | Saves the rule and time zone, or enqueues a run now (RN-175) |
 
@@ -57,6 +57,8 @@ Every job and schedule has a visible state; failures alert and can be retried af
 | --- | --- | --- | --- | --- |
 | A1 | 2 | A job of the same concurrency key is running | The retried job waits (RN-173) | Success |
 | A2 | — | A worker dies while running | The lease expires and the job runs again (RN-171) | Success |
+| A3 | 2 | The job is no longer as it was shown: it has finished, or it did not fail | It is refused and the list shows how it is now | Failure |
+| A4 | 3 | Another person changed the schedule meanwhile, or the rule is not one | It is refused, saying which part of the rule is wrong, and nothing changes | Failure |
 
 ## Business rules
 

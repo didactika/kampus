@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: the background tasks are followed, repeated and cancelled, and what repeats is told in words, changed, stopped or done at once (Administration → System).
 - Web client: the activity log of the campus tells what happened, who did it, to whom, where and when, by person, by what happened and by days (Administration → System); a category and a course have theirs in a tab of their page.
 - Web client: the administration shows each person only the pages they may open, and is offered to whoever may open any; the map showed every page, and some answered that they do not exist.
 - A wrong rule of a schedule says which of its five parts is not right, in the field `cron` (`cron_minute`, `cron_hour`, `cron_day`, `cron_month`, `cron_weekday`).

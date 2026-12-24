@@ -80,7 +80,10 @@ A role made from an administrator template never loses a permission its template
 What happened in the campus and what the platform does by itself, in the words of people: every event and every task has its own, from the module that declares it, and what a program said when it failed is shown apart, marked as a technical detail.
 
 - The **activity log** tells what happened, who did it, to whom, where and when, the newest first, kept by person, by what happened and by days. A category and a course have the same log in a tab of their page, with what happened in them.
+- The **background tasks** are followed, repeated when they failed and cancelled before they finish; each tells every time it was tried.
+- The **scheduled tasks** tell how often each is done, and are changed by choosing it (every few minutes, every hour, every day, every week) or, for anything else, with the rule as it is written. They are stopped, and done at once.
 
+The last three belong to every campus of the installation, so they are only for whoever administers them all; whoever administers some is told so.
 
 ## How a module adds pages
 
