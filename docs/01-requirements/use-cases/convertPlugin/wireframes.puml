@@ -1,0 +1,16 @@
+@startsalt
+{+
+  Terminal
+  ==
+  $ moodle2kampus analyse loans.zip
+  local_loans 1.4.0: 3 tables, 5 permissions, 21 functions
+  --
+  $ moodle2kampus convert loans.zip --out loans
+  loans: 9 functions written, 12 wait. Read loans/REPORT.md
+  --
+  $ moodle2kampus finish loans --work loans/work
+  <&check> next_code: kept
+  <&warning> rooms_line: it does not pass its tests; it still waits
+  --
+}
+@endsalt

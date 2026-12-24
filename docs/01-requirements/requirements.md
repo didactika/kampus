@@ -114,7 +114,7 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | ID | Requirement | Priority | Origin | Confirmed by | Use cases |
 | --- | --- | --- | --- | --- | --- |
 | RF-100 | Plugins of these types (activity, widget, authentication, enrolment, report, question type, course format, theme, local) can be installed, upgraded, enabled and removed | Must | owner | Owner, 2026-11-17 | UC-049, UC-050 |
-| RF-101 | A tool converts a Moodle plugin into a Kampus plugin quickly, reporting what needs review | Must | owner | Owner, 2026-11-17 | |
+| RF-101 | A tool converts a Moodle plugin into a Kampus plugin quickly, reporting what needs review | Must | owner | Owner, 2026-11-17 | UC-066 |
 | RF-102 | Plugins run sandboxed with only the permissions they declare | Must | extra | | UC-051 |
 | RF-103 | External systems integrate through a documented API with tokens and scopes | Must | baseline | | UC-047 |
 | RF-104 | Webhooks notify external systems of events | Could | extra | | UC-048 |
