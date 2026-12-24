@@ -201,6 +201,26 @@ fn every_module_that_keeps_the_id_of_an_account_declares_its_personal_data() {
     }
 }
 
+/// The folder of a module, or of a plugin inside the crate of its type.
+fn folder(name: &str) -> std::path::PathBuf {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    match name.split_once('_') {
+        Some((kind, plugin)) if crates.join(kind).join("plugins").is_dir() => {
+            crates.join(kind).join("plugins").join(plugin)
+        }
+        _ => crates.join(name),
+    }
+}
+
+/// The languages a component is told in: every one of the platform, or English at least for a plugin of others.
+fn languages(module: &kampus_module::Module) -> &'static [&'static str] {
+    if kampus_server::wiring::registry::EXTERNAL.contains(&module.manifest.package) {
+        &["en"]
+    } else {
+        &["en", "es"]
+    }
+}
+
 #[test]
 fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
     use kampus_server::wiring::registry::MODULES;
@@ -210,17 +230,13 @@ fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
             if !handler.code.starts_with(&format!("{}.", module.name)) {
                 problems.push(format!("{} is not named after {}", handler.code, module.name));
             }
-            for language in ["en", "es"] {
-                let path = format!(
-                    "{}/../{}/web/strings/{language}.json",
-                    env!("CARGO_MANIFEST_DIR"),
-                    module.name
-                );
+            for language in languages(module) {
+                let path = folder(module.name).join(format!("web/strings/{language}.json"));
                 let texts: std::collections::BTreeMap<String, String> =
                     serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
                         .unwrap();
                 if !texts.contains_key(&format!("{}.data", handler.code)) {
-                    problems.push(format!("{} has no text in {path}", handler.code));
+                    problems.push(format!("{} has no text in {}", handler.code, path.display()));
                 }
             }
         }
