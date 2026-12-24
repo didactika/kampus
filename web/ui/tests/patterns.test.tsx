@@ -39,12 +39,14 @@
  */
 
 import axe from "axe-core";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SectionCard, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -287,6 +289,18 @@ describe("the tabs of the pages of something", () => {
   });
 });
 
+describe("a section in a card", () => {
+  it("is named by its label when its title holds more than a text", async () => {
+    const screen = await render(
+      <KampusThemeProvider>
+        <SectionCard label="Unit 1" title={<>Unit 1 <button>Rename</button></>} />
+      </KampusThemeProvider>,
+    );
+    await expect.element(screen.getByRole("region", { name: "Unit 1", exact: true })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Unit 1", exact: true })).toBeVisible();
+  });
+});
+
 describe("accessibility of the patterns", () => {
   for (const scheme of ["light", "dark"] as const) {
     it(`has no WCAG 2.2 AA violations in the ${scheme} scheme`, async () => {
@@ -310,6 +324,10 @@ describe("accessibility of the patterns", () => {
             <CoverArt seed="physics" icon="science" />
             <ProgressRing value={40} label="Course progress" />
             <NavTabs label="Physics" tabs={PAGES} moreLabel="More" current="course" />
+            <Tabs value="ways" aria-label="Participants">
+              <Tab value="people" label="People" />
+              <Tab value="ways" label="Ways in" />
+            </Tabs>
             <Pager total={62} page={0} size={12} onPage={() => {}} onSize={() => {}} labels={labels} />
           </main>
         </KampusThemeProvider>,
