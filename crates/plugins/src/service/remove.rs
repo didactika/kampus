@@ -47,7 +47,7 @@ const WAIT: &str = "10s";
 impl Plugins {
     /// Removes a plugin: its tables, its versions and its failures at once, and its files with the next cleaning. What
     /// the campus was told of its settings and permissions stays for the day it is installed again, and its name stays
-    /// its own.
+    /// its own. One whose name a release of the campus took is removed the same way, and what the release brought stays.
     ///
     /// # Errors
     ///
@@ -65,13 +65,21 @@ impl Plugins {
                 vec![FieldError::new("confirm", "confirm")],
             ));
         }
-        sqlx::raw_sql(sql(format!(
-            "set local lock_timeout = '{WAIT}'; drop schema if exists {} cascade",
-            self.schema_of(component)
-        )))
-        .execute(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
+        let tables_of_the_build = self
+            .0
+            .modules
+            .built()
+            .iter()
+            .any(|m| m.name == component && !m.steps.is_empty());
+        if !tables_of_the_build {
+            sqlx::raw_sql(sql(format!(
+                "set local lock_timeout = '{WAIT}'; drop schema if exists {} cascade",
+                self.schema_of(component)
+            )))
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+        }
         for table in ["version", "migration", "failure", "file"] {
             sqlx::query(sql(format!(
                 "delete from {} where plugin_id = $1",

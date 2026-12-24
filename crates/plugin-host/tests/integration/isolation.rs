@@ -42,6 +42,7 @@ use kampus_common::{Error, ErrorKind};
 use kampus_plugin_host::engine::{CallError, FailureKind, Options, Page, Place};
 use kampus_plugin_host::harness::Harness;
 use kampus_plugin_host::{Capability, Host, Limits, Manifest, Plugin};
+use kampus_view::View;
 use serde_json::json;
 
 use crate::guest::{Guest, LOCAL, WIDGET, call};
@@ -198,7 +199,7 @@ async fn a_plugin_that_breaks_works_again_on_the_next_call() {
     for _ in 0..20 {
         let broken = plugin.render_widget(call(), &narrow).await;
         assert!(matches!(broken, Err(CallError::Failed(f)) if f.kind == FailureKind::Broken));
-        assert_eq!(plugin.render_widget(call(), &place()).await.unwrap(), json!({}));
+        assert_eq!(plugin.render_widget(call(), &place()).await.unwrap(), View::new());
     }
 }
 
@@ -206,18 +207,21 @@ async fn a_plugin_that_breaks_works_again_on_the_next_call() {
 async fn nothing_a_call_leaves_is_there_in_the_next_one() {
     let render = format!(
         "(global.set $times (i32.add (global.get $times) (i32.const 1)))
-         (i32.store8 (i32.const 16) (i32.add (i32.load8_u (i32.const 16)) (global.get $times)))
+         (i32.store8 (i32.const 26) (i32.add (i32.load8_u (i32.const 26)) (global.get $times)))
          {}",
-        answers(16, 1)
+        answers(16, 13)
     );
     let guest = Guest {
-        data: r#"(global $times (mut i32) (i32.const 0)) (data (i32.const 16) "0")"#,
+        data: r#"(global $times (mut i32) (i32.const 0)) (data (i32.const 16) "{\"title\":\"0\"}")"#,
         render: &render,
         ..Guest::default()
     };
     let (_, plugin) = loaded(widget_manifest(""), guest.component(WIDGET), SHORT).await;
     for _ in 0..10 {
-        assert_eq!(plugin.render_widget(call(), &place()).await.unwrap(), json!(1));
+        assert_eq!(
+            plugin.render_widget(call(), &place()).await.unwrap(),
+            View::new().title("1")
+        );
     }
 }
 
@@ -344,6 +348,83 @@ fn reads(table: &str) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn what_only_shows_something_changes_nothing() {
+    let reasons = r#"
+        capabilities.storage = "Keeps notes."
+        capabilities.events = "Tells of each note."
+        capabilities.jobs = "Sends a summary."
+        capabilities.files = "Keeps its lists."
+        capabilities."http:api.example.org" = "Asks for the forecast."
+
+        [[jobs]]
+        name = "summary"
+        summary = "Sends the summary."
+
+        [[events]]
+        name = "written"
+        summary = "A note was written.""#;
+    let nothing = "(i32.const 0) ";
+    for (interface, function, taken, given) in [
+        ("storage", "apply", 3, nothing.repeat(2)),
+        (
+            "events",
+            "publish",
+            8,
+            format!("(i32.const 16) (i32.const 7) {}", nothing.repeat(5)),
+        ),
+        (
+            "jobs",
+            "enqueue",
+            6,
+            format!("(i32.const 24) (i32.const 7) {}", nothing.repeat(3)),
+        ),
+        (
+            "files",
+            "write",
+            5,
+            format!("(i32.const 24) (i32.const 7) {}", nothing.repeat(2)),
+        ),
+        ("files", "remove", 3, "(i32.const 32) (i32.const 36) ".to_owned()),
+        (
+            "http",
+            "send",
+            9,
+            format!(
+                "(i32.const 72) (i32.const 4) (i32.const 80) (i32.const 24) {}",
+                nothing.repeat(4)
+            ),
+        ),
+    ] {
+        let imports = format!(
+            r#"(import "kampus:plugin/{interface}@1.0.0" "{function}" (func $changes (param {})))"#,
+            "i32 ".repeat(taken)
+        );
+        let aligned_answer = if function == "write" { 2052 } else { 2048 };
+        let render = format!(
+            "(call $changes {given} (i32.const 2048)) (i32.store8 (i32.const {aligned_answer}) (i32.load8_u (i32.const 2048)))
+             (i32.const {aligned_answer})"
+        );
+        let guest = Guest {
+            imports: &imports,
+            data: r#"(data (i32.const 16) "written") (data (i32.const 24) "summary")
+                (data (i32.const 32) "01900000-0000-7000-8000-000000000001") (data (i32.const 72) "POST")
+                (data (i32.const 80) "https://api.example.org/")"#,
+            render: &render,
+            ..Guest::default()
+        };
+        let (harness, plugin) = loaded(local_manifest(reasons), guest.component(LOCAL), SHORT).await;
+        let error = refusal_of(&plugin).await;
+        assert_eq!(
+            (error.kind(), error.code()),
+            (ErrorKind::PermissionDenied, "plugins.showing_changes_nothing"),
+            "{interface}.{function}"
+        );
+        let campus = harness.campus();
+        assert!(campus.published.is_empty() && campus.enqueued.is_empty());
+    }
+}
+
+#[tokio::test]
 async fn only_its_own_tables_exist_for_a_plugin() {
     let reason = r#"capabilities.storage = "Keeps notes.""#;
     for table in [
@@ -455,5 +536,5 @@ async fn a_crowd_waits_its_turn_and_one_plugin_does_not_take_every_turn() {
         .iter()
         .filter(|e| matches!(e, Err(CallError::Refused(e)) if e.code() == "plugins.busy"));
     assert_eq!(busy.count(), 1, "{ends:?}");
-    assert_eq!(answered.unwrap(), json!({}));
+    assert_eq!(answered.unwrap(), View::new());
 }

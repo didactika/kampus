@@ -41,6 +41,7 @@ use kampus_plugin_host::engine::{CallError, Happened, Options, Page, Place, Tone
 use kampus_plugin_host::harness::Harness;
 use kampus_plugin_host::outbound::Answer;
 use kampus_plugin_host::{Host, storage::Cell};
+use kampus_view::View;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -65,7 +66,7 @@ fn place() -> Place {
         page_kind: "customise.dashboard".to_owned(),
         width: 4,
         height: 2,
-        settings: json!({ "shown": 3 }),
+        settings: json!({ "title": "Three" }),
     }
 }
 
@@ -81,7 +82,7 @@ async fn a_widget_gets_its_settings_and_answers_a_view() {
     assert_eq!(plugin.component(), "widget_sample");
     assert_eq!(
         plugin.render_widget(call(), &place()).await.unwrap(),
-        json!({ "shown": 3 })
+        View::new().title("Three")
     );
     let page = Page {
         name: "index".to_owned(),
@@ -106,10 +107,10 @@ async fn a_text_comes_in_the_words_of_the_plugin_with_its_values() {
         ..Guest::default()
     };
     let (harness, plugin) = loaded(widget_manifest(""), guest.component(WIDGET), Options::default()).await;
-    harness.campus().strings = BTreeMap::from([("greeting".to_owned(), "\"Hola\"".to_owned())]);
+    harness.campus().strings = BTreeMap::from([("greeting".to_owned(), "{\"title\":\"Hola\"}".to_owned())]);
     assert_eq!(
         plugin.render_widget(call(), &place()).await.unwrap(),
-        json!("Hola")
+        View::new().title("Hola")
     );
 }
 
@@ -192,7 +193,7 @@ async fn a_request_reaches_the_host_declared() {
     let answer = Answer {
         status: 200,
         headers: Vec::new(),
-        body: b"{\"sun\":true}".to_vec(),
+        body: b"{\"title\":\"Sun\"}".to_vec(),
     };
     harness.campus().internet = BTreeMap::from([(url.to_owned(), answer)]);
     let page = Page {
@@ -202,7 +203,7 @@ async fn a_request_reaches_the_host_declared() {
     };
     assert_eq!(
         plugin.render_page(call(), &page).await.unwrap(),
-        json!({ "sun": true })
+        View::new().title("Sun")
     );
 }
 

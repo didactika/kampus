@@ -69,7 +69,7 @@ impl Plugins {
     ///
     /// `permission_denied` without `plugins.manage`; `not_found` when nothing waits; `conflict`
     /// (`plugins.package_changed`) for another package or other capabilities than those that wait, (`plugins.busy`)
-    /// while another plugin changes, and (`plugins.migration_failed`) when its tables could not be made, which leaves
+    /// while another plugin changes, (`plugins.name_taken`) for the name of something built with the campus, and (`plugins.migration_failed`) when its tables could not be made, which leaves
     /// everything as it was; `validation` when its publisher is not trusted any more.
     pub async fn grant(
         &self,
@@ -79,6 +79,7 @@ impl Plugins {
         capabilities: &BTreeSet<String>,
     ) -> Result<PluginDetail> {
         self.require_manager(actor).await?;
+        self.require_own_name(component)?;
         let waiting = self.waiting(component, digest).await?;
         let asked: BTreeSet<String> = waiting.manifest.capabilities.keys().cloned().collect();
         if asked != *capabilities {
