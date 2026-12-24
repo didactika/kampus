@@ -41,7 +41,7 @@ import Stack from "@mui/material/Stack";
 import { type ActivityProps, Content, serverApi } from "@kampus/web/host";
 
 import type { Choice } from "./choice";
-import { Options } from "./Options";
+import { Options } from "./lazy";
 
 /** Reads the choice as the person finds it. */
 export async function ChoiceView({ module, settings }: ActivityProps) {

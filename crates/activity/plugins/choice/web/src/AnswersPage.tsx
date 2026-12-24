@@ -37,7 +37,7 @@
 import { type ActivityPageProps, optional, serverApi } from "@kampus/web/host";
 import { askedOf, TABLE_SIZE } from "@kampus/web/host/lists";
 
-import { Answers } from "./Answers";
+import { Answers } from "./lazy";
 import { type Answerers, answersAddress, type Choice, EVERYBODY } from "./choice";
 
 /** Reads the first page of the people, the options they may have chosen and the groups of the course. */
