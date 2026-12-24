@@ -5160,7 +5160,8 @@ export type paths = {
         get: operations["get_users_system_groups_id"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a system group with its memberships */
+        delete: operations["delete_users_system_groups_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -22120,6 +22121,13 @@ export interface operations {
                     body: string;
                     /** @description The channel, `email` or `push`. */
                     channel: string;
+                    /**
+                     * @description What to show in the place of each placeholder, by its name.
+                     * @default {}
+                     */
+                    examples?: {
+                        [key: string]: string;
+                    };
                     /** @description The language, such as `es`. */
                     locale: string;
                     /** @description The subject, or the title of a push notification, with placeholders like `{{summary}}`. */
@@ -27076,6 +27084,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SystemGroup"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_users_system_groups_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
