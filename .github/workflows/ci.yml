@@ -220,3 +220,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: cargo deny --all-features check
       - run: cargo audit
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm audit --package-lock-only --audit-level=high
