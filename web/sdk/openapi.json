@@ -4892,6 +4892,47 @@
         ],
         "type": "object"
       },
+      "LinkedFile": {
+        "description": "A file with a link that reads it for a few minutes, as whoever shows several at once needs.",
+        "properties": {
+          "expires_at": {
+            "description": "When it stops working.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "file": {
+            "description": "The file.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_type": {
+            "description": "Its media type.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Its size in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "name",
+          "media_type",
+          "size",
+          "url",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "LinkingPolicy": {
         "description": "How a provider identity that is not linked yet finds its account.",
         "oneOf": [
@@ -5933,6 +5974,64 @@
         ],
         "type": "object"
       },
+      "Overview": {
+        "description": "What the list of the activities of a course tells of one.",
+        "properties": {
+          "at": {
+            "description": "Since when they stand there.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handed_in": {
+            "description": "How many people handed something in, for whoever looks at the work of others.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnWork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the person stands, in one where they do something."
+          },
+          "module": {
+            "description": "The course module.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "to_grade": {
+            "description": "How many of them wait to be graded.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "The dates and limits that apply to the person."
+          }
+        },
+        "required": [
+          "module",
+          "values",
+          "mine",
+          "at",
+          "handed_in",
+          "to_grade"
+        ],
+        "type": "object"
+      },
       "OwnMark": {
         "description": "A course module a person marks done themselves, and whether they marked it.",
         "properties": {
@@ -5993,6 +6092,36 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "OwnWork": {
+        "description": "Where a person stands in an activity of their own.",
+        "oneOf": [
+          {
+            "const": "nothing",
+            "description": "They did nothing yet.",
+            "type": "string"
+          },
+          {
+            "const": "started",
+            "description": "They started and did not hand it in.",
+            "type": "string"
+          },
+          {
+            "const": "handed_in",
+            "description": "They handed it in, or answered.",
+            "type": "string"
+          },
+          {
+            "const": "returned",
+            "description": "It was given back to them to go on.",
+            "type": "string"
+          },
+          {
+            "const": "graded",
+            "description": "It was graded.",
+            "type": "string"
+          }
+        ]
       },
       "Package": {
         "description": "A package of customisations.",
@@ -10342,6 +10471,24 @@
         ],
         "type": "object"
       },
+      "StoredField": {
+        "description": "A field of the rows of a value.",
+        "properties": {
+          "key": {
+            "description": "Its key, unique in the row.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredKind",
+            "description": "The kind of value it takes."
+          }
+        },
+        "required": [
+          "key",
+          "kind"
+        ],
+        "type": "object"
+      },
       "StoredKind": {
         "description": "A kind of value as it is stored and as a client reads it to build a field: its type and bounds, without\nits default.",
         "oneOf": [
@@ -10459,6 +10606,92 @@
             "required": [
               "type",
               "of"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A date with its time, or none.",
+            "properties": {
+              "type": {
+                "const": "instant",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A number in a range, with two decimals at most.",
+            "properties": {
+              "max": {
+                "description": "The largest value.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "min": {
+                "description": "The smallest value.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": {
+                "const": "decimal",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "min",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The text of a teacher, with headings, tables, pictures and files inside: at most some characters of HTML.",
+            "properties": {
+              "max": {
+                "description": "The longest HTML.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "content",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A list of rows, each with the same fields and an identifier it keeps.",
+            "properties": {
+              "fields": {
+                "description": "The fields of each row, in their order.",
+                "items": {
+                  "$ref": "#/components/schemas/StoredField"
+                },
+                "type": "array"
+              },
+              "max": {
+                "description": "The most rows.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "rows",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "max",
+              "fields"
             ],
             "type": "object"
           }
@@ -16054,6 +16287,64 @@
         ]
       }
     },
+    "/activities/course-modules/{id}/reset": {
+      "post": {
+        "operationId": "post_activities_course_modules_id_reset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Module"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take away what people did in a course module, with their grades and their progress; what teachers prepared stays",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
     "/activities/course-modules/{id}/restore": {
       "post": {
         "operationId": "post_activities_course_modules_id_restore",
@@ -16211,6 +16502,58 @@
           }
         ],
         "summary": "The course modules of a course, section by section, as the caller may see them",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/courses/{id}/overview": {
+      "get": {
+        "operationId": "get_activities_courses_id_overview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Overview"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the caller has to do in each course module of a course and, for whoever looks at the work of others, how many handed something in",
         "tags": [
           "activities"
         ]
@@ -30251,6 +30594,83 @@
           }
         ],
         "summary": "A signed link that reads the file for a few minutes",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/files/links": {
+      "post": {
+        "operationId": "post_files_links",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The files to link.",
+                "properties": {
+                  "files": {
+                    "description": "The files, at most a hundred.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "files"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedFile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Signed links to several files at once, such as those of a text; those the caller may not read are left out",
         "tags": [
           "files"
         ]

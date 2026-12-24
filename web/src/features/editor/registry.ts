@@ -44,6 +44,9 @@ import type { AnyExtension, Editor } from "@tiptap/react";
 /** Asks the person for a text, with a label from the strings; nothing when they cancel. */
 export type Ask = (label: string, initial?: string) => Promise<string | null>;
 
+/** Asks the person to choose among some things, by the keys of their labels; nothing when they choose none. */
+export type Pick = (labels: readonly string[]) => Promise<string | null>;
+
 /** A button of the toolbar of the editor. */
 export interface EditorButton {
   /** Its name, unique among the buttons. */
@@ -54,8 +57,8 @@ export interface EditorButton {
   readonly label: string;
   /** Whether it is on where the cursor is. */
   readonly active: (editor: Editor) => boolean;
-  /** What it does; it may ask the person for a text, such as an address, in the design of the editor. */
-  readonly run: (editor: Editor, ask: Ask) => void | Promise<void>;
+  /** What it does; it may ask the person for a text, such as an address, or to choose, in the design of the editor. */
+  readonly run: (editor: Editor, ask: Ask, pick: Pick) => void | Promise<void>;
 }
 
 /** What an extension brings: Tiptap extensions and buttons for the toolbar. */

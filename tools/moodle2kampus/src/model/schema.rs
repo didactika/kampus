@@ -132,6 +132,23 @@ pub struct Column {
     pub origin: Origin,
 }
 
+/// The names a column has in a plugin when it says who wrote a row, and not whose it is.
+const WRITERS: &[&str] = &[
+    "usermodified",
+    "modifierid",
+    "createdby",
+    "usercreated",
+    "creatorid",
+];
+
+impl Column {
+    /// Whether it says who wrote a row, and not whose the row is.
+    #[must_use]
+    pub fn names_its_writer(&self) -> bool {
+        WRITERS.contains(&self.source.as_str())
+    }
+}
+
 /// A table. Its primary key is always `id`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Table {

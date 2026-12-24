@@ -1,0 +1,8 @@
+[
+  {
+    "state": "check",
+    "file": "db/install.xml",
+    "line": 0,
+    "text": "The rows of tick are taken as what people did: they stay out of a copy and go away when the course module starts again. Those of checklist, entry are taken as what teachers prepared, and go with every copy. If one is the other, change it in `src/db/kept.rs`."
+  }
+]

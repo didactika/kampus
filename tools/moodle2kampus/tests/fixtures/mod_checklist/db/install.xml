@@ -26,5 +26,17 @@
         <KEY NAME="checklist" TYPE="foreign" FIELDS="checklist" REFTABLE="checklist" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
+    <TABLE NAME="checklist_tick" COMMENT="What each person has done">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="entryid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="entry_user" TYPE="unique" FIELDS="entryid, userid"/>
+      </KEYS>
+    </TABLE>
   </TABLES>
 </XMLDB>

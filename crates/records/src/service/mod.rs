@@ -40,6 +40,7 @@ pub mod category;
 pub mod export;
 pub mod formula;
 pub mod grade;
+pub mod lifecycle;
 pub mod recalc;
 pub mod record;
 pub mod report;

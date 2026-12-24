@@ -50,7 +50,11 @@ mod rule;
 mod setting;
 mod value;
 
-pub use activity::{ActivityKind, ActivitySetting, ActivityTypeDeclaration};
+pub use activity::{
+    ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
+    ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
+    ModuleExport, ModuleImport, ModuleReset, OwnWork, Reviewed, SummaryAsk, SummaryDeclaration, feature,
+};
 pub use command::{Argument, Command, CommandContext, CommandFuture};
 pub use condition::{
     ConditionCheck, ConditionFuture, ConditionKindDeclaration, ConditionRead, ConditionTarget,
@@ -71,7 +75,7 @@ pub use privacy::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 pub use progress::ProgressRuleDeclaration;
 pub use rule::{RuleActionDeclaration, RuleActionRun, RuleParameter};
 pub use setting::SettingDeclaration;
-pub use value::{StoredKind, ValueKind};
+pub use value::{ROW_ID, StoredField, StoredKind, ValueKind};
 
 use kampus_db::{ModuleSteps, Step};
 
@@ -123,6 +127,9 @@ pub struct Module {
     pub file_areas: &'static [FileAreaDeclaration],
     /// The types of activity and material it provides, from `src/settings/activities.rs`.
     pub activity_types: &'static [ActivityTypeDeclaration],
+    /// What it does with what it keeps about the course modules of any type, in the transaction of each change, from
+    /// `src/service/course_modules.rs`; a type declares its own with it.
+    pub course_modules: CourseModuleHooks,
     /// The types of notification it declares, from `src/settings/notifications.rs`.
     pub notification_types: &'static [NotificationTypeDeclaration],
     /// The texts of the module by language, for those the server says itself, as the mail of its notifications:
@@ -177,6 +184,7 @@ impl Module {
         rule_actions: &[],
         file_areas: &[],
         activity_types: &[],
+        course_modules: CourseModuleHooks::NONE,
         notification_types: &[],
         strings: &[],
         privacy_handlers: &[],

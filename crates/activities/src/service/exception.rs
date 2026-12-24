@@ -42,10 +42,11 @@ use std::collections::HashMap;
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_courses::GroupId;
+use kampus_module::feature;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{PgConnection, Row};
 
 use super::principal;
 use crate::permissions::EXCEPTION_MANAGE;
@@ -210,7 +211,7 @@ fn setting_number(module: &Module, key: &str) -> Option<i32> {
 }
 
 /// The dates, time limit and attempts a course module sets of its own.
-fn own_values(module: &Module) -> Values {
+pub(super) fn own_values(module: &Module) -> Values {
     Values {
         opens_at: setting_time(module, "opens_at"),
         closes_at: setting_time(module, "closes_at"),
@@ -260,7 +261,7 @@ impl Activities {
     #[must_use]
     pub fn takes_exceptions(&self, module: &Module) -> bool {
         self.type_declaration(&module.type_code)
-            .is_some_and(|t| t.features.contains(&"exceptions"))
+            .is_some_and(|t| t.has(feature::EXCEPTIONS))
             && !limits(module).is_empty()
     }
 
@@ -268,7 +269,7 @@ impl Activities {
     fn require_exceptions(&self, module: &Module) -> Result<()> {
         let supports = self
             .type_declaration(&module.type_code)
-            .is_some_and(|t| t.features.contains(&"exceptions"));
+            .is_some_and(|t| t.has(feature::EXCEPTIONS));
         if !supports {
             return Err(Error::validation(
                 "activities.exceptions_unsupported",
@@ -408,12 +409,22 @@ impl Activities {
         self.access
             .require_while_frozen(actor, EXCEPTION_MANAGE, stored.scope)
             .await?;
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.exceptions_in(&mut conn, module).await
+    }
+
+    /// The exceptions of a course module, whoever asks.
+    pub(super) async fn exceptions_in(
+        &self,
+        conn: &mut PgConnection,
+        module: ModuleId,
+    ) -> Result<Vec<Exception>> {
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where course_module_id = $1 order by created_at, id",
             self.table("exception")
         )))
         .bind(module.as_uuid())
-        .fetch_all(self.db.pool())
+        .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(rows.iter().map(exception).collect())

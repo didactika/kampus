@@ -76,6 +76,7 @@ sourceOfTruth: model
 | UC-058 | [Export and import customisations](./use-cases/shareCustomisation/README.md) | Campus administrator | customise | RF-004 | [card](../02-analysis/use-cases/shareCustomisation/README.md) | [card](../03-design/use-cases/shareCustomisation/README.md) | [card](../04-implementation/use-cases/shareCustomisation/README.md) | accepted |
 | UC-059 | [Open help for the current screen](./use-cases/openHelp/README.md) | Authenticated user | help | RF-009 | [card](../02-analysis/use-cases/openHelp/README.md) | [card](../03-design/use-cases/openHelp/README.md) | [card](../04-implementation/use-cases/openHelp/README.md) | accepted |
 | UC-060 | [Take a guided tour or follow the onboarding checklist](./use-cases/takeGuidedTour/README.md) | Authenticated user | help | RF-009 | [card](../02-analysis/use-cases/takeGuidedTour/README.md) | [card](../03-design/use-cases/takeGuidedTour/README.md) | [card](../04-implementation/use-cases/takeGuidedTour/README.md) | accepted |
+| UC-061 | [Start an activity again](./use-cases/resetActivity/README.md) | Teacher | activities | RF-053 | [card](../02-analysis/use-cases/resetActivity/README.md) | [card](../03-design/use-cases/resetActivity/README.md) | [card](../04-implementation/use-cases/resetActivity/README.md) | accepted |
 
 ### Use-case diagram
 

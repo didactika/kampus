@@ -306,3 +306,43 @@ async fn a_role_is_deleted_once_nobody_holds_it() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_copy_keeps_what_is_taken_away_and_gives_only_what_who_copies_could_give() {
+    let w = world().await;
+    let (learner, teacher) = (w.roles["learner"], w.roles["teacher"]);
+    for (role, permission, value) in [
+        (learner, EDIT, Value::Allow),
+        (learner, SCRIPT, Value::Allow),
+        (teacher, EDIT, Value::Deny),
+    ] {
+        w.access
+            .set_override(&w.admin, w.course, role, permission, Some(value))
+            .await
+            .unwrap();
+    }
+    let copied = async |actor: &Actor| {
+        let mut tx = w.db.begin().await.unwrap();
+        w.access
+            .copy_overrides_in(&mut tx, actor, w.course, w.other_course)
+            .await
+            .unwrap();
+        let mut found: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "select permission_code, value from {}.\"permission_override\" where scope_id = $1",
+            w.db.prefix().schema("access")
+        )))
+        .bind(w.other_course.as_uuid())
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+        found.sort();
+        found
+    };
+    let of = |permission: &str, value: &str| (permission.to_owned(), value.to_owned());
+    assert_eq!(copied(&w.teacher).await, [of(EDIT, "deny")]);
+    assert_eq!(copied(&w.manager).await, [of(EDIT, "allow"), of(EDIT, "deny")]);
+    let mut all = vec![of(EDIT, "allow"), of(EDIT, "deny"), of(SCRIPT, "allow")];
+    all.sort();
+    assert_eq!(copied(&w.admin).await, all);
+    w.drop().await;
+}

@@ -60,7 +60,7 @@ pub const SCHEDULES: &[ScheduleDeclaration] = &[ScheduleDeclaration {
 /// Runs the purge.
 fn purge(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
-        run.services.service::<Activities>()?.purge().await?;
+        run.services.service::<Activities>()?.purge(run.services).await?;
         Ok(())
     })
 }

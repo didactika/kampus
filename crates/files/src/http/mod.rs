@@ -67,6 +67,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     Router::new()
         .route("/uploads", post(open))
         .route("/uploads/{id}", get(progress).put(send).post(complete))
+        .route("/links", post(links))
         .route("/files/{id}", get(read))
         .route("/files/{id}/url", post(url))
         .route("/files/{id}/conversions/{kind}", get(conversion))
@@ -101,6 +102,13 @@ const FILES: &[Operation] = &[
         "A signed link that reads the file for a few minutes",
     )
     .returns::<crate::SignedUrl>()
+    .while_viewing(),
+    Operation::post(
+        "/links",
+        "Signed links to several files at once, such as those of a text; those the caller may not read are left out",
+    )
+    .body::<LinksBody>()
+    .returns::<Vec<crate::LinkedFile>>()
     .while_viewing(),
     Operation::get(
         "/files/{id}/conversions/{kind}",
@@ -146,6 +154,13 @@ struct OpenBody {
     /// The type the sender says it has; the content decides.
     #[serde(default)]
     media_type: Option<String>,
+}
+
+/// The files to link.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct LinksBody {
+    /// The files, at most a hundred.
+    files: Vec<FileId>,
 }
 
 /// The signature of a link.
@@ -255,6 +270,19 @@ async fn url(
         .signed_url(&caller.actor, file, &shared.services)
         .await?;
     Ok(Json(link).into_response())
+}
+
+/// Links that read several files for a few minutes.
+async fn links(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Body(body): Body<LinksBody>,
+) -> ApiResult<Response> {
+    let links = shared
+        .files()?
+        .signed_urls(&caller.actor, &body.files, &shared.services)
+        .await?;
+    Ok(Json(links).into_response())
 }
 
 /// The content of a file behind a valid link, whole or the part `Range` asks for, sent as the reader takes it: never
