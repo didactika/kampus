@@ -33,12 +33,13 @@
 // ------------------------------------------------------------------------------
 
 //! The commands events offers on the command line, `kampus-server events <command>`: the operator's view of
-//! deliveries and the audit log until their API arrives.
+//! deliveries and the audit log, for whoever is on the server.
 
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, FieldError, PageRequest, Result};
+use kampus_module::http::Reach;
 use kampus_module::{Argument, Command, CommandContext, CommandFuture};
 
-use crate::Events;
+use crate::{AuditFilter, DeliveryState, Events};
 
 /// The commands of events.
 pub const COMMANDS: &[Command] = &[
@@ -104,8 +105,17 @@ fn argument<'a>(arguments: &'a [String], position: usize, name: &'static str) ->
 fn deliveries<'c>(context: &'c CommandContext, arguments: &'c [String]) -> CommandFuture<'c> {
     Box::pin(async move {
         let state = arguments.first().map_or("dead", String::as_str);
-        let deliveries = Events::new(context.db.clone()).deliveries(state, 50).await?;
+        let state = DeliveryState::read(state).ok_or_else(|| {
+            Error::validation(
+                "events.argument_invalid",
+                vec![FieldError::new("state", "one_of")],
+            )
+        })?;
+        let deliveries = Events::new(context.db.clone())
+            .deliveries(state, &PageRequest::default())
+            .await?;
         Ok(deliveries
+            .items
             .iter()
             .map(|d| {
                 format!(
@@ -163,8 +173,15 @@ fn listener<'c>(context: &'c CommandContext, arguments: &'c [String]) -> Command
 /// Shows the audit log.
 fn audit<'c>(context: &'c CommandContext, _arguments: &'c [String]) -> CommandFuture<'c> {
     Box::pin(async move {
-        let entries = Events::new(context.db.clone()).audit(None, None, 50).await?;
+        let entries = Events::new(context.db.clone())
+            .audit(
+                &Reach::Everything,
+                &AuditFilter::default(),
+                &PageRequest::default(),
+            )
+            .await?;
         Ok(entries
+            .items
             .iter()
             .map(|e| format!("{}  {:<32} {}", e.at, e.code, e.summary))
             .collect())

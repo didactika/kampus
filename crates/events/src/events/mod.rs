@@ -32,20 +32,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The event types this module declares: only `events.any`, which is never published; a listener of it
-//! receives every event of every module, as rules do.
+//! The event types this module declares: `events.any`, which is never published, a listener of it receives every event of
+//! every module, as rules do; and what operators do with the deliveries that failed.
 
 use kampus_module::EventDeclaration;
 
 /// The type a listener names to receive every event; publishing it is refused.
 pub const ANY: &str = "events.any";
 
+/// Someone had failed deliveries run again: how many, of one event or listener when only theirs.
+pub const DELIVERIES_RETRIED: &str = "events.deliveries_retried";
+
 /// The event types of this module.
-pub const EVENTS: &[EventDeclaration] = &[EventDeclaration {
-    code: ANY,
-    version: 1,
-    summary: "Any event: a listener of it receives every event; it is never published",
-    fields: &[],
-    audited: false,
-    personal_fields: &[],
-}];
+pub const EVENTS: &[EventDeclaration] = &[
+    EventDeclaration {
+        code: ANY,
+        version: 1,
+        summary: "Any event: a listener of it receives every event; it is never published",
+        fields: &[],
+        audited: false,
+        personal_fields: &[],
+    },
+    EventDeclaration {
+        code: DELIVERIES_RETRIED,
+        version: 1,
+        summary: "Someone had failed deliveries run again",
+        fields: &["listener", "event", "deliveries"],
+        audited: true,
+        personal_fields: &[],
+    },
+];

@@ -32,14 +32,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The permissions events declares: none yet. Deliveries are managed by the operator on the command line;
-//! the API of the audit log, with its permissions, arrives with the API module.
+//! The permissions events declares: reading the audit log of a scope, and the deliveries of the installation, which every
+//! campus of it shares.
 
-use kampus_module::PermissionDeclaration;
+use kampus_module::{PermissionDeclaration, PermissionKind, Risk, ScopeKind};
 
 pub mod templates;
 
 pub use templates::TEMPLATES;
 
+/// See who did what in a scope and below it.
+pub const AUDIT_VIEW: &str = "events.audit.view";
+
+/// See what the modules could not do after an event, and have it done again.
+pub const DELIVERY_MANAGE: &str = "events.delivery.manage";
+
 /// The permissions of this module.
-pub const PERMISSIONS: &[PermissionDeclaration] = &[];
+pub const PERMISSIONS: &[PermissionDeclaration] = &[
+    PermissionDeclaration {
+        code: AUDIT_VIEW,
+        kind: PermissionKind::Read,
+        risks: &[Risk::PersonalData],
+        lowest_kind: ScopeKind::Course,
+    },
+    PermissionDeclaration {
+        code: DELIVERY_MANAGE,
+        kind: PermissionKind::Write,
+        risks: &[Risk::Configuration],
+        lowest_kind: ScopeKind::Campus,
+    },
+];

@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- What happened in the campus is read from its audit log (`GET /api/v1/events/scopes/{scope}/audit`, by person, object, type and dates, with the new permission `events.audit.view`): what a person did to others is told only to whoever may see those places.
+- The reactions to events that failed are read and done again (`GET /api/v1/events/deliveries`, `POST …/deliveries/retry` and `POST …/deliveries/{listener}/{event}/retry`) with the new permission `events.delivery.manage`, and who did it is kept in the audit log.
 - For developers of modules: a module that access depends on asks for permissions through `kampus_module::http::Authorized`, which every request carries, with `require`, and with `require_everywhere` for what every campus of the installation shares.
 - Rules and the administration name every event and every task of the platform in the language of the reader. For developers of plugins: give each its words, `<code>.event` and `<code>.job`, in the texts of the component; a test asks for them.
 - The words for people of every event and every task of the platform, in each language (`<code>.event` and `<code>.job` in the texts of the module), which a test asks of every module, a plugin included.

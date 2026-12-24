@@ -36,11 +36,14 @@
 //! deliveries run after commit, at least once, in order for each object and listener, with retries and
 //! back-off; a delivery that runs out of attempts is dead, visible and replayable.
 
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result, Timestamp};
 use kampus_module::Event;
-use serde::Serialize;
-use sqlx::Row;
+use kampus_module::http::Authority;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sqlx::{PgConnection, Row};
 
+use crate::permissions::DELIVERY_MANAGE;
 use crate::{Events, sql};
 
 /// How many times a delivery runs before it is dead.
@@ -84,9 +87,43 @@ pub(crate) enum Ended {
     Interrupted,
 }
 
+/// How a delivery goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryState {
+    /// Waiting for its turn, or for its next attempt.
+    Pending,
+    /// The listener did its work.
+    Done,
+    /// It ran out of attempts.
+    Dead,
+}
+
+impl DeliveryState {
+    /// The state as stored.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Done => "done",
+            Self::Dead => "dead",
+        }
+    }
+
+    /// Reads a state.
+    #[must_use]
+    pub fn read(text: &str) -> Option<Self> {
+        [Self::Pending, Self::Done, Self::Dead]
+            .into_iter()
+            .find(|state| state.as_str() == text)
+    }
+}
+
 /// A delivery as operators see it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Delivery {
+    /// The listener, which names the delivery with its event.
+    pub listener_id: uuid::Uuid,
     /// The module of the listener.
     pub module: String,
     /// The name of the listener.
@@ -95,12 +132,24 @@ pub struct Delivery {
     pub event: uuid::Uuid,
     /// The type of the event.
     pub code: String,
-    /// `pending`, `done` or `dead`.
-    pub state: String,
+    /// When the event happened.
+    pub occurred_at: Timestamp,
+    /// How it goes.
+    pub state: DeliveryState,
+    /// Whether it waits for its listener, which is turned off or whose module is not installed any more.
+    pub paused: bool,
     /// How many times it ran.
     pub attempts: i32,
     /// The error of its last attempt; of a `done` one, why there was nothing left to do.
     pub last_error: Option<String>,
+}
+
+/// The place in the list of deliveries a cursor names: the instant and the event, and the listener.
+fn place(cursor: &Cursor) -> Result<(Timestamp, uuid::Uuid, uuid::Uuid)> {
+    let wrong = || Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]);
+    let (event, listener) = cursor.as_bytes().split_at_checked(32).ok_or_else(wrong)?;
+    let (at, event) = Cursor::from_bytes(event.to_vec()).instant()?;
+    Ok((at, event, uuid::Uuid::from_slice(listener).map_err(|_| wrong())?))
 }
 
 impl Events {
@@ -250,37 +299,56 @@ impl Events {
         Ok(())
     }
 
-    /// The deliveries in a state, newest first.
+    /// The deliveries in a state, the newest event first.
     ///
     /// # Errors
     ///
-    /// `unavailable` when the database fails.
-    pub async fn deliveries(&self, state: &str, limit: i64) -> Result<Vec<Delivery>> {
+    /// `validation` for a cursor that is not one, `unavailable` when the database fails.
+    pub async fn deliveries(&self, state: DeliveryState, page: &PageRequest) -> Result<Page<Delivery>> {
+        let after = page.after().map(place).transpose()?;
         let rows = sqlx::query(sql(format!(
-            "select l.module, l.name, d.event_id, e.type_code, d.state, d.attempts, d.last_error
+            "select d.listener_id, l.module, l.name, d.event_id, e.type_code, d.occurred_at, d.attempts, d.last_error,
+               not l.enabled or l.retired_at is not null as paused
              from {} d join {} l on l.id = d.listener_id join {} e on e.id = d.event_id
-             where d.state = $1 order by d.occurred_at desc limit $2",
+             where d.state = $1
+               and ($2::timestamptz is null or (d.occurred_at, d.event_id, d.listener_id) < ($2, $3, $4))
+             order by d.occurred_at desc, d.event_id desc, d.listener_id desc limit $5",
             self.table("delivery"),
             self.table("listener"),
             self.table("event")
         )))
-        .bind(state)
-        .bind(limit.clamp(1, 500))
+        .bind(state.as_str())
+        .bind(after.map(|(at, ..)| at.as_offset_date_time()))
+        .bind(after.map(|(_, event, _)| event))
+        .bind(after.map(|(.., listener)| listener))
+        .bind(i64::from(page.limit()) + 1)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| Delivery {
-                module: r.get("module"),
-                listener: r.get("name"),
-                event: r.get("event_id"),
-                code: r.get("type_code"),
-                state: r.get("state"),
-                attempts: r.get("attempts"),
-                last_error: r.get("last_error"),
-            })
-            .collect())
+        let at = |r: &sqlx::postgres::PgRow| Timestamp::from_offset_date_time(r.get("occurred_at"));
+        Page::read(
+            &rows,
+            page.limit(),
+            |r| {
+                let mut bytes = Cursor::at_instant(at(r), r.get("event_id")).as_bytes().to_vec();
+                bytes.extend_from_slice(r.get::<uuid::Uuid, _>("listener_id").as_bytes());
+                Cursor::from_bytes(bytes)
+            },
+            |r| {
+                Ok(Delivery {
+                    listener_id: r.get("listener_id"),
+                    module: r.get("module"),
+                    listener: r.get("name"),
+                    event: r.get("event_id"),
+                    code: r.get("type_code"),
+                    occurred_at: at(r),
+                    state,
+                    paused: r.get("paused"),
+                    attempts: r.get("attempts"),
+                    last_error: r.get("last_error"),
+                })
+            },
+        )
     }
 
     /// Runs the dead deliveries again, all of them or those of one event; returns how many.
@@ -289,13 +357,73 @@ impl Events {
     ///
     /// `unavailable` when the database fails.
     pub async fn replay(&self, event: Option<uuid::Uuid>) -> Result<u64> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.replay_in(&mut conn, None, event).await
+    }
+
+    /// Runs again, for an operator, the dead delivery of an event to a listener, or every dead one; tells who did it, and
+    /// returns how many. One whose listener is turned off waits until it is on.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `events.delivery.manage` in every campus, `not_found`
+    /// (`events.delivery_not_found`) for a delivery there is not, `conflict` (`events.delivery_not_dead`) for one that did
+    /// not fail.
+    pub async fn retry_for(
+        &self,
+        operator: &dyn Authority,
+        one: Option<(uuid::Uuid, uuid::Uuid)>,
+    ) -> Result<u64> {
+        operator.require_everywhere(DELIVERY_MANAGE).await?;
+        let (listener, event) = one.unzip();
+        let mut tx = self.db.begin().await?;
+        let retried = self.replay_in(&mut tx, listener, event).await?;
+        if retried == 0 {
+            if one.is_none() {
+                return Ok(0);
+            }
+            let known: bool = sqlx::query_scalar(sql(format!(
+                "select exists (select 1 from {} where listener_id = $1 and event_id = $2)",
+                self.table("delivery")
+            )))
+            .bind(listener)
+            .bind(event)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            return Err(if known {
+                Error::conflict("events.delivery_not_dead")
+            } else {
+                Error::not_found("events.delivery_not_found")
+            });
+        }
+        operator
+            .tell_in(
+                &mut tx,
+                crate::events::DELIVERIES_RETRIED,
+                event,
+                json!({ "listener": listener, "event": event, "deliveries": retried }),
+            )
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(retried)
+    }
+
+    /// Queues dead deliveries again: those of a listener, of an event, of both, or every one.
+    async fn replay_in(
+        &self,
+        conn: &mut PgConnection,
+        listener: Option<uuid::Uuid>,
+        event: Option<uuid::Uuid>,
+    ) -> Result<u64> {
         sqlx::query(sql(format!(
             "update {} set state = 'pending', attempts = 0, next_attempt_at = now(), last_error = null
-             where state = 'dead' and ($1::uuid is null or event_id = $1)",
+             where state = 'dead' and ($1::uuid is null or event_id = $1) and ($2::uuid is null or listener_id = $2)",
             self.table("delivery")
         )))
         .bind(event)
-        .execute(self.db.pool())
+        .bind(listener)
+        .execute(conn)
         .await
         .map(|r| r.rows_affected())
         .map_err(kampus_db::classify)
