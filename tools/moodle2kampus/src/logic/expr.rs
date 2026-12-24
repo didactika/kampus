@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The expressions of a function: each with its code and its type, or the reason why they are not certain.
 
 use super::body::{Body, Done, Fields, Held, stop};
@@ -40,7 +74,9 @@ impl Body<'_, '_> {
                 "core\\message\\message" => Ok(Held::Message(Fields::default())),
                 _ => stop(e, format!("it makes an object of `{}`", short(class))),
             },
-            ExprKind::Cast(to, inner) if matches!(to.as_str(), "object" | "array") => self.hold(inner, wanted),
+            ExprKind::Cast(to, inner) if matches!(to.as_str(), "object" | "array") => {
+                self.hold(inner, wanted)
+            }
             ExprKind::Array(items) => self.array(e, items, wanted),
             ExprKind::Property(..) | ExprKind::Index(..) => self.inside(e),
             ExprKind::StaticCall(class, method, arguments) => {
@@ -64,9 +100,10 @@ impl Body<'_, '_> {
         if items.is_empty() {
             return Ok(match wanted {
                 Some(Ty::Object(..)) => Held::Fields(Fields::default()),
-                Some(Ty::List(of)) => {
-                    Held::Value(Code::free(format!("Vec::<{}>::new()", of.name()), Ty::List(of.clone())))
-                }
+                Some(Ty::List(of)) => Held::Value(Code::free(
+                    format!("Vec::<{}>::new()", of.name()),
+                    Ty::List(of.clone()),
+                )),
                 _ => Held::Value(Code::free("Vec::new()", Ty::List(Box::new(Ty::Unknown)))),
             });
         }
@@ -139,7 +176,10 @@ impl Body<'_, '_> {
                 ("this", _) => return stop(e, format!("it uses `{field}`, which its object keeps")),
                 ("CFG", _) => return stop(e, format!("it reads `{field}` of the installation")),
                 ("PAGE" | "OUTPUT" | "SESSION" | "SITE" | "COURSE" | "DB" | "SCRIPT" | "FULLME", _) => {
-                    return stop(e, format!("it uses the page or the session, `{}`", php.to_lowercase()));
+                    return stop(
+                        e,
+                        format!("it uses the page or the session, `{}`", php.to_lowercase()),
+                    );
                 }
                 _ => {}
             }
@@ -163,7 +203,11 @@ impl Body<'_, '_> {
         let piece = base.piece();
         let held = |name: &str, ty: Ty| {
             Ok(Code {
-                how: if base.how == How::Free { How::Free } else { How::Held },
+                how: if base.how == How::Free {
+                    How::Free
+                } else {
+                    How::Held
+                },
                 ..Code::held(format!("{piece}.{name}"), ty)
             })
         };
@@ -202,30 +246,28 @@ impl Body<'_, '_> {
         }
         self.errors
             .insert("`unauthenticated` for somebody who is not signed in".to_owned());
-        Ok(Code::free("Self::person(actor)?", Ty::Uuid))
+        Ok(Code::free("person(actor)?", Ty::Uuid))
     }
 
     /// Something of the event a listener received.
-    fn heard(&mut self, e: &Expr, carried: &[String], field: &str) -> Done<Code> {
-        let wanted: &[&str] = match field {
-            "courseid" => &["course"],
-            "relateduserid" => &["account"],
-            "userid" => return Ok(Code::free("event.actor", Ty::Opt(Box::new(Ty::Uuid)))),
-            "objectid" => {
-                return Ok(Code::free("event.object", Ty::Opt(Box::new(Ty::Uuid))));
+    fn heard(&mut self, e: &Expr, carried: &[(String, String)], property: &str) -> Done<Code> {
+        let field = carried
+            .iter()
+            .find(|(had, _)| had == property)
+            .map(|(_, field)| field);
+        match (field, property) {
+            (Some(field), _) if field.is_empty() => {
+                Ok(Code::free("event.object", Ty::Opt(Box::new(Ty::Uuid))))
             }
-            "timecreated" => return Ok(Code::free("event.occurred_at", Ty::Instant)),
-            other => return stop(e, format!("it reads `{other}` of an event")),
-        };
-        let Some(found) = wanted.iter().find(|w| carried.iter().any(|c| c == **w)) else {
-            return stop(e, format!("the event does not carry `{field}`"));
-        };
-        self.errors
-            .insert("`internal` for an event without what it should carry".to_owned());
-        Ok(Code::free(
-            format!("Self::carried(event, {found:?})?"),
-            Ty::Uuid,
-        ))
+            (Some(field), _) => {
+                self.errors
+                    .insert("`internal` for an event without what it should carry".to_owned());
+                Ok(Code::free(format!("carried(event, {field:?})?"), Ty::Uuid))
+            }
+            (None, "userid") => Ok(Code::free("event.actor", Ty::Opt(Box::new(Ty::Uuid)))),
+            (None, "timecreated") => Ok(Code::free("event.occurred_at", Ty::Instant)),
+            _ => stop(e, format!("the event does not say its `{property}` now")),
+        }
     }
 
     /// A value from what an expression gives: a record that was being put together becomes an object of its type.
@@ -306,11 +348,10 @@ impl Body<'_, '_> {
             ExprKind::Binary(operator, left, right) => match operator.as_str() {
                 "&&" | "||" => self.truth_value(e),
                 "??" => self.otherwise(e, left, right, true),
-                "." => self.template(
-                    e,
-                    &joined(e).into_iter().map(Part::Value).collect::<Vec<_>>(),
-                ),
-                "==" | "===" | "!=" | "!==" | "<" | ">" | "<=" | ">=" => self.compare(e, operator, left, right),
+                "." => self.template(e, &joined(e).into_iter().map(Part::Value).collect::<Vec<_>>()),
+                "==" | "===" | "!=" | "!==" | "<" | ">" | "<=" | ">=" => {
+                    self.compare(e, operator, left, right)
+                }
                 "+" | "-" | "*" | "%" | "/" => self.arithmetic(e, operator, left, right),
                 _ => stop(e, format!("it uses the operator `{operator}`")),
             },
@@ -366,10 +407,7 @@ impl Body<'_, '_> {
                 (Some(Fixed::Text(text)), _) => pattern.push_str(&escaped(text)),
                 (Some(Fixed::Int(number)), _) => pattern.push_str(&number.to_string()),
                 (_, Ty::Text | Ty::Int | Ty::Uuid) => {
-                    let is_name = code
-                        .text
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '_');
+                    let is_name = code.text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
                     if is_name {
                         pattern.push_str(&format!("{{{}}}", code.text));
                     } else {
@@ -428,13 +466,13 @@ impl Body<'_, '_> {
             };
         }
         let other = self.fitted(right, &other, &inner)?;
-        let lent = value.lend();
+        let borrowed = value.lend();
         let is_lent = !inner.is_copy() && value.how != How::Free;
         if is_lent && other.fixed.is_some() && *inner == Ty::Text {
             let text = if other.fixed == Some(Fixed::Text(String::new())) {
-                format!("{lent}.unwrap_or_default()")
+                format!("{borrowed}.unwrap_or_default()")
             } else {
-                format!("{lent}.unwrap_or({})", other.text)
+                format!("{borrowed}.unwrap_or({})", other.text)
             };
             return Ok(Code::lent(text, *inner));
         }
@@ -446,7 +484,10 @@ impl Body<'_, '_> {
         let text = if waits(&other.text) {
             let name = self.made("there");
             return Ok(Code::operation(
-                format!("if let Some({name}) = {holder} {{ {name} }} else {{ {} }}", other.own()),
+                format!(
+                    "if let Some({name}) = {holder} {{ {name} }} else {{ {} }}",
+                    other.own()
+                ),
                 *inner,
             ));
         } else if other.fixed == Some(Fixed::Bool(false))
@@ -455,7 +496,8 @@ impl Body<'_, '_> {
             || other.text.starts_with("Vec::")
         {
             format!("{holder}.unwrap_or_default()")
-        } else if other.fixed.is_some() && other.ty.is_copy() || other.how != How::Free && other.ty.is_copy() {
+        } else if other.fixed.is_some() && other.ty.is_copy() || other.how != How::Free && other.ty.is_copy()
+        {
             format!("{holder}.unwrap_or({})", other.text)
         } else {
             format!("{holder}.unwrap_or_else(|| {})", other.own())
@@ -501,15 +543,14 @@ impl Body<'_, '_> {
         if first.fixed == Some(Fixed::Bool(true)) && second.fixed == Some(Fixed::Bool(false)) {
             return self.truth_value(condition);
         }
-        let ty = match wanted.cloned().or_else(|| widest(&first, &second)) {
-            Some(ty) => ty,
-            None => return stop(e, "it chooses between values of different types"),
+        let Some(ty) = wanted.cloned().or_else(|| widest(&first, &second)) else {
+            return stop(e, "it chooses between values of different types");
         };
         let first = self.fitted(then, &first, &ty)?;
         let second = self.fitted(otherwise, &second, &ty)?;
         let lent = !ty.is_copy() && first.how == How::Lent && second.how == How::Lent;
         let give = |code: &Code| if lent { code.text.clone() } else { code.own() };
-        let text = match turned {
+        let chosen = match turned {
             Some(asked) => format!(
                 "if let Some({}) = {} {{ {} }} else {{ {} }}",
                 asked.name,
@@ -517,9 +558,14 @@ impl Body<'_, '_> {
                 give(&second),
                 give(&first)
             ),
-            None => format!("if {} {{ {} }} else {{ {} }}", test.code(), give(&first), give(&second)),
+            None => format!(
+                "if {} {{ {} }} else {{ {} }}",
+                test.code(),
+                give(&first),
+                give(&second)
+            ),
         };
-        let mut code = Code::operation(text, ty);
+        let mut code = Code::operation(chosen, ty);
         if lent {
             code.how = How::Lent;
         }
@@ -623,7 +669,14 @@ impl Body<'_, '_> {
             let Ty::Opt(inner) = ty else { return None };
             let inside = self.program.shaped(code, inner).ok()?;
             Some(Code::free(
-                format!("Some({})", if inner.is_copy() { inside.text } else { inside.lend() }),
+                format!(
+                    "Some({})",
+                    if inner.is_copy() {
+                        inside.text
+                    } else {
+                        inside.lend()
+                    }
+                ),
                 ty.clone(),
             ))
         };
@@ -651,12 +704,16 @@ impl Body<'_, '_> {
             }
         }
         let text = |a: &Code, b: &Code| {
-            let left = if a.whole || operator == "+" && a.text.contains(" * ") && !a.text.contains(['+', '-', '<', '{']) {
+            let left = if a.whole
+                || operator == "+" && a.text.contains(" * ") && !a.text.contains(['+', '-', '<', '{'])
+            {
                 a.text.clone()
             } else {
                 format!("({})", a.text)
             };
-            let right = if b.whole || operator == "+" && b.text.contains(" * ") && !b.text.contains(['+', '-', '<', '{']) {
+            let right = if b.whole
+                || operator == "+" && b.text.contains(" * ") && !b.text.contains(['+', '-', '<', '{'])
+            {
                 b.text.clone()
             } else {
                 format!("({})", b.text)
@@ -664,7 +721,9 @@ impl Body<'_, '_> {
             format!("{left} {operator} {right}")
         };
         match (&a.ty, &b.ty) {
-            (Ty::Int, Ty::Int) | (Ty::Decimal, Ty::Decimal) => Ok(Code::operation(text(&a, &b), a.ty.clone())),
+            (Ty::Int, Ty::Int) | (Ty::Decimal, Ty::Decimal) => {
+                Ok(Code::operation(text(&a, &b), a.ty.clone()))
+            }
             (Ty::Int, Ty::Decimal) => {
                 let a = self.fitted(left, &a, &Ty::Decimal)?;
                 Ok(Code::operation(text(&a, &b), Ty::Decimal))
@@ -689,7 +748,11 @@ impl Body<'_, '_> {
             }
             _ => stop(
                 e,
-                format!("it works out something with {} and {}", a.ty.words(), b.ty.words()),
+                format!(
+                    "it works out something with {} and {}",
+                    a.ty.words(),
+                    b.ty.words()
+                ),
             ),
         }
     }
@@ -701,7 +764,9 @@ impl Body<'_, '_> {
         }
         let value = self.value(inner)?;
         match (to, &value.ty) {
-            ("int", Ty::Int | Ty::Uuid | Ty::Instant) | ("string", Ty::Text) | ("float", Ty::Decimal) => Ok(value),
+            ("int", Ty::Int | Ty::Uuid | Ty::Instant) | ("string", Ty::Text) | ("float", Ty::Decimal) => {
+                Ok(value)
+            }
             ("int", Ty::Bool) => self.fitted(inner, &value, &Ty::Int),
             ("string", Ty::Int | Ty::Uuid) => self.fitted(inner, &value, &Ty::Text),
             ("float", Ty::Int) => self.fitted(inner, &value, &Ty::Decimal),
@@ -732,7 +797,7 @@ pub(super) fn short(class: &str) -> &str {
 
 /// Whether some code waits for something or may fail.
 fn waits(text: &str) -> bool {
-    text.contains(".await") || text.contains('?') || text.contains(ASKS)
+    super::out::awaits(text) || super::out::may_fail(text) || text.contains(ASKS)
 }
 
 /// A value to be used up before a dot.
@@ -747,9 +812,7 @@ fn piece_of(value: &Code) -> String {
 /// A fixed text inside a pattern.
 fn escaped(text: &str) -> String {
     let quoted = format!("{text:?}");
-    quoted[1..quoted.len() - 1]
-        .replace('{', "{{")
-        .replace('}', "}}")
+    quoted[1..quoted.len() - 1].replace('{', "{{").replace('}', "}}")
 }
 
 /// The pieces of a text that is put together.
@@ -770,7 +833,11 @@ fn decimal(e: &Expr, text: &str) -> Done<Code> {
     let digits = format!("{whole}{part}");
     match digits.parse::<i64>() {
         Ok(number) if part.len() <= 18 && !text.contains(['e', 'E']) => Ok(Code::free(
-            format!("Decimal::new({}, {})", crate::write::text::whole(&number), part.len()),
+            format!(
+                "Decimal::new({}, {})",
+                crate::write::text::whole(&number),
+                part.len()
+            ),
             Ty::Decimal,
         )),
         _ => stop(e, "it uses a number that is not exact"),

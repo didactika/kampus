@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! What a function reads and changes in the tables of the plugin.
 
 use super::body::{Body, Done, Held, stop};
@@ -18,7 +52,10 @@ impl Body<'_, '_> {
     /// A call of the database; nothing when what it answers is not a value.
     pub(super) fn database(&mut self, e: &Expr, method: &str, arguments: &[Argument]) -> Done<Code> {
         if arguments.iter().any(|a| a.spread || a.name.is_some()) {
-            return stop(e, "it gives the arguments of a call in a way the converter does not read");
+            return stop(
+                e,
+                "it gives the arguments of a call in a way the converter does not read",
+            );
         }
         let at = |position: usize| arguments.get(position).map(|a| &a.value);
         let Some(first) = at(0) else {
@@ -63,11 +100,11 @@ impl Body<'_, '_> {
             }
             "record_exists" | "record_exists_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(self.asked(&table, "exists (select 1", ")", "bool", &filter, Ty::Bool))
+                Ok(Self::asked(&table, "exists (select 1", ")", "bool", &filter, Ty::Bool))
             }
             "count_records" | "count_records_select" => {
                 let filter = where_of(self, 1)?;
-                Ok(self.asked(&table, "count(*)", "", "i64", &filter, Ty::Int))
+                Ok(Self::asked(&table, "count(*)", "", "i64", &filter, Ty::Int))
             }
             "insert_record" => {
                 let answers = !matches!(
@@ -89,17 +126,30 @@ impl Body<'_, '_> {
                 let (Some(column), Some(value)) = (at(1), at(2)) else {
                     return stop(e, "it changes a column without its value");
                 };
-                self.set_field(e, &table, (column, value), at(3), at(4).filter(|_| selects), selects)
+                self.set_field(
+                    e,
+                    &table,
+                    (column, value),
+                    at(3),
+                    at(4).filter(|_| selects),
+                    selects,
+                )
             }
-            "delete_records" | "delete_records_select" => {
-                let filter = where_of(self, 1)?;
+            "delete_records" | "delete_records_select" | "delete_records_list" => {
+                let filter = if method.ends_with("_list") {
+                    self.among(e, &table, at(1), at(2))?
+                } else {
+                    where_of(self, 1)?
+                };
                 let text = format!("delete from {{}}{}", filter.clause());
-                self.change(e, &table, &Change { text, filter: &filter })
-            }
-            "delete_records_list" => {
-                let filter = self.among(e, &table, at(1), at(2))?;
-                let text = format!("delete from {{}}{}", filter.clause());
-                self.change(e, &table, &Change { text, filter: &filter })
+                self.change(
+                    e,
+                    &table,
+                    &Change {
+                        text,
+                        filter: &filter,
+                    },
+                )
             }
             _ => stop(e, format!("it uses `{method}` of the database")),
         }
@@ -117,7 +167,10 @@ impl Body<'_, '_> {
         };
         let list = self.value(values)?;
         if list.ty != Ty::List(Box::new(inner)) {
-            return stop(values, format!("it looks for {} in a column of `{table}`", list.ty.words()));
+            return stop(
+                values,
+                format!("it looks for {} in a column of `{table}`", list.ty.words()),
+            );
         }
         let mut filter = Filter::default();
         let place = filter.take(&list);
@@ -130,18 +183,22 @@ impl Body<'_, '_> {
         let Some(Fixed::Text(name)) = self.program.fixed(self.class, e) else {
             return stop(e, "the column is worked out while the code runs");
         };
-        self.program
-            .column(table, name.trim())
-            .map_or_else(|| stop(e, format!("`{name}` is not a column of `{table}` any more")), Ok)
+        self.program.column(table, name.trim()).map_or_else(
+            || stop(e, format!("`{name}` is not a column of `{table}` any more")),
+            Ok,
+        )
     }
 
     /// Whether a call says that what it looks for has to be there.
-    fn has_to_be(&self, e: &Expr, strictness: Option<&Expr>) -> Done<bool> {
+    fn has_to_be(e: &Expr, strictness: Option<&Expr>) -> Done<bool> {
         match strictness.map(|s| &s.kind) {
             None => Ok(false),
             Some(ExprKind::Const(name)) if name == "MUST_EXIST" => Ok(true),
             Some(ExprKind::Const(name)) if name == "IGNORE_MISSING" || name == "IGNORE_MULTIPLE" => Ok(false),
-            Some(_) => stop(e, "whether a row has to be there is worked out while the code runs"),
+            Some(_) => stop(
+                e,
+                "whether a row has to be there is worked out while the code runs",
+            ),
         }
     }
 
@@ -156,12 +213,15 @@ impl Body<'_, '_> {
     /// One row.
     fn row(&mut self, _: &Expr, table: &str, filter: &Filter, strictness: Option<&Expr>) -> Done<Code> {
         let must = match strictness {
-            Some(s) => self.has_to_be(s, strictness)?,
+            Some(s) => Self::has_to_be(s, strictness)?,
             None => false,
         };
-        self.program.reads(table);
         let row = row_type(table);
-        let limit = if filter.text.starts_with("id = ") { "" } else { " limit 1" };
+        let limit = if filter.text.starts_with("id = ") {
+            ""
+        } else {
+            " limit 1"
+        };
         let text = format!(
             "sqlx::query_as::<_, {row}>(sql(format!(\"select {{}} from {{}}{}{limit}\", {row}::COLUMNS, \
              self.table({table:?})))){}.fetch_optional({READS}).await.map_err(kampus_db::classify)?",
@@ -185,7 +245,6 @@ impl Body<'_, '_> {
         sort: Option<&Expr>,
         page: [Option<&Expr>; 2],
     ) -> Done<Code> {
-        self.program.reads(table);
         let order = self.order(sort, table)?;
         let clause = filter.clause();
         let mut limits = String::new();
@@ -218,7 +277,7 @@ impl Body<'_, '_> {
     }
 
     /// One value the database works out.
-    fn asked(&self, table: &str, what: &str, end: &str, ty: &str, filter: &Filter, answers: Ty) -> Code {
+    fn asked(table: &str, what: &str, end: &str, ty: &str, filter: &Filter, answers: Ty) -> Code {
         let text = format!(
             "sqlx::query_scalar::<_, {ty}>(sql(format!(\"select {what} from {{}}{}{end}\", \
              self.table({table:?})))){}.fetch_one({READS}).await.map_err(kampus_db::classify)?",
@@ -258,13 +317,21 @@ impl Body<'_, '_> {
         };
         let (name, ty) = self.column_named(column, table)?;
         let must = match strictness {
-            Some(s) => self.has_to_be(s, strictness)?,
+            Some(s) => Self::has_to_be(s, strictness)?,
             None => false,
         };
         let (read, rust, instant) = Self::read_column(&name, &ty);
         let optional = matches!(ty, Ty::Opt(_));
-        let held = if optional { format!("Option<{rust}>") } else { rust.to_owned() };
-        let limit = if filter.text.starts_with("id = ") { "" } else { " limit 1" };
+        let held = if optional {
+            format!("Option<{rust}>")
+        } else {
+            rust.to_owned()
+        };
+        let limit = if filter.text.starts_with("id = ") {
+            ""
+        } else {
+            " limit 1"
+        };
         let mut text = format!(
             "sqlx::query_scalar::<_, {held}>(sql(format!(\"select {read} from {{}}{}{limit}\", \
              self.table({table:?})))){}.fetch_optional({READS}).await.map_err(kampus_db::classify)?",
@@ -334,7 +401,9 @@ impl Body<'_, '_> {
         }
         let mut found: Vec<(String, Code)> = Vec::new();
         for (name, held) in &fields.list {
-            let Some((column, ty)) = self.program.column(table, name) else { continue };
+            let Some((column, ty)) = self.program.column(table, name) else {
+                continue;
+            };
             let code = self.settle(e, held, None)?;
             let code = self
                 .program
@@ -380,8 +449,19 @@ impl Body<'_, '_> {
             names.join(", "),
             places.join(", ")
         );
-        self.change(e, table, &Change { text, filter: &filter })?;
-        Ok(if answers { id } else { Code::fixed(Fixed::Bool(true)) })
+        self.change(
+            e,
+            table,
+            &Change {
+                text,
+                filter: &filter,
+            },
+        )?;
+        Ok(if answers {
+            id
+        } else {
+            Code::fixed(Fixed::Bool(true))
+        })
     }
 
     /// Changes a row by its identifier.
@@ -398,10 +478,7 @@ impl Body<'_, '_> {
                 }
                 let mut columns = Vec::new();
                 for name in changed {
-                    let ty = self
-                        .program
-                        .column_now(table, &name)
-                        .unwrap_or(Ty::Unknown);
+                    let ty = self.program.column_now(table, &name).unwrap_or(Ty::Unknown);
                     columns.push((name.clone(), Code::held(format!("{}.{name}", row.piece()), ty)));
                 }
                 (Code::held(format!("{}.id", row.piece()), Ty::Uuid), columns)
@@ -423,11 +500,21 @@ impl Body<'_, '_> {
         let sets = self.sets(&columns, &mut filter);
         let place = filter.take(&id);
         let text = format!("update {{}} set {sets} where id = {place}");
-        self.change(e, table, &Change { text, filter: &filter })
+        self.change(
+            e,
+            table,
+            &Change {
+                text,
+                filter: &filter,
+            },
+        )
     }
 
     /// The new values of some columns.
-    #[allow(clippy::unused_self, reason = "it goes with the others that write a statement")]
+    #[allow(
+        clippy::unused_self,
+        reason = "it goes with the others that write a statement"
+    )]
     fn sets(&self, columns: &[(String, Code)], filter: &mut Filter) -> String {
         columns
             .iter()
@@ -465,6 +552,13 @@ impl Body<'_, '_> {
             Some(record) => self.filter(record, table, start)?,
         };
         let text = format!("update {{}} set {sets}{}", filter.clause());
-        self.change(e, table, &Change { text, filter: &filter })
+        self.change(
+            e,
+            table,
+            &Change {
+                text,
+                filter: &filter,
+            },
+        )
     }
 }

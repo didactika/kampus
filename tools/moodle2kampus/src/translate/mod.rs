@@ -210,7 +210,7 @@ pub fn translate(
     let mut views = templates::read(&mut context, &mut texts);
     let (strings, text_keys) = texts.write(&mut context, &identity.component);
     templates::name_texts(&mut views, &text_keys, &identity.component);
-    Ok(Model {
+    let mut model = Model {
         identity,
         tables,
         steps,
@@ -229,7 +229,9 @@ pub fn translate(
         text_keys,
         views,
         notes: Note::gathered(context.notes),
-    })
+    };
+    crate::logic::write(parsed, analysis, equivalences, &mut model);
+    Ok(model)
 }
 
 /// Reads the tables and their changes.

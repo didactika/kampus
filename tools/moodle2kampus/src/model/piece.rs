@@ -52,6 +52,64 @@ pub enum Caller {
     },
     /// A listener or several.
     Listener,
+    /// Other code of the plugin.
+    Plugin,
+}
+
+/// How far a piece is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogicState {
+    /// It is whole.
+    Written,
+    /// It starts, without changing anything, and stops where somebody has to go on.
+    Partly,
+    /// It only answers that nobody wrote it yet.
+    #[default]
+    Waiting,
+}
+
+/// Something a function takes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Taken {
+    /// Its name.
+    pub name: String,
+    /// Its type in Rust.
+    pub ty: String,
+}
+
+/// The function of a piece in Rust, as far as the converter is certain of it.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[allow(clippy::struct_excessive_bools, reason = "each one is something else its writer has to know")]
+pub struct Logic {
+    /// How far it is.
+    pub state: LogicState,
+    /// Whether it belongs to the service and not only to its type.
+    pub receiver: bool,
+    /// Whether it asks who asks.
+    pub actor: bool,
+    /// What it takes.
+    pub takes: Vec<Taken>,
+    /// The type in Rust of what it answers.
+    pub answers: String,
+    /// Whether it waits for something.
+    pub awaits: bool,
+    /// Whether it may fail.
+    pub fails: bool,
+    /// What it fails with, a sentence for each.
+    pub errors: Vec<String>,
+    /// Its code.
+    #[serde(skip)]
+    pub code: String,
+    /// The line of the plugin it stops at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    /// Why it stops there, as a sentence without its full stop.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    /// What the plugin did from there on, told in words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<String>,
 }
 
 /// A piece of logic.
@@ -71,4 +129,6 @@ pub struct Piece {
     pub summary: String,
     /// What calls it.
     pub caller: Caller,
+    /// Its function in Rust.
+    pub logic: Logic,
 }

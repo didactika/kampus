@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The conditions of a function: what each says of the values it looks at, so that what may not be there has a name of its
 //! own once it is known to be.
 
@@ -372,7 +406,10 @@ impl Body<'_, '_> {
             _ => {}
         }
         let (Some(left), Some(right)) = (left.value(), right.value()) else {
-            return stop(e, "one of several conditions looks at a value that may not be there");
+            return stop(
+                e,
+                "one of several conditions looks at a value that may not be there",
+            );
         };
         let text = format!("{} || {}", beside(&left, "&&"), beside(&right, "&&"));
         let turned = format!(
@@ -419,17 +456,15 @@ impl Body<'_, '_> {
             return Test::is(is_there(&probe));
         };
         let of = path.rsplit("->").next().unwrap_or(&path).to_owned();
-        let is_name = value
-            .text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let is_name = value.text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         let name = if is_name {
             value.text.clone()
         } else {
-            self.made(&match inner {
+            let wanted = match inner {
                 Ty::Uuid if name::is_reference(&of) => name::reference(&of),
                 _ => name::column(&of),
-            })
+            };
+            self.found_at(&path, &wanted)
         };
         let (source, how) = match (inner.is_copy(), value.how) {
             (true, _) => (value.text.clone(), How::Held),
@@ -508,7 +543,12 @@ impl Body<'_, '_> {
             return Ok(Code::fixed(Fixed::Bool(always)));
         }
         test.value().map_or_else(
-            || stop(e, "one of several conditions looks at a value that may not be there"),
+            || {
+                stop(
+                    e,
+                    "one of several conditions looks at a value that may not be there",
+                )
+            },
             Ok,
         )
     }

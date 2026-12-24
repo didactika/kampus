@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The values of a function while it is written in Rust: the code of each, its type and how it is held, and the change of
 //! one type into another when it is certain.
 
@@ -174,10 +208,7 @@ const fn takes(shape: &Shape, default: &serde_json::Value) -> bool {
     matches!(
         (default, shape),
         (Value::String(_), Shape::Text)
-            | (
-                Value::Number(_),
-                Shape::Integer | Shape::Boolean | Shape::Decimal
-            )
+            | (Value::Number(_), Shape::Integer | Shape::Boolean | Shape::Decimal)
             | (Value::Bool(_), Shape::Boolean)
     )
 }
@@ -271,15 +302,6 @@ impl Code {
         }
     }
 
-    /// A condition in one piece.
-    pub(super) fn asked(text: impl Into<String>) -> Self {
-        let text = text.into();
-        Self {
-            whole: true,
-            ..Self::condition(text.clone(), format!("!{text}"))
-        }
-    }
-
     /// A fixed value.
     pub(super) fn fixed(value: Fixed) -> Self {
         let (text, ty) = match &value {
@@ -338,11 +360,6 @@ impl Code {
             _ => format!("&{}", self.piece()),
         }
     }
-
-    /// It with another type, the same code.
-    pub(super) fn typed(&self, ty: Ty) -> Self {
-        Self { ty, ..self.clone() }
-    }
 }
 
 /// A value of a type, from one of another when that is certain; why not, when it is not.
@@ -355,9 +372,6 @@ pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
         (Ty::Null, Ty::Opt(_)) => done("None".to_owned()),
         (_, Ty::Unknown) => Ok(value.clone()),
         (Ty::Opt(from), Ty::Opt(_)) if from.is_open() => done(value.text.clone()),
-        (Ty::Opt(from), Ty::Opt(to)) if (&**from, &**to) == (&Ty::Key, &Ty::Text) => {
-            Ok(value.typed(wanted.clone()))
-        }
         (Ty::Bool, Ty::Opt(to)) if **to != Ty::Bool && value.fixed == Some(Fixed::Bool(false)) => {
             done("None".to_owned())
         }
@@ -370,7 +384,6 @@ pub(super) fn fit(value: &Code, wanted: &Ty) -> Result<Code, String> {
             let inside = fit(value, to)?;
             done(format!("Some({})", inside.own()))
         }
-        (Ty::Key, Ty::Text) => Ok(value.typed(Ty::Text)),
         (Ty::Int, Ty::Bool) => match value.fixed {
             Some(Fixed::Int(number)) => Ok(Code::fixed(Fixed::Bool(number != 0))),
             _ => Ok(Code::condition(

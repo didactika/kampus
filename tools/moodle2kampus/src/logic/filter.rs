@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The conditions a plugin writes for its tables, as the text after `where` and the values it takes.
 
 use super::body::{Body, Done, Fields, Held, stop};
@@ -31,7 +65,12 @@ impl Filter {
 
     /// The calls that give the values.
     pub(super) fn binds(&self) -> String {
-        self.values.iter().map(|v| format!(".bind({v})")).collect()
+        self.values.iter().fold(String::new(), |mut text, value| {
+            text.push_str(".bind(");
+            text.push_str(value);
+            text.push(')');
+            text
+        })
     }
 }
 
@@ -292,14 +331,22 @@ impl Body<'_, '_> {
         if let Some(values) = values {
             match self.hold_values(values)? {
                 Some(found) => named = found,
-                None => return stop(values, "the values of a condition of a table are worked out before"),
+                None => {
+                    return stop(
+                        values,
+                        "the values of a condition of a table are worked out before",
+                    );
+                }
             }
         }
         if written.trim().is_empty() {
             return Ok(start);
         }
         let Some(words) = words(&written) else {
-            return stop(text, "a condition of a table has something the converter does not read");
+            return stop(
+                text,
+                "a condition of a table has something the converter does not read",
+            );
         };
         let count = words.len();
         let mut reader = Reader {
@@ -312,7 +359,10 @@ impl Body<'_, '_> {
         };
         let done = reader.any(self);
         let Some(done) = done.filter(|_| reader.at == count) else {
-            return stop(text, "a condition of a table has something the converter does not read");
+            return stop(
+                text,
+                "a condition of a table has something the converter does not read",
+            );
         };
         reader.filter.text = done;
         Ok(reader.filter)
@@ -370,7 +420,9 @@ impl Body<'_, '_> {
             };
             match (column, down, words.next(), e) {
                 (Some((column, _)), Some(down), None, _) => parts.push(format!("{column}{down}")),
-                (.., Some(e)) => return stop(e, "a list is ordered by something the converter does not read"),
+                (.., Some(e)) => {
+                    return stop(e, "a list is ordered by something the converter does not read");
+                }
                 _ => {}
             }
         }

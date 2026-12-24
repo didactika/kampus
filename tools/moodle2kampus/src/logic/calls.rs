@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The calls of a function: those of the platform with an equal in Kampus, those of the plugin itself and those of the
 //! language that are the same in Rust.
 
@@ -113,17 +147,23 @@ impl Body<'_, '_> {
             return stop(e, "the permission it asks for is worked out while the code runs");
         };
         let Some(permission) = self.program.model.permission_from(&capability) else {
-            return stop(e, format!("it asks for `{capability}`, a permission of the platform"));
+            return stop(
+                e,
+                format!("it asks for `{capability}`, a permission of the platform"),
+            );
         };
         let known = format!("crate::permissions::{}", constant(&permission.name));
         let who = match arguments.get(2) {
             None if self.actor => "actor".to_owned(),
             None => {
-                return stop(e, "it asks whether whoever asks may do something, and nobody asks here");
+                return stop(
+                    e,
+                    "it asks whether whoever asks may do something, and nobody asks here",
+                );
             }
             Some(who) => {
                 let held = self.hold(&who.value, None)?;
-                let who = self.identified(&who.value, &held)?;
+                let who = Self::identified(&who.value, &held)?;
                 format!("&Actor::Principal(PrincipalId::from_uuid({}))", who.text)
             }
         };
@@ -137,11 +177,14 @@ impl Body<'_, '_> {
                 permission.name
             ));
         }
-        Ok(format!("{ASKS}self.{asks}({who}, {known}, {}).await?", scope.text))
+        Ok(format!(
+            "{ASKS}self.{asks}({who}, {known}, {}).await?",
+            scope.text
+        ))
     }
 
     /// The identifier of what is given: itself, or that of the row or the record.
-    fn identified(&self, e: &Expr, held: &Held) -> Done<Code> {
+    fn identified(e: &Expr, held: &Held) -> Done<Code> {
         let code = match held {
             Held::Fields(fields) if !fields.unsure => match fields.get("id") {
                 Some(Held::Value(code)) => code.clone(),
@@ -160,7 +203,10 @@ impl Body<'_, '_> {
         } else {
             stop(
                 e,
-                format!("an identifier is needed there and the code gives {}", code.ty.words()),
+                format!(
+                    "an identifier is needed there and the code gives {}",
+                    code.ty.words()
+                ),
             )
         }
     }
@@ -245,19 +291,19 @@ impl Body<'_, '_> {
             })) => text.clone(),
             _ => return stop(e, "the kind of a notification is worked out while the code runs"),
         };
-        let Some(notification) = self
-            .program
-            .model
-            .notifications
-            .iter()
-            .find(|n| n.source == kind)
-        else {
+        let Some(notification) = self.program.model.notifications.iter().find(|n| n.source == kind) else {
             return stop(
                 e,
                 format!("it sends `{kind}`, a kind of notification the plugin does not declare"),
             );
         };
-        let says = ["subject", "fullmessage", "fullmessagehtml", "smallmessage", "attachment"];
+        let says = [
+            "subject",
+            "fullmessage",
+            "fullmessagehtml",
+            "smallmessage",
+            "attachment",
+        ];
         if fields.list.iter().any(|(key, _)| says.contains(&key.as_str())) {
             return stop(
                 e,
@@ -267,7 +313,7 @@ impl Body<'_, '_> {
         let Some(to) = fields.get("userto") else {
             return stop(e, "a notification does not say whom it is for");
         };
-        let to = self.identified(e, to)?;
+        let to = Self::identified(e, to)?;
         self.writes = true;
         Ok(format!(
             "{ASKS}{CHANGES}self.tell(crate::settings::notifications::{}, {}, json!({{}}), \
@@ -353,7 +399,7 @@ impl Body<'_, '_> {
             return stop(e, "it uses courses, and nothing the plugin declares is of one");
         }
         let held = self.hold(&course.value, None)?;
-        let course = self.identified(&course.value, &held)?;
+        let course = Self::identified(&course.value, &held)?;
         self.errors.insert("`not_found` for an unknown course".to_owned());
         Ok(course)
     }
@@ -395,6 +441,18 @@ impl Body<'_, '_> {
             Ok(signature) => signature,
             Err(why) => return stop(e, why),
         };
+        if !signature.whole && self.writes {
+            return stop(
+                e,
+                format!(
+                    "it calls `{}`, which is not whole yet, after it changed something",
+                    signature.name
+                ),
+            );
+        }
+        if signature.answers == Ty::Json {
+            return stop(e, format!("what `{}` answers is not known", signature.name));
+        }
         if signature.actor && !self.actor {
             return stop(
                 e,
@@ -414,7 +472,7 @@ impl Body<'_, '_> {
                 (Some(argument), _) => {
                     let held = self.hold(argument, Some(&parameter.ty))?;
                     let value = if parameter.thing {
-                        self.identified(argument, &held)?
+                        Self::identified(argument, &held)?
                     } else {
                         self.settle(argument, &held, Some(&parameter.ty))?
                     };
@@ -432,6 +490,10 @@ impl Body<'_, '_> {
             given.push(self.fitted(at, &value, &parameter.ty)?.lend());
         }
         self.errors.extend(signature.errors.iter().cloned());
+        if !signature.whole {
+            self.errors
+                .insert(format!("`unavailable` until `{}` is whole", signature.name));
+        }
         self.writes |= signature.writes;
         let mut text = String::new();
         if signature.writes {
@@ -510,7 +572,7 @@ impl Body<'_, '_> {
             None => self.person(e)?,
             Some(who) => {
                 let held = self.hold(&who.value, None)?;
-                self.identified(&who.value, &held)?
+                Self::identified(&who.value, &held)?
             }
         };
         Ok(question(&format!(
@@ -528,7 +590,10 @@ impl Body<'_, '_> {
             return stop(e, format!("it reads the setting `{key}` of `{of}`"));
         }
         let Some(setting) = self.program.model.setting_from(&key) else {
-            return stop(e, format!("it reads `{key}`, which is not a setting that is declared"));
+            return stop(
+                e,
+                format!("it reads `{key}`, which is not a setting that is declared"),
+            );
         };
         let (reads, ty) = match &setting.kind {
             SettingKind::Boolean { .. } => ("setting_on", Ty::Bool),
@@ -623,17 +688,10 @@ impl Body<'_, '_> {
                 values[0].lend(),
                 values[1].lend()
             )),
-            (
-                "max" | "min",
-                [Ty::Int, Ty::Int] | [Ty::Instant, Ty::Instant] | [Ty::Decimal, Ty::Decimal],
-            ) => {
+            ("max" | "min", [Ty::Int, Ty::Int] | [Ty::Instant, Ty::Instant] | [Ty::Decimal, Ty::Decimal]) => {
                 let first = usize::from(values[0].fixed.is_some());
                 Ok(Code::free(
-                    format!(
-                        "{}.{function}({})",
-                        values[first].piece(),
-                        values[1 - first].text
-                    ),
+                    format!("{}.{function}({})", values[first].piece(), values[1 - first].text),
                     values[first].ty.clone(),
                 ))
             }

@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The statements of a function in Rust before they are written: what nobody uses is taken out, the changes that go
 //! together are put in a transaction, and only then they become text.
 
@@ -14,6 +48,9 @@ pub(super) const PUBLISHES: char = '\u{3}';
 
 /// What is left before a call that asks for a connection of its own, which nothing with a transaction open may do.
 pub(super) const ASKS: char = '\u{4}';
+
+/// What is left before a call that changes something by itself.
+pub(super) const CHANGES: char = '\u{5}';
 
 /// A statement.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +88,8 @@ pub(super) enum Out {
     Guard {
         /// The name.
         name: String,
+        /// Its variable.
+        variable: usize,
         /// The value.
         code: String,
         /// What leaves the function.
@@ -136,12 +175,115 @@ impl Out {
         }
     }
 
+    /// Whether it changes something.
+    pub(super) fn changes(&self) -> bool {
+        self.has(WRITES) || self.has(PUBLISHES) || self.has(CHANGES)
+    }
+
     /// Whether a mark is anywhere in it.
     pub(super) fn has(&self, mark: char) -> bool {
         let mut found = false;
         self.each(false, &mut |code, _| found |= code.contains(mark));
         found
     }
+}
+
+/// Every value a block leaves the function with; nothing for a bare one.
+pub(super) fn answers(block: &[Out], found: &mut Vec<Option<Code>>) {
+    for out in block {
+        match out {
+            Out::Return(value) => found.push(value.clone()),
+            Out::If { branches, otherwise } => {
+                for (_, inside) in branches {
+                    answers(inside, found);
+                }
+                answers(otherwise.as_deref().unwrap_or_default(), found);
+            }
+            Out::LetIf {
+                branches, otherwise, ..
+            } => {
+                for (_, inside, _) in branches {
+                    answers(inside, found);
+                }
+                answers(&otherwise.0, found);
+            }
+            Out::Guard { otherwise, .. } => answers(otherwise, found),
+            Out::For { body, .. } => answers(body, found),
+            _ => {}
+        }
+    }
+}
+
+/// Some code without what is between its quotes.
+fn outside(code: &str) -> String {
+    let mut text = String::with_capacity(code.len());
+    let (mut quoted, mut escaped) = (false, false);
+    for c in code.chars() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            _ if quoted => {}
+            _ => text.push(c),
+        }
+    }
+    text
+}
+
+/// Whether some code waits for something.
+pub(super) fn awaits(code: &str) -> bool {
+    outside(code).contains(".await")
+}
+
+/// Whether some code may fail.
+pub(super) fn may_fail(code: &str) -> bool {
+    outside(code).contains('?')
+}
+
+/// Whether a block may leave the function with an error.
+pub(super) fn fails(block: &[Out]) -> bool {
+    block.iter().any(|out| {
+        let mut found = matches!(out, Out::Begin | Out::Commit);
+        out.each(false, &mut |code, _| found |= may_fail(code));
+        found || raises(out)
+    })
+}
+
+/// Whether a statement raises an error.
+fn raises(out: &Out) -> bool {
+    let any = |block: &[Out]| block.iter().any(raises);
+    match out {
+        Out::Fail(_) | Out::Begin | Out::Commit => true,
+        Out::If { branches, otherwise } => {
+            branches.iter().any(|(_, b)| any(b)) || any(otherwise.as_deref().unwrap_or_default())
+        }
+        Out::LetIf {
+            branches, otherwise, ..
+        } => branches.iter().any(|(_, b, _)| any(b)) || any(&otherwise.0),
+        Out::Guard { otherwise, .. } => any(otherwise),
+        Out::For { body, .. } => any(body),
+        _ => false,
+    }
+}
+
+/// The names a block gives and nobody uses.
+pub(super) fn unused(block: &[Out]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for out in block {
+        if let Out::Let { name, .. } | Out::LetIf { name, .. } | Out::Guard { name, .. } = out
+            && !names.contains(name)
+        {
+            names.push(name.clone());
+        }
+    }
+    names.retain(|name| {
+        let mut used = false;
+        for out in block {
+            out.each(false, &mut |code, _| used |= uses(code, name));
+        }
+        !used
+    });
+    names
 }
 
 /// Whether a block always leaves.
@@ -182,7 +324,7 @@ pub(super) fn uses(code: &str, name: &str) -> bool {
 
 /// Whether some code may fail or wait, so it is kept even when nobody uses its value.
 fn acts(code: &str) -> bool {
-    code.contains('?') || code.contains(".await") || code.contains([READS, WRITES, PUBLISHES, ASKS])
+    may_fail(code) || awaits(code) || code.contains([READS, WRITES, PUBLISHES, ASKS, CHANGES])
 }
 
 /// Takes out the names nobody uses; what may fail is still done.
@@ -217,8 +359,9 @@ fn sweep(block: &mut Vec<Out>, unused: &dyn Fn(&str) -> bool, changed: &mut bool
                 continue;
             }
             Out::If { branches, otherwise } => {
-                for (_, inside) in branches.iter_mut() {
+                for (condition, inside) in branches.iter_mut() {
                     sweep(inside, unused, changed);
+                    unnamed(condition, |name| uses_name(inside, name));
                 }
                 if let Some(inside) = otherwise {
                     sweep(inside, unused, changed);
@@ -230,8 +373,11 @@ fn sweep(block: &mut Vec<Out>, unused: &dyn Fn(&str) -> bool, changed: &mut bool
             Out::LetIf {
                 branches, otherwise, ..
             } => {
-                for (_, inside, _) in branches.iter_mut() {
+                for (condition, inside, value) in branches.iter_mut() {
                     sweep(inside, unused, changed);
+                    unnamed(condition, |name| {
+                        uses_name(inside, name) || value.as_ref().is_some_and(|v| uses(v, name))
+                    });
                 }
                 sweep(&mut otherwise.0, unused, changed);
             }
@@ -242,6 +388,40 @@ fn sweep(block: &mut Vec<Out>, unused: &dyn Fn(&str) -> bool, changed: &mut bool
         kept.push(out);
     }
     *block = kept;
+}
+
+/// Whether the statements of a block use a name.
+fn uses_name(block: &[Out], name: &str) -> bool {
+    let mut found = false;
+    for out in block {
+        out.each(false, &mut |code, _| found |= uses(code, name));
+    }
+    found
+}
+
+/// Asks only whether something is there when the name a condition gives it is not used.
+fn unnamed(condition: &mut String, used: impl Fn(&str) -> bool) {
+    let Some((name, rest)) = condition
+        .strip_prefix("let Some(")
+        .and_then(|rest| rest.split_once(") = "))
+    else {
+        return;
+    };
+    let mut depth = 0_i32;
+    let end = rest.char_indices().find_map(|(at, c)| {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        (depth == 0 && rest[at..].starts_with(" && ")).then_some(at)
+    });
+    let (value, others) = rest.split_at(end.unwrap_or(rest.len()));
+    if used(name) || uses(others, name) {
+        return;
+    }
+    let value = value.trim_start_matches('&');
+    *condition = format!("{value}.is_some(){others}");
 }
 
 /// Puts the changes that go together in a transaction: two of them or more, those of a loop, and a change with the event
@@ -320,7 +500,7 @@ fn connect(block: &mut Vec<Out>) {
                 if let Some(value) = value.as_mut().filter(|v| acts(&v.text)) {
                     give(&mut value.text);
                     done.push(Out::Do(format!("let kept = {}", value.text)));
-                    value.text = "kept".to_owned();
+                    "kept".clone_into(&mut value.text);
                     value.whole = true;
                 }
                 done.push(Out::Commit);
@@ -394,11 +574,7 @@ impl Writing<'_> {
     /// A statement.
     fn statement(&self, out: &Out, last: bool) -> String {
         match out {
-            Out::Let {
-                name,
-                variable,
-                code,
-            } => format!("let {} = {code};\n", self.named(name, *variable)),
+            Out::Let { name, variable, code } => format!("let {} = {code};\n", self.named(name, *variable)),
             Out::Do(code) => format!("{code};\n"),
             Out::If { branches, otherwise } => {
                 self.choice(branches, otherwise.as_deref(), last && out.leaves())
@@ -429,10 +605,12 @@ impl Writing<'_> {
             }
             Out::Guard {
                 name,
+                variable,
                 code,
                 otherwise,
             } => format!(
-                "let Some({name}) = {code} else {{\n{}}};\n",
+                "let Some({}) = {code} else {{\n{}}};\n",
+                self.named(name, *variable),
                 self.block(otherwise, false)
             ),
             Out::For {
@@ -461,5 +639,5 @@ impl Writing<'_> {
 pub(super) fn plain(text: &str) -> String {
     text.replace([READS, WRITES], "self.db.pool()")
         .replace(&format!("self.publish_in({PUBLISHES}"), "self.publish(")
-        .replace(ASKS, "")
+        .replace([ASKS, CHANGES], "")
 }
