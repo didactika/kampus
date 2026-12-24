@@ -252,6 +252,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Upgrade
 
+- The first start, or `kampus-server upgrade`, applies `access` step 5 (the role each campus has from a template is said, and not worked out from its date), `customise` steps 13 and 14 (what an import leaves out, and the gender of a renamed word), `events` step 3 (two indexes of the audit log, which take a while where it is long) and `progress` step 6 (a role that approves a course is not deleted).
 - For modules: a test that builds its own database applies the schema of `kampus_events` and synchronises the events of `kampus_access` and `kampus_identity`, which publish theirs in every change.
 - Modules and plugins: a module that keeps the id of an account declares a privacy handler (`Module::privacy_handlers`) and the text of its category (`<code>.data` in `web/strings`). A route on what a person has as themselves takes the layer `kampus_access::http::person_only`; `Caller::session()` with an API token answers 403 `access.token_personal` instead of 401.
 - The first start, or `kampus-server upgrade`, applies `identity` step 4 (messages asked for, counted with the attempts to sign in) and `events` step 2 (an index of the deliveries that wait). The job `identity.run_deletions` and the command `kampus-server identity run-deletions` are gone: `privacy.run`, every five minutes, deletes the accounts whose grace period ended. A worker runs a quarter of `database.pool_size` jobs at once, and as many deliveries.
