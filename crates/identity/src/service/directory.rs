@@ -49,6 +49,8 @@ use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, sql};
 pub struct AccountFilter {
     /// Words found in the username or the email.
     pub words: Option<String>,
+    /// The accounts the words find elsewhere, such as by the name of their profile, kept beside those.
+    pub named: Vec<AccountId>,
     /// Only the accounts in this status; without one, every account but the deleted ones, whose tombstones are no one.
     pub status: Option<AccountStatus>,
     /// Only the accounts of this kind.
@@ -164,7 +166,7 @@ impl Identity {
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where campus_id = $1
                and ($2::uuid is null or id < $2)
-               and ($3::text is null or username ilike $3 or email ilike $3)
+               and ($3::text is null or username ilike $3 or email ilike $3 or id = any($8))
                and (status = $4 or ($4::text is null and status <> 'deleted'))
                and ($5::text is null or kind = $5)
                and ($7::uuid[] is null or id = any($7))
@@ -183,6 +185,7 @@ impl Identity {
                 .as_ref()
                 .map(|ids| ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>()),
         )
+        .bind(filter.named.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;

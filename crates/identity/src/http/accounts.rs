@@ -257,7 +257,11 @@ struct ListQuery {
 const MOST_IDS: usize = 200;
 
 /// The accounts a list asks for by id, separated by commas.
-fn ids_of(text: Option<&str>) -> ApiResult<Option<Vec<AccountId>>> {
+///
+/// # Errors
+///
+/// `validation` for what is not an id, and `identity.too_many_ids` for more than 200.
+pub fn ids_of(text: Option<&str>) -> ApiResult<Option<Vec<AccountId>>> {
     let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
         return Ok(None);
     };
@@ -369,6 +373,7 @@ async fn list(
     let filter = AccountFilter {
         ids: ids_of(query.ids.as_deref())?,
         words: query.q,
+        named: Vec::new(),
         status: query.status,
         kind: query.kind,
     };

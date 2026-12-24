@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- The accounts of a campus with the names they show (`GET /api/v1/users/campuses/{campus}/accounts`), found by their name too, in any order and whatever their accents. The administration lists and finds people by their name, and not only by their username or email.
 - People enrolled together, from a list or by a system group, enter and leave in seconds: 500 in each transaction and with the same queries whatever how many they are, each one still with an answer, an event and a place of their own. Those whose time ends are handled in the same way.
 - `GET /api/v1/courses/categories/{category}/courses` and `GET /api/v1/progress/courses/{course}/course-progress` answer a page (`{ items, next }`, with `limit` up to 200 and `after`) where they answered a list without end; the courses of a category are shown a page at a time in the administration.
 - Whoever writes a message finds people whatever the accents, the case and the order of the words, and the first by name when there are many.

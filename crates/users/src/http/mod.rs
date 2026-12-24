@@ -35,6 +35,7 @@
 //! The HTTP routes of users: profiles with `ETag` and `If-Match`, preferences, and system groups with their
 //! members and rules. Every route reads the caller identity authenticated.
 
+mod people;
 mod picture;
 mod references;
 mod roles;
@@ -81,6 +82,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/system-groups/{id}/apply-rule", post(apply_rule))
         .merge(references::routes())
         .merge(picture::routes())
+        .merge(people::routes())
         .merge(roles::routes())
         .with_state(shared)
 }
@@ -88,6 +90,7 @@ pub fn routes(context: &ServiceContext) -> Router {
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[Operation]] = &[
     USERS,
+    people::OPERATIONS,
     picture::OPERATIONS,
     references::OPERATIONS,
     roles::OPERATIONS,
