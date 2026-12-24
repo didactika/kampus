@@ -2066,9 +2066,23 @@ dependencies = [
 name = "kampus-activity"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
  "kampus-common",
+ "kampus-courses",
  "kampus-db",
+ "kampus-events",
+ "kampus-identity",
  "kampus-module",
+ "kampus-server",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "uuid",
 ]
 
 [[package]]
