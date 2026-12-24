@@ -4,7 +4,8 @@ info:
   version: 0.1.0
   description: >-
     The plugins of a campus, native and installed, their packages, what they are granted and their life
-    (RN-203 to RN-210). Everything needs `plugins.manage` in every campus. Conventions of DEC-025 and DEC-026.
+    (RN-203 to RN-210), which need `plugins.manage` in every campus, and what the installed ones show to each person
+    (DEC-098). Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/plugins/installations:
     get: { summary: 'The plugins of the campus by name, native and installed, with state and version', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
@@ -33,8 +34,29 @@ paths:
   /api/v1/plugins/publishers/{publisher}:
     parameters: [{ name: publisher, in: path, required: true, schema: { type: string, format: uuid } }]
     delete: { summary: Trust a publisher no more; its plugins go on, responses: { '204': { description: Not trusted }, '404': { description: No such publisher } } }
+  /api/v1/plugins/widgets/{widget}/view:
+    parameters: [{ $ref: '#/components/parameters/Widget' }]
+    get: { summary: 'What a widget shows at its place on a page, as the person sees the page', parameters: [{ name: page, in: query, required: true, description: The kind of page, schema: { type: string } }, { name: scope, in: query, required: true, description: What the page is of, schema: { type: string, format: uuid } }, { name: x, in: query, required: true, schema: { type: integer, minimum: 0 } }, { name: y, in: query, required: true, schema: { type: integer, minimum: 0 } }, { $ref: '#/components/parameters/Language' }, { $ref: '#/components/parameters/TimeZone' }], responses: { '200': { description: 'The view, the name of the plugin and the links to its images' }, '404': { description: 'It is not at that place, or the person does not see the page' }, '503': { description: The plugin failed or has no turn left } } }
+  /api/v1/plugins/widgets/{widget}/actions/{action}:
+    parameters: [{ $ref: '#/components/parameters/Widget' }, { $ref: '#/components/parameters/Action' }]
+    post: { summary: 'Run an action of what a widget shows', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [place], properties: { place: { type: object, description: 'As in the view: page, scope, x, y, language and time_zone' }, input: { description: What the action receives } } } } } }, responses: { '200': { description: 'Another view, a message or a page to go to' }, '404': { description: As the view }, '422': { description: What the plugin does not accept, or more than what is taken }, '503': { description: The plugin failed or has no turn left } } }
+  /api/v1/plugins/pages/{plugin}/{page}:
+    parameters: [{ $ref: '#/components/parameters/Plugin' }, { $ref: '#/components/parameters/Page' }]
+    get: { summary: What a page of a local plugin shows, parameters: [{ name: path, in: query, description: What follows the page in its address, schema: { type: string } }, { name: query, in: query, description: The query of its address, schema: { type: string } }, { $ref: '#/components/parameters/Language' }, { $ref: '#/components/parameters/TimeZone' }], responses: { '200': { description: 'The view, the name of the plugin and the links to its images' }, '401': { description: Not signed in }, '403': { description: Without the permission of the page }, '404': { description: No such page }, '503': { description: The plugin failed or has no turn left } } }
+  /api/v1/plugins/pages/{plugin}/{page}/actions/{action}:
+    parameters: [{ $ref: '#/components/parameters/Plugin' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Action' }]
+    post: { summary: Run an action of what a page shows, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [address], properties: { address: { type: object, description: 'As in the page: path, query, language and time_zone' }, input: { description: What the action receives } } } } } }, responses: { '200': { description: 'Another view, a message or a page to go to' }, '401': { description: Not signed in }, '403': { description: Without the permission of the page }, '404': { description: No such page }, '422': { description: What the plugin does not accept }, '503': { description: The plugin failed or has no turn left } } }
+  /api/v1/plugins/names/{language}:
+    parameters: [{ name: language, in: path, required: true, schema: { type: string } }]
+    get: { summary: 'The names of the installed plugins, of their settings, permissions, events, jobs and pages, and their icons', responses: { '200': { description: 'Texts by key and icons by plugin' }, '401': { description: Not signed in } } }
 components:
   parameters:
+    Widget: { name: widget, in: path, required: true, description: 'The widget, by the name of its plugin', schema: { type: string } }
+    Plugin: { name: plugin, in: path, required: true, description: 'The local plugin, by its name in the campus', schema: { type: string } }
+    Page: { name: page, in: path, required: true, description: 'The page, by the name the plugin declares', schema: { type: string } }
+    Action: { name: action, in: path, required: true, description: 'The action, by the name the view gives it', schema: { type: string } }
+    Language: { name: language, in: query, description: The language of the page, schema: { type: string, default: en } }
+    TimeZone: { name: time_zone, in: query, description: The time zone of the person, schema: { type: string, default: UTC } }
     Component: { name: component, in: path, required: true, description: 'The name of the plugin in the campus, `<type>_<name>`', schema: { type: string } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
     After: { name: after, in: query, schema: { type: string } }
