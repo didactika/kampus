@@ -1,4 +1,5 @@
 {
+  "progress.about": "What people are told about their progress.",
   "progress.activity.data": "Activity in courses and the decisions about it",
   "progress.activity_changed.event": "The progress of a person in an activity changed",
   "progress.approved.event": "A person was approved for a criterion of a course",
@@ -11,8 +12,9 @@
   "progress.group.completion": "Completion",
   "progress.manage.permission": "Set completion rules",
   "progress.mark_own.permission": "Mark one's own progress",
-  "progress.notify": "Tell people when they complete a course",
-  "progress.notify.hint": "People get a notification when they complete a course or a teacher decides their progress.",
+  "progress.name": "Progress",
+  "progress.setting.notify": "Tell people when they complete a course",
+  "progress.setting.notify.hint": "People get a notification when they complete a course or a teacher decides their progress.",
   "progress.state_decided.mail": "Your progress in an activity has been updated by a teacher. Open the campus to see it.",
   "progress.state_decided.notification": "Progress updated in an activity",
   "progress.tracked.permission": "Have one's progress tracked",

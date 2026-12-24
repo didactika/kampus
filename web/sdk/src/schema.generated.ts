@@ -484,6 +484,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/course-modules/{id}/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller must meet to open a course module they see, with whether they meet each part now */
+        get: operations["get_activities_course_modules_id_requirements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/course-modules/{id}/restore": {
         parameters: {
             query?: never;
@@ -4894,7 +4911,39 @@ export type components = {
             view_all: boolean;
         };
         /** @description Something about a person, with the name they show. */
-        About: {
+        AboutHold: {
+            /**
+             * Format: uuid
+             * @description The account it protects; none for a hold on the whole campus.
+             */
+            account: string | null;
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The hold.
+             */
+            id: string;
+            /** @description The name of the person; empty for someone who is gone or for the whole campus. */
+            name: string;
+            /** @description Why deletion waits. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When it was released by hand.
+             */
+            released_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it ends by itself, when it does.
+             */
+            until: string | null;
+        };
+        /** @description Something about a person, with the name they show. */
+        AboutPrivacyRequest: {
             /**
              * Format: uuid
              * @description Whose data.
@@ -4933,7 +4982,7 @@ export type components = {
              */
             id: string;
             /** @description Its parts. */
-            items: components["schemas"]["Item2"][];
+            items: components["schemas"]["PrivacyItem"][];
             /** @description What it asks for. */
             kind: string;
             /** @description The name of the person; empty for someone who is gone or for the whole campus. */
@@ -4942,38 +4991,6 @@ export type components = {
             reason: string | null;
             /** @description `pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`. */
             state: string;
-        };
-        /** @description Something about a person, with the name they show. */
-        About2: {
-            /**
-             * Format: uuid
-             * @description The account it protects; none for a hold on the whole campus.
-             */
-            account: string | null;
-            /**
-             * Format: date-time
-             * @description When it was placed.
-             */
-            created_at: string;
-            /**
-             * Format: uuid
-             * @description The hold.
-             */
-            id: string;
-            /** @description The name of the person; empty for someone who is gone or for the whole campus. */
-            name: string;
-            /** @description Why deletion waits. */
-            reason: string;
-            /**
-             * Format: date-time
-             * @description When it was released by hand.
-             */
-            released_at: string | null;
-            /**
-             * Format: date-time
-             * @description When it ends by itself, when it does.
-             */
-            until: string | null;
         };
         /** @description An account as read. */
         Account: {
@@ -5066,6 +5083,8 @@ export type components = {
             enabled: boolean;
             /** @description What it supports. */
             features: string[];
+            /** @description The name of its icon in the client; none when the build no longer has the type. */
+            icon: string | null;
             /** @description `activity` or `material`. */
             kind: string;
             /** @description The settings each of its course modules keeps, with their kinds, to build their fields. */
@@ -5090,21 +5109,23 @@ export type components = {
             /** @description What happens in the window, in order: their own entries and those of the calendars they follow. */
             items: components["schemas"]["Item"][];
         };
-        /** @description The job that applies a template. */
-        Applied: {
-            /**
-             * Format: uuid
-             * @description The job, which goes on in the background.
-             */
-            job: string;
-        };
+        /** @description How a category aggregates its children. */
+        AggregationMethod: "mean" | "weighted_mean" | "simple_weighted_mean" | "natural" | "median" | "lowest" | "highest" | "mode";
         /** @description How many members a group has after its rule was applied. */
-        Applied2: {
+        AppliedGroupRule: {
             /**
              * Format: uint
              * @description The members.
              */
             members: number;
+        };
+        /** @description The job that applies a template. */
+        AppliedTemplate: {
+            /**
+             * Format: uuid
+             * @description The job, which goes on in the background.
+             */
+            job: string;
         };
         /** @description A target of an audience with what names it. */
         AudienceLabel: {
@@ -5343,47 +5364,6 @@ export type components = {
             /** @description Its own visibility. */
             visibility: components["schemas"]["Visibility"];
         };
-        /** @description A node of the tree of records of a course, which aggregates its children. */
-        Category2: {
-            /**
-             * Format: uuid
-             * @description Its course.
-             */
-            course: string;
-            /**
-             * Format: int32
-             * @description How many of the lowest grades it drops.
-             */
-            drop_lowest: number;
-            /** @description Whether an empty grade is left out instead of counted as zero. */
-            exclude_empty: boolean;
-            /**
-             * Format: uuid
-             * @description The category.
-             */
-            id: string;
-            /**
-             * Format: int32
-             * @description How many of the highest grades it keeps; zero keeps all.
-             */
-            keep_highest: number;
-            /** @description How it aggregates. */
-            method: components["schemas"]["Method2"];
-            /** @description Its name. */
-            name: string;
-            /**
-             * Format: uuid
-             * @description Its parent; none for the root of the course.
-             */
-            parent: string | null;
-            /** @description Its place among its siblings. */
-            sort_key: string;
-            /**
-             * Format: int32
-             * @description The version, for `If-Match`.
-             */
-            version: number;
-        };
         /** @description A choice of a custom field. */
         Choice: {
             /** @description Its code, stable while its label changes. */
@@ -5396,7 +5376,7 @@ export type components = {
             /** @description A field the event type declares. */
             field: string;
             /** @description How it is compared. */
-            op: components["schemas"]["Operator2"];
+            op: components["schemas"]["RuleOperator"];
             /**
              * @description What it is compared with; a list for `in`, nothing for `exists`.
              * @default null
@@ -5817,7 +5797,7 @@ export type components = {
         /** @description A grade with the entries that made it. */
         Detail: {
             /** @description Its history, oldest first. */
-            entries: components["schemas"]["Entry2"][];
+            entries: components["schemas"]["RecordEntry"][];
             /** @description The grade. */
             grade: components["schemas"]["Grade"];
         };
@@ -5978,42 +5958,6 @@ export type components = {
              */
             version: number;
         };
-        /** @description An immutable change to the grade of a person. */
-        Entry2: {
-            /**
-             * Format: uuid
-             * @description The person.
-             */
-            account: string;
-            /**
-             * Format: uuid
-             * @description Who made it, when a person did.
-             */
-            actor: string | null;
-            /**
-             * Format: date-time
-             * @description When.
-             */
-            at: string;
-            /** @description What the grader said about it. */
-            feedback: string | null;
-            /**
-             * Format: uuid
-             * @description The entry.
-             */
-            id: string;
-            /** @description The grade it set. */
-            raw: string | null;
-            /**
-             * Format: uuid
-             * @description The record.
-             */
-            record: string;
-            /** @description Where it came from. */
-            source: components["schemas"]["Source2"];
-            /** @description The text it set. */
-            text: string | null;
-        };
         /** @description The kind of an error, which decides how every client handles it. */
         ErrorKind: "not_found" | "unauthenticated" | "permission_denied" | "validation" | "conflict" | "precondition_failed" | "rate_limited" | "unavailable" | "internal";
         /** @description An exception of a course module. */
@@ -6073,36 +6017,6 @@ export type components = {
              * @description The version, for `If-Match`.
              */
             version: number;
-        };
-        /**
-         * @description A teacher's decision about the state of a person on a course module, which wins over the rules until it
-         *     is removed.
-         */
-        Exception2: {
-            /**
-             * Format: uuid
-             * @description The person.
-             */
-            account: string;
-            /**
-             * Format: date-time
-             * @description When.
-             */
-            at: string;
-            /**
-             * Format: uuid
-             * @description Who decided it.
-             */
-            author: string | null;
-            /**
-             * Format: uuid
-             * @description The course module.
-             */
-            course_module: string;
-            /** @description Why. */
-            reason: string;
-            /** @description The state it sets. */
-            state: components["schemas"]["State"];
         };
         /** @description What happens to an enrolment when its period ends. */
         ExpiryAction: "suspend" | "remove" | "keep_without_role";
@@ -6367,7 +6281,7 @@ export type components = {
              */
             id: string;
             /** @description Its kind. */
-            kind: components["schemas"]["RecordKind"];
+            kind: components["schemas"]["ReferencedKind"];
         };
         /** @description The current grade of a person on a record. */
         Grade: {
@@ -6617,7 +6531,7 @@ export type components = {
             until: string | null;
         };
         /** @description The answer that names what an operation created or found by its identifier: `{ "id": ... }`. */
-        Identified: {
+        IdentifiedGrantId: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6625,7 +6539,7 @@ export type components = {
             id: string;
         };
         /** @description The answer that names what an operation created or found by its identifier: `{ "id": ... }`. */
-        Identified2: {
+        IdentifiedGroupId: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6633,7 +6547,7 @@ export type components = {
             id: string;
         };
         /** @description The answer that names what an operation created or found by its identifier: `{ "id": ... }`. */
-        Identified3: {
+        IdentifiedPrincipalId: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6641,7 +6555,7 @@ export type components = {
             id: string;
         };
         /** @description The answer that names what an operation created or found by its identifier: `{ "id": ... }`. */
-        Identified4: {
+        IdentifiedProviderId: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6813,15 +6727,6 @@ export type components = {
             /** @description Its title: the title of the entry or of the activity. */
             title: string;
         };
-        /** @description One part of a request: a data category and where it stands. */
-        Item2: {
-            /** @description The data category. */
-            category: string;
-            /** @description Why it failed. */
-            error: string | null;
-            /** @description `pending`, `completed` or `failed`. */
-            state: string;
-        };
         /** @description The category a course is in, with the names from the top of its campus. */
         ItemCategory: {
             /**
@@ -6929,16 +6834,6 @@ export type components = {
              */
             file: string;
         };
-        /** @description A member of a system group, once per origin. */
-        Member: {
-            /**
-             * Format: uuid
-             * @description The account.
-             */
-            account: string;
-            /** @description Where the membership comes from. */
-            origin: components["schemas"]["Origin3"];
-        };
         /** @description Where a group membership comes from; a module removes only what it added. */
         MemberOrigin: {
             /** @constant */
@@ -6948,6 +6843,8 @@ export type components = {
             kind: "module";
             module: string;
         };
+        /** @description Where a membership comes from; a rule or a sync removes only the memberships it made. */
+        MembershipOrigin: "manual" | "rule" | "sync";
         /** @description A navigation menu in a scope. */
         Menu: {
             /** @description Whether the reader may change it here: they hold `customise.menu.manage` and no scope above locks it. */
@@ -7012,8 +6909,6 @@ export type components = {
         };
         /** @description The methods this module provides. */
         Method: "manual" | "self" | "system_group" | "guest";
-        /** @description How a category aggregates its children. */
-        Method2: "mean" | "weighted_mean" | "simple_weighted_mean" | "natural" | "median" | "lowest" | "highest" | "mode";
         /** @description How strongly a session was authenticated. */
         MfaLevel: "none" | "second_factor";
         /** @description A course a person must complete before joining another. */
@@ -7188,6 +7083,19 @@ export type components = {
             /** @description Its type. */
             type: string;
         };
+        /** @description A template of a campus for a type, a channel and a language. */
+        NotificationTemplate: {
+            /** @description The text, with placeholders taken from the notification. */
+            body: string;
+            /** @description The channel, `email` or `push`. */
+            channel: string;
+            /** @description The language, such as `es`. */
+            locale: string;
+            /** @description The subject, or the title of a push notification, with placeholders like `{{summary}}`. */
+            subject: string;
+            /** @description The type. */
+            type: string;
+        };
         /** @description A rule the type of a course module offers. */
         OfferedRule: {
             /** @description Its code. */
@@ -7197,8 +7105,6 @@ export type components = {
         };
         /** @description How the children of a node of a tree of conditions combine. */
         Operator: "all" | "any" | "not" | "leaf";
-        /** @description How a field of the payload is compared. */
-        Operator2: "eq" | "ne" | "in" | "exists";
         /** @description Where a resolved customisation came from. */
         Origin: {
             /** @constant */
@@ -7229,23 +7135,6 @@ export type components = {
              */
             template: string;
         };
-        /** @description Where a resolved value came from. */
-        Origin2: {
-            /** @constant */
-            from: "default";
-        } | {
-            /** @constant */
-            from: "scope";
-            /** @description Whether that scope locks it, so no scope below may change it. */
-            locked: boolean;
-            /**
-             * Format: uuid
-             * @description The scope.
-             */
-            scope: string;
-        };
-        /** @description Where a membership comes from; a rule or a sync removes only the memberships it made. */
-        Origin3: "manual" | "rule" | "sync";
         /** @description What a change in bulk did to one account. */
         Outcome: {
             /**
@@ -7446,41 +7335,6 @@ export type components = {
                 [key: string]: unknown;
             };
         };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page: {
-            /** @description The items of the page. */
-            items: components["schemas"]["Account"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page2: {
-            /** @description The items of the page. */
-            items: components["schemas"]["Conversation"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page3: {
-            /** @description The items of the page. */
-            items: components["schemas"]["Message"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page4: {
-            /** @description The items of the page. */
-            items: components["schemas"]["About"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
-        /** @description One page of a list, with the cursor of the next page when there is one. */
-        Page5: {
-            /** @description The items of the page. */
-            items: components["schemas"]["RoleMember"][];
-            /** @description The cursor of the next page, absent on the last page. */
-            next: string | null;
-        };
         /** @description The grid of a page kind. */
         PageGrid: {
             /**
@@ -7495,6 +7349,41 @@ export type components = {
              * @description The height of a row, in CSS pixels.
              */
             row_pixels: number;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfAboutPrivacyRequest: {
+            /** @description The items of the page. */
+            items: components["schemas"]["AboutPrivacyRequest"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfAccount: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Account"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfConversation: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Conversation"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfMessage: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Message"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfRoleMember: {
+            /** @description The items of the page. */
+            items: components["schemas"]["RoleMember"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
         };
         /** @description An enrolment with the name its person shows, as the participants of a course list it. */
         Participant: {
@@ -7738,6 +7627,63 @@ export type components = {
             /** @description Its text. */
             text: string;
         };
+        /** @description One part of a request: a data category and where it stands. */
+        PrivacyItem: {
+            /** @description The data category. */
+            category: string;
+            /** @description Why it failed. */
+            error: string | null;
+            /** @description `pending`, `completed` or `failed`. */
+            state: string;
+        };
+        /** @description A request to export or to delete the personal data of an account. */
+        PrivacyRequest: {
+            /**
+             * Format: uuid
+             * @description Whose data.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description Who approved a deletion.
+             */
+            approved_by: string | null;
+            /**
+             * Format: date-time
+             * @description When it was answered.
+             */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            created_at: string;
+            /** @description Why it was rejected. */
+            decision_reason: string | null;
+            /**
+             * Format: date-time
+             * @description When it must be answered by.
+             */
+            due_at: string;
+            /**
+             * Format: date-time
+             * @description When the data stops being available.
+             */
+            expires_at: string | null;
+            /**
+             * Format: uuid
+             * @description The request.
+             */
+            id: string;
+            /** @description Its parts. */
+            items: components["schemas"]["PrivacyItem"][];
+            /** @description What it asks for. */
+            kind: string;
+            /** @description Why a deletion was asked for. */
+            reason: string | null;
+            /** @description `pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`. */
+            state: string;
+        };
         /** @description The problem details (RFC 9457) every error is answered with, as `application/problem+json`. */
         Problem: {
             /**
@@ -7780,6 +7726,36 @@ export type components = {
              * @description The version, for `If-Match`; 0 while the profile was never saved.
              */
             version: number;
+        };
+        /**
+         * @description A teacher's decision about the state of a person on a course module, which wins over the rules until it
+         *     is removed.
+         */
+        ProgressException: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /**
+             * Format: uuid
+             * @description Who decided it.
+             */
+            author: string | null;
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            course_module: string;
+            /** @description Why. */
+            reason: string;
+            /** @description The state it sets. */
+            state: components["schemas"]["State"];
         };
         /** @description A page of the progress report of a course. */
         ProgressReport: {
@@ -7936,7 +7912,7 @@ export type components = {
              */
             item_number: number | null;
             /** @description What it stands for. */
-            kind: components["schemas"]["RecordKind2"];
+            kind: components["schemas"]["RecordKind"];
             /**
              * Format: date-time
              * @description Locked since then.
@@ -7974,10 +7950,87 @@ export type components = {
             /** @description Its weight in the category. */
             weight: string;
         };
-        /** @description A kind of record of courses that carries external references. */
-        RecordKind: "category" | "course" | "section" | "group" | "group_set";
+        /** @description A node of the tree of records of a course, which aggregates its children. */
+        RecordCategory: {
+            /**
+             * Format: uuid
+             * @description Its course.
+             */
+            course: string;
+            /**
+             * Format: int32
+             * @description How many of the lowest grades it drops.
+             */
+            drop_lowest: number;
+            /** @description Whether an empty grade is left out instead of counted as zero. */
+            exclude_empty: boolean;
+            /**
+             * Format: uuid
+             * @description The category.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description How many of the highest grades it keeps; zero keeps all.
+             */
+            keep_highest: number;
+            /** @description How it aggregates. */
+            method: components["schemas"]["AggregationMethod"];
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Its parent; none for the root of the course.
+             */
+            parent: string | null;
+            /** @description Its place among its siblings. */
+            sort_key: string;
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
+        };
+        /** @description An immutable change to the grade of a person. */
+        RecordEntry: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description Who made it, when a person did.
+             */
+            actor: string | null;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /** @description What the grader said about it. */
+            feedback: string | null;
+            /**
+             * Format: uuid
+             * @description The entry.
+             */
+            id: string;
+            /** @description The grade it set. */
+            raw: string | null;
+            /**
+             * Format: uuid
+             * @description The record.
+             */
+            record: string;
+            /** @description Where it came from. */
+            source: components["schemas"]["RecordSource"];
+            /** @description The text it set. */
+            text: string | null;
+        };
         /** @description What a grade record stands for. */
-        RecordKind2: "activity" | "manual" | "category_total" | "course_total";
+        RecordKind: "activity" | "manual" | "category_total" | "course_total";
+        /** @description Where the change of a grade came from. */
+        RecordSource: "activity" | "teacher" | "import" | "formula";
         /** @description A new set of recovery codes, shown this once. */
         RecoveryCodes: {
             /** @description The codes. */
@@ -7991,6 +8044,8 @@ export type components = {
              */
             methods: components["schemas"]["FactorKind"][];
         };
+        /** @description A kind of record of courses that carries external references. */
+        ReferencedKind: "category" | "course" | "section" | "group" | "group_set";
         /** @description What a read changed. */
         Refreshed: {
             /**
@@ -8069,56 +8124,24 @@ export type components = {
             /** @description Its state. */
             state: components["schemas"]["RequestState"];
         };
-        /** @description A request to export or to delete the personal data of an account. */
-        Request2: {
-            /**
-             * Format: uuid
-             * @description Whose data.
-             */
-            account: string;
-            /**
-             * Format: uuid
-             * @description Who approved a deletion.
-             */
-            approved_by: string | null;
-            /**
-             * Format: date-time
-             * @description When it was answered.
-             */
-            completed_at: string | null;
-            /**
-             * Format: date-time
-             * @description When it was made.
-             */
-            created_at: string;
-            /** @description Why it was rejected. */
-            decision_reason: string | null;
-            /**
-             * Format: date-time
-             * @description When it must be answered by.
-             */
-            due_at: string;
-            /**
-             * Format: date-time
-             * @description When the data stops being available.
-             */
-            expires_at: string | null;
-            /**
-             * Format: uuid
-             * @description The request.
-             */
-            id: string;
-            /** @description Its parts. */
-            items: components["schemas"]["Item2"][];
-            /** @description What it asks for. */
-            kind: string;
-            /** @description Why a deletion was asked for. */
-            reason: string | null;
-            /** @description `pending`, `awaiting_approval`, `held`, `completed`, `failed`, `expired` or `rejected`. */
-            state: string;
-        };
         /** @description The state of a request to join. */
         RequestState: "pending" | "approved" | "rejected" | "withdrawn";
+        /** @description A node of what a person must meet to open a course module, with whether they meet it now. */
+        Requirement: {
+            /** @description Its children, for `all`, `any` and `not`. */
+            children: components["schemas"]["Requirement"][];
+            /** @description The kind of a leaf, such as `activities.date`. */
+            kind: string | null;
+            /** @description Whether the person meets it. */
+            met: boolean;
+            /** @description How it combines its children, or `leaf`. */
+            operator: components["schemas"]["Operator"];
+            /**
+             * @description The parameters of a leaf; none when its kind is unknown or lost what it depends on, and then it is
+             *     never met.
+             */
+            params: unknown;
+        };
         /** @description How a widget may be resized. */
         Resize: "none" | "horizontal" | "vertical" | "both";
         /** @description A kind of personal data and how long the campus keeps it after the account is deleted. */
@@ -8278,6 +8301,8 @@ export type components = {
         RuleField: "given_name" | "family_name" | "language_code" | "time_zone";
         /** @description What a course module can require of a person. */
         RuleKind: "manual" | "view" | "submit" | "grade" | "pass";
+        /** @description How a field of the payload is compared. */
+        RuleOperator: "eq" | "ne" | "in" | "exists";
         /** @description One evaluation of a rule for an event. */
         RuleRun: {
             /**
@@ -8435,7 +8460,7 @@ export type components = {
             /** @description The module that declares it. */
             module: string;
             /** @description Where the value comes from. */
-            origin: components["schemas"]["Origin2"];
+            origin: components["schemas"]["SettingOrigin"];
             /** @description The permission that sets it. */
             permission: string;
             /** @description Whether a change applies only when the processes that read it start again. */
@@ -8592,6 +8617,21 @@ export type components = {
              */
             scope: string;
         };
+        /** @description Where a resolved value came from. */
+        SettingOrigin: {
+            /** @constant */
+            from: "default";
+        } | {
+            /** @constant */
+            from: "scope";
+            /** @description Whether that scope locks it, so no scope below may change it. */
+            locked: boolean;
+            /**
+             * Format: uuid
+             * @description The scope.
+             */
+            scope: string;
+        };
         /** @description A link that reads one file for a few minutes, without signing in. */
         SignedUrl: {
             /**
@@ -8652,8 +8692,6 @@ export type components = {
         };
         /** @description Where a state came from. */
         Source: "automatic" | "exception";
-        /** @description Where the change of a grade came from. */
-        Source2: "activity" | "teacher" | "import" | "formula";
         /** @description The state of a person on a course module. */
         State: "not_started" | "in_progress" | "done" | "done_passed" | "done_failed";
         /** @description The status of an enrolment. */
@@ -8776,6 +8814,16 @@ export type components = {
              */
             scope: string;
         };
+        /** @description A member of a system group, once per origin. */
+        SystemGroupMember: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /** @description Where the membership comes from. */
+            origin: components["schemas"]["MembershipOrigin"];
+        };
         /** @description Whom an exception is for. */
         Target: {
             /** Format: uuid */
@@ -8820,19 +8868,6 @@ export type components = {
              * @description Its version, which a change names.
              */
             version: number;
-        };
-        /** @description A template of a campus for a type, a channel and a language. */
-        Template2: {
-            /** @description The text, with placeholders taken from the notification. */
-            body: string;
-            /** @description The channel, `email` or `push`. */
-            channel: string;
-            /** @description The language, such as `es`. */
-            locale: string;
-            /** @description The subject, or the title of a push notification, with placeholders like `{{summary}}`. */
-            subject: string;
-            /** @description The type. */
-            type: string;
         };
         /** @description Whom or what a template reaches, as the editor shows it. */
         TemplateAudiences: {
@@ -8969,7 +9004,7 @@ export type components = {
         /** @description The records of a course: its categories and its grade records, each in its place. */
         Tree: {
             /** @description The categories, the root first. */
-            categories: components["schemas"]["Category2"][];
+            categories: components["schemas"]["RecordCategory"][];
             /** @description How the grades of the course are shown. */
             display: components["schemas"]["Display"];
             /** @description The letters that apply in the course, if any scope sets them. */
@@ -9546,7 +9581,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified"];
+                    "application/json": components["schemas"]["IdentifiedGrantId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -10586,6 +10621,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_course_modules_id_requirements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requirement"][];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {
@@ -16606,7 +16672,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Applied"];
+                    "application/json": components["schemas"]["AppliedTemplate"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19367,7 +19433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["PageOfAccount"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19415,7 +19481,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified2"];
+                    "application/json": components["schemas"]["IdentifiedPrincipalId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19579,7 +19645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified3"];
+                    "application/json": components["schemas"]["IdentifiedProviderId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19620,7 +19686,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified2"];
+                    "application/json": components["schemas"]["IdentifiedPrincipalId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20440,7 +20506,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Template2"][];
+                    "application/json": components["schemas"]["NotificationTemplate"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20489,7 +20555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Template2"];
+                    "application/json": components["schemas"]["NotificationTemplate"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20602,7 +20668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page2"];
+                    "application/json": components["schemas"]["PageOfConversation"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20755,7 +20821,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page3"];
+                    "application/json": components["schemas"]["PageOfMessage"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21332,7 +21398,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page4"];
+                    "application/json": components["schemas"]["PageOfAboutPrivacyRequest"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21361,7 +21427,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["About2"][];
+                    "application/json": components["schemas"]["AboutHold"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21620,7 +21686,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request2"][];
+                    "application/json": components["schemas"]["PrivacyRequest"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21673,7 +21739,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request2"];
+                    "application/json": components["schemas"]["PrivacyRequest"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21704,7 +21770,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request2"];
+                    "application/json": components["schemas"]["PrivacyRequest"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21750,7 +21816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Request2"];
+                    "application/json": components["schemas"]["PrivacyRequest"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21810,7 +21876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["About"][];
+                    "application/json": components["schemas"]["AboutPrivacyRequest"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21915,7 +21981,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Exception2"][];
+                    "application/json": components["schemas"]["ProgressException"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -23108,7 +23174,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Category2"];
+                    "application/json": components["schemas"]["RecordCategory"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -23332,7 +23398,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Category2"];
+                    "application/json": components["schemas"]["RecordCategory"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -23427,7 +23493,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Category2"];
+                    "application/json": components["schemas"]["RecordCategory"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25042,7 +25108,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page5"];
+                    "application/json": components["schemas"]["PageOfRoleMember"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25123,7 +25189,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified4"];
+                    "application/json": components["schemas"]["IdentifiedGroupId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25175,7 +25241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Identified4"];
+                    "application/json": components["schemas"]["IdentifiedGroupId"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25240,7 +25306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Applied2"];
+                    "application/json": components["schemas"]["AppliedGroupRule"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25271,7 +25337,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"][];
+                    "application/json": components["schemas"]["SystemGroupMember"][];
                 };
             };
             /** @description A problem (RFC 9457) */

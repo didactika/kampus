@@ -51,6 +51,7 @@ use crate::{
 /// A kind of record of courses that carries external references.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "ReferencedKind")]
 pub enum RecordKind {
     /// A category.
     Category,

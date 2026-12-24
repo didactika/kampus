@@ -37,6 +37,7 @@
 
 mod store;
 
+use kampus_common::adapter::{AdapterOption, OptionKind};
 use kampus_common::{Error, Result};
 use kampus_storage::Storage;
 
@@ -46,16 +47,38 @@ pub use store::{OpendalStorage, S3Config};
 /// in an S3-compatible bucket, with the options `s3_endpoint`, `s3_region`, `s3_access_key_id` and
 /// `s3_secret_access_key`, and `public_url`, the address browsers reach the bucket at, with which it signs
 /// links that read blobs directly.
-pub const ADAPTER: kampus_storage::Adapter = kampus_storage::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "opendal",
-    schemes: &["file", "s3"],
-    open: |settings| {
+pub const ADAPTER: kampus_storage::Adapter =
+    kampus_storage::Adapter::new(kampus_common::manifest!(), &["file", "s3"], |settings| {
         Box::pin(
             async move { open(&settings).map(|s| std::sync::Arc::new(s) as std::sync::Arc<dyn Storage>) },
         )
-    },
-};
+    })
+    .with_options(OPTIONS);
+
+/// The options of this adapter.
+const OPTIONS: &[AdapterOption] = &[
+    AdapterOption::new(
+        "s3_endpoint",
+        OptionKind::Url,
+        "The endpoint of an S3-compatible store",
+    ),
+    AdapterOption::new("s3_region", OptionKind::Text, "The region of the S3 store"),
+    AdapterOption::new(
+        "s3_access_key_id",
+        OptionKind::Secret,
+        "The access key of the S3 store",
+    ),
+    AdapterOption::new(
+        "s3_secret_access_key",
+        OptionKind::Secret,
+        "The secret key of the S3 store",
+    ),
+    AdapterOption::new(
+        "public_url",
+        OptionKind::Url,
+        "The address browsers reach the S3 store at; it then serves files that cannot run itself",
+    ),
+];
 
 /// Builds the store a URL names.
 fn open(settings: &kampus_common::AdapterSettings) -> Result<OpendalStorage> {

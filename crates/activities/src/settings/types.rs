@@ -48,6 +48,7 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[
         code: PAGE,
         kind: ActivityKind::Material,
         summary: "A page of text",
+        icon: "description",
         features: &["copy"],
         settings: &[ActivitySetting {
             key: "content",
@@ -58,6 +59,7 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[
         code: FILE,
         kind: ActivityKind::Material,
         summary: "A file to download",
+        icon: "attach_file",
         features: &["copy", "files"],
         settings: &[],
     },

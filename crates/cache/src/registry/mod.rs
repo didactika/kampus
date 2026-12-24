@@ -36,31 +36,21 @@
 
 use std::sync::Arc;
 
-use crate::Cache;
 use kampus_common::Result;
 
-/// What an adapter returns while it opens.
-pub type Opening = std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<dyn Cache>>> + Send>>;
+use crate::Cache;
 
-/// A cache adapter as it registers itself in a build: the URL schemes it serves and how it opens.
-#[derive(Debug, Clone, Copy)]
-pub struct Adapter {
-    /// What it says about itself; its name is `cache_<name>`.
-    pub manifest: kampus_common::component::Manifest,
-    /// The name of the adapter, for logs and errors.
-    pub name: &'static str,
-    /// The URL schemes it serves (`redis`, `valkey`).
-    pub schemes: &'static [&'static str],
-    /// Opens the adapter with its settings.
-    pub open: fn(kampus_common::AdapterSettings) -> Opening,
-}
+/// What an adapter returns while it opens.
+pub type Opening = kampus_common::adapter::Opening<dyn Cache>;
+
+/// A cache adapter as it registers itself in a build.
+pub type Adapter = kampus_common::adapter::Adapter<dyn Cache>;
 
 /// Opens the adapter, among those of the build, that serves the scheme of the settings' URL.
 ///
 /// # Errors
 ///
-/// A `validation` error when no adapter serves the scheme, or the adapter's own error when it cannot open.
+/// `validation` when no adapter serves the scheme, or the adapter's own error when it cannot open.
 pub async fn open(adapters: &[Adapter], settings: kampus_common::AdapterSettings) -> Result<Arc<dyn Cache>> {
-    let adapter = kampus_common::adapter::choose(adapters, |a| a.schemes, &settings, "cache")?;
-    (adapter.open)(settings).await
+    kampus_common::adapter::open(adapters, settings, "cache").await
 }

@@ -46,6 +46,7 @@ use kampus_identity::service::sign_in::{Credential, SignIn, SignInOutcome};
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, SecretKey};
 use kampus_server::Config;
 use kampus_server::commands::install::{Installed, install};
+use kampus_server::wiring::registry::MODULES;
 
 /// The variables of an unattended installation, in its own prefix.
 fn variables(prefix: &str, files: &str) -> HashMap<String, String> {
@@ -283,6 +284,81 @@ async fn an_install_that_stopped_before_its_administrator_goes_on_where_it_was()
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "drop schema if exists {} cascade",
             db.prefix().schema(module)
+        )))
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+    db.close().await;
+}
+
+#[tokio::test]
+async fn uninstalling_a_component_out_of_the_build_takes_its_tables_and_its_files() {
+    use kampus_db::ComponentRecord;
+    use kampus_server::commands::uninstall;
+    use kampus_server::wiring::components;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    let simple = uuid::Uuid::now_v7().simple().to_string();
+    let prefix = format!("u{}_", &simple[simple.len() - 6..]);
+    let vars = variables(&prefix, &format!("file://{}", dir.path().join("files").display()));
+    let env = |name: &str| vars.get(name).cloned();
+    install(&path, &env, false).await.unwrap();
+    let config = Config::load(env, Some(&std::fs::read_to_string(&path).unwrap())).unwrap();
+    let db = Database::connect(&config.database_url, prefix.parse::<Prefix>().unwrap(), 4)
+        .await
+        .unwrap();
+    let mut records = components::records();
+    records.push(ComponentRecord {
+        name: "widget_notes".to_owned(),
+        kind: "plugin",
+        origin: "external",
+        version: "1.0.0".to_owned(),
+        maturity: "stable",
+        schema: None,
+    });
+    kampus_db::Upgrader::new(
+        &db,
+        &kampus_server::wiring::modules::SCHEMAS,
+        kampus_common::PLATFORM_VERSION,
+    )
+    .with_components(records)
+    .apply(false)
+    .await
+    .unwrap();
+    let (files, access, notes) = (
+        db.prefix().schema("files"),
+        db.prefix().schema("access"),
+        db.prefix().schema("widget_notes"),
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "create schema {notes};
+         insert into {files}.area (code, module, summary, max_size, allowed_types, upload_permission)
+         values ('widget_notes.pictures', 'widget_notes', 'Pictures', 1000, '[\"image/*\"]', 'widget_notes.add');
+         insert into {files}.blob (id, hash, size, media_type, storage_key, ref_count)
+         values (gen_random_uuid(), '\\x01', 10, 'image/png', 'blobs/01', 1);
+         insert into {files}.file (id, blob_id, area_code, scope_id, name, media_type, size, attached)
+         select gen_random_uuid(), b.id, 'widget_notes.pictures', s.id, 'sea.png', 'image/png', 10, true
+         from {files}.blob b, {access}.scope s where s.kind = 'campus'"
+    )))
+    .execute(db.pool())
+    .await
+    .unwrap();
+
+    let done = uninstall(&config, "widget_notes").await.unwrap();
+    assert_eq!(done.change.from.as_deref(), Some("1.0.0"));
+    assert_eq!(done.files, 1);
+    let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select (select count(*) from {files}.file) + (select count(*) from {files}.area where module = 'widget_notes')"
+    )))
+    .fetch_one(db.pool())
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+    for name in MODULES.iter().map(|m| m.name).chain(["db"]) {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "drop schema if exists {} cascade",
+            db.prefix().schema(name)
         )))
         .execute(db.pool())
         .await

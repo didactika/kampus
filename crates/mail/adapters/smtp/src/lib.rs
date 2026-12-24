@@ -38,16 +38,30 @@
 
 mod store;
 
+use kampus_common::adapter::{AdapterOption, OptionKind};
 use kampus_mail::Mailer;
 
 pub use store::Smtp;
 
 /// The registration of this adapter.
-pub const ADAPTER: kampus_mail::Adapter = kampus_mail::Adapter {
-    manifest: kampus_common::manifest!(),
-    name: "smtp",
-    schemes: &["smtp", "smtps"],
-    open: |settings| {
+pub const ADAPTER: kampus_mail::Adapter =
+    kampus_mail::Adapter::new(kampus_common::manifest!(), &["smtp", "smtps"], |settings| {
         Box::pin(async move { Ok(std::sync::Arc::new(Smtp::open(&settings)?) as std::sync::Arc<dyn Mailer>) })
-    },
-};
+    })
+    .with_options(OPTIONS);
+
+/// The options of this adapter.
+const OPTIONS: &[AdapterOption] = &[
+    AdapterOption::new(
+        "from",
+        OptionKind::Text,
+        "The sender of every message: Kampus <no-reply@example.org>",
+    )
+    .required(),
+    AdapterOption::new(
+        "username",
+        OptionKind::Text,
+        "The account to sign in to the mail server with",
+    ),
+    AdapterOption::new("password", OptionKind::Secret, "The password of that account"),
+];

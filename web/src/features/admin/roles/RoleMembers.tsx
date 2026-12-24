@@ -48,8 +48,8 @@ import { Button, RowList, Row, SectionCard } from "@kampus/ui";
 import { browserApi } from "../../../api/browser";
 import type { Me, RoleMember, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { componentName } from "../../../i18n/names";
 import { useAction } from "../../shell/useAction";
-import { moduleName } from "../names";
 import { statusName } from "../people/words";
 import { AccountPicker } from "./AccountPicker";
 import { memberName, membersAddress, type MembersPage } from "./members";
@@ -91,7 +91,7 @@ export function RoleMembers({ campus, role, first }: RoleMembersProps) {
       member.status === "active" ? null : statusName(t, member.status),
       t("admin.grants.since", { date: day(member.valid_from) }),
       member.valid_until ? t("admin.grants.until", { date: day(member.valid_until) }) : null,
-      member.origin_module ? t("admin.grants.module", { module: moduleName(t, member.origin_module) }) : null,
+      member.origin_module ? t("admin.grants.module", { module: componentName(t, member.origin_module) }) : null,
     ]
       .filter(Boolean)
       .join(" · ");

@@ -59,7 +59,16 @@ async fn a_teacher_builds_a_section_with_a_page_and_a_file_and_a_learner_reads_t
     let types = site
         .call(Method::GET, "/api/v1/activities/types", Some(&admin), &[], None)
         .await;
-    assert_eq!(types.body.as_array().unwrap().len(), 2, "{}", types.body);
+    let codes: Vec<&str> = types
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["code"].as_str())
+        .collect();
+    for own in ["activities.file", "activities.page"] {
+        assert!(codes.contains(&own), "{}", types.body);
+    }
 
     let page = site
         .call(

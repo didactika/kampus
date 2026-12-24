@@ -38,16 +38,15 @@
 use std::sync::Arc;
 
 use kampus_access::Access;
-use kampus_common::{Clock, SystemClock};
+use kampus_common::{Clock, Result, SystemClock};
 use kampus_courses::Courses;
 use kampus_customise::Customise;
 use kampus_db::Database;
 use kampus_enrol::{Enrol, Participation};
-use kampus_events::Events;
 use kampus_files::Files;
 use kampus_identity::http::HttpSettings;
 use kampus_identity::{Courier, Identity, PasswordCost, PasswordHasher, SecretKey, SettingsPolicies};
-use kampus_module::ServiceContext;
+use kampus_module::{Module, ServiceContext};
 use kampus_notify::ports::transport::{LogTransport, MailTransport, PushTransport, Transport};
 use kampus_settings::Settings;
 use kampus_tasks::Tasks;
@@ -56,6 +55,7 @@ use kampus_users::Users;
 use crate::wiring::audiences::GroupAudiences;
 use crate::wiring::courier::MailCourier;
 use crate::wiring::letterhead::CampusLetterhead;
+use crate::wiring::ports::Ports;
 use crate::wiring::registry::MODULES;
 
 /// What the services of a process are built from.
@@ -74,6 +74,8 @@ pub struct Parts {
     pub clock: Arc<dyn Clock>,
     /// The cost of new password hashes; the recommended one when absent.
     pub password_cost: Option<PasswordCost>,
+    /// The cache of the process, in front of the shared one when there is one.
+    pub cache: Arc<dyn kampus_cache::Cache>,
     /// Where files keep their content; none in a process that does not open storage.
     pub storage: Option<Arc<dyn kampus_storage::Storage>>,
     /// The malware scanner uploads go through; none to keep them unscanned.
@@ -85,9 +87,15 @@ pub struct Parts {
 }
 
 impl Parts {
-    /// The parts of a process with the system clock.
+    /// The parts of a process with its ports and the system clock.
     #[must_use]
-    pub fn new(db: Database, site_url: String, secret_key: SecretKey, courier: Arc<dyn Courier>) -> Self {
+    pub fn new(
+        db: Database,
+        ports: &Ports,
+        site_url: String,
+        secret_key: SecretKey,
+        courier: Arc<dyn Courier>,
+    ) -> Self {
         Self {
             db,
             site_url,
@@ -96,10 +104,11 @@ impl Parts {
             courier,
             clock: Arc::new(SystemClock),
             password_cost: None,
-            storage: None,
-            scanner: None,
-            mailer: None,
-            pusher: None,
+            cache: ports.cache.clone(),
+            storage: ports.storage.clone(),
+            scanner: ports.scanner.clone(),
+            mailer: ports.mailer.clone(),
+            pusher: ports.pusher.clone(),
         }
     }
 }
@@ -177,9 +186,13 @@ fn identity(parts: &Parts, access: &Access, settings: &Settings) -> (Identity, O
 }
 
 impl Services {
-    /// Builds the services of the modules of this build.
-    #[must_use]
-    pub fn build(parts: Parts) -> Self {
+    /// Builds the services of the modules of this build: those the core composes together, and then those each module
+    /// registers itself, in dependency order, so a plugin finds every service of the core.
+    ///
+    /// # Errors
+    ///
+    /// The error of a module that cannot build its services.
+    pub fn build(parts: Parts) -> Result<Self> {
         let access = Access::new(parts.db.clone(), parts.clock.clone());
         let settings = Settings::new(parts.db.clone(), access.clone());
         let api_url = format!(
@@ -236,8 +249,10 @@ impl Services {
             .with_users(users.clone())
             .with_files(files.clone());
         let hasher = PasswordHasher::new(parts.password_cost.unwrap_or_default());
-        let tasks = Tasks::new(parts.db.clone());
-        let events = Events::new(parts.db.clone());
+        let context = ServiceContext::default()
+            .with(parts.db.clone())
+            .with(parts.clock.clone())
+            .with(parts.cache.clone());
         let enrol = Enrol::new(
             parts.db,
             access.clone(),
@@ -249,21 +264,18 @@ impl Services {
         .with_gate(Arc::new(kampus_progress::PrerequisiteGate::new(
             learning.progress.clone(),
         )));
-        let context = ServiceContext::default()
+        let context = context
             .with(access.clone())
             .with(identity.clone())
             .with(users)
             .with(courses)
             .with(enrol)
-            .with(tasks)
-            .with(events)
             .with(settings)
             .with(customise)
             .with(files)
             .with(learning.activities)
             .with(learning.records)
             .with(learning.progress)
-            .with(learning.calendar)
             .with(notify)
             .with(privacy)
             .with(HttpSettings {
@@ -271,26 +283,45 @@ impl Services {
                 site_url: parts.site_url,
                 client_url: parts.client_url,
             });
-        Self {
+        Ok(Self {
             access,
             identity,
-            context,
-        }
+            context: register(MODULES, context)?,
+        })
     }
 
-    /// The routes every module of the build declares, each under the name of its module, so the routes of
-    /// two modules never meet whatever they add.
+    /// The routes of every module of the build.
     pub fn routes(&self) -> axum::Router {
-        MODULES
-            .iter()
-            .fold(axum::Router::new(), |router, module| match module.routes {
-                Some(routes) => router.nest(&format!("/{}", module.name), routes(&self.context)),
-                None => router,
-            })
+        routes(MODULES, &self.context)
     }
 }
 
-/// The modules that build on courses: course modules and the grades, progress and calendar around them.
+/// The routes some modules declare, each under the name of its module, so the routes of two modules never meet
+/// whatever they add. Without services in the context they can be described, and answer nothing.
+pub fn routes(modules: &[&Module], context: &ServiceContext) -> axum::Router {
+    modules
+        .iter()
+        .fold(axum::Router::new(), |router, module| match module.routes {
+            Some(routes) => router.nest(&format!("/{}", module.name), routes(context)),
+            None => router,
+        })
+}
+
+/// The services of a context with those the modules register themselves, in their order.
+///
+/// # Errors
+///
+/// The error of a module that cannot build its services, with its name.
+pub fn register(modules: &[&Module], context: ServiceContext) -> Result<ServiceContext> {
+    modules
+        .iter()
+        .filter_map(|module| module.services.map(|services| (module.name, services)))
+        .try_fold(context, |context, (name, services)| {
+            services(context).map_err(|error| error.with_param("module", name))
+        })
+}
+
+/// The modules that build on courses: course modules and the grades and progress around them.
 struct Learning {
     /// Course modules.
     activities: kampus_activities::Activities,
@@ -298,8 +329,6 @@ struct Learning {
     records: kampus_records::Records,
     /// What people have done.
     progress: kampus_progress::Progress,
-    /// Entries and dates.
-    calendar: kampus_calendar::Calendar,
 }
 
 impl Learning {
@@ -324,13 +353,10 @@ impl Learning {
             users.clone(),
         )
         .with_modules(MODULES);
-        let calendar =
-            kampus_calendar::Calendar::new(db.clone(), access.clone(), courses.clone(), activities.clone());
         Self {
             activities,
             records,
             progress,
-            calendar,
         }
     }
 }

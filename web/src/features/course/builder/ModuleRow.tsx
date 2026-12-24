@@ -113,7 +113,7 @@ export function ModuleRow({ module, type, busy, onEdit, onCopy, onDelete, onUp, 
           {module.title}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          {type ? typeName(t, type) : module.type}
+          {typeName(t, type)}
         </Typography>
       </Stack>
       {hidden ? <StatusBadge label={t("builder.hidden")} tone="neutral" /> : null}

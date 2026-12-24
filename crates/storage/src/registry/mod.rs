@@ -34,35 +34,26 @@
 
 //! How adapters register in a build and how the configured one is opened.
 
-use crate::Storage;
+use std::sync::Arc;
+
 use kampus_common::Result;
 
-/// What an adapter returns while it opens.
-pub type Opening =
-    std::pin::Pin<Box<dyn std::future::Future<Output = Result<std::sync::Arc<dyn Storage>>> + Send>>;
+use crate::Storage;
 
-/// A storage adapter as it registers itself in a build: the URL schemes it serves and how it opens.
-#[derive(Debug, Clone, Copy)]
-pub struct Adapter {
-    /// What it says about itself; its name is `storage_<name>`.
-    pub manifest: kampus_common::component::Manifest,
-    /// The name of the adapter, for logs and errors.
-    pub name: &'static str,
-    /// The URL schemes it serves (`file`, `s3`).
-    pub schemes: &'static [&'static str],
-    /// Opens the adapter with its settings.
-    pub open: fn(kampus_common::AdapterSettings) -> Opening,
-}
+/// What an adapter returns while it opens.
+pub type Opening = kampus_common::adapter::Opening<dyn Storage>;
+
+/// A storage adapter as it registers itself in a build.
+pub type Adapter = kampus_common::adapter::Adapter<dyn Storage>;
 
 /// Opens the adapter, among those of the build, that serves the scheme of the settings' URL.
 ///
 /// # Errors
 ///
-/// A `validation` error when no adapter serves the scheme, or the adapter's own error when it cannot open.
+/// `validation` when no adapter serves the scheme, or the adapter's own error when it cannot open.
 pub async fn open(
     adapters: &[Adapter],
     settings: kampus_common::AdapterSettings,
-) -> Result<std::sync::Arc<dyn Storage>> {
-    let adapter = kampus_common::adapter::choose(adapters, |a| a.schemes, &settings, "storage")?;
-    (adapter.open)(settings).await
+) -> Result<Arc<dyn Storage>> {
+    kampus_common::adapter::open(adapters, settings, "storage").await
 }

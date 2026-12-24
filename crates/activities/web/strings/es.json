@@ -7,6 +7,7 @@
   "activities.file.type": "Archivo",
   "activities.material.term": "Material",
   "activities.module.manage.permission": "Añadir y modificar actividades",
-  "activities.page.content": "Contenido",
-  "activities.page.type": "Página"
+  "activities.name": "Actividades",
+  "activities.page.type": "Página",
+  "activities.setting.page.content": "Contenido"
 }

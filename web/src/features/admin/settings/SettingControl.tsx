@@ -53,12 +53,15 @@ import { SelectField } from "@kampus/ui";
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { RichTextEditor } from "../../editor/LazyRichTextEditor";
-import { optionName, settingName } from "../names";
-import { pluginName, unitOf } from "./format";
+import { componentName, optionName, settingName } from "../../../i18n/names";
+import { unitOf } from "./format";
 
 /** The most options shown side by side, and the longest name each may have; others are a list. */
 const SIDE_BY_SIDE = 3;
 const SHORT = 14;
+
+/** From how many characters a text that may have several lines is given room for them. */
+const LONG = 200;
 
 /** The props of `SettingControl`. */
 export interface SettingControlProps {
@@ -72,10 +75,12 @@ export interface SettingControlProps {
   readonly invalid: boolean;
   /** The codes of the installed plugins of each type, for a setting that chooses one. */
   readonly installed: Readonly<Record<string, readonly string[]>>;
+  /** Whether a long text may have several lines; the settings of a scope are of one, such as a list with commas. */
+  readonly lines?: boolean;
 }
 
 /** `<SettingControl setting={s} value={v} onChange={…} disabled={false} labelledBy="…" describedBy="…" invalid={false} />` */
-export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed }: SettingControlProps) {
+export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed, lines = false }: SettingControlProps) {
   const { t } = useI18n();
   const kind = setting.kind;
   const aria = { "aria-labelledby": labelledBy, "aria-describedby": describedBy };
@@ -92,14 +97,14 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
   if (kind.type === "plugin") {
     const codes = installed[kind.of] ?? [];
     const current = String(value ?? "");
-    const options = (codes.includes(current) || !current ? codes : [current, ...codes]).map((code) => ({ value: code, label: pluginName(t, code) }));
-    return <SelectField label={settingName(t, setting)} width="medium" labelHidden value={current} disabled={disabled} onChange={onChange} options={options} />;
+    const options = (codes.includes(current) || !current ? codes : [current, ...codes]).map((code) => ({ value: code, label: componentName(t, code) }));
+    return <SelectField label={settingName(t, setting.key, setting.summary)} width="medium" labelHidden value={current} disabled={disabled} onChange={onChange} options={options} />;
   }
   if (kind.type === "choice") {
     if (kind.options.length > SIDE_BY_SIDE || kind.options.some((option) => optionName(t, setting.key, option).length > SHORT)) {
       return (
         <SelectField
-          label={settingName(t, setting)}
+          label={settingName(t, setting.key, setting.summary)}
           width="medium"
           labelHidden
           value={String(value ?? "")}
@@ -145,16 +150,19 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
       />
     );
   }
-  if (kind.type === "rich_text") return <RichTextEditor value={typeof value === "string" ? value : ""} onChange={onChange} label={settingName(t, setting)} />;
+  if (kind.type === "rich_text") return <RichTextEditor value={typeof value === "string" ? value : ""} onChange={onChange} label={settingName(t, setting.key, setting.summary)} />;
+  const long = lines && kind.max > LONG;
   return (
     <OutlinedInput
       size="small"
+      multiline={long}
+      minRows={long ? 3 : undefined}
       value={typeof value === "string" ? value : ""}
       disabled={disabled}
       error={invalid}
       onChange={(event) => onChange(event.target.value)}
       inputProps={{ maxLength: kind.max, ...aria, "aria-invalid": invalid || undefined }}
-      sx={{ inlineSize: kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
+      sx={{ inlineSize: long ? "100%" : kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
     />
   );
 }

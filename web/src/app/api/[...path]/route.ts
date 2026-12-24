@@ -83,7 +83,9 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   let answer: Response;
   try {
     answer = await fetch(target, init);
-  } catch {
+  } catch (failure) {
+    // Whoever left is not a failure; the rest is told to who runs the site, without what was searched for.
+    if (!request.signal.aborted) console.error(`API unreachable: ${request.method} /api/${path.join("/")}:`, failure instanceof Error ? (failure.cause ?? failure) : failure);
     return Response.json(UNREACHABLE, { status: UNREACHABLE.status, headers: PROBLEM });
   }
   const out = new Headers();

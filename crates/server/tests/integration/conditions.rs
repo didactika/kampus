@@ -68,6 +68,18 @@ async fn restrict(site: &Site, who: &str, module: &str, conditions: Value) -> An
     .await
 }
 
+/// What someone must meet to open a course module.
+async fn requirements(site: &Site, who: &str, module: &str) -> Answer {
+    site.call(
+        Method::GET,
+        &format!("/api/v1/activities/course-modules/{module}/requirements"),
+        Some(who),
+        &[],
+        None,
+    )
+    .await
+}
+
 /// The course modules of a section as someone sees them, by title, with whether they may open each.
 async fn listed(site: &Site, who: &str, section: &str) -> Vec<(String, bool)> {
     let answer = site
@@ -207,6 +219,33 @@ async fn a_learner_opens_what_their_progress_and_grade_allow() {
         .await;
     assert_eq!(closed.body["available"], false);
     assert_eq!(closed.body["settings"], json!({}), "nothing of what it holds");
+    let early = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/progress/course-modules/{next}/views"),
+            Some(&lea),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(
+        early.status,
+        StatusCode::FORBIDDEN,
+        "what is closed is not completed"
+    );
+    let missed = requirements(&site, &lea, &next).await;
+    assert_eq!(missed.status, StatusCode::OK, "{}", missed.body);
+    assert_eq!(missed.body.as_array().unwrap().len(), 1);
+    assert_eq!(missed.body[0]["met"], false);
+    assert_eq!(missed.body[0]["children"][0]["kind"], "progress.state");
+    assert_eq!(missed.body[0]["children"][0]["params"]["module"], intro);
+    assert_eq!(missed.body[0]["children"][0]["met"], false);
+    assert_eq!(
+        requirements(&site, &lea, &bonus).await.status,
+        StatusCode::NOT_FOUND,
+        "what is hidden says nothing of itself"
+    );
+    assert_eq!(requirements(&site, &lea, &intro).await.body, json!([]));
     assert_eq!(
         listed(&site, &admin, &section).await.len(),
         3,
@@ -233,6 +272,7 @@ async fn a_learner_opens_what_their_progress_and_grade_allow() {
         listed(&site, &lea, &section).await,
         [entry("Intro", true), entry("Next", true), entry("Bonus", true)]
     );
+    assert_eq!(requirements(&site, &lea, &next).await.body[0]["met"], true);
 
     let refused = site
         .call(

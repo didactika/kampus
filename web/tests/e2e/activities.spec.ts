@@ -72,7 +72,7 @@ test("a page and a file of a course are opened from its content, and being seen 
     const file = await send(`/files/uploads/${upload.id}`, {});
     await send(`/activities/course-modules/${material.id}/file`, { file: file.id }, "put");
 
-    await page.goto(`/courses/${course}/modules/${text.id}`);
+    await page.goto(`/courses/${course}/activities/${text.id}`);
     await expect(page.getByRole("heading", { level: 1, name: `Reading ${stamp}` })).toBeVisible();
     await expect(page.getByRole("main").getByText("chapter one")).toBeVisible();
     await expect(page.locator("main script")).toHaveCount(0);
@@ -90,7 +90,7 @@ test("a page and a file of a course are opened from its content, and being seen 
     await page.goto(`/courses/${course}`);
     const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) });
     if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
-    await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/modules/${text.id}`);
+    await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
 
     // The section is given its own access in its editor, and it is taken away with its last condition.
     await page.goto(`/courses/${course}/content`);

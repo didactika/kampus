@@ -66,6 +66,7 @@ docker compose run --rm -it server install
 | `storage.s3_endpoint`, `s3_region`, `s3_access_key_id`, `s3_secret_access_key` | `KAMPUS_STORAGE_S3_…` | server, worker | with `s3://` | The S3-compatible store: endpoint (omit for AWS), region and credentials |
 | `storage.public_url` | `KAMPUS_STORAGE_PUBLIC_URL` | server, worker, web | none | The address browsers reach the S3 store at (`https://files.example.org`; in development `http://localhost:58333`). With it, links to content that cannot run (raster images, PDF, audio, video, plain text) are signed by the store and read from it directly, answered with the type, disposition and caching the API would set; active content, and every file without it or on `file://`, is served by the API. The store must apply the `response-content-type`, `response-content-disposition` and `response-cache-control` parameters of signed reads (AWS S3 and MinIO do; the development SeaweedFS applies only the type). The web image reads it too, to let pages show images and media from that address in their content security policy |
 | `cache.url` | `KAMPUS_CACHE_URL` | server, worker | in-process | `redis://`, `rediss://` or `valkey://`; without it only one instance may run |
+| `cache.max_entries` | `KAMPUS_CACHE_MAX_ENTRIES` | server, worker | `100000` | The entries the in-process cache holds at most |
 | `scan.url` | `KAMPUS_SCAN_URL` | server, worker | none | `clamd://host:port` (port 3310 when absent); every upload is scanned and infected content refused; without it uploads are kept unscanned |
 | `mail.url` | `KAMPUS_MAIL_URL` | worker | none | `smtp://host:port` in the clear, `smtp://host:port?tls=required` with STARTTLS, `smtps://host:port` over TLS; without it the email channel writes to the log what it would send |
 | `mail.from`, `username`, `password` | `KAMPUS_MAIL_…` | worker | `from` with `mail.url` | The sender of every message (`Kampus <no-reply@example.org>`), and the account to sign in to the server with, both or neither |
@@ -76,6 +77,8 @@ docker compose run --rm -it server install
 | `tenancy.base_domain` | `KAMPUS_TENANCY_BASE_DOMAIN` | all | with `multi` | The domain under which each campus has its own (`a.campuses.example.org`) |
 | `log.level` | `KAMPUS_LOG_LEVEL` | all | `info` | `error`, `warn`, `info`, `debug` or `trace` |
 | `log.format` | `KAMPUS_LOG_FORMAT` | all | `json` | `json` lines for collectors, or `text` |
+
+Besides its `url`, the section of a port (`storage`, `cache`, `scan`, `mail`, `push`) takes the options the adapters of the build declare, so an adapter brought from another repository is configured in the same way as those above: `<port>.<option>` in the file and `KAMPUS_<PORT>_<OPTION>` in the environment. An option no adapter declares is refused, and one the chosen adapter requires is asked for at start-up. `kampus-server reference` lists them.
 
 `KAMPUS_CONFIG_FILE` names another file; the container image reads `/etc/kampus/config.toml`. Mail, sessions, the task queue and search get their sections with the modules that use them.
 

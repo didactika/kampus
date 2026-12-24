@@ -42,11 +42,13 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::str::FromStr;
 
+use kampus_common::adapter::OptionKind;
 use kampus_common::{Error, FieldError, Result};
 use kampus_db::Prefix;
 use kampus_identity::SecretKey;
 
 use self::file::Values;
+use crate::wiring::adapters;
 
 /// The role a process takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,41 +161,30 @@ pub struct Config {
     /// How log lines are written.
     pub log_format: LogFormat,
     /// The file storage (`file:///path` or `s3://bucket/prefix`), for roles that handle files.
-    pub storage_url: Option<String>,
-    /// The options of the storage adapter (`s3_endpoint` …).
-    pub storage_options: BTreeMap<String, String>,
+    pub storage: PortConfig,
     /// The shared cache (`redis://`, `valkey://`); without it the cache is in-process and one instance runs.
-    pub cache_url: Option<String>,
+    pub cache: PortConfig,
     /// The malware scanner (`clamd://host:port`); without it uploads are kept unscanned.
-    pub scan_url: Option<String>,
+    pub scan: PortConfig,
     /// The mail server (`smtp://host:port`, `smtps://host:port`); without it mail is written to the log.
-    pub mail_url: Option<String>,
-    /// The options of the mail adapter (`from`, `username`, `password`).
-    pub mail_options: BTreeMap<String, String>,
+    pub mail: PortConfig,
     /// The push services of browsers (`webpush://`); without it push notifications are written to the log.
-    pub push_url: Option<String>,
-    /// The options of the push adapter (`vapid_private_key`, `subject`).
-    pub push_options: BTreeMap<String, String>,
+    pub push: PortConfig,
     /// The key that seals secrets, for roles that run the services.
     pub secret_key: Option<SecretKey>,
     /// How campuses are served.
     pub tenancy: Tenancy,
 }
 
-/// The options of the storage adapters that the configuration passes on.
-const STORAGE_OPTIONS: &[&str] = &[
-    "s3_endpoint",
-    "s3_region",
-    "s3_access_key_id",
-    "s3_secret_access_key",
-    "public_url",
-];
-
-/// The options of the mail adapters that the configuration passes on.
-const MAIL_OPTIONS: &[&str] = &["from", "username", "password"];
-
-/// The options of the push adapters that the configuration passes on.
-const PUSH_OPTIONS: &[&str] = &["vapid_private_key", "subject"];
+/// What the configuration says of a port: the URL that chooses its adapter, and the options the adapters of the build
+/// declare, whichever they are.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PortConfig {
+    /// The URL whose scheme chooses the adapter; none when the port is not configured.
+    pub url: Option<String>,
+    /// The options that are set, by name.
+    pub options: BTreeMap<String, String>,
+}
 
 /// Reads values by key, from the environment first, and gathers every problem.
 struct Reader<'a, F> {
@@ -303,60 +294,42 @@ impl<F: Fn(&str) -> Option<String>> Reader<'_, F> {
         (url, prefix, pool_size)
     }
 
-    /// The `[storage]` and `[cache]` sections.
-    fn storage(&mut self, runs_services: bool) -> (Option<String>, BTreeMap<String, String>, Option<String>) {
-        let url = self.value("storage.url");
-        if runs_services && url.is_none() {
-            self.fail("storage.url", "required");
-        }
-        let options: BTreeMap<String, String> = STORAGE_OPTIONS
-            .iter()
-            .filter_map(|option| {
-                self.value(&format!("storage.{option}"))
-                    .map(|v| ((*option).to_owned(), v))
-            })
-            .collect();
-        if options
-            .get("public_url")
-            .is_some_and(|url| !(url.starts_with("https://") || url.starts_with("http://")))
-        {
-            self.fail("storage.public_url", "url");
-        }
-        (url, options, self.value("cache.url"))
-    }
-
-    /// The `[mail]` section: a server needs the sender of its messages.
-    fn mail(&mut self) -> (Option<String>, BTreeMap<String, String>) {
-        let url = self.value("mail.url");
-        let options: BTreeMap<String, String> = MAIL_OPTIONS
-            .iter()
-            .filter_map(|option| {
-                self.value(&format!("mail.{option}"))
-                    .map(|v| ((*option).to_owned(), v))
-            })
-            .collect();
-        if url.is_some() && !options.contains_key("from") {
-            self.fail("mail.from", "required");
-        }
-        (url, options)
-    }
-
-    /// The `[push]` section: push services need the key and the subject of the installation.
-    fn push(&mut self) -> (Option<String>, BTreeMap<String, String>) {
-        let url = self.value("push.url");
-        let options: BTreeMap<String, String> = PUSH_OPTIONS
-            .iter()
-            .filter_map(|option| {
-                self.value(&format!("push.{option}"))
-                    .map(|v| ((*option).to_owned(), v))
-            })
-            .collect();
-        for required in PUSH_OPTIONS {
-            if url.is_some() && !options.contains_key(*required) {
-                self.fail(&format!("push.{required}"), "required");
+    /// The section of a port: its URL, and the options its adapters declare. The adapter that serves the URL says which
+    /// are necessary.
+    fn port(&mut self, port: &str) -> PortConfig {
+        let url = self.value(&format!("{port}.url"));
+        let scheme = url
+            .as_deref()
+            .and_then(|url| url.split_once("://"))
+            .map(|(scheme, _)| scheme.to_ascii_lowercase());
+        let mut options = BTreeMap::new();
+        for adapter in adapters::registrations().iter().filter(|a| a.port == port) {
+            let chosen = scheme.as_deref().is_some_and(|s| adapter.schemes.contains(&s));
+            for option in adapter.options {
+                let path = format!("{port}.{}", option.name);
+                match self.value(&path) {
+                    None if chosen && option.required => self.fail(&path, "required"),
+                    None => {}
+                    Some(value) => {
+                        let web = value.starts_with("https://") || value.starts_with("http://");
+                        if option.kind == OptionKind::Url && !web {
+                            self.fail(&path, "url");
+                        }
+                        options.insert(option.name.to_owned(), value);
+                    }
+                }
             }
         }
-        (url, options)
+        PortConfig { url, options }
+    }
+
+    /// The `[storage]` section, which roles that run the services need.
+    fn storage(&mut self, runs_services: bool) -> PortConfig {
+        let storage = self.port("storage");
+        if runs_services && storage.url.is_none() {
+            self.fail("storage.url", "required");
+        }
+        storage
     }
 
     /// The `[security]` and `[tenancy]` sections.
@@ -450,10 +423,11 @@ impl Config {
         let trusted_proxies = reader.trusted_proxies();
         let runs_services = matches!(role, Role::Server | Role::Worker | Role::All);
         let (database_url, database_prefix, database_pool_size) = reader.database();
-        let (storage_url, storage_options, cache_url) = reader.storage(runs_services);
-        let scan_url = reader.value("scan.url");
-        let (mail_url, mail_options) = reader.mail();
-        let (push_url, push_options) = reader.push();
+        let storage = reader.storage(runs_services);
+        let cache = reader.port("cache");
+        let scan = reader.port("scan");
+        let mail = reader.port("mail");
+        let push = reader.port("push");
         let (secret_key, tenancy) = reader.security(runs_services);
         let (log_level, log_format) = reader.log();
         if !reader.fields.is_empty() {
@@ -473,14 +447,11 @@ impl Config {
             trusted_proxies,
             log_level,
             log_format,
-            storage_url,
-            storage_options,
-            cache_url,
-            scan_url,
-            mail_url,
-            mail_options,
-            push_url,
-            push_options,
+            storage,
+            cache,
+            scan,
+            mail,
+            push,
             secret_key,
             tenancy,
         })
