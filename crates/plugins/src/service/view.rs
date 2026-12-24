@@ -407,6 +407,6 @@ fn is_told_by_campus(component: &str, key: &str) -> bool {
         return false;
     };
     ["name", "about"].contains(&key)
-        || ["setting.", "group.", "page."].iter().any(|p| key.starts_with(p))
+        || ["setting.", "choice.", "group.", "page."].iter().any(|p| key.starts_with(p))
         || [".permission", ".event", ".job"].iter().any(|s| key.ends_with(s))
 }

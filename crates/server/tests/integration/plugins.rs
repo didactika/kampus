@@ -173,7 +173,7 @@ pub(crate) fn packed(manifest: &str, guest: &Guest<'_>, key: Option<&PublisherKe
         ),
         (
             "strings/es.json".to_owned(),
-            json!({ format!("{own}.name"): "Registro" })
+            json!({ format!("{own}.name"): "Registro", format!("{own}.choice.mode.short"): "Breve" })
                 .to_string()
                 .into_bytes(),
         ),
