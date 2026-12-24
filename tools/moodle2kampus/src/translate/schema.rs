@@ -475,12 +475,31 @@ impl Translator<'_> {
         column
     }
 
+    /// The table of the plugin a field has the name of, with or without `id` after it, when no key says which one it is.
+    fn called(&self, source: &Source, field: &Field) -> Option<String> {
+        if field.length.is_some_and(|(length, _)| length < 9) {
+            return None;
+        }
+        let whole = field.name.as_str();
+        let short = whole.strip_suffix("id").map(|name| name.trim_end_matches('_'));
+        self.sources
+            .iter()
+            .filter(|other| other.name != source.name)
+            .find(|other| {
+                other.name == whole
+                    || short.is_some_and(|name| {
+                        !name.is_empty() && (other.name == name || self.table_name(&other.name) == name)
+                    })
+            })
+            .map(|other| other.name.clone())
+    }
+
     /// A column that names a row of another table; none when the field is not one.
     fn reference(&mut self, source: &Source, field: &Field) -> Option<Column> {
         if !matches!(field.kind.as_str(), "int" | "integer") {
             return None;
         }
-        let target = target(source, field);
+        let target = target(source, field).or_else(|| self.called(source, field));
         let looks = name::is_reference(&field.name) && field.length.is_none_or(|(l, _)| l >= 9);
         let whole = field
             .default

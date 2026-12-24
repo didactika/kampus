@@ -14,7 +14,9 @@
 
 //! The type of activity this plugin offers, with what each of its course modules keeps.
 
-use kampus_module::{ActivityKind, ActivityTypeDeclaration};
+use kampus_module::{ActivityKind, ActivityTypeDeclaration, CourseModuleHooks};
+
+use crate::db::kept::KEPT;
 
 /// The type of this plugin.
 pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
@@ -24,5 +26,14 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     icon: "assignment",
     features: &["copy"],
     settings: &[],
+    hooks: CourseModuleHooks {
+        created: Some(|change| KEPT.created(change)),
+        updated: Some(|change| KEPT.updated(change)),
+        copied: Some(|copy| KEPT.copied(copy)),
+        reset: Some(|reset| KEPT.reset(reset)),
+        export: Some(|export| KEPT.export(export)),
+        import: Some(|import| KEPT.import(import)),
+        ..CourseModuleHooks::NONE
+    },
     ..ActivityTypeDeclaration::EMPTY
 }];

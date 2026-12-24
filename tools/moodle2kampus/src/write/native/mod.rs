@@ -36,6 +36,7 @@
 
 mod api;
 mod declarations;
+mod kept;
 mod root;
 mod schema;
 mod service;
@@ -43,7 +44,7 @@ mod work;
 
 use super::text::doc;
 use super::{Files, Options, Written, notice, web};
-use crate::model::Model;
+use crate::model::{Model, Note};
 
 /// Writes the crate.
 pub(super) fn write(model: &Model, options: &Options) -> Written {
@@ -51,7 +52,10 @@ pub(super) fn write(model: &Model, options: &Options) -> Written {
         model,
         head: notice::marked(model, options, "//"),
         files: Files::default(),
+        hooks: None,
+        notes: Vec::new(),
     };
+    crate_files.hooks = kept::write(&mut crate_files);
     root::write(&mut crate_files, options);
     schema::write(&mut crate_files);
     declarations::write(&mut crate_files);
@@ -62,6 +66,7 @@ pub(super) fn write(model: &Model, options: &Options) -> Written {
     }
     let mut written = Written {
         plugin: crate_files.files,
+        notes: crate_files.notes,
         ..Written::default()
     };
     web::write(model, options, &mut written);
@@ -76,6 +81,10 @@ struct Crate<'m> {
     head: String,
     /// The files.
     files: Files,
+    /// The hooks of the type of an activity that keeps something of its own.
+    hooks: Option<String>,
+    /// What this form of plugin does another way or cannot do.
+    notes: Vec<Note>,
 }
 
 impl Crate<'_> {
