@@ -102,7 +102,7 @@ export function styleOf(file) {
  */
 export function packageOf(file, project = 'kampus', root = '.') {
   const parts = file.split('/');
-  if (parts[0] === 'crates') {
+  if (['crates', 'samples'].includes(parts[0])) {
     for (let depth = parts.length - 1; depth >= 2; depth -= 1) {
       const manifest = path.join(root, ...parts.slice(0, depth), 'Cargo.toml');
       const name = fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8').match(/^name\s*=\s*"([^"]+)"/m)?.[1] : null;

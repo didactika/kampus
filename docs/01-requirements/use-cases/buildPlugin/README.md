@@ -47,15 +47,17 @@ The SDK wraps the WIT worlds; a host test harness runs the plugin with an in-mem
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Scaffolds a plugin of a type | `kampus plugin new` creates the world, manifest and tests |
-| 2 | Implements and tests it | `kampus plugin test` runs it in the harness with limits (RN-208) |
+| 1 | Scaffolds a plugin of a type | `kampus plugin new` writes a plugin that works, with its manifest, texts and tests |
+| 2 | Implements and tests it | `kampus plugin test` runs its package in the harness with limits (RN-208) |
 | 3 | Packs it | `kampus plugin pack` builds the component, computes the digest and signs it (RN-203) |
 
 ## Alternative flows
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 2 | The plugin calls an interface it did not declare | The call fails in the harness, as in production (RN-204) | Failure |
+| A1 | 2 | The plugin uses an interface it did not declare | The harness does not load it and names what is missing, as a campus (RN-204) | Failure |
+| A2 | 3 | A campus would refuse the package | It is not written, and everything wrong with it is told | Failure |
+| A3 | 3 | There is no key | The package is not signed; only a campus for tests takes it (RN-203) | Success |
 
 ## Business rules
 

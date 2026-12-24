@@ -39,12 +39,14 @@ import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 import { change, expectAccessible, read, SOON, stamp, t } from "./support";
 
-test("every plugin is in one list, and is found by its name and its origin", async ({ page }) => {
+test("every plugin is with those of its type, and is found by its name and its origin", async ({ page }) => {
   await page.goto("/admin/plugins");
-  const list = page.getByRole("list", { name: t("plugins.admin.list"), exact: true });
-  await expect(list.getByRole("link", { name: t("widget_text.name"), exact: true })).toBeVisible();
+  const widgets = page.getByRole("list", { name: t("plugins.types.widget"), exact: true });
+  const list = page.getByRole("list", { name: t("plugins.types.outline"), exact: true });
+  await expect(widgets.getByRole("link", { name: t("widget_text.name"), exact: true })).toBeVisible();
   await page.getByRole("searchbox", { name: t("plugins.admin.search") }).fill(t("outline_sections.about"));
-  await expect(list.getByRole("listitem")).toHaveCount(1, SOON);
+  await expect(widgets).toHaveCount(0, SOON);
+  await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(page).toHaveURL(/\?q=/);
 
   await list.getByRole("link").click();

@@ -186,6 +186,8 @@ jobs:
             ~/.cargo/git
             target
           key: test-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Add the target installable plugins are compiled to
+        run: rustup target add wasm32-unknown-unknown
       - name: Start an S3-compatible store with the test bucket
         run: |
           docker run -d --name s3 -p 8333:8333 -v "$PWD/tools/dev/s3/s3.json:/etc/seaweedfs/s3.json:ro" chrislusf/seaweedfs:4.54 server -s3 -dir=/data -master.volumeSizeLimitMB=64 -s3.config=/etc/seaweedfs/s3.json

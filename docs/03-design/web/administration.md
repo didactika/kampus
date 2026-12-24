@@ -25,7 +25,7 @@ A tab shows only the pages the person may open: each page names the permissions 
 | People | Accounts (accounts, system groups); joining and signing in (access methods, their settings); permissions (roles, check access) |
 | Courses | Courses and catalogue (categories and courses, catalogue, custom fields); how courses work (the settings of courses, activities, enrolment and progress) |
 | Grades | Grading (scales and letters, the settings of the grades) |
-| Plugins | Every plugin of the campus, the publishers whose packages it accepts, and the settings of each plugin |
+| Plugins | Every plugin of the campus, with those of its type, the publishers whose packages it accepts, and the settings of each plugin |
 | Appearance | Look and navigation (theme, menus, page templates, their settings) |
 | System | Work of the platform (background tasks, scheduled tasks, what could not be done); settings of the platform (files and what supports the campus) |
 | Reports | Activity log |
