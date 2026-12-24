@@ -38,7 +38,7 @@ The type has the code of its plugin. A plugin with several types is several plug
 
 ## The page of an activity
 
-`/courses/{course}/activities/{module}` is the same for every type. The content of the course links to it, and so may anything that knows the course module. It shows, in order: the way back to the course, the title with the icon and the name of the type, the state of the person and the dates and limits **as they apply to them** (with their exceptions), the view of the type, and the activities before and after in the order of the content.
+`/courses/{course}/activities/{module}` is the same for every type. The content of the course links to it, and so may anything that knows the course module. Around it are the head, the tabs and the index of the course. It shows, in order: the title with the icon and the name of the type, the tabs of the activity, the state of the person and the dates and limits **as they apply to them** (with their exceptions), the view of the type, and the activities before and after in the order of the content.
 
 - Whoever does not see the course module, because it is hidden or its conditions hide it, finds no page.
 - Whoever sees it and may not open it yet reads what they still need, condition by condition, from `GET /api/v1/activities/course-modules/{id}/requirements`. The view of the type is not rendered, and the API keeps its settings from them.
@@ -72,7 +72,7 @@ export const activity: ActivityPlugin = {
 - The pages are offered once the person may open the activity; before that there is only what they still need.
 - `activityHref(course, module, page)` gives their address, on the server and in the browser.
 - A page that fails says so in its place, as the view does, and the tabs stay.
-- The settings of the activity, its permissions and its exceptions are pages of the client: a plugin declares its settings and never draws a page for them.
+- The settings of the activity, its permissions, its exceptions and the grades given in it are pages of the client: a plugin declares its settings and never draws a page for them. The settings are a tab for whoever manages activities; the others are under *More*. The exceptions are offered when the type declares `exceptions` among its features and the activity sets a date, a time limit or a number of attempts; the grades, when it has a grade record.
 
 A type of condition a plugin adds is told to people by the text `<kind>.condition`, filled in with the parameters of the condition.
 
