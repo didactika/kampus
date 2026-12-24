@@ -15,22 +15,22 @@ The administration lives at `/admin`. The main bar of the campus shows **Adminis
 
 ## How it is organised
 
-A side panel holds a search and the map of the administration; the page open is beside it. On a narrow screen the panel opens from a button above the page.
+Above every page are the name of the administration, a search and its **tabs**. A tab is a page of links (`/admin?tab=<tab>`) in **groups**, with a line that says what each page is for. A page inside a tab keeps it open and says over its title the tab and the group it is in. On a narrow screen the tabs that do not fit go into the menu at their end.
 
-The map is a list of **areas**, each with its **pages**. An area shows only the pages the person may open, and an area without any is not shown: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`).
+A tab shows only the pages the person may open: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`). A group without any page is not shown, and neither is a tab without any group, so *Plugins* appears once a plugin has something to set. The settings of each module go to the group of what they are about; those of a module the client does not know, which is a plugin, go to *Plugins*.
 
-| Area | Pages |
+| Tab | Groups and pages |
 | --- | --- |
-| Overview | What needs attention (a task or a reaction that failed), and the areas, each with its pages |
-| People | Accounts (list, creation with a password or invitation, account page), access methods, system groups, service accounts |
-| Courses | Categories and courses (the tree, and the settings of each course), course requests |
-| Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
-| Settings | One page per module that declares settings |
-| Appearance | Theme, menus, terminology, languages, features, custom fields, the home of the campus |
-| Communication | Notification channels and templates |
-| Privacy | Policies, retention, requests |
-| Automation | Rules, packages |
-| System | Activity log, background tasks, scheduled tasks, what could not be done |
+| General | The campus (features, languages, terminology); communication (notifications and their settings); privacy (requests, policies, retention, legal holds, its settings); automation (rules, packages) |
+| People | Accounts (accounts, system groups); joining and signing in (access methods, their settings); permissions (roles, check access) |
+| Courses | Courses and catalogue (categories and courses, catalogue, custom fields); how courses work (the settings of courses, activities, enrolment and progress) |
+| Grades | Grading (scales and letters, the settings of the grades) |
+| Plugins | The settings of each plugin |
+| Appearance | Look and navigation (theme, menus, page templates, their settings) |
+| System | Work of the platform (background tasks, scheduled tasks, what could not be done); settings of the platform (files and what supports the campus) |
+| Reports | Activity log |
+
+The first tab the person has opens when none is asked for, and tells what needs attention: a task or a reaction that failed.
 
 The search finds pages by their name and settings by their name, their help and their key, and leads to the setting itself on its page.
 
