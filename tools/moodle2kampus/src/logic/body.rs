@@ -42,7 +42,7 @@ use super::condition::{Asked, Test};
 use super::out::{Out, awaits, ends, may_fail, uses};
 use super::value::{Code, Fixed, How, Ty, fit};
 use crate::model::name;
-use crate::php::{Block, ClassDecl, Expr, ExprKind, If, Stmt, StmtKind, expressions};
+use crate::php::{Block, ClassDecl, Expr, ExprKind, If, Part, Stmt, StmtKind, expressions};
 
 /// Why a function is not written further, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -617,10 +617,14 @@ impl<'b, 'm> Body<'b, 'm> {
                 .text_key(key)
                 .unwrap_or_else(|| format!("{component}.{}", name::snake(key))),
             Some(key) => format!("{component}.{}", name::snake(key)),
-            None => format!(
-                "{component}.{}",
-                name::snake(short.trim_end_matches("_exception"))
-            ),
+            None => {
+                let said = arguments
+                    .first()
+                    .and_then(|a| opening(&a.value))
+                    .and_then(sentence);
+                let said = said.unwrap_or_else(|| name::snake(short.trim_end_matches("_exception")));
+                format!("{component}.{said}")
+            }
         };
         let (kind, rest) = match short {
             "invalid_parameter_exception" => ("validation", ", Vec::new()"),
@@ -1431,4 +1435,29 @@ fn breaks_inside(statement: &Stmt) -> bool {
         StmtKind::Block(inside) => inside.iter().any(breaks_inside),
         _ => false,
     }
+}
+
+/// How a text starts, as far as it is fixed.
+fn opening(e: &Expr) -> Option<&str> {
+    match &e.kind {
+        ExprKind::Text(text) => Some(text),
+        ExprKind::Binary(operator, left, _) if operator == "." => opening(left),
+        ExprKind::Template(parts) => parts.first().and_then(|part| match part {
+            Part::Text(text) => Some(text.as_str()),
+            Part::Value(_) => None,
+        }),
+        _ => None,
+    }
+}
+
+/// The code of an error from its sentence: its first words; none when it is not one.
+fn sentence(text: &str) -> Option<String> {
+    let words: Vec<String> = text
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .take(6)
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let starts = words.first()?.starts_with(|c: char| c.is_ascii_alphabetic());
+    (starts && words.len() > 1).then(|| words.join("_"))
 }

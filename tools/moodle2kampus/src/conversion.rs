@@ -43,7 +43,8 @@ use crate::model::Model;
 use crate::report::{self, Report};
 use crate::source::{Limits, Source};
 use crate::translate;
-use crate::write::{self, Files, Written};
+use crate::work;
+use crate::write::{self, Files, Form, Written};
 
 /// The folder of the converted plugin, inside the one of the conversion.
 pub const PLUGIN: &str = "plugin";
@@ -71,6 +72,8 @@ pub struct Conversion {
     pub written: Written,
     /// What was converted and what is left.
     pub report: Report,
+    /// The packages of work: one for each function of a native plugin that waits for somebody.
+    pub work: Files,
 }
 
 /// Converts a plugin from its folder or its zip.
@@ -91,11 +94,16 @@ pub fn convert(plugin: &Path, options: &Options) -> Result<Conversion> {
         options.write.form,
         &options.write.date,
     );
+    let work = match options.write.form {
+        Form::Native => work::packages(&parsed, &analysis, &model, &written.plugin)?,
+        Form::Installable => Files::default(),
+    };
     Ok(Conversion {
         analysis,
         model,
         written,
         report,
+        work,
     })
 }
 
@@ -114,7 +122,7 @@ impl Conversion {
         Ok(files)
     }
 
-    /// Writes the plugin, what goes beside it and the report in a folder, and answers the folder of the plugin.
+    /// Writes the plugin, what goes beside it, the report and the packages of work in a folder, and answers the folder of the plugin.
     ///
     /// # Errors
     ///
@@ -130,6 +138,7 @@ impl Conversion {
         self.written.plugin.save(&plugin)?;
         self.written.beside.save(out)?;
         self.reports()?.save(&out.join(REPORT))?;
+        self.work.save(&out.join(work::WORK))?;
         Ok(plugin)
     }
 }

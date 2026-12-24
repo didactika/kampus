@@ -50,7 +50,7 @@ A function calls another one of the plugin by its signature. One that is not who
 
 ## What stops a function
 
-A statement of SQL written by hand, a table of the platform, something of the platform without an equal, the page and the session, an object with a state of its own, a record without a type, a function given to another one, an `isset` over what is not known, a division, and a comparison of values of different types. The report says which one for each function, and how many stop for each reason.
+A statement of SQL written by hand, whole or a part of it kept in a text, a method that a class extending this one has too, because which one runs depends on the object, a table of the platform, something of the platform without an equal, the page and the session, an object with a state of its own, a record without a type, a function given to another one, an `isset` over what is not known, a division, and a comparison of values of different types. The report says which one for each function, and how many stop for each reason.
 
 ## Values that change on the way
 

@@ -284,6 +284,32 @@ fn apart(name: String, class: &str, taken: impl Fn(&str) -> bool) -> String {
     unique
 }
 
+/// Tells of the other plugins: those it carries in its folders and those it needs.
+fn others(context: &mut Context<'_>) {
+    for other in &context.parsed.source.carried {
+        context.notes.push(Note::to_do(
+            &other.folder,
+            0,
+            format!(
+                "This folder has another plugin, {}: convert it on its own.",
+                other.component
+            ),
+        ));
+    }
+    for dependency in &context.analysis.plugin.dependencies {
+        context.notes.push(Note {
+            state: NoteState::Do,
+            file: "version.php".to_owned(),
+            line: 0,
+            text: format!(
+                "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
+                dependency.component
+            ),
+            list: Vec::new(),
+        });
+    }
+}
+
 /// Who the converted plugin is.
 fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
     let plugin = &context.analysis.plugin;
@@ -328,19 +354,9 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
         })
         .filter(|s| s.chars().count() <= 200)
         .unwrap_or_else(|| title.clone());
-    texts.name(about.unwrap_or(""), "about", &summary);
-    for dependency in &plugin.dependencies {
-        context.notes.push(Note {
-            state: NoteState::Do,
-            file: "version.php".to_owned(),
-            line: 0,
-            text: format!(
-                "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
-                dependency.component
-            ),
-            list: Vec::new(),
-        });
-    }
+    let same = if summary == title { title_key } else { "" };
+    texts.name(about.unwrap_or(same), "about", &summary);
+    others(context);
     let license = plugin.license.clone().unwrap_or_else(|| {
         context.notes.push(Note::to_do(
             "version.php",
