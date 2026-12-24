@@ -201,7 +201,8 @@ async fn what_is_taken_out_is_brought_in_with_who_ticked_it_when_they_come() {
             .await
             .unwrap();
         let mut after = None;
-        while people {
+        let mut more = people;
+        while more {
             let part = s
                 .activities
                 .export_people(
@@ -223,9 +224,7 @@ async fn what_is_taken_out_is_brought_in_with_who_ticked_it_when_they_come() {
                 .await
                 .unwrap();
             after = part.next;
-            if after.is_none() {
-                break;
-            }
+            more = after.is_some();
         }
         assert_eq!(
             s.checklist(brought.id).await,

@@ -41,7 +41,9 @@ use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{ModuleFields, Target, Values};
 use kampus_common::{ErrorKind, Timestamp};
 use kampus_courses::{GroupFields, GroupVisibility, Place, Visibility};
-use kampus_module::{ActivityKind, ActivitySetting, ActivityTypeDeclaration, Module, ValueKind};
+use kampus_module::{
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Module, ValueKind,
+};
 use serde_json::json;
 
 use crate::rules::{World, world};
@@ -86,6 +88,7 @@ pub(crate) static QUIZ_MODULE: Module = Module {
         ],
         ..ActivityTypeDeclaration::EMPTY
     }],
+    course_modules: CourseModuleHooks::NONE,
     ..kampus_activities::MODULE
 };
 
