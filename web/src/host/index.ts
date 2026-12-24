@@ -55,7 +55,7 @@ export { currentAccount, currentName } from "../features/session/current-account
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
 export { listSizes } from "../features/lists/list-sizes";
-export { CourseCatalogue } from "../features/courses/CourseCatalogue";
+export { CourseCatalogue } from "../features/courses/LazyCourseCatalogue";
 export { CourseOutline } from "../features/course/CourseOutline";
 export { CalendarCard, GradesCard, ProgressCard, SummaryCard } from "../features/course/CourseCards";
 export { gradeText, type Showing } from "../features/course/grades/show";

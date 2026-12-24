@@ -69,7 +69,7 @@ import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useSettled } from "../../shell/useRead";
 import { courseHome } from "../../view-as/place";
-import { ViewAsDialog } from "../../view-as/ViewAsDialog";
+import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
 import { EnrolDialog } from "./EnrolDialog";
 import { EVERYONE, type InstanceView, type ParticipantView, peopleAddress, type PeoplePage } from "./types";
 

@@ -48,7 +48,8 @@ import type { CourseWithOwners, Layout, Placement } from "../../../../../api/typ
 import { courseData, listed } from "../../../../../features/course/course-data";
 import { ContentEditor } from "../../../../../features/course/builder/ContentEditor";
 import { editorData } from "../../../../../features/course/builder/editor-data";
-import { type Door, CourseDoor } from "../../../../../features/course/CourseDoor";
+import type { Door } from "../../../../../features/course/CourseDoor";
+import { CourseDoor } from "../../../../../features/course/LazyCourseDoor";
 import { CourseCover } from "../../../../../features/course/CourseCover";
 import { STANDARD_GRID } from "../../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../../features/layouts/ArrangedPage";

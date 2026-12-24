@@ -56,7 +56,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { stateTone } from "../../admin/courses/words";
 import { WithinFrame } from "../../shell/WithinFrame";
 import { categoryHome, courseHome } from "../../view-as/place";
-import { ViewAsDialog } from "../../view-as/ViewAsDialog";
+import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
 import { IndexButton } from "./IndexState";
 import { courseHref, type CoursePlaces, READING, placeOf } from "./tabs";
 
