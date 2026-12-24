@@ -174,10 +174,12 @@ kampus_sdk::widget!(Greeting);
 | Command | What it does |
 | --- | --- |
 | `kampus plugin new <type> <name>` | Writes a plugin that works: the sample of the type under another name |
-| `kampus plugin test` | Runs its tests |
-| `kampus plugin pack [--key <file>]` | Builds the component and makes the package, signed with a key |
+| `kampus plugin test [folder] [-- <name>]` | Runs its tests, or those with a name |
+| `kampus plugin pack [folder] [--key <file>]` | Builds the component and makes the package, signed with a key |
 | `kampus plugin key <file>` | Makes the key of a publisher and says the public one |
 | `kampus plugin show <package>` | Says what a package is and what it asks for |
+
+The tool is compiled from the repository with `cargo install`, or comes in an image that is built with one command from [`tools/kampus/Dockerfile`](../../../tools/kampus/Dockerfile): it carries the compiler, the SDK of that release and everything a new plugin is built with, so whoever has Docker needs nothing else, and the tests take seconds from the first time, without a network.
 
 The tests run the package itself, built and read back as a campus does, in its engine and within its limits, on a campus in memory (`kampus_sdk_tools::Campus`): a test makes people, courses, permissions and settings, looks and acts as one of them, tells the plugin of events, runs its jobs, and reads its tables. What the harness does not imitate is the database, whose order of texts differs, and the rest of the campus.
 

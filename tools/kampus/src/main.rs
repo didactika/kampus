@@ -76,6 +76,9 @@ enum Work {
         /// The folder of the plugin.
         #[arg(default_value = ".")]
         folder: PathBuf,
+        /// Only the tests whose name has this in it, and what else the tests take, after `--`.
+        #[arg(last = true)]
+        only: Vec<String>,
     },
     /// Makes the package a campus installs.
     Pack {
@@ -139,7 +142,7 @@ fn main() -> ExitCode {
     } = Arguments::parse();
     let said = match work {
         Work::New(start) => new(start),
-        Work::Test { folder } => test(&folder),
+        Work::Test { folder, only } => test(&folder, &only),
         Work::Pack { folder, key, out } => pack(&folder, key.as_deref(), out),
         Work::Key { file } => key(&file),
         Work::Show { package } => show(&package),
@@ -200,10 +203,11 @@ fn titled(name: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
-/// Runs the tests of a plugin.
-fn test(folder: &Path) -> Said {
+/// Runs the tests of a plugin, or those that are named.
+fn test(folder: &Path, only: &[String]) -> Said {
     let status = Command::new("cargo")
         .arg("test")
+        .args(only)
         .current_dir(folder)
         .status()
         .map_err(|error| format!("cargo: {error}"))?;

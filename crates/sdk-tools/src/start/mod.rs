@@ -91,6 +91,9 @@ const SAMPLES: &[Sample] = &[
     Sample(PluginType::Local, "suggestions", sample!("local_suggestions")),
 ];
 
+/// The versions Kampus is tested with, which a new plugin starts from; cargo takes out those it does not use.
+const LOCK: &str = include_str!("../../../../Cargo.lock");
+
 /// Where a plugin takes `kampus-sdk` from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
@@ -177,6 +180,7 @@ impl New {
             }
         }
         files.push(("Cargo.toml".to_owned(), self.cargo()));
+        files.push(("Cargo.lock".to_owned(), LOCK.to_owned()));
         files.push(("rustfmt.toml".to_owned(), "max_width = 110\n".to_owned()));
         files.push((".gitignore".to_owned(), "/target\n*.key\n*.kplugin\n".to_owned()));
         files.push(("README.md".to_owned(), self.readme()));
@@ -262,6 +266,9 @@ publish = false
 crate-type = ["cdylib"]
 test = false
 doctest = false
+
+[[test]]
+name = "plugin"
 
 [dependencies]
 kampus-sdk = {}

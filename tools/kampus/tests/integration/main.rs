@@ -73,11 +73,6 @@ fn a_new_plugin_becomes_a_signed_package() {
         folder,
         &["new", "local", "notes", "--title", "Notes", "--kampus", near],
     ));
-    std::fs::copy(
-        repository.join("Cargo.lock"),
-        folder.join("local_notes/Cargo.lock"),
-    )
-    .unwrap();
 
     let made = said(&kampus(folder, &["key", "publisher.key"]));
     assert!(made.contains("The public key"));
