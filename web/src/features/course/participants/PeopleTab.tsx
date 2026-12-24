@@ -87,7 +87,7 @@ export interface PeopleTabProps {
 
 /** `<PeopleTab campus={campus} course={course} people={{ address, page }} instances={instances} viewable={roles} visits />` */
 export function PeopleTab({ campus, course, people, instances, viewable, visits }: PeopleTabProps) {
-  const { t, calendarDay: when, relative, date } = useI18n();
+  const { t, calendarDay: when, relative, day } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [asked, ask] = useAddress(EVERYONE);
@@ -110,7 +110,7 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
 
   function lastOf(account: string): string {
     const at = seen?.at.get(account);
-    return at ? relative(at) : t("participants.last.none", { date: date(seen?.since ?? "") });
+    return at ? relative(at) : t("participants.last.none", { date: day(seen?.since ?? "") });
   }
 
   async function change(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
@@ -187,6 +187,12 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     {p.name}
                   </Typography>
+                  {/* A narrow screen has no room for the column, so it is told under the name. */}
+                  {visits && seen ? (
+                    <Typography variant="caption" color="text.secondary" component="p" sx={{ display: { sm: "none" } }} suppressHydrationWarning>
+                      {seen.at.has(p.account) ? t("participants.last.at", { when: lastOf(p.account) }) : lastOf(p.account)}
+                    </Typography>
+                  ) : null}
                 </TableCell>
                 <TableCell>{names.get(p.instance) ?? ""}</TableCell>
                 <TableCell>
