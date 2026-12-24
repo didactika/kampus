@@ -2637,7 +2637,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "plugins.admin.remove": "Remove",
   "plugins.admin.remove.confirm": "Write {name} to confirm",
   "plugins.admin.remove.empty": "It keeps no data.",
-  "plugins.admin.remove.forever": "This cannot be undone. To stop it and keep its data, disable it instead.",
+  "plugins.admin.remove.forever": "This cannot be undone. To stop it without losing anything, disable it instead.",
   "plugins.admin.remove.left": "Delete what the installed one kept",
   "plugins.admin.remove.lost": "Its data ({size}) and its files ({files}) will be deleted.",
   "plugins.admin.remove.title": "Remove {name}?",

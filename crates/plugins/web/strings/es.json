@@ -45,7 +45,7 @@
   "plugins.admin.remove": "Quitar",
   "plugins.admin.remove.confirm": "Escriba {name} para confirmar",
   "plugins.admin.remove.empty": "No guarda datos.",
-  "plugins.admin.remove.forever": "No se puede deshacer. Para detenerlo y conservar sus datos, deshabilítelo.",
+  "plugins.admin.remove.forever": "No se puede deshacer. Para detenerlo sin perder nada, deshabilítelo.",
   "plugins.admin.remove.left": "Eliminar lo que guardaba el instalado",
   "plugins.admin.remove.lost": "Se eliminarán sus datos ({size}) y sus archivos ({files}).",
   "plugins.admin.remove.title": "¿Desea quitar {name}?",
