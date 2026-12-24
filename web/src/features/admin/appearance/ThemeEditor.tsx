@@ -70,8 +70,8 @@ const CHOICES: Readonly<Record<string, readonly string[]>> = {
 const PIXELS: Readonly<Record<string, readonly [number, number]>> = { font_size: [12, 24], radius: [0, 28] };
 
 /** The text colour that reads on a background: dark on light colours, white on dark ones (WCAG relative luminance). */
-function readable(hex: string | undefined): string {
-  const value = /^#[0-9a-f]{6}$/i.test(hex ?? "") ? hex! : "#000000";
+function readable(hex: string): string {
+  const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000";
   const channel = (i: number) => {
     const c = parseInt(value.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -80,11 +80,14 @@ function readable(hex: string | undefined): string {
   return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "#111827" : "#ffffff";
 }
 
+/** The values of a theme by token: colours, families and words are texts, pixels are numbers. */
+type Tokens = Readonly<Record<string, string | number>>;
+
 /** The props of `ThemeEditor`. */
 export interface ThemeEditorProps {
   readonly scope: string;
   /** Every token with the value that applies. */
-  readonly tokens: Readonly<Record<string, string>>;
+  readonly tokens: Tokens;
   /** Whether the campus sets anything of its own. */
   readonly own: boolean;
 }
@@ -96,7 +99,8 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
   const { draft: values, change, dirty, discard, settle } = useDraft(tokens);
   const changed = useMemo(() => Object.keys(values).filter((k) => values[k] !== tokens[k]), [values, tokens]);
   const guard = useLeaveGuard(dirty);
-  const set = (name: string, value: string) => change((current) => ({ ...current, [name]: value }));
+  const text = (name: string) => String(values[name] ?? "");
+  const set = (name: string, value: string | number) => change((current) => ({ ...current, [name]: value }));
 
   const save = () =>
     run(
@@ -164,7 +168,7 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
                   <Box
                     component="input"
                     type="color"
-                    value={values[name] ?? "#000000"}
+                    value={text(name) || "#000000"}
                     aria-label={t(`admin.theme.token.${name}`)}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => set(name, event.target.value)}
                     sx={{ inlineSize: 36, blockSize: 36, p: 0, border: 0, borderRadius: "var(--k-shape-borderRadius)", cursor: "pointer", bgcolor: "transparent" }}
@@ -183,8 +187,8 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
           </SectionCard>
           <SectionCard title={t("admin.theme.type")}>
             <Stack spacing={2}>
-              <TextField label={t("admin.theme.token.font_family")} hint={t("admin.theme.font.hint")} width="long" value={values["font_family"] ?? ""} onChange={(event) => set("font_family", event.target.value)} />
-              <TextField label={t("admin.theme.token.font_family_brand")} width="long" value={values["font_family_brand"] ?? ""} onChange={(event) => set("font_family_brand", event.target.value)} />
+              <TextField label={t("admin.theme.token.font_family")} hint={t("admin.theme.font.hint")} width="long" value={text("font_family")} onChange={(event) => set("font_family", event.target.value)} />
+              <TextField label={t("admin.theme.token.font_family_brand")} width="long" value={text("font_family_brand")} onChange={(event) => set("font_family_brand", event.target.value)} />
             </Stack>
           </SectionCard>
           <SectionCard title={t("admin.theme.shape")}>
@@ -198,7 +202,7 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
                   value={values[name] ?? ""}
                   inputProps={{ min, max }}
                   hint={t("admin.range", { min, max })}
-                  onChange={(event) => set(name, event.target.value)}
+                  onChange={(event) => set(name, event.target.value === "" ? "" : Number(event.target.value))}
                 />,
               ),
             )}
@@ -207,14 +211,14 @@ export function ThemeEditor({ scope, tokens, own }: ThemeEditorProps) {
         </Stack>
         <Box sx={{ position: { lg: "sticky" }, top: { lg: 96 } }}>
           <SectionCard title={t("admin.theme.preview")}>
-            <Stack spacing={1.5} sx={{ fontFamily: values["font_family"], fontSize: `${values["font_size"] ?? 16}px` }}>
-              <Box sx={{ p: 2, color: readable(values["primary"]), borderRadius: `${values["radius"] ?? 12}px`, bgcolor: values["primary"] }}>
-                <Typography sx={{ fontFamily: values["font_family_brand"], fontWeight: 700, fontSize: "1.25em" }}>{t("app.name")}</Typography>
+            <Stack spacing={1.5} sx={{ fontFamily: text("font_family") || undefined, fontSize: `${values["font_size"] ?? 16}px` }}>
+              <Box sx={{ p: 2, color: readable(text("primary")), borderRadius: `${values["radius"] ?? 12}px`, bgcolor: text("primary") }}>
+                <Typography sx={{ fontFamily: text("font_family_brand") || undefined, fontWeight: 700, fontSize: "1.25em" }}>{t("app.name")}</Typography>
                 <Typography sx={{ fontSize: "0.85em" }}>{t("admin.theme.preview.lead")}</Typography>
               </Box>
               <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
                 {COLOURS.slice(0, 4).map((name) => (
-                  <Box key={name} sx={{ px: 1.5, py: 0.75, borderRadius: `${values["radius"] ?? 12}px`, bgcolor: values[name], color: readable(values[name]), fontSize: "0.85em", fontWeight: 600 }}>
+                  <Box key={name} sx={{ px: 1.5, py: 0.75, borderRadius: `${values["radius"] ?? 12}px`, bgcolor: text(name), color: readable(text(name)), fontSize: "0.85em", fontWeight: 600 }}>
                     {t(`admin.theme.token.${name}`)}
                   </Box>
                 ))}
