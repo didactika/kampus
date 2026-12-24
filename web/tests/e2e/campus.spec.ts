@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { expectAccessible, tAccount as t } from "./support";
+import { change, enrol, expectAccessible, firstCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -680,72 +680,44 @@ test("a criterion is added to what completes a course and saved, and the course 
   expect((await read()).criteria.some((c) => c.kind === "date" && Boolean(c.on_or_after?.startsWith(date)))).toBe(true);
 });
 
-test("a teacher decides the state of a person in an activity and removes the decision, and the person marks it done and takes the mark back", async ({ page, undo }) => {
-  // Every wait is bounded well under the time of the test, so what the test made is always taken away.
+test("a teacher decides the state of a person in an activity and removes the decision, and the person marks it done and takes the mark back", async ({ page, undo, person }) => {
   test.setTimeout(180_000);
-  const soon = { timeout: 12_000 };
-  const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
-  const course = page.url().split("/courses/")[1]!;
-  const sections = (await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as { readonly id: string }[];
-  test.skip(!sections.length, "the course has no section");
-  const stamp = Date.now().toString(36);
-  let activity: { readonly id: string; readonly title: string } | null = null;
-  let way: { readonly id: string } | null = null;
-  undo(async () => {
-    if (activity) {
-      await page.request.delete(`/api/v1/activities/course-modules/${activity.id}`, { headers: { "X-Kampus": "1" } });
-      await page.request.delete(`/api/v1/activities/course-modules/${activity.id}/bin`, { headers: { "X-Kampus": "1" } });
-    }
-    if (way) {
-      const fresh = (await (await page.request.get(`/api/v1/enrol/enrolment-instances/${way.id}`)).json()) as { readonly version: number };
-      await page.request.delete(`/api/v1/enrol/enrolment-instances/${way.id}`, { headers: { "X-Kampus": "1", "If-Match": `"${fresh.version}"` } });
-    }
-  });
+  const [section] = await read<readonly { readonly id: string }[]>(page, `/courses/courses/${course}/sections`);
+  test.skip(!section, "the course has no section");
+  const somebody = await person("Irene");
+  await enrol(page, await wayInto(page, undo, course, { name: `E2E progress ${stamp()}` }), [somebody.id]);
   // An activity of its own that the person marks done, so no activity of the course is touched.
-  const made = await page.request.post(`/api/v1/activities/sections/${sections[0]!.id}/course-modules`, { headers: { "X-Kampus": "1" }, data: { type: "activities.page", title: `E2E progress ${stamp}`, settings: { content: "E2E" } } });
-  expect(made.ok(), "the activity of the test is made").toBe(true);
-  activity = (await made.json()) as { readonly id: string; readonly title: string };
-  await page.request.put(`/api/v1/progress/course-modules/${activity.id}/rules`, { headers: { "X-Kampus": "1" }, data: { kinds: ["manual"] } });
-  // The account itself is the person followed, enrolled for the test through a way in of its own, so no other test
-  // that takes its own ways in away takes this one.
-  {
-    const roles = (await (await page.request.get(`/api/v1/access/scopes/${me.campus}/roles`)).json()) as { readonly id: string; readonly short_name: string }[];
-    const opened = await page.request.post(`/api/v1/enrol/courses/${course}/enrolment-instances`, { headers: { "X-Kampus": "1" }, data: { method: "manual", name: `E2E progress ${stamp}`, role: roles.find((r) => r.short_name === "learner")!.id } });
-    way = (await opened.json()) as { readonly id: string };
-    await page.request.post(`/api/v1/enrol/enrolment-instances/${way.id}/enrolments`, { headers: { "X-Kampus": "1" }, data: { accounts: [me.id] } });
-  }
-  const state = async () => (await (await page.request.get(`/api/v1/progress/course-modules/${activity!.id}/states/${me.id}`)).json()) as { readonly state: string; readonly source: string };
-  const participants = (await (await page.request.get(`/api/v1/enrol/courses/${course}/participants`)).json()) as { readonly account: string; readonly name: string }[];
-  const name = participants.find((p) => p.account === me.id)!.name;
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const cell = page.getByRole("button", { name: new RegExp(`^${escape(name)} \\S+ ${escape(activity.title)}: `) });
+  const activity = await change<{ readonly id: string; readonly title: string }>(page, "POST", `/activities/sections/${section!.id}/course-modules`, { type: "activities.page", title: `E2E progress ${stamp()}`, settings: { content: "E2E" } });
+  undo(() => change(page, "DELETE", `/activities/course-modules/${activity.id}/bin`));
+  undo(() => change(page, "DELETE", `/activities/course-modules/${activity.id}`));
+  await change(page, "PUT", `/progress/course-modules/${activity.id}/rules`, { kinds: ["manual"] });
+  const state = () => read<{ readonly state: string; readonly source: string }>(page, `/progress/course-modules/${activity.id}/states/${somebody.id}`);
+  const cell = page.getByRole("button", { name: new RegExp(`^${somebody.name} \\S+ ${activity.title}: `) });
 
-  await page.goto(`/courses/${course}/progress`, soon);
-  await cell.click(soon);
-  await page.getByRole("menuitem", { name: t("tracking.decide.as", { state: t("state.done") }) }).click(soon);
+  await page.goto(`/courses/${course}/progress`);
+  await cell.click(SOON);
+  await page.getByRole("menuitem", { name: t("tracking.decide.as", { state: t("state.done") }) }).click(SOON);
   const dialog = page.getByRole("dialog", { name: t("tracking.decide.title") });
-  await dialog.getByRole("textbox", { name: t("tracking.decide.reason") }).fill("Checked in class", soon);
-  await dialog.getByRole("button", { name: t("tracking.decide.save"), exact: true }).click(soon);
-  await expect(dialog).toBeHidden(soon);
-  await expect.poll(async () => (await state()).source, soon).toBe("exception");
+  await dialog.getByRole("textbox", { name: t("tracking.decide.reason") }).fill("Checked in class", SOON);
+  await dialog.getByRole("button", { name: t("tracking.decide.save"), exact: true }).click(SOON);
+  await expect(dialog).toBeHidden(SOON);
+  await expect.poll(async () => (await state()).source, SOON).toBe("exception");
   expect((await state()).state).toBe("done");
 
-  await page.reload(soon);
-  await cell.click(soon);
-  await page.getByRole("menuitem", { name: t("tracking.decide.clear") }).click(soon);
-  await expect.poll(async () => (await state()).source, soon).toBe("automatic");
+  await page.reload();
+  await cell.click(SOON);
+  await page.getByRole("menuitem", { name: t("tracking.decide.clear") }).click(SOON);
+  await expect.poll(async () => (await state()).source, SOON).toBe("automatic");
   expect((await state()).state, "the rules count again: nothing was marked").not.toBe("done");
 
-  await page.goto(`/courses/${course}`, soon);
-  await page.getByRole("button", { name: t("course.mark.for", { name: activity.title }) }).click(soon);
-  await expect.poll(async () => (await state()).state, soon).toBe("done");
-  await page.getByRole("button", { name: t("course.mark.undo", { name: activity.title }) }).click(soon);
-  await expect.poll(async () => (await state()).state, soon).not.toBe("done");
+  await somebody.page.goto(`/courses/${course}`);
+  await somebody.page.getByRole("button", { name: english("course.mark.for", { name: activity.title }) }).click(SOON);
+  await expect.poll(async () => (await state()).state, SOON).toBe("done");
+  await somebody.page.getByRole("button", { name: english("course.mark.undo", { name: activity.title }) }).click(SOON);
+  await expect.poll(async () => (await state()).state, SOON).not.toBe("done");
 });
 
 test("a home template is added empty, given a category as audience, counted, previewed and deleted", async ({ page, undo }) => {
