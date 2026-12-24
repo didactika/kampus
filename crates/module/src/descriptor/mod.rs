@@ -53,7 +53,8 @@ mod value;
 pub use activity::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivityKind, ActivitySetting, ActivitySummary,
     ActivityTypeDeclaration, CourseModuleHooks, GradeItemDeclaration, Identities, ModuleChange, ModuleCopy,
-    ModuleExport, ModuleImport, ModuleReset, OwnWork, Reviewed, SummaryAsk, SummaryDeclaration, feature,
+    ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks, PeoplePart, Reviewed,
+    SummaryAsk, SummaryDeclaration, feature,
 };
 pub use command::{Argument, Command, CommandContext, CommandFuture};
 pub use condition::{
