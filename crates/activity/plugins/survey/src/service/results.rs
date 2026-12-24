@@ -284,10 +284,10 @@ impl Surveys {
         people: Option<&[Uuid]>,
     ) -> Result<HashMap<(Uuid, Option<Uuid>), i64>> {
         let rows = sqlx::query(sql(format!(
-            "select a.question_id, a.option_id, grouping(a.option_id) as whole, count(distinct a.response_id) as taken
+            "select a.question_id, a.option_key, grouping(a.option_key) as whole, count(distinct a.response_id) as taken
              from {} a join {} r on r.id = a.response_id
              where r.course_module_id = $1 and ($2::uuid[] is null or r.account_id = any($2))
-             group by grouping sets ((a.question_id), (a.question_id, a.option_id))",
+             group by grouping sets ((a.question_id), (a.question_id, a.option_key))",
             self.table("answer"),
             self.table("response")
         )))
@@ -298,7 +298,7 @@ impl Surveys {
         .map_err(kampus_db::classify)?;
         let mut taken = HashMap::new();
         for row in &rows {
-            let option: Option<Uuid> = row.get("option_id");
+            let option: Option<Uuid> = row.get("option_key");
             let whole: i32 = row.get("whole");
             if option.is_some() || whole == 1 {
                 taken.insert((row.get("question_id"), option), row.get("taken"));

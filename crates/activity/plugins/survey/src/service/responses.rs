@@ -300,7 +300,7 @@ impl Surveys {
     ) -> Result<HashMap<Uuid, Vec<Answer>>> {
         let rows = sqlx::query(sql(format!(
             "select a.response_id, a.question_id, max(a.number) as number, max(a.text) as text,
-                    coalesce(array_agg(a.option_id) filter (where a.option_id is not null), '{{}}') as options
+                    coalesce(array_agg(a.option_key) filter (where a.option_key is not null), '{{}}') as options
              from {} a join {} q on q.id = a.question_id where a.response_id = any($1)
              group by a.response_id, a.question_id, q.position order by q.position",
             self.table("answer"),

@@ -72,7 +72,7 @@ pub(crate) const KEPT: KeptRows = KeptRows {
                 KeptColumn::value("required"),
                 KeptColumn::value("settings"),
                 KeptColumn::of("depends_on_id", Holds::Row("question")).optional(),
-                KeptColumn::value("depends_option_id").optional(),
+                KeptColumn::value("depends_option_key").optional(),
             ],
         },
         KeptTable {
@@ -92,7 +92,7 @@ pub(crate) const KEPT: KeptRows = KeptRows {
             columns: &[
                 KeptColumn::of("response_id", Holds::Row("response")),
                 KeptColumn::of("question_id", Holds::Row("question")),
-                KeptColumn::value("option_id").optional(),
+                KeptColumn::value("option_key").optional(),
                 KeptColumn::of("number", Holds::Decimal).optional(),
                 KeptColumn::value("text").optional(),
             ],

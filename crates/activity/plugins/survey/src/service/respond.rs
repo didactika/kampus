@@ -226,7 +226,7 @@ impl Surveys {
                 insert into {} (id, course_module_id, account_id, submitted_at)
                 values (gen_random_uuid(), $1, $2, case when $2::uuid is null then null else now() end) returning id
              )
-             insert into {} (id, response_id, question_id, option_id, number, text)
+             insert into {} (id, response_id, question_id, option_key, number, text)
              select gen_random_uuid(), r.id, w.question, w.option, w.number, w.text
              from response r, jsonb_to_recordset($3)
                 as w (question uuid, option uuid, number numeric, text text)",

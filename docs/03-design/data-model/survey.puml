@@ -22,7 +22,7 @@ entity question {
   required
   settings
   depends_on_id <<FK>>
-  depends_option_id
+  depends_option_key
 }
 entity response {
   id <<PK>>
@@ -34,7 +34,7 @@ entity answer {
   id <<PK>>
   response_id <<FK>>
   question_id <<FK>>
-  option_id
+  option_key
   number
   text
 }

@@ -66,9 +66,12 @@ struct Asked {
     reminder: uuid::Uuid,
 }
 
-/// Reminds them.
+/// Reminds them. Without a survey there is nobody to remind.
 fn remind(run: JobRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
+        if run.payload["module"].is_null() {
+            return Ok(());
+        }
         let asked: Asked = serde_json::from_value(run.payload.clone())
             .map_err(|_| Error::validation("activity_survey.reminder_invalid", Vec::new()))?;
         run.services

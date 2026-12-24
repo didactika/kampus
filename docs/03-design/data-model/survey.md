@@ -16,9 +16,9 @@ PostgreSQL schema `activity_survey`, owned by `kampus-activity-survey`. The intr
 | Table | Columns | Constraints and indexes |
 | --- | --- | --- |
 | `survey` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `anonymous`, `version`, `reminded_at` (nullable) | `UNIQUE` (`course_module_id`) |
-| `question` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `position`, `kind` (`section`, `note`, `choice`, `rating`, `number`, `text`), `text`, `content`, `required`, `settings` (its options, range and size), `depends_on_id` FK → `question` (`CASCADE`, nullable), `depends_option_id` (nullable) | Index (`course_module_id`, `position`) |
+| `question` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `position`, `kind` (`section`, `note`, `choice`, `rating`, `number`, `text`), `text`, `content`, `required`, `settings` (its options, range and size), `depends_on_id` FK → `question` (`CASCADE`, nullable), `depends_option_key` (nullable) | Index (`course_module_id`, `position`) |
 | `response` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`, nullable), `submitted_at` (nullable) | An anonymous survey leaves both empty |
-| `answer` | `id`, `response_id` FK → `response` (`CASCADE`), `question_id` FK → `question` (`CASCADE`), `option_id` (nullable), `number` (nullable), `text` (nullable) | `UNIQUE` (`response_id`, `question_id`, `option_id`): a row for each option, or one with the number or the text |
+| `answer` | `id`, `response_id` FK → `response` (`CASCADE`), `question_id` FK → `question` (`CASCADE`), `option_key` (nullable), `number` (nullable), `text` (nullable) | `UNIQUE` (`response_id`, `question_id`, `option_key`): a row for each option, or one with the number or the text |
 | `participation` | `id`, `course_module_id` FK → `activities.course_module` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `times`, `last_at` | `UNIQUE` (`course_module_id`, `account_id`) |
 | `draft` | `course_module_id` FK → `activities.course_module` (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `answers`, `saved_at` | `PRIMARY KEY` (`course_module_id`, `account_id`) |
 | `template` | `id`, `scope_id` FK → `access.scope` (`CASCADE`), `name`, `questions`, `created_at` | `UNIQUE` (`scope_id`, `name`) |

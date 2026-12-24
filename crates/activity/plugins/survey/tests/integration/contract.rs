@@ -38,7 +38,7 @@ use serde_json::{Value, json};
 
 use super::support::kit::{Subject, keeps_the_contract};
 use super::support::site::{Answer, Site};
-use super::world::{TYPE, ask, of_module, questions, read, respond};
+use super::world::{TYPE, ask, of_module, questions, respond};
 
 /// A survey, with names or without.
 fn subject(anonymous: bool) -> Subject {
@@ -68,8 +68,11 @@ async fn prepare(site: &Site, module: &str, session: &str) -> Answer {
 
 /// Answers it, with the last option of each question that has them: a copy has questions of its own.
 async fn answer(site: &Site, module: &str, session: &str) -> Answer {
-    let asked = read(site, module, session, "").await;
-    let answers: Value = asked["questions"]
+    let asked = site.get(session, &format!("/activity_survey/surveys/{module}")).await;
+    if !asked.status.is_success() {
+        return asked;
+    }
+    let answers: Value = asked.body["questions"]
         .as_array()
         .unwrap()
         .iter()

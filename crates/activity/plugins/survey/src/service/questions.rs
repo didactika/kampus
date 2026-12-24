@@ -79,7 +79,7 @@ struct Settings {
 fn question(row: &PgRow) -> Question {
     let settings: Settings = serde_json::from_value(row.get("settings")).unwrap_or_default();
     let on: Option<Uuid> = row.get("depends_on_id");
-    let option: Option<Uuid> = row.get("depends_option_id");
+    let option: Option<Uuid> = row.get("depends_option_key");
     Question {
         id: row.get("id"),
         kind: Kind::of_code(row.get("kind")),
@@ -147,7 +147,7 @@ impl Surveys {
     /// The questions of a survey, in their order.
     pub(super) async fn questions_in(&self, conn: &mut PgConnection, id: ModuleId) -> Result<Vec<Question>> {
         let rows = sqlx::query(sql(format!(
-            "select id, kind, text, content, required, settings, depends_on_id, depends_option_id from {}
+            "select id, kind, text, content, required, settings, depends_on_id, depends_option_key from {}
              where course_module_id = $1 order by position, id",
             self.table("question")
         )))
@@ -188,7 +188,7 @@ impl Surveys {
         let ids: Vec<Uuid> = had.iter().map(|q| q.id).collect();
         let answered: Vec<Uuid> = sqlx::query_scalar(sql(format!(
             "select distinct question_id from {} where question_id = any($1)
-                and (question_id = any($2) or option_id = any($3))",
+                and (question_id = any($2) or option_key = any($3))",
             self.table("answer")
         )))
         .bind(&ids)
@@ -291,13 +291,13 @@ impl Surveys {
             .collect();
         let written = sqlx::query(sql(format!(
             "insert into {} as q (id, course_module_id, position, kind, text, content, required, settings,
-                                  depends_on_id, depends_option_id)
+                                  depends_on_id, depends_option_key)
              select w.id, $1, w.position, w.kind, w.text, w.content, w.required, w.settings, w.on, w.option
              from jsonb_to_recordset($2) as w (id uuid, position integer, kind text, text text, content text,
                                                required boolean, settings jsonb, \"on\" uuid, option uuid)
              on conflict (id) do update set position = excluded.position, kind = excluded.kind, text = excluded.text,
                 content = excluded.content, required = excluded.required, settings = excluded.settings,
-                depends_on_id = excluded.depends_on_id, depends_option_id = excluded.depends_option_id
+                depends_on_id = excluded.depends_on_id, depends_option_key = excluded.depends_option_key
                 where q.course_module_id = $1",
             self.table("question")
         )))

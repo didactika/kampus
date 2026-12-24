@@ -55,7 +55,7 @@ impl Surveys {
                     'submitted_at', r.submitted_at,
                     'answers', (select coalesce(jsonb_agg(jsonb_build_object('question', q.text,
                         'answer', coalesce(a.text, a.number::text, (select o ->> 'text'
-                            from jsonb_array_elements(q.settings -> 'options') o where o ->> 'id' = a.option_id::text)))
+                            from jsonb_array_elements(q.settings -> 'options') o where o ->> 'id' = a.option_key::text)))
                         order by q.position), '[]'::jsonb)
                         from {answer} a join {question} q on q.id = a.question_id where a.response_id = r.id))
                     order by r.submitted_at, r.id) from {response} r where r.account_id = $1), '[]'::jsonb),
