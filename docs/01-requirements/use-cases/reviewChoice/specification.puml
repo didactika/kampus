@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "See who chose what" as uc {
+  state "Shows the people by name and in pages, with what each chose, when, and how many answered" as S1
+  state "Shows those people" as S2
+  state "Keeps it for all of them if there are places, whatever the dates" as S3
+  state "Gives a CSV with a person in each line" as S4
+  [*] --> S1 : Opens the answers of the choice
+  S1 --> S2 : Searches a name, or shows those who have not answered, those of an option or of a group
+  S2 --> S3 : Marks some and chooses an option for them
+  S3 --> S4 : Exports the list
+  S4 --> [*]
+  state "Says so and changes nobody" as A1
+  S3 --> A1 : There are not places for all of them
+  A1 --> S3
+  state "Asks, deletes them and frees their places" as A2
+  S3 --> A2 : The teacher takes away their answers
+  A2 --> S2
+  state "Shows the people of those groups" as A3
+  S1 --> A3 : The groups are separate and the teacher belongs to some
+  A3 --> S2
+}
+
+@enduml

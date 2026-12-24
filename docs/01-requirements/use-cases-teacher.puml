@@ -50,6 +50,9 @@ rectangle "Kampus" {
   package "materials" {
     usecase "Keep the files of a folder" as UC_manageFolder
   }
+  package "choice" {
+    usecase "See who chose what" as UC_reviewChoice
+  }
 }
 
 A_Teacher --> UC_grantRole
@@ -76,5 +79,6 @@ A_Teacher --> UC_arrangeLayout
 A_Teacher --> UC_createRule
 A_Teacher --> UC_resetActivity
 A_Teacher --> UC_manageFolder
+A_Teacher --> UC_reviewChoice
 
 @enduml

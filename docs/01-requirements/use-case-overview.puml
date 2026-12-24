@@ -122,6 +122,10 @@ rectangle "Kampus" {
     usecase "Open a link of a course" as UC_openLink
     usecase "Choose the sites links may show inside a page" as UC_allowEmbeddedSites
   }
+  package "choice" {
+    usecase "Answer a choice" as UC_answerChoice
+    usecase "See who chose what" as UC_reviewChoice
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -206,5 +210,7 @@ A_Teacher --> UC_manageFolder
 A_Student --> UC_readFolder
 A_Student --> UC_openLink
 A_Campus_administrator --> UC_allowEmbeddedSites
+A_Student --> UC_answerChoice
+A_Teacher --> UC_reviewChoice
 
 @enduml
