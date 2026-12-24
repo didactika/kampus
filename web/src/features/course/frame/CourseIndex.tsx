@@ -62,17 +62,17 @@ import { INDEX_ID, useIndex } from "./IndexState";
 const WIDTH = 288;
 const ROOM = 24;
 
-/** What an activity shows before its name: whether it may be opened, and how far the person is when it asks for something. */
+/** What an activity shows before its name: that it may not be opened yet, how far the person is when it asks for something, or what it is. */
 function Mark({ activity }: { readonly activity: IndexedActivity }) {
   const { t } = useI18n();
   const [icon, color, text] = !activity.available
     ? (["lock", "text.secondary", t("activity.restricted")] as const)
     : activity.state === null
-      ? ([null, null, null] as const)
+      ? ([activity.icon, "text.secondary", null] as const)
       : ([isDone(activity.state) ? "check_circle" : "radio_button_unchecked", isDone(activity.state) ? "success.main" : "text.secondary", t(`state.${activity.state}`)] as const);
   return (
     <Box component="span" sx={{ display: "inline-flex", inlineSize: 20, flex: "none", color }}>
-      {icon ? <Icon name={icon} size="small" /> : null}
+      <Icon name={icon} size="small" />
       {text ? <VisuallyHidden>{`${text}: `}</VisuallyHidden> : null}
     </Box>
   );
@@ -135,7 +135,7 @@ export function CourseIndex({ course, sections, children }: CourseIndexProps) {
 
   const list = (onGo: () => void) => (
     <>
-      <Typography component="h2" variant="overline" color="text.secondary" sx={{ px: 1 }}>
+      <Typography component="h2" variant="overline" color="text.secondary" sx={{ display: "block", px: 0.5, mb: 1 }}>
         {t("course.index")}
       </Typography>
       <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
@@ -157,14 +157,12 @@ export function CourseIndex({ course, sections, children }: CourseIndexProps) {
             display: { xs: "none", lg: "block" },
             flex: "none",
             inlineSize: WIDTH,
-            // On a page wider than its content the index takes the room beside it, and the content keeps its width.
-            marginInlineStart: `calc(-1 * clamp(0px, (100vw - 1200px) / 2, ${WIDTH + ROOM}px))`,
             marginInlineEnd: `${ROOM}px`,
             position: "sticky",
             top: 88,
             maxBlockSize: "calc(100dvh - 104px)",
             overflowY: "auto",
-            p: 1,
+            p: 2,
             border: 1,
             borderColor: "divider",
             borderRadius: "var(--k-shape-large)",

@@ -38,6 +38,7 @@ import type { ReactNode } from "react";
 
 import { optional } from "../../../../../api/server";
 import type { ActivityState, CourseWithOwners, Section } from "../../../../../api/types";
+import type { ModuleType } from "../../../../../features/course/builder/types";
 import { modulesOf } from "../../../../../features/course/course-data";
 import { CourseIndex } from "../../../../../features/course/frame/CourseIndex";
 import { indexOf } from "../../../../../features/course/frame/index-data";
@@ -54,14 +55,15 @@ export default async function ReadingLayout({ params, children }: ReadingLayoutP
   const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
   if (!course?.enters) return children;
   const listing = optional<Section[]>(`/courses/courses/${id}/sections`, []);
-  const [sections, modules, progress, rules] = await Promise.all([
+  const [sections, modules, progress, rules, types] = await Promise.all([
     listing,
     listing.then((all) => modulesOf(id, all)),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
     optional<readonly { readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
+    optional<ModuleType[]>("/activities/types", []),
   ]);
   return (
-    <CourseIndex course={id} sections={indexOf(sections, modules, progress, rules.map((rule) => rule.course_module))}>
+    <CourseIndex course={id} sections={indexOf(sections, modules, progress, rules.map((rule) => rule.course_module), types)}>
       {children}
     </CourseIndex>
   );

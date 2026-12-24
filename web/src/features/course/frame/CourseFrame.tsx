@@ -60,6 +60,12 @@ import { ViewAsDialog } from "../../view-as/ViewAsDialog";
 import { IndexButton } from "./IndexState";
 import { courseHref, type CoursePlaces, READING, placeOf } from "./tabs";
 
+/**
+ * How far a course goes past the column of the campus on a wide window, at each side: the room its index takes, so the
+ * index, the name and the tabs start at one edge on every page of it.
+ */
+const WIDER = "calc(-1 * clamp(0px, (100vw - 1232px) / 2, 156px))";
+
 /** The props of `CourseFrame`. */
 export interface CourseFrameProps {
   readonly course: Pick<CourseWithOwners, "id" | "scope" | "full_name" | "state" | "enters">;
@@ -83,7 +89,7 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
   const first = parts.length === 0;
   const entry = ({ id, label, icon }: CoursePlaces["tabs"][number]) => ({ id, label: t(label), icon, href: courseHref(course.id, id) });
   return (
-    <>
+    <Box sx={{ marginInline: WIDER }}>
       <Box component="header" sx={{ mb: 3 }}>
         <Breadcrumbs aria-label={t("course.trail")} sx={{ typography: "body2", mb: 0.5 }}>
           <MuiLink component={Link} href="/courses" variant="body2" color="text.secondary" underline="hover">
@@ -120,6 +126,6 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
       </Box>
       <WithinFrame>{children}</WithinFrame>
       <ViewAsDialog open={viewing} place={{ scope: course.scope, name: course.full_name, home: courseHome(course.id) }} onClose={() => setViewing(false)} />
-    </>
+    </Box>
   );
 }
