@@ -35,6 +35,7 @@ entity role {
   campus_id : uuid <<FK>>
   short_name : text
   template_id : uuid <<FK>>
+  standard_of : text
 }
 entity role_permission {
   * role_id : uuid <<PK, FK>>

@@ -151,7 +151,8 @@ impl Access {
         for (code, kinds, _, _, _) in DEFAULT_ROLES {
             roles.insert(
                 *code,
-                self.insert_role(&mut tx, None, campus, code, code, kinds).await?,
+                self.insert_role(&mut tx, None, campus, (code, true), code, kinds)
+                    .await?,
             );
         }
         for (code, _, grant, overrides, view_as) in DEFAULT_ROLES {
@@ -190,7 +191,14 @@ impl Access {
         let mut tx = self.db.begin().await?;
         let short_name = self.free_role_name_in(&mut tx, campus, None, short_name).await?;
         let role = self
-            .insert_role(&mut tx, principal(actor), campus, &short_name, template, &kinds)
+            .insert_role(
+                &mut tx,
+                principal(actor),
+                campus,
+                (&short_name, false),
+                template,
+                &kinds,
+            )
             .await?;
         self.copy_allowances_in(&mut tx, campus, role, template).await?;
         self.record(
@@ -206,13 +214,14 @@ impl Access {
         Ok(role)
     }
 
-    /// Inserts a role with the values of the latest version of its template, and tells it.
+    /// Inserts a role by its name, and whether it is the one its campus has from the template, with the values of the
+    /// latest version of the template, and tells it.
     async fn insert_role(
         &self,
         conn: &mut PgConnection,
         by: Option<PrincipalId>,
         campus: ScopeId,
-        short_name: &str,
+        (short_name, standard): (&str, bool),
         template: &str,
         kinds: &[ScopeKind],
     ) -> Result<RoleId> {
@@ -227,13 +236,14 @@ impl Access {
         .ok_or_else(|| Error::not_found("access.template_not_found").with_param("template", template))?;
         let id = RoleId::generate();
         sqlx::query(sql(format!(
-            "insert into {} (id, campus_id, short_name, template_id) values ($1, $2, $3, $4)",
+            "insert into {} (id, campus_id, short_name, template_id, standard_of) values ($1, $2, $3, $4, $5)",
             self.table("role")
         )))
         .bind(id.as_uuid())
         .bind(campus.as_uuid())
         .bind(short_name)
         .bind(template_id)
+        .bind(standard.then_some(template))
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
@@ -299,10 +309,9 @@ impl Access {
         role: RoleId,
         template: &str,
     ) -> Result<()> {
-        let like = self.campus_role_in(&mut *conn, campus, template).await?;
-        if like == role {
+        let Some(like) = self.standard_role_in(&mut *conn, campus, template).await? else {
             return Ok(());
-        }
+        };
         sqlx::query(sql(format!(
             "insert into {allowance} (role_id, target_role_id, kind)
              select $1, target_role_id, kind from {allowance} where role_id = $2

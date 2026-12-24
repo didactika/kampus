@@ -283,10 +283,9 @@ impl Access {
         argument: uuid::Uuid,
     ) -> Result<Vec<RoleView>> {
         let rows = sqlx::query(sql(format!(
-            "select r.id, r.short_name, t.code as template, r.second_factor_required, r.version, {standard} as standard,
+            "select r.id, r.short_name, t.code as template, r.second_factor_required, r.version, r.standard_of is not null as standard,
                     coalesce((select array_agg(k.kind order by k.kind) from {kinds} k where k.role_id = r.id), '{{}}') as kinds
              from {roles} r join {templates} t on t.id = r.template_id where {condition} order by r.short_name",
-            standard = self.standard_role(),
             roles = self.table("role"),
             templates = self.table("role_template"),
             kinds = self.table("role_scope_kind"),

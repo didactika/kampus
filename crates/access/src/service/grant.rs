@@ -169,30 +169,39 @@ impl Access {
             .map(|granted| granted.id)
     }
 
-    /// The role of a campus made from a template, the oldest when there are several.
+    /// The role a campus has from a template since it was made, whatever others were made from it later.
     ///
     /// # Errors
     ///
-    /// `not_found` when the campus has no role from that template.
+    /// `not_found` when the campus has none.
     pub async fn campus_role_in(
         &self,
         conn: &mut PgConnection,
         campus: ScopeId,
         template: &str,
     ) -> Result<RoleId> {
-        sqlx::query_scalar(sql(format!(
-            "select r.id from {} r join {} t on t.id = r.template_id where r.campus_id = $1 and t.code = $2
-             order by r.created_at, r.id limit 1",
-            self.table("role"),
-            self.table("role_template")
+        self.standard_role_in(conn, campus, template)
+            .await?
+            .ok_or_else(|| Error::not_found("access.role_not_found").with_param("template", template))
+    }
+
+    /// The role a campus has from a template since it was made, when it has one.
+    pub(super) async fn standard_role_in(
+        &self,
+        conn: &mut PgConnection,
+        campus: ScopeId,
+        template: &str,
+    ) -> Result<Option<RoleId>> {
+        let role: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where campus_id = $1 and standard_of = $2",
+            self.table("role")
         )))
         .bind(campus.as_uuid())
         .bind(template)
         .fetch_optional(conn)
         .await
-        .map_err(kampus_db::classify)?
-        .map(RoleId::from_uuid)
-        .ok_or_else(|| Error::not_found("access.role_not_found").with_param("template", template))
+        .map_err(kampus_db::classify)?;
+        Ok(role.map(RoleId::from_uuid))
     }
 
     /// Fails unless a role may be granted in a scope: in its kind, and in a scope of the campus of the role.

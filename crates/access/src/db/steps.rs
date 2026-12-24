@@ -388,4 +388,31 @@ pub const STEPS: &[Step] = &[
             },
         ],
     },
+    Step {
+        sequence: 5,
+        name: "the role each campus has from a template, said and not worked out from its date",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddColumn {
+                table: "role",
+                column: Column::new("standard_of", Type::Text).nullable(),
+            },
+            Change::Postgres {
+                sql: "update {schema}.\"role\" r set \"standard_of\" = o.\"code\"
+    from (select distinct on (r.\"campus_id\", t.\"code\") r.\"id\", t.\"code\"
+        from {schema}.\"role\" r join {schema}.\"role_template\" t on t.\"id\" = r.\"template_id\"
+        order by r.\"campus_id\", t.\"code\", r.\"created_at\", r.\"id\") o
+    where o.\"id\" = r.\"id\";",
+                reason: "the roles there are keep the part they have: the oldest of its template in its campus",
+            },
+            Change::AddIndex {
+                table: "role",
+                index: Index {
+                    columns: &["campus_id", "standard_of"],
+                    unique: true,
+                },
+            },
+        ],
+    },
 ];

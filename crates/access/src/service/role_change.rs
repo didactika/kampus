@@ -280,11 +280,10 @@ impl Access {
         let mut tx = self.db.begin().await?;
         let (campus, _) = self.role_to_change_in(&mut tx, actor, role, version).await?;
         let row = sqlx::query(sql(format!(
-            "select r.short_name, t.code as template, {standard} as standard,
+            "select r.short_name, t.code as template, r.standard_of is not null as standard,
                     (select count(*) from {grant} g where g.role_id = r.id
                          and (g.valid_until is null or g.valid_until > $2)) as held
              from {role} r join {template} t on t.id = r.template_id where r.id = $1",
-            standard = self.standard_role(),
             grant = self.table("grant"),
             role = self.table("role"),
             template = self.table("role_template"),
@@ -331,17 +330,6 @@ impl Access {
         };
         self.tell(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)
-    }
-
-    /// Whether a role `r` made from a template `t` is the one its campus has from it: the oldest, which modules find by
-    /// the template.
-    pub(super) fn standard_role(&self) -> String {
-        format!(
-            "not exists (select 1 from {} o join {} ot on ot.id = o.template_id where o.campus_id = r.campus_id
-                 and ot.code = t.code and (o.created_at, o.id) < (r.created_at, r.id))",
-            self.table("role"),
-            self.table("role_template")
-        )
     }
 
     /// The name of a role, once it is known that it does and that no other role of the campus has it; two requests that

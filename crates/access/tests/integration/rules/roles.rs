@@ -230,6 +230,33 @@ async fn a_reset_applies_only_the_differences_someone_saw() {
 }
 
 #[tokio::test]
+async fn a_role_made_from_a_template_never_takes_the_place_of_the_one_the_campus_has() {
+    let w = world().await;
+    let role = tutor(&w).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.\"role\" set created_at = '2000-01-01' where id = $1",
+        w.db.prefix().schema("access")
+    )))
+    .bind(role.as_uuid())
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    let standing = w
+        .access
+        .campus_role_in(&mut conn, w.campus, "teacher")
+        .await
+        .unwrap();
+    assert_eq!(standing, w.roles["teacher"], "a clock set back changes nothing");
+    drop(conn);
+    w.access
+        .grant(&w.admin, role, w.course, id(w.outsider), None)
+        .await
+        .unwrap();
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_role_is_deleted_once_nobody_holds_it() {
     let w = world().await;
     let role = tutor(&w).await;
