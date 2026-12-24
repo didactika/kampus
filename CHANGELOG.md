@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- For developers of Kampus: the tests run on a PostgreSQL of their own (`test-postgres`), disposable and started with the toolbox, instead of a second database of the one that holds the local site. The `kampus_test` database of that one is not used any more and can be dropped.
 - Web client: whoever runs a course without taking part in it is no longer told that it has no way in; the language of a course is told by its name and not by its code; the filters of the progress of a course say what each one filters; and the head of the tables that scroll is one colour.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
