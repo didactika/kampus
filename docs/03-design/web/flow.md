@@ -35,7 +35,7 @@ The main menu is data of the campus (`customise.main`): a campus that never chan
 
 ## A course
 
-Every page of a course has the head of the course, small, with where it is in the catalogue and its name, and its tabs. The first page shows the course at full size: its cover, its summary and its dates.
+Every page of a course has the head of the course, small, with where it is in the catalogue and its name, and its tabs. The first page shows the course at full size: its cover, its summary and its dates, told there and nowhere else unless a teacher adds the widget that tells them again.
 
 | Tab | Address | Shows to | Holds |
 | --- | --- | --- | --- |
@@ -55,17 +55,17 @@ Whoever does not take part in the course sees its cover and its door, without ta
 
 ### The index
 
-The course and each of its activities have the index of the course at their side: its sections and activities, with the state of each for the person and the one that is open. A button at the head of the page opens and closes it, and it stays as the person left it, in every course. On a narrow screen it opens over the page and closes when an activity is chosen.
+The course and each of its activities have the index of the course at their side: its sections and activities, with the state of each for the person and the one that is open. A button at the head of the page opens and closes it, and it stays as the person left it, in every course: the cookie `kampus-course-index` of the browser says so, so the server draws the page as it was left. On a narrow screen it opens over the page and closes when an activity is chosen.
 
 ### The edit mode
 
 With the edit mode on, the page of the course is edited where it is read:
 
-- The content shows its sections and activities with a handle to drag each, a way to add an activity to each section and a section at the end, and the name of each written in place.
-- Everything else an activity or a section can have done to it is in one menu: edit its settings, move it up or down, hide or show it, duplicate it, its permissions, delete it. What a person may not do is not in the menu.
+- The content shows its sections and activities with a handle to drag each, a way to add an activity to each section and a section at the end, and the name of each written in place: a pencil opens the field, Enter or leaving it saves, Escape leaves the name as it was.
+- Everything else an activity or a section can have done to it is in one menu: edit its settings, when it opens, move it up, down or to another section, hide or show it, duplicate it, its permissions, delete it. What a person may not do is not in the menu.
 - The blocks around the content are added, moved, sized and set up as in any page that is arranged ([design system](./design-system.md)).
 
-There is no other editor of the content of a course.
+There is no other editor of the content of a course: the address it had (`/courses/{course}/content`) opens the course in the edit mode.
 
 ## An activity
 

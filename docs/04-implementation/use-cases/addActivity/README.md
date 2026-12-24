@@ -21,9 +21,11 @@ Design: [README](../../../03-design/use-cases/addActivity/README.md)
 | --- | --- | --- | --- |
 | Course module service | service | `crates/activities/src/module.rs` | no (to build) |
 | `POST /api/v1/activities/sections/{section_id}/course-modules` | API endpoint | `docs/03-design/api/activities.openapi.yaml` | no (to build) |
+| A name written in place, and the menu of an activity | component | `web/src/features/course/builder/ModuleRow.tsx` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
 | Unit and integration tests of the module | RN-075 to RN-078 | `crates/activities/tests/` | planned |
+| frame.spec.ts | The content of a course is edited where it is read | `web/tests/e2e/frame.spec.ts` | passed |
