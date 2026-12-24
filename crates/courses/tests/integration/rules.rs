@@ -39,7 +39,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind};
-use kampus_common::{ErrorKind, Result, SystemClock, Timestamp};
+use kampus_common::{ErrorKind, PageRequest, Result, SystemClock, Timestamp};
 use kampus_courses::{
     CampusMembers, CategoryFields, CourseFields, CourseId, CourseState, Courses, Entrance, GroupFields,
     GroupMode, GroupVisibility, MemberOrigin, Place, SectionFields, Visibility,
@@ -545,14 +545,22 @@ async fn hiding_a_category_hides_what_is_in_it_and_showing_it_restores_everythin
     w.open(hidden_course.id).await;
     let learner = w.person("lea@example.org").await;
     let seen: Vec<_> = c
-        .courses(&learner, science.id)
+        .courses(&learner, science.id, &PageRequest::default())
         .await
         .unwrap()
+        .items
         .into_iter()
         .map(|c| c.id)
         .collect();
     assert_eq!(seen, [physics.id]);
-    assert_eq!(c.courses(&w.admin, science.id).await.unwrap().len(), 2);
+    assert_eq!(
+        c.courses(&w.admin, science.id, &PageRequest::default())
+            .await
+            .unwrap()
+            .items
+            .len(),
+        2
+    );
 
     let hidden = c
         .update_category(
@@ -567,7 +575,11 @@ async fn hiding_a_category_hides_what_is_in_it_and_showing_it_restores_everythin
         .await
         .unwrap();
     assert!(!c.shown(physics.scope).await.unwrap());
-    assert_eq!(c.courses(&learner, science.id).await.unwrap(), []);
+    let none = c
+        .courses(&learner, science.id, &PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!((none.items, none.next), (Vec::new(), None));
     assert!(!c.sees(&learner, physics.scope).await.unwrap());
     assert!(
         c.sees(&w.admin, physics.scope).await.unwrap(),
@@ -1181,7 +1193,14 @@ async fn what_is_added_at_the_same_moment_gets_a_place_each() {
     for added in adding {
         added.await.unwrap().unwrap();
     }
-    assert_eq!(c.courses(&w.admin, science.id).await.unwrap().len(), 7);
+    assert_eq!(
+        c.courses(&w.admin, science.id, &PageRequest::default())
+            .await
+            .unwrap()
+            .items
+            .len(),
+        7
+    );
     let sections = c.sections(&w.admin, physics.id).await.unwrap();
     let places: BTreeSet<_> = sections.iter().map(|s| s.sort_key.clone()).collect();
     assert_eq!((sections.len(), places.len()), (7, 7));
@@ -1269,5 +1288,59 @@ async fn seeing_a_course_is_not_entering_it_and_a_role_in_a_section_enters_only_
     );
     let theirs = c.sections(&leo, physics.id).await.unwrap();
     assert_eq!(theirs.iter().map(|s| s.id).collect::<Vec<_>>(), [second.id]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_courses_of_a_category_are_read_a_page_at_a_time_in_their_order() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let mut shown = Vec::new();
+    for n in 0..7 {
+        let hidden = n % 3 == 1;
+        let fields = CourseFields {
+            visibility: if hidden {
+                Visibility::Hidden
+            } else {
+                Visibility::Shown
+            },
+            ..course(&format!("PHY{n}"))
+        };
+        let made = c
+            .create_course(&w.admin, science.id, fields, Place::First)
+            .await
+            .unwrap();
+        w.open(made.id).await;
+        if !hidden {
+            shown.insert(0, made.id);
+        }
+    }
+    let learner = w.person("lea@example.org").await;
+    let mut read = Vec::new();
+    let mut after: Option<String> = None;
+    loop {
+        let page = PageRequest::new(Some(2), after.as_deref()).unwrap();
+        let page = c.courses(&learner, science.id, &page).await.unwrap();
+        read.push(page.items.iter().map(|c| c.id).collect::<Vec<_>>());
+        after = page.next.map(|next| next.encode());
+        if after.is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        read.iter().map(Vec::len).collect::<Vec<_>>(),
+        [2, 2, 1],
+        "full pages"
+    );
+    assert_eq!(read.concat(), shown, "in their order, without the hidden ones");
+    let whole = c
+        .courses(&w.admin, science.id, &PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!((whole.items.len(), whole.next), (7, None));
     w.drop().await;
 }

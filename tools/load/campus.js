@@ -86,7 +86,7 @@ export function setup() {
   const categories = http.get(`${BASE}/courses/campuses/${me.campus}/categories`, { headers }).json();
   const category = (categories.items || categories)[0].id;
   const courses = http.get(`${BASE}/courses/categories/${category}/courses?limit=50`, { headers }).json();
-  return { headers, campus: me.campus, category, courses: (courses.items || courses).map((c) => c.id) };
+  return { headers, campus: me.campus, category, courses: courses.items.map((c) => c.id) };
 }
 
 /** One person: a page, a pause, the next page. */

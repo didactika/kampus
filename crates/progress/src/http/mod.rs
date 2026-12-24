@@ -140,9 +140,9 @@ const COURSES: &[Operation] = &[
     .returns::<crate::Prerequisites>(),
     Operation::get(
         "/courses/{id}/course-progress",
-        "The progress of every participant in a course",
+        "The progress of every participant in a course, a page at a time",
     )
-    .returns::<Vec<crate::CourseProgress>>(),
+    .returns::<kampus_common::Page<crate::CourseProgress>>(),
     Operation::get(
         "/courses/{id}/abilities",
         "What the caller may do with progress in a course",
@@ -462,16 +462,29 @@ async fn define_criteria(
     .into_response())
 }
 
+/// A page of the people.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PageQuery {
+    /// How many people the page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
+}
+
 /// The progress of everyone a course follows.
 async fn course_report(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(course): Path<String>,
+    Query(query): Query<PageQuery>,
 ) -> ApiResult<Response> {
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
     Ok(Json(
         shared
             .progress()?
-            .course_report(&caller.actor, id(&course)?)
+            .course_report(&caller.actor, id(&course)?, &page)
             .await?,
     )
     .into_response())

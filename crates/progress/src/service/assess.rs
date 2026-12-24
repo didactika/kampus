@@ -39,7 +39,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result, Timestamp};
 use kampus_courses::{Course, CourseId};
 use sqlx::Row;
 
@@ -47,9 +47,6 @@ use super::principal;
 use super::visibility::Seen;
 use crate::permissions::{TRACKED, VIEW_ALL, VIEW_OWN};
 use crate::{CourseProgress, Criterion, CriterionState, Progress, sql};
-
-/// How many people are assessed at once.
-pub(super) const PAGE: usize = 200;
 
 /// Where some people stand against the criteria of a course.
 pub(super) struct Assessment {
@@ -314,21 +311,41 @@ impl Progress {
             .collect())
     }
 
-    /// The progress of everyone a course follows; needs `progress.view_all`.
+    /// A page of the progress of everyone a course follows, in the order of their identifiers; needs
+    /// `progress.view_all`.
     ///
     /// # Errors
     ///
-    /// `not_found`, `permission_denied`.
-    pub async fn course_report(&self, actor: &Actor, course: CourseId) -> Result<Vec<CourseProgress>> {
+    /// `not_found`, `permission_denied`, `validation` (`common.page_invalid`) for a cursor of another list.
+    pub async fn course_report(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        page: &PageRequest,
+    ) -> Result<Page<CourseProgress>> {
+        let after = page
+            .after()
+            .map(|cursor| uuid::Uuid::from_slice(cursor.as_bytes()).map(PrincipalId::from_uuid))
+            .transpose()
+            .map_err(|_| {
+                Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")])
+            })?;
         let found = self.seen_course(actor, course).await?;
         self.access.require(actor, VIEW_ALL, found.scope).await?;
-        let people = self.tracked(&found).await?;
+        let mut people = self.tracked(&found).await?;
+        people.retain(|p| after.is_none_or(|after| *p > after));
+        let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
+        let more = people.len() > limit;
+        people.truncate(limit);
+        let next = people
+            .last()
+            .filter(|_| more)
+            .map(|p| Cursor::from_bytes(p.as_uuid().as_bytes().to_vec()));
         let tracked: BTreeSet<PrincipalId> = people.iter().copied().collect();
-        let mut report = Vec::with_capacity(people.len());
-        for page in people.chunks(PAGE) {
-            let standings = self.standings(actor, &found, page, &tracked).await?;
-            report.extend(standings.into_iter().map(|(standing, _)| standing));
-        }
-        Ok(report)
+        let standings = self.standings(actor, &found, &people, &tracked).await?;
+        Ok(Page {
+            items: standings.into_iter().map(|(standing, _)| standing).collect(),
+            next,
+        })
     }
 }

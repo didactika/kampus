@@ -1052,7 +1052,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Courses of a category the caller sees */
+        /** Courses of a category the caller sees, in their order, a page at a time */
         get: operations["get_courses_categories_id_courses"];
         put?: never;
         /** Create a course as a draft, with its first section */
@@ -3936,7 +3936,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The progress of every participant in a course */
+        /** The progress of every participant in a course, a page at a time */
         get: operations["get_progress_courses_id_course_progress"];
         put?: never;
         post?: never;
@@ -7449,33 +7449,47 @@ export type components = {
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page: {
             /** @description The items of the page. */
-            items: components["schemas"]["Account"][];
+            items: components["schemas"]["Course"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page2: {
             /** @description The items of the page. */
-            items: components["schemas"]["Conversation"][];
+            items: components["schemas"]["Account"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page3: {
             /** @description The items of the page. */
-            items: components["schemas"]["Message"][];
+            items: components["schemas"]["Conversation"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page4: {
             /** @description The items of the page. */
-            items: components["schemas"]["About"][];
+            items: components["schemas"]["Message"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page5: {
+            /** @description The items of the page. */
+            items: components["schemas"]["About"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        Page6: {
+            /** @description The items of the page. */
+            items: components["schemas"]["CourseProgress"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        Page7: {
             /** @description The items of the page. */
             items: components["schemas"]["RoleMember"][];
             /** @description The cursor of the next page, absent on the last page. */
@@ -12930,7 +12944,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Course"][];
+                    "application/json": components["schemas"]["Page"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19367,7 +19381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["Page2"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20602,7 +20616,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page2"];
+                    "application/json": components["schemas"]["Page3"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20755,7 +20769,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page3"];
+                    "application/json": components["schemas"]["Page4"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21332,7 +21346,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page4"];
+                    "application/json": components["schemas"]["Page5"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -22332,7 +22346,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseProgress"][];
+                    "application/json": components["schemas"]["Page6"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25042,7 +25056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page5"];
+                    "application/json": components["schemas"]["Page7"];
                 };
             };
             /** @description A problem (RFC 9457) */

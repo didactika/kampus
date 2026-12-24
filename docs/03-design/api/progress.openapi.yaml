@@ -35,7 +35,7 @@ paths:
     get: { summary: The prerequisite graph around a course, responses: { '200': { description: Graph } } }
     put: { summary: 'Set prerequisites; a cycle is refused (RN-122)', responses: { '200': { description: Set }, '409': { description: Would create a cycle } } }
   /api/v1/progress/courses/{course_id}/course-progress:
-    get: { summary: 'The course progress of everyone the course follows, with each criterion (progress.view_all)', responses: { '200': { description: Progress } } }
+    get: { summary: 'A page of the course progress of everyone the course follows, with each criterion, in the order of their identifiers (progress.view_all)', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: 'items, the progress of each person; next, the cursor of the next page' } } }
   /api/v1/progress/courses/{course_id}/progress-report:
     get:
       summary: 'A page of the progress report, by name: everyone progress follows in the course and those who left and keep their progress (progress.view_all)'

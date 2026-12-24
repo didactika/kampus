@@ -34,11 +34,12 @@
 
 //! The routes of courses: in a category, one course with its owners, its fields, its state and its place.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
+use kampus_common::{Page, PageRequest};
 use kampus_identity::http::Caller;
 use kampus_module::Operation;
 use kampus_module::http::{ApiResult, Body, id, if_match, with_etag};
@@ -53,9 +54,9 @@ use kampus_access::PrincipalId;
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/categories/{id}/courses",
-        "Courses of a category the caller sees",
+        "Courses of a category the caller sees, in their order, a page at a time",
     )
-    .returns::<Vec<Course>>(),
+    .returns::<Page<Course>>(),
     Operation::post(
         "/categories/{id}/courses",
         "Create a course as a draft, with its first section",
@@ -141,13 +142,29 @@ struct MoveBody {
     place: Place<CourseId>,
 }
 
+/// A page of the courses.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PageQuery {
+    /// How many courses the page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
+}
+
 /// The courses of a category the caller sees.
 async fn list(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(category): Path<String>,
+    Query(query): Query<PageQuery>,
 ) -> ApiResult<Response> {
-    let courses = shared.courses()?.courses(&caller.actor, id(&category)?).await?;
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
+    let courses = shared
+        .courses()?
+        .courses(&caller.actor, id(&category)?, &page)
+        .await?;
     Ok(Json(courses).into_response())
 }
 

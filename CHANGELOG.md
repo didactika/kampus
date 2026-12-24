@@ -7,6 +7,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 ### Changed
 
 - People enrolled together, from a list or by a system group, enter and leave in seconds: 500 in each transaction and with the same queries whatever how many they are, each one still with an answer, an event and a place of their own.
+- `GET /api/v1/courses/categories/{category}/courses` and `GET /api/v1/progress/courses/{course}/course-progress` answer a page (`{ items, next }`, with `limit` up to 200 and `after`) where they answered a list without end.
 - Events of one object keep their order when the clock of the database is set back.
 - For developers of modules: `Access::campuses_of_in`, `Access::allowed_among_while_frozen` and `Courses::names_of`; `Courses::courses` and `Progress::course_report` take a page.
 - A page of a role lists who holds it with their names, a page at a time.

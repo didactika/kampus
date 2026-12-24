@@ -5758,7 +5758,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Account"
+              "$ref": "#/components/schemas/Course"
             },
             "type": "array"
           },
@@ -5782,7 +5782,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Conversation"
+              "$ref": "#/components/schemas/Account"
             },
             "type": "array"
           },
@@ -5806,7 +5806,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/Message"
+              "$ref": "#/components/schemas/Conversation"
             },
             "type": "array"
           },
@@ -5830,7 +5830,7 @@
           "items": {
             "description": "The items of the page.",
             "items": {
-              "$ref": "#/components/schemas/About"
+              "$ref": "#/components/schemas/Message"
             },
             "type": "array"
           },
@@ -5849,6 +5849,54 @@
         "type": "object"
       },
       "Page5": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/About"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "Page6": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CourseProgress"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "Page7": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
           "items": {
@@ -16490,10 +16538,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Course"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page"
                 }
               }
             },
@@ -16518,7 +16563,7 @@
             "token": []
           }
         ],
-        "summary": "Courses of a category the caller sees",
+        "summary": "Courses of a category the caller sees, in their order, a page at a time",
         "tags": [
           "courses"
         ]
@@ -28605,7 +28650,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page"
+                  "$ref": "#/components/schemas/Page2"
                 }
               }
             },
@@ -30741,7 +30786,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page2"
+                  "$ref": "#/components/schemas/Page3"
                 }
               }
             },
@@ -31015,7 +31060,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page3"
+                  "$ref": "#/components/schemas/Page4"
                 }
               }
             },
@@ -31956,7 +32001,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page4"
+                  "$ref": "#/components/schemas/Page5"
                 }
               }
             },
@@ -33711,10 +33756,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CourseProgress"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page6"
                 }
               }
             },
@@ -33739,7 +33781,7 @@
             "token": []
           }
         ],
-        "summary": "The progress of every participant in a course",
+        "summary": "The progress of every participant in a course, a page at a time",
         "tags": [
           "progress"
         ]
@@ -38708,7 +38750,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page5"
+                  "$ref": "#/components/schemas/Page7"
                 }
               }
             },

@@ -17,7 +17,7 @@ paths:
   /api/v1/courses/categories/{category_id}/move:
     post: { summary: 'Move under another parent and/or between two siblings (RN-046)', parameters: [{ $ref: '#/components/parameters/IfMatch' }], requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Move' } } } }, responses: { '200': { description: Moved } } }
   /api/v1/courses/categories/{category_id}/courses:
-    get: { summary: Courses of a category the caller sees, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: Courses in their order } } }
+    get: { summary: A page of the courses of a category the caller sees, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: 'items, the courses in their order; next, the cursor of the next page' } } }
     post: { summary: 'Create a course as a draft, with its first section; its creator owns and teaches it (RN-051)', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Created }, '409': { description: Short name or code in use } } }
   /api/v1/courses/courses/{course_id}:
     get: { summary: 'A course with its layout, dates, state, visibility and owners, and whether the caller enters it (enters), as a guest (guest) or not', responses: { '200': { description: 'The course, with its version as ETag' }, '404': { description: Unknown or hidden } } }
