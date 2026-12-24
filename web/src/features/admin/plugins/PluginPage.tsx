@@ -244,7 +244,7 @@ function Plugin({ plugin, tab, failures }: PluginPageProps) {
           <About plugin={plugin} />
         </>
       )}
-      <InstallDialog open={installing} onClose={() => setInstalling(false)} />
+      <InstallDialog open={installing} onClose={() => setInstalling(false)} upgrade />
       <RemoveDialog open={removing} plugin={plugin} name={name} onClose={() => setRemoving(false)} />
     </Stack>
   );

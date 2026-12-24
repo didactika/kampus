@@ -725,7 +725,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "admin.page.people": "Cuentas",
   "admin.page.people.lead": "Busque a una persona, cambie el estado de varias a la vez o invite a alguien.",
   "admin.page.people.short": "Buscar, invitar y gestionar personas",
-  "admin.page.plugins": "Plugins",
+  "admin.page.plugins": "Todos los plugins",
   "admin.page.plugins.lead": "Todo lo que amplía el campus: lo que viene incluido y lo que se instaló desde un paquete.",
   "admin.page.plugins.short": "Instalar, actualizar, deshabilitar o quitar",
   "admin.page.privacy.holds": "Retenciones legales",

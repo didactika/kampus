@@ -79,8 +79,15 @@ export function refusalOf(t: Translate, failure: unknown): Refusal {
   return { why: words || explain(t, failure, { "413": t("plugins.refused.package_too_large") }) || "", detail };
 }
 
-/** `<InstallDialog open={open} onClose={close} />` */
-export function InstallDialog({ open, onClose }: { readonly open: boolean; readonly onClose: () => void }) {
+interface InstallDialogProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  /** The package is a new version of a plugin that is already there. */
+  readonly upgrade?: boolean;
+}
+
+/** `<InstallDialog open={open} onClose={close} upgrade />` */
+export function InstallDialog({ open, onClose, upgrade = false }: InstallDialogProps) {
   const { t } = useI18n();
   const router = useRouter();
   const viewing = useViewing();
@@ -109,7 +116,7 @@ export function InstallDialog({ open, onClose }: { readonly open: boolean; reado
 
   return (
     <Dialog open={open} onClose={busy ? undefined : close} fullWidth maxWidth="sm" aria-labelledby="install-plugin">
-      <DialogTitle id="install-plugin">{t("plugins.admin.install")}</DialogTitle>
+      <DialogTitle id="install-plugin">{t(upgrade ? "plugins.admin.upgrade" : "plugins.admin.install")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
