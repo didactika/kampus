@@ -94,7 +94,7 @@ const SAMPLES: &[Sample] = &[
 /// Where a plugin takes `kampus-sdk` from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    /// The repository of Kampus, at the tag of a release, such as `v0.1.0`.
+    /// The repository of Kampus, at the branch of a release, such as `release/0.1.0`.
     Release(String),
     /// A folder with the repository of Kampus.
     Folder(PathBuf),
@@ -237,9 +237,9 @@ impl New {
     /// Its `Cargo.toml`.
     fn cargo(&self) -> String {
         let from = |krate: &str| match &self.source {
-            Source::Release(tag) => {
+            Source::Release(branch) => {
                 format!(
-                    "{{ git = \"{}\", tag = \"{tag}\" }}",
+                    "{{ git = \"{}\", branch = \"{branch}\" }}",
                     env!("CARGO_PKG_REPOSITORY")
                 )
             }

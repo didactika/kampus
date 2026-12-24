@@ -299,6 +299,30 @@ fn what_is_not_known_or_not_of_the_type_is_refused() {
     let found = problems((r#"type = "local""#, r#"type = "widget""#));
     let rules: Vec<&str> = found.iter().map(|(field, _)| field.as_str()).collect();
     assert_eq!(rules, ["widget", "pages"]);
+    let sized = |size: &str, setting: &str| {
+        let widget = format!(
+            "[widget]\nsizes = [{{ page = \"dashboard\", min = [2, 2], default = [2, 2], {size} }}]\n\
+             settings = [{{ name = \"shown\", type = \"boolean\"{setting} }}]\n"
+        );
+        problems(("[capabilities]", &format!("{widget}[capabilities]")))
+            .into_iter()
+            .map(|(field, _)| field)
+            .filter(|field| field.starts_with("widget."))
+            .collect::<Vec<_>>()
+    };
+    assert!(sized("max = [4, 2], resize = \"horizontal\", grows = true", "").is_empty());
+    for wrong in [
+        "max = [13, 2], resize = \"horizontal\"",
+        "max = [4, 25], resize = \"both\"",
+        "max = [4, 4]",
+        "max = [4, 4], resize = \"both\", grows = true",
+    ] {
+        assert_eq!(sized(wrong, ""), ["widget.sizes[0]"], "{wrong}");
+    }
+    assert_eq!(
+        sized("max = [2, 2]", ", required = true"),
+        ["widget.settings[0]"]
+    );
     assert_eq!(
         Manifest::parse(&"#".repeat(300_000)).unwrap_err().fields()[0].rule,
         "length"

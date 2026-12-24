@@ -171,7 +171,7 @@ fn new(start: Start) -> Said {
             }
             Source::Folder(folder)
         }
-        None => Source::Release(format!("v{}", env!("CARGO_PKG_VERSION"))),
+        None => Source::Release(format!("release/{}", env!("CARGO_PKG_VERSION"))),
     };
     let folder = start
         .folder

@@ -50,10 +50,10 @@ single = true
 
 [[widget.sizes]]
 page = "customise.dashboard"
-min = [3, 2]
+min = [3, 4]
 default = [4, 4]
-max = [12, 12]
-resize = "both"
+max = [12, 4]
+resize = "horizontal"
 grows = true
 
 [[widget.settings]]

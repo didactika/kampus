@@ -45,7 +45,7 @@ fn new(kind: PluginType, name: &str) -> New {
         name: name.to_owned(),
         title: "Class \"notes\"".to_owned(),
         publisher: "org.example.school".to_owned(),
-        source: Source::Release("v0.1.0".to_owned()),
+        source: Source::Release("release/0.1.0".to_owned()),
     }
 }
 
@@ -83,7 +83,7 @@ fn it_takes_the_kit_from_a_release_or_from_a_folder() {
     let mut plugin = new(PluginType::Widget, "notes");
     let released = file(&plugin.files().unwrap(), "Cargo.toml");
     assert!(
-        released.contains(r#"kampus-sdk = { git = "https://github.com/didactika/kampus", tag = "v0.1.0" }"#)
+        released.contains(r#"kampus-sdk = { git = "https://github.com/didactika/kampus", branch = "release/0.1.0" }"#)
     );
     plugin.source = Source::Folder("/work".into());
     let near = file(&plugin.files().unwrap(), "Cargo.toml");

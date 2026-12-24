@@ -35,7 +35,7 @@
 //! What a plugin adds to the campus, as its manifest writes it: the same contributions a module of the build declares,
 //! named without the name of the plugin, which the campus puts before them.
 
-use kampus_module::{PermissionKind, Risk, ScopeKind};
+use kampus_module::{Cells, PermissionKind, Resize, Risk, ScopeKind, WidgetSize};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -219,9 +219,31 @@ pub struct SizeSpec {
     /// How it is resized.
     #[serde(default)]
     pub resize: ResizeSpec,
-    /// Whether it is as tall as its content.
+    /// Whether it is as tall as its content: only its width is chosen then.
     #[serde(default)]
     pub grows: bool,
+}
+
+impl SizeSpec {
+    /// The sizes as a page takes them, on the kind of page it calls `page`.
+    #[must_use]
+    pub fn on(&self, page: &'static str) -> WidgetSize {
+        let cells = |[w, h]: CellsSpec| Cells::new(w, h);
+        WidgetSize {
+            page_kind: page,
+            min: cells(self.min),
+            default: cells(self.default),
+            max: cells(self.max),
+            resize: match self.resize {
+                ResizeSpec::None => Resize::None,
+                ResizeSpec::Horizontal => Resize::Horizontal,
+                ResizeSpec::Vertical => Resize::Vertical,
+                ResizeSpec::Both => Resize::Both,
+            },
+            bands: &[],
+            grows: self.grows,
+        }
+    }
 }
 
 /// A setting of each widget placed on a page.

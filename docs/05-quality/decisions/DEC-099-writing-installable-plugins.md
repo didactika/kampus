@@ -18,9 +18,9 @@ status: accepted
   - **`kampus-sdk-tools` runs the package itself.** The tests of a plugin build it, pack it, read it back as a campus does and run it in the same engine, with its limits and only the capabilities its manifest asks for; the campus around it is in memory. A test says who looks and what they do, and reads what they see.
   - **The tool is `kampus`, apart from the server.** `kampus plugin new`, `test`, `pack`, `key` and `show` are for whoever writes plugins, on their machine; `kampus-server` is for whoever operates a campus, and its image carries no compiler.
   - **The templates are the samples.** What `new` writes is the sample of that type, in `samples/plugins`, with other names. The samples are built, tested, installed and used by the tests of the repository, so what a developer starts from always works with this version.
-  - **It is taken from the repository, at the tag of a release**, as the crates of Kampus are not published in a registry (DEC-081). The range of the contract a plugin says it works with is what a campus looks at, not the version of the crate.
+  - **It is taken from the repository, at the branch of a release**, as the crates of Kampus are not published in a registry (DEC-081); the `Cargo.lock` of the plugin keeps the exact state it was built with. The range of the contract a plugin says it works with is what a campus looks at, not the version of the crate.
 - Consequences:
-  - The tests of a plugin compile it to WebAssembly first: the first one takes about a minute and the next ones a few seconds.
+  - The tests of a plugin compile it to WebAssembly first: the first one takes a few minutes, with the engine of the campus, and the next ones a few seconds.
   - The pipeline needs the target `wasm32-unknown-unknown`. The images of the server do not.
   - Other languages are possible with the interfaces alone; their plugins are packed with the same format. A kit for another one is written when somebody needs it.
 - Affected artifacts: `crates/sdk`, `crates/sdk-tools`, `tools/kampus`, `samples/plugins`, `crates/plugin-host/src/harness`, the [plugin SDK](../../03-design/sdk/README.md), the use case [buildPlugin](../../01-requirements/use-cases/buildPlugin/README.md).
