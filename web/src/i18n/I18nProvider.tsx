@@ -87,6 +87,8 @@ export interface I18nProviderProps {
   readonly timeZone: string | null;
   /** The words the campus, or the course of the page, uses in place of those of the texts. */
   readonly words: Words;
+  /** The texts of the plugins the campus installed. */
+  readonly more?: Texts;
   readonly children: ReactNode;
 }
 
@@ -95,7 +97,7 @@ export interface I18nProviderProps {
  * one in the profile the page is first told in UTC, the same in the server and in the browser, and at once in the time
  * of the device.
  */
-export function I18nProvider({ language, languages, timeZone: chosen, words, children }: I18nProviderProps) {
+export function I18nProvider({ language, languages, timeZone: chosen, words, more, children }: I18nProviderProps) {
   const texts = use(textsOf(language));
   const timeZone = useSyncExternalStore(
     never,
@@ -103,9 +105,9 @@ export function I18nProvider({ language, languages, timeZone: chosen, words, chi
     () => chosen ?? "UTC",
   );
   const value = useMemo<I18n>(() => {
-    const t = translatorOf(language, texts, words);
+    const t = translatorOf(language, texts, words, more);
     return { language, languages, timeZone, t, or: (key, fallback) => textOr(t, key, fallback), ...formatsOf(language, timeZone) };
-  }, [language, languages, timeZone, texts, words]);
+  }, [language, languages, timeZone, texts, words, more]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

@@ -45,8 +45,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 export interface ScrollRegionProps {
   /** What it holds, for assistive technology. */
   readonly label: string;
-  /** Whether it also scrolls down, at the height of most of the screen, so a sticky head stays in sight. */
-  readonly tall?: boolean;
+  /** Whether it also scrolls down, at the height of most of the screen or of some pixels, so a sticky head stays in sight. */
+  readonly tall?: boolean | number;
   /** Whether it is drawn as a card; without it, it has no edge of its own. */
   readonly framed?: boolean;
   /** Whether what it holds is about to change, such as while another page of a list is read: it shows faded. */
@@ -75,7 +75,7 @@ export function ScrollRegion({ label, tall = false, framed = false, busy = false
       aria-busy={busy || undefined}
       {...(scrolls ? { role: "region", "aria-label": label, tabIndex: 0 } : {})}
       sx={{
-        ...(tall ? { overflow: "auto", maxBlockSize: "70vh" } : { overflowX: "auto" }),
+        ...(tall ? { overflow: "auto", maxBlockSize: tall === true ? "70vh" : tall } : { overflowX: "auto" }),
         ...(framed ? { border: 1, borderColor: "divider", borderRadius: "var(--k-shape-large)", bgcolor: "background.paper" } : {}),
         "& > *": { opacity: busy ? 0.6 : 1, transition: "opacity var(--k-motion-short, 150ms)" },
         "&:focus-visible": { outline: "2px solid var(--k-palette-primary-main)", outlineOffset: -2 },
