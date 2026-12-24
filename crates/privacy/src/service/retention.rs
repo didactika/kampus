@@ -183,6 +183,7 @@ impl Privacy {
                 continue;
             };
             let run = PrivacyRun {
+                category: &category,
                 account,
                 services,
                 purge: true,

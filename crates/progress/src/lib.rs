@@ -81,8 +81,8 @@ pub struct Progress {
     records: Records,
     /// Users, for the names of the people in a report.
     users: Arc<Users>,
-    /// The modules of the build, whose activity types may declare rules of their own.
-    modules: &'static [&'static kampus_module::Module],
+    /// The modules of the campus, whose activity types may declare rules of their own.
+    modules: kampus_module::Modules,
 }
 
 impl std::fmt::Debug for Progress {
@@ -111,14 +111,17 @@ impl Progress {
             activities,
             records,
             users: Arc::new(users),
-            modules: &[],
+            modules: kampus_module::Modules::default(),
         }
     }
 
     /// The same with the modules of the build, whose activity types may declare rules of their own.
     #[must_use]
-    pub fn with_modules(self, modules: &'static [&'static kampus_module::Module]) -> Self {
-        Self { modules, ..self }
+    pub fn with_modules(self, modules: impl Into<kampus_module::Modules>) -> Self {
+        Self {
+            modules: modules.into(),
+            ..self
+        }
     }
 
     /// The quoted name of a table of this module.

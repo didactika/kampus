@@ -147,6 +147,7 @@ async fn nothing_names_a_person_once_erased_and_purged_but_their_tombstone_and_t
 
     for handler in MODULES.iter().flat_map(|m| m.privacy_handlers) {
         (handler.erase)(PrivacyRun {
+            category: handler.code,
             account: account.parse().unwrap(),
             services: &site.context,
             purge: true,
@@ -171,6 +172,7 @@ async fn an_export_answers_for_every_data_category_of_the_build() {
         .flat_map(|m| m.privacy_handlers.iter().map(move |handler| (m, handler)));
     for (module, handler) in categories {
         let data = (handler.export)(PrivacyRun {
+            category: handler.code,
             account: ids["account"].parse().unwrap(),
             services: &site.context,
             purge: false,
