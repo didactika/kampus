@@ -97,7 +97,7 @@ test("a category is created under another, renamed, hidden, moved to the top and
     await page.getByRole("button", { name: t("admin.save") }).click();
     await expect(page.getByRole("heading", { level: 1, name: `${lower} bis` })).toBeVisible(SOON);
     expect((await category(child)).visibility.mode).toBe("hidden");
-    await page.getByRole("button", { name: t("admin.courses.move"), exact: true }).click();
+    await page.getByRole("button", { name: t("admin.courses.category.move"), exact: true }).click();
     const moving = page.getByRole("dialog");
     await moving.getByRole("button", { name: t("admin.courses.top") }).click();
     await moving.getByRole("button", { name: t("admin.courses.move.do") }).click();

@@ -46,7 +46,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SectionCard, SelectionBar, Tally, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, Row, RowList, ScrollRegion, SectionCard, SelectionBar, Tally, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -355,4 +355,19 @@ describe("accessibility of the patterns", () => {
       delete document.documentElement.dataset["theme"];
     });
   }
+});
+
+describe("the rows of a list", () => {
+  it("say what each is with its actions, which only have a verb", async () => {
+    const screen = await render(
+      <KampusThemeProvider>
+        <RowList label="Ways in">
+          <Row title="With a key" actions={<button type="button">Delete</button>} />
+          <Row title="By hand" actions={<button type="button">Delete</button>} />
+        </RowList>
+      </KampusThemeProvider>,
+    );
+    await expect.element(screen.getByRole("group", { name: "By hand" }).getByRole("button", { name: "Delete" })).toBeVisible();
+    expect((await axe.run(screen.container)).violations).toEqual([]);
+  });
 });
