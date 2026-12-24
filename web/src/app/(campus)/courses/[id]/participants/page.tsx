@@ -39,7 +39,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseWithOwners, RoleView } from "../../../../../api/types";
+import type { CourseWithOwners, RoleView, ViewAsRole } from "../../../../../api/types";
 import { roleName } from "../../../../../features/admin/roles/words";
 import { ParticipantsView } from "../../../../../features/course/participants/ParticipantsView";
 import { type GroupSetView, type GroupView, EVERYONE, type InstanceView, PARTICIPANT_TABS, peopleAddress, type PeoplePage, type RequestView } from "../../../../../features/course/participants/types";
@@ -75,23 +75,25 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
   // A campus or a course that works without groups shows none of them.
   const { enabled: grouped } = await optional<{ readonly enabled: boolean }>(`/customise/scopes/${course.scope}/flags/courses.groups`, { enabled: true });
   if (tab === "groups" && !grouped) redirect(`/courses/${id}/participants`);
-  const [instances, requests, groups, sets, roles, systemGroups] = await Promise.all([
+  const [instances, requests, groups, sets, roles, systemGroups, viewable] = await Promise.all([
     optional<InstanceView[]>(`/enrol/courses/${id}/enrolment-instances`, []),
     optional<RequestView[]>(`/enrol/courses/${id}/enrolment-requests`, []),
     tab === "groups" ? optional<{ readonly id: string; readonly name: string; readonly code: string | null }[]>(`/courses/courses/${id}/groups`, []) : Promise.resolve([]),
     tab === "groups" ? optional<GroupSetView[]>(`/courses/courses/${id}/group-sets`, []) : Promise.resolve([] as GroupSetView[]),
     tab === "methods" ? optional<RoleView[]>(`/access/scopes/${course.scope}/roles`, []) : Promise.resolve([] as RoleView[]),
     tab === "methods" ? optional<{ readonly id: string; readonly name: string }[]>(`/users/scopes/${campus}/system-groups`, []) : Promise.resolve([]),
+    tab === "people" ? optional<ViewAsRole[]>(`/access/scopes/${course.scope}/view-as`, []) : Promise.resolve([] as ViewAsRole[]),
   ]);
   const members = await Promise.all(groups.map((g) => optional<GroupView["members"]>(`/courses/groups/${g.id}/members`, [])));
   return (
     <ParticipantsView
       campus={campus}
-      course={{ id, full_name: course.full_name }}
+      course={{ id, scope: course.scope, full_name: course.full_name }}
       tab={tab}
       tabs={PARTICIPANT_TABS.filter((value) => grouped || value !== "groups")}
       people={{ address, page }}
       instances={instances}
+      viewable={viewable}
       requests={requests}
       groups={groups.map((g, i) => ({ ...g, members: members[i] ?? [] }))}
       sets={sets}

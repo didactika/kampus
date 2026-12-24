@@ -107,14 +107,10 @@ impl Enrol {
                 vec![FieldError::new("instance", "manual")],
             ));
         }
-        let mut report = Vec::with_capacity(accounts.len());
-        for account in accounts {
-            let result = self
-                .create_enrolment(&stored, *account, period, principal(actor))
-                .await;
-            report.push((*account, result));
-        }
-        Ok(report)
+        let answers = self
+            .create_enrolments(stored.id, accounts, period, principal(actor))
+            .await;
+        Ok(accounts.iter().copied().zip(answers).collect())
     }
 
     /// An enrolment.
@@ -233,18 +229,6 @@ impl Enrol {
         Ok((stored, course))
     }
 
-    /// Creates an enrolment through an instance after its checks, with its grant.
-    pub(crate) async fn create_enrolment(
-        &self,
-        instance: &Instance,
-        account: PrincipalId,
-        period: Period,
-        created_by: Option<PrincipalId>,
-    ) -> Result<EnrolmentId> {
-        self.create_enrolment_with(instance, account, period, created_by, None)
-            .await
-    }
-
     /// Creates an enrolment, with the identifier a system gives it when one is given, in one transaction.
     pub(crate) async fn create_enrolment_with(
         &self,
@@ -267,98 +251,6 @@ impl Enrol {
         Ok(id)
     }
 
-    /// Creates an enrolment in the caller's transaction, which holds the instance until it ends. Everything is read on
-    /// its connection: a transaction that waits for a second one while many enrol at once starves the pool.
-    pub(crate) async fn create_enrolment_in(
-        &self,
-        conn: &mut PgConnection,
-        instance: InstanceId,
-        account: PrincipalId,
-        period: Period,
-        created_by: Option<PrincipalId>,
-    ) -> Result<EnrolmentId> {
-        let instance = self.read_instance_in(&mut *conn, instance, true).await?;
-        let course = self.courses.course_in(&mut *conn, instance.course).await?;
-        if !self.in_campus(&mut *conn, account, course.campus).await? {
-            return Err(Error::validation(
-                "enrol.account_invalid",
-                vec![FieldError::new("account", "campus")],
-            ));
-        }
-        let checks = sqlx::query(sql(format!(
-            "select ($2::timestamptz is null or $2 <= now()) and ($3::timestamptz is null or now() < $3) as open,
-                 case when $4 then (select count(*) from {} where instance_id = $1) else 0 end as taken",
-            self.table("enrolment")
-        )))
-        .bind(instance.id.as_uuid())
-        .bind(instance.open_from.map(|t| t.as_offset_date_time()))
-        .bind(instance.open_until.map(|t| t.as_offset_date_time()))
-        .bind(instance.capacity.is_some())
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        if !instance.enabled || !checks.get::<bool, _>("open") {
-            return Err(Error::conflict("enrol.instance_closed"));
-        }
-        if instance
-            .capacity
-            .is_some_and(|c| checks.get::<i64, _>("taken") >= i64::from(c))
-        {
-            return Err(Error::conflict("enrol.instance_full"));
-        }
-        let starts_at = period.starts_at.unwrap_or_else(|| self.now());
-        let ends_at = match (period.ends_at, instance.default_days) {
-            (Some(end), _) => Some(end),
-            (None, Some(days)) => Some(Timestamp::from_offset_date_time(
-                starts_at.as_offset_date_time() + time::Duration::days(i64::from(days)),
-            )),
-            (None, None) => None,
-        };
-        if ends_at.is_some_and(|e| e <= starts_at) {
-            return Err(Error::validation(
-                "enrol.enrolment_invalid",
-                vec![FieldError::new("ends_at", "after_starts_at")],
-            ));
-        }
-        let id = EnrolmentId::generate();
-        sqlx::query(sql(format!(
-            "insert into {} (id, instance_id, account_id, starts_at, ends_at, created_by) values ($1, $2, $3, $4, $5, $6)",
-            self.table("enrolment")
-        )))
-        .bind(id.as_uuid())
-        .bind(instance.id.as_uuid())
-        .bind(account.as_uuid())
-        .bind(starts_at.as_offset_date_time())
-        .bind(ends_at.map(|e| e.as_offset_date_time()))
-        .bind(created_by.map(|c| c.as_uuid()))
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)
-        .map_err(|e| {
-            if e.code() == "db.unique_violation" {
-                Error::conflict("enrol.already_enrolled")
-            } else {
-                e
-            }
-        })?;
-        self.grant_in(
-            &mut *conn,
-            instance.role,
-            course.scope,
-            &[(id, (account, starts_at, ends_at))],
-        )
-        .await?;
-        self.publish_in(
-            conn,
-            crate::events::ENROLMENT_CREATED,
-            &course,
-            &[(id, account)],
-            &serde_json::json!({ "instance": instance.id }),
-        )
-        .await?;
-        Ok(id)
-    }
-
     /// Deletes an enrolment in the caller's transaction, with its grants and the group memberships its instance owns for
     /// the person.
     pub(crate) async fn delete_enrolment_in(
@@ -367,25 +259,8 @@ impl Enrol {
         course: &Course,
         stored: &Enrolment,
     ) -> Result<()> {
-        self.revoke_grants_in(&mut *conn, &[stored.id]).await?;
-        sqlx::query(sql(format!(
-            "delete from {} where id = $1",
-            self.table("enrolment")
-        )))
-        .bind(stored.id.as_uuid())
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        self.release_memberships_in(&mut *conn, stored.instance, Some(stored.account))
-            .await?;
-        self.publish_in(
-            conn,
-            crate::events::ENROLMENT_REMOVED,
-            course,
-            &[(stored.id, stored.account)],
-            &serde_json::json!({}),
-        )
-        .await
+        self.delete_enrolments_in(conn, course, stored.instance, &[(stored.id, stored.account)])
+            .await
     }
 
     /// Grants a role in the course to the person of each enrolment for its period, owned by the enrolment.
@@ -462,17 +337,17 @@ impl Enrol {
             .collect())
     }
 
-    /// Takes back the group memberships an instance owns, for one account or all, and removes from the course those no
+    /// Takes back the group memberships an instance owns, for some accounts or all, and removes from the course those no
     /// other instance owns.
     pub(crate) async fn release_memberships_in(
         &self,
         conn: &mut PgConnection,
         instance: InstanceId,
-        account: Option<PrincipalId>,
+        accounts: Option<&[PrincipalId]>,
     ) -> Result<()> {
         let rows = sqlx::query(sql(format!(
             "with released as (
-                 delete from {t} where instance_id = $1 and ($2::uuid is null or account_id = $2)
+                 delete from {t} where instance_id = $1 and ($2::uuid[] is null or account_id = any($2))
                  returning group_id, account_id
              ) select r.group_id, r.account_id from released r where not exists (
                  select 1 from {t} o where o.group_id = r.group_id and o.account_id = r.account_id
@@ -480,7 +355,7 @@ impl Enrol {
             t = self.table("enrolment_group_member")
         )))
         .bind(instance.as_uuid())
-        .bind(account.map(|a| a.as_uuid()))
+        .bind(accounts.map(|some| some.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>()))
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
@@ -523,20 +398,6 @@ impl Enrol {
         .await
         .map(drop)
         .map_err(kampus_db::classify)
-    }
-
-    /// Whether an account belongs to a campus.
-    async fn in_campus(
-        &self,
-        conn: &mut PgConnection,
-        account: PrincipalId,
-        campus: ScopeId,
-    ) -> Result<bool> {
-        match self.access.principal_campus_in(conn, account).await {
-            Ok(of) => Ok(of == campus),
-            Err(e) if e.kind() == kampus_common::ErrorKind::NotFound => Ok(false),
-            Err(e) => Err(e),
-        }
     }
 
     /// Reads an enrolment, locked for a change when `lock`.

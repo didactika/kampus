@@ -146,7 +146,8 @@ impl Records {
         Ok(row.as_ref().map(grade))
     }
 
-    /// Keeps a change of a grade.
+    /// Keeps a change of a grade, whose row the caller holds: the entries of a grade are numbered in the order of its
+    /// changes, whatever the clock says.
     async fn add_entry_in(
         &self,
         conn: &mut PgConnection,
@@ -204,7 +205,7 @@ impl Records {
         };
         let last: Option<String> = sqlx::query_scalar(sql(format!(
             "select feedback from {} where record_id = $1 and account_id = $2 and feedback is not null
-             order by \"at\" desc, id desc limit 1",
+             order by \"position\" desc limit 1",
             self.table("entry")
         )))
         .bind(record.as_uuid())

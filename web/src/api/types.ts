@@ -38,10 +38,12 @@
  * generated in `@kampus/sdk`, so a field the client reads is a field the server sends.
  */
 
-import type { Schema } from "@kampus/sdk";
+import type { Answer, Schema } from "@kampus/sdk";
 
 /** The account that is signed in. */
 export type Me = Schema<"Account">;
+/** An account of the campus with the name it shows. */
+export type Person = Schema<"NamedAccount">;
 /** A category of courses. */
 export type Category = Schema<"Category">;
 /** The profile of the person: names, language and time zone. */
@@ -51,6 +53,8 @@ export type SessionSummary = Schema<"SessionSummary">;
 export type SecondFactor = Schema<"SecondFactor">;
 /** A course. */
 export type Course = Schema<"Course">;
+/** A page of the courses of a category. */
+export type CoursePage = Answer<"/courses/categories/{id}/courses">;
 /** A course with its owners, as one course is read. */
 export type CourseWithOwners = Schema<"WithOwners">;
 /** Where a course is in its life. */
@@ -118,6 +122,18 @@ export type StoredKind = Schema<"StoredKind">;
 
 /** A role of a campus with its values. */
 export type RoleView = Schema<"RoleView">;
+
+/** A role a scope may be seen as. */
+export type ViewAsRole = Schema<"ViewAsRole">;
+
+/** A scope seen as a role by the browser. */
+export type ViewAs = Schema<"ViewAs">;
+
+/** A scope and how far above another it is. */
+export type PathScope = Schema<"PathScope">;
+
+/** The course or the category of a scope, by its name. */
+export type NamedPlace = Schema<"NamedPlace">;
 
 /** A declared permission. */
 export type PermissionInfo = Schema<"PermissionInfo">;

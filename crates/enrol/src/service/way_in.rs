@@ -134,11 +134,13 @@ pub struct OwnRequest {
     pub created_at: Option<Timestamp>,
 }
 
-/// The person behind an actor.
+/// The person behind an actor. Whoever sees a scope as another role has no door nor requests there: those are of a
+/// person, not of a role.
 fn person(actor: &Actor) -> Result<PrincipalId> {
     match actor {
         Actor::Principal(p) => Ok(*p),
-        _ => Err(Error::permission_denied("enrol.sign_in_required")),
+        Actor::ViewAs(..) => Err(Error::permission_denied("access.view_as_limit")),
+        Actor::Visitor(_) => Err(Error::permission_denied("enrol.sign_in_required")),
     }
 }
 
@@ -312,17 +314,23 @@ impl Enrol {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut requests = Vec::new();
-        for r in &rows {
-            let course = CourseId::from_uuid(r.get("course_id"));
-            requests.push(OwnRequest {
-                id: RequestId::from_uuid(r.get("id")),
-                course,
-                course_name: self.courses.course(course).await?.full_name,
-                message: r.get("message"),
-                created_at: instant(r, "created_at"),
-            });
-        }
-        Ok(requests)
+        let courses: Vec<CourseId> = rows
+            .iter()
+            .map(|r| CourseId::from_uuid(r.get("course_id")))
+            .collect();
+        let names = self.courses.names_of(&courses).await?;
+        Ok(rows
+            .iter()
+            .zip(courses)
+            .filter_map(|(r, course)| {
+                Some(OwnRequest {
+                    id: RequestId::from_uuid(r.get("id")),
+                    course,
+                    course_name: names.get(&course)?.clone(),
+                    message: r.get("message"),
+                    created_at: instant(r, "created_at"),
+                })
+            })
+            .collect())
     }
 }

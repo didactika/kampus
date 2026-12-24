@@ -61,7 +61,7 @@ pub use model::catalogue::{
 pub use model::catalogue_config::{
     CatalogueConfig, CatalogueConfigFields, CatalogueEntry, ConfiguredEntry, ConfiguredList,
 };
-pub use model::named::{Named, Whereabouts};
+pub use model::named::{Named, NamedPlace, Whereabouts};
 pub use model::saved_search::{SavedSearch, SavedSearchFields, SavedSearchId};
 pub use model::{
     Category, CategoryFields, CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Group,

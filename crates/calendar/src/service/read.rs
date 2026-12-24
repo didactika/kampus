@@ -71,7 +71,8 @@ struct Reading<'a> {
     owner: Option<PrincipalId>,
     /// The scopes, which the actor may read already.
     scopes: &'a [ScopeId],
-    /// Those of them whose entries the actor manages, who sees the entries of every group.
+    /// Those of them whose entries the actor manages, or would if they were not archived: they see the entries of every
+    /// group.
     managed: &'a BTreeSet<ScopeId>,
     /// The start of the window.
     from: Timestamp,
@@ -295,7 +296,10 @@ impl Calendar {
         from: Timestamp,
         to: Timestamp,
     ) -> Result<Vec<Item>> {
-        let managed = self.access.allowed_among(actor, MANAGE, &[scope]).await?;
+        let managed = self
+            .access
+            .allowed_among_while_frozen(actor, MANAGE, &[scope])
+            .await?;
         let reading = Reading {
             owner: None,
             scopes: &[scope],
@@ -367,7 +371,12 @@ impl Calendar {
                 && (*kind == ScopeKind::Campus || named.contains_key(scope))
         });
         let scopes: Vec<ScopeId> = places.iter().map(|(scope, _)| *scope).collect();
-        let managed = self.access.allowed_among(actor, MANAGE, &scopes).await?;
+        let managed = self
+            .access
+            .allowed_among_while_frozen(actor, MANAGE, &scopes)
+            .await?;
+        let writable: Vec<ScopeId> = managed.iter().copied().collect();
+        let writable = self.access.allowed_among(actor, MANAGE, &writable).await?;
         let reading = Reading {
             owner: Some(owner),
             scopes: &scopes,
@@ -391,7 +400,7 @@ impl Calendar {
                     kind,
                     course: name.and_then(|n| n.course),
                     name: name.map(|n| n.name.clone()),
-                    manages: managed.contains(&scope),
+                    manages: writable.contains(&scope),
                 }
             })
             .collect();

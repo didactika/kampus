@@ -37,7 +37,7 @@
 //! needs `users.profile.update_any` in their campus.
 
 use kampus_access::{Actor, ScopeId};
-use kampus_common::text::fold::{fold, folded};
+use kampus_common::text::fold::{self, fold, folded};
 use kampus_common::{Error, ErrorKind, FieldError, Result};
 use kampus_identity::AccountId;
 use kampus_identity::permissions::ACCOUNT_READ;
@@ -49,9 +49,9 @@ use crate::{Profile, ProfileFields, Users, sql};
 /// The longest name.
 const MAX_NAME: usize = 100;
 
-/// Whether the actor is the account.
+/// Whether the actor is the account, also while it sees a scope as another role, which only reads.
 pub(crate) fn is_self(actor: &Actor, account: AccountId) -> bool {
-    matches!(actor, Actor::Principal(p) if *p == account)
+    matches!(actor, Actor::Principal(p) | Actor::ViewAs(p, _) if *p == account)
 }
 
 /// Checks the fields of a profile, every problem at once, and trims them.
@@ -332,8 +332,8 @@ impl Users {
 }
 
 impl Users {
-    /// The accounts of a campus whose name holds some words, in their display name or their given and family
-    /// names, and only those `within` a set when it is given: for a module that already decided whom the caller may
+    /// The first accounts of a campus, by the name they show, whose name has every word of a search, ignoring case and
+    /// accents, and only those `within` a set when it is given: for a module that already decided whom the caller may
     /// look for.
     ///
     /// # Errors
@@ -346,18 +346,21 @@ impl Users {
         within: Option<&[AccountId]>,
         limit: u32,
     ) -> Result<Vec<AccountId>> {
-        if words.trim().is_empty() {
+        let patterns: Vec<String> = fold::words(words)
+            .iter()
+            .map(|word| fold::pattern(word))
+            .collect();
+        if patterns.is_empty() {
             return Ok(Vec::new());
         }
         let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select account_id from {} where campus_id = $1
-               and (display_name ilike $2 or concat_ws(' ', given_name, family_name) ilike $2)
+            "select account_id from {} where campus_id = $1 and search_name <> '' and search_name like all ($2::text[])
                and ($4::uuid[] is null or account_id = any($4))
-             order by account_id limit $3",
+             order by search_name collate \"C\", account_id limit $3",
             self.table("profile")
         )))
         .bind(campus.as_uuid())
-        .bind(kampus_identity::service::directory::containing(words))
+        .bind(&patterns)
         .bind(i64::from(limit))
         .bind(within.map(|w| w.iter().map(AccountId::as_uuid).collect::<Vec<_>>()))
         .fetch_all(self.db.pool())

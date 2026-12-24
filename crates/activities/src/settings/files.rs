@@ -34,7 +34,7 @@
 
 //! The places where activities keeps files: the file of a material.
 
-use kampus_access::PrincipalId;
+use kampus_access::Actor;
 use kampus_module::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 
 use crate::Activities;
@@ -61,13 +61,10 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
 /// to them.
 fn readable(read: FileRead<'_>) -> ReadFuture<'_> {
     Box::pin(async move {
+        let reader = Actor::reading(read.principal, read.viewing);
         read.services
             .service::<Activities>()?
-            .file_readable(
-                read.principal.map(PrincipalId::from_uuid),
-                read.file,
-                read.services,
-            )
+            .file_readable(reader, read.file, read.services)
             .await
     })
 }

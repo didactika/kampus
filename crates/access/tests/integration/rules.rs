@@ -42,10 +42,11 @@ use std::sync::Arc;
 
 use kampus_access::permissions::{self, GRANT_CREATE};
 use kampus_access::{
-    Access, Acting, Actor, Carried, Granting, PermissionDeclaration, PermissionKind, PrincipalId, Risk,
-    RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, Value, person_only, within_token,
+    Access, Acting, Actor, BrowserSession, Carried, Granting, PermissionDeclaration, PermissionKind,
+    PrincipalId, Risk, RoleId, RoleTemplateDeclaration, ScopeId, ScopeKind, VIEW_AS_LASTS, Value,
+    person_only, within_token,
 };
-use kampus_common::{ErrorKind, FixedClock, Timestamp};
+use kampus_common::{Clock, ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
 use sqlx::Row;
 
@@ -268,6 +269,28 @@ impl World {
     async fn can(&self, actor: &Actor, permission: &str, scope: ScopeId) -> (bool, &'static str) {
         let decision = self.access.check(actor, permission, scope).await.unwrap();
         (decision.allowed, decision.rule)
+    }
+
+    /// A request of an actor from their only browser, signed in a moment ago for eight hours.
+    fn browsing(&self, actor: Actor) -> Acting {
+        let after = |by: time::Duration| {
+            Timestamp::from_offset_date_time(self.clock.now().as_offset_date_time() + by)
+        };
+        Acting {
+            actor,
+            carried: None,
+            session: Some(BrowserSession {
+                id: id(actor).as_uuid(),
+                proven_until: after(time::Duration::minutes(15)),
+                expires_at: after(time::Duration::hours(8)),
+            }),
+        }
+    }
+
+    /// Moves the clock forward.
+    fn advance(&self, by: time::Duration) {
+        let now = self.clock.now().as_offset_date_time();
+        self.clock.set(Timestamp::from_offset_date_time(now + by));
     }
 
     /// Where an actor holds a permission within the campus, read on a connection of its own.
@@ -780,10 +803,10 @@ async fn view_as_is_read_only_scoped_and_ends() {
     let w = world().await;
     let session = w
         .access
-        .start_view_as(id(w.teacher), w.course, w.roles["learner"])
+        .start_view_as(&w.browsing(w.teacher), w.course, w.roles["learner"])
         .await
         .unwrap();
-    let viewing = Actor::ViewAs(id(w.teacher), session);
+    let viewing = Actor::ViewAs(id(w.teacher), session.id);
     assert!(
         w.can(&viewing, VIEW, w.activity).await.0,
         "reads as the learner role"
@@ -800,7 +823,7 @@ async fn view_as_is_read_only_scoped_and_ends() {
     );
     let manager = w
         .access
-        .start_view_as(id(w.teacher), w.course, w.roles["manager"])
+        .start_view_as(&w.browsing(w.teacher), w.course, w.roles["manager"])
         .await
         .unwrap_err();
     assert_eq!(
@@ -808,11 +831,185 @@ async fn view_as_is_read_only_scoped_and_ends() {
         ErrorKind::PermissionDenied,
         "only roles the actor may view as"
     );
-    w.access.end_view_as(id(w.teacher), session).await.unwrap();
+    w.access
+        .end_view_as(&w.browsing(w.teacher), w.course)
+        .await
+        .unwrap();
     assert!(
         !w.can(&viewing, VIEW, w.activity).await.0,
         "an ended session reads nothing"
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn view_as_belongs_to_one_browser_and_lasts_an_hour_at_most() {
+    let w = world().await;
+    let teacher = id(w.teacher);
+    let learner = w.roles["learner"];
+    let browser = w.browsing(w.teacher);
+    let session = browser.session.unwrap();
+    let open = w.access.start_view_as(&browser, w.course, learner).await.unwrap();
+    assert_eq!(
+        (open.scope, open.kind, open.role.id, open.role.template.as_str()),
+        (w.course, ScopeKind::Course, learner, "learner")
+    );
+    assert_eq!(
+        open.expires_at.as_offset_date_time() - open.started_at.as_offset_date_time(),
+        VIEW_AS_LASTS
+    );
+    assert_eq!(w.access.view_as(&browser).await.unwrap(), open);
+    assert_eq!(
+        w.access.viewing(teacher, session.id).await.unwrap(),
+        Some(open.id)
+    );
+    assert_eq!(
+        w.access.viewing(teacher, uuid::Uuid::now_v7()).await.unwrap(),
+        None,
+        "another browser of the same person goes on as themselves"
+    );
+    assert_eq!(
+        w.access
+            .end_view_as(&browser, w.section)
+            .await
+            .unwrap_err()
+            .code(),
+        "access.view_as_not_found",
+        "only the scope seen is left"
+    );
+    let viewing = Acting {
+        actor: Actor::ViewAs(teacher, open.id),
+        ..browser.clone()
+    };
+    assert_eq!(
+        w.access
+            .start_view_as(&viewing, w.course, w.roles["non_editing_teacher"])
+            .await
+            .unwrap_err()
+            .code(),
+        "access.view_as_open",
+        "one role never leads to another"
+    );
+    let section = w
+        .access
+        .start_view_as(&browser, w.section, learner)
+        .await
+        .unwrap();
+    assert!(
+        !w.can(&viewing.actor, VIEW, w.course).await.0,
+        "a browser sees one thing as another role at a time"
+    );
+    w.advance(VIEW_AS_LASTS);
+    let late = Actor::ViewAs(teacher, section.id);
+    assert_eq!(w.access.viewing(teacher, session.id).await.unwrap(), None);
+    assert_eq!(w.can(&late, VIEW, w.activity).await, (false, "view_as_limit"));
+    assert_eq!(w.access.abilities(&late, w.activity).await.unwrap(), []);
+    assert_eq!(w.access.allowed_scopes(&late, VIEW).await.unwrap(), []);
+    assert!(w.granting(&late, VIEW).await.allowed.is_empty());
+    assert_eq!(
+        w.access.view_as(&browser).await.unwrap_err().code(),
+        "access.view_as_not_found"
+    );
+
+    let mut short = w.browsing(w.teacher);
+    let ends = w.clock.now().as_offset_date_time() + time::Duration::minutes(5);
+    let ends = Timestamp::from_offset_date_time(ends);
+    short.session = short.session.map(|s| BrowserSession {
+        expires_at: ends,
+        ..s
+    });
+    let open = w.access.start_view_as(&short, w.course, learner).await.unwrap();
+    assert_eq!(
+        open.expires_at, ends,
+        "it never outlives the session of the browser"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn view_as_starts_only_from_a_browser_signed_in_a_moment_ago() {
+    let w = world().await;
+    let learner = w.roles["learner"];
+    let refused = async |acting: &Acting| {
+        w.access
+            .start_view_as(acting, w.course, learner)
+            .await
+            .unwrap_err()
+            .code()
+            .to_owned()
+    };
+    let token = Acting {
+        carried: Some(vec![Carried {
+            permission: permissions::VIEW_AS.to_owned(),
+            scope: w.course,
+        }]),
+        session: None,
+        ..w.browsing(w.teacher)
+    };
+    assert_eq!(refused(&token).await, "access.token_personal");
+    assert_eq!(
+        refused(&Acting::new(Actor::Visitor(w.campus))).await,
+        "access.sign_in_required"
+    );
+    let old = w.browsing(w.teacher);
+    w.advance(time::Duration::minutes(16));
+    assert_eq!(refused(&old).await, "access.step_up_required");
+    assert_eq!(refused(&w.browsing(w.learner)).await, "access.denied");
+    let offered = async |actor: Actor, scope: ScopeId| {
+        let roles = w.access.view_as_roles(&actor, scope).await.unwrap();
+        roles.into_iter().map(|r| r.template).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        offered(w.teacher, w.course).await,
+        ["learner", "non_editing_teacher"]
+    );
+    assert_eq!(offered(w.teacher, w.other_course).await, [] as [String; 0]);
+    assert_eq!(offered(w.learner, w.course).await, [] as [String; 0]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_holds_a_risky_permission_somewhere_holds_more_than_one_who_does_not() {
+    let w = world().await;
+    let more = async |person: Actor, actor: Actor| {
+        let mut conn = w.db.pool().acquire().await.unwrap();
+        w.access
+            .holds_more_in(&mut conn, id(person), &actor)
+            .await
+            .unwrap()
+    };
+    assert_eq!(more(w.learner, w.outsider).await, None, "reading is no power");
+    assert_eq!(more(w.manager, w.admin).await, None);
+    assert!(more(w.admin, w.manager).await.is_some());
+    assert_eq!(more(w.admin, w.admin).await, None);
+    assert_eq!(
+        more(w.teacher, w.outsider).await.as_deref(),
+        Some(GRANT_CREATE),
+        "a power over one course is one"
+    );
+    w.access.set_frozen(&w.admin, w.course, true).await.unwrap();
+    assert_eq!(
+        more(w.teacher, w.outsider).await.as_deref(),
+        Some(GRANT_CREATE),
+        "and so is the one a frozen course gives back when it opens again"
+    );
+    w.access.set_frozen(&w.admin, w.course, false).await.unwrap();
+    w.access
+        .set_override(
+            &w.admin,
+            w.section,
+            w.roles["learner"],
+            SCRIPT,
+            Some(Value::Allow),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        more(w.learner, w.outsider).await.as_deref(),
+        Some(SCRIPT),
+        "and so is one an override gives below"
+    );
+    assert_eq!(more(w.learner, w.teacher).await, None);
     w.drop().await;
 }
 
@@ -890,7 +1087,7 @@ async fn many_checks_at_once_answer_what_each_check_answers() {
         .unwrap();
     let session = w
         .access
-        .start_view_as(id(w.teacher), w.section, w.roles["learner"])
+        .start_view_as(&w.browsing(w.teacher), w.section, w.roles["learner"])
         .await
         .unwrap();
     let scopes = [
@@ -905,7 +1102,7 @@ async fn many_checks_at_once_answer_what_each_check_answers() {
     let people = [w.admin, w.manager, w.teacher, w.learner, w.outsider];
     let mut actors = people.to_vec();
     actors.push(Actor::Visitor(w.campus));
-    actors.push(Actor::ViewAs(id(w.teacher), session));
+    actors.push(Actor::ViewAs(id(w.teacher), session.id));
     for permission in [VIEW, UPDATE, EDIT, SCRIPT, "courses.unknown"] {
         for actor in &actors {
             let mut one_by_one = BTreeSet::new();
@@ -1323,6 +1520,7 @@ async fn a_request_with_a_token_does_only_what_the_token_carries() {
             permission: EDIT.to_owned(),
             scope: w.section,
         }]),
+        session: None,
     };
     within_token(acting, async {
         assert_eq!(w.can(&w.teacher, EDIT, w.activity).await, (true, "allowed"));
@@ -1360,6 +1558,7 @@ async fn what_a_person_has_as_themselves_is_refused_to_a_token() {
     let person = Acting {
         actor: w.teacher,
         carried: None,
+        session: None,
     };
     let token = Acting {
         actor: w.teacher,
@@ -1367,6 +1566,7 @@ async fn what_a_person_has_as_themselves_is_refused_to_a_token() {
             permission: EDIT.to_owned(),
             scope: w.course,
         }]),
+        session: None,
     };
     assert!(person_only().is_ok(), "outside a request");
     within_token(person, async {
@@ -1428,7 +1628,7 @@ async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
         .unwrap();
     let session = w
         .access
-        .start_view_as(id(w.teacher), w.course, w.roles["learner"])
+        .start_view_as(&w.browsing(w.teacher), w.course, w.roles["learner"])
         .await
         .unwrap();
     let declared: Vec<String> = COURSE_PERMISSIONS
@@ -1470,7 +1670,7 @@ async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
         w.teacher,
         w.learner,
         Actor::Visitor(w.campus),
-        Actor::ViewAs(id(w.teacher), session),
+        Actor::ViewAs(id(w.teacher), session.id),
     ] {
         agree(actor).await;
     }
@@ -1482,6 +1682,7 @@ async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
             permission: VIEW.to_owned(),
             scope: w.course,
         }]),
+        session: None,
     };
     within_token(acting, agree(w.admin)).await;
     let error = w
@@ -1564,12 +1765,9 @@ async fn every_change_of_who_may_do_what_is_told_and_audited_with_it() {
         .reset_to_template(&w.admin, role, None, true)
         .await
         .unwrap();
-    let session = w
-        .access
-        .start_view_as(id(w.admin), w.course, teacher)
-        .await
-        .unwrap();
-    w.access.end_view_as(id(w.admin), session).await.unwrap();
+    let browser = w.browsing(w.admin);
+    w.access.start_view_as(&browser, w.course, teacher).await.unwrap();
+    w.access.end_view_as(&browser, w.course).await.unwrap();
     w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
     w.access.set_frozen(&w.admin, w.other_course, true).await.unwrap();
 

@@ -41,6 +41,7 @@
  *   `explain` gives; `useRead` reads what shows after the page is drawn and `useAction` runs what a button does.
  * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it
  *   and `signedUrl` gives a link that reads it for a few minutes.
+ * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
  * - The words of the campus for what its modules name: `useTerms`.
  */
 
@@ -62,6 +63,7 @@ export { UploadField, type UploadFieldProps } from "../features/files/UploadFiel
 export { signedUrl } from "../features/files/signed-url";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
+export { useViewing } from "../features/view-as/Viewing";
 export { useTerms } from "../features/terms/useTerms";
 export type { TermForms, Terms } from "../features/terms/terms";
 export { NotificationRow } from "../features/notifications/NotificationRow";

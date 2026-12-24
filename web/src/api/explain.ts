@@ -56,6 +56,7 @@ export class Cancelled extends Error {
 const KNOWN: Readonly<Record<string, string>> = {
   "customise.feature_off": "error.feature_off",
   "identity.second_factor_demanded": "error.second_factor",
+  "access.view_as_read_only": "error.viewing",
 };
 
 /** The failures told the same everywhere, by status. */

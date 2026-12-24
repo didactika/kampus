@@ -30,6 +30,8 @@
   "second_factor_added.text": "Se ha añadido un segundo factor a su cuenta: se le pedirá al iniciar sesión.\n\nSi no ha sido usted, revise la seguridad de su cuenta.",
   "second_factor_removed.subject": "Se ha quitado un segundo factor",
   "second_factor_removed.text": "Se ha quitado un segundo factor de su cuenta.\n\nSi no ha sido usted, revise la seguridad de su cuenta.",
+  "second_factors_reset.subject": "Se han quitado los segundos factores de su cuenta",
+  "second_factors_reset.text": "La administración del campus ha quitado los segundos factores y los códigos de recuperación de su cuenta, y ha cerrado sus sesiones. Vuelva a iniciar sesión con su contraseña y añada un segundo factor.\n\nSi no lo ha solicitado, póngase en contacto con la administración del campus.",
   "suspended.subject": "Su cuenta ha sido suspendida",
   "suspended.text": "Su cuenta ha sido suspendida, o se ha programado su eliminación, y ya no puede utilizarse para iniciar sesión.\n\nPóngase en contacto con la administración del campus si cree que se trata de un error."
 }

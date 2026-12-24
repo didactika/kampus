@@ -72,9 +72,18 @@ paths:
       summary: 'Why a principal may or may not use a permission in the scope, with every role considered (RN-019)'
       parameters: [{ $ref: '#/components/parameters/ScopeId' }, { name: principal, in: query, required: true, schema: { type: string } }, { name: permission, in: query, required: true, schema: { type: string } }]
       responses: { '200': { description: The decision, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } } }
+  /api/v1/access/view-as:
+    get: { summary: 'What the session of the browser views as another role now, for the bar of the client (RN-018)', responses: { '200': { description: The view, content: { application/json: { schema: { $ref: '#/components/schemas/ViewAs' } } } }, '404': { description: It views nothing as another role } } }
   /api/v1/access/scopes/{scope_id}/view-as:
-    post: { summary: 'Start viewing the scope as a role, read-only (RN-018)', parameters: [{ $ref: '#/components/parameters/ScopeId' }], responses: { '201': { description: Started } } }
-    delete: { summary: Stop viewing as, parameters: [{ $ref: '#/components/parameters/ScopeId' }], responses: { '204': { description: Ended } } }
+    get: { summary: 'The roles the caller may view the scope as; none for whoever may not (RN-018)', parameters: [{ $ref: '#/components/parameters/ScopeId' }], responses: { '200': { description: Roles, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ViewAsRole' } } } } } } }
+    post:
+      summary: 'Start viewing the scope as a role from the session of a browser, read-only and for one hour at most (RN-018)'
+      parameters: [{ $ref: '#/components/parameters/ScopeId' }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, format: uuid } } } } } }
+      responses:
+        '201': { description: Started, content: { application/json: { schema: { $ref: '#/components/schemas/ViewAs' } } } }
+        '403': { description: 'Without the permission or the allowance, with an API token (access.token_personal), without a recent sign-in (access.step_up_required) or while viewing as another role (access.view_as_read_only)' }
+    delete: { summary: Stop viewing as, parameters: [{ $ref: '#/components/parameters/ScopeId' }], responses: { '204': { description: Ended }, '404': { description: The session does not view that scope as another role } } }
 components:
   parameters:
     ScopeId: { name: scope_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -112,6 +121,21 @@ components:
         user_id: { type: string, format: uuid }
         permissions: { type: array, items: { type: string } }
         explain: { type: boolean, default: false }
+    ViewAsRole:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        short_name: { type: string }
+        template: { type: string }
+    ViewAs:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, format: uuid }
+        kind: { type: string }
+        role: { $ref: '#/components/schemas/ViewAsRole' }
+        started_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
     Decision:
       type: object
       properties:

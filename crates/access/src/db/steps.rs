@@ -365,4 +365,27 @@ pub const STEPS: &[Step] = &[
             },
         }],
     },
+    Step {
+        sequence: 4,
+        name: "view as, held by the session of a browser for a limited time",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddColumn {
+                table: "view_as_session",
+                column: Column::new("browser_session", Type::Uuid).nullable(),
+            },
+            Change::AddColumn {
+                table: "view_as_session",
+                column: Column::new("expires_at", Type::Timestamptz).default(ColumnDefault::Now),
+            },
+            Change::AddIndex {
+                table: "view_as_session",
+                index: Index {
+                    columns: &["browser_session"],
+                    unique: false,
+                },
+            },
+        ],
+    },
 ];

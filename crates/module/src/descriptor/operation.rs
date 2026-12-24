@@ -105,6 +105,9 @@ pub struct Operation {
     pub status: u16,
     /// What the success answer carries.
     pub response: Content,
+    /// Whether it is served to a session that sees a scope as another role though it is not a `GET`, because it
+    /// changes nothing of the campus.
+    pub while_viewing: bool,
 }
 
 impl Operation {
@@ -118,6 +121,7 @@ impl Operation {
             request: Content::Empty,
             status: 200,
             response: Content::Empty,
+            while_viewing: false,
         }
     }
 
@@ -214,6 +218,14 @@ impl Operation {
     pub const fn redirects(mut self, status: u16) -> Self {
         self.status = status;
         self.response = Content::Redirect;
+        self
+    }
+
+    /// It is served to a session that sees a scope as another role: it only reads, as a link to a file does, or it is
+    /// about the session itself.
+    #[must_use]
+    pub const fn while_viewing(mut self) -> Self {
+        self.while_viewing = true;
         self
     }
 

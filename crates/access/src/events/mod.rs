@@ -193,8 +193,8 @@ pub const EVENTS: &[EventDeclaration] = &[
     ),
     event(
         VIEW_AS_STARTED,
-        "Someone began to see a scope as a role",
-        &["session", "scope", "role"],
+        "Someone began to see a scope as a role, until the moment it says at the latest",
+        &["session", "scope", "role", "expires_at"],
         true,
         &[],
     ),

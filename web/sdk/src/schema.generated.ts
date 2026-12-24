@@ -294,6 +294,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/access/scopes/{scope}/view-as": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The roles the caller may see a scope as; none for whoever may not */
+        get: operations["get_access_scopes_scope_view_as"];
+        put?: never;
+        /** See a scope and everything below it as a role: the session of the browser only reads, and only what the role reads there, until it leaves, an hour goes by or it ends */
+        post: operations["post_access_scopes_scope_view_as"];
+        /** Stop seeing a scope as a role */
+        delete: operations["delete_access_scopes_scope_view_as"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/view-as": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the session of the browser sees as another role now; not found when it sees nothing so */
+        get: operations["get_access_view_as"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/campuses/{campus}/course-modules/by-reference/{system}/{external_id}": {
         parameters: {
             query?: never;
@@ -1105,7 +1141,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Courses of a category the caller sees */
+        /** Courses of a category the caller sees, in their order, a page at a time */
         get: operations["get_courses_categories_id_courses"];
         put?: never;
         /** Create a course as a draft, with its first section */
@@ -1394,6 +1430,23 @@ export type paths = {
         post?: never;
         /** Delete a saved search */
         delete: operations["delete_courses_saved_searches_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/scopes/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course or the category of a scope, by its name, for whoever sees it or looks at it as another role */
+        get: operations["get_courses_scopes_scope"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2599,6 +2652,24 @@ export type paths = {
         post?: never;
         /** Remove the identifier a system gave an account */
         delete: operations["delete_identity_accounts_id_references_system"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/accounts/{id}/second-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The second factors of an account, oldest first */
+        get: operations["get_identity_accounts_id_second_factors"];
+        put?: never;
+        post?: never;
+        /** Take every second factor and recovery code of another person away; their sessions end */
+        delete: operations["delete_identity_accounts_id_second_factors"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4092,7 +4163,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The progress of every participant in a course */
+        /** The progress of every participant in a course, a page at a time */
         get: operations["get_progress_courses_id_course_progress"];
         put?: never;
         post?: never;
@@ -4931,6 +5002,23 @@ export type paths = {
         get: operations["get_users_accounts_id_profile"];
         /** Replace the profile of an account */
         put: operations["put_users_accounts_id_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/campuses/{campus}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The accounts of a campus with the names they show, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted` */
+        get: operations["get_users_campuses_campus_accounts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7481,6 +7569,60 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description An account with the name it shows. */
+        NamedAccount: {
+            /**
+             * Format: uuid
+             * @description The campus it belongs to.
+             */
+            campus: string;
+            /**
+             * Format: date-time
+             * @description When a scheduled deletion runs.
+             */
+            deletion_due_at: string | null;
+            /** @description The email, lower-case; absent on a tombstone and optional for services. */
+            email: string | null;
+            /**
+             * Format: date-time
+             * @description When the email was proven.
+             */
+            email_verified_at: string | null;
+            /**
+             * Format: uuid
+             * @description The account, which is also its principal.
+             */
+            id: string;
+            /** @description Person or service. */
+            kind: components["schemas"]["AccountKind"];
+            /**
+             * Format: date-time
+             * @description When the account last signed in.
+             */
+            last_sign_in_at: string | null;
+            /** @description The name of its profile, or the one it signs in with when it has none. */
+            name: string;
+            /** @description A new email waiting for its confirmation. */
+            pending_email: string | null;
+            /** @description The pseudonym of a tombstone. */
+            pseudonym: string | null;
+            /**
+             * Format: uuid
+             * @description The user scope of the account.
+             */
+            scope: string;
+            /** @description The status. */
+            status: components["schemas"]["AccountStatus"];
+            /** @description Why the status was last changed. */
+            status_reason: string | null;
+            /** @description The username, lower-case; absent on a tombstone. */
+            username: string | null;
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
+        };
         /** @description A member of a group with the name they show. */
         NamedMember: {
             /**
@@ -7492,6 +7634,30 @@ export type components = {
             name: string;
             /** @description Where the membership comes from. */
             origin: components["schemas"]["MemberOrigin"];
+        };
+        /** @description The course or the category of a scope, as a page names where somebody is. */
+        NamedPlace: {
+            /**
+             * Format: uuid
+             * @description The category, for a category.
+             */
+            category: string | null;
+            /**
+             * Format: uuid
+             * @description The course, for a course.
+             */
+            course: string | null;
+            /** @description Whether the caller is let into it, which for a category is seeing it. */
+            enters: boolean;
+            /** @description Its name: the full name of a course, the name of a category. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Its scope.
+             */
+            scope: string;
+            /** @description Whether the caller sees it; false only for whoever looks at it as a role that does not. */
+            seen: boolean;
         };
         /** @description A pending request with the name its person shows, as the requests of a course list it. */
         NamedRequest: {
@@ -7898,6 +8064,20 @@ export type components = {
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfCourse: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Course"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfCourseProgress: {
+            /** @description The items of the page. */
+            items: components["schemas"]["CourseProgress"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
         PageOfDelivery: {
             /** @description The items of the page. */
             items: components["schemas"]["Delivery"][];
@@ -7915,6 +8095,13 @@ export type components = {
         PageOfMessage: {
             /** @description The items of the page. */
             items: components["schemas"]["Message"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfNamedAccount: {
+            /** @description The items of the page. */
+            items: components["schemas"]["NamedAccount"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -9700,6 +9887,45 @@ export type components = {
              */
             time_limit_seconds: number | null;
         };
+        /** @description A scope seen as a role by the session of a browser. */
+        ViewAs: {
+            /**
+             * Format: date-time
+             * @description When it ends by itself.
+             */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description The "view as" session.
+             */
+            id: string;
+            /** @description The kind of the scope. */
+            kind: components["schemas"]["ScopeKind"];
+            /** @description The role it is seen as. */
+            role: components["schemas"]["ViewAsRole"];
+            /**
+             * Format: uuid
+             * @description The scope seen, with everything below it.
+             */
+            scope: string;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            started_at: string;
+        };
+        /** @description A role a scope may be seen as. */
+        ViewAsRole: {
+            /**
+             * Format: uuid
+             * @description The role.
+             */
+            id: string;
+            /** @description Its short name, unique in its campus. */
+            short_name: string;
+            /** @description The template it was made from. */
+            template: string;
+        };
         /**
          * @description Whether a node is shown. It is the node's own setting: what learners see also depends on every
          *     ancestor, and nothing is ever copied down.
@@ -10592,6 +10818,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAsRole"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The role.
+                     */
+                    role: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAs"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_access_scopes_scope_view_as: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_view_as: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewAs"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -13793,7 +14155,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Course"][];
+                    "application/json": components["schemas"]["PageOfCourse"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -15193,6 +15555,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_scopes_scope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedPlace"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {
@@ -19570,6 +19963,69 @@ export interface operations {
             };
         };
     };
+    get_identity_accounts_id_second_factors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactor"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_identity_accounts_id_second_factors: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_identity_accounts_id_sessions: {
         parameters: {
             query?: never;
@@ -23417,7 +23873,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CourseProgress"][];
+                    "application/json": components["schemas"]["PageOfCourseProgress"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -26124,6 +26580,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_users_campuses_campus_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfNamedAccount"];
                 };
             };
             /** @description A problem (RFC 9457) */

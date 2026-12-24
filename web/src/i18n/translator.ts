@@ -89,6 +89,8 @@ export function textOr(t: Translate, key: string, fallback: string): string {
 export interface Formats {
   /** A date and time. */
   readonly date: (iso: string) => string;
+  /** The time of a moment, for one of today. */
+  readonly time: (iso: string) => string;
   /** A day. */
   readonly day: (iso: string) => string;
   /** A day of the calendar chosen as such and kept as its midnight in UTC, the same day wherever it is read. */
@@ -117,6 +119,7 @@ export function languageNameOf(code: string, language = code): string {
 /** The formats of a language, telling moments in a time zone; each is made once and used for every value. */
 export function formatsOf(language: string, timeZone: string): Formats {
   const dates = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short", timeZone });
+  const times = new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone });
   const days = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone });
   const calendar = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
   const relatives = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
@@ -125,6 +128,7 @@ export function formatsOf(language: string, timeZone: string): Formats {
   const date = (iso: string) => dates.format(new Date(iso));
   return {
     date,
+    time: (iso) => times.format(new Date(iso)),
     day: (iso) => days.format(new Date(iso)),
     calendarDay: (iso) => calendar.format(new Date(iso)),
     relative: (iso, now = Date.now()) => {

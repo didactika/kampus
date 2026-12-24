@@ -292,8 +292,8 @@ impl Access {
         Ok(decide(actor, permission, &declared, &facts, ignore_frozen))
     }
 
-    /// Whether a declared permission is allowed in each of some scopes, read at once; a scope that does not exist is
-    /// left out.
+    /// Whether a declared permission is allowed in each of some scopes, read at once, as if none were frozen when asked;
+    /// a scope that does not exist is left out.
     pub(super) async fn allowed_in_each(
         &self,
         conn: &mut PgConnection,
@@ -301,6 +301,7 @@ impl Access {
         permission: &str,
         declared: &Declared,
         scopes: &[ScopeId],
+        ignore_frozen: bool,
     ) -> Result<Vec<(ScopeId, bool)>> {
         let carried = carried_by_token(actor, permission);
         Ok(self
@@ -308,7 +309,7 @@ impl Access {
             .await?
             .iter()
             .map(|(scope, facts)| {
-                let decision = decide(actor, permission, declared, facts, false);
+                let decision = decide(actor, permission, declared, facts, ignore_frozen);
                 (*scope, decision.allowed)
             })
             .collect())
@@ -377,7 +378,7 @@ impl Access {
                  where g.principal_id = $3 and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
                  union all
                  select null, v.role_id, v.scope_id from {view_as} v
-                 where v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                 where v.id = $5 and v.principal_id = $6 and v.ended_at is null and v.expires_at > $4
                  union all
                  select null, r.id, r.campus_id from {role} r join {template} t on t.id = r.template_id
                  where t.code = $8 and r.campus_id = $7

@@ -38,11 +38,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { GrantView, Me, PermissionInfo, Profile, RoleView, SessionSummary } from "../../../../../api/types";
+import type { GrantView, Me, PermissionInfo, Profile, RoleView, SecondFactor, SessionSummary } from "../../../../../api/types";
 import { AccountView, type Reference } from "../../../../../features/admin/people/AccountView";
 import type { TokenView } from "../../../../../features/admin/people/TokensOf";
 import type { Quota } from "../../../../../features/files/QuotaOf";
 import { ACCOUNT_TABS } from "../../../../../features/admin/people/words";
+import { abilitiesIn } from "../../../../../features/session/abilities";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -63,11 +64,11 @@ export default async function AccountPage({ params, searchParams }: AccountProps
   const { id } = await params;
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((name) => name === asked) ?? "profile";
-  const campus = (await signedInAccount()).campus;
+  const { campus, id: self } = await signedInAccount();
   const account = await optional<Me | null>(`/identity/accounts/${id}`, null);
   if (!account) notFound();
   const service = account.kind === "service";
-  const [profile, grants, roles, references, sessions, tokens, permissions, quota] = await Promise.all([
+  const [profile, grants, roles, references, sessions, tokens, permissions, quota, factors, can] = await Promise.all([
     optional<Profile | null>(`/users/accounts/${id}/profile`, null),
     optional<GrantView[] | null>(`/access/principals/${id}/grants`, null),
     optional<RoleView[]>(`/access/scopes/${campus}/roles`, []),
@@ -76,6 +77,8 @@ export default async function AccountPage({ params, searchParams }: AccountProps
     tab === "tokens" && service ? optional<TokenView[] | null>(`/identity/accounts/${id}/tokens`, null) : Promise.resolve(null),
     tab === "tokens" && service ? optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []) : Promise.resolve([] as PermissionInfo[]),
     tab === "profile" && !service ? optional<Quota | null>(`/files/people/${id}/quota`, null) : Promise.resolve(null),
+    tab === "sessions" && !service ? optional<SecondFactor[] | null>(`/identity/accounts/${id}/second-factors`, null) : Promise.resolve(null),
+    abilitiesIn(campus),
   ]);
-  return <AccountView campus={campus} account={account} profile={profile} grants={grants} roles={roles} references={references} sessions={sessions} tokens={tokens} permissions={permissions} quota={quota} tab={tab} />;
+  return <AccountView campus={campus} account={account} profile={profile} grants={grants} roles={roles} references={references} sessions={sessions} factors={factors} resets={id !== self && can.has("identity.second_factor.reset")} tokens={tokens} permissions={permissions} quota={quota} tab={tab} />;
 }

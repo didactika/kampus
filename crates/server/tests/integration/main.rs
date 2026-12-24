@@ -72,3 +72,4 @@ mod settings;
 mod site;
 mod templates;
 mod tokens;
+mod viewing;

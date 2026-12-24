@@ -291,6 +291,27 @@ impl World {
         }
     }
 
+    /// Delivers what was published, due already whatever the clock of the database says since.
+    async fn deliver(&self, dispatcher: &kampus_events::Dispatcher) {
+        let due = format!(
+            "update {}.\"delivery\" set next_attempt_at = '-infinity' where state = 'pending' and attempts = 0",
+            self.db.prefix().schema("events")
+        );
+        loop {
+            kampus_events::Events::new(self.db.clone())
+                .dispatch()
+                .await
+                .unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(due.clone()))
+                .execute(self.db.pool())
+                .await
+                .unwrap();
+            if !dispatcher.run_once().await.unwrap() {
+                break;
+            }
+        }
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in [
@@ -942,7 +963,7 @@ async fn a_change_in_a_system_group_reaches_its_enrolments_through_its_event() {
     );
     let ana = w.person("ana@example.org").await;
     w.users.add_member(&w.admin, cohort, id(&ana)).await.unwrap();
-    while dispatcher.run_once().await.unwrap() {}
+    w.deliver(&dispatcher).await;
     assert!(
         w.enrol
             .is_active_participant(w.course.id, id(&ana))
@@ -951,7 +972,7 @@ async fn a_change_in_a_system_group_reaches_its_enrolments_through_its_event() {
         "the listener enrolled the new member at once"
     );
     w.users.remove_member(&w.admin, cohort, id(&ana)).await.unwrap();
-    while dispatcher.run_once().await.unwrap() {}
+    w.deliver(&dispatcher).await;
     assert!(
         !w.enrol
             .is_active_participant(w.course.id, id(&ana))

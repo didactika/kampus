@@ -49,8 +49,8 @@ use kampus_module::http::{ApiResult, Body, id};
 use serde::{Deserialize, Serialize};
 
 use super::Shared;
+use crate::BrandKind;
 use crate::permissions::THEME_MANAGE;
-use crate::{BrandKind, service::principal};
 
 /// The operations of the brand.
 pub(super) const OPERATIONS: &[Operation] = &[
@@ -126,7 +126,7 @@ async fn brand(
     let mut views = Vec::new();
     for asset in shared.customise()?.brand(scope).await? {
         let link = files
-            .signed_url(principal(&caller.actor), asset.file, &shared.services)
+            .signed_url(&caller.actor, asset.file, &shared.services)
             .await?;
         views.push(BrandView {
             kind: asset.kind,

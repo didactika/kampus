@@ -39,7 +39,10 @@ use std::sync::Arc;
 use kampus_access::{Access, Actor, PrincipalId, ScopeId, ScopeKind};
 use kampus_common::{ErrorKind, PageRequest, Result, SystemClock};
 use kampus_db::{ActionContext, Database, Prefix, Upgrader};
-use kampus_identity::{AccountId, FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
+use kampus_identity::{
+    AccountFilter, AccountId, AccountStatus, FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost,
+    SecretKey,
+};
 use kampus_module::{PreferenceDeclaration, ValueKind};
 use kampus_users::{GroupKind, GroupRule, Member, Origin, ProfileFields, RuleField, Users};
 use serde_json::json;
@@ -778,5 +781,84 @@ async fn a_group_has_people_of_its_campus_and_a_rule_only_when_it_was_given_one(
         "users.member_of_another_campus"
     );
     w.users.add_member(&w.admin, group, ana).await.unwrap();
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_accounts_of_a_campus_are_listed_and_found_by_the_name_they_show() {
+    let w = world().await;
+    let (ana, leo, nameless) = (
+        w.person("a1@example.org").await,
+        w.person("leo@example.org").await,
+        w.person("garcia@example.org").await,
+    );
+    for (account, given, family) in [(ana, "Ana María", "García Núñez"), (leo, "Leo", "Martín")] {
+        let named = ProfileFields {
+            family_name: Some(family.to_owned()),
+            ..fields(given, "es")
+        };
+        w.users
+            .update_profile(&w.admin, account, named, None)
+            .await
+            .unwrap();
+    }
+    let found = async |words: Option<&str>, status: Option<AccountStatus>, limit: u32| {
+        let mut after = None;
+        let mut names = Vec::new();
+        loop {
+            let page = PageRequest::new(Some(limit), after.as_deref()).unwrap();
+            let filter = AccountFilter {
+                words: words.map(str::to_owned),
+                status,
+                ..AccountFilter::default()
+            };
+            let answer = w.users.accounts(&w.admin, w.campus, filter, &page).await.unwrap();
+            names.extend(answer.items.into_iter().map(|account| account.name));
+            match answer.next {
+                Some(next) => after = Some(next.encode()),
+                None => return names,
+            }
+        }
+    };
+    let everyone = ["garcia@example.org", "Leo Martín", "Ana María García Núñez"];
+    assert_eq!(found(None, None, 50).await, everyone);
+    assert_eq!(found(None, None, 1).await, everyone, "a page at a time");
+    assert_eq!(
+        found(Some("garcia"), None, 1).await,
+        ["garcia@example.org", "Ana María García Núñez"],
+        "by the name shown and by the one to sign in with"
+    );
+    assert_eq!(
+        found(Some("nunez ana"), None, 50).await,
+        ["Ana María García Núñez"]
+    );
+    assert_eq!(found(Some("leo@"), None, 50).await, ["Leo Martín"]);
+    for (words, status) in [
+        ("nobody", None),
+        ("%", None),
+        ("ana", Some(AccountStatus::Suspended)),
+    ] {
+        assert_eq!(
+            found(Some(words), status, 50).await,
+            Vec::<String>::new(),
+            "{words}"
+        );
+    }
+    let only = AccountFilter {
+        ids: Some(vec![leo, nameless]),
+        words: Some("garcia".to_owned()),
+        ..AccountFilter::default()
+    };
+    let page = PageRequest::new(None, None).unwrap();
+    let among = w.users.accounts(&w.admin, w.campus, only, &page).await.unwrap();
+    assert_eq!(
+        among.items.iter().map(|a| a.account.id).collect::<Vec<_>>(),
+        [nameless]
+    );
+    let refused = w
+        .users
+        .accounts(&Actor::Principal(ana), w.campus, AccountFilter::default(), &page)
+        .await;
+    assert_eq!(error(refused).0, ErrorKind::PermissionDenied);
     w.drop().await;
 }

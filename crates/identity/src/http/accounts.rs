@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 //! The accounts of a campus, for those who manage them: invitations, service accounts, reading an account,
-//! the changes of its status with `If-Match`, and the API tokens of other accounts.
+//! the changes of its status with `If-Match`, its second factors, and the API tokens of other accounts.
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -102,6 +102,16 @@ pub(super) const OPERATIONS: &[Operation] = &[
     Operation::delete("/accounts/{id}/sessions", "Sign an account out everywhere").returns::<Ended>(),
     Operation::delete("/accounts/{id}/sessions/{session}", "End one session of an account").no_content(),
     Operation::get(
+        "/accounts/{id}/second-factors",
+        "The second factors of an account, oldest first",
+    )
+    .returns::<Vec<crate::SecondFactor>>(),
+    Operation::delete(
+        "/accounts/{id}/second-factors",
+        "Take every second factor and recovery code of another person away; their sessions end",
+    )
+    .no_content(),
+    Operation::get(
         "/accounts/{id}/references",
         "The identifiers systems give an account",
     )
@@ -140,6 +150,10 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/accounts/{id}/tokens", get(tokens).post(create_token))
         .route("/accounts/{id}/sessions", get(sessions).delete(end_sessions))
         .route("/accounts/{id}/sessions/{session}", delete(end_session))
+        .route(
+            "/accounts/{id}/second-factors",
+            get(second_factors).delete(reset_second_factors),
+        )
         .route("/accounts/{id}/references", get(references))
         .route(
             "/accounts/{id}/references/{system}",
@@ -243,7 +257,11 @@ struct ListQuery {
 const MOST_IDS: usize = 200;
 
 /// The accounts a list asks for by id, separated by commas.
-fn ids_of(text: Option<&str>) -> ApiResult<Option<Vec<AccountId>>> {
+///
+/// # Errors
+///
+/// `validation` for what is not an id, and `identity.too_many_ids` for more than 200.
+pub fn ids_of(text: Option<&str>) -> ApiResult<Option<Vec<AccountId>>> {
     let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
         return Ok(None);
     };
@@ -355,6 +373,7 @@ async fn list(
     let filter = AccountFilter {
         ids: ids_of(query.ids.as_deref())?,
         words: query.q,
+        named: Vec::new(),
         status: query.status,
         kind: query.kind,
     };
@@ -477,6 +496,33 @@ async fn end_sessions(
         .await?;
     let ended = identity.end_sessions_of(actor, account, None).await?;
     Ok(Json(Ended { ended }).into_response())
+}
+
+/// The second factors of an account.
+async fn second_factors(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<Response> {
+    let identity = shared.identity()?;
+    let account: AccountId = id(&account)?;
+    let campus = identity.campus_of(account).await?;
+    let actor = caller.acting(identity, ACCOUNT_READ, campus).await?;
+    let factors = identity.second_factors_of(actor, account).await?;
+    Ok(Json(factors).into_response())
+}
+
+/// Takes the second factors of another person away; API tokens do not manage credentials.
+async fn reset_second_factors(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(account): Path<String>,
+) -> ApiResult<StatusCode> {
+    shared
+        .identity()?
+        .reset_second_factors(caller.session()?, id(&account)?)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Ends one session of an account.

@@ -26,6 +26,8 @@ The `entry` table (step 1) exists. The dates of activities are not stored: the c
 
 What a window shows is read with the same number of queries whatever the number of calendars: the scopes a person follows are asked for their permissions together, and the dates, conditions and exceptions of every course module at once. A date is shown only when the person may open its course module, and a personal feed gives exactly what the agenda of its owner shows. A whole day is given with its `time_zone`, so it falls on its own date wherever it is read.
 
+An archived course is read as it was: whoever manages its calendar still sees the entries of every group, though nobody changes them, and the agenda no longer offers to add entries to it (`manages` is false).
+
 ## Anti-patterns avoided (DEC-014)
 
 | Avoided | How |

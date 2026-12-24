@@ -38,7 +38,7 @@
 use std::sync::Arc;
 
 use bytes::Bytes;
-use kampus_access::PrincipalId;
+use kampus_access::{Actor, PrincipalId};
 use kampus_common::{AdapterSettings, ErrorKind};
 use kampus_files::service::serve::Part;
 
@@ -122,8 +122,8 @@ async fn content_is_stored_once_and_read_by_its_uploader_until_it_is_attached() 
     assert_eq!(w.count("select count(*) from {s}.blob").await, 1);
     assert_eq!(w.count("select ref_count::bigint from {s}.blob").await, 2);
     assert_eq!(w.count("select count(*) from {s}.trash").await, 0);
-    f.file(who(&w.ana), first.id, &w.services).await.unwrap();
-    let hidden = f.file(who(&w.bea), first.id, &w.services).await.unwrap_err();
+    f.file(&w.ana, first.id, &w.services).await.unwrap();
+    let hidden = f.file(&w.bea, first.id, &w.services).await.unwrap_err();
     assert_eq!(hidden.kind(), ErrorKind::NotFound);
     let mut tx = w.db.begin().await.unwrap();
     let wrong = f
@@ -140,9 +140,12 @@ async fn content_is_stored_once_and_read_by_its_uploader_until_it_is_attached() 
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    f.file(who(&w.bea), first.id, &w.services).await.unwrap();
+    f.file(&w.bea, first.id, &w.services).await.unwrap();
     assert_eq!(
-        f.file(None, first.id, &w.services).await.unwrap_err().kind(),
+        f.file(&Actor::Visitor(w.campus), first.id, &w.services)
+            .await
+            .unwrap_err()
+            .kind(),
         ErrorKind::NotFound
     );
     let mut tx = w.db.begin().await.unwrap();
@@ -159,9 +162,9 @@ async fn a_signed_link_reads_one_file_until_it_expires() {
     let w = world().await;
     let f = &w.files;
     let file = w.upload("notes.txt", b"the notes").await;
-    let denied = f.signed_url(who(&w.bea), file.id, &w.services).await.unwrap_err();
+    let denied = f.signed_url(&w.bea, file.id, &w.services).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::NotFound);
-    let link = f.signed_url(who(&w.ana), file.id, &w.services).await.unwrap();
+    let link = f.signed_url(&w.ana, file.id, &w.services).await.unwrap();
     let query = link.url.split_once('?').unwrap().1;
     let expires: i64 = query
         .split('&')
@@ -223,7 +226,7 @@ async fn the_purge_removes_what_nobody_attached_and_content_past_its_trash() {
     let second = f.purge().await.unwrap();
     assert_eq!(second.blobs, 1);
     assert_eq!(w.count("select count(*) from {s}.blob").await, 1);
-    f.file(who(&w.bea), kept.id, &w.services).await.unwrap();
+    f.file(&w.bea, kept.id, &w.services).await.unwrap();
     w.drop().await;
 }
 
@@ -371,12 +374,12 @@ async fn a_thumbnail_is_made_once_by_a_job_and_read_through_its_own_link() {
     let f = &w.files;
     let picture = w.upload_owned("wide.png", png(600, 300)).await;
     let queued = f
-        .conversion(who(&w.ana), picture.id, "thumbnail", &w.services)
+        .conversion(&w.ana, picture.id, "thumbnail", &w.services)
         .await
         .unwrap();
     assert_eq!((queued.state.as_str(), queued.url), ("queued", None));
     assert_eq!(w.count("select count(*) from {s}.conversion").await, 1);
-    f.conversion(who(&w.ana), picture.id, "thumbnail", &w.services)
+    f.conversion(&w.ana, picture.id, "thumbnail", &w.services)
         .await
         .unwrap();
     assert_eq!(
@@ -386,7 +389,7 @@ async fn a_thumbnail_is_made_once_by_a_job_and_read_through_its_own_link() {
     );
     w.run_conversions().await;
     let done = f
-        .conversion(who(&w.ana), picture.id, "thumbnail", &w.services)
+        .conversion(&w.ana, picture.id, "thumbnail", &w.services)
         .await
         .unwrap();
     assert_eq!(
@@ -427,19 +430,19 @@ async fn a_thumbnail_is_made_once_by_a_job_and_read_through_its_own_link() {
     );
     let text = w.upload("notes.txt", b"not an image").await;
     let unsupported = f
-        .conversion(who(&w.ana), text.id, "thumbnail", &w.services)
+        .conversion(&w.ana, text.id, "thumbnail", &w.services)
         .await
         .unwrap_err();
     assert_eq!(unsupported.code(), "files.conversion_unsupported");
     let broken = w
         .upload_owned("broken.png", b"\x89PNG\r\n\x1a\nnot really".to_vec())
         .await;
-    f.conversion(who(&w.ana), broken.id, "thumbnail", &w.services)
+    f.conversion(&w.ana, broken.id, "thumbnail", &w.services)
         .await
         .unwrap();
     w.run_conversions().await;
     let failed = f
-        .conversion(who(&w.ana), broken.id, "thumbnail", &w.services)
+        .conversion(&w.ana, broken.id, "thumbnail", &w.services)
         .await
         .unwrap();
     assert_eq!(failed.state, "failed");

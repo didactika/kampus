@@ -1993,46 +1993,52 @@ async fn what_happens_to_an_account_is_told_and_audited_with_no_personal_data() 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select e.type_code, e.object, e.actor, e.payload, e.scope,
                 exists (select 1 from {events}.\"audit_entry\" a where a.event_id = e.id) as audited
-         from {events}.\"event\" e where e.type_code like 'identity.%' order by e.occurred_at, e.id offset 2"
+         from {events}.\"event\" e where e.type_code like 'identity.%' and e.object is distinct from $1
+         order by e.occurred_at"
     )))
+    .bind(w.manager.as_uuid())
     .fetch_all(w.db.pool())
     .await
     .unwrap();
-    let told: Vec<(String, bool, bool)> = rows
+    assert!(
+        rows.iter().all(|r| r.get::<bool, _>("audited")),
+        "each one is audited"
+    );
+    let (hers, mut others): (Vec<_>, Vec<_>) = rows
         .iter()
-        .map(|r| {
-            (
-                r.get(0),
-                r.get::<Option<uuid::Uuid>, _>(1) == Some(ana.as_uuid()),
-                r.get("audited"),
-            )
-        })
-        .collect();
-    let expected = [
-        ("identity.account_invited", true),
-        ("identity.account_confirmed", true),
-        ("identity.signed_in", true),
-        ("identity.sign_in_failed", true),
-        ("identity.sign_in_failed", false),
-        ("identity.account_created", false),
-        ("identity.token_created", false),
-        ("identity.token_revoked", false),
-        ("identity.account_suspended", true),
-        ("identity.account_reactivated", true),
-        ("identity.account_suspended", true),
-        ("identity.account_deletion_scheduled", true),
-        ("identity.account_deletion_cancelled", true),
-    ];
+        .partition(|r| r.get::<Option<uuid::Uuid>, _>(1) == Some(ana.as_uuid()));
+    others.sort_by_key(|r| r.get::<String, _>(0));
+    let codes = |told: &[&sqlx::postgres::PgRow]| -> Vec<String> { told.iter().map(|r| r.get(0)).collect() };
     assert_eq!(
-        told,
-        expected.map(|(code, hers)| (code.to_owned(), hers, true)),
-        "one for each thing that happened, about whom, and audited"
+        codes(&hers),
+        [
+            "identity.account_invited",
+            "identity.account_confirmed",
+            "identity.signed_in",
+            "identity.sign_in_failed",
+            "identity.account_suspended",
+            "identity.account_reactivated",
+            "identity.account_suspended",
+            "identity.account_deletion_scheduled",
+            "identity.account_deletion_cancelled",
+        ],
+        "one for each thing that happened to her, in its order"
     );
     assert_eq!(
-        rows[4].get::<serde_json::Value, _>(3)["account"],
+        codes(&others),
+        [
+            "identity.account_created",
+            "identity.sign_in_failed",
+            "identity.token_created",
+            "identity.token_revoked",
+        ],
+        "one for each other thing, whose order nobody promises"
+    );
+    assert_eq!(
+        others[1].get::<serde_json::Value, _>(3)["account"],
         serde_json::Value::Null
     );
-    assert_eq!(rows[8].get::<Option<uuid::Uuid>, _>(2), Some(w.manager.as_uuid()));
+    assert_eq!(hers[4].get::<Option<uuid::Uuid>, _>(2), Some(w.manager.as_uuid()));
     for row in &rows {
         assert_eq!(
             row.get::<Option<uuid::Uuid>, _>("scope"),
@@ -2101,6 +2107,103 @@ async fn second_factors_recoveries_and_deletions_are_told() {
             "identity.second_factor_removed",
             "identity.recovery_used",
         ]
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_manager_takes_the_second_factors_of_a_person_away() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (session, token) = w.session("ana@example.org").await;
+    w.identity.add_email_factor(&session, "Mail").await.unwrap();
+    let (manager, _) = w.session("manager@example.org").await;
+    let actor = Actor::Principal(w.manager);
+    let factors = w.identity.second_factors_of(&actor, ana).await.unwrap();
+    assert_eq!(
+        factors.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        [FactorKind::Email]
+    );
+    assert_eq!(
+        w.identity
+            .second_factors_of(&Actor::Principal(ana), w.manager)
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::PermissionDenied
+    );
+    let (waiting, _) = challenge(&w, "ana@example.org").await;
+
+    w.identity.reset_second_factors(&manager, ana).await.unwrap();
+    assert_eq!(
+        w.courier.last_to("ana@example.org").map(|m| m.notice),
+        Some(Notice::SecondFactorsReset)
+    );
+    for table in ["second_factor", "recovery_code", "session"] {
+        assert_eq!(w.count(table, ana).await, 0, "{table}");
+    }
+    assert_eq!(
+        w.identity.authenticate(&token).await.unwrap_err().code(),
+        "identity.session_invalid"
+    );
+    assert_eq!(
+        w.identity.send_email_code(&waiting).await.unwrap_err().code(),
+        "identity.token_invalid",
+        "a sign-in half way starts again"
+    );
+    let (again, _) = w.session("ana@example.org").await;
+    assert_eq!(again.mfa_level, MfaLevel::None, "the password is enough again");
+    let (told, by): (String, Option<uuid::Uuid>) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select type_code, actor from {}.\"event\" where object = $1 and type_code like '%second_factors_reset'",
+        w.db.prefix().schema("events")
+    )))
+    .bind(ana.as_uuid())
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        (told.as_str(), by),
+        ("identity.second_factors_reset", Some(w.manager.as_uuid()))
+    );
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ana).await),
+        (ErrorKind::Conflict, "identity.no_second_factor".to_owned())
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn nobody_takes_the_second_factors_of_someone_who_holds_more_or_without_a_recent_sign_in() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (ana_session, _) = w.session("ana@example.org").await;
+    w.identity.add_email_factor(&ana_session, "Mail").await.unwrap();
+    let (manager, _) = w.session("manager@example.org").await;
+    assert_eq!(
+        error(w.identity.reset_second_factors(&ana_session, w.manager).await).0,
+        ErrorKind::PermissionDenied
+    );
+    w.access
+        .grant(&w.admin, w.roles["campus_administrator"], w.campus, ana, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ana).await),
+        (ErrorKind::PermissionDenied, "identity.holds_more".to_owned())
+    );
+    assert_eq!(w.count("second_factor", ana).await, 1);
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, w.manager).await),
+        (ErrorKind::Conflict, "identity.own_account".to_owned())
+    );
+    let ben = w.person("ben@example.org").await;
+    w.advance(time::Duration::minutes(16));
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ben).await),
+        (
+            ErrorKind::PermissionDenied,
+            "identity.step_up_required".to_owned()
+        )
     );
     w.drop().await;
 }

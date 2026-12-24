@@ -154,7 +154,9 @@ fn place(cursor: &Cursor) -> Result<(Timestamp, uuid::Uuid, uuid::Uuid)> {
 
 impl Events {
     /// Turns the committed events of the outbox into deliveries for every listener of their type or of
-    /// `events.any`, and marks them dispatched; returns how many events it dispatched.
+    /// `events.any`, and marks them dispatched; returns how many events it dispatched. While another process
+    /// dispatches the first events that wait, this one waits for it: were it to go on with the later ones, their
+    /// deliveries could run before those of an earlier event of the same object are there to hold them.
     ///
     /// # Errors
     ///
@@ -163,7 +165,7 @@ impl Events {
         let mut tx = self.db.begin().await?;
         let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select event_id from {} where dispatched_at is null order by created_at, event_id limit 200
-             for update skip locked",
+             for update",
             self.table("outbox")
         )))
         .fetch_all(&mut *tx)

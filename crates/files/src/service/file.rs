@@ -37,13 +37,13 @@
 //! files inside the transaction that links them to their records, and the count of the uses of the content
 //! moves in that same transaction.
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::Actor;
 use kampus_common::{Error, FieldError, Result};
 use kampus_module::{FileRead, ServiceContext};
 use serde_json::json;
 use sqlx::{PgConnection, Row};
 
-use super::{COLUMNS, file};
+use super::{COLUMNS, file, principal};
 use crate::{File, FileId, Files, sql};
 
 impl Files {
@@ -67,27 +67,22 @@ impl Files {
         Ok(file(&row))
     }
 
-    /// Whether a principal may read a file: its uploader until it is attached, and then whoever the
+    /// Whether an actor may read a file: its uploader until it is attached, and then whoever the
     /// module of its area says may read its owner.
     ///
     /// # Errors
     ///
     /// Those of the module that answers.
-    pub async fn readable(
-        &self,
-        principal: Option<uuid::Uuid>,
-        file: &File,
-        services: &ServiceContext,
-    ) -> Result<bool> {
+    pub async fn readable(&self, actor: &Actor, file: &File, services: &ServiceContext) -> Result<bool> {
         let area = self.area_declaration(&file.area);
         if !file.attached {
-            let (Some(uploader), Some(area)) = (principal.filter(|p| Some(*p) == file.uploader), area) else {
+            let uploaded = principal(actor).is_some_and(|p| Some(p) == file.uploader);
+            let Some(area) = area.filter(|_| uploaded) else {
                 return Ok(false);
             };
-            let actor = Actor::Principal(PrincipalId::from_uuid(uploader));
             let held = self
                 .access
-                .check(&actor, area.upload_permission, file.scope)
+                .check(actor, area.upload_permission, file.scope)
                 .await?;
             return Ok(held.allowed);
         }
@@ -95,7 +90,11 @@ impl Files {
             Some(area) => {
                 (area.readable)(FileRead {
                     file: file.id.as_uuid(),
-                    principal,
+                    principal: principal(actor),
+                    viewing: match actor {
+                        Actor::ViewAs(_, view) => Some(view.as_uuid()),
+                        Actor::Principal(_) | Actor::Visitor(_) => None,
+                    },
                     services,
                 })
                 .await
@@ -104,20 +103,15 @@ impl Files {
         }
     }
 
-    /// A file the principal may read.
+    /// A file the actor may read.
     ///
     /// # Errors
     ///
-    /// `not_found` (`files.file_not_found`) for an unknown file or one the principal may not read, which
+    /// `not_found` (`files.file_not_found`) for an unknown file or one the actor may not read, which
     /// answer the same.
-    pub async fn file(
-        &self,
-        principal: Option<uuid::Uuid>,
-        id: FileId,
-        services: &ServiceContext,
-    ) -> Result<File> {
+    pub async fn file(&self, actor: &Actor, id: FileId, services: &ServiceContext) -> Result<File> {
         let found = self.stored(id).await?;
-        if self.readable(principal, &found, services).await? {
+        if self.readable(actor, &found, services).await? {
             Ok(found)
         } else {
             Err(Error::not_found("files.file_not_found"))

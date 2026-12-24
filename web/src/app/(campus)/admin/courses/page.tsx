@@ -37,8 +37,10 @@
 import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
-import type { Category, Course } from "../../../../api/types";
+import type { Category, CoursePage } from "../../../../api/types";
 import { CourseBrowser } from "../../../../features/admin/courses/CourseBrowser";
+import { coursesAddress, NO_COURSES } from "../../../../features/admin/courses/courses-address";
+import { TABLE_SIZE } from "../../../../features/lists/pages";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 
@@ -70,6 +72,7 @@ export default async function CoursesPage({ searchParams }: CoursesProps) {
     next = category.parent;
   }
   const current = trail[trail.length - 1];
-  const courses = current ? await optional<Course[] | null>(`/courses/categories/${current.id}/courses`, null) : null;
+  const address = current ? coursesAddress(current.id)(TABLE_SIZE) : null;
+  const courses = address ? { address, page: await optional<CoursePage>(address, NO_COURSES) } : null;
   return <CourseBrowser campus={campus} top={top} trail={trail} courses={courses} />;
 }

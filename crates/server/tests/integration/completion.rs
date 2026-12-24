@@ -368,10 +368,12 @@ async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stop
         .await;
     assert_eq!(report.status, StatusCode::OK, "{}", report.body);
     assert_eq!(
-        report.body.as_array().unwrap().len(),
+        report.body["items"].as_array().unwrap().len(),
         1,
-        "only who the course follows"
+        "only who the course follows: {}",
+        report.body
     );
+    assert_eq!(report.body["next"], json!(null));
     let paged = site
         .call(
             Method::GET,

@@ -218,9 +218,22 @@ impl World {
         tx.commit().await.unwrap();
     }
 
+    /// Writes the deliveries of what was published, due already: whatever the clock of the database says next, they do
+    /// not wait for it.
+    async fn dispatch(&self) {
+        self.events.dispatch().await.unwrap();
+        self.sql(
+            "update {schema}.\"delivery\" set next_attempt_at = '-infinity' where state = 'pending' and attempts = 0",
+        )
+        .await;
+    }
+
     /// Delivers until nothing is left to do now.
     async fn drain(&self) {
-        while self.dispatcher.run_once().await.unwrap() {}
+        self.dispatch().await;
+        while self.dispatcher.run_once().await.unwrap() {
+            self.dispatch().await;
+        }
     }
 
     /// Makes every pending delivery due now, so retries need no waiting.
@@ -473,6 +486,7 @@ async fn a_run_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
     let w = world().await;
     let object = uuid::Uuid::now_v7();
     w.publish(object, OUTLIVED).await;
+    w.dispatch().await;
     let first = w.dispatcher.clone();
     let first = tokio::spawn(async move { first.run_once().await.unwrap() });
     until(async || OUTLIVED_ONCE.load(Ordering::SeqCst)).await;
@@ -537,6 +551,123 @@ async fn events_of_one_object_keep_the_order_of_the_changes_not_of_their_transac
 }
 
 #[tokio::test]
+async fn events_of_one_object_keep_their_order_when_the_clock_is_set_back() {
+    let w = world().await;
+    let (object, other) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    w.publish(object, 1).await;
+    w.sql("update {schema}.\"event\" set occurred_at = occurred_at + interval '1 hour'")
+        .await;
+    w.publish(object, 2).await;
+    w.publish(other, 7).await;
+    let mut tx = w.db.begin().await.unwrap();
+    let again = |n: i64| Publish::new("testing.happened", Some(object), json!({ "n": n }));
+    w.events
+        .publish_many_in(&mut tx, vec![again(3), again(4)])
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let times: Vec<(i64, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select (payload->>'n')::bigint, occurred_at > now() + interval '30 minutes' from {}.\"event\"
+         order by occurred_at",
+        w.db.prefix().schema("events")
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        times,
+        [(7, false), (1, true), (2, true), (3, true), (4, true)],
+        "each one after the last of its object, and the others at their hour"
+    );
+    w.drain().await;
+    assert_eq!(seen(&[object]), [1, 2, 3, 4]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_event_waits_for_the_one_before_it_that_another_process_is_dispatching() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    w.publish(object, 1).await;
+    let mut other = w.db.begin().await.unwrap();
+    let outbox = format!("{}.\"outbox\"", w.db.prefix().schema("events"));
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select event_id from {outbox} where dispatched_at is null for update"
+    )))
+    .execute(&mut *other)
+    .await
+    .unwrap();
+    w.publish(object, 2).await;
+    let events = w.events.clone();
+    let second = tokio::spawn(async move { events.dispatch().await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        !second.is_finished(),
+        "it waits for the process that holds the first"
+    );
+    assert_eq!(w.deliveries(DeliveryState::Pending).await, Vec::new());
+    other.rollback().await.unwrap();
+    assert_eq!(second.await.unwrap().unwrap(), 2);
+    w.drain().await;
+    assert_eq!(seen(&[object]), [1, 2]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn two_processes_deliver_the_events_of_each_object_in_their_order() {
+    const EACH: i64 = 45;
+    let w = world().await;
+    let objects: Vec<uuid::Uuid> = (0..8).map(|_| uuid::Uuid::now_v7()).collect();
+    let url = std::env::var("KAMPUS_TEST_DATABASE_URL").unwrap();
+    let mut processes = Vec::new();
+    for _ in 0..2 {
+        let db = Database::connect(&url, w.db.prefix().clone(), 4).await.unwrap();
+        let events = Events::new(db.clone());
+        let dispatcher = Dispatcher::new(events, &[&TESTING], ServiceContext::default());
+        let runners = [0, 1].map(|_| {
+            let dispatcher = dispatcher.clone();
+            tokio::spawn(async move {
+                loop {
+                    if !dispatcher.run_once().await.unwrap() {
+                        tokio::time::sleep(Duration::from_millis(2)).await;
+                    }
+                }
+            })
+        });
+        processes.push((db, runners));
+    }
+    for n in 0..EACH {
+        for object in &objects {
+            w.publish(*object, n).await;
+        }
+    }
+    until(async || {
+        w.hurry().await;
+        w.deliveries(DeliveryState::Pending).await.is_empty()
+            && w.events.dispatch().await.unwrap() == 0
+            && SEEN
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(o, _)| objects.contains(o))
+                .count()
+                >= objects.len() * usize::try_from(EACH).unwrap()
+    })
+    .await;
+    for (db, runners) in processes {
+        for runner in runners {
+            runner.abort();
+            assert!(runner.await.unwrap_err().is_cancelled(), "no run failed");
+        }
+        db.close().await;
+    }
+    for object in &objects {
+        assert_eq!(seen(&[*object]), (0..EACH).collect::<Vec<_>>());
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
     let w = world().await;
     let (here, there) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
@@ -554,16 +685,19 @@ async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
         w.events.publish_in(&mut tx, event).await.unwrap();
         tx.commit().await.unwrap();
     }
-    let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| -> Vec<String> {
-        w.audit(scope, actor, limit)
-            .await
-            .into_iter()
-            .map(|entry| entry.summary)
-            .collect()
+    let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| {
+        let entries = w.audit(scope, actor, limit).await;
+        assert!(entries.is_sorted_by(|a, b| a.at >= b.at), "newest first");
+        entries.into_iter().map(|entry| entry.summary).collect::<Vec<_>>()
     };
-    assert_eq!(read(Some(here), None, 10).await, ["bea here", "ana here"]);
-    assert_eq!(read(None, Some(ana), 10).await, ["ana there", "ana here"]);
+    let sorted = |mut all: Vec<String>| {
+        all.sort();
+        all
+    };
+    let in_scope = read(Some(here), None, 10).await;
+    assert_eq!(read(Some(here), None, 1).await, in_scope[..1], "the newest one");
+    assert_eq!(sorted(in_scope), ["ana here", "bea here"]);
+    assert_eq!(sorted(read(None, Some(ana), 10).await), ["ana here", "ana there"]);
     assert_eq!(read(Some(here), Some(ana), 10).await, ["ana here"]);
-    assert_eq!(read(Some(here), None, 1).await, ["bea here"]);
     w.drop().await;
 }

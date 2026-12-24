@@ -5227,6 +5227,120 @@
           }
         ]
       },
+      "NamedAccount": {
+        "description": "An account with the name it shows.",
+        "properties": {
+          "campus": {
+            "description": "The campus it belongs to.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "deletion_due_at": {
+            "description": "When a scheduled deletion runs.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "description": "The email, lower-case; absent on a tombstone and optional for services.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_verified_at": {
+            "description": "When the email was proven.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The account, which is also its principal.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind",
+            "description": "Person or service."
+          },
+          "last_sign_in_at": {
+            "description": "When the account last signed in.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of its profile, or the one it signs in with when it has none.",
+            "type": "string"
+          },
+          "pending_email": {
+            "description": "A new email waiting for its confirmation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pseudonym": {
+            "description": "The pseudonym of a tombstone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "The user scope of the account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus",
+            "description": "The status."
+          },
+          "status_reason": {
+            "description": "Why the status was last changed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "description": "The username, lower-case; absent on a tombstone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "campus",
+          "scope",
+          "kind",
+          "username",
+          "email",
+          "email_verified_at",
+          "status",
+          "status_reason",
+          "last_sign_in_at",
+          "deletion_due_at",
+          "pseudonym",
+          "pending_email",
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
       "NamedMember": {
         "description": "A member of a group with the name they show.",
         "properties": {
@@ -5248,6 +5362,53 @@
           "account",
           "origin",
           "name"
+        ],
+        "type": "object"
+      },
+      "NamedPlace": {
+        "description": "The course or the category of a scope, as a page names where somebody is.",
+        "properties": {
+          "category": {
+            "description": "The category, for a category.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course, for a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enters": {
+            "description": "Whether the caller is let into it, which for a category is seeing it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name: the full name of a course, the name of a category.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Whether the caller sees it; false only for whoever looks at it as a role that does not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "course",
+          "category",
+          "name",
+          "seen",
+          "enters"
         ],
         "type": "object"
       },
@@ -6143,6 +6304,54 @@
         ],
         "type": "object"
       },
+      "PageOfCourse": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfCourseProgress": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CourseProgress"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfDelivery": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -6198,6 +6407,30 @@
             "description": "The items of the page.",
             "items": {
               "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfNamedAccount": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/NamedAccount"
             },
             "type": "array"
           },
@@ -10254,6 +10487,72 @@
         ],
         "type": "object"
       },
+      "ViewAs": {
+        "description": "A scope seen as a role by the session of a browser.",
+        "properties": {
+          "expires_at": {
+            "description": "When it ends by itself.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The \"view as\" session.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScopeKind",
+            "description": "The kind of the scope."
+          },
+          "role": {
+            "$ref": "#/components/schemas/ViewAsRole",
+            "description": "The role it is seen as."
+          },
+          "scope": {
+            "description": "The scope seen, with everything below it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "When it started.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "kind",
+          "role",
+          "started_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ViewAsRole": {
+        "description": "A role a scope may be seen as.",
+        "properties": {
+          "id": {
+            "description": "The role.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "short_name": {
+            "description": "Its short name, unique in its campus.",
+            "type": "string"
+          },
+          "template": {
+            "description": "The template it was made from.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "short_name",
+          "template"
+        ],
+        "type": "object"
+      },
       "Visibility": {
         "description": "Whether a node is shown. It is the node's own setting: what learners see also depends on every\nancestor, and nothing is ever copied down.",
         "oneOf": [
@@ -12055,6 +12354,224 @@
           }
         ],
         "summary": "Create a role in a campus from a template",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/scopes/{scope}/view-as": {
+      "delete": {
+        "operationId": "delete_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Stop seeing a scope as a role",
+        "tags": [
+          "access"
+        ]
+      },
+      "get": {
+        "operationId": "get_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ViewAsRole"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The roles the caller may see a scope as; none for whoever may not",
+        "tags": [
+          "access"
+        ]
+      },
+      "post": {
+        "operationId": "post_access_scopes_scope_view_as",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "The role to see a scope as.",
+                "properties": {
+                  "role": {
+                    "description": "The role.",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewAs"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "See a scope and everything below it as a role: the session of the browser only reads, and only what the role reads there, until it leaves, an hour goes by or it ends",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/view-as": {
+      "get": {
+        "operationId": "get_access_view_as",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewAs"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What the session of the browser sees as another role now; not found when it sees nothing so",
         "tags": [
           "access"
         ]
@@ -17718,10 +18235,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Course"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourse"
                 }
               }
             },
@@ -17746,7 +18260,7 @@
             "token": []
           }
         ],
-        "summary": "Courses of a category the caller sees",
+        "summary": "Courses of a category the caller sees, in their order, a page at a time",
         "tags": [
           "courses"
         ]
@@ -20468,6 +20982,55 @@
           }
         ],
         "summary": "Replace a saved search",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/scopes/{scope}": {
+      "get": {
+        "operationId": "get_courses_scopes_scope",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedPlace"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course or the category of a scope, by its name, for whoever sees it or looks at it as another role",
         "tags": [
           "courses"
         ]
@@ -28597,6 +29160,107 @@
         ]
       }
     },
+    "/identity/accounts/{id}/second-factors": {
+      "delete": {
+        "operationId": "delete_identity_accounts_id_second_factors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take every second factor and recovery code of another person away; their sessions end",
+        "tags": [
+          "identity"
+        ]
+      },
+      "get": {
+        "operationId": "get_identity_accounts_id_second_factors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecondFactor"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The second factors of an account, oldest first",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/identity/accounts/{id}/sessions": {
       "delete": {
         "operationId": "delete_identity_accounts_id_sessions",
@@ -35303,10 +35967,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CourseProgress"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourseProgress"
                 }
               }
             },
@@ -35331,7 +35992,7 @@
             "token": []
           }
         ],
-        "summary": "The progress of every participant in a course",
+        "summary": "The progress of every participant in a course, a page at a time",
         "tags": [
           "progress"
         ]
@@ -40314,6 +40975,55 @@
           }
         ],
         "summary": "Replace the profile of an account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/campuses/{campus}/accounts": {
+      "get": {
+        "operationId": "get_users_campuses_campus_accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfNamedAccount"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The accounts of a campus with the names they show, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted`",
         "tags": [
           "users"
         ]

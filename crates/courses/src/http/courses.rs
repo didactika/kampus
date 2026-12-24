@@ -34,11 +34,12 @@
 
 //! The routes of courses: in a category, one course with its owners, its fields, its state and its place.
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
+use kampus_common::{Page, PageRequest};
 use kampus_identity::http::Caller;
 use kampus_module::Operation;
 use kampus_module::http::{ApiResult, Body, id, if_match, with_etag};
@@ -46,22 +47,27 @@ use serde::Deserialize;
 
 use super::{Shared, hidden};
 use crate::permissions::{COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE};
-use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Place};
+use crate::{CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, NamedPlace, Place};
 use kampus_access::PrincipalId;
 
 /// The operations of courses.
 pub(super) const OPERATIONS: &[Operation] = &[
     Operation::get(
         "/categories/{id}/courses",
-        "Courses of a category the caller sees",
+        "Courses of a category the caller sees, in their order, a page at a time",
     )
-    .returns::<Vec<Course>>(),
+    .returns::<Page<Course>>(),
     Operation::post(
         "/categories/{id}/courses",
         "Create a course as a draft, with its first section",
     )
     .body::<NewCourse>()
     .creates::<Course>(),
+    Operation::get(
+        "/scopes/{scope}",
+        "The course or the category of a scope, by its name, for whoever sees it or looks at it as another role",
+    )
+    .returns::<NamedPlace>(),
     Operation::get(
         "/courses/{id}",
         "A course with its owners, with its version as ETag",
@@ -108,6 +114,7 @@ struct WithOwners {
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/categories/{id}/courses", get(list).post(create))
+        .route("/scopes/{scope}", get(place))
         .route("/courses/{id}", get(read).put(update))
         .route("/courses/{id}/state", put(transition))
         .route("/courses/{id}/move", post(move_to))
@@ -141,13 +148,39 @@ struct MoveBody {
     place: Place<CourseId>,
 }
 
+/// A page of the courses.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PageQuery {
+    /// How many courses the page holds.
+    #[serde(default)]
+    limit: Option<u32>,
+    /// The cursor of the page before.
+    #[serde(default)]
+    after: Option<String>,
+}
+
+/// The course or the category of a scope.
+async fn place(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path(scope): Path<String>,
+) -> ApiResult<Response> {
+    let place = shared.courses()?.place(&caller.as_acting(), id(&scope)?).await?;
+    Ok(Json(place).into_response())
+}
+
 /// The courses of a category the caller sees.
 async fn list(
     State(shared): State<Shared>,
     Extension(caller): Extension<Caller>,
     Path(category): Path<String>,
+    Query(query): Query<PageQuery>,
 ) -> ApiResult<Response> {
-    let courses = shared.courses()?.courses(&caller.actor, id(&category)?).await?;
+    let page = PageRequest::new(query.limit, query.after.as_deref())?;
+    let courses = shared
+        .courses()?
+        .courses(&caller.actor, id(&category)?, &page)
+        .await?;
     Ok(Json(courses).into_response())
 }
 

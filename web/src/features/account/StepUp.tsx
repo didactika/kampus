@@ -54,9 +54,12 @@ type Guard = <T>(change: () => Promise<T>) => Promise<T>;
 
 const StepUpContext = createContext<Guard | null>(null);
 
+/** What the API answers when it asks for a recent sign-in. */
+const ASKED = ["identity.step_up_required", "access.step_up_required"];
+
 /** Whether a failure is the API asking for a recent sign-in. */
 function needsStepUp(failure: unknown): boolean {
-  return failure instanceof ApiError && failure.code === "identity.step_up_required";
+  return failure instanceof ApiError && ASKED.includes(failure.code);
 }
 
 /** Gives the pages under it `useStepUp`. */

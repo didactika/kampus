@@ -353,7 +353,7 @@ impl Identity {
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("identity.account_not_found"))?;
         let account = from_row(&row)?;
-        if !matches!(actor, Actor::Principal(p) if *p == id) {
+        if !matches!(actor, Actor::Principal(p) | Actor::ViewAs(p, _) if *p == id) {
             self.access
                 .require_in(&mut conn, actor, ACCOUNT_READ, account.campus)
                 .await?;

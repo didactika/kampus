@@ -30,6 +30,8 @@
   "second_factor_added.text": "A second factor was added to your account: it will be asked for when signing in.\n\nIf you did not do it, review the security of your account.",
   "second_factor_removed.subject": "A second factor was removed",
   "second_factor_removed.text": "A second factor was removed from your account.\n\nIf you did not do it, review the security of your account.",
+  "second_factors_reset.subject": "The second factors of your account were removed",
+  "second_factors_reset.text": "The administration of the campus removed the second factors and the recovery codes of your account, and closed its sessions. Sign in again with your password and add a second factor.\n\nIf you did not request it, contact the administration of the campus.",
   "suspended.subject": "Your account was suspended",
   "suspended.text": "Your account was suspended, or its deletion was scheduled, and it can no longer be used to sign in.\n\nContact the administration of the campus if you think this is a mistake."
 }
