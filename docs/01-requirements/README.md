@@ -14,8 +14,6 @@ sourceOfTruth: model
 
 ## Use cases
 
-<!-- rup-flow:use-cases:start -->
-
 | ID | Use case | Actor | Package | Requirement | Analysis | Design | Implementation | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | UC-001 | [Grant a role in a scope](./use-cases/grantRole/README.md) | Manager, Teacher | access | RF-020 | [card](../02-analysis/use-cases/grantRole/README.md) | [card](../03-design/use-cases/grantRole/README.md) | [card](../04-implementation/use-cases/grantRole/README.md) | accepted |
@@ -124,8 +122,6 @@ sourceOfTruth: model
 #### Visitor
 
 ![Visitor](./use-cases-visitor.svg)
-
-<!-- rup-flow:use-cases:end -->
 
 The index and its diagrams are generated from the use-case cards (front matter: `actor`, `package`, `includes`, `extends`). Edit the cards, not this table.
 
