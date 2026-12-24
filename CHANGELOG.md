@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Rules and the administration name every event and every task of the platform in the language of the reader. For developers of plugins: give each its words, `<code>.event` and `<code>.job`, in the texts of the component; a test asks for them.
 - The words for people of every event and every task of the platform, in each language (`<code>.event` and `<code>.job` in the texts of the module), which a test asks of every module, a plugin included.
 - A package of customisation that needs something the site does not have, such as a widget of a module that is not installed, is applied without those parts, which are listed before.
 - A feature that a level changed can be given back to what it takes from above, and turning groups off for a course hides them from its participants page.
