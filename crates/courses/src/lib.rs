@@ -64,8 +64,8 @@ pub use model::named::Named;
 pub use model::saved_search::{SavedSearch, SavedSearchFields, SavedSearchId};
 pub use model::{
     Category, CategoryFields, CategoryId, Course, CourseFields, CourseId, CourseState, Entrance, Group,
-    GroupFields, GroupId, GroupMode, GroupSet, GroupSetId, GroupVisibility, Member, MemberOrigin, Place,
-    Section, SectionFields, SectionId, Visibility,
+    GroupFields, GroupId, GroupMode, GroupSet, GroupSetId, GroupVisibility, Member, MemberOrigin,
+    NamedMember, Place, Section, SectionFields, SectionId, Visibility,
 };
 pub use module::MODULE;
 pub use ports::participants::{CampusMembers, Participants};

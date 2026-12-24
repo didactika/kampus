@@ -56,6 +56,7 @@ kampus-events = { path = "../events" }
 kampus-settings = { path = "../settings" }
 kampus-customise = { path = "../customise" }
 kampus-files = { path = "../files" }
+kampus-users = { path = "../users" }
 async-trait.workspace = true
 axum.workspace = true
 schemars.workspace = true

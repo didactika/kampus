@@ -7,7 +7,7 @@ info:
     DEC-026; permissions checked inside every operation (DEC-017).
 paths:
   /api/v1/enrol/courses/{course_id}/enrolment-instances:
-    get: { summary: Method instances of a course, responses: { '200': { description: Instances } } }
+    get: { summary: 'Method instances of a course, each with how many people are enrolled through it (enrolments)', responses: { '200': { description: Instances } } }
     post: { summary: 'Add a method instance (manual, self with an optional key, system group with its group, guest without a role); whoever adds it must be able to grant its role', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Added }, '403': { description: 'Without the permission, or unable to grant the role' } } }
   /api/v1/enrol/enrolment-instances/{instance_id}:
     get: { summary: An instance, responses: { '200': { description: 'Instance, with its version as ETag' } } }
@@ -27,8 +27,8 @@ paths:
   /api/v1/enrol/courses/{course_id}/people:
     get:
       summary: 'A page of the enrolments of a course, ordered by the names of their people and found by words of those names; deleted accounts are left out'
-      parameters: [{ name: search, in: query, schema: { type: string } }, { name: active, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
-      responses: { '200': { description: 'items, the enrolments with the names of their people; next, the cursor of the next page; total, how many the search finds' } }
+      parameters: [{ name: search, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string, enum: [active, suspended] } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
+      responses: { '200': { description: 'items, the enrolments with the names of their people; next, the cursor of the next page; total, how many enrolments the search and the status find; people, how many people the course has' } }
   /api/v1/enrol/enrolment-instances/{instance_id}/enrolments:
     post: { summary: 'Enrol one or more people through a manual instance (RN-063, RN-073)', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '200': { description: 'A report per person: the enrolment or the code of its error' } } }
   /api/v1/enrol/enrolments/{enrolment_id}:

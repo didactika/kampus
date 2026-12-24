@@ -51,7 +51,7 @@ paths:
     put: { summary: Replace a group, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Updated } } }
     delete: { summary: Delete a group, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '204': { description: Deleted } } }
   /api/v1/courses/groups/{group_id}/members:
-    get: { summary: 'Members with their origin, as the group visibility allows', responses: { '200': { description: Members } } }
+    get: { summary: 'Members with their names and their origin, as the group visibility allows; deleted accounts are left out', responses: { '200': { description: Members } } }
     post: { summary: 'Add a participant by hand (RN-053)', responses: { '204': { description: Added } } }
   /api/v1/courses/groups/{group_id}/members/{account_id}:
     delete: { summary: 'Remove a manual membership; one a module added stays (RN-054)', responses: { '204': { description: Removed } } }

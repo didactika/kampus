@@ -1435,6 +1435,120 @@
         ],
         "type": "object"
       },
+      "CountedInstance": {
+        "description": "An instance with how many people are enrolled through it, as the ways into a course are listed.",
+        "properties": {
+          "capacity": {
+            "description": "How many enrolments it holds at most.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "Its course.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "default_days": {
+            "description": "How many days an enrolment lasts when it gives no end; open when absent.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Whether it gives participation.",
+            "type": "boolean"
+          },
+          "enrolments": {
+            "description": "Its enrolments, active or not, without those of deleted accounts.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expiry_action": {
+            "$ref": "#/components/schemas/ExpiryAction",
+            "description": "What happens when an enrolment ends."
+          },
+          "has_key": {
+            "description": "Whether joining needs a key.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The instance.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method",
+            "description": "Its method."
+          },
+          "name": {
+            "description": "Its name, unique in the course.",
+            "type": "string"
+          },
+          "open_from": {
+            "description": "When people may start joining.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open_until": {
+            "description": "When people may no longer join.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requires_approval": {
+            "description": "Whether joining waits for an approval.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "The role its enrolments give.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "description": "The system group it follows, for that method.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "course",
+          "method",
+          "name",
+          "role",
+          "enabled",
+          "open_from",
+          "open_until",
+          "default_days",
+          "capacity",
+          "requires_approval",
+          "expiry_action",
+          "has_key",
+          "source",
+          "version",
+          "enrolments"
+        ],
+        "type": "object"
+      },
       "Course": {
         "description": "A course.",
         "properties": {
@@ -4427,25 +4541,6 @@
         "type": "object"
       },
       "Member": {
-        "description": "A member of a group, once per origin.",
-        "properties": {
-          "account": {
-            "description": "The account.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/MemberOrigin",
-            "description": "Where the membership comes from."
-          }
-        },
-        "required": [
-          "account",
-          "origin"
-        ],
-        "type": "object"
-      },
-      "Member2": {
         "description": "A member of a system group, once per origin.",
         "properties": {
           "account": {
@@ -4840,6 +4935,30 @@
           }
         ]
       },
+      "NamedMember": {
+        "description": "A member of a group with the name they show.",
+        "properties": {
+          "account": {
+            "description": "The account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the person shows.",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/MemberOrigin",
+            "description": "Where the membership comes from."
+          }
+        },
+        "required": [
+          "account",
+          "origin",
+          "name"
+        ],
+        "type": "object"
+      },
       "NamedRequest": {
         "description": "A pending request with the name its person shows, as the requests of a course list it.",
         "properties": {
@@ -4882,6 +5001,13 @@
             "description": "The name the person shows.",
             "type": "string"
           },
+          "reason": {
+            "description": "Why it was decided so, when who decided said it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RequestState",
             "description": "Its state."
@@ -4894,6 +5020,7 @@
           "message",
           "group",
           "state",
+          "reason",
           "created_at",
           "name"
         ],
@@ -5877,8 +6004,14 @@
               "null"
             ]
           },
+          "people": {
+            "description": "How many people are enrolled in the course, whatever the search and the status; one with several enrolments\ncounts once.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "total": {
-            "description": "How many enrolments the search finds in all.",
+            "description": "How many enrolments the search and the status find in all.",
             "format": "int64",
             "type": "integer"
           }
@@ -5886,7 +6019,8 @@
         "required": [
           "items",
           "next",
-          "total"
+          "total",
+          "people"
         ],
         "type": "object"
       },
@@ -6921,6 +7055,13 @@
               "null"
             ]
           },
+          "reason": {
+            "description": "Why it was decided so, when who decided said it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RequestState",
             "description": "Its state."
@@ -6933,6 +7074,7 @@
           "message",
           "group",
           "state",
+          "reason",
           "created_at"
         ],
         "type": "object"
@@ -18588,7 +18730,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Member"
+                    "$ref": "#/components/schemas/NamedMember"
                   },
                   "type": "array"
                 }
@@ -18615,7 +18757,7 @@
             "token": []
           }
         ],
-        "summary": "The members of a group with their origin",
+        "summary": "The members of a group with their names and their origin; deleted accounts are left out",
         "tags": [
           "courses"
         ]
@@ -24085,7 +24227,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Instance"
+                    "$ref": "#/components/schemas/CountedInstance"
                   },
                   "type": "array"
                 }
@@ -24112,7 +24254,7 @@
             "token": []
           }
         ],
-        "summary": "The enrolment instances of a course",
+        "summary": "The enrolment instances of a course, each with how many people are enrolled through it",
         "tags": [
           "enrol"
         ]
@@ -38827,7 +38969,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Member2"
+                    "$ref": "#/components/schemas/Member"
                   },
                   "type": "array"
                 }

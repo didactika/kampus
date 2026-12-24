@@ -60,9 +60,9 @@ use kampus_identity::PasswordHasher;
 use kampus_users::Users;
 
 pub use model::{
-    Enrolment, EnrolmentChange, EnrolmentId, Expired, ExpiryAction, Instance, InstanceFields, InstanceId,
-    Joined, Method, NamedRequest, Participant, People, Period, Request, RequestId, RequestState, Status,
-    Synced,
+    CountedInstance, Enrolment, EnrolmentChange, EnrolmentId, Expired, ExpiryAction, Instance,
+    InstanceFields, InstanceId, Joined, Method, NamedRequest, Participant, People, Period, Request,
+    RequestId, RequestState, Status, Synced,
 };
 pub use module::MODULE;
 pub use service::participation::Participation;
