@@ -33,6 +33,8 @@
 // -----------------------------------------------------------------------------//! The rules of what a type keeps of its own: its tables go with the course module, what is in them is copied, taken out
 //! and brought in with it, and what people did in it starts again with it and has a privacy handler.
 
+use std::collections::BTreeSet;
+
 use kampus_db::schema::{Change, OnDelete, Table};
 use kampus_module::{ActivityTypeDeclaration, Module, feature};
 
@@ -56,9 +58,34 @@ fn points_to(table: &Table, module: &str, other: &str) -> bool {
         .any(|key| key.module == Some(module) && key.table == other)
 }
 
+/// The names of the tables that keep what people did: those that name an account, and those that belong to one of them.
+fn of_people(plugin: &Module) -> BTreeSet<&'static str> {
+    let mut found: BTreeSet<_> = tables(plugin)
+        .filter(|table| points_to(table, "identity", "account"))
+        .map(|table| table.name)
+        .collect();
+    loop {
+        let before = found.len();
+        let more: Vec<_> = tables(plugin)
+            .filter(|table| {
+                table
+                    .foreign_keys
+                    .iter()
+                    .any(|key| key.module.is_none() && found.contains(key.table))
+            })
+            .map(|table| table.name)
+            .collect();
+        found.extend(more);
+        if found.len() == before {
+            return found;
+        }
+    }
+}
+
 /// What is wrong with how a type keeps what is its own.
 pub(super) fn problems(plugin: &Module, activity: &ActivityTypeDeclaration) -> Vec<String> {
     let mut problems = Vec::new();
+    let of_people = of_people(plugin);
     for table in tables(plugin) {
         let left = table.foreign_keys.iter().any(|key| {
             key.module == Some("activities")
@@ -75,7 +102,12 @@ pub(super) fn problems(plugin: &Module, activity: &ActivityTypeDeclaration) -> V
     if tables(plugin).next().is_some() {
         let hooks = &activity.hooks;
         let missing = [
-            ("copied", activity.has(feature::COPY) && hooks.copied.is_none()),
+            (
+                "copied",
+                activity.has(feature::COPY)
+                    && hooks.copied.is_none()
+                    && tables(plugin).any(|table| !of_people.contains(table.name)),
+            ),
             ("taken out", hooks.export.is_none()),
             ("brought in", hooks.import.is_none()),
         ];
@@ -86,7 +118,7 @@ pub(super) fn problems(plugin: &Module, activity: &ActivityTypeDeclaration) -> V
             ));
         }
     }
-    if tables(plugin).any(|table| points_to(table, "identity", "account")) {
+    if !of_people.is_empty() {
         if activity.hooks.reset.is_none() {
             problems.push(format!(
                 "what people did in {} stays when a course module starts again",

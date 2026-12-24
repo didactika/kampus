@@ -199,6 +199,23 @@ fn what_people_did_starts_again_and_has_a_privacy_handler() {
 }
 
 #[test]
+fn what_people_did_is_never_copied() {
+    let answers = Module {
+        steps: ANSWERS,
+        privacy_handlers: PRIVACY,
+        ..plugin(
+            const {
+                &[keeping(CourseModuleHooks {
+                    copied: None,
+                    ..HOOKS
+                })]
+            },
+        )
+    };
+    assert_eq!(problems(&answers), Vec::<String>::new());
+}
+
+#[test]
 fn what_a_type_keeps_goes_with_its_course_module() {
     let staying = Module {
         steps: STAYING,
