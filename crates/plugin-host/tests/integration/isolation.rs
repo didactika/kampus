@@ -44,7 +44,8 @@ use kampus_plugin_host::harness::Harness;
 use kampus_plugin_host::{Capability, Host, Limits, Manifest, Plugin};
 use serde_json::json;
 
-use crate::guest::{Guest, LOCAL, WIDGET, answers, call, loaded, local_manifest, widget_manifest};
+use crate::guest::{Guest, LOCAL, WIDGET, call};
+use crate::prepared::{answers, loaded, local_manifest, widget_manifest};
 
 /// Limits a test reaches soon.
 const SHORT: Options = Options {
@@ -66,7 +67,7 @@ const SHORT: Options = Options {
 /// Where the widget of the tests is.
 fn place() -> Place {
     Place {
-        page_kind: "dashboard".to_owned(),
+        page_kind: "customise.dashboard".to_owned(),
         width: 4,
         height: 2,
         settings: json!({}),

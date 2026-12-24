@@ -28,7 +28,7 @@ extends:
 | Type | Primary, real |
 | Level | User goal |
 | Requirement | RF-100 |
-| Domain entities | Plugin, Plugin version, Capability grant, Installation |
+| Domain entities | Plugin, Plugin version, Capability grant, Publisher |
 
 ## Context
 
@@ -40,24 +40,24 @@ Plugins are signed WebAssembly packages with a manifest; they run only after the
 
 ## Postconditions
 
-- Success: the plugin is installed and enabled with its contributions live; `plugins.installed` and `plugins.enabled` are published.
+- Success: the plugin is installed and runs, with its contributions live in every process of the campus; `plugins.installed` is published.
 - Failure: nothing is installed; the reason is shown.
 
 ## Main flow
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Uploads a package | Verifies signature, digest and SDK range; validates the manifest (RN-203, RN-204) |
-| 2 | Reviews the requested capabilities and grants them | Records the grants (RN-205) |
-| 3 | — | Applies the migrations, one transaction per step (RN-207) |
-| 4 | Enables it | Registers its contributions; routes, listeners, jobs and UI modules become live |
+| 1 | Uploads a package | Checks its signature, its manifest and its component, and shows what it asks for with the risk of each thing (RN-203, RN-204) |
+| 2 | Grants what it asks for | Makes its tables and keeps the grants together (RN-205, RN-207); its listeners, jobs, pages and widgets work from then on |
 
 ## Alternative flows
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 1 | Invalid signature or incompatible SDK | `422` with the reason | Failure |
-| A2 | 3 | A migration fails | The step is rolled back; the plugin stays not installed | Failure |
+| A1 | 1 | Not signed by a trusted publisher, or something wrong with it | `422` with the reason; nothing is kept | Failure |
+| A2 | 1 | The name of another plugin, or a plugin of another publisher | `409`; nothing is kept | Failure |
+| A3 | 2 | The actor does not want to grant it | Turns it down; it is forgotten | Failure |
+| A4 | 2 | Its tables cannot be made | `409`; nothing of them is left, and it waits | Failure |
 
 ## Business rules
 

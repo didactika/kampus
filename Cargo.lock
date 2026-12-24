@@ -2723,15 +2723,20 @@ name = "kampus-plugin-host"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
+ "ed25519-dalek",
  "futures-util",
+ "getrandom 0.4.4",
  "kampus-common",
  "kampus-db",
  "kampus-module",
  "reqwest 0.13.5",
  "rust_decimal",
+ "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "sqlx",
  "time",
  "tokio",
@@ -2742,6 +2747,45 @@ dependencies = [
  "wat",
  "wit-component",
  "wit-parser",
+ "zip",
+]
+
+[[package]]
+name = "kampus-plugins"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-customise",
+ "kampus-db",
+ "kampus-enrol",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-local",
+ "kampus-module",
+ "kampus-notify",
+ "kampus-plugin-host",
+ "kampus-settings",
+ "kampus-tasks",
+ "kampus-users",
+ "kampus-widget",
+ "schemars 1.2.3",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -2925,6 +2969,8 @@ dependencies = [
  "kampus-notify",
  "kampus-outline",
  "kampus-outline-sections",
+ "kampus-plugin-host",
+ "kampus-plugins",
  "kampus-privacy",
  "kampus-progress",
  "kampus-push",
@@ -2957,6 +3003,7 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tempfile",
+ "time",
  "tokio",
  "toml",
  "tower",
@@ -2964,6 +3011,9 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "wat",
+ "wit-component",
+ "wit-parser",
 ]
 
 [[package]]

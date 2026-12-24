@@ -34,13 +34,9 @@
 
 //! Components written by hand, to do exactly what a test needs, also what no honest plugin would.
 
-use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::Arc;
 
-use kampus_plugin_host::engine::{Call, Options};
-use kampus_plugin_host::harness::Harness;
-use kampus_plugin_host::{Capability, Host, Manifest, Plugin};
+use kampus_plugin_host::engine::Call;
 use time::OffsetDateTime;
 use uuid::Uuid;
 use wit_component::{ComponentEncoder, StringEncoding, embed_component_metadata};
@@ -65,14 +61,6 @@ pub(crate) struct Guest<'t> {
     pub(crate) act: &'t str,
     /// What a job does.
     pub(crate) run: &'t str,
-}
-
-/// Leaves the address of a result that holds the text at an address.
-pub(crate) fn answers(at: u32, length: u32) -> String {
-    format!(
-        "(i32.store8 (i32.const 1024) (i32.const 0)) (i32.store (i32.const 1028) (i32.const {at}))
-         (i32.store (i32.const 1032) (i32.const {length})) (i32.const 1024)"
-    )
 }
 
 impl Guest<'_> {
@@ -129,7 +117,7 @@ impl Guest<'_> {
     /// The component of its world.
     pub(crate) fn component(&self, world: &str) -> Vec<u8> {
         let mut resolve = Resolve::default();
-        let wit = Path::new(env!("CARGO_MANIFEST_DIR")).join("wit");
+        let wit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugin-host/wit");
         let (package, _) = resolve.push_dir(wit).expect("the interfaces are read");
         let world = resolve
             .select_world(&[package], Some(world))
@@ -152,70 +140,17 @@ fn world_name(resolve: &Resolve, world: wit_parser::WorldId) -> &str {
     &resolve.worlds[world].name
 }
 
-/// The manifest of a widget with what a test adds.
-pub(crate) fn widget_manifest(more: &str) -> Manifest {
-    Manifest::parse(&format!(
-        r#"{more}
-        [plugin]
-        id = "org.example.sample"
-        type = "widget"
-        name = "sample"
-        version = "1.0.0"
-        publisher = "org.example"
-        sdk = "^1.0"
-        license = "AGPL-3.0-or-later"
-        summary = "A sample."
-
-        [[widget.sizes]]
-        page = "dashboard"
-        min = [2, 1]
-        default = [4, 2]
-        max = [12, 6]"#
-    ))
-    .expect("the manifest is well written")
-}
-
-/// The manifest of a local plugin with what a test adds.
-pub(crate) fn local_manifest(more: &str) -> Manifest {
-    Manifest::parse(&format!(
-        r#"{more}
-        [plugin]
-        id = "org.example.sample"
-        type = "local"
-        name = "sample"
-        version = "1.0.0"
-        publisher = "org.example"
-        sdk = "^1.0"
-        license = "AGPL-3.0-or-later"
-        summary = "A sample.""#
-    ))
-    .expect("the manifest is well written")
-}
-
 /// A call of nobody, in Spanish.
 pub(crate) fn call() -> Call {
     Call {
         account: None,
+        viewing: None,
+        campus: None,
         scope: Some(Uuid::now_v7()),
         language: "es".to_owned(),
         time_zone: "Atlantic/Canary".to_owned(),
         now: OffsetDateTime::now_utc(),
         request_id: "a-request".to_owned(),
+        cause: None,
     }
-}
-
-/// A campus in memory with a host, and a plugin that was granted everything it asks for.
-pub(crate) async fn loaded(
-    manifest: Manifest,
-    component: Vec<u8>,
-    options: Options,
-) -> (Arc<Harness>, Plugin) {
-    let harness = Arc::new(Harness::new(manifest.schema()));
-    let host = Host::new(harness.clone(), options).expect("the engine starts");
-    let granted: BTreeSet<Capability> = manifest.requested().into_iter().collect();
-    let plugin = host
-        .load(manifest, component, granted)
-        .await
-        .expect("the plugin loads");
-    (harness, plugin)
 }

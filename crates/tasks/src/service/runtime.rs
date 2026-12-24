@@ -40,7 +40,7 @@ use std::time::Duration;
 
 use kampus_common::Result;
 use kampus_module::run::{Outcome, settle, stopped_for};
-use kampus_module::{JobDeclaration, JobRun, ServiceContext};
+use kampus_module::{JobDeclaration, JobRun, Modules, ServiceContext};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -69,6 +69,8 @@ pub struct Worker {
     tasks: Tasks,
     /// The handlers, by job type.
     handlers: HashMap<&'static str, JobDeclaration>,
+    /// The modules of the campus, for the jobs of those installed while it runs.
+    modules: Modules,
     /// The services the handlers use.
     services: ServiceContext,
     /// The name of this worker, kept with each attempt.
@@ -97,6 +99,7 @@ impl Worker {
         Self {
             tasks,
             handlers: jobs.into_iter().map(|j| (j.code, j)).collect(),
+            modules: Modules::default(),
             services,
             name,
             runners: 1,
@@ -111,6 +114,22 @@ impl Worker {
         self
     }
 
+    /// Runs the jobs of the modules installed on the campus too, as they come and go.
+    #[must_use]
+    pub fn with_installed(self, modules: Modules) -> Self {
+        Self { modules, ..self }
+    }
+
+    /// The handlers of what is installed now, by job type.
+    fn installed(&self) -> HashMap<&'static str, JobDeclaration> {
+        self.modules
+            .installed()
+            .into_iter()
+            .flat_map(|module| module.jobs)
+            .map(|job| (job.code, *job))
+            .collect()
+    }
+
     /// Recovers the jobs of stopped workers, then claims and runs one job; whether it found one.
     ///
     /// # Errors
@@ -123,11 +142,18 @@ impl Worker {
 
     /// Claims a job and runs it, unless `stopped` ends first, which gives it back; whether there was one.
     async fn work_one(&self, stopped: impl Future<Output = ()>) -> Result<bool> {
-        let types: Vec<String> = self.handlers.keys().map(|k| (*k).to_owned()).collect();
+        let installed = self.installed();
+        let types: Vec<String> = self
+            .handlers
+            .keys()
+            .chain(installed.keys())
+            .map(|k| (*k).to_owned())
+            .collect();
         let Some(job) = self.tasks.claim(&self.name, &types).await? else {
             return Ok(false);
         };
-        let Some(handler) = self.handlers.get(job.type_code.as_str()) else {
+        let code = job.type_code.as_str();
+        let Some(handler) = self.handlers.get(code).or_else(|| installed.get(code)) else {
             return Ok(false);
         };
         let started = std::time::Instant::now();
@@ -160,6 +186,7 @@ impl Worker {
     async fn run_job(&self, handler: &JobDeclaration, job: &Claimed) -> Ended {
         let run = JobRun {
             job: job.id.as_uuid(),
+            code: &job.type_code,
             payload: &job.payload,
             services: &self.services,
         };
