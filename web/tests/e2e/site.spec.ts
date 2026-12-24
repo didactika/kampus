@@ -50,7 +50,7 @@ test("a language uninstalled is no longer offered, and installed again it is; th
   const installed = async () => ((await (await page.request.get("/api/v1/customise/languages")).json()) as { readonly installed: readonly string[]; readonly default: string });
   const before = await installed();
   test.skip(!before.installed.includes("es") || before.default === "es", "needs Spanish installed and another default language");
-  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
+  const { campus } = await self(page);
   const setting = async () =>
     ((await (await page.request.get(`/api/v1/settings/scopes/${campus}`)).json()) as { readonly key: string; readonly origin: { readonly from: string; readonly scope?: string }; readonly version: number }[]).find((s) => s.key === "customise.languages")!;
   // Whether the campus had languages of its own, so the test leaves it as it found it.
@@ -79,9 +79,9 @@ test("a language uninstalled is no longer offered, and installed again it is; th
 
 test("the sizes of page of the campus are set in its settings and offered by its lists", async ({ page, undo }) => {
   type Setting = { readonly key: string; readonly value: unknown; readonly version: number; readonly locked: boolean; readonly origin: { readonly scope?: string } };
-  const sizes = async () => ((await (await page.request.get("/api/v1/customise/lists")).json()) as { readonly sizes: readonly number[] }).sizes;
-  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
-  const setting = async () => ((await (await page.request.get(`/api/v1/settings/scopes/${campus}`)).json()) as Setting[]).find((one) => one.key === "customise.page_sizes")!;
+  const sizes = async () => (await read<{ readonly sizes: readonly number[] }>(page, "/customise/lists")).sizes;
+  const { campus } = await self(page);
+  const setting = async () => (await read<readonly Setting[]>(page, `/settings/scopes/${campus}`)).find((one) => one.key === "customise.page_sizes")!;
   const address = `/api/v1/settings/scopes/${campus}/customise.page_sizes`;
   // What the campus had, so the test leaves it exactly so: its own value, or the one it inherits.
   const original = await setting();
@@ -112,8 +112,8 @@ test("the sizes of page of the campus are set in its settings and offered by its
 });
 
 test("the logo of the campus is sent from the theme, shown at the head of every page, and taken away", async ({ page, undo }) => {
-  const campus = ((await (await page.request.get("/api/v1/identity/me")).json()) as { readonly campus: string }).campus;
-  const brand = async () => ((await (await page.request.get(`/api/v1/customise/scopes/${campus}/brand`)).json()) as { readonly assets: { readonly kind: string; readonly scope: string }[] }).assets;
+  const { campus } = await self(page);
+  const brand = async () => (await read<{ readonly assets: readonly { readonly kind: string; readonly scope: string }[] }>(page, `/customise/scopes/${campus}/brand`)).assets;
   test.skip((await brand()).some((b) => b.kind === "logo" && b.scope === campus), "the campus has a logo of its own, which the test leaves alone");
   const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   undo(async () => {
