@@ -771,6 +771,11 @@
             "description": "Whether it waits for a grade.",
             "type": "boolean"
           },
+          "version": {
+            "description": "The version of the work told here, to say which one was looked at when it is graded or given back; 0 without one.",
+            "format": "int32",
+            "type": "integer"
+          },
           "work": {
             "anyOf": [
               {
@@ -789,6 +794,7 @@
           "active",
           "state",
           "work",
+          "version",
           "due_at",
           "cutoff_at",
           "mark",
@@ -18736,8 +18742,16 @@
                       "number",
                       "null"
                     ]
+                  },
+                  "work_version": {
+                    "description": "The version of the work that was looked at, as reading it gives it; 0 when nothing was there to read.",
+                    "format": "int32",
+                    "type": "integer"
                   }
                 },
+                "required": [
+                  "work_version"
+                ],
                 "type": "object"
               }
             }
@@ -18824,8 +18838,16 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "work_version": {
+                    "description": "The version of the work that was looked at, as reading it gives it.",
+                    "format": "int32",
+                    "type": "integer"
                   }
                 },
+                "required": [
+                  "work_version"
+                ],
                 "type": "object"
               }
             }

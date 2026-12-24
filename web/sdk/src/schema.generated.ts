@@ -6152,6 +6152,11 @@ export type components = {
             state: components["schemas"]["ActivityAssignmentState"] | null;
             /** @description Whether it waits for a grade. */
             to_grade: boolean;
+            /**
+             * Format: int32
+             * @description The version of the work told here, to say which one was looked at when it is graded or given back; 0 without one.
+             */
+            version: number;
             /** @description Their work; none while it is a draft they may still change. */
             work: components["schemas"]["ActivityAssignmentWork"] | null;
         };
@@ -14244,6 +14249,11 @@ export interface operations {
                      * @default null
                      */
                     value?: string | number | null;
+                    /**
+                     * Format: int32
+                     * @description The version of the work that was looked at, as reading it gives it; 0 when nothing was there to read.
+                     */
+                    work_version: number;
                 };
             };
         };
@@ -14289,6 +14299,11 @@ export interface operations {
                      * @default null
                      */
                     note?: string | null;
+                    /**
+                     * Format: int32
+                     * @description The version of the work that was looked at, as reading it gives it.
+                     */
+                    work_version: number;
                 };
             };
         };
