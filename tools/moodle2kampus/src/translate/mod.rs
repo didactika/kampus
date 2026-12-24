@@ -37,6 +37,7 @@
 mod caches;
 mod declared;
 pub(crate) mod events;
+mod flags;
 mod instance;
 mod messages;
 mod observers;
@@ -246,9 +247,11 @@ fn tables(context: &mut Context<'_>) -> Result<(Vec<crate::model::Table>, Vec<cr
     let plugin = &context.analysis.plugin;
     let mut prefixes = vec![format!("{}_", plugin.component), format!("{}_", plugin.name)];
     prefixes.dedup();
+    let flags = flags::Flags::read(context.parsed);
     let mut translator = schema::Translator {
         sources: &sources,
         prefixes: prefixes.clone(),
+        flags: &flags,
         notes: Vec::new(),
     };
     let versions = context
@@ -262,6 +265,7 @@ fn tables(context: &mut Context<'_>) -> Result<(Vec<crate::model::Table>, Vec<cr
     let mut first = schema::Translator {
         sources: &before,
         prefixes,
+        flags: &flags,
         notes,
     };
     let tables = first.tables();

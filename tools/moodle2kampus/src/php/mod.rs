@@ -50,7 +50,7 @@ pub use ast::{
 pub use doc::DocBlock;
 pub use text::unparse;
 pub use value::{Resolver, Value};
-pub use walk::{expressions, expressions_of};
+pub use walk::{expressions, expressions_of, truths};
 
 /// Reads the PHP of a file.
 #[must_use]

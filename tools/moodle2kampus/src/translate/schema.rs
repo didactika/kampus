@@ -39,6 +39,7 @@ use std::collections::BTreeSet;
 
 use roxmltree::{Document, Node};
 
+use super::flags::Flags;
 use crate::failure::{Failure, Result};
 use crate::model::{Column, ColumnDefault, ColumnKind, Emptied, Note, Origin, Reference, Table, name};
 
@@ -210,6 +211,8 @@ pub(super) struct Translator<'s> {
     pub(super) sources: &'s [Source],
     /// The prefixes a table of the plugin has and does not need, the longest first.
     pub(super) prefixes: Vec<String>,
+    /// Which columns say yes or no.
+    pub(super) flags: &'s Flags,
     /// What there is to know.
     pub(super) notes: Vec<Note>,
 }
@@ -397,7 +400,9 @@ impl Translator<'_> {
                     self.notes.push(Note::check(FILE, field.line, "These were 0 when there was no instant, and are empty now: compare them as such.").of(format!("{}.{}", source.name, field.name)));
                 }
             }
-            "int" | "integer" if length == 1 => {
+            "int" | "integer"
+                if length == 1 && self.flags.says(&field.name) && matches!(whole, None | Some(0 | 1)) =>
+            {
                 column.kind = ColumnKind::Boolean;
                 column.origin = Origin::Flag;
                 column.default = whole.map(|d| ColumnDefault::Bool(d != 0));
@@ -406,6 +411,9 @@ impl Translator<'_> {
             "int" | "integer" => {
                 column.kind = ColumnKind::Integer { big: length >= 10 };
                 column.default = whole.map(ColumnDefault::Int);
+                if length == 1 {
+                    self.notes.push(Note::check(FILE, field.line, "These have one digit and are numbers still, because the code of the plugin does not show that they only say yes or no; make them a boolean if they do.").of(format!("{}.{}", source.name, field.name)));
+                }
                 plain(&mut column.name);
             }
             "char" => {
