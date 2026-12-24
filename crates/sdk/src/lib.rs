@@ -70,11 +70,11 @@ pub use plugin::{Action, Answer, Happened, Page, Pages, Place, Plugin, Widget};
 pub use problem::{FieldProblem, Problem, ProblemKind, Result};
 
 /// The courses, as whoever the plugin works for sees them. They need the capability `read:courses`.
-pub use bindings::widget::kampus::plugin::courses;
+pub use bindings::plugin::kampus::plugin::courses;
 /// The files of the plugin in the scope of the call. They need the capability `files`.
-pub use bindings::widget::kampus::plugin::files;
+pub use bindings::plugin::kampus::plugin::files;
 /// The people, as whoever the plugin works for sees them. They need the capability `read:people`.
-pub use bindings::widget::kampus::plugin::people;
+pub use bindings::plugin::kampus::plugin::people;
 
 /// Everything a plugin usually needs.
 pub mod prelude {

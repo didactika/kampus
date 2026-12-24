@@ -38,7 +38,7 @@ use kampus_view::{Tone, View};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::bindings::widget::kampus::plugin::types;
+use crate::bindings::plugin::kampus::plugin::types;
 use crate::problem::{Problem, Result};
 
 /// What every plugin answers. All of it is already answered: a plugin writes only what it needs.
@@ -273,7 +273,7 @@ impl Answer {
             view: self.view.map(|view| written(&view)).transpose()?,
             toast: self.toast.map(|(tone, text)| types::Toast {
                 tone: match tone {
-                    Tone::Neutral => types::Tone::Neutral,
+                    Tone::Neutral | Tone::Info => types::Tone::Neutral,
                     Tone::Success => types::Tone::Success,
                     Tone::Warning => types::Tone::Warning,
                     Tone::Danger => types::Tone::Danger,

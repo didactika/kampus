@@ -95,16 +95,17 @@ pub fn component(folder: &Path) -> Result<Vec<u8>, Unbuilt> {
     ComponentEncoder::default()
         .validate(true)
         .module(&module)
-        .and_then(|encoder| encoder.encode())
+        .and_then(ComponentEncoder::encode)
         .map_err(|error| Unbuilt::Component(format!("{error:#}")))
 }
 
 /// The module cargo makes of the plugin in a folder.
 fn compiled(folder: &Path) -> Result<PathBuf, Unbuilt> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let folder = std::path::absolute(folder).map_err(|error| Unbuilt::File(folder.to_owned(), error))?;
     let manifest = folder.join("Cargo.toml");
     let made = Command::new(cargo)
-        .current_dir(folder)
+        .current_dir(&folder)
         .args(["build", "--lib", "--release", "--target", TARGET])
         .args(["--message-format", "json-render-diagnostics", "--manifest-path"])
         .arg(&manifest)

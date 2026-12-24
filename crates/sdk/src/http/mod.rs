@@ -37,7 +37,7 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::bindings::widget::kampus::plugin::http as wit;
+use crate::bindings::plugin::kampus::plugin::http as wit;
 use crate::problem::{Problem, ProblemKind, Result};
 
 pub use wit::Response;

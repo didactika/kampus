@@ -32,7 +32,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The interfaces of `wit/kampus.wit`, as the component of a plugin sees them.
+//! The interfaces of `wit/kampus.wit`, as the component of a plugin sees them: what every plugin asks and answers, and
+//! then what each type answers. A component exports the interfaces of both, which the encoder joins in one world.
 #![allow(
     unsafe_code,
     missing_docs,
@@ -43,37 +44,36 @@
     reason = "written by the macro of the interfaces"
 )]
 
-/// The world of a widget, with what every plugin may ask of the campus.
-pub mod widget {
+/// What every plugin may ask of the campus, and what every plugin answers.
+pub mod plugin {
     wit_bindgen::generate!({
         path: "../plugin-host/wit",
-        world: "widget-plugin",
+        world: "plugin",
         pub_export_macro: true,
         additional_derives: [PartialEq],
     });
 }
 
-/// The world of a local plugin, with what every plugin may ask of the campus taken from above.
+/// What a widget answers besides.
+pub mod widget {
+    wit_bindgen::generate!({
+        path: "../plugin-host/wit",
+        inline: "package kampus:sdk-widget; world widget { export kampus:plugin/widget@1.0.0; }",
+        world: "widget",
+        pub_export_macro: true,
+        additional_derives: [PartialEq],
+        with: { "kampus:plugin/types@1.0.0": super::plugin::kampus::plugin::types },
+    });
+}
+
+/// What a local plugin answers besides.
 pub mod local {
     wit_bindgen::generate!({
         path: "../plugin-host/wit",
-        world: "local-plugin",
+        inline: "package kampus:sdk-local; world local { export kampus:plugin/pages@1.0.0; }",
+        world: "local",
         pub_export_macro: true,
         additional_derives: [PartialEq],
-        with: {
-            "kampus:plugin/types@1.0.0": super::widget::kampus::plugin::types,
-            "kampus:plugin/context@1.0.0": super::widget::kampus::plugin::context,
-            "kampus:plugin/permissions@1.0.0": super::widget::kampus::plugin::permissions,
-            "kampus:plugin/settings@1.0.0": super::widget::kampus::plugin::settings,
-            "kampus:plugin/strings@1.0.0": super::widget::kampus::plugin::strings,
-            "kampus:plugin/log@1.0.0": super::widget::kampus::plugin::log,
-            "kampus:plugin/storage@1.0.0": super::widget::kampus::plugin::storage,
-            "kampus:plugin/events@1.0.0": super::widget::kampus::plugin::events,
-            "kampus:plugin/jobs@1.0.0": super::widget::kampus::plugin::jobs,
-            "kampus:plugin/files@1.0.0": super::widget::kampus::plugin::files,
-            "kampus:plugin/courses@1.0.0": super::widget::kampus::plugin::courses,
-            "kampus:plugin/people@1.0.0": super::widget::kampus::plugin::people,
-            "kampus:plugin/http@1.0.0": super::widget::kampus::plugin::http,
-        },
+        with: { "kampus:plugin/types@1.0.0": super::plugin::kampus::plugin::types },
     });
 }

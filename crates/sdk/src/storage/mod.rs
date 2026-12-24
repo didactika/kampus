@@ -46,7 +46,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value as Json};
 
-use crate::bindings::widget::kampus::plugin::storage as wit;
+use crate::bindings::plugin::kampus::plugin::storage as wit;
 use crate::problem::{Problem, ProblemKind, Result};
 
 pub use wit::{Change, Comparison, Value};

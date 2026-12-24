@@ -44,7 +44,7 @@
 
 use std::fmt;
 use std::path::Path;
-use std::sync::{Arc, MutexGuard};
+use std::sync::{Arc, MutexGuard, OnceLock};
 
 use kampus_common::ErrorKind;
 use kampus_plugin_host::engine::{Answer, Happened, Options, Page, Place};
@@ -109,15 +109,23 @@ impl Refused {
 }
 
 impl Campus {
-    /// A campus with the plugin whose tests are running: the one of the folder cargo runs them in.
+    /// A campus with the plugin whose tests are running: the one of the folder cargo runs them in, built once for all of
+    /// them.
     ///
     /// # Panics
     ///
     /// When the plugin cannot be built or installed, saying why.
     #[must_use]
     pub fn here() -> Self {
-        let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| ".".into());
-        match Self::of(Path::new(&folder)) {
+        static BUILT: OnceLock<Result<Package, String>> = OnceLock::new();
+        let built = BUILT.get_or_init(|| {
+            let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| ".".into());
+            build::read(Path::new(&folder)).map_err(|error| error.to_string())
+        });
+        let campus = built
+            .clone()
+            .and_then(|package| Self::with(package).map_err(|error| error.to_string()));
+        match campus {
             Ok(campus) => campus,
             Err(error) => panic!("{error}"),
         }

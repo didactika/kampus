@@ -38,8 +38,11 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use crate::bindings::{local, widget};
-use crate::plugin::{Action, Happened, Page, Pages, Place, Widget, written};
+use crate::bindings::local::exports::kampus::plugin::pages;
+use crate::bindings::plugin::exports::kampus::plugin::{lifecycle, listener, worker};
+use crate::bindings::plugin::kampus::plugin::types;
+use crate::bindings::widget::exports::kampus::plugin::widget;
+use crate::plugin::{Action, Happened, Page, Pages, Place, Plugin, Widget, written};
 use crate::problem::Result;
 
 /// A document of the campus.
@@ -47,56 +50,49 @@ fn document(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_default()
 }
 
-/// Answers what every plugin does, in the world of its type.
-macro_rules! common {
-    ($exported:ident, $trait:ident, $world:ident) => {
-        impl<P: $trait> $world::exports::kampus::plugin::lifecycle::Guest for $exported<P> {
-            fn installed() -> Result<()> {
-                P::installed()
-            }
+/// A plugin of any type, as every world exports it.
+#[derive(Debug)]
+pub struct Common<P>(PhantomData<P>);
 
-            fn upgraded(from_version: String) -> Result<()> {
-                P::upgraded(&from_version)
-            }
-        }
+impl<P: Plugin> lifecycle::Guest for Common<P> {
+    fn installed() -> Result<()> {
+        P::installed()
+    }
 
-        impl<P: $trait> $world::exports::kampus::plugin::listener::Guest for $exported<P> {
-            fn handle(event: $world::exports::kampus::plugin::listener::Happened) -> Result<()> {
-                P::happened(&Happened {
-                    id: event.id,
-                    code: event.code,
-                    actor: event.actor,
-                    object: event.object,
-                    payload: document(&event.payload),
-                    at: event.at,
-                })
-            }
-        }
+    fn upgraded(from_version: String) -> Result<()> {
+        P::upgraded(&from_version)
+    }
+}
 
-        impl<P: $trait> $world::exports::kampus::plugin::worker::Guest for $exported<P> {
-            fn run(name: String, payload: String) -> Result<()> {
-                P::run(&name, &document(&payload))
-            }
-        }
-    };
+impl<P: Plugin> listener::Guest for Common<P> {
+    fn handle(event: listener::Happened) -> Result<()> {
+        P::happened(&Happened {
+            id: event.id,
+            code: event.code,
+            actor: event.actor,
+            object: event.object,
+            payload: document(&event.payload),
+            at: event.at,
+        })
+    }
+}
+
+impl<P: Plugin> worker::Guest for Common<P> {
+    fn run(name: String, payload: String) -> Result<()> {
+        P::run(&name, &document(&payload))
+    }
 }
 
 /// A widget, as its world exports it.
 #[derive(Debug)]
 pub struct Widgets<P>(PhantomData<P>);
 
-common!(Widgets, Widget, widget);
-
-impl<P: Widget> widget::exports::kampus::plugin::widget::Guest for Widgets<P> {
-    fn render(place: widget::exports::kampus::plugin::widget::Place) -> Result<String> {
+impl<P: Widget> widget::Guest for Widgets<P> {
+    fn render(place: widget::Place) -> Result<String> {
         written(&P::render(&at(place))?)
     }
 
-    fn act(
-        place: widget::exports::kampus::plugin::widget::Place,
-        name: String,
-        input: String,
-    ) -> Result<widget::kampus::plugin::types::Answer> {
+    fn act(place: widget::Place, name: String, input: String) -> Result<types::Answer> {
         let action = Action {
             name,
             sent: document(&input),
@@ -106,7 +102,7 @@ impl<P: Widget> widget::exports::kampus::plugin::widget::Guest for Widgets<P> {
 }
 
 /// Where a widget is.
-fn at(place: widget::exports::kampus::plugin::widget::Place) -> Place {
+fn at(place: widget::Place) -> Place {
     Place {
         page_kind: place.page_kind,
         width: place.width,
@@ -119,18 +115,12 @@ fn at(place: widget::exports::kampus::plugin::widget::Place) -> Place {
 #[derive(Debug)]
 pub struct Local<P>(PhantomData<P>);
 
-common!(Local, Pages, local);
-
-impl<P: Pages> local::exports::kampus::plugin::pages::Guest for Local<P> {
-    fn render(page: local::exports::kampus::plugin::pages::Page) -> Result<String> {
+impl<P: Pages> pages::Guest for Local<P> {
+    fn render(page: pages::Page) -> Result<String> {
         written(&P::render(&opened(page))?)
     }
 
-    fn act(
-        page: local::exports::kampus::plugin::pages::Page,
-        name: String,
-        input: String,
-    ) -> Result<widget::kampus::plugin::types::Answer> {
+    fn act(page: pages::Page, name: String, input: String) -> Result<types::Answer> {
         let action = Action {
             name,
             sent: document(&input),
@@ -140,7 +130,7 @@ impl<P: Pages> local::exports::kampus::plugin::pages::Guest for Local<P> {
 }
 
 /// The page somebody opens.
-fn opened(page: local::exports::kampus::plugin::pages::Page) -> Page {
+fn opened(page: pages::Page) -> Page {
     Page {
         name: page.name,
         path: page.path,
@@ -148,12 +138,23 @@ fn opened(page: local::exports::kampus::plugin::pages::Page) -> Page {
     }
 }
 
+/// Makes a type the plugin, whatever its type.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! common {
+    ($plugin:ty) => {
+        /// The plugin, as the campus runs it.
+        type KampusPlugin = $crate::export::Common<$plugin>;
+        $crate::bindings::plugin::export!(KampusPlugin with_types_in $crate::bindings::plugin);
+    };
+}
+
 /// Makes a type the widget of this plugin: `kampus_sdk::widget!(Reminders);`, once in the crate.
 #[macro_export]
 macro_rules! widget {
     ($plugin:ty) => {
+        $crate::common!($plugin);
         /// The widget, as the campus runs it.
-        #[doc(hidden)]
         type KampusWidget = $crate::export::Widgets<$plugin>;
         $crate::bindings::widget::export!(KampusWidget with_types_in $crate::bindings::widget);
     };
@@ -163,8 +164,8 @@ macro_rules! widget {
 #[macro_export]
 macro_rules! pages {
     ($plugin:ty) => {
+        $crate::common!($plugin);
         /// The pages, as the campus runs them.
-        #[doc(hidden)]
         type KampusPages = $crate::export::Local<$plugin>;
         $crate::bindings::local::export!(KampusPages with_types_in $crate::bindings::local);
     };

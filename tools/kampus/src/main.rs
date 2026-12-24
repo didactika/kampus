@@ -164,9 +164,11 @@ fn new(start: Start) -> Said {
     };
     let source = match start.kampus {
         Some(folder) => {
-            let folder = folder
-                .canonicalize()
-                .map_err(|error| format!("{}: {error}", folder.display()))?;
+            let folder =
+                std::path::absolute(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+            if !folder.join("crates/sdk/Cargo.toml").is_file() {
+                return Err(format!("{} is not the repository of Kampus", folder.display()));
+            }
             Source::Folder(folder)
         }
         None => Source::Release(format!("v{}", env!("CARGO_PKG_VERSION"))),

@@ -36,7 +36,7 @@
 
 use std::fmt;
 
-pub use crate::bindings::widget::kampus::plugin::types::{FieldProblem, Problem, ProblemKind};
+pub use crate::bindings::plugin::kampus::plugin::types::{FieldProblem, Problem, ProblemKind};
 
 /// What a plugin answers, or why it does not.
 pub type Result<T> = std::result::Result<T, Problem>;

@@ -37,7 +37,7 @@
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::bindings::widget::kampus::plugin::{context, permissions, settings, strings};
+use crate::bindings::plugin::kampus::plugin::{context, permissions, settings, strings};
 use crate::problem::{Problem, ProblemKind, Result};
 
 pub use context::Caller;
@@ -129,7 +129,7 @@ pub fn terms(code: &str) -> String {
 
 /// The log of the campus. Nothing personal is written in it.
 pub mod log {
-    use crate::bindings::widget::kampus::plugin::log::{Level, write};
+    use crate::bindings::plugin::kampus::plugin::log::{Level, write};
 
     /// Writes something only its maker looks for.
     pub fn debug(message: &str) {
