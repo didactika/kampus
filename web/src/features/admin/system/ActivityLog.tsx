@@ -58,6 +58,7 @@ import { useRead } from "../../shell/useRead";
 import { NOBODY } from "../people/by-id";
 import { accountName } from "../people/words";
 import { AccountPicker } from "../roles/AccountPicker";
+import { roleName } from "../roles/words";
 import { type Ask, EVERYTHING, logAddress, type LogAsked, type LogPage, withNames } from "./log";
 import { byModule, eventName } from "./words";
 
@@ -99,11 +100,22 @@ function Where({ entry, places, scope }: { readonly entry: AuditEntry; readonly 
   );
 }
 
+/** Whom an entry is about, when it is somebody else than who did it. */
+function About({ entry, known }: { readonly entry: AuditEntry; readonly known: (id: string | null | undefined) => ReactNode }) {
+  const { t } = useI18n();
+  const about = [entry.subject, entry.object].find((id) => id && id !== entry.actor && known(id));
+  return about ? (
+    <span>
+      {t("admin.log.about")} {known(about)}
+    </span>
+  ) : null;
+}
+
 /** `<ActivityLog campus={campus} scope={course} types={types} address={address} first={page} />` */
 export function ActivityLog({ campus, scope, types, address, first }: ActivityLogProps) {
   const { t, language, timeZone, date } = useI18n();
   const [asked, change] = useAddress<keyof LogAsked>(EVERYTHING);
-  const { page, reading, failure, again, pager } = usePagedRead<LogPage>(logAddress(scope, asked, timeZone), { address, page: first }, async (path) => withNames(campus, await browserApi(path), ask));
+  const { page, reading, failure, again, pager } = usePagedRead<LogPage>(logAddress(scope, asked, timeZone), { address, page: first }, async (path) => withNames(campus, scope, await browserApi(path), ask));
   const { data: found } = useRead<{ readonly items: readonly Person[] }>(asked.person ? `/users/campuses/${campus}/accounts?limit=1&ids=${asked.person}` : null, (path) => ask(path, NOBODY));
   const person = found?.items[0] ?? null;
   const filtered = Object.values(asked).some(Boolean);
@@ -115,6 +127,10 @@ export function ActivityLog({ campus, scope, types, address, first }: ActivityLo
         {accountName(account)}
       </MuiLink>
     ) : null;
+  };
+  const role = (entry: AuditEntry): string | null => {
+    const named = page.roles[entry.involved["role"] ?? ""];
+    return named ? roleName(t, named) : null;
   };
 
   return (
@@ -151,9 +167,10 @@ export function ActivityLog({ campus, scope, types, address, first }: ActivityLo
                       <span>
                         {t("admin.log.by")} {entry.actor ? (known(entry.actor) ?? t("admin.log.someone")) : t("admin.log.system")}
                       </span>
-                      {entry.object && entry.object !== entry.actor && page.people[entry.object] ? (
+                      <About entry={entry} known={known} />
+                      {role(entry) ? (
                         <span>
-                          {t("admin.log.about")} {known(entry.object)}
+                          {t("admin.log.role")} {role(entry)}
                         </span>
                       ) : null}
                       <Where entry={entry} places={page.places} scope={scope} />

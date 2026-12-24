@@ -67,6 +67,18 @@ test("the log tells who did what, and keeps to what is asked of it in its addres
   await expect(entries.first()).toBeVisible(SOON);
 });
 
+test("a role given to a person says to whom and which one, and is found by either of the two people", async ({ page, person }) => {
+  const { campus } = await self(page);
+  const learner = await person("Log");
+  const role = (await read<readonly { readonly id: string; readonly short_name: string }[]>(page, `/access/scopes/${campus}/roles`)).find((one) => one.short_name === "campus_administrator")!;
+  await change(page, "POST", `/access/scopes/${campus}/grants`, { principal: learner.id, role: role.id });
+
+  await page.goto(`/admin/system/activity?person=${learner.id}&type=access.grant_created`);
+  const entry = page.getByRole("list", { name: t("admin.log.title") }).getByRole("listitem").filter({ hasText: t("access.role.campus_administrator") });
+  await expect(entry).toHaveCount(1, SOON);
+  await expect(entry).toContainText(`${t("admin.log.about")} ${learner.name}`);
+});
+
 test("when a task is done is changed in the words of people, and it is done at once", async ({ page, undo }) => {
   const code = "files.sweep";
   const name = t(`${code}.job`);
