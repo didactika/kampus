@@ -554,6 +554,89 @@ async fn events_of_one_object_keep_their_order_when_the_clock_is_set_back() {
 }
 
 #[tokio::test]
+async fn an_event_waits_for_the_one_before_it_that_another_process_is_dispatching() {
+    let w = world().await;
+    let object = uuid::Uuid::now_v7();
+    w.publish(object, 1).await;
+    let mut other = w.db.begin().await.unwrap();
+    let outbox = format!("{}.\"outbox\"", w.db.prefix().schema("events"));
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select event_id from {outbox} where dispatched_at is null for update"
+    )))
+    .execute(&mut *other)
+    .await
+    .unwrap();
+    w.publish(object, 2).await;
+    let events = w.events.clone();
+    let second = tokio::spawn(async move { events.dispatch().await });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        !second.is_finished(),
+        "it waits for the process that holds the first"
+    );
+    assert_eq!(w.events.deliveries("pending", 10).await.unwrap().len(), 0);
+    other.rollback().await.unwrap();
+    assert_eq!(second.await.unwrap().unwrap(), 2);
+    w.drain().await;
+    assert_eq!(seen(&[object]), [1, 2]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn two_processes_deliver_the_events_of_each_object_in_their_order() {
+    const EACH: i64 = 45;
+    let w = world().await;
+    let objects: Vec<uuid::Uuid> = (0..8).map(|_| uuid::Uuid::now_v7()).collect();
+    let url = std::env::var("KAMPUS_TEST_DATABASE_URL").unwrap();
+    let mut processes = Vec::new();
+    for _ in 0..2 {
+        let db = Database::connect(&url, w.db.prefix().clone(), 4).await.unwrap();
+        let events = Events::new(db.clone());
+        let dispatcher = Dispatcher::new(events, &[&TESTING], ServiceContext::default());
+        let runners = [0, 1].map(|_| {
+            let dispatcher = dispatcher.clone();
+            tokio::spawn(async move {
+                loop {
+                    if !dispatcher.run_once().await.unwrap() {
+                        tokio::time::sleep(Duration::from_millis(2)).await;
+                    }
+                }
+            })
+        });
+        processes.push((db, runners));
+    }
+    for n in 0..EACH {
+        for object in &objects {
+            w.publish(*object, n).await;
+        }
+    }
+    until(async || {
+        w.hurry().await;
+        w.events.deliveries("pending", 1).await.unwrap().is_empty()
+            && w.events.dispatch().await.unwrap() == 0
+            && SEEN
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(o, _)| objects.contains(o))
+                .count()
+                >= objects.len() * usize::try_from(EACH).unwrap()
+    })
+    .await;
+    for (db, runners) in processes {
+        for runner in runners {
+            runner.abort();
+            assert!(runner.await.unwrap_err().is_cancelled(), "no run failed");
+        }
+        db.close().await;
+    }
+    for object in &objects {
+        assert_eq!(seen(&[*object]), (0..EACH).collect::<Vec<_>>());
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
     let w = world().await;
     let (here, there) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
