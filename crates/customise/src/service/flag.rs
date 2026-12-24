@@ -132,6 +132,41 @@ impl Customise {
         self.flag(code, scope).await
     }
 
+    /// Takes away the value a scope gave a feature, so it comes from above again; needs `customise.flag.manage` there.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown flag, `permission_denied` without the permission.
+    pub async fn reset_flag(&self, actor: &Actor, code: &str, scope: ScopeId) -> Result<Flag> {
+        self.access.require(actor, FLAG_MANAGE, scope).await?;
+        self.flag(code, scope).await?;
+        let mut tx = self.db.begin().await?;
+        let removed = sqlx::query(sql(format!(
+            "delete from {} where flag_code = $1 and scope_id = $2 returning enabled, locked",
+            self.table("flag_value")
+        )))
+        .bind(code)
+        .bind(scope.as_uuid())
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(kampus_db::classify)?;
+        if let Some(row) = removed {
+            let before =
+                json!({ "enabled": row.get::<bool, _>("enabled"), "locked": row.get::<bool, _>("locked") });
+            self.record_in(
+                &mut tx,
+                "flag",
+                code,
+                scope,
+                principal(actor),
+                (Some(before), None),
+            )
+            .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)?;
+        self.flag(code, scope).await
+    }
+
     /// The flags a code selects, or all, resolved in a scope.
     async fn flags_where(&self, scope: ScopeId, code: Option<&str>) -> Result<Vec<Flag>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;

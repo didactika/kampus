@@ -235,16 +235,19 @@ test("the colour of the campus changes every page, a value out of its bounds is 
   expect(await stylesheet()).toBe(original);
 });
 
-test("a feature turned off is refused in every course, and turned on again it works", async ({ page, undo }) => {
+test("a feature turned off leaves every course and is refused in it, and turned on again it works", async ({ page, undo }) => {
   const { campus } = await self(page);
   const code = "courses.groups";
-  type Flag = { readonly code: string; readonly enabled: boolean };
-  const enabled = async () => (await read<readonly Flag[]>(page, `/customise/scopes/${campus}/flags`)).find((flag) => flag.code === code)!.enabled;
+  type Flag = { readonly code: string; readonly enabled: boolean; readonly origin: { readonly from: string; readonly scope?: string; readonly locked?: boolean } };
+  const flag = () => read<Flag>(page, `/customise/scopes/${campus}/flags/${code}`);
+  const enabled = async () => (await flag()).enabled;
   test.skip(!(await enabled()), "the campus works without groups");
   const course = await firstCourse(page);
   const name = `E2E group ${stamp()}`;
   const groups = async () => (await read<readonly { readonly id: string; readonly name: string }[]>(page, `/courses/courses/${course}/groups`)).filter((group) => group.name === name);
-  undo(() => change(page, "PUT", `/customise/scopes/${campus}/flags/${code}`, { enabled: true, locked: false }));
+  const before = await flag();
+  const set = before.origin.from === "scope" && before.origin.scope === campus;
+  undo(() => (set ? change(page, "PUT", `/customise/scopes/${campus}/flags/${code}`, { enabled: true, locked: before.origin.locked ?? false }) : change(page, "DELETE", `/customise/scopes/${campus}/flags/${code}`)));
   undo(async () => {
     for (const group of await groups()) await remove(page, `/courses/groups/${group.id}`);
   });
@@ -262,10 +265,20 @@ test("a feature turned off is refused in every course, and turned on again it wo
     return adding;
   };
   await turn(false);
-  await add();
-  await expect(page.getByText(t("error.feature_off"))).toBeVisible(SOON);
+  await page.goto(`/courses/${course}/participants?tab=groups`);
+  await expect(page.getByRole("tab", { name: t("participants.tab.people") })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: t("participants.tab.groups") })).toHaveCount(0);
+  const refused = await page.request.post(`/api/v1/courses/courses/${course}/groups`, { headers: { "X-Kampus": "1" }, data: { name } });
+  expect(((await refused.json()) as { readonly code: string }).code).toBe("customise.feature_off");
   expect(await groups()).toEqual([]);
   await turn(true);
   await expect(await add()).toBeHidden(SOON);
   expect(await groups()).toHaveLength(1);
+
+  // Left as it is by default, the campus says nothing of it.
+  await page.goto("/admin/appearance/features");
+  const reset = page.getByRole("button", { name: t("admin.features.reset.of", { name: t(`${code}.flag`) }) });
+  await reset.click();
+  await expect(reset).toBeHidden(SOON);
+  expect((await flag()).origin.scope).not.toBe(campus);
 });

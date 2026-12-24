@@ -160,6 +160,19 @@ async fn a_flag_resolves_down_to_sections_and_guards_what_it_offers() {
     );
     let flags = c.flags(w.section).await.unwrap();
     assert_eq!(flags.len(), 1);
+    c.reset_flag(&w.admin, "testing.groups", w.category)
+        .await
+        .unwrap();
+    assert!(
+        c.flag("testing.groups", w.section).await.unwrap().enabled,
+        "the section has its own value again"
+    );
+    let inherits = c.reset_flag(&w.admin, "testing.groups", w.section).await.unwrap();
+    assert!(!inherits.enabled, "and without it, the one of its course");
+    let inherits = c.reset_flag(&w.admin, "testing.groups", w.course).await.unwrap();
+    assert_eq!((inherits.enabled, inherits.origin), (true, Origin::Declared));
+    let again = c.reset_flag(&w.admin, "testing.groups", w.course).await.unwrap();
+    assert!(again.enabled, "taking back what is not set changes nothing");
     let unknown = c.flag("testing.nothing", w.section).await.unwrap_err();
     assert_eq!(unknown.kind(), ErrorKind::NotFound);
     w.drop().await;
@@ -171,6 +184,11 @@ async fn changing_a_customisation_needs_its_permission() {
     let c = &w.customise;
     let denied = c
         .set_flag(&w.nobody, "testing.groups", w.course, false, false)
+        .await
+        .unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    let denied = c
+        .reset_flag(&w.nobody, "testing.groups", w.course)
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);

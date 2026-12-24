@@ -107,6 +107,11 @@ const CUSTOMISE: &[kampus_module::Operation] = &[
     )
     .body::<FlagBody>()
     .returns::<crate::Flag>(),
+    Operation::delete(
+        "/scopes/{scope}/flags/{code}",
+        "Take back the value a scope gave a feature, so it is the one above gives",
+    )
+    .returns::<crate::Flag>(),
     Operation::get(
         "/scopes/{scope}/fields",
         "The custom fields of a kind of entity in a scope (query `kind`)",
@@ -137,7 +142,10 @@ pub fn routes(context: &ServiceContext) -> Router {
             get(term).put(rename_term).delete(reset_term),
         )
         .route("/scopes/{scope}/flags", get(flags))
-        .route("/scopes/{scope}/flags/{code}", get(flag).put(set_flag))
+        .route(
+            "/scopes/{scope}/flags/{code}",
+            get(flag).put(set_flag).delete(reset_flag),
+        )
         .route("/scopes/{scope}/fields", get(fields).post(create_field))
         .route("/fields/{id}", get(field).delete(delete_field))
         .merge(pages::routes())
@@ -382,6 +390,17 @@ async fn flag(
     Path((scope, code)): Path<(String, String)>,
 ) -> ApiResult<Response> {
     Ok(Json(shared.customise()?.flag(&code, id(&scope)?).await?).into_response())
+}
+
+/// Takes away the value a scope gave a feature.
+async fn reset_flag(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Path((scope, code)): Path<(String, String)>,
+) -> ApiResult<Response> {
+    let scope: ScopeId = id(&scope)?;
+    let actor = shared.acting(&caller, FLAG_MANAGE, scope).await?;
+    Ok(Json(shared.customise()?.reset_flag(actor, &code, scope).await?).into_response())
 }
 
 /// Turns a feature on or off in a scope.

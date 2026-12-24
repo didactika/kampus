@@ -58,6 +58,8 @@ export interface ParticipantsViewProps {
   readonly campus: string;
   readonly course: { readonly id: string; readonly full_name: string };
   readonly tab: ParticipantTab;
+  /** The tabs there are: those of what the course works with. */
+  readonly tabs: readonly ParticipantTab[];
   /** The first page of the participants the address asks for, and where the server read it. */
   readonly people: Served<PeoplePage>;
   readonly instances: readonly InstanceView[];
@@ -72,14 +74,14 @@ export interface ParticipantsViewProps {
 const ICONS: Readonly<Record<ParticipantTab, string>> = { people: "groups", methods: "login", requests: "mark_email_unread", groups: "workspaces" };
 
 /** `<ParticipantsView campus={campus} course={course} tab="people" … />` */
-export function ParticipantsView({ campus, course, tab, people, instances, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
+export function ParticipantsView({ campus, course, tab, tabs, people, instances, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/participants`;
   return (
     <Stack spacing={2.5}>
       <PageHeader title={t("participants.title")} lead={course.full_name} meta={t("participants.count", { n: people.page.people })} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
       <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("participants.title")}>
-        {(Object.keys(ICONS) as ParticipantTab[]).map((value) => (
+        {tabs.map((value) => (
           <Tab
             key={value}
             value={value}

@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The features of the campus, each turned on or off at once, with where its value comes from. */
+/** The features of the campus, each turned on or off at once or left as it is by default, with where its value comes from. */
 
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -42,7 +42,7 @@ import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { SectionCard, StatusBadge } from "@kampus/ui";
+import { Button, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -62,9 +62,12 @@ export function FeaturesEditor({ scope, flags }: { readonly scope: string; reado
   const { run } = useAction({ refresh: true });
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function toggle(flag: FlagView, enabled: boolean) {
+  /** Turns a feature on or off, or takes back what the campus said of it. */
+  async function set(flag: FlagView, enabled: boolean | null) {
+    const address = `/customise/scopes/${scope}/flags/${encodeURIComponent(flag.code)}`;
     setBusy(flag.code);
-    await run(() => browserApi(`/customise/scopes/${scope}/flags/${encodeURIComponent(flag.code)}`, { method: "PUT", body: { enabled, locked: false } }), { done: enabled ? t("admin.features.on") : t("admin.features.off") });
+    if (enabled === null) await run(() => browserApi(address, { method: "DELETE" }), { done: t("admin.features.reset.done") });
+    else await run(() => browserApi(address, { method: "PUT", body: { enabled, locked: false } }), { done: enabled ? t("admin.features.on") : t("admin.features.off") });
     setBusy(null);
   }
 
@@ -74,18 +77,25 @@ export function FeaturesEditor({ scope, flags }: { readonly scope: string; reado
       <SectionCard title={t("admin.features.list")}>
         {flags.map((flag) => {
           const held = flag.origin.from === "scope" && flag.origin.scope !== scope && flag.origin.locked;
+          const own = flag.origin.from === "scope" && flag.origin.scope === scope;
+          const name = or(`${flag.code}.flag`, flag.code);
           return (
             <Box key={flag.code} sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.75, "& + &": { borderTop: 1, borderColor: "divider" } }}>
               <Box sx={{ flex: 1, minInlineSize: 0 }}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }} id={`flag-${flag.code}`}>
-                  {or(`${flag.code}.flag`, flag.code)}
+                  {name}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {or(`${flag.code}.flag.hint`, "")}
                 </Typography>
                 {held ? <StatusBadge label={t("admin.locked.above")} tone="warning" /> : null}
               </Box>
-              <Switch checked={flag.enabled} disabled={Boolean(held) || busy === flag.code} onChange={(event) => void toggle(flag, event.target.checked)} slotProps={{ input: { "aria-labelledby": `flag-${flag.code}` } }} />
+              {own ? (
+                <Button variant="text" size="small" icon="restart_alt" aria-label={t("admin.features.reset.of", { name })} disabled={busy === flag.code} onClick={() => void set(flag, null)}>
+                  {t("admin.features.reset")}
+                </Button>
+              ) : null}
+              <Switch checked={flag.enabled} disabled={Boolean(held) || busy === flag.code} onChange={(event) => void set(flag, event.target.checked)} slotProps={{ input: { "aria-labelledby": `flag-${flag.code}` } }} />
             </Box>
           );
         })}

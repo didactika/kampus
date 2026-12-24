@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- A feature that a level changed can be given back to what it takes from above, and turning groups off for a course hides them from its participants page.
 - Whoever is in a group because of a module, a rule or another system is taken out only there: removing them by hand answers `409` and says where the membership comes from (`courses.member_owned`, `users.group_member_owned`), instead of doing nothing.
 - Errors say what they are by their status: content larger than what is accepted, or than the space left, answers `413` (`files.too_large`, `files.quota_exceeded`, with the limit), a type an area does not take `415` (`files.type_not_allowed`) and an export that expired `410` (`privacy.package_expired`); they answered `422` and `404`. For developers of modules: `ErrorKind` gains `Gone`, `TooLarge` and `UnsupportedType`.
 - No answer carries a code of the database: what a module did not tell in its own words reads as `module.already_exists`, `module.in_use`, `module.value_invalid` or `module.unavailable`, and the cause goes to the log. Subscribing twice to the same calendar answers `calendar.subscription_exists`, and an exception for an unknown person says which field is wrong.

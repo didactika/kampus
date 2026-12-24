@@ -229,6 +229,5 @@ What happens when a step goes another way, or a rule refuses it, is tested in th
 
 - The tests run in Chromium only.
 - A course deleted from the administration goes at the end of its grace period, so each run of its test leaves one waiting for its day.
-- A feature has no way back to the value it inherits, so its test leaves the campus with a value of its own, equal to the one it had.
 - An export of grades is not deleted by hand: it goes when it expires, seven days later.
 - The end-to-end tests need a running Kampus with a mailbox and are run before a release, not in continuous integration.

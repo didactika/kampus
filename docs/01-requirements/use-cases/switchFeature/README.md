@@ -55,6 +55,7 @@ Flags are declared by modules; a disabled feature hides its routes, UI modules a
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
 | A1 | 2 | Locked above | `409` | Failure |
+| A2 | 2 | Takes back the value the scope gave | The feature is on or off as the scope above, or the module, says; `customise.changed` | Success |
 
 ## Business rules
 
