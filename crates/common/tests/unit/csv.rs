@@ -51,6 +51,17 @@ fn a_field_is_quoted_when_it_has_to_be_and_is_never_a_formula() {
 }
 
 #[test]
+fn only_a_cell_that_is_wholly_a_number_keeps_its_sign_bare() {
+    for number in ["-3", "+3", "-3.5", "-0.25"] {
+        assert_eq!(field(number), number);
+    }
+    assert_eq!(field("-3,5"), "\"-3,5\"");
+    for other in ["-1+cmd", "-A1", "-3+4", "-1.2.3", "-1.", "-.5", "-", "--1", "+1 ", "-1e5", "-١"] {
+        assert_eq!(field(other), format!("'{other}"));
+    }
+}
+
+#[test]
 fn a_line_ends_and_keeps_its_empty_fields() {
     assert_eq!(line(["a", "", "b,c"]), "a,,\"b,c\"\n");
 }

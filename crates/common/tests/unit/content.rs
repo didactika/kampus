@@ -34,7 +34,7 @@
 
 use std::collections::HashMap;
 
-use kampus_common::text::content::{files, is_empty, sanitise, with_files};
+use kampus_common::text::content::{files, is_empty, sanitise, with_files, without_files};
 
 /// The identifier of a file.
 const FILE: &str = "0197f0e0-0000-7000-8000-000000000001";
@@ -88,4 +88,17 @@ fn a_text_with_only_a_picture_is_not_empty() {
     assert!(is_empty("<p> </p>"));
     assert!(!is_empty("<img>"));
     assert!(!is_empty("<p>Hi</p>"));
+}
+
+#[test]
+fn a_text_goes_elsewhere_without_its_files() {
+    let text = format!(
+        "<h2>Read</h2><img src=\"kampus-file:{FILE}\" alt=\"Map\"><a href=\"kampus-file:{FILE}\">Notes</a>\
+         <a href=\"https://example.org/\">More</a>"
+    );
+    let taken = without_files(&text);
+    assert!(files(&taken).is_empty(), "{taken}");
+    assert!(!taken.contains("<img"), "{taken}");
+    assert!(taken.contains("<h2>Read</h2>") && taken.contains("Notes"), "{taken}");
+    assert!(taken.contains("https://example.org/"), "{taken}");
 }
