@@ -75,10 +75,7 @@ async fn a_file_is_read_by_its_author_and_whoever_looks_at_their_work_and_by_nob
     save(&site, &module, &ana.session, 1, handed).await.ok();
     assert!(reads(&file, Some(&tess.session)).await, "handed in");
     for session in [Some(bea.session.as_str()), Some(otto.session.as_str()), None] {
-        assert!(
-            !reads(&file, session).await,
-            "by who has nothing to do with it"
-        );
+        assert!(!reads(&file, session).await, "by who has nothing to do with it");
         let links = json!({ "files": [file] });
         let linked = site
             .call(Method::POST, "/files/links", session, Some(links))

@@ -67,7 +67,10 @@ async fn a_learner_keeps_a_draft_hands_it_in_and_takes_it_back() {
         (&work["state"], &work["words"], &work["handed_in_at"]),
         (&json!("draft"), &json!(3), &json!(null))
     );
-    assert_eq!(work["text"], "<p>The <strong>sea</strong> and</p>", "nothing in it runs");
+    assert_eq!(
+        work["text"], "<p>The <strong>sea</strong> and</p>",
+        "nothing in it runs"
+    );
     let seen = work_of(&site, &module, &site.admin, &lea).await.ok().body;
     assert_eq!(
         (&seen["state"], &seen["work"]),

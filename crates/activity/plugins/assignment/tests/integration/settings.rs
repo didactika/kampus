@@ -81,9 +81,13 @@ async fn what_people_accept_is_that_of_the_campus_unless_the_assignment_has_its_
     let module = assignment(&site, &course, json!({ "declaration": true })).await;
     let accepted = async || read(&site, &module, &site.admin).await["rules"]["declaration"].clone();
     assert_eq!(accepted().await, json!(null));
-    site.setting(&site.admin, "activity_assignment.campus_declaration", json!("All mine"))
-        .await
-        .ok();
+    site.setting(
+        &site.admin,
+        "activity_assignment.campus_declaration",
+        json!("All mine"),
+    )
+    .await
+    .ok();
     assert_eq!(accepted().await, "All mine");
     let own = json!({ "settings": { "declaration_text": "Only mine" } });
     site.change(&module, own).await.ok();

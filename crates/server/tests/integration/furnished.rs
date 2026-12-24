@@ -112,10 +112,7 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
 
 /// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and an
 /// assignment somebody handed work in to.
-async fn plugins(
-    site: &Site,
-    (admin, section, author): (&str, &str, &str),
-) -> Vec<(&'static str, String)> {
+async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
