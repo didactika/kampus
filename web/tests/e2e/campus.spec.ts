@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { act, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { act, adminTab, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -221,7 +221,8 @@ test("the matrix of roles changes a value at once and the check explains why a p
   await expect(page.getByText(t("admin.roles.saved"))).toBeVisible();
   await expect(cell).toHaveAccessibleName(`Mentor, access.view_as: ${t(`access.value.${other}`)}`);
 
-  await page.getByRole("navigation", { name: t("admin.sections") }).getByRole("link", { name: t("admin.page.check") }).click();
+  await adminTab(page, "people").click();
+  await page.getByRole("main").getByRole("link", { name: t("admin.page.check") }).click();
   await page.getByLabel(t("admin.account.search")).fill("admin");
   await page.getByRole("listitem").getByRole("button").first().click();
   await page.getByRole("button", { name: t("admin.explain.check") }).click();
