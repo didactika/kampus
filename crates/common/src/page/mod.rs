@@ -39,7 +39,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Serialize, Serializer};
 
-use crate::{Error, FieldError, Result};
+use crate::{Error, FieldError, Result, Timestamp};
 
 /// The number of items of a page when the caller does not ask for one.
 pub const DEFAULT_LIMIT: u32 = 50;
@@ -62,6 +62,35 @@ impl Cursor {
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
+    }
+
+    /// The position of an item in a list ordered by an instant and then by id.
+    #[must_use]
+    pub fn at_instant(at: Timestamp, id: uuid::Uuid) -> Self {
+        let mut bytes = at
+            .as_offset_date_time()
+            .unix_timestamp_nanos()
+            .to_be_bytes()
+            .to_vec();
+        bytes.extend_from_slice(id.as_bytes());
+        Self(bytes)
+    }
+
+    /// The instant and the id of the position [`Cursor::at_instant`] made.
+    ///
+    /// # Errors
+    ///
+    /// A `validation` error on the field `after` when it is the position of another list.
+    pub fn instant(&self) -> Result<(Timestamp, uuid::Uuid)> {
+        let wrong = || Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]);
+        let (at, id) = self.0.split_at_checked(16).ok_or_else(wrong)?;
+        let nanos = i128::from_be_bytes(at.try_into().map_err(|_| wrong())?);
+        Ok((
+            Timestamp::from_offset_date_time(
+                time::OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(|_| wrong())?,
+            ),
+            uuid::Uuid::from_slice(id).map_err(|_| wrong())?,
+        ))
     }
 
     /// The text form that travels in `after` and `next`.
@@ -143,6 +172,13 @@ impl PageRequest {
         }
     }
 
+    /// The first page, of at most so many items.
+    #[must_use]
+    pub const fn first(limit: u32) -> Self {
+        let limit = if limit > MAX_LIMIT { MAX_LIMIT } else { limit };
+        Self { limit, after: None }
+    }
+
     /// How many items the page holds.
     #[must_use]
     pub const fn limit(&self) -> u32 {
@@ -153,6 +189,30 @@ impl PageRequest {
     #[must_use]
     pub const fn after(&self) -> Option<&Cursor> {
         self.after.as_ref()
+    }
+}
+
+impl<T> Page<T> {
+    /// The page of some rows read with one more than its limit, which tells that there is a next page; `place` is the
+    /// position of a row and `item` what is told of it.
+    ///
+    /// # Errors
+    ///
+    /// Those of `item`.
+    pub fn read<R>(
+        rows: &[R],
+        limit: u32,
+        place: impl Fn(&R) -> Cursor,
+        item: impl Fn(&R) -> Result<T>,
+    ) -> Result<Self> {
+        let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+        Ok(Self {
+            next: rows
+                .get(limit.saturating_sub(1))
+                .filter(|_| rows.len() > limit)
+                .map(place),
+            items: rows.iter().take(limit).map(item).collect::<Result<_>>()?,
+        })
     }
 }
 

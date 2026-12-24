@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Cursor, Error, FieldError, Page, PageRequest, Result};
+use kampus_common::{Cursor, Page, PageRequest, Result, Timestamp};
 use kampus_identity::AccountId;
 use serde::Serialize;
 use sqlx::Row;
@@ -65,25 +65,6 @@ pub struct RequestFilter {
     pub kind: Option<String>,
     /// Its state; every one without it.
     pub state: Option<String>,
-}
-
-/// The place of a request in the list, as a cursor.
-fn cursor(created_at: time::OffsetDateTime, id: uuid::Uuid) -> Cursor {
-    let mut bytes = created_at.unix_timestamp_nanos().to_be_bytes().to_vec();
-    bytes.extend_from_slice(id.as_bytes());
-    Cursor::from_bytes(bytes)
-}
-
-/// The place a cursor names.
-fn position(cursor: &Cursor) -> Result<(time::OffsetDateTime, uuid::Uuid)> {
-    let wrong = || Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]);
-    let bytes = cursor.as_bytes();
-    let (at, id) = bytes.split_at_checked(16).ok_or_else(wrong)?;
-    let nanos = i128::from_be_bytes(at.try_into().map_err(|_| wrong())?);
-    Ok((
-        time::OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(|_| wrong())?,
-        uuid::Uuid::from_slice(id).map_err(|_| wrong())?,
-    ))
 }
 
 impl Privacy {
@@ -154,7 +135,7 @@ impl Privacy {
         if !self.access.check(actor, REQUEST_APPROVE, campus).await?.allowed {
             self.access.require(actor, REQUEST_MANAGE, campus).await?;
         }
-        let after = page.after().map(position).transpose()?;
+        let after = page.after().map(Cursor::instant).transpose()?;
         let columns = COLUMNS
             .split(", ")
             .map(|c| format!("r.{c}"))
@@ -171,20 +152,21 @@ impl Privacy {
         .bind(campus.as_uuid())
         .bind(filter.kind.as_deref())
         .bind(filter.state.as_deref())
-        .bind(after.map(|(at, _)| at))
+        .bind(after.map(|(at, _)| at.as_offset_date_time()))
         .bind(after.map(|(_, id)| id))
         .bind(i64::from(page.limit()) + 1)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
-        let next = (rows.len() > limit).then(|| {
-            let last = &rows[limit - 1];
-            cursor(last.get("created_at"), last.get("id"))
-        });
+        let found = Page::read(
+            &rows,
+            page.limit(),
+            |r| Cursor::at_instant(Timestamp::from_offset_date_time(r.get("created_at")), r.get("id")),
+            |r| Ok(read(r)),
+        )?;
         Ok(Page {
-            items: self.named(rows.iter().take(limit).map(read).collect()).await?,
-            next,
+            items: self.named(found.items).await?,
+            next: found.next,
         })
     }
 }
