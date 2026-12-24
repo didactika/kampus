@@ -201,9 +201,19 @@ async fn whoever_handed_nothing_in_may_be_graded_and_an_assignment_may_have_no_g
         (&json!(null), &json!(null), &json!("<p>In class</p>")),
         "and they may still hand it in"
     );
+    let schema = site.db.prefix().schema("activity_assignment");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {schema}.\"grade\" set graded_at = now() + interval '1 minute'"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     hand_in(&site, &module, &lea.session, "<p>One</p>").await.ok();
     let seen = work_of(&site, &module, &site.admin, &lea).await.ok().body;
-    assert_eq!(seen["to_grade"], true, "what comes after the grade waits for one");
+    assert_eq!(
+        seen["to_grade"], true,
+        "what comes after the grade waits for one, whatever the clock of the server that took it says"
+    );
     site.drop().await;
 }
 

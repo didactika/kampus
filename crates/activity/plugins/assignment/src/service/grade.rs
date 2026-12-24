@@ -186,10 +186,12 @@ impl Assignments {
         } else {
             let grade = before.as_ref().map_or_else(Uuid::now_v7, |before| before.id);
             sqlx::query(sql(format!(
-                "insert into {t} (id, submission_id, value, feedback, graded_by, graded_at) values ($1, $2, $3, $4, $5, $6)
+                "insert into {t} (id, submission_id, value, feedback, graded_by, graded_at)
+                 values ($1, $2, $3, $4, $5, greatest($6, (select s.handed_in_at from {s} s where s.id = $2)))
                  on conflict (submission_id) do update set value = excluded.value, feedback = excluded.feedback,
                      graded_by = excluded.graded_by, graded_at = excluded.graded_at, version = {t}.version + 1",
-                t = self.table("grade")
+                t = self.table("grade"),
+                s = self.table("submission")
             )))
             .bind(grade)
             .bind(submission)

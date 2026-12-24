@@ -353,8 +353,11 @@ impl Assignments {
         sqlx::query(sql(format!(
             "update {} set text = $2, words = $3, declared_at = case when $4 then coalesce(declared_at, $5) end,
                  state = case when $6 then 'submitted' else state end,
-                 handed_in_at = case when $6 then $5 else handed_in_at end, changed_at = $5 where id = $1",
-            self.table("submission")
+                 handed_in_at = case when $6 then greatest($5, (select g.graded_at + interval '1 microsecond' from {} g
+                         where g.submission_id = $1)) else handed_in_at end,
+                 changed_at = $5 where id = $1",
+            self.table("submission"),
+            self.table("grade")
         )))
         .bind(submission)
         .bind(text)
