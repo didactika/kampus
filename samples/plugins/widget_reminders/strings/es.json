@@ -1,0 +1,9 @@
+{
+  "widget_reminders.name": "Recordatorios",
+  "widget_reminders.about": "Lo que cada persona no quiere olvidar; solo lo ve ella",
+  "widget_reminders.setting.shown": "Recordatorios que se muestran",
+  "widget_reminders.none": "No hay nada que recordar.",
+  "widget_reminders.new": "Nuevo recordatorio",
+  "widget_reminders.add": "Añadir",
+  "widget_reminders.done": "Hecho"
+}

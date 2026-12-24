@@ -1,0 +1,14 @@
+{
+  "local_suggestions.name": "Sugerencias",
+  "local_suggestions.about": "Cualquier persona deja una sugerencia a quien lleva el campus",
+  "local_suggestions.setting.welcome": "Texto sobre el formulario",
+  "local_suggestions.read.permission": "Leer las sugerencias",
+  "local_suggestions.suggestion_left.event": "Se dejó una sugerencia",
+  "local_suggestions.page.index": "Dejar una sugerencia",
+  "local_suggestions.page.all": "Sugerencias recibidas",
+  "local_suggestions.suggestion": "Su sugerencia",
+  "local_suggestions.leave": "Enviar",
+  "local_suggestions.thanks": "Gracias. Su sugerencia se ha enviado.",
+  "local_suggestions.somebody": "Cuenta eliminada",
+  "local_suggestions.none": "Todavía no hay sugerencias."
+}
