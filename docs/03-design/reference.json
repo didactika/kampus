@@ -4304,7 +4304,7 @@
                   {
                     "accepts": {
                       "default": "",
-                      "max": 300,
+                      "max": 200,
                       "type": "text"
                     },
                     "key": "text"
