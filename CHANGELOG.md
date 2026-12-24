@@ -234,6 +234,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- A grade and a state a teacher decides are announced only to whoever takes part in the course as a learner at that moment. Whoever ran the course and had a grade in it, such as one given to try an activity, was told of it.
 - Web client: a task that repeats at an hour of another time zone than that of the reader says which one, UTC too.
 - What a person asks for of their data holds what others did to them, such as giving them a role, and not only what the log keeps about their account.
 - Web client: the groups of the participants of a course fit a narrow window in every language: their buttons go one under another where there is no room.

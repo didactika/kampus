@@ -34,10 +34,11 @@
 
 //! What notify does when other modules change things: a grade the person may see, a state a teacher decided, a course
 //! they completed or the decision on their request to join one becomes a notification. All run after the change commits,
-//! and what a person may see is decided by the module that owns it. Each says what it is about by name (`about`, the
+//! and what a person may see is decided by the module that owns it; what happens to the work of a learner is told only
+//! to whoever takes part in the course as one. Each says what it is about by name (`about`, the
 //! graded item or the activity, and `course_name`), so its text can be read without opening the campus.
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Access, Actor, PrincipalId};
 use kampus_activities::{Activities, ModuleId};
 use kampus_common::{Error, ErrorKind};
 use kampus_courses::{CourseId, Courses};
@@ -160,12 +161,36 @@ fn payload<T: serde::de::DeserializeOwned>(run: &EventRun<'_>, field: &str) -> R
         .map_err(|_| Error::validation("notify.event_invalid", vec![]))
 }
 
-/// Tells a person about a new grade when they may see it: a grade that is hidden, or was taken away, is not announced.
+/// Whether a person takes part in a course as a learner now. Whoever teaches or administers it may have a grade or a
+/// state of their own, such as one given to try an activity, and whoever left keeps theirs: neither is news to them.
+async fn learns(run: &EventRun<'_>, course: CourseId, account: PrincipalId) -> Result<bool, Error> {
+    let courses = run.services.service::<Courses>()?;
+    if !courses.takes_part(course, account).await? {
+        return Ok(false);
+    }
+    let scope = match courses.course(course).await {
+        Ok(course) => course.scope,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    let learners = run
+        .services
+        .service::<Access>()?
+        .holding_among(&[account], kampus_progress::permissions::TRACKED, scope)
+        .await?;
+    Ok(learners.contains(&account))
+}
+
+/// Tells a learner of the course about a new grade when they may see it: a grade that is hidden, or was taken away, is
+/// not announced.
 fn notify_grade_posted(run: EventRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let record: RecordId = payload(&run, "record")?;
         let course: CourseId = payload(&run, "course")?;
         let account: PrincipalId = payload(&run, "account")?;
+        if !learns(&run, course, account).await? {
+            return Ok(());
+        }
         let records = run.services.service::<Records>()?;
         let person = Actor::Principal(account);
         let shown = records
@@ -206,13 +231,13 @@ fn notify_grade_posted(run: EventRun<'_>) -> JobFuture<'_> {
     })
 }
 
-/// Tells a person that a teacher decided their state on a course module.
+/// Tells a learner of the course that a teacher decided their state on a course module.
 fn notify_state_decided(run: EventRun<'_>) -> JobFuture<'_> {
     Box::pin(async move {
         let account: PrincipalId = payload(&run, "account")?;
         let course: CourseId = payload(&run, "course")?;
         let module: ModuleId = payload(&run, "module")?;
-        if !course_notifies(&run).await? {
+        if !course_notifies(&run).await? || !learns(&run, course, account).await? {
             return Ok(());
         }
         let Some(course_name) = course_name(&run, course).await? else {

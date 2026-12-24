@@ -40,6 +40,7 @@ Module `kampus-notify` (level 6, [architecture](../03-design/architecture.md#mod
 | RN-153 | A person may message another only when a campus rule allows it (shared course, contact, role) and they are not blocked. |
 | RN-154 | Deleting a message removes it for the person who deletes it; when every member has deleted it, or by the campus retention policy, a job purges it (DEC-057). |
 | RN-155 | Message bodies are sanitised rich text (DEC-024); attachments are files of the conversation's file area (RN-128). |
+| RN-244 | A new grade and a state a teacher decides are announced only to whoever takes part in the course as a learner at that moment, and a grade only when they may see it: whoever runs the course, or left it, may have a grade there and is told nothing. |
 
 ## Contracts
 
