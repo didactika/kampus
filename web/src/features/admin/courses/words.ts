@@ -50,6 +50,21 @@ export function stateTone(state: string): "success" | "info" | "warning" | "dang
   }
 }
 
+/** The permission a course asks to go from a state to another. */
+function permissionTo(from: string, to: string): string {
+  if (from === "deletion_scheduled" || to === "deletion_scheduled") return "courses.course.delete";
+  if ((from === "published" && to === "archived") || (from === "archived" && to === "published")) return "courses.course.archive";
+  return "courses.course.update";
+}
+
+/** `statesFor("draft", can, owner)`: the states whoever holds some permissions may take a course to; its owners may delete it too. */
+export function statesFor(state: string, can: ReadonlySet<string>, owner: boolean): readonly string[] {
+  return nextStates(state).filter((to) => {
+    const permission = permissionTo(state, to);
+    return can.has(permission) || (owner && permission === "courses.course.delete");
+  });
+}
+
 /** The states a course in a state may go to, in the order the head of its page offers them. */
 export function nextStates(state: string): readonly string[] {
   switch (state) {

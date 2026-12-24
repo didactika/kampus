@@ -38,15 +38,12 @@
 /** The grades of a course in tabs: the grader report, how the course grades, and its exports. */
 
 import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Link from "next/link";
-
-import { Icon } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
+import { PageTabs } from "../../shell/PageTabs";
+import { courseHref } from "../frame/tabs";
 import { ExportsPanel } from "./ExportsPanel";
 import { GradebookSetup } from "./GradebookSetup";
 import { GraderReport } from "./GraderReport";
@@ -75,15 +72,10 @@ export interface GradesViewProps {
 /** `<GradesView course={course} tab="report" … />` */
 export function GradesView({ course, tab, records, categories, people, exports, showing, grading }: GradesViewProps) {
   const { t } = useI18n();
-  const base = `/courses/${course.id}/grades`;
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("grades.title")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("grades.title")}>
-        {GRADE_TABS.map((value) => (
-          <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`grades.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
-        ))}
-      </Tabs>
+      <PageHeader title={t("grades.title")} />
+      <PageTabs base={courseHref(course.id, "grades")} tab={tab} label={t("grades.title")} tabs={GRADE_TABS.map((id) => ({ id, label: t(`grades.tab.${id}`), icon: ICONS[id] }))} />
       {tab === "report" ? <GraderReport course={course.id} records={records} people={people} showing={showing} /> : null}
       {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} scales={grading.scales} used={showing.scales} /> : null}
       {tab === "scales" ? <GradingPanel scope={course.scope} name={course.full_name} letters={showing.letters ?? null} {...grading} /> : null}

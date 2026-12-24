@@ -32,21 +32,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** What is around every page of a course: they speak the language the course is given in, with the words of the course. */
+/**
+ * What is around every page of a course: they speak the language the course is given in, with its words, under the head
+ * and the tabs of the course. A course that does not exist, or that the person does not see, is not found.
+ */
 
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { CourseFrame } from "../../../../features/course/frame/CourseFrame";
+import { openCourse } from "../../../../features/course/frame/open-course";
+import { coursePlaces } from "../../../../features/course/frame/tabs";
 import { SpokenIn } from "../../../../features/course/SpokenIn";
 import { I18nProvider } from "../../../../i18n/I18nProvider";
 import { requestI18n } from "../../../../i18n/server";
 
-/** A page of a course in its language. */
-export default async function CourseLayout({ children }: { readonly children: ReactNode }) {
-  const { language, languages, direction, timeZone, words } = await requestI18n();
+/** The props of the frame of the pages of a course. */
+interface CourseLayoutProps {
+  readonly params: Promise<{ readonly id: string }>;
+  readonly children: ReactNode;
+}
+
+/** A page of a course in its frame and its language. */
+export default async function CourseLayout({ params, children }: CourseLayoutProps) {
+  const [open, { language, languages, direction, timeZone, words }] = await Promise.all([openCourse((await params).id), requestI18n()]);
+  if (!open) notFound();
   return (
     <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words}>
       <SpokenIn language={language} direction={direction}>
-        {children}
+        <CourseFrame course={open.course} trail={open.trail} places={coursePlaces(open.can)} viewsAs={open.can.has("access.view_as")}>
+          {children}
+        </CourseFrame>
       </SpokenIn>
     </I18nProvider>
   );

@@ -164,7 +164,7 @@ export function CategoryCourses({ campus, category, first }: CategoryCoursesProp
                   />
                 </TableCell>
                 <TableCell>
-                  <Typography component={Link} href={`/admin/courses/${course.id}`} variant="body2" sx={{ fontWeight: 600, color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}>
+                  <Typography component={Link} href={`/courses/${course.id}/settings`} variant="body2" sx={{ fontWeight: 600, color: "text.primary", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}>
                     {course.full_name}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" component="div">

@@ -35,7 +35,7 @@
 
 "use client";
 
-/** The tab of a category or a course other than its details: the roles given there, its permissions, its settings or what happened in it. */
+/** The tab of a category other than its details: the roles given there, its permissions, its settings or what happened in it. */
 
 import type { ScopeTab } from "./scope-tabs";
 import type { ScopeData } from "./scope-data";
@@ -44,9 +44,9 @@ import { ScopeOverrides } from "../roles/ScopeOverrides";
 import { ScopeSettings } from "../settings/ScopeSettings";
 import { ActivityLog } from "../system/ActivityLog";
 
-/** `<ScopePanel campus={campus} scope={course} kind="course" name="Physics" tab="roles" data={data} />` */
-export function ScopePanel({ campus, scope, kind, name, tab, data }: { readonly campus: string; readonly scope: string; readonly kind: "category" | "course"; readonly name: string; readonly tab: Exclude<ScopeTab, "details">; readonly data: ScopeData }) {
-  if (tab === "roles") return <ScopeGrants campus={campus} scope={scope} kind={kind} grants={data.grants} roles={data.roles} people={data.people} />;
+/** `<ScopePanel campus={campus} scope={category} name="Science" tab="roles" data={data} />` */
+export function ScopePanel({ campus, scope, name, tab, data }: { readonly campus: string; readonly scope: string; readonly name: string; readonly tab: Exclude<ScopeTab, "details">; readonly data: ScopeData }) {
+  if (tab === "roles") return <ScopeGrants campus={campus} scope={scope} kind="category" grants={data.grants} roles={data.roles} people={data.people} />;
   if (tab === "permissions") return <ScopeOverrides scope={scope} overrides={data.overrides} roles={data.roles} permissions={data.permissions} />;
   if (tab === "activity" && data.log) return <ActivityLog campus={campus} scope={scope} {...data.log} />;
   return <ScopeSettings scope={scope} name={name} settings={data.settings} installed={data.installed} />;

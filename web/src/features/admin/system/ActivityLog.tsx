@@ -82,6 +82,10 @@ export interface ActivityLogProps {
   /** The first page, and where the server read it. */
   readonly address: string;
   readonly first: LogPage;
+  /** Whether the reader sees the accounts of the campus, and so finds a person and opens their page. */
+  readonly accounts?: boolean;
+  /** The names of people the reader knows from the place itself, by account, for whoever does not see those of the campus. */
+  readonly names?: Readonly<Record<string, string>>;
 }
 
 /** Where an entry happened, when it is another place than the one the log is of. */
@@ -89,7 +93,7 @@ function Where({ entry, places, scope }: { readonly entry: AuditEntry; readonly 
   const { t } = useI18n();
   const place = entry.scope && entry.scope !== scope ? places[entry.scope] : undefined;
   if (!place) return null;
-  const href = place.course ? `/admin/courses/${place.course}` : `/admin/courses/categories/${place.category}`;
+  const href = place.course ? `/courses/${place.course}` : `/admin/courses/categories/${place.category}`;
   return (
     <span>
       {t(place.course ? "admin.log.course" : "admin.log.category")}{" "}
@@ -112,7 +116,7 @@ function About({ entry, known }: { readonly entry: AuditEntry; readonly known: (
 }
 
 /** `<ActivityLog campus={campus} scope={course} types={types} address={address} first={page} />` */
-export function ActivityLog({ campus, scope, types, address, first }: ActivityLogProps) {
+export function ActivityLog({ campus, scope, types, address, first, accounts = true, names = {} }: ActivityLogProps) {
   const { t, language, timeZone, date } = useI18n();
   const [asked, change] = useAddress<keyof LogAsked>(EVERYTHING);
   const { page, reading, failure, again, pager } = usePagedRead<LogPage>(logAddress(scope, asked, timeZone), { address, page: first }, async (path) => withNames(campus, scope, await browserApi(path), ask));
@@ -122,6 +126,7 @@ export function ActivityLog({ campus, scope, types, address, first }: ActivityLo
   const summaries = new Map(types.map((type) => [type.code, type.summary]));
   const known = (id: string | null | undefined): ReactNode => {
     const account = id ? page.people[id] : undefined;
+    if (id && !account) return names[id] ?? null;
     return account ? (
       <MuiLink component={Link} href={`/admin/people/${account.id}`} underline="always">
         {accountName(account)}
@@ -136,7 +141,7 @@ export function ActivityLog({ campus, scope, types, address, first }: ActivityLo
   return (
     <SectionCard icon="history" title={t("admin.log.title")} lead={t("admin.log.lead")}>
       <Stack spacing={2}>
-        <AccountPicker campus={campus} label={t("admin.log.person")} value={person} onChange={(account) => change({ person: account?.id ?? "" })} />
+        {accounts ? <AccountPicker campus={campus} label={t("admin.log.person")} value={person} onChange={(account) => change({ person: account?.id ?? "" })} /> : null}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ flexWrap: "wrap", alignItems: { sm: "flex-end" } }}>
           <SelectField
             label={t("admin.log.type")}

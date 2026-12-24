@@ -78,7 +78,7 @@ export default async function PermissionsPage({ params }: PermissionsProps) {
   if (!can.has("access.review") || !can.has("access.override.update")) notFound();
   return (
     <>
-      <PageHeader title={t("builder.permissions")} lead={place.title ?? t("builder.section.untitled")} back={{ href: `/courses/${id}/content`, label: t("builder.title") }} />
+      <PageHeader title={t("builder.permissions")} lead={place.title ?? t("builder.section.untitled")} />
       <ScopeOverrides scope={place.scope} {...data} />
     </>
   );

@@ -39,15 +39,18 @@
  * gets the editor.
  */
 
+import Box from "@mui/material/Box";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+
+import { Button } from "@kampus/ui";
 
 import { isAbsent } from "../../../../api/problem";
 import { optional } from "../../../../api/server";
 import type { CourseWithOwners, Layout, Placement } from "../../../../api/types";
 import { courseData, listed } from "../../../../features/course/course-data";
 import { type Door, CourseDoor } from "../../../../features/course/CourseDoor";
-import { CourseHeader } from "../../../../features/course/CourseHeader";
+import { CourseCover } from "../../../../features/course/CourseCover";
 import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../../../features/layouts/render-widgets";
@@ -88,7 +91,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     if (isAbsent(failure)) notFound();
     throw failure;
   };
-  const [account, { language }, data, door] = await Promise.all([
+  const [account, { t, language }, data, door] = await Promise.all([
     signedInAccount(),
     requestI18n(),
     courseData(id).catch(absent),
@@ -97,7 +100,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   if (!data.course.enters) {
     return (
       <>
-        <CourseHeader course={data.course} categoryPath={data.categoryPath} />
+        <CourseCover course={data.course} category={data.categoryPath} />
         <CourseDoor door={door} />
       </>
     );
@@ -118,7 +121,14 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const widgets = await renderWidgets(placements, context, language, grid.row);
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={page.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} viewsAs={can.has("access.view_as")} />
+      <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().length} />
+      {can.has("activities.module.manage") ? (
+        <Box sx={{ mb: 2 }}>
+          <Button href={`/courses/${id}/content`} variant="filled" icon="edit_note">
+            {t("builder.open")}
+          </Button>
+        </Box>
+      ) : null}
       {outside ? <CourseDoor door={outside} reading={data.course.guest} /> : null}
       <ArrangedPage
         scope={data.course.scope}
