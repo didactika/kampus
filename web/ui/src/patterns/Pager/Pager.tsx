@@ -54,17 +54,17 @@ import { PillSelect } from "../PillSelect";
 /** The sizes a page can have; 0 is the whole list. */
 export const PAGE_SIZES = [12, 24, 48, 96] as const;
 
-/** The largest list "All" is offered for. */
+/** The largest list "All" is offered for, unless a list says another. */
 const ALL_UP_TO = 500;
 
 /**
  * The sizes offered for a list of this many items: those of `sizes` (and a size a page prefers, such as the one a
- * widget sets) smaller than the list, then All (0) when the list has at most 500 items.
+ * widget sets) smaller than the list, then All (0) when the list has at most 500 items, or `allUpTo`.
  */
-export function pageSizes(total: number, preferred = 0, sizes: readonly number[] = PAGE_SIZES): number[] {
+export function pageSizes(total: number, preferred = 0, sizes: readonly number[] = PAGE_SIZES, allUpTo = ALL_UP_TO): number[] {
   const all = [...new Set([...sizes, ...(preferred > 0 ? [preferred] : [])])].filter((size) => size > 0).sort((a, b) => a - b);
   const smaller = all.filter((size) => size < total);
-  if (total <= ALL_UP_TO) return [...smaller, 0];
+  if (total <= allUpTo) return [...smaller, 0];
   return smaller.length ? smaller : [Math.min(...all)];
 }
 
@@ -95,6 +95,8 @@ export interface PagerProps {
   readonly preferred?: number;
   /** The sizes the list offers; 12, 24, 48 and 96 unless it says others. */
   readonly sizes?: readonly number[];
+  /** The largest list "All" is offered for: 500 unless it says another, such as what a server gives at once. */
+  readonly allUpTo?: number;
   /** The words of the pager. */
   readonly labels: {
     readonly perPage: string;
@@ -107,9 +109,9 @@ export interface PagerProps {
 }
 
 /** `<Pager total={62} page={0} size={12} … />` */
-export function Pager({ total, page, size, onPage, onSize, labels, preferred = 0, sizes = PAGE_SIZES }: PagerProps) {
+export function Pager({ total, page, size, onPage, onSize, labels, preferred = 0, sizes = PAGE_SIZES, allUpTo = ALL_UP_TO }: PagerProps) {
   const select = useId();
-  const offered = pageSizes(total, preferred, sizes);
+  const offered = pageSizes(total, preferred, sizes, allUpTo);
   const per = size === 0 ? total : size;
   const pages = Math.max(1, Math.ceil(total / Math.max(per, 1)));
   const from = total === 0 ? 0 : page * per + 1;

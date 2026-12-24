@@ -35,10 +35,13 @@
 //! The HTTP layer against PostgreSQL: liveness, readiness before and after the upgrade, request ids and
 //! problem details.
 
-use axum::body::Body;
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use kampus_common::PLATFORM_VERSION;
+use kampus_cache::LockToken;
+use kampus_common::{PLATFORM_VERSION, Result};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_server::http::{AppState, router};
 use kampus_server::wiring::modules::SCHEMAS;
@@ -65,6 +68,15 @@ async fn call(
     }
     let files = tempfile::tempdir().unwrap();
     let ports = Ports::for_tests(files.path().to_str().unwrap()).await.unwrap();
+    answered(db, ports, request.body(Body::empty()).unwrap()).await
+}
+
+/// Sends a request to a process with these ports and returns the status, the headers and the JSON body.
+async fn answered(
+    db: &Database,
+    ports: Ports,
+    request: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, serde_json::Value) {
     let response = router(
         AppState {
             db: db.clone(),
@@ -74,13 +86,77 @@ async fn call(
         },
         None,
     )
-    .oneshot(request.body(Body::empty()).unwrap())
+    .oneshot(request)
     .await
     .unwrap();
     let status = response.status();
     let headers = response.headers().clone();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     (status, headers, serde_json::from_slice(&bytes).unwrap())
+}
+
+/// A cache that is down.
+#[derive(Debug)]
+struct Down;
+
+/// What a cache that is down answers.
+fn down() -> kampus_common::Error {
+    kampus_common::Error::unavailable("cache.unavailable")
+}
+
+#[async_trait::async_trait]
+impl kampus_cache::Cache for Down {
+    fn shared(&self) -> bool {
+        true
+    }
+
+    async fn get(&self, _: &str, _: &str) -> Result<Option<Bytes>> {
+        Err(down())
+    }
+
+    async fn set(&self, _: &str, _: &str, _: Bytes, _: Duration) -> Result<()> {
+        Err(down())
+    }
+
+    async fn delete(&self, _: &str, _: &str) -> Result<()> {
+        Err(down())
+    }
+
+    async fn increment(&self, _: &str, _: &str, _: Duration) -> Result<u64> {
+        Err(down())
+    }
+
+    async fn try_lock(&self, _: &str, _: &str, _: Duration) -> Result<Option<LockToken>> {
+        Err(down())
+    }
+
+    async fn unlock(&self, _: &str, _: &str, _: &LockToken) -> Result<bool> {
+        Err(down())
+    }
+
+    async fn check(&self) -> Result<()> {
+        Err(down())
+    }
+}
+
+#[tokio::test]
+async fn a_cache_that_is_down_degrades_the_process_and_does_not_take_it_out() {
+    let db = installation().await;
+    Upgrader::new(&db, &SCHEMAS, PLATFORM_VERSION)
+        .apply(true)
+        .await
+        .unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let mut ports = Ports::for_tests(files.path().to_str().unwrap()).await.unwrap();
+    ports.cache = std::sync::Arc::new(Down);
+    let request = Request::get("/health/ready").body(Body::empty()).unwrap();
+    let (status, _, body) = answered(&db, ports, request).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "ready");
+    assert!(
+        body["degraded"][0].as_str().unwrap().starts_with("cache: "),
+        "{body}"
+    );
 }
 
 #[tokio::test]

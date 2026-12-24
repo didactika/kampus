@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   kampus-courses
+// @package   kampus-records
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,34 +32,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Folded texts: a search finds a word whatever its case and accents, and its wildcards are taken as they are.
+//! How many queries a piece of work sends to the database, told by the events the driver logs for each.
 
-use kampus_courses::support::fold::{fold, folded, pattern, words};
+use std::cell::Cell;
+use std::sync::Once;
 
-#[test]
-fn a_text_folds_to_lower_case_without_accents() {
-    assert_eq!(fold("Física Cuántica"), "fisica cuantica");
-    assert_eq!(fold("ÑANDÚ"), "nandu");
-    assert_eq!(fold("Ça va, Zoë"), "ca va, zoe");
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
+
+thread_local! {
+    /// The queries logged on this thread, the one a test runs on.
+    static QUERIES: Cell<usize> = const { Cell::new(0) };
 }
 
-#[test]
-fn the_texts_of_a_record_are_joined_without_the_absent_ones() {
-    assert_eq!(
-        folded([Some("Física"), None, Some("PHY101"), Some("  ")]),
-        "fisica phy101"
-    );
+/// Installs the counter once for every test.
+static INSTALLED: Once = Once::new();
+
+/// Counts the queries logged on each thread.
+struct Counter;
+
+impl Subscriber for Counter {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        metadata.target() == "sqlx::query"
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, _: &Event<'_>) {
+        QUERIES.with(|count| count.set(count.get() + 1));
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
 }
 
-#[test]
-fn a_search_is_its_folded_words_once_each() {
-    assert_eq!(words("  Física  FISICA   cuántica "), ["fisica", "cuantica"]);
-    assert_eq!(words("   "), Vec::<String>::new());
-}
-
-#[test]
-fn the_wildcards_of_a_word_are_escaped() {
-    assert_eq!(pattern("100%"), "%100\\%%");
-    assert_eq!(pattern("a_b"), "%a\\_b%");
-    assert_eq!(pattern("c:\\x"), "%c:\\\\x%");
+/// Runs some work and says how many queries it sent.
+pub(crate) async fn counted<T>(work: impl Future<Output = T>) -> (T, usize) {
+    INSTALLED.call_once(|| tracing::subscriber::set_global_default(Counter).unwrap());
+    let before = QUERIES.with(Cell::get);
+    let done = work.await;
+    (done, QUERIES.with(Cell::get) - before)
 }

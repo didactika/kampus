@@ -22,6 +22,7 @@
   "access.role.platform_administrator": "Administración de la plataforma",
   "access.role.section_leader": "Responsable de sección",
   "access.role.teacher": "Profesor",
+  "access.roles.data": "Roles que tiene la persona y dónde, y los cambios que hizo en el acceso de otros",
   "access.rule.allowed": "Un rol lo permite aquí.",
   "access.rule.forbidden": "Un rol lo prohíbe y nada puede volver a permitirlo.",
   "access.rule.frozen_scope": "El lugar está congelado: no se modifica nada en él.",

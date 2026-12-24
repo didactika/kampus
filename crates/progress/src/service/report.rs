@@ -35,42 +35,71 @@
 //! The progress report of a course: for each person progress follows there, where they stand in the course and
 //! their state on each course module, a page of people at a time, ordered by person.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::Result;
+use kampus_common::{PageRequest, Result};
 use kampus_courses::CourseId;
 
 use super::read::in_order;
 use super::{STATE_COLUMNS, state};
 use crate::permissions::VIEW_ALL;
-use crate::{ActivityState, Progress, ProgressReport, ProgressRow, sql};
-
-/// The most people a page gives.
-const PAGE_LIMIT: i64 = 200;
+use crate::{ActivityState, Progress, ProgressReport, ProgressRow, ReportFilter, sql};
 
 impl Progress {
-    /// A page of the progress report of a course; needs `progress.view_all`. Each person progress follows there
-    /// comes with where they stand in the course and their states on the course modules the actor sees, how a
-    /// course module ended shown only when the grade it depends on is.
+    /// The people with something kept about them in a course: where they stand in it, or a state on one of its course
+    /// modules.
+    async fn with_progress(&self, course: CourseId, modules: &[uuid::Uuid]) -> Result<Vec<PrincipalId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where course_id = $1
+             union select account_id from {} where course_module_id = any($2)",
+            self.table("course_state"),
+            self.table("activity_state")
+        )))
+        .bind(course.as_uuid())
+        .bind(modules)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
+    }
+
+    /// The people, among those given, who completed a course.
+    async fn completed_among(
+        &self,
+        course: CourseId,
+        people: &[PrincipalId],
+    ) -> Result<HashSet<PrincipalId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where course_id = $1 and account_id = any($2) and state = 'completed'",
+            self.table("course_state")
+        )))
+        .bind(course.as_uuid())
+        .bind(people.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
+    }
+
+    /// A page of the progress report of a course in the order of the names of the people, found by words of those names;
+    /// needs `progress.view_all`. It has everyone progress follows there and those who no longer take part and keep
+    /// their progress, each with where they stand in the course and their states on the course modules the actor sees,
+    /// how a course module ended shown only when the grade it depends on is.
     ///
     /// # Errors
     ///
-    /// `not_found` for a course the actor does not see, `permission_denied`.
+    /// `not_found` for a course the actor does not see, `permission_denied`, `validation` (`common.page_invalid`) for a
+    /// cursor of another list.
     pub async fn progress_report(
         &self,
         actor: &Actor,
         course: CourseId,
-        limit: i64,
-        after: Option<PrincipalId>,
+        filter: &ReportFilter,
+        page: &PageRequest,
     ) -> Result<ProgressReport> {
         let found = self.seen_course(actor, course).await?;
         self.access.require(actor, VIEW_ALL, found.scope).await?;
-        let limit = usize::try_from(limit.clamp(1, PAGE_LIMIT)).unwrap_or(1);
-        let followed = self.tracked(&found).await?;
-        let mut rest = followed.iter().copied().filter(|p| after.is_none_or(|a| *p > a));
-        let page: Vec<PrincipalId> = rest.by_ref().take(limit).collect();
-        let next = rest.next().and(page.last().copied());
         let modules: Vec<uuid::Uuid> = self
             .activities
             .course_modules(actor, course)
@@ -78,39 +107,79 @@ impl Progress {
             .iter()
             .map(|m| m.id.as_uuid())
             .collect();
-        let accounts: Vec<uuid::Uuid> = page.iter().map(PrincipalId::as_uuid).collect();
-        let found_rows = sqlx::query(sql(format!(
-            "select {STATE_COLUMNS} from {} where course_module_id = any($1) and account_id = any($2)",
-            self.table("activity_state")
-        )))
-        .bind(&modules)
-        .bind(&accounts)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let mut by_person: HashMap<PrincipalId, Vec<ActivityState>> = HashMap::new();
-        for found_state in found_rows.iter().map(state) {
-            by_person
-                .entry(found_state.account)
-                .or_default()
-                .push(found_state);
+        let tracked: BTreeSet<PrincipalId> = self.tracked(&found).await?.into_iter().collect();
+        let mut people: Vec<PrincipalId> = Vec::new();
+        if filter.active != Some(false) {
+            people.extend(&tracked);
         }
-        let tracked: BTreeSet<PrincipalId> = page.iter().copied().collect();
+        if filter.active != Some(true) {
+            let taking_part: HashSet<PrincipalId> =
+                self.courses.participants_of(course).await?.into_iter().collect();
+            let kept = self.with_progress(course, &modules).await?;
+            people.extend(kept.into_iter().filter(|p| !taking_part.contains(p)));
+        }
+        if let Some(wanted) = filter.completed {
+            let completed = self.completed_among(course, &people).await?;
+            people.retain(|p| completed.contains(p) == wanted);
+        }
+        let lines: Vec<_> = people.iter().map(|p| (p.as_uuid(), *p)).collect();
+        let named = self
+            .users
+            .page_by_name(&lines, filter.search.as_deref(), page)
+            .await?;
+        let accounts: Vec<PrincipalId> = named
+            .lines
+            .iter()
+            .map(|line| PrincipalId::from_uuid(line.key))
+            .collect();
+        let mut states = self.states_of(&modules, &accounts).await?;
         let rows = self
-            .standings(actor, &found, &page, &tracked)
+            .standings(actor, &found, &accounts, &tracked)
             .await?
             .into_iter()
-            .map(|(progress, seen)| {
-                let mut states: Vec<ActivityState> = by_person
+            .zip(named.lines)
+            .map(|((progress, seen), line)| {
+                let mut states: Vec<ActivityState> = states
                     .remove(&progress.account)
                     .unwrap_or_default()
                     .into_iter()
                     .map(|s| seen.state(s))
                     .collect();
                 in_order(&modules, &mut states);
-                ProgressRow { progress, states }
+                ProgressRow {
+                    active: tracked.contains(&progress.account),
+                    name: line.name,
+                    progress,
+                    states,
+                }
             })
             .collect();
-        Ok(ProgressReport { rows, next })
+        Ok(ProgressReport {
+            rows,
+            next: named.next,
+            total: named.total,
+        })
+    }
+
+    /// The states of some people on some course modules, by person.
+    async fn states_of(
+        &self,
+        modules: &[uuid::Uuid],
+        people: &[PrincipalId],
+    ) -> Result<HashMap<PrincipalId, Vec<ActivityState>>> {
+        let rows = sqlx::query(sql(format!(
+            "select {STATE_COLUMNS} from {} where course_module_id = any($1) and account_id = any($2)",
+            self.table("activity_state")
+        )))
+        .bind(modules)
+        .bind(people.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut by_person: HashMap<PrincipalId, Vec<ActivityState>> = HashMap::new();
+        for found in rows.iter().map(state) {
+            by_person.entry(found.account).or_default().push(found);
+        }
+        Ok(by_person)
     }
 }

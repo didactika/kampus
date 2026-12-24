@@ -37,8 +37,8 @@
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, PrincipalId, ScopeId, ScopeKind};
-use kampus_common::{ErrorKind, Result, SystemClock};
-use kampus_db::{Database, Prefix, Upgrader};
+use kampus_common::{ErrorKind, PageRequest, Result, SystemClock};
+use kampus_db::{ActionContext, Database, Prefix, Upgrader};
 use kampus_identity::{AccountId, FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_module::{PreferenceDeclaration, ValueKind};
 use kampus_users::{GroupKind, GroupRule, Member, Origin, ProfileFields, RuleField, Users};
@@ -196,6 +196,57 @@ fn fields(given: &str, language: &str) -> ProfileFields {
         time_zone: Some("Europe/Madrid".to_owned()),
         ..ProfileFields::default()
     }
+}
+
+/// What was told of profiles, in order: who changed it and what the event says.
+async fn profiles_told(w: &World) -> Vec<(Option<uuid::Uuid>, serde_json::Value)> {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select actor, payload from {}.\"event\" where type_code = 'users.profile_updated' order by occurred_at, id",
+        w.db.prefix().schema("events")
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap()
+    .iter()
+    .map(|r| (sqlx::Row::get(r, 0), sqlx::Row::get(r, 1)))
+    .collect()
+}
+
+#[tokio::test]
+async fn a_changed_profile_tells_which_fields_and_not_what_they_hold() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let me = Actor::Principal(ana);
+    for (actor, given) in [(&me, "Ana"), (&me, "Ana"), (&w.admin, "Ana María")] {
+        w.users
+            .update_profile(actor, ana, fields(given, "es"), None)
+            .await
+            .unwrap();
+    }
+    assert!(
+        w.users
+            .update_profile(&me, ana, fields("Stale", "es"), Some(1))
+            .await
+            .is_err()
+    );
+    let Actor::Principal(admin) = w.admin else {
+        panic!("the administrator is a person");
+    };
+    assert_eq!(
+        profiles_told(&w).await,
+        [
+            (
+                Some(ana.as_uuid()),
+                serde_json::json!({ "account": ana, "fields": ["given_name", "language_code", "time_zone"] })
+            ),
+            (
+                Some(admin.as_uuid()),
+                serde_json::json!({ "account": ana, "fields": ["given_name"] })
+            ),
+        ],
+        "nothing for a save that changes nothing nor for one that is refused"
+    );
+    w.drop().await;
 }
 
 #[tokio::test]
@@ -565,5 +616,121 @@ async fn an_erasure_leaves_nothing_of_the_person_and_tells_their_groups() {
     w.identity.erase_account(ana).await.unwrap();
     let names = w.users.names(&[ana]).await.unwrap();
     assert!(names[&ana].starts_with("deleted-"), "{names:?}");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
+    let w = world().await;
+    let mut lines = Vec::new();
+    for (email, given, family) in [
+        ("d1@example.org", Some("Óscar"), Some("Núñez")),
+        ("d2@example.org", Some("ana"), Some("Pérez")),
+        ("d3@example.org", None, None),
+        ("d4@example.org", Some("Ana"), Some("Pérez")),
+        ("d5@example.org", Some("100%"), Some("Real")),
+        ("d6@example.org", Some("Deleted"), Some("Soon")),
+    ] {
+        let person = w.person(email).await;
+        if given.is_some() {
+            let fields = ProfileFields {
+                given_name: given.map(str::to_owned),
+                family_name: family.map(str::to_owned),
+                ..ProfileFields::default()
+            };
+            w.users
+                .update_profile(&Actor::Principal(person), person, fields, None)
+                .await
+                .unwrap();
+        }
+        lines.push((uuid::Uuid::now_v7(), person));
+    }
+    w.identity.erase_account(lines[5].1).await.unwrap();
+    let read = async |search: Option<&str>, limit: u32, after: Option<String>| {
+        let page = PageRequest::new(Some(limit), after.as_deref()).unwrap();
+        w.users.page_by_name(&lines, search, &page).await.unwrap()
+    };
+    let mut names = Vec::new();
+    let mut after = None;
+    loop {
+        let page = read(None, 2, after).await;
+        assert_eq!(page.total, 5, "a deleted account is on no list");
+        names.extend(page.lines.into_iter().map(|line| line.name));
+        after = page.next.map(|cursor| cursor.encode());
+        if after.is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        names,
+        [
+            "100% Real",
+            "ana Pérez",
+            "Ana Pérez",
+            "d3@example.org",
+            "Óscar Núñez"
+        ],
+        "two people of one name keep the order of their lines"
+    );
+    for (search, expected) in [
+        ("nunez OSCAR", vec!["Óscar Núñez"]),
+        ("0%", vec!["100% Real"]),
+        ("a%z", vec![]),
+        ("d3@", vec!["d3@example.org"]),
+        ("  ", names.iter().map(String::as_str).collect()),
+    ] {
+        let page = read(Some(search), 10, None).await;
+        let found: Vec<&str> = page.lines.iter().map(|line| line.name.as_str()).collect();
+        assert_eq!(found, expected, "{search}");
+        assert_eq!(page.total, i64::try_from(expected.len()).unwrap());
+    }
+    let empty = w
+        .users
+        .page_by_name(&[], None, &PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!((empty.lines.len(), empty.next, empty.total), (0, None, 0));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_profiles_there_were_are_found_by_name_after_the_upgrade() {
+    let w = world().await;
+    let person = w.person("zoe@example.org").await;
+    let fields = ProfileFields {
+        display_name: Some("Zoë Ibáñez".to_owned()),
+        ..ProfileFields::default()
+    };
+    w.users
+        .update_profile(&Actor::Principal(person), person, fields, None)
+        .await
+        .unwrap();
+    let context = ActionContext {
+        module: "users",
+        prefix: w.db.prefix().clone(),
+        release: "0.1.0".to_owned(),
+    };
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "update {} set search_name = ''",
+        context.table("profile")
+    )))
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let steps = kampus_users::MODULE.schema().steps;
+    let step = steps.iter().find(|s| s.sequence == 5).unwrap();
+    (step.action.unwrap().run)(&mut conn, &context).await.unwrap();
+    drop(conn);
+    let page = w
+        .users
+        .page_by_name(
+            &[(uuid::Uuid::now_v7(), person)],
+            Some("zoe ibanez"),
+            &PageRequest::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.total, 1);
     w.drop().await;
 }

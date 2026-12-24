@@ -99,13 +99,31 @@ impl Access {
             return Ok(BTreeSet::new());
         }
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
-        let Some(declared) = self.declared(&mut conn, actor, permission).await? else {
+        self.allowed_among_in(&mut conn, actor, permission, scopes).await
+    }
+
+    /// As [`Access::allowed_among`], on a connection the caller holds, such as the transaction of a change.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::allowed_among`].
+    pub async fn allowed_among_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        scopes: &[ScopeId],
+    ) -> Result<BTreeSet<ScopeId>> {
+        if scopes.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let Some(declared) = self.declared(&mut *conn, actor, permission).await? else {
             return Ok(BTreeSet::new());
         };
         let mut found = BTreeSet::new();
         for scopes in scopes.chunks(CHUNK) {
             found.extend(
-                self.allowed_in_each(&mut conn, actor, permission, &declared, scopes)
+                self.allowed_in_each(&mut *conn, actor, permission, &declared, scopes)
                     .await?
                     .into_iter()
                     .filter_map(|(scope, allowed)| allowed.then_some(scope)),

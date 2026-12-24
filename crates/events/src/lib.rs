@@ -43,6 +43,7 @@ pub mod events;
 pub mod jobs;
 pub mod module;
 pub mod permissions;
+pub mod privacy;
 pub mod service;
 
 use kampus_db::Database;

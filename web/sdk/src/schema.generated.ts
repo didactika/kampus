@@ -518,6 +518,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/courses/{id}/course-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course modules of a course, section by section, as the caller may see them */
+        get: operations["get_activities_courses_id_course_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/exceptions/{id}": {
         parameters: {
             query?: never;
@@ -1282,7 +1299,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The members of a group with their origin */
+        /** The members of a group with their names and their origin; deleted accounts are left out */
         get: operations["get_courses_groups_id_members"];
         put?: never;
         /** Add a participant to a group by hand */
@@ -1951,7 +1968,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The enrolment instances of a course */
+        /** The enrolment instances of a course, each with how many people are enrolled through it */
         get: operations["get_enrol_courses_id_enrolment_instances"];
         put?: never;
         /** Add an enrolment instance to a course */
@@ -1986,7 +2003,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The enrolments of a course (query `active`) */
+        /** The enrolments of a course in the order they were made (query `active`, `limit` up to 500, `after`); the `Link` header leads to the next ones */
         get: operations["get_enrol_courses_id_participants"];
         put?: never;
         post?: never;
@@ -2688,6 +2705,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/identity/auth/second-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new secret for the first authenticator app of a pending sign-in that needs one, confirmed with the proof `enrol_totp` */
+        post: operations["post_identity_auth_second_factor_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/auth/sign-in": {
         parameters: {
             query?: never;
@@ -2763,7 +2797,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `limit`, `after`) */
+        /** The accounts of a campus, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted` */
         get: operations["get_identity_campuses_campus_accounts"];
         put?: never;
         /** Invite a person to a campus, or create them active with a password chosen for them */
@@ -4023,7 +4057,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A page of the progress report of a course (query `limit`, `after`) */
+        /** A page of the progress report of a course, by name (query `search`, `active`, `completed`, `limit`, `after`) */
         get: operations["get_progress_courses_id_progress_report"];
         put?: never;
         post?: never;
@@ -4109,7 +4143,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A page of the grader report of a course (query `limit`, `after`) */
+        /** A page of the grader report of a course, by name (query `search`, `active`, `limit`, `after`) */
         get: operations["get_records_courses_id_grader_report"];
         put?: never;
         post?: never;
@@ -4268,6 +4302,23 @@ export type paths = {
         post?: never;
         /** Delete a category of records */
         delete: operations["delete_records_record_categories_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/records/record-categories/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a category of records, with everything in it, under another and/or to another place */
+        post: operations["post_records_record_categories_id_move"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4659,6 +4710,23 @@ export type paths = {
         get: operations["get_users_me_profile"];
         /** Replace the profile of the caller */
         put: operations["put_users_me_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/scopes/{scope}/roles/{role}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people who hold a role in a scope, with their names, the last to receive it first, a page at a time (query `limit`, `after`) */
+        get: operations["get_users_scopes_scope_roles_role_members"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5449,6 +5517,71 @@ export type components = {
             /** @description A link that reads the result for a few minutes, once done. */
             url: string | null;
         };
+        /** @description An instance with how many people are enrolled through it, as the ways into a course are listed. */
+        CountedInstance: {
+            /**
+             * Format: int32
+             * @description How many enrolments it holds at most.
+             */
+            capacity: number | null;
+            /**
+             * Format: uuid
+             * @description Its course.
+             */
+            course: string;
+            /**
+             * Format: int32
+             * @description How many days an enrolment lasts when it gives no end; open when absent.
+             */
+            default_days: number | null;
+            /** @description Whether it gives participation. */
+            enabled: boolean;
+            /**
+             * Format: uint
+             * @description Its enrolments, active or not, without those of deleted accounts.
+             */
+            enrolments: number;
+            /** @description What happens when an enrolment ends. */
+            expiry_action: components["schemas"]["ExpiryAction"];
+            /** @description Whether joining needs a key. */
+            has_key: boolean;
+            /**
+             * Format: uuid
+             * @description The instance.
+             */
+            id: string;
+            /** @description Its method. */
+            method: components["schemas"]["Method"];
+            /** @description Its name, unique in the course. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When people may start joining.
+             */
+            open_from: string | null;
+            /**
+             * Format: date-time
+             * @description When people may no longer join.
+             */
+            open_until: string | null;
+            /** @description Whether joining waits for an approval. */
+            requires_approval: boolean;
+            /**
+             * Format: uuid
+             * @description The role its enrolments give.
+             */
+            role: string;
+            /**
+             * Format: uuid
+             * @description The system group it follows, for that method.
+             */
+            source: string | null;
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
+             */
+            version: number;
+        };
         /** @description A course. */
         Course: {
             /**
@@ -5715,6 +5848,8 @@ export type components = {
         Door: {
             /** @description Whether they take part in it now. */
             enrolled: boolean;
+            /** @description The way in for guests, when the course has one the caller may use; none for someone who takes part. */
+            guest: components["schemas"]["GuestWay"] | null;
             /** @description The courses they must complete first. */
             missing: components["schemas"]["Missing"][];
             /**
@@ -6432,6 +6567,25 @@ export type components = {
         };
         /** @description Who sees a group and its members. */
         GroupVisibility: "everyone" | "members" | "own_only" | "nobody";
+        /** @description The way into a course for guests, who read its content without enrolling. */
+        GuestWay: {
+            /**
+             * Format: date-time
+             * @description When it closes.
+             */
+            closes_at: string | null;
+            /** @description Its name. */
+            name: string;
+            /** @description Whether the caller has to sign in first: the campus lets in as guests only people with an account. */
+            needs_account: boolean;
+            /**
+             * Format: date-time
+             * @description When it opens, when that is still to come.
+             */
+            opens_at: string | null;
+            /** @description Whether it can be taken now. */
+            state: components["schemas"]["WayState"];
+        };
         /** @description A suspension of deletion for an account, or for a whole campus. */
         Hold: {
             /**
@@ -6775,18 +6929,8 @@ export type components = {
              */
             file: string;
         };
-        /** @description A member of a group, once per origin. */
-        Member: {
-            /**
-             * Format: uuid
-             * @description The account.
-             */
-            account: string;
-            /** @description Where the membership comes from. */
-            origin: components["schemas"]["MemberOrigin"];
-        };
         /** @description A member of a system group, once per origin. */
-        Member2: {
+        Member: {
             /**
              * Format: uuid
              * @description The account.
@@ -6867,7 +7011,7 @@ export type components = {
             sent_at: string;
         };
         /** @description The methods this module provides. */
-        Method: "manual" | "self" | "system_group";
+        Method: "manual" | "self" | "system_group" | "guest";
         /** @description How a category aggregates its children. */
         Method2: "mean" | "weighted_mean" | "simple_weighted_mean" | "natural" | "median" | "lowest" | "highest" | "mode";
         /** @description How strongly a session was authenticated. */
@@ -6940,6 +7084,18 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description A member of a group with the name they show. */
+        NamedMember: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /** @description The name the person shows. */
+            name: string;
+            /** @description Where the membership comes from. */
+            origin: components["schemas"]["MemberOrigin"];
+        };
         /** @description A pending request with the name its person shows, as the requests of a course list it. */
         NamedRequest: {
             /**
@@ -6971,6 +7127,8 @@ export type components = {
             message: string | null;
             /** @description The name the person shows. */
             name: string;
+            /** @description Why it was decided so, when who decided said it. */
+            reason: string | null;
             /** @description Its state. */
             state: components["schemas"]["RequestState"];
         };
@@ -7291,35 +7449,35 @@ export type components = {
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page: {
             /** @description The items of the page. */
-            items: components["schemas"]["Participant"][];
+            items: components["schemas"]["Account"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page2: {
             /** @description The items of the page. */
-            items: components["schemas"]["Account"][];
+            items: components["schemas"]["Conversation"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page3: {
             /** @description The items of the page. */
-            items: components["schemas"]["Conversation"][];
+            items: components["schemas"]["Message"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page4: {
             /** @description The items of the page. */
-            items: components["schemas"]["Message"][];
+            items: components["schemas"]["About"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
         Page5: {
             /** @description The items of the page. */
-            items: components["schemas"]["About"][];
+            items: components["schemas"]["RoleMember"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -7403,6 +7561,24 @@ export type components = {
             id: string;
             /** @description Its kind. */
             kind: components["schemas"]["ScopeKind"];
+        };
+        /** @description A page of the people of a course. */
+        People: {
+            /** @description The enrolments of the page, in the order of the names of their people. */
+            items: components["schemas"]["Participant"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+            /**
+             * Format: uint
+             * @description How many people are enrolled in the course, whatever the search and the status; one with several enrolments
+             *     counts once.
+             */
+            people: number;
+            /**
+             * Format: int64
+             * @description How many enrolments the search and the status find in all.
+             */
+            total: number;
         };
         /** @description A declared permission, as the matrix of roles lists it. */
         PermissionInfo: {
@@ -7607,13 +7783,15 @@ export type components = {
         };
         /** @description A page of the progress report of a course. */
         ProgressReport: {
-            /**
-             * Format: uuid
-             * @description The last person of the page when more follow.
-             */
+            /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
-            /** @description The people of the page, ordered by person. */
+            /** @description The people of the page, in the order of their names. */
             rows: components["schemas"]["ProgressRow"][];
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
         };
         /** @description A person in the progress report of a course: where they stand in the course and in each course module. */
         ProgressRow: {
@@ -7622,6 +7800,8 @@ export type components = {
              * @description The person.
              */
             account: string;
+            /** @description Whether they take part in the course now; the progress of those who left stays. */
+            active: boolean;
             /**
              * Format: date-time
              * @description When they completed it.
@@ -7634,6 +7814,8 @@ export type components = {
             course: string;
             /** @description Each criterion with whether they meet it. */
             criteria: components["schemas"]["CriterionState"][];
+            /** @description The name they show. */
+            name: string;
             /** @description `in_progress` or `completed`; `not_tracked` for someone progress does not follow there. */
             state: string;
             /** @description Their states on the course modules where they started, in the order of the course. */
@@ -7829,13 +8011,15 @@ export type components = {
         };
         /** @description A page of the grader report. */
         Report: {
-            /**
-             * Format: uuid
-             * @description Where the next page starts, when there is one.
-             */
+            /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
-            /** @description The people of the page, in the order of their ids. */
+            /** @description The people of the page, in the order of their names. */
             rows: components["schemas"]["ReportRow"][];
+            /**
+             * Format: int64
+             * @description How many people the search finds in all.
+             */
+            total: number;
         };
         /** @description The grades of one person in a report. */
         ReportRow: {
@@ -7844,13 +8028,12 @@ export type components = {
              * @description The person.
              */
             account: string;
-            /**
-             * @description Whether they take part in the course now; the grades of those who left stay, out of the report
-             *     unless asked for.
-             */
+            /** @description Whether they take part in the course now; the grades of those who left stay. */
             active: boolean;
             /** @description Their grades, those the viewer may see. */
             grades: components["schemas"]["Grade"][];
+            /** @description The name they show. */
+            name: string;
         };
         /** @description A request to join a course through an instance. */
         Request: {
@@ -7881,6 +8064,8 @@ export type components = {
             instance: string;
             /** @description What they wrote. */
             message: string | null;
+            /** @description Why it was decided so, when who decided said it. */
+            reason: string | null;
             /** @description Its state. */
             state: components["schemas"]["RequestState"];
         };
@@ -7963,6 +8148,37 @@ export type components = {
              * @default null
              */
             within: string | null;
+        };
+        /** @description Someone who holds a role in a scope. */
+        RoleMember: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            account: string;
+            /**
+             * Format: uuid
+             * @description The grant, which is what is taken back.
+             */
+            grant: string;
+            /** @description The name they show. */
+            name: string;
+            /** @description The module that gave the role, which is the only one to take it back; none when a person did. */
+            origin_module: string | null;
+            /** @description The status of the account: the role of one that is not active counts for nothing until it is. */
+            status: components["schemas"]["AccountStatus"];
+            /** @description The name they sign in with, which tells apart two people with the same name. */
+            username: string | null;
+            /**
+             * Format: date-time
+             * @description From when they hold it.
+             */
+            valid_from: string;
+            /**
+             * Format: date-time
+             * @description Until when, when it ends.
+             */
+            valid_until: string | null;
         };
         /** @description A role of a campus with the value it gives each permission. */
         RoleView: {
@@ -8959,8 +9175,15 @@ export type components = {
              * @description When it ends.
              */
             ends_at: string | null;
+            /**
+             * @description Whether the caller is let in; when they are not, they see this card and the door of the course, and nothing
+             *     inside it.
+             */
+            enters: boolean;
             /** @description Its full name. */
             full_name: string;
+            /** @description Whether they are let in as a guest, only to read. */
+            guest: boolean;
             /**
              * Format: uuid
              * @description The course.
@@ -10427,6 +10650,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BinItem"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_courses_id_course_modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -13848,7 +14102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"][];
+                    "application/json": components["schemas"]["NamedMember"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16694,7 +16948,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Instance"][];
+                    "application/json": components["schemas"]["CountedInstance"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16751,7 +17005,7 @@ export interface operations {
                      */
                     key?: string | null;
                     /** @description Its method. */
-                    method: "manual" | "self" | "system_group";
+                    method: "manual" | "self" | "system_group" | "guest";
                     /** @description Its name. */
                     name: string;
                     /**
@@ -16773,9 +17027,10 @@ export interface operations {
                     requires_approval?: boolean;
                     /**
                      * Format: uuid
-                     * @description The role its enrolments give.
+                     * @description The role its enrolments give; required except for guests, who read with the guest role of the campus.
+                     * @default null
                      */
-                    role: string;
+                    role?: string | null;
                     /**
                      * Format: uuid
                      * @description The system group a system group instance follows.
@@ -16885,7 +17140,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["People"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -16988,9 +17243,10 @@ export interface operations {
                     requires_approval?: boolean;
                     /**
                      * Format: uuid
-                     * @description The role its enrolments give.
+                     * @description The role its enrolments give; required except for guests, who read with the guest role of the campus.
+                     * @default null
                      */
-                    role: string;
+                    role?: string | null;
                 };
             };
         };
@@ -18903,6 +19159,45 @@ export interface operations {
             };
         };
     };
+    post_identity_auth_second_factor_setup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The challenge of the sign-in. */
+                    challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetup"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_identity_auth_sign_in: {
         parameters: {
             query?: never;
@@ -19072,7 +19367,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page2"];
+                    "application/json": components["schemas"]["Page"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20307,7 +20602,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page3"];
+                    "application/json": components["schemas"]["Page2"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -20460,7 +20755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page4"];
+                    "application/json": components["schemas"]["Page3"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -21037,7 +21332,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page5"];
+                    "application/json": components["schemas"]["Page4"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -23083,6 +23378,69 @@ export interface operations {
             };
         };
     };
+    post_records_record_categories_id_move: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The category it goes under; the root of the course when left out.
+                     * @default null
+                     */
+                    parent?: string | null;
+                    /** @description Where among the categories under it. */
+                    place?: {
+                        /** @constant */
+                        at: "first";
+                    } | {
+                        /** @constant */
+                        at: "last";
+                    } | {
+                        /** @constant */
+                        at: "after";
+                        /** Format: uuid */
+                        sibling: string;
+                    } | {
+                        /** @constant */
+                        at: "before";
+                        /** Format: uuid */
+                        sibling: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category2"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_records_id: {
         parameters: {
             query?: never;
@@ -24666,6 +25024,38 @@ export interface operations {
             };
         };
     };
+    get_users_scopes_scope_roles_role_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page5"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_users_scopes_scope_system_groups: {
         parameters: {
             query?: never;
@@ -24881,7 +25271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member2"][];
+                    "application/json": components["schemas"]["Member"][];
                 };
             };
             /** @description A problem (RFC 9457) */

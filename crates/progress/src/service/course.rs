@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kampus_access::{Actor, PrincipalId, RoleId};
 use kampus_common::{Error, FieldError, Result, Timestamp};
-use kampus_courses::{Course, CourseId};
+use kampus_courses::{Course, CourseId, Entrance};
 use kampus_records::RecordId;
 use rust_decimal::Decimal;
 use serde_json::json;
@@ -70,10 +70,10 @@ const fn kind(criterion: &Criterion) -> &'static str {
 }
 
 impl Progress {
-    /// The course and its scope, for someone who sees it.
+    /// The course and its scope, for someone who takes part in it or runs it: a guest has no progress.
     pub(crate) async fn seen_course(&self, actor: &Actor, course: CourseId) -> Result<Course> {
         let found = self.courses.course(course).await?;
-        if !self.courses.sees(actor, found.scope).await? {
+        if self.courses.entrance(actor, found.scope).await? != Some(Entrance::Member) {
             return Err(Error::not_found("courses.course_not_found"));
         }
         Ok(found)

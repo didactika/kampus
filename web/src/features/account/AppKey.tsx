@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The secret of an authenticator app as the person takes it: a QR code to scan, and the same key to type. */
+/** The secret of a new authenticator app: the code an app scans and the key to type where it cannot. */
 
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -42,37 +42,39 @@ import { useEffect, useState } from "react";
 
 import { Loading } from "@kampus/ui";
 
+import type { TotpSetup } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { grouped, type TotpSetup } from "./totp";
 
-/** The side of the QR code. */
-const SIDE = 200;
+/** The key in groups of four, easier to read and type. */
+function grouped(secret: string): string {
+  return secret.replace(/(.{4})/g, "$1 ").trim();
+}
 
-/** `<TotpKey setup={setup} />`; when the QR code cannot be drawn the key is enough. */
-export function TotpKey({ setup }: { readonly setup: TotpSetup }) {
+/** `<AppKey setup={setup} />`; it waits while the secret is asked for. */
+export function AppKey({ setup }: { readonly setup: TotpSetup | null | undefined }) {
   const { t } = useI18n();
-  const [image, setImage] = useState<string | null | undefined>(undefined);
+  const [image, setImage] = useState<{ readonly of: string; readonly data: string } | null>(null);
+  const uri = setup?.uri;
 
   useEffect(() => {
+    if (!uri) return undefined;
     let live = true;
-    // Only whoever adds an app needs what draws its code.
-    import("qrcode")
-      .then(({ toDataURL }) => toDataURL(setup.uri, { errorCorrectionLevel: "M", margin: 2, width: SIDE, color: { dark: "#000000", light: "#ffffff" } }))
-      .then((data) => live && setImage(data))
-      .catch(() => live && setImage(null));
+    // Only whoever adds an app needs what draws its code; without the drawing, the key is still there to type.
+    void import("qrcode")
+      .then(({ toDataURL }) => toDataURL(uri, { errorCorrectionLevel: "M", margin: 2, width: 200, color: { dark: "#000000", light: "#ffffff" } }))
+      .then(
+        (data) => live && setImage({ of: uri, data }),
+        () => undefined,
+      );
     return () => {
       live = false;
     };
-  }, [setup.uri]);
+  }, [uri]);
 
+  if (!setup) return <Loading label={t("loading")} />;
   return (
     <>
-      {image === undefined ? <Loading label={t("loading")} /> : null}
-      {image ? (
-        <Box sx={{ alignSelf: "center", p: 1, borderRadius: "var(--k-shape-large)", bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1 }}>
-          <img src={image} width={SIDE} height={SIDE} alt={t("totp.qr")} />
-        </Box>
-      ) : null}
+      <Box sx={{ alignSelf: "center", p: 1, borderRadius: "var(--k-shape-large)", bgcolor: "#ffffff", lineHeight: 0, boxShadow: 1, blockSize: 216, inlineSize: 216 }}>{image?.of === uri ? <img src={image?.data} width={200} height={200} alt={t("totp.qr")} /> : null}</Box>
       <Box>
         <Typography variant="caption" color="text.secondary" component="p">
           {t("totp.secret")}

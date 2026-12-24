@@ -159,15 +159,19 @@ impl Files {
     ///
     /// # Errors
     ///
-    /// `not_found` for an upload that is not the actor's.
+    /// `not_found` for an upload that is not the actor's, `permission_denied` for one who no longer holds the
+    /// permission it was opened with.
     pub async fn upload(&self, actor: &Actor, id: UploadId) -> Result<Upload> {
         self.any_upload(actor, id).await.map(|row| upload(&row))
     }
 
-    /// An upload of the actor's, whatever became of it.
+    /// An upload of the actor's, whatever became of it, while the actor holds the permission it was opened with.
     async fn any_upload(&self, actor: &Actor, id: UploadId) -> Result<PgRow> {
-        sqlx::query(sql(format!(
-            "select {UPLOAD_COLUMNS}, expires_at < now() as expired from {} where id = $1",
+        let row = sqlx::query(sql(format!(
+            "select {UPLOAD_COLUMNS}, expires_at < now() as expired,
+                 (select upload_permission from {} where code = area_code) as upload_permission
+             from {} where id = $1",
+            self.table("area"),
             self.table("upload")
         )))
         .bind(id.as_uuid())
@@ -175,7 +179,12 @@ impl Files {
         .await
         .map_err(kampus_db::classify)?
         .filter(|r| principal(actor) == Some(r.get("uploader")))
-        .ok_or_else(|| Error::not_found("files.upload_not_found"))
+        .ok_or_else(|| Error::not_found("files.upload_not_found"))?;
+        let permission: String = row.get("upload_permission");
+        self.access
+            .require(actor, &permission, ScopeId::from_uuid(row.get("scope_id")))
+            .await?;
+        Ok(row)
     }
 
     /// An upload of the actor's that still accepts work.

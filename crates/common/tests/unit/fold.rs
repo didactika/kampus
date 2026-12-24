@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   kampus-common
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,36 +32,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The secret of an authenticator app: made here when there is no session to ask the server for one, and how it is written. */
+//! Folded texts: a search finds a word whatever its case and accents, and its wildcards are taken as they are.
 
-/** A secret for an authenticator app, and the address the app reads from its QR code. */
-export interface TotpSetup {
-  readonly secret: string;
-  readonly uri: string;
+use kampus_common::text::fold::{fold, folded, pattern, words};
+
+#[test]
+fn a_text_folds_to_lower_case_without_accents() {
+    assert_eq!(fold("Física Cuántica"), "fisica cuantica");
+    assert_eq!(fold("ÑANDÚ"), "nandu");
+    assert_eq!(fold("Ça va, Zoë"), "ca va, zoe");
 }
 
-/** The name the app shows over the account. */
-const ISSUER = "Kampus";
-
-/** The letters and digits of base32. */
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-/** The characters of a secret: 32 of five bits each are the 160 bits its algorithm uses. */
-const LENGTH = 32;
-
-/** The address an authenticator app reads for an account and its secret. */
-export function totpUri(account: string, secret: string): string {
-  const issuer = encodeURIComponent(ISSUER);
-  return `otpauth://totp/${issuer}:${encodeURIComponent(account)}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+#[test]
+fn the_texts_of_a_record_are_joined_without_the_absent_ones() {
+    assert_eq!(
+        folded([Some("Física"), None, Some("PHY101"), Some("  ")]),
+        "fisica phy101"
+    );
 }
 
-/** `newTotp("ana.lopez")`: a new secret for an account, from the random source of the browser. */
-export function newTotp(account: string): TotpSetup {
-  const secret = Array.from(crypto.getRandomValues(new Uint8Array(LENGTH)), (byte) => BASE32[byte % BASE32.length]).join("");
-  return { secret, uri: totpUri(account, secret) };
+#[test]
+fn a_search_is_its_folded_words_once_each() {
+    assert_eq!(words("  Física  FISICA   cuántica "), ["fisica", "cuantica"]);
+    assert_eq!(words("   "), Vec::<String>::new());
 }
 
-/** The key in groups of four, easier to read and type. */
-export function grouped(secret: string): string {
-  return secret.replace(/(.{4})/g, "$1 ").trim();
+#[test]
+fn the_wildcards_of_a_word_are_escaped() {
+    assert_eq!(pattern("100%"), "%100\\%%");
+    assert_eq!(pattern("a_b"), "%a\\_b%");
+    assert_eq!(pattern("c:\\x"), "%c:\\\\x%");
 }

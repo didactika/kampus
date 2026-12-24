@@ -41,6 +41,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kampus_access::{Actor, Granting, ScopeId, ScopeKind};
+use kampus_common::text::fold::{fold, pattern, words};
 use kampus_common::{Error, FieldError, Result};
 use kampus_customise::settings::customise::{LARGEST_PAGE_SIZE, PAGE_SIZES, page_sizes};
 use kampus_customise::{Field, FieldId, FieldType, FieldValueId, FieldValueView, FieldVisibility};
@@ -54,7 +55,6 @@ use super::{instant, visibility_of};
 use crate::db::steps::STATES;
 use crate::permissions::{COURSE_UPDATE, HIDDEN_VIEW};
 use crate::settings::{CATALOGUE_SIZE, CATALOGUE_VIEW, DEFAULT_CATALOGUE_SIZE};
-use crate::support::fold::{fold, pattern, words};
 use crate::{
     Catalogue, CatalogueConfig, CatalogueEntry, CatalogueItem, CatalogueQuery, CategoryId, ConfiguredEntry,
     CourseId, CourseState, Courses, Facet, FacetKind, FacetValue, ItemCategory, Labelled, SavedSearch, sql,

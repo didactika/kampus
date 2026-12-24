@@ -32,13 +32,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! What notify does when other modules change things: a grade the person may see, or a state a teacher
-//! decided, becomes a notification in their inbox. Both run after the change commits, and what a person may
-//! see is decided by the module that owns it.
+//! What notify does when other modules change things: a grade the person may see, a state a teacher decided, a course
+//! they completed or the decision on their request to join one becomes a notification. All run after the change commits,
+//! and what a person may see is decided by the module that owns it.
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::Error;
-use kampus_courses::CourseId;
+use kampus_common::{Error, ErrorKind};
+use kampus_courses::{CourseId, Courses};
+use kampus_enrol::{Enrol, RequestId};
 use kampus_module::{EventRun, JobFuture, ListenerDeclaration};
 use kampus_records::{RecordId, Records};
 use serde_json::json;
@@ -62,7 +63,52 @@ pub const LISTENERS: &[ListenerDeclaration] = &[
         name: "notify_course_completed",
         run: notify_course_completed,
     },
+    ListenerDeclaration {
+        event: kampus_enrol::events::REQUEST_DECIDED,
+        name: "notify_request_decided",
+        run: notify_request_decided,
+    },
 ];
+
+/// Tells a person that their request to join a course was approved or rejected, with the reason when there is one. The
+/// reason is read where it is kept, so no event carries it.
+fn notify_request_decided(run: EventRun<'_>) -> JobFuture<'_> {
+    Box::pin(async move {
+        let account: PrincipalId = payload(&run, "account")?;
+        let course: CourseId = payload(&run, "course")?;
+        let request: RequestId = payload(&run, "request")?;
+        let approved: bool = payload(&run, "approved")?;
+        let course_name = match run.services.service::<Courses>()?.course(course).await {
+            Ok(course) => course.full_name,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        let reason = match run.services.service::<Enrol>()?.request(request).await {
+            Ok(request) => request.reason,
+            Err(e) if e.kind() == ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        run.services
+            .service::<Notify>()?
+            .notify(
+                if approved {
+                    kampus_enrol::settings::notifications::REQUEST_APPROVED
+                } else {
+                    kampus_enrol::settings::notifications::REQUEST_REJECTED
+                },
+                account,
+                json!({
+                    "request": request,
+                    "course": course,
+                    "course_name": course_name,
+                    "reason": reason,
+                }),
+                Some(&run.event.id.to_string()),
+            )
+            .await
+            .map(drop)
+    })
+}
 
 /// Tells a person they completed a course.
 fn notify_course_completed(run: EventRun<'_>) -> JobFuture<'_> {

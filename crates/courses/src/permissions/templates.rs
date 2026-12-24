@@ -37,14 +37,16 @@
 use kampus_access::{RoleTemplateDeclaration, Value};
 
 use super::{
-    CATEGORY_MANAGE, COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE, GROUPS_ACCESS_ALL,
-    GROUPS_MANAGE, HIDDEN_VIEW, SECTION_MANAGE,
+    CATEGORY_MANAGE, COURSE_ARCHIVE, COURSE_CREATE, COURSE_DELETE, COURSE_UPDATE, COURSE_VIEW,
+    GROUPS_ACCESS_ALL, GROUPS_MANAGE, GUEST_VIEW, HIDDEN_VIEW, SECTION_MANAGE,
 };
 
 /// Every permission of this module, allowed: what an administrator holds.
 const ALL_ALLOWED: &[(&str, Value)] = &[
     (CATEGORY_MANAGE, Value::Allow),
     (COURSE_CREATE, Value::Allow),
+    (COURSE_VIEW, Value::Allow),
+    (GUEST_VIEW, Value::Allow),
     (COURSE_UPDATE, Value::Allow),
     (COURSE_ARCHIVE, Value::Allow),
     (COURSE_DELETE, Value::Allow),
@@ -81,6 +83,7 @@ pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
         code: "teacher",
         version: 1,
         values: &[
+            (COURSE_VIEW, Value::Allow),
             (COURSE_UPDATE, Value::Allow),
             (COURSE_ARCHIVE, Value::Allow),
             (HIDDEN_VIEW, Value::Allow),
@@ -92,11 +95,34 @@ pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
     RoleTemplateDeclaration {
         code: "non_editing_teacher",
         version: 1,
-        values: &[(HIDDEN_VIEW, Value::Allow), (GROUPS_ACCESS_ALL, Value::Allow)],
+        values: &[
+            (COURSE_VIEW, Value::Allow),
+            (HIDDEN_VIEW, Value::Allow),
+            (GROUPS_ACCESS_ALL, Value::Allow),
+        ],
     },
     RoleTemplateDeclaration {
         code: "section_leader",
         version: 1,
-        values: &[(HIDDEN_VIEW, Value::Allow), (SECTION_MANAGE, Value::Allow)],
+        values: &[
+            (COURSE_VIEW, Value::Allow),
+            (HIDDEN_VIEW, Value::Allow),
+            (SECTION_MANAGE, Value::Allow),
+        ],
+    },
+    RoleTemplateDeclaration {
+        code: "learner",
+        version: 1,
+        values: &[(COURSE_VIEW, Value::Allow)],
+    },
+    RoleTemplateDeclaration {
+        code: "mentor",
+        version: 1,
+        values: &[(COURSE_VIEW, Value::Allow)],
+    },
+    RoleTemplateDeclaration {
+        code: "authenticated_user",
+        version: 1,
+        values: &[(GUEST_VIEW, Value::Allow)],
     },
 ];

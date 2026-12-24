@@ -126,6 +126,11 @@ pub fn routes(context: &ServiceContext) -> Router {
         identity: context.service::<Identity>().ok(),
         context: context.clone(),
     };
+    let personal = Router::new()
+        .route("/agenda", get(agenda))
+        .route("/feeds", get(feeds).post(create_feed))
+        .route("/feeds/{id}", axum::routing::delete(revoke_feed))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
         .route("/entries", get(list).post(create))
         .route("/entries/{id}", get(read).put(update).delete(remove))
@@ -133,14 +138,12 @@ pub fn routes(context: &ServiceContext) -> Router {
             "/entries/{id}/occurrences/{at}",
             axum::routing::put(change_occurrence).delete(restore_occurrence),
         )
-        .route("/agenda", get(agenda))
         .route("/courses/{id}/calendar", get(course))
-        .route("/feeds", get(feeds).post(create_feed))
-        .route("/feeds/{id}", axum::routing::delete(revoke_feed))
         .route("/feed/{secret}", get(feed_calendar))
         .route("/scopes/{id}/subscriptions", get(subscriptions).post(subscribe))
         .route("/subscriptions/{id}", axum::routing::delete(unsubscribe))
         .route("/subscriptions/{id}/refresh", axum::routing::post(refresh))
+        .merge(personal)
         .with_state(shared)
 }
 

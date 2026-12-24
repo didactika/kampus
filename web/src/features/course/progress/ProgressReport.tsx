@@ -54,64 +54,60 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-import { Button, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
+import { Button, PillSelect, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { usePages } from "../../lists/ListPager";
 import { useAddress } from "../../lists/useAddress";
+import { type Served, usePagedRead } from "../../lists/usePagedRead";
+import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
+import { useSettled } from "../../shell/useRead";
+import { FOLLOWED, progressAddress } from "../reports";
+import { WhoSelect } from "../WhoSelect";
 import { describe, KIND_ICONS } from "./criteria";
 import { LOOKS, StateCell } from "./StateCell";
-import type { ModuleView, Names, ProgressRow, StateCode } from "./types";
+import type { ModuleView, Names, ProgressPage, ProgressRow, StateCode } from "./types";
 
 /** The props of `ProgressReport`. */
 export interface ProgressReportProps {
-  readonly rows: readonly ProgressRow[];
+  readonly course: string;
+  /** The first page of the people the address asks for, and where the server read it. */
+  readonly people: Served<ProgressPage>;
+  /** How many people take part in the course, and how many of them completed it. */
+  readonly standing: { readonly total: number; readonly completed: number };
   /** The course modules that count towards progress, in the order of the course. */
   readonly modules: readonly ModuleView[];
-  /** The names of the people by account. */
-  readonly people: Readonly<Record<string, string>>;
   readonly names: Names;
   /** Whether the reader decides states, and so is offered decisions. */
   readonly decides: boolean;
   /** The criteria that ask for an approval the reader may give, offered to approve. */
   readonly approves: readonly string[];
-  /** Whether more people are followed than the report could read at once. */
-  readonly truncated: boolean;
 }
 
-/** What the report shows when nobody asks anything. */
-const EVERYONE = { q: "", state: "all" } as const;
-
-/** `<ProgressReport rows={rows} modules={modules} people={people} names={names} decides approves={[]} truncated={false} />` */
-export function ProgressReport({ rows, modules, people, names, decides, approves, truncated }: ProgressReportProps) {
+/** `<ProgressReport course={id} people={{ address, page }} standing={standing} modules={modules} names={names} decides approves={[]} />` */
+export function ProgressReport({ course, people, standing, modules, names, decides, approves }: ProgressReportProps) {
   const { t, day, calendarDay, number } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "progress.role_required": t("tracking.approve.role"), "403": t("tracking.denied") } });
-  const [{ q: query, state: filter }, ask] = useAddress(EVERYONE);
-  const [deciding, setDeciding] = useState<{ readonly account: string; readonly module: ModuleView; readonly state: StateCode } | null>(null);
+  const [asked, ask] = useAddress(FOLLOWED);
+  const { page, reading, failure, again, pager } = usePagedRead(progressAddress(course, { ...asked, q: useSettled(asked.q) }), people);
+  const [deciding, setDeciding] = useState<{ readonly person: ProgressRow; readonly module: ModuleView; readonly state: StateCode } | null>(null);
   const [reason, setReason] = useState("");
   const [person, setPerson] = useState<string | null>(null);
-  const nameOf = (account: string) => people[account] ?? t("tracking.unknown");
-  const shown = useMemo(() => {
-    const words = query.trim().toLowerCase();
-    return rows.filter((r) => (filter === "all" || r.state === filter) && (!words || (people[r.account] ?? "").toLowerCase().includes(words)));
-  }, [rows, query, filter, people]);
-  const { shown: listed, pager } = usePages(shown);
-  const completed = rows.filter((r) => r.state === "completed").length;
-  const open = rows.find((r) => r.account === person) ?? null;
+  const open = page.rows.find((r) => r.account === person) ?? null;
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" } }}>
-        <TextField label={t("tracking.search")} type="search" width="medium" value={query} onChange={(event) => ask({ q: event.target.value })} />
-        <SelectField
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
+        <TextField label={t("tracking.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
+        <WhoSelect value={asked.who} onChange={(who) => ask({ who })} />
+        <PillSelect
           label={t("tracking.filter")}
-          width="medium"
-          value={filter}
+          icon="task_alt"
+          value={asked.state}
           onChange={(value) => ask({ state: value })}
           options={[
             { value: "all", label: t("tracking.filter.all") },
@@ -120,15 +116,11 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
           ]}
         />
         <Typography variant="body2" color="text.secondary" sx={{ pb: { sm: 1 } }}>
-          {t("tracking.summary", { n: rows.length, done: completed, total: rows.length })}
+          {t("tracking.summary", { n: standing.total, done: standing.completed, total: standing.total })}
         </Typography>
       </Stack>
-      {truncated && rows.length ? (
-        <Typography variant="body2" role="status" sx={{ color: "warning.main" }}>
-          {t("tracking.truncated", { n: rows.length })}
-        </Typography>
-      ) : null}
-      <ScrollRegion framed tall label={t("tracking.report")}>
+      {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
+      <ScrollRegion framed tall label={t("tracking.report")} busy={reading}>
         <Table size="small" stickyHeader aria-label={t("tracking.report")}>
           <TableHead>
             <TableRow>
@@ -147,12 +139,12 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
             </TableRow>
           </TableHead>
           <TableBody>
-            {listed.map((row) => {
-              const name = nameOf(row.account);
+            {page.rows.map((row) => {
+              const { name } = row;
               const met = row.criteria.filter((c) => c.met).length;
               const states = new Map(row.states.map((s) => [s.course_module, s]));
               return (
-                <TableRow key={row.account} hover>
+                <TableRow key={row.account} hover sx={{ opacity: row.active ? 1 : 0.6 }}>
                   <TableCell component="th" scope="row" sx={{ position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper", fontWeight: 600 }}>
                     {name}
                   </TableCell>
@@ -178,7 +170,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                         decides={decides}
                         onDecide={(state) => {
                           setReason("");
-                          setDeciding({ account: row.account, module, state });
+                          setDeciding({ person: row, module, state });
                         }}
                         onClear={() => void run(() => browserApi(`/progress/course-modules/${module.id}/exceptions/${row.account}`, { method: "DELETE" }), { done: t("tracking.decide.cleared") })}
                       />
@@ -187,11 +179,11 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                 </TableRow>
               );
             })}
-            {shown.length === 0 ? (
+            {page.rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={modules.length + 2}>
                   <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
-                    {rows.length ? t("tracking.none.found") : truncated ? t("tracking.unread") : t("tracking.none")}
+                    {standing.total || asked.q.trim() ? t("tracking.none.found") : t("tracking.none")}
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -200,7 +192,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
         </Table>
       </ScrollRegion>
       {pager}
-      {modules.length === 0 && rows.length ? (
+      {modules.length === 0 && page.rows.length ? (
         <Typography variant="body2" color="text.secondary">
           {t("tracking.no.modules")}
         </Typography>
@@ -208,7 +200,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
       <FormDialog
         open={deciding !== null}
         title={t("tracking.decide.title")}
-        lead={deciding ? t("tracking.decide.lead", { name: nameOf(deciding.account), module: deciding.module.title }) : null}
+        lead={deciding ? t("tracking.decide.lead", { name: deciding.person.name, module: deciding.module.title }) : null}
         submit={t("tracking.decide.save")}
         busy={busy}
         maxWidth="xs"
@@ -217,7 +209,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
           deciding &&
           void run(
             async () => {
-              await browserApi(`/progress/course-modules/${deciding.module.id}/exceptions/${deciding.account}`, { method: "PUT", body: { state: deciding.state, reason: reason.trim() } });
+              await browserApi(`/progress/course-modules/${deciding.module.id}/exceptions/${deciding.person.account}`, { method: "PUT", body: { state: deciding.state, reason: reason.trim() } });
               setDeciding(null);
             },
             { done: t("tracking.decide.saved") },
@@ -234,7 +226,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
         <TextField label={t("tracking.decide.reason")} hint={t("tracking.decide.reason.hint")} multiline minRows={2} required value={reason} onChange={(event) => setReason(event.target.value)} />
       </FormDialog>
       <Dialog open={open !== null} onClose={() => setPerson(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{open ? nameOf(open.account) : null}</DialogTitle>
+        <DialogTitle>{open?.name}</DialogTitle>
         <DialogContent>
           {open ? (
             <Stack spacing={2}>
@@ -247,7 +239,7 @@ export function ProgressReport({ rows, modules, people, names, decides, approves
                 ) : null}
               </Stack>
               {open.criteria.length ? (
-                <RowList label={t("tracking.criteria.of", { name: nameOf(open.account) })}>
+                <RowList label={t("tracking.criteria.of", { name: open.name })}>
                   {open.criteria.map((criterion) => (
                     <Row
                       key={criterion.id}

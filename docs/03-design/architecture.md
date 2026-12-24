@@ -48,9 +48,9 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 3 Learning | `kampus-courses` | Categories, courses, sections (nested), course layouts, groups and group sets | access, users, files, customise |
 | 4 Learning | `kampus-enrol` | Enrolment methods and enrolments | courses, users, access |
 | 4 Learning | `kampus-activities` | Activity registry, course modules, availability, exceptions (RF-054) | courses, access, files, identity, events |
-| 5 Learning | `kampus-records` | Academic records: grade records, categories, aggregation | activities, enrol |
-| 5 Learning | `kampus-progress` | Activity and course progress | activities, records, enrol |
-| 6 Services | `kampus-notify` | Notifications and messaging through channels | users, settings, courses, customise, tasks, mail, push |
+| 5 Learning | `kampus-records` | Academic records: grade records, categories, aggregation | activities, users, enrol |
+| 5 Learning | `kampus-progress` | Activity and course progress | activities, records, users, enrol |
+| 6 Services | `kampus-notify` | Notifications and messaging through channels | users, settings, courses, enrol, customise, tasks, mail, push |
 | 6 Services | `kampus-calendar` | Calendar of campus, course, group and user events | courses, activities |
 | 6 Services | `kampus-privacy` | Data export, deletion and retention requests; every module contributes its own data handler through `Module`, so privacy never depends on the modules it serves | identity, tasks |
 | 7 Edge | `kampus-api` | HTTP API: REST routes, OpenAPI document, tokens and scopes, webhooks, problem details | the service APIs of every module |
@@ -97,7 +97,7 @@ Two kinds, never mixed:
 
 ### Observability
 
-OpenTelemetry for traces and metrics, structured JSON logs with the request id and trace id, health and readiness endpoints, and metrics for jobs (queued, running, failed), outbox lag and cache hit rates (DEC-019). The **audit log** (who did what to which object) is a separate, append-only store written by the event system, never mixed with operational logs.
+OpenTelemetry for traces and metrics, structured JSON logs with the request id and trace id, health and readiness endpoints (an instance is out of service while the database, its upgrade steps, the storage or the scanner fail; a cache that fails is only reported as `degraded`), and metrics for jobs (queued, running, failed), outbox lag and cache hit rates (DEC-019). The **audit log** (who did what to which object) is a separate, append-only store written by the event system, never mixed with operational logs.
 
 ### Internationalisation and time
 

@@ -57,6 +57,8 @@ function ruleMessage(rule: string, failure: ApiError, t: Translate): string {
       return t("password.rule.whitespace");
     case "contains_name":
       return t("password.rule.contains_name");
+    case "common":
+      return t("password.rule.common");
     default:
       return t("password.rule.other");
   }

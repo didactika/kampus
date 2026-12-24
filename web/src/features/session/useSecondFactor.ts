@@ -62,10 +62,9 @@ export type Proof =
   | { readonly kind: "enrol_totp"; readonly label: string; readonly secret: string; readonly code: string };
 
 /**
- * `const { busy, problem, prove } = useSecondFactor(step, t("factor.again"))`: sends proofs and codes by email for a
- * sign-in; `wrong` is what is said of a code that is not valid.
+ * `const { busy, problem, prove } = useSecondFactor(step)`: sends proofs and codes by email for a sign-in.
  */
-export function useSecondFactor({ challenge, onSignedIn, onEnded }: PendingStep, wrong: string) {
+export function useSecondFactor({ challenge, onSignedIn, onEnded }: PendingStep) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -78,7 +77,9 @@ export function useSecondFactor({ challenge, onSignedIn, onEnded }: PendingStep,
       await request();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === "identity.token_invalid") onEnded(t("factor.expired"));
-      else if (isAbsent(failure)) onEnded(wrong);
+      // The first code of a new app may be tried again: the sign-in waits for it.
+      else if (failure instanceof ApiError && failure.code === "identity.totp_code_wrong") setProblem(t("totp.failed"));
+      else if (isAbsent(failure)) onEnded(t("factor.again"));
       else setProblem(explain(t, failure) ?? "");
     } finally {
       setBusy(false);

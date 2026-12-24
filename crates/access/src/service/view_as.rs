@@ -37,8 +37,11 @@
 
 use kampus_common::{Error, Result};
 use serde_json::json;
+use sqlx::Row;
 
+use crate::events::{VIEW_AS_ENDED, VIEW_AS_STARTED};
 use crate::permissions::VIEW_AS;
+use crate::service::history::Told;
 use crate::{Access, Actor, AllowanceKind, PrincipalId, RoleId, ScopeId, ViewAsId, sql};
 
 impl Access {
@@ -80,6 +83,14 @@ impl Access {
             Some(json!({ "scope": scope, "role": role })),
         )
         .await?;
+        let told = Told {
+            code: VIEW_AS_STARTED,
+            scope,
+            actor: Some(principal),
+            object: id.as_uuid(),
+            payload: json!({ "session": id, "scope": scope, "role": role }),
+        };
+        self.tell(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(id)
     }
@@ -92,19 +103,19 @@ impl Access {
     pub async fn end_view_as(&self, principal: PrincipalId, session: ViewAsId) -> Result<()> {
         let mut tx = self.db.begin().await?;
         let ended = sqlx::query(sql(format!(
-            "update {} set ended_at = greatest($3, started_at + interval '1 microsecond') where id = $1 and principal_id = $2 and ended_at is null",
+            "update {} set ended_at = greatest($3, started_at + interval '1 microsecond') where id = $1 and principal_id = $2 and ended_at is null
+             returning scope_id, role_id",
             self.table("view_as_session")
         )))
         .bind(session.as_uuid())
         .bind(principal.as_uuid())
         .bind(self.now().as_offset_date_time())
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(kampus_db::classify)?
-        .rows_affected();
-        if ended == 0 {
-            return Err(Error::not_found("access.view_as_not_found"));
-        }
+        .ok_or_else(|| Error::not_found("access.view_as_not_found"))?;
+        let scope = ScopeId::from_uuid(ended.get("scope_id"));
+        let role = RoleId::from_uuid(ended.get("role_id"));
         self.record(
             &mut tx,
             Some(principal),
@@ -114,6 +125,14 @@ impl Access {
             Some(json!("ended")),
         )
         .await?;
+        let told = Told {
+            code: VIEW_AS_ENDED,
+            scope,
+            actor: Some(principal),
+            object: session.as_uuid(),
+            payload: json!({ "session": session, "scope": scope, "role": role }),
+        };
+        self.tell(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 }

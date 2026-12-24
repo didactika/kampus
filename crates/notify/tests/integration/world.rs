@@ -39,18 +39,31 @@ use std::sync::Arc;
 use kampus_access::{Access, Actor, ScopeKind};
 use kampus_activities::{Activities, Module, ModuleFields};
 use kampus_common::{AdapterSettings, SystemClock};
-use kampus_courses::{CampusMembers, CategoryFields, Course, CourseFields, Courses, Place, Visibility};
+use kampus_courses::{
+    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, Place, Visibility,
+};
 use kampus_db::{Database, Prefix, Upgrader};
+use kampus_enrol::Enrol;
 use kampus_files::Files;
-use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
+use kampus_identity::{
+    FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, PasswordHasher, SecretKey,
+};
 use kampus_notify::Notify;
 use kampus_notify::ports::transport::MemoryTransport;
 use kampus_progress::Progress;
 use kampus_records::Records;
+use kampus_users::Users;
 use serde_json::json;
 
 /// The password of every account of these tests.
 const PASSWORD: &str = "a-long-and-quiet-river";
+
+/// The cost of hashing in these tests.
+const COST: PasswordCost = PasswordCost {
+    memory_kib: 64,
+    iterations: 1,
+    parallelism: 1,
+};
 
 /// The modules whose types these tests use.
 static MODULES: &[&kampus_module::Module] = &[&kampus_activities::MODULE, &kampus_notify::MODULE];
@@ -73,6 +86,10 @@ pub(crate) struct World {
     pub(crate) campus: kampus_access::ScopeId,
     /// Courses, to find the sections of the course.
     pub(crate) courses: Courses,
+    /// Enrolment, for the requests to join.
+    pub(crate) enrol: Enrol,
+    /// Users, for the language of a person.
+    pub(crate) users: Users,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
     /// Files, for the files of messages.
@@ -164,13 +181,39 @@ async fn build() -> World {
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files.clone()).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
-    let records = Records::new(db.clone(), access.clone(), courses.clone(), activities.clone());
+    let courier = Arc::new(MemoryCourier::default());
+    let identity = Identity::new(
+        db.clone(),
+        access.clone(),
+        clock.clone(),
+        Arc::new(FixedPolicies::default()),
+        courier.clone(),
+        SecretKey::generate().unwrap(),
+    )
+    .with_password_cost(COST);
+    let users = Users::new(db.clone(), access.clone(), identity.clone(), Vec::new());
+    let records = Records::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        users.clone(),
+    );
     let progress = Progress::new(
         db.clone(),
         access.clone(),
         courses.clone(),
         activities.clone(),
         records.clone(),
+        users.clone(),
+    );
+    let enrol = Enrol::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        users.clone(),
+        clock,
+        PasswordHasher::new(COST),
     );
     let email = Arc::new(MemoryTransport::default());
     let push = Arc::new(MemoryTransport::default());
@@ -196,20 +239,6 @@ async fn build() -> World {
     let platform = access.create_platform().await.unwrap();
     let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
     access.install_campus_roles(campus).await.unwrap();
-    let courier = Arc::new(MemoryCourier::default());
-    let identity = Identity::new(
-        db.clone(),
-        access.clone(),
-        clock,
-        Arc::new(FixedPolicies::default()),
-        courier.clone(),
-        SecretKey::generate().unwrap(),
-    )
-    .with_password_cost(PasswordCost {
-        memory_kib: 64,
-        iterations: 1,
-        parallelism: 1,
-    });
     let admin = Actor::Principal(
         identity
             .install_administrator(campus, "admin@example.org", "admin", PASSWORD)
@@ -259,6 +288,10 @@ async fn build() -> World {
         )
         .await
         .unwrap();
+    let course = courses
+        .transition_course(&admin, course.id, CourseState::Published, None)
+        .await
+        .unwrap();
     let max = learners.pop().unwrap();
     let lea = learners.pop().unwrap();
     let learner_role = {
@@ -280,6 +313,8 @@ async fn build() -> World {
         identity,
         campus,
         courses,
+        enrol,
+        users,
         activities,
         files,
         db,
@@ -330,6 +365,7 @@ impl World {
 
     /// Drops the installation.
     pub(crate) async fn drop(self) {
+        let db = Box::new(self).db;
         for module in [
             "notify",
             "progress",
@@ -349,12 +385,12 @@ impl World {
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
-                self.db.prefix().schema(module)
+                db.prefix().schema(module)
             )))
-            .execute(self.db.pool())
+            .execute(db.pool())
             .await
             .unwrap();
         }
-        self.db.close().await;
+        db.close().await;
     }
 }

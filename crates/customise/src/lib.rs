@@ -45,6 +45,7 @@ pub mod module;
 pub mod observers;
 pub mod permissions;
 pub mod ports;
+pub mod privacy;
 pub mod service;
 pub mod settings;
 

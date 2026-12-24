@@ -57,7 +57,6 @@ import { isAbsent } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 import { takeFragment } from "../access/link-token";
 import { RecoveryCodesDialog } from "../account/RecoveryCodesDialog";
-import { newTotp, type TotpSetup } from "../account/totp";
 import { AuthHeading } from "./AuthHeading";
 import { neededBy, type Needed } from "./methods";
 import { PasswordField } from "./PasswordField";
@@ -75,14 +74,12 @@ type Answer =
 interface Pending {
   readonly challenge: string;
   readonly needed: Needed;
-  /** The name the person signed in with; empty when they came from a provider. */
-  readonly name: string;
 }
 
 /** The props of `SignInForm`. */
 export interface SignInFormProps {
   /** Why the person is asked to sign in again. */
-  readonly notice?: string;
+  readonly notice?: { readonly text: string; readonly tone: "success" | "info" };
   /** Why the sign-in through a provider did not end well. */
   readonly refusal?: string;
   /** The other ways into the campus. */
@@ -103,15 +100,13 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
   const [name, setName] = useState("");
   const [codes, setCodes] = useState<readonly string[] | null>(null);
   const taken = useRef(false);
-  /** The secret offered to each name: whoever scanned it and mistook the code does not have to scan another. */
-  const offered = useRef(new Map<string, TotpSetup>());
 
   useEffect(() => {
     // Development runs this twice, and the address carries it only the first time.
     if (taken.current) return;
     taken.current = true;
     const left = takeFragment();
-    if (left["challenge"]) setPending({ challenge: left["challenge"], needed: neededBy((left["methods"] ?? "").split(",")), name: "" });
+    if (left["challenge"]) setPending({ challenge: left["challenge"], needed: neededBy((left["methods"] ?? "").split(",")) });
     if (left["link"]) setLink(left["link"]);
   }, []);
 
@@ -128,12 +123,6 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
     else enter();
   }
 
-  function setupOf(who: string): TotpSetup {
-    const known = offered.current.get(who) ?? newTotp(who || window.location.hostname);
-    offered.current.set(who, known);
-    return known;
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -144,7 +133,7 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
     try {
       const answer = await browserApi<Answer>("/identity/auth/sign-in", { method: "POST", body: { name: who, password: form.get("password") } });
       if (answer.status === "second_factor_required") {
-        setPending({ challenge: answer.challenge, needed: neededBy(answer.methods), name: who });
+        setPending({ challenge: answer.challenge, needed: neededBy(answer.methods) });
         setBusy(false);
       } else if (answer.status === "signed_in") {
         enter();
@@ -167,7 +156,7 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
     const step = { challenge: pending.challenge, onSignedIn: signedIn, onEnded: ended };
     return (
       <>
-        {pending.needed.kind === "set_up" ? <SetUpFactor {...step} setup={setupOf(pending.name)} /> : <ProveFactor {...step} methods={pending.needed.methods} />}
+        {pending.needed.kind === "set_up" ? <SetUpFactor {...step} /> : <ProveFactor {...step} methods={pending.needed.methods} />}
         <Button variant="text" icon="arrow_back" onClick={() => ended()} sx={{ mt: 2 }}>
           {t("auth.back")}
         </Button>
@@ -180,8 +169,8 @@ export function SignInForm({ notice, refusal, options }: SignInFormProps) {
       <AuthHeading title={t("signin.welcome")} lead={t("signin.lead")} />
       <Stack spacing={2.5} component="form" method="post" onSubmit={(event) => void submit(event)} aria-label={t("signin.title")}>
         {notice ? (
-          <Alert severity="success" role="status">
-            {notice}
+          <Alert severity={notice.tone} role="status">
+            {notice.text}
           </Alert>
         ) : null}
         {link ? <Alert severity="info">{t("signin.link")}</Alert> : null}

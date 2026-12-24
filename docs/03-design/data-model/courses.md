@@ -40,6 +40,15 @@ Course modules are placed in sections by `kampus-activities`, which owns `activi
 
 `visibility` is `shown`, `hidden` or `scheduled` (with `visible_from` and `visible_until`). The effective visibility of a node is computed from the node and its ancestors in the scope closure: one query joins the ancestors and requires every one of them to be visible at `now()`. It is cached per scope subtree and invalidated by the `*_updated` and `*_moved` events. Nothing is ever written to the descendants.
 
+## Seeing a course and entering it
+
+Seeing a course in the catalogue opens its card and its door: names, summary, picture, dates, category, owners, public custom fields, the courses to complete first and the ways in. What is inside (sections, course modules, files, groups, the page arranged for it, progress, calendar and grades) is for who **enters** it:
+
+- whoever holds `courses.course.view` in it, which the roles given by taking part and those that manage it allow, and no role a person has only for having an account. Suspending an enrolment takes back its role and with it the entrance. A role given in one section lets into the course and that section, not into its other sections;
+- guests, to read only, while a guest way in is open and they hold `courses.guest.view`.
+
+A draft, a course scheduled for deletion or a hidden one is not even seen, except by who sees hidden content or changes the course. Every module asks `Courses::entrance` for one scope, or `Courses::entered_among` for many in a fixed number of queries, and never decides it on its own; `GET /courses/{id}` tells it as `enters` and `guest`.
+
 ## Catalogue search (RN-231)
 
 The catalogue is searched on one connection, in a bounded number of queries whatever the size of the campus:

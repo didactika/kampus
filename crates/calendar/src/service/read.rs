@@ -38,9 +38,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
+use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind, person_only};
 use kampus_common::{Error, Result, Timestamp};
-use kampus_courses::{CourseId, GroupId, Named};
+use kampus_courses::{CourseId, Entrance, GroupId, Named};
 use kampus_module::ServiceContext;
 
 use sqlx::Row;
@@ -262,6 +262,7 @@ impl Calendar {
     ) -> Result<Vec<Item>> {
         require_window(from, to)?;
         let Some(scope) = scope else {
+            person_only()?;
             let owner = person(actor).ok_or_else(|| Error::permission_denied("access.denied"))?;
             let reading = Reading {
                 owner: Some(owner),
@@ -272,11 +273,18 @@ impl Calendar {
             };
             return self.entries_among(actor, &reading).await;
         };
-        self.access.require(actor, VIEW, scope).await?;
-        if !self.courses.sees(actor, scope).await? {
-            return Err(Error::not_found("calendar.scope_not_found"));
-        }
+        self.require_reading(actor, scope, "calendar.scope_not_found")
+            .await?;
         self.entries_of(actor, scope, from, to).await
+    }
+
+    /// Fails unless the actor reads the calendar of a scope: with the permission, or as a guest of its course.
+    async fn require_reading(&self, actor: &Actor, scope: ScopeId, unknown: &'static str) -> Result<()> {
+        match self.courses.entrance(actor, scope).await? {
+            None => Err(Error::not_found(unknown)),
+            Some(Entrance::Guest) => Ok(()),
+            Some(Entrance::Member) => self.access.require(actor, VIEW, scope).await,
+        }
     }
 
     /// The entries of a scope the actor may read already.
@@ -315,10 +323,8 @@ impl Calendar {
     ) -> Result<Vec<Item>> {
         require_window(from, to)?;
         let found = self.courses.course(course).await?;
-        if !self.courses.sees(actor, found.scope).await? {
-            return Err(Error::not_found("courses.course_not_found"));
-        }
-        self.access.require(actor, VIEW, found.scope).await?;
+        self.require_reading(actor, found.scope, "courses.course_not_found")
+            .await?;
         let mut items = self.entries_of(actor, found.scope, from, to).await?;
         let courses = BTreeMap::from([(course, found.scope)]);
         items.extend(self.dates_among(actor, &courses, from, to, services).await?);
@@ -353,11 +359,11 @@ impl Calendar {
             .into_iter()
             .map(|n| (n.scope, n))
             .collect();
-        let seen = self.courses.seen_among(actor, &scopes).await?;
+        let entered = self.courses.entered_among(actor, &scopes).await?;
         let viewed = self.access.allowed_among(actor, VIEW, &scopes).await?;
         places.retain(|(scope, kind)| {
             viewed.contains(scope)
-                && seen.contains(scope)
+                && entered.contains(scope)
                 && (*kind == ScopeKind::Campus || named.contains_key(scope))
         });
         let scopes: Vec<ScopeId> = places.iter().map(|(scope, _)| *scope).collect();

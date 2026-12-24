@@ -91,6 +91,34 @@ impl Site {
         assert_eq!(created.body["state"], "draft");
         (category, created.body["id"].as_str().unwrap().to_owned())
     }
+
+    /// Creates a category and a published course in it, which people see and take part in; returns both ids.
+    pub(crate) async fn open_course(&self, admin: &str) -> (String, String) {
+        let (category, course) = self.course(admin).await;
+        self.publish(admin, &course).await;
+        (category, course)
+    }
+
+    /// Publishes a course.
+    pub(crate) async fn publish(&self, admin: &str, course: &str) {
+        self.moved(admin, course, "published").await;
+    }
+
+    /// Takes a course to another state of its lifecycle.
+    pub(crate) async fn moved(&self, admin: &str, course: &str, to: &str) {
+        let path = format!("/api/v1/courses/courses/{course}");
+        let read = self.call(Method::GET, &path, Some(admin), &[], None).await;
+        let moved = self
+            .call(
+                Method::PUT,
+                &format!("{path}/state"),
+                Some(admin),
+                &[("if-match", &etag(&read.headers))],
+                Some(json!({ "to": to })),
+            )
+            .await;
+        assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+    }
 }
 
 /// The value of an `ETag`.
@@ -190,7 +218,7 @@ async fn a_course_is_built_with_sections_and_published_with_if_match() {
 async fn learners_see_only_what_is_shown_and_do_not_edit() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (category, course) = site.course(&admin).await;
+    let (category, course) = site.open_course(&admin).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
     let seen = site
         .call(
@@ -278,7 +306,7 @@ async fn learners_see_only_what_is_shown_and_do_not_edit() {
 async fn groups_split_the_people_of_a_course() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let groups = format!("/api/v1/courses/courses/{course}/groups");
     let group = site
         .call(

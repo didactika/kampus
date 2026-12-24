@@ -42,7 +42,7 @@ import { expect } from "@playwright/test";
 import fs from "node:fs";
 
 import { test } from "./fixtures";
-import { change, enrol, firstCourse, reachable, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t, wayInto } from "./support";
+import { change, enrol, expectAccessible, firstCourse, reachable, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t, wayInto } from "./support";
 
 /** A category as the API tells it. */
 interface Category {
@@ -273,8 +273,13 @@ test("somebody of the course is put in a group from its card and taken out", asy
   const members = async () => (await read<readonly { readonly account: string }[]>(page, `/courses/groups/${group.id}/members`)).map((one) => one.account);
   await page.goto(`/courses/${course}/participants?tab=groups`);
   const card = page.getByRole("region", { name: `E2E group ${word}` });
-  await card.getByRole("combobox", { name: t("participants.groups.add.person") }).click();
-  await page.getByRole("option", { name: somebody.name }).click();
+  await card.getByRole("button", { name: t("participants.groups.add.to", { name: `E2E group ${word}` }) }).click();
+  const adding = page.getByRole("dialog", { name: t("participants.groups.add.to", { name: `E2E group ${word}` }) });
+  await adding.getByRole("searchbox", { name: t("participants.search") }).fill(somebody.name);
+  await adding.getByRole("checkbox", { name: somebody.name }).check();
+  await expectAccessible(page);
+  await adding.getByRole("button", { name: t("participants.groups.add.do", { n: 1 }) }).click();
+  await expect(adding).toBeHidden(SOON);
   await expect.poll(members, SOON).toEqual([somebody.id]);
   await card.getByLabel(t("participants.groups.members.of", { name: `E2E group ${word}` })).getByRole("img", { name: t("list.remove.of", { name: somebody.name }) }).click();
   await expect.poll(members, SOON).toEqual([]);
@@ -310,4 +315,34 @@ test("a learner sees their own grade in the course, and whoever grades takes the
   const text = fs.readFileSync(await file.path(), "utf8");
   expect(text).toContain(title);
   expect(text.split("\n").find((line) => line.includes(somebody.name))).toMatch(/8[.,]5/);
+});
+
+test("a course shows only its door to whoever does not take part in it, and its content once it is open to guests", async ({ page, undo, person }) => {
+  test.setTimeout(120_000);
+  const course = await firstCourse(page);
+  const word = stamp();
+  const { page: outside } = await person("Vera");
+  await outside.goto(`/courses/${course}`);
+  await expect(outside.getByText(inEnglish("door.lead"))).toBeVisible(SOON);
+  await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toHaveCount(0);
+  await expectAccessible(outside);
+
+  type Way = { readonly id: string; readonly name: string };
+  const mine = async () => (await read<readonly Way[]>(page, `/enrol/courses/${course}/enrolment-instances`)).filter((way) => way.name === `E2E guests ${word}`);
+  undo(async () => {
+    for (const { id } of await mine()) await remove(page, `/enrol/enrolment-instances/${id}`);
+  });
+  await page.goto(`/courses/${course}/participants?tab=methods`);
+  await page.getByRole("button", { name: t("participants.method.add") }).click();
+  const adding = page.getByRole("dialog", { name: t("participants.method.add") });
+  await adding.getByRole("radio", { name: t("participants.method.guest") }).check();
+  await adding.getByRole("textbox", { name: t("participants.method.name") }).fill(`E2E guests ${word}`);
+  await adding.getByRole("button", { name: t("participants.method.create") }).click();
+  await expect(adding).toBeHidden(SOON);
+  await expect.poll(async () => (await mine()).length, SOON).toBe(1);
+
+  await outside.reload();
+  await expect(outside.getByText(inEnglish("door.guest.reading"))).toBeVisible(SOON);
+  await expect(outside.getByRole("region", { name: inEnglish("course.tab.content") })).toBeVisible(SOON);
+  await expectAccessible(outside);
 });

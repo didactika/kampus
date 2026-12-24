@@ -81,6 +81,7 @@ package users {
     * account_id : uuid <<PK, FK>>
     language_code : text <<FK i18n.language>>
     time_zone : text
+    search_name : text
   }
   entity account_field {
     * account_id : uuid <<PK, FK>>

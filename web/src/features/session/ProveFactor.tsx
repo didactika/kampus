@@ -55,7 +55,7 @@ export function ProveFactor({ methods, ...step }: PendingStep & { readonly metho
   const { t } = useI18n();
   const [method, setMethod] = useState<Method>(methods[0]);
   const [sent, setSent] = useState(false);
-  const { busy, problem, forget, prove, sendCode } = useSecondFactor(step, t("factor.again"));
+  const { busy, problem, forget, prove, sendCode } = useSecondFactor(step);
 
   function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

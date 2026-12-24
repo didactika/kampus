@@ -38,9 +38,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { GrantView, PermissionInfo, RoleView } from "../../../../../api/types";
-import { accountsById, NOBODY } from "../../../../../features/admin/people/by-id";
+import type { PermissionInfo, RoleView } from "../../../../../api/types";
 import { RoleEditor } from "../../../../../features/admin/roles/RoleEditor";
+import { membersAddress, type MembersPage, NO_MEMBERS } from "../../../../../features/admin/roles/members";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -59,13 +59,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolePage({ params }: RoleProps) {
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
-  const [role, permissions, grants] = await Promise.all([
+  const [role, permissions, members] = await Promise.all([
     optional<RoleView | null>(`/access/roles/${id}`, null),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
-    optional<GrantView[]>(`/access/scopes/${campus}/grants?role=${id}`, []),
+    optional<MembersPage>(membersAddress(campus, id), NO_MEMBERS),
   ]);
   if (!role) notFound();
-  const accounts = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));
-  const held = grants.map((grant) => ({ grant, account: accounts.get(grant.principal) ?? null }));
-  return <RoleEditor campus={campus} role={role} permissions={permissions} held={held} />;
+  return <RoleEditor campus={campus} role={role} permissions={permissions} members={members} />;
 }

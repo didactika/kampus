@@ -47,8 +47,8 @@ import { Icon, type SelectOption } from "@kampus/ui";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { CriteriaEditor } from "./CriteriaEditor";
-import { ProgressReport } from "./ProgressReport";
-import { type Abilities, type CriteriaView, type ModuleView, type Names, type PrerequisitesView, type ProgressRow, PROGRESS_TABS, type ProgressTab } from "./types";
+import { ProgressReport, type ProgressReportProps } from "./ProgressReport";
+import { type Abilities, type CriteriaView, type ModuleView, type Names, type PrerequisitesView, PROGRESS_TABS, type ProgressTab } from "./types";
 
 /** The icon of each tab. */
 const ICONS: Readonly<Record<ProgressTab, string>> = { report: "trending_up", criteria: "task_alt" };
@@ -58,10 +58,10 @@ export interface ProgressViewProps {
   readonly campus: string;
   readonly course: { readonly id: string; readonly full_name: string };
   readonly tab: ProgressTab;
-  readonly rows: readonly ProgressRow[];
+  /** The people of the report and how many completed the course, for the tab that shows them. */
+  readonly report: Pick<ProgressReportProps, "people" | "standing"> | null;
   /** The course modules that count towards progress, for the report; every one, for the criteria. */
   readonly modules: readonly ModuleView[];
-  readonly people: Readonly<Record<string, string>>;
   readonly names: Names;
   readonly criteria: CriteriaView;
   readonly prerequisites: PrerequisitesView;
@@ -71,12 +71,10 @@ export interface ProgressViewProps {
   readonly courses: readonly SelectOption[];
   /** What the reader may do with progress in the course. */
   readonly abilities: Abilities;
-  /** Whether more people are followed than the report could read at once. */
-  readonly truncated: boolean;
 }
 
 /** `<ProgressView course={course} tab="report" … />` */
-export function ProgressView({ campus, course, tab, rows, modules, people, names, criteria, prerequisites, records, roles, courses, abilities, truncated }: ProgressViewProps) {
+export function ProgressView({ campus, course, tab, report, modules, names, criteria, prerequisites, records, roles, courses, abilities }: ProgressViewProps) {
   const { t } = useI18n();
   const base = `/courses/${course.id}/progress`;
   return (
@@ -87,7 +85,7 @@ export function ProgressView({ campus, course, tab, rows, modules, people, names
           <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`tracking.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
         ))}
       </Tabs>
-      {tab === "report" ? <ProgressReport rows={rows} modules={modules} people={people} names={names} decides={abilities.decide} approves={abilities.approves} truncated={truncated} /> : null}
+      {report ? <ProgressReport course={course.id} {...report} modules={modules} names={names} decides={abilities.decide} approves={abilities.approves} /> : null}
       {tab === "criteria" ? <CriteriaEditor campus={campus} course={course.id} criteria={criteria} prerequisites={prerequisites} modules={modules} records={records} roles={roles} courses={courses} names={names} editable={abilities.manage} /> : null}
     </Stack>
   );

@@ -66,23 +66,28 @@ export interface CourseData {
   readonly items: readonly CalendarItem[];
 }
 
-/** The course modules of some sections, section by section, as the person may see them. */
-export function modulesOf(sections: readonly Section[]): Promise<CourseModule[][]> {
-  return Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
+/** The course modules of a course, section by section, as the person may see them. */
+export async function modulesOf(course: string, sections: readonly Section[]): Promise<CourseModule[][]> {
+  const bySection = new Map<string, CourseModule[]>(sections.map((section) => [section.id, []]));
+  for (const module of await optional<CourseModule[]>(`/activities/courses/${course}/course-modules`, [])) bySection.get(module.section)?.push(module);
+  return [...bySection.values()];
 }
 
-/** Reads what the page of a course shows. */
+/** Reads what the page of a course shows: all of it for whoever enters the course, and only what the catalogue tells for whoever does not. */
 export async function courseData(id: string): Promise<CourseData> {
+  const course = await serverApi<CourseWithOwners>(`/courses/courses/${id}`);
+  if (!course.enters) {
+    const category = await optional<Category | null>(`/courses/categories/${course.category}`, null);
+    return { course, categoryPath: category?.name ?? null, sections: [], modules: [], progress: [], tracked: [], marks: [], grades: [], records: NO_RECORDS, items: [] };
+  }
   const from = new Date();
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 3600 * 1000);
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-  const reading = serverApi<CourseWithOwners>(`/courses/courses/${id}`);
   const listing = serverApi<Section[]>(`/courses/courses/${id}/sections`);
-  const [course, sections, category, modules, tree, grades, progress, items, marks, rules] = await Promise.all([
-    reading,
+  const [sections, category, modules, tree, grades, progress, items, marks, rules] = await Promise.all([
     listing,
-    reading.then((course) => optional<Category | null>(`/courses/categories/${course.category}`, null)),
-    listing.then((all) => modulesOf(all)),
+    optional<Category | null>(`/courses/categories/${course.category}`, null),
+    listing.then((all) => modulesOf(id, all)),
     optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
     optional<Grade[]>(`/records/courses/${id}/my-grades`, []),
     optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),

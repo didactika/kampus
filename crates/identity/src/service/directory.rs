@@ -49,7 +49,7 @@ use crate::{Account, AccountId, AccountKind, AccountStatus, Identity, sql};
 pub struct AccountFilter {
     /// Words found in the username or the email.
     pub words: Option<String>,
-    /// Only the accounts in this status.
+    /// Only the accounts in this status; without one, every account but the deleted ones, whose tombstones are no one.
     pub status: Option<AccountStatus>,
     /// Only the accounts of this kind.
     pub kind: Option<AccountKind>,
@@ -90,6 +90,50 @@ impl Identity {
             .collect())
     }
 
+    /// The names accounts sign in with and their status, in one read, without the deleted ones: for a module that
+    /// already decided the caller sees these people, such as those who hold a role.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn standing_of(
+        &self,
+        ids: &[AccountId],
+    ) -> Result<std::collections::HashMap<AccountId, (Option<String>, AccountStatus)>> {
+        let rows = sqlx::query(sql(format!(
+            "select id, username, status from {} where id = any($1) and status <> 'deleted'",
+            self.table("account")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        rows.iter()
+            .map(|r| {
+                let status = r.get::<String, _>("status").parse()?;
+                Ok((AccountId::from_uuid(r.get("id")), (r.get("username"), status)))
+            })
+            .collect()
+    }
+
+    /// The accounts, among those given, that were deleted and are only a tombstone: for the lists of people of other
+    /// modules, which leave them out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn deleted_among(&self, ids: &[AccountId]) -> Result<std::collections::HashSet<AccountId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select id from {} where id = any($1) and status = 'deleted'",
+            self.table("account")
+        )))
+        .bind(ids.iter().map(AccountId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(AccountId::from_uuid).collect())
+    }
+
     /// A page of the accounts of a campus, newest first, that a filter keeps.
     ///
     /// # Errors
@@ -121,7 +165,7 @@ impl Identity {
             "select {COLUMNS} from {} where campus_id = $1
                and ($2::uuid is null or id < $2)
                and ($3::text is null or username ilike $3 or email ilike $3)
-               and ($4::text is null or status = $4)
+               and (status = $4 or ($4::text is null and status <> 'deleted'))
                and ($5::text is null or kind = $5)
                and ($7::uuid[] is null or id = any($7))
              order by id desc limit $6",

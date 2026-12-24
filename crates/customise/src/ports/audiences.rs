@@ -79,9 +79,9 @@ pub struct AudienceView {
 /// The audiences other modules keep for page templates.
 #[async_trait]
 pub trait Audiences: Send + Sync + std::fmt::Debug {
-    /// Whether someone sees what a scope stands for, such as a course that is hidden from learners; they do unless
-    /// the module that owns it says otherwise.
-    async fn sees(&self, _reader: &Actor, _scope: ScopeId) -> Result<bool> {
+    /// Whether someone may read the pages of what a scope stands for, such as a course they are not let into; they may
+    /// unless the module that owns it says otherwise.
+    async fn enters(&self, _reader: &Actor, _scope: ScopeId) -> Result<bool> {
         Ok(true)
     }
 

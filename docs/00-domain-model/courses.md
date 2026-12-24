@@ -94,7 +94,7 @@ Module `kampus-courses` (level 3, [architecture](../03-design/architecture.md#mo
 | Settings | `courses.group_mode`, `courses.outline`, `courses.catalogue_view`, `courses.catalogue_size` |
 | Events | `courses.category_created`, `courses.category_updated`, `courses.category_moved`, `courses.category_deleted`, `courses.course_created`, `courses.course_updated`, `courses.course_state_changed`, `courses.course_deleted`, `courses.section_created`, `courses.section_updated`, `courses.section_moved`, `courses.section_deleted`, `courses.group_created`, `courses.group_updated`, `courses.group_deleted`, `courses.group_member_added`, `courses.group_member_removed` |
 | API | [courses.openapi.yaml](../03-design/api/courses.openapi.yaml) |
-| Permissions | `courses.category.manage`, `courses.course.create`, `courses.course.update`, `courses.course.archive`, `courses.course.delete`, `courses.hidden.view`, `courses.section.manage`, `courses.groups.manage`, `courses.groups.access_all` |
+| Permissions | `courses.category.manage`, `courses.course.create`, `courses.course.update`, `courses.course.archive`, `courses.course.delete`, `courses.course.view`, `courses.guest.view`, `courses.hidden.view`, `courses.section.manage`, `courses.groups.manage`, `courses.groups.access_all` |
 | Extension points | Course layout plugins (DEC-003, DEC-037) |
 | Data | [courses data model](../03-design/data-model/courses.md) |
 

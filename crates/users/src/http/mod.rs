@@ -37,6 +37,7 @@
 
 mod picture;
 mod references;
+mod roles;
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -80,11 +81,17 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/system-groups/{id}/apply-rule", post(apply_rule))
         .merge(references::routes())
         .merge(picture::routes())
+        .merge(roles::routes())
         .with_state(shared)
 }
 
 /// The operations of the routes, one list per file of routes.
-pub const OPERATIONS: &[&[Operation]] = &[USERS, picture::OPERATIONS, references::OPERATIONS];
+pub const OPERATIONS: &[&[Operation]] = &[
+    USERS,
+    picture::OPERATIONS,
+    references::OPERATIONS,
+    roles::OPERATIONS,
+];
 
 /// The operations of profiles, preferences and system groups.
 const USERS: &[Operation] = &[

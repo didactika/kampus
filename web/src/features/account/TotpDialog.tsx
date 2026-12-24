@@ -47,10 +47,10 @@ import { Loading, TextField, useToast } from "@kampus/ui";
 import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
 import { isAbsent } from "../../api/problem";
+import type { TotpSetup } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { FormDialog } from "../shell/FormDialog";
-import type { TotpSetup } from "./totp";
-import { TotpKey } from "./TotpKey";
+import { AppKey } from "./AppKey";
 
 /** What adding a second factor answers. */
 export interface Added {
@@ -84,9 +84,7 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
     }
     let live = true;
     start()
-      .then((next) => {
-        if (live) setSetup(next);
-      })
+      .then((next) => live && setSetup(next))
       .catch((failure: unknown) => {
         if (!live) return;
         const message = explain(t, failure);
@@ -120,7 +118,7 @@ export function TotpDialog({ open, onClose, start, onAdded }: TotpDialogProps) {
     <FormDialog open={open} title={t("factors.add.totp")} lead={setup ? t("totp.scan") : undefined} submit={t("totp.confirm")} busy={busy} ready={setup !== null} maxWidth="xs" onSubmit={(form) => void confirm(form)} onClose={onClose}>
       {setup ? (
         <>
-          <TotpKey setup={setup} />
+          <AppKey setup={setup} />
           <TextField name="label" label={t("totp.label")} defaultValue={t("factor.method.totp")} inputProps={{ maxLength: 64 }} />
           <TextField name="code" label={t("totp.code")} autoComplete="one-time-code" inputMode="numeric" required error={problem || undefined} onChange={() => setProblem("")} />
         </>

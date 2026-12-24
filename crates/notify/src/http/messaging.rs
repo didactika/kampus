@@ -36,6 +36,7 @@
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
@@ -94,7 +95,8 @@ pub(super) const OPERATIONS: &[Operation] = &[
     .returns::<Vec<crate::Person>>(),
 ];
 
-/// The routes of messaging, under those of notify.
+/// The routes of messaging, under those of notify: people write to each other as themselves, so none of them is for
+/// API tokens.
 pub(super) fn routes() -> Router<Shared> {
     Router::new()
         .route("/conversations", get(conversations).post(open))
@@ -108,6 +110,7 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/blocks/{account}", put(block).delete(unblock))
         .route("/people", get(people))
         .route("/recipients", get(recipients))
+        .route_layer(from_fn(kampus_access::http::person_only))
 }
 
 /// A page of a list.

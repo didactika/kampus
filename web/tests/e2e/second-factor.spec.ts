@@ -41,7 +41,7 @@ import { expect } from "@playwright/test";
 import crypto from "node:crypto";
 
 import { test } from "./fixtures";
-import { enter, giveCredentials } from "./people";
+import { enter } from "./people";
 import { change, expectAccessible, read, self, SOON, t } from "./support";
 
 /** The code an authenticator app shows now for a key as it is written on the page. */
@@ -82,10 +82,8 @@ test("whoever must have a second factor and has none sets it up while signing in
 
   await door.getByRole("textbox", { name: t("totp.code") }).fill(codeOf(offered) === "000000" ? "111111" : "000000");
   await door.getByRole("button", { name: t("factor.setup.submit") }).click();
-  await expect(door.getByText(t("factor.setup.again"))).toBeVisible(SOON);
-  await expect(door.getByRole("textbox", { name: t("signin.name") })).toHaveValue(ana.email);
-  await giveCredentials(door, ana.email, ana.password);
-  await expect(key, "the key already in the app is still the one").toHaveText(offered, SOON);
+  await expect(door.getByText(t("totp.failed"))).toBeVisible(SOON);
+  await expect(key, "the key already in the app is still the one").toHaveText(offered);
 
   await door.getByRole("textbox", { name: t("totp.code") }).fill(codeOf(offered));
   await door.getByRole("button", { name: t("factor.setup.submit") }).click();

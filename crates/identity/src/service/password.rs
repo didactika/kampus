@@ -43,13 +43,9 @@ use crate::{Account, AccountKind, CampusPolicy, Identity, Message, Notice, Sessi
 /// The longest password accepted, so hashing cannot be used to exhaust the server.
 pub const MAX_LENGTH: usize = 1024;
 
-/// Checks a new password against the policy and the account's own names; a password never holds
+/// The rules a new password breaks, of the policy and of the account's own names; a password never holds
 /// spaces or other blank characters, since a space typed or pasted by mistake cannot be seen.
-///
-/// # Errors
-///
-/// `validation` with every rule the password breaks.
-pub fn validate(policy: &CampusPolicy, account: &Account, password: &str) -> Result<()> {
+fn broken_rules(policy: &CampusPolicy, account: &Account, password: &str) -> Vec<FieldError> {
     let mut fields = Vec::new();
     let length = password.chars().count();
     if length < policy.password_min_length {
@@ -73,15 +69,33 @@ pub fn validate(policy: &CampusPolicy, account: &Account, password: &str) -> Res
     {
         fields.push(FieldError::new("password", "contains_name"));
     }
-    if fields.is_empty() {
-        Ok(())
-    } else {
-        Err(Error::validation("identity.password_rejected", fields)
-            .with_param("min_length", policy.password_min_length.to_string()))
-    }
+    fields
 }
 
 impl Identity {
+    /// Checks a new password: the policy of the campus, the names of the account and the passwords that are known.
+    ///
+    /// # Errors
+    ///
+    /// `validation` (`identity.password_rejected`) with every rule the password breaks.
+    pub(crate) async fn check_password(
+        &self,
+        policy: &CampusPolicy,
+        account: &Account,
+        password: &str,
+    ) -> Result<()> {
+        let mut fields = broken_rules(policy, account, password);
+        if fields.is_empty() && self.leaked.is_leaked(password).await? {
+            fields.push(FieldError::new("password", "common"));
+        }
+        if fields.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::validation("identity.password_rejected", fields)
+                .with_param("min_length", policy.password_min_length.to_string()))
+        }
+    }
+
     /// Sets the password of an account after the policy check, replacing any previous one.
     pub(crate) async fn set_password_in(
         &self,
@@ -96,7 +110,7 @@ impl Identity {
                 vec![FieldError::new("password", "not_allowed")],
             ));
         }
-        validate(policy, account, password)?;
+        self.check_password(policy, account, password).await?;
         let hash = self.hasher.hash(password).await?;
         sqlx::query(sql(format!(
             "insert into {} (account_id, hash, algorithm_params, set_at, must_change) values ($1, $2, $3, $4, false)

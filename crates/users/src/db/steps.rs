@@ -35,8 +35,8 @@
 //! The upgrade steps of the `users` schema, in the neutral schema. The language and the picture of a
 //! profile gain their foreign keys in later steps, once the modules that own languages and files exist.
 
-use kampus_db::Step;
 use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, OnDelete, Table, Type};
+use kampus_db::{Action, Step};
 
 /// A foreign key to the account of identity, which takes the row with it.
 const ACCOUNT: ForeignKey = ForeignKey {
@@ -217,5 +217,18 @@ pub const STEPS: &[Step] = &[
             ],
             ..Table::EMPTY
         })],
+    },
+    Step {
+        sequence: 5,
+        name: "names of people folded for searches and lists",
+        revert: &[],
+        action: Some(Action {
+            name: "fold the name every profile shows",
+            run: super::names::fold_names,
+        }),
+        changes: &[Change::AddColumn {
+            table: "profile",
+            column: Column::new("search_name", Type::Text).default(ColumnDefault::Text("")),
+        }],
     },
 ];

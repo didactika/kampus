@@ -89,6 +89,13 @@ describe("a failure told to the person", () => {
     expect(explain(t, new ApiError(409, "customise.feature_off"), {}, "Could not save")).toBe(t("error.feature_off"));
   });
 
+  it("says a second factor is asked for now, and not only that the session ended", () => {
+    const demanded = new ApiError(401, "identity.second_factor_demanded");
+    expect(explain(t, demanded)).toBe(t("error.second_factor"));
+    expect(explain(t, demanded, { "401": "Wrong password" })).toBe(t("error.second_factor"));
+    expect(explain(t, new ApiError(401, "identity.sign_in_required"))).toBe(t("error.session"));
+  });
+
   it("says nothing of what the person gave up", () => {
     expect(explain(t, new Cancelled())).toBeNull();
   });
