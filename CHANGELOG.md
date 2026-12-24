@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: the page of settings of a module says that it is of settings, in the tabs, the overview and the search, which finds it by either name. The tools of the widgets say on what each button acts: what put the page back as it was now says that it restores the original widgets, and asks first.
 - Web client: the administration has tabs (General, People, Courses, Grades, Plugins, Appearance, System and Reports), each a page of links in groups with a line about each page; a page inside keeps its tab and says its group, and the search over pages and settings is at hand on every one. The side panel is gone. The settings of a plugin are in the tab of the plugins, which appears once there are any.
 - Web client: the bar has Home, My courses, Catalogue and Administration. Messages and notifications are icons with how much is not read, and are no longer entries as well; the calendar and the grades of every course are in the menu of the account. The menu a campus arranged stays as it is, and one kept as it came gives way to the new places (upgrade step `customise/15`).
 - Web client: a person has their courses apart from the catalogue (`/my-courses`): in progress, upcoming, past, starred or hidden, searched, in order, as cards or as a list, each with how far they have gone. A page of their grades (`/my-grades`) has the total of each course (`GET /api/v1/courses/campuses/{campus}/my-courses`, `PUT /api/v1/courses/courses/{id}/my-mark`, `GET /api/v1/progress/my-courses`, `GET /api/v1/records/my-courses`; upgrade step `courses/6`).
@@ -236,6 +237,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
 - Web client: the content of a course with many activities was cut at the height of its widget, with a second bar to scroll.
 - A grade and a state a teacher decides are announced only to whoever takes part in the course as a learner at that moment. Whoever ran the course and had a grade in it, such as one given to try an activity, was told of it.
