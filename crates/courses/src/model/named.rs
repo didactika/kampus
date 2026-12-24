@@ -37,7 +37,7 @@
 use kampus_access::ScopeId;
 use serde::Serialize;
 
-use super::CourseId;
+use super::{CategoryId, CourseId};
 
 /// A course or a category, by its scope.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -47,5 +47,18 @@ pub struct Named {
     /// The course, for a course.
     pub course: Option<CourseId>,
     /// Its name: the full name of a course, the name of a category.
+    pub name: String,
+}
+
+/// Where a scope is: itself or the nearest course or category above it, such as the course of an activity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Whereabouts {
+    /// The scope that was asked for.
+    pub scope: ScopeId,
+    /// The course it is in, for one inside a course.
+    pub course: Option<CourseId>,
+    /// The category it is in, for one outside every course.
+    pub category: Option<CategoryId>,
+    /// The name of that course or category.
     pub name: String,
 }

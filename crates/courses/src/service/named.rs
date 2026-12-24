@@ -34,11 +34,13 @@
 
 //! The names of the courses and categories behind some scopes.
 
-use kampus_access::ScopeId;
+use std::collections::{BTreeMap, BTreeSet};
+
+use kampus_access::{Actor, ScopeId};
 use kampus_common::Result;
 use sqlx::Row;
 
-use crate::{CourseId, Courses, Named, sql};
+use crate::{CategoryId, CourseId, Courses, Named, Whereabouts, sql};
 
 impl Courses {
     /// The courses and the categories among some scopes, each with its name; a scope that is neither is left
@@ -71,6 +73,57 @@ impl Courses {
                     .get::<Option<uuid::Uuid>, _>("course_id")
                     .map(CourseId::from_uuid),
                 name: r.get("name"),
+            })
+            .collect())
+    }
+
+    /// Where each of some scopes is: the course or the category it is, or the nearest one above it. A scope that is in
+    /// none, or in one the actor does not see, is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn whereabouts(&self, actor: &Actor, scopes: &[ScopeId]) -> Result<Vec<Whereabouts>> {
+        if scopes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let paths = self.access.paths_in(&mut conn, scopes).await?;
+        let above: BTreeSet<uuid::Uuid> = paths.values().flatten().map(|s| s.id.as_uuid()).collect();
+        let above: Vec<uuid::Uuid> = above.into_iter().collect();
+        let rows = sqlx::query(sql(format!(
+            "select scope_id, id as course_id, null::uuid as category_id, full_name as name from {}
+             where scope_id = any($1)
+             union all
+             select scope_id, null::uuid, id, name from {} where scope_id = any($1)",
+            self.table("course"),
+            self.table("category")
+        )))
+        .bind(&above)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let places: BTreeMap<ScopeId, _> = rows
+            .iter()
+            .map(|r| (ScopeId::from_uuid(r.get("scope_id")), r))
+            .collect();
+        let known: Vec<ScopeId> = places.keys().copied().collect();
+        let seen = self.seen_among_in(&mut conn, actor, &known).await?;
+        Ok(paths
+            .iter()
+            .filter_map(|(scope, path)| {
+                let nearest = path.iter().find(|s| places.contains_key(&s.id))?.id;
+                let row = places.get(&nearest).filter(|_| seen.contains(&nearest))?;
+                Some(Whereabouts {
+                    scope: *scope,
+                    course: row
+                        .get::<Option<uuid::Uuid>, _>("course_id")
+                        .map(CourseId::from_uuid),
+                    category: row
+                        .get::<Option<uuid::Uuid>, _>("category_id")
+                        .map(CategoryId::from_uuid),
+                    name: row.get("name"),
+                })
             })
             .collect())
     }

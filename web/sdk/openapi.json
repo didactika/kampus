@@ -10397,6 +10397,43 @@
           }
         ]
       },
+      "Whereabouts": {
+        "description": "Where a scope is: itself or the nearest course or category above it, such as the course of an activity.",
+        "properties": {
+          "category": {
+            "description": "The category it is in, for one outside every course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course it is in, for one inside a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of that course or category.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The scope that was asked for.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "course",
+          "category",
+          "name"
+        ],
+        "type": "object"
+      },
       "WidgetSizes": {
         "description": "The sizes a widget takes on a page kind.",
         "properties": {
@@ -20882,6 +20919,49 @@
           }
         ],
         "summary": "Restore a deleted section with the sections deleted with it",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/whereabouts": {
+      "get": {
+        "operationId": "get_courses_whereabouts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Whereabouts"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course or the category each of some scopes is in, of those the caller sees (query `scopes`, separated by commas, at most 200)",
         "tags": [
           "courses"
         ]

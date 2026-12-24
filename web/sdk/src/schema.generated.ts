@@ -1452,6 +1452,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/courses/whereabouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course or the category each of some scopes is in, of those the caller sees (query `scopes`, separated by commas, at most 200) */
+        get: operations["get_courses_whereabouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customise/field-kinds": {
         parameters: {
             query?: never;
@@ -9740,6 +9757,26 @@ export type components = {
         };
         /** @description Whether a way in can be taken now. */
         WayState: "open" | "not_yet" | "full";
+        /** @description Where a scope is: itself or the nearest course or category above it, such as the course of an activity. */
+        Whereabouts: {
+            /**
+             * Format: uuid
+             * @description The category it is in, for one outside every course.
+             */
+            category: string | null;
+            /**
+             * Format: uuid
+             * @description The course it is in, for one inside a course.
+             */
+            course: string | null;
+            /** @description The name of that course or category. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The scope that was asked for.
+             */
+            scope: string;
+        };
         /** @description The sizes a widget takes on a page kind. */
         WidgetSizes: {
             /**
@@ -15390,6 +15427,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Section"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_whereabouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Whereabouts"][];
                 };
             };
             /** @description A problem (RFC 9457) */
