@@ -1,0 +1,25 @@
+{
+  "source": "actions",
+  "name": "actions",
+  "summary": "What can be done with the things a course lends",
+  "root": [
+    {
+      "element": "button",
+      "action": "lend",
+      "main": true,
+      "children": [
+        {
+          "element": "message",
+          "key": "local_loans.manage.permission",
+          "values": []
+        }
+      ]
+    },
+    {
+      "element": "value",
+      "path": "help",
+      "html": true
+    }
+  ],
+  "example": null
+}
