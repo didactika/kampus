@@ -187,9 +187,22 @@ impl World {
         tx.commit().await.unwrap();
     }
 
+    /// Writes the deliveries of what was published, due already: whatever the clock of the database says next, they do
+    /// not wait for it.
+    async fn dispatch(&self) {
+        self.events.dispatch().await.unwrap();
+        self.sql(
+            "update {schema}.\"delivery\" set next_attempt_at = '-infinity' where state = 'pending' and attempts = 0",
+        )
+        .await;
+    }
+
     /// Delivers until nothing is left to do now.
     async fn drain(&self) {
-        while self.dispatcher.run_once().await.unwrap() {}
+        self.dispatch().await;
+        while self.dispatcher.run_once().await.unwrap() {
+            self.dispatch().await;
+        }
     }
 
     /// Makes every pending delivery due now, so retries need no waiting.
@@ -442,6 +455,7 @@ async fn a_run_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
     let w = world().await;
     let object = uuid::Uuid::now_v7();
     w.publish(object, OUTLIVED).await;
+    w.dispatch().await;
     let first = w.dispatcher.clone();
     let first = tokio::spawn(async move { first.run_once().await.unwrap() });
     until(async || OUTLIVED_ONCE.load(Ordering::SeqCst)).await;
@@ -502,5 +516,39 @@ async fn events_of_one_object_keep_the_order_of_the_changes_not_of_their_transac
     early.commit().await.unwrap();
     w.drain().await;
     assert_eq!(seen(&[object]), [1, 2]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn events_of_one_object_keep_their_order_when_the_clock_is_set_back() {
+    let w = world().await;
+    let (object, other) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    w.publish(object, 1).await;
+    w.sql("update {schema}.\"event\" set occurred_at = occurred_at + interval '1 hour'")
+        .await;
+    w.publish(object, 2).await;
+    w.publish(other, 7).await;
+    let mut tx = w.db.begin().await.unwrap();
+    let again = |n: i64| Publish::new("testing.happened", Some(object), json!({ "n": n }));
+    w.events
+        .publish_many_in(&mut tx, vec![again(3), again(4)])
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let times: Vec<(i64, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select (payload->>'n')::bigint, occurred_at > now() + interval '30 minutes' from {}.\"event\"
+         order by occurred_at",
+        w.db.prefix().schema("events")
+    )))
+    .fetch_all(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        times,
+        [(7, false), (1, true), (2, true), (3, true), (4, true)],
+        "each one after the last of its object, and the others at their hour"
+    );
+    w.drain().await;
+    assert_eq!(seen(&[object]), [1, 2, 3, 4]);
     w.drop().await;
 }

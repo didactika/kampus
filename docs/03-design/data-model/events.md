@@ -23,6 +23,8 @@ PostgreSQL schema `events`, owned by `kampus-events`, following DEC-014, DEC-016
 | `audit_entry` | `id`, `event_id` FK → `event` (`RESTRICT`) `UNIQUE`, `campus`, `scope`, `actor`, `object`, `summary`, `at` | Append-only: a trigger refuses updates, and deletes outside the retention job; index (`scope`, `at`) and (`actor`, `at`) |
 | `retention_policy` | `campus_id`, `kind` (`audit`, `event_payload`), `keep_for` interval | PK (`campus_id`, `kind`). Arrives with settings; until then events are kept 90 days and audit entries two years |
 
+An event happens after the last one of its object, whatever the clock of the database says: when it was set back since, the event is dated one microsecond after that one, so the order per object never depends on the clock. Between events of different objects no order is promised. The outbox takes the date of its event, so what happened first is dispatched first.
+
 ## Anti-patterns avoided (DEC-014)
 
 | Avoided | How |

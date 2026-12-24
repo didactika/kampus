@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Events of one object keep their order when the clock of the database is set back.
+- For developers of modules: `Access::campuses_of_in`, `Access::allowed_among_while_frozen` and `Courses::names_of`; `Courses::courses` and `Progress::course_report` take a page.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
