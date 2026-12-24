@@ -271,5 +271,8 @@ fn a_statement_written_by_hand_waits_and_says_over_what() {
     let logic = &piece(&model, "count").logic;
     assert_eq!(logic.state, LogicState::Waiting);
     assert_eq!(logic.why, "it asks the database with a statement of its own");
-    assert_eq!(logic.left[0], "Asks the database with a statement over `box_value`");
+    assert_eq!(
+        logic.left[0],
+        "Asks the database with a statement over `box_value`"
+    );
 }

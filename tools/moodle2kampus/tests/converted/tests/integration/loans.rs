@@ -144,7 +144,7 @@ async fn what_is_lent_has_its_term_and_its_event() {
     );
     let events = s.site.db.prefix().schema("events");
     let carried: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "select payload from {events}.\"event\" where code = 'local_loans.item_lent'"
+        "select payload from {events}.\"event\" where type_code = 'local_loans.item_lent'"
     )))
     .fetch_one(s.site.db.pool())
     .await
