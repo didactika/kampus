@@ -209,7 +209,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "activity_link.name": "Enlace",
   "activity_link.open": "Abrir el enlace",
   "activity_link.open.apart": "Abrir en una pestaña nueva",
-  "activity_link.refused": "El campus no muestra {site} dentro de sus páginas, por lo que el enlace se abre en una pestaña nueva. Quien administra el campus puede permitir el sitio.",
+  "activity_link.refused": "El campus no muestra {site} dentro de sus páginas, por lo que el enlace se abre en una pestaña nueva. La administración del campus elige qué otros sitios se muestran.",
   "activity_link.setting.about": "Descripción",
   "activity_link.setting.address": "Dirección",
   "activity_link.setting.address.hint": "La dirección de un sitio, de correo (mailto:) o de un teléfono (tel:).",
