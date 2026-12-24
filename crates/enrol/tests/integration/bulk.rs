@@ -317,7 +317,9 @@ async fn the_places_a_person_asked_for_are_read_with_their_courses_at_once() {
             .unwrap();
         w.enrol.self_enrol(&ana, way.id, None, None, None).await.unwrap();
         let (requests, queries) = counted(w.enrol.own_requests(&ana)).await;
-        let names: Vec<String> = requests.unwrap().into_iter().map(|r| r.course_name).collect();
+        let mut names: Vec<String> = requests.unwrap().into_iter().map(|r| r.course_name).collect();
+        // They come by when each was asked for, which the clock of the database may set back between two of them.
+        names.sort();
         assert_eq!(names, (1..=n).map(|n| format!("Course {n}")).collect::<Vec<_>>());
         asked.push(queries);
     }

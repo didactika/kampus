@@ -34,7 +34,7 @@
 
 /** What the audit log is asked, in its address and to the API, and its entries with the names of who and what they tell. */
 
-import type { AuditPage, Person, Whereabouts } from "../../../api/types";
+import type { AuditPage, Person, RoleView, Whereabouts } from "../../../api/types";
 import { momentOf } from "../../../i18n/moments";
 import { listAddress, type PageAddress } from "../../lists/pages";
 import { accountsById, NOBODY } from "../people/by-id";
@@ -54,26 +54,28 @@ function midnight(day: string, timeZone: string, after = false): string | undefi
 
 /** `logAddress(scope, asked, "Europe/Madrid")(50)`: where the first page of the log is read; the days asked for are those of the reader. */
 export function logAddress(scope: string, { type, person, from, until }: LogAsked, timeZone: string): PageAddress {
-  const asked = { code: type, actor: person, from: midnight(from, timeZone), until: midnight(until, timeZone, true) };
+  const asked = { code: type, person, from: midnight(from, timeZone), until: midnight(until, timeZone, true) };
   return listAddress(`/events/scopes/${scope}/audit`, asked);
 }
 
-/** A page of the log, with the people and the places its entries tell. */
+/** A page of the log, with the people, the places and the roles its entries tell. */
 export interface LogPage extends AuditPage {
   readonly people: Readonly<Record<string, Person>>;
   readonly places: Readonly<Record<string, Whereabouts>>;
+  readonly roles: Readonly<Record<string, RoleView>>;
 }
 
 /** Asks the API for a part the person may not see, which is then the fallback. */
 export type Ask = <T>(path: string, fallback: T) => Promise<T>;
 
-/** `await withNames(campus, page, optional)`: a page of the log with the names of those who did what it tells, of those it was done to and of the courses and categories it happened in, of what the reader may see. */
-export async function withNames(campus: string, page: AuditPage, ask: Ask): Promise<LogPage> {
+/** `await withNames(campus, scope, page, optional)`: a page of the log of a scope with the names of those who did what it tells, of those it was done to, of the roles it names and of the courses and categories it happened in, of what the reader may see. */
+export async function withNames(campus: string, scope: string, page: AuditPage, ask: Ask): Promise<LogPage> {
   const told = (ids: readonly (string | null | undefined)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))];
   const scopes = told(page.items.map((entry) => entry.scope));
-  const [people, places] = await Promise.all([
-    accountsById(campus, told(page.items.flatMap((entry) => [entry.actor, entry.object])), (address) => ask(address, NOBODY)),
+  const [people, places, roles] = await Promise.all([
+    accountsById(campus, told(page.items.flatMap((entry) => [entry.actor, entry.subject, entry.object])), (address) => ask(address, NOBODY)),
     scopes.length ? ask<readonly Whereabouts[]>(`/courses/whereabouts?scopes=${scopes.join(",")}`, []) : [],
+    page.items.some((entry) => entry.involved["role"]) ? ask<readonly RoleView[]>(`/access/scopes/${scope}/roles`, []) : [],
   ]);
-  return { ...page, people: Object.fromEntries(people), places: Object.fromEntries(places.map((place) => [place.scope, place])) };
+  return { ...page, people: Object.fromEntries(people), places: Object.fromEntries(places.map((place) => [place.scope, place])), roles: Object.fromEntries(roles.map((role) => [role.id, role])) };
 }

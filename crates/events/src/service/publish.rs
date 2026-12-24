@@ -120,7 +120,7 @@ impl Events {
         }
         let codes: Vec<&str> = events.iter().map(|e| e.code).collect();
         let declared: HashMap<String, Declared> = sqlx::query(sql(format!(
-            "select code, version, fields, audited from {} where code = any($1) and retired_at is null",
+            "select code, version, fields, personal_fields, audited from {} where code = any($1) and retired_at is null",
             self.table("event_type")
         )))
         .bind(&codes)
@@ -132,6 +132,7 @@ impl Events {
             let declared = Declared {
                 version: row.get("version"),
                 fields: serde_json::from_value(row.get::<Value, _>("fields")).unwrap_or_default(),
+                personal: serde_json::from_value(row.get::<Value, _>("personal_fields")).unwrap_or_default(),
                 audited: row.get("audited"),
             };
             (row.get("code"), declared)
@@ -150,6 +151,7 @@ impl Events {
             if of.audited {
                 audited.events.extend(rows.ids.last());
                 audited.push(&event, of.version, depth);
+                audited.subjects.push(subject(&event.payload, &of.personal));
             }
         }
         let request = kampus_module::http::REQUEST_ID.try_with(Clone::clone).ok();
@@ -182,8 +184,9 @@ impl Events {
         .map_err(kampus_db::classify)?;
         if !audited.ids.is_empty() {
             sqlx::query(sql(format!(
-                "insert into {} (id, event_id, campus, scope, actor, object, summary)
-                 select * from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::text[])",
+                "insert into {} (id, event_id, campus, scope, actor, object, summary, subject)
+                 select * from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::text[],
+                     $8::uuid[])",
                 self.table("audit_entry")
             )))
             .bind(&audited.ids)
@@ -193,6 +196,7 @@ impl Events {
             .bind(&audited.actors)
             .bind(&audited.objects)
             .bind(&audited.summaries)
+            .bind(&audited.subjects)
             .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
@@ -207,6 +211,8 @@ struct Declared {
     version: i32,
     /// The fields its payload has.
     fields: Vec<String>,
+    /// Those of them that hold personal data, the person it is about first.
+    personal: Vec<String>,
     /// Whether the audit log keeps it.
     audited: bool,
 }
@@ -236,6 +242,15 @@ struct Rows {
     depths: Vec<i32>,
     /// What the audit log says about each.
     summaries: Vec<String>,
+    /// The people the entries of the audit log are about.
+    subjects: Vec<Option<uuid::Uuid>>,
+}
+
+/// The person an event is about: the account in the first of the personal fields of its type that holds one.
+fn subject(payload: &Value, personal: &[String]) -> Option<uuid::Uuid> {
+    personal
+        .iter()
+        .find_map(|field| payload.get(field)?.as_str()?.parse().ok())
 }
 
 impl Rows {

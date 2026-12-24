@@ -2421,7 +2421,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`) */
+        /** What happened in a scope and below it, newest first, a page at a time (query `person` who did it or whom it is about, `actor`, `object`, `code`, `from`, `until`, `limit`, `after`) */
         get: operations["get_events_scopes_scope_audit"];
         put?: never;
         post?: never;
@@ -5575,6 +5575,10 @@ export type components = {
              * @description The entry.
              */
             id: string;
+            /** @description What else the event names, by the field of its type: the role that was given, the course, the record. */
+            involved: {
+                [key: string]: string;
+            };
             /**
              * Format: uuid
              * @description What it was about.
@@ -5585,6 +5589,11 @@ export type components = {
              * @description The scope it happened in.
              */
             scope: string | null;
+            /**
+             * Format: uuid
+             * @description The person it was about, when there is one.
+             */
+            subject: string | null;
             /** @description What happened. */
             summary: string;
         };

@@ -51,6 +51,7 @@ entity audit_entry {
   scope
   actor
   object
+  subject
   summary
   at
 }

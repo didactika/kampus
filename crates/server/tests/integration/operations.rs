@@ -91,6 +91,23 @@ async fn the_audit_log_is_read_where_someone_may_see_it_with_filters() {
     assert!(times.is_sorted_by(|a, b| a >= b), "newest first: {times:?}");
     let grants = audit(&site, &admin, &campus, "?code=access.grant_created").await;
     assert!(!grants.is_empty() && grants.iter().all(|e| e["code"] == "access.grant_created"));
+    let given = grants
+        .iter()
+        .find(|e| e["subject"] == account.as_str())
+        .expect("a role given says to whom");
+    assert_eq!(given["involved"]["principal"], account.as_str());
+    assert!(given["involved"]["role"].is_string(), "and which one: {given:?}");
+    let about = audit(&site, &admin, &campus, &format!("?limit=200&person={account}")).await;
+    assert!(
+        about.contains(given),
+        "what was done to a person is found by them"
+    );
+    assert!(
+        about
+            .iter()
+            .all(|e| [&e["actor"], &e["subject"], &e["object"]].contains(&&json!(account))),
+        "{about:?}"
+    );
     let ancient = audit(&site, &admin, &campus, "?until=2020-01-01T00:00:00Z").await;
     assert_eq!(ancient, Vec::<Value>::new());
 

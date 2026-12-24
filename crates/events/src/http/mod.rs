@@ -52,7 +52,7 @@ use crate::{AuditEntry, AuditFilter, AuditedType, Delivery, DeliveryState, Event
 pub const OPERATIONS: &[&[Operation]] = &[&[
     Operation::get(
         "/scopes/{scope}/audit",
-        "What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
+        "What happened in a scope and below it, newest first, a page at a time (query `person` who did it or whom it is about, `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
     )
     .returns::<Page<AuditEntry>>(),
     Operation::get("/scopes/{scope}/audited-types", "The types of events the audit log keeps")
@@ -103,6 +103,8 @@ impl Shared {
 /// What the audit log is asked for.
 #[derive(Debug, Deserialize)]
 struct AuditQuery {
+    /// Who did it or whom it is about.
+    person: Option<uuid::Uuid>,
     /// Who did it.
     actor: Option<uuid::Uuid>,
     /// What it was about.
@@ -146,6 +148,7 @@ async fn audit(
 ) -> ApiResult<Response> {
     let page = PageRequest::new(query.limit, query.after.as_deref())?;
     let filter = AuditFilter {
+        person: query.person,
         actor: query.actor,
         object: query.object,
         code: query.code.filter(|c| !c.is_empty()),

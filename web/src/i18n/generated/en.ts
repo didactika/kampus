@@ -537,6 +537,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "admin.log.none": "Nothing has been recorded yet.",
   "admin.log.none.asked": "Nothing recorded matches the filters.",
   "admin.log.person": "Activity of a person (search by name, username or email)",
+  "admin.log.role": "Role:",
   "admin.log.someone": "a person whose data you may not see",
   "admin.log.system": "the platform",
   "admin.log.title": "Activity",

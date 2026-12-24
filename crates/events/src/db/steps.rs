@@ -253,4 +253,33 @@ create trigger \"audit_entry_append_only\" before update or delete on {schema}.\
             },
         ],
     },
+    Step {
+        sequence: 4,
+        name: "the person each entry of the audit log is about",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddColumn {
+                table: "audit_entry",
+                column: Column::new("subject", Type::Uuid).nullable(),
+            },
+            Change::AddIndex {
+                table: "audit_entry",
+                index: Index {
+                    columns: &["subject", "at"],
+                    unique: false,
+                },
+            },
+            Change::Postgres {
+                sql: "alter table {schema}.\"audit_entry\" disable trigger \"audit_entry_append_only\";
+update {schema}.\"audit_entry\" a set subject = (
+    select (e.payload ->> f.name)::uuid from jsonb_array_elements_text(t.personal_fields) with ordinality as f (name, n)
+    where e.payload ->> f.name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' order by f.n limit 1)
+from {schema}.\"event\" e join {schema}.\"event_type\" t on t.code = e.type_code
+where e.id = a.event_id and t.personal_fields <> '[]'::jsonb;
+alter table {schema}.\"audit_entry\" enable trigger \"audit_entry_append_only\";",
+                reason: "the entries there are say whom they are about too, and the audit log refuses updates",
+            },
+        ],
+    },
 ];

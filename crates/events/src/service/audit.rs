@@ -35,11 +35,12 @@
 //! The audit log: append-only entries of the audited events, read by where they happened, by who did them or by what
 //! they are about, and removed only by their retention.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kampus_common::{Cursor, Page, PageRequest, Result, Timestamp};
 use kampus_module::http::{Authority, Reach};
 use serde::Serialize;
+use serde_json::Value;
 use sqlx::Row;
 
 use crate::permissions::AUDIT_VIEW;
@@ -69,6 +70,10 @@ pub struct AuditEntry {
     pub actor: Option<uuid::Uuid>,
     /// What it was about.
     pub object: Option<uuid::Uuid>,
+    /// The person it was about, when there is one.
+    pub subject: Option<uuid::Uuid>,
+    /// What else the event names, by the field of its type: the role that was given, the course, the record.
+    pub involved: BTreeMap<String, uuid::Uuid>,
     /// What happened.
     pub summary: String,
     /// When.
@@ -82,6 +87,8 @@ pub struct AuditFilter {
     pub actor: Option<uuid::Uuid>,
     /// What it was about.
     pub object: Option<uuid::Uuid>,
+    /// Who did it or whom it was about.
+    pub person: Option<uuid::Uuid>,
     /// The type of the event.
     pub code: Option<String>,
     /// Since when, included.
@@ -110,6 +117,16 @@ pub struct Purged {
     pub events: u64,
 }
 
+/// The identifiers an event holds, by their field; its other values are left out, since they may tell more than the log.
+fn involved(payload: &Value) -> BTreeMap<String, uuid::Uuid> {
+    payload
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(field, value)| Some((field.clone(), value.as_str()?.parse().ok()?)))
+        .collect()
+}
+
 impl Events {
     /// The entries that match a filter among what a reach holds, newest first. Who may read them is decided by the
     /// caller, as for the objects they are about.
@@ -130,13 +147,14 @@ impl Events {
             Reach::Scopes(scopes) => (None, Some(scopes)),
         };
         let rows = sqlx::query(sql(format!(
-            "select a.id, a.event_id, e.type_code, a.scope, a.actor, a.object, a.summary, a.at
+            "select a.id, a.event_id, e.type_code, a.scope, a.actor, a.object, a.subject, a.summary, a.at, e.payload
              from {} a join {} e on e.id = a.event_id
              where ($1::uuid[] is null or a.scope = any($1) or a.campus = $2)
                and ($3::uuid is null or a.actor = $3) and ($4::uuid is null or a.object = $4)
                and ($5::text is null or e.type_code = $5)
                and ($6::timestamptz is null or a.at >= $6) and ($7::timestamptz is null or a.at < $7)
                and ($8::timestamptz is null or (a.at, a.id) < ($8, $9))
+               and ($11::uuid is null or a.actor = $11 or a.subject = $11 or a.object = $11)
              order by a.at desc, a.id desc limit $10",
             self.table("audit_entry"),
             self.table("event")
@@ -151,6 +169,7 @@ impl Events {
         .bind(after.map(|(at, _)| at.as_offset_date_time()))
         .bind(after.map(|(_, id)| id))
         .bind(i64::from(page.limit()) + 1)
+        .bind(filter.person)
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
@@ -167,6 +186,8 @@ impl Events {
                     scope: r.get("scope"),
                     actor: r.get("actor"),
                     object: r.get("object"),
+                    subject: r.get("subject"),
+                    involved: involved(&r.get("payload")),
                     summary: r.get("summary"),
                     at: at(r),
                 })

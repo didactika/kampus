@@ -61,5 +61,5 @@ export async function logData(campus: string, scope: string, params: Asked): Pro
   const asked: LogAsked = askedOf(EVERYTHING, params);
   const address = logAddress(scope, asked, timeZone ?? "UTC")(TABLE_SIZE);
   const [types, page] = await Promise.all([optional<AuditedType[]>(`/events/scopes/${scope}/audited-types`, []), optional<AuditPage | null>(address, null)]);
-  return page ? { types, address, first: await withNames(campus, page, optional) } : null;
+  return page ? { types, address, first: await withNames(campus, scope, page, optional) } : null;
 }

@@ -6,8 +6,9 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- The activity log says to whom something was done and, when a role was given or taken, which one, and is searched by the person who did it or whom it is about: `subject` and `involved` in each entry and the query `person` of `GET /api/v1/events/scopes/{scope}/audit`. For developers of modules: the person is the first of the `personal_fields` of the event that holds an account.
 - Each campus keeps the role it has from a template whatever others are made from it (upgrade step `access/5`, which keeps the part of the roles there are): it was the oldest by date, so with the clock of the database set back a new role took the place of the one modules give to people.
-- End-to-end tests of the web client: they open a course that speaks the language of the reader, and the pages of a course are also checked in Spanish, the longest language, in a narrow window.
+- End-to-end tests of the web client: they open a course that speaks the language of the reader, once it is whole, and the pages of a course are also checked in Spanish, the longest language, in a narrow window.
 - Web client: what a role may do is changed in a section or in one activity too, from the editor of the content of the course, and each place offers only the permissions that mean something in it.
 - Web client: the pages of a course given in a language are shown in it, when it is installed, with the words of the course; the bar, the menus and the foot around them stay in the language of the person. The language of a course was kept and changed nothing.
 - Web client: what the campus renamed in the terminology (course, category, section, activity, material) is said with its words in every page, and the words around agree with them; it was saved and shown nowhere. The terminology asks for the gender of a word where the language has it. For developers of modules and plugins: a text names a term instead of writing it (`{courses.course}`, `{Courses.course:many}`, `{courses.course:a}`), with the forms each language writes in `grammar.*`.
@@ -208,6 +209,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a task that repeats at an hour of another time zone than that of the reader says which one, UTC too.
+- What a person asks for of their data holds what others did to them, such as giving them a role, and not only what the log keeps about their account.
 - Web client: the groups of the participants of a course fit a narrow window in every language: their buttons go one under another where there is no room.
 - An upgrade during which the clock of the database was set back, as after a machine wakes up, failed once its steps were done (`upgrade_run_finished_at_started_at_check`).
 - Web client: a wrong second factor ended the sign-in while the form kept asking for the code, so the right one failed too. The sign-in now starts again and says so.
@@ -252,7 +255,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Upgrade
 
-- The first start, or `kampus-server upgrade`, applies `access` step 5 (the role each campus has from a template is said, and not worked out from its date), `customise` steps 13 and 14 (what an import leaves out, and the gender of a renamed word), `events` step 3 (two indexes of the audit log, which take a while where it is long) and `progress` step 6 (a role that approves a course is not deleted).
+- The first start, or `kampus-server upgrade`, applies `access` step 5 (the role each campus has from a template is said, and not worked out from its date), `customise` steps 13 and 14 (what an import leaves out, and the gender of a renamed word), `events` steps 3 and 4 (three indexes of the audit log and the person each entry is about, which take a while where it is long) and `progress` step 6 (a role that approves a course is not deleted).
 - For modules: a test that builds its own database applies the schema of `kampus_events` and synchronises the events of `kampus_access` and `kampus_identity`, which publish theirs in every change.
 - Modules and plugins: a module that keeps the id of an account declares a privacy handler (`Module::privacy_handlers`) and the text of its category (`<code>.data` in `web/strings`). A route on what a person has as themselves takes the layer `kampus_access::http::person_only`; `Caller::session()` with an API token answers 403 `access.token_personal` instead of 401.
 - The first start, or `kampus-server upgrade`, applies `identity` step 4 (messages asked for, counted with the attempts to sign in) and `events` step 2 (an index of the deliveries that wait). The job `identity.run_deletions` and the command `kampus-server identity run-deletions` are gone: `privacy.run`, every five minutes, deletes the accounts whose grace period ended. A worker runs a quarter of `database.pool_size` jobs at once, and as many deliveries.
