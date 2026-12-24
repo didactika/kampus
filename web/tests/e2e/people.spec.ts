@@ -86,6 +86,7 @@ test("two people accept their invitations, come into a course by its door, talk,
     await expect(dialog).toBeHidden(SOON);
     await ana.page.getByPlaceholder(t("messages.write")).fill("Shall we do the exercise together?");
     await ana.page.getByRole("button", { name: t("messages.send") }).click();
+    await expect(ana.page.getByPlaceholder(t("messages.write")), "it is sent").toHaveValue("", SOON);
     await expect(ana.page.getByText("Shall we do the exercise together?").first()).toBeVisible(SOON);
 
     await luis.page.goto("/");
