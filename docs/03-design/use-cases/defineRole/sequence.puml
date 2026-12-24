@@ -11,11 +11,11 @@ database "access schema + outbox" as db
 actor -> api : POST /campuses/{id}/roles (template, version)
 api -> svc : define_role
 svc -> db : copy template values, allowances, kinds; access.role_created
-actor -> api : POST /roles/{id}/reset-preview (version)
+actor -> api : GET /roles/{id}/template-differences
 api -> svc : diff(role, template version)
-svc --> actor : differences (RN-017)
+svc --> actor : differences and version of the role (RN-017)
 actor -> api : POST /roles/{id}/reset (If-Match)
-api -> svc : apply previewed differences
+api -> svc : apply the differences read, if it is still that version
 svc -> db : update values; change records; access.role_updated
 svc --> actor : 200
 @enduml

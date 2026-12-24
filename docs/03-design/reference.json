@@ -119,6 +119,25 @@
         },
         {
           "audited": true,
+          "code": "access.grant_updated",
+          "fields": [
+            "grant",
+            "role",
+            "scope",
+            "principal",
+            "module",
+            "valid_from",
+            "valid_until",
+            "before"
+          ],
+          "personal_fields": [
+            "principal"
+          ],
+          "summary": "A role someone holds starts or ends at another moment, and `before` is the period it had",
+          "version": 1
+        },
+        {
+          "audited": true,
           "code": "access.grant_removed",
           "fields": [
             "grant",
@@ -166,7 +185,19 @@
             "what"
           ],
           "personal_fields": [],
-          "summary": "A role changed: its permissions, whom it may act on or the second factor it asks for",
+          "summary": "A role changed: its name, where it is granted, whom it may act on, its permissions or the second factor it asks for",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.role_deleted",
+          "fields": [
+            "role",
+            "short_name",
+            "template"
+          ],
+          "personal_fields": [],
+          "summary": "A role nobody held was deleted, with its overrides",
           "version": 1
         },
         {

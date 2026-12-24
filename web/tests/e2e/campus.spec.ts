@@ -384,7 +384,7 @@ test("a role and a permission are given in a category and taken back, and course
   const category = new URL(page.url()).searchParams.get("category")!;
   const scope = ((await (await page.request.get(`/api/v1/courses/categories/${category}`)).json()) as { readonly scope: string }).scope;
   const grants = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/grants`)).json()) as { readonly id: string; readonly principal: string; readonly origin: string }[]).filter((g) => g.principal === me.id && g.origin === "manual");
-  const overrides = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/overrides`)).json()) as { readonly role: string; readonly permission: string }[]);
+  const overrides = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/overrides`)).json()) as { readonly role: string; readonly permission: string; readonly version: number }[]);
   const before = { grants: (await grants()).map((g) => g.id), overrides: (await overrides()).map((o) => `${o.role}:${o.permission}`) };
 
   // Courses chosen are offered a move to another category.
@@ -401,7 +401,7 @@ test("a role and a permission are given in a category and taken back, and course
   undo(async () => {
     for (const grant of await grants()) if (!before.grants.includes(grant.id)) await page.request.delete(`/api/v1/access/grants/${grant.id}`, { headers: { "X-Kampus": "1" } });
     for (const o of await overrides()) {
-      if (!before.overrides.includes(`${o.role}:${o.permission}`)) await page.request.put(`/api/v1/access/scopes/${scope}/overrides/${o.role}/${encodeURIComponent(o.permission)}`, { headers: { "X-Kampus": "1" }, data: { value: null } });
+      if (!before.overrides.includes(`${o.role}:${o.permission}`)) await page.request.put(`/api/v1/access/scopes/${scope}/overrides/${o.role}/${encodeURIComponent(o.permission)}`, { headers: { "X-Kampus": "1", "If-Match": `"${o.version}"` }, data: { value: null } });
     }
   });
   await page.goto(`/admin/courses/categories/${category}?tab=roles`);

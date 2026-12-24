@@ -51,6 +51,9 @@ pub const SCOPE_DELETED: &str = "access.scope_deleted";
 /// A role was granted; it ends by itself at `valid_until`, which no other event tells.
 pub const GRANT_CREATED: &str = "access.grant_created";
 
+/// A role someone holds starts or ends at another moment.
+pub const GRANT_UPDATED: &str = "access.grant_updated";
+
 /// A role was taken from someone.
 pub const GRANT_REMOVED: &str = "access.grant_removed";
 
@@ -60,8 +63,13 @@ pub const OVERRIDE_CHANGED: &str = "access.override_changed";
 /// A campus has a new role.
 pub const ROLE_CREATED: &str = "access.role_created";
 
-/// A role changed: a permission of it, whom it may act on, its second factor, or all of it back to its template. `what` tells which.
+/// A role changed, and `what` tells which part, with how it was (`before`) and is (`value`): its `short_name`, its
+/// `kinds`, its `allowances`, its `permissions` (the ones that changed), its `second_factor`; or it went back to its
+/// `template`, with the `permissions` that differed.
 pub const ROLE_UPDATED: &str = "access.role_updated";
+
+/// A role nobody held was deleted, with its overrides.
+pub const ROLE_DELETED: &str = "access.role_deleted";
 
 /// Someone began to see a scope as a role.
 pub const VIEW_AS_STARTED: &str = "access.view_as_started";
@@ -133,6 +141,22 @@ pub const EVENTS: &[EventDeclaration] = &[
         &["principal"],
     ),
     event(
+        GRANT_UPDATED,
+        "A role someone holds starts or ends at another moment, and `before` is the period it had",
+        &[
+            "grant",
+            "role",
+            "scope",
+            "principal",
+            "module",
+            "valid_from",
+            "valid_until",
+            "before",
+        ],
+        true,
+        &["principal"],
+    ),
+    event(
         GRANT_REMOVED,
         "A role was taken from someone in a scope",
         &["grant", "role", "scope", "principal", "module"],
@@ -155,8 +179,15 @@ pub const EVENTS: &[EventDeclaration] = &[
     ),
     event(
         ROLE_UPDATED,
-        "A role changed: its permissions, whom it may act on or the second factor it asks for",
+        "A role changed: its name, where it is granted, whom it may act on, its permissions or the second factor it asks for",
         &["role", "what"],
+        true,
+        &[],
+    ),
+    event(
+        ROLE_DELETED,
+        "A role nobody held was deleted, with its overrides",
+        &["role", "short_name", "template"],
         true,
         &[],
     ),

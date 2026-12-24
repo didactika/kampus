@@ -83,6 +83,10 @@ pub struct RoleView {
     pub values: BTreeMap<String, Value>,
     /// The permissions it may not lose: those its administrator template allows.
     pub protected: Vec<String>,
+    /// The roles it may act on.
+    pub allowances: crate::Allowances,
+    /// Whether it is the role the campus has from its template, which stays.
+    pub standard: bool,
 }
 
 /// A role granted to a principal in a scope.
@@ -218,6 +222,21 @@ impl Access {
             .ok_or_else(|| Error::not_found("access.role_not_found"))
     }
 
+    /// What a role gives that the latest version of its template does not, and the other way round, with the version
+    /// of the role they were read of.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::role`].
+    pub async fn role_differences(
+        &self,
+        acting: &Acting,
+        role: RoleId,
+    ) -> Result<(i32, Vec<crate::RoleDifference>)> {
+        let version = self.role(acting, role).await?.version;
+        Ok((version, self.template_differences(role).await?))
+    }
+
     /// The campus of a role.
     ///
     /// # Errors
@@ -264,9 +283,10 @@ impl Access {
         argument: uuid::Uuid,
     ) -> Result<Vec<RoleView>> {
         let rows = sqlx::query(sql(format!(
-            "select r.id, r.short_name, t.code as template, r.second_factor_required, r.version,
+            "select r.id, r.short_name, t.code as template, r.second_factor_required, r.version, {standard} as standard,
                     coalesce((select array_agg(k.kind order by k.kind) from {kinds} k where k.role_id = r.id), '{{}}') as kinds
              from {roles} r join {templates} t on t.id = r.template_id where {condition} order by r.short_name",
+            standard = self.standard_role(),
             roles = self.table("role"),
             templates = self.table("role_template"),
             kinds = self.table("role_scope_kind"),
@@ -276,6 +296,8 @@ impl Access {
         .await
         .map_err(kampus_db::classify)?;
         let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get("id")).collect();
+        let of: Vec<RoleId> = ids.iter().copied().map(RoleId::from_uuid).collect();
+        let mut allowances = self.allowances_of_in(&mut *conn, &of).await?;
         let values = sqlx::query(sql(format!(
             "select role_id, permission_code, value from {} where role_id = any($1)",
             self.table("role_permission")
@@ -327,6 +349,8 @@ impl Access {
                     version: r.get("version"),
                     values: by_role.remove(&id).unwrap_or_default(),
                     protected: protected.remove(&id).unwrap_or_default(),
+                    allowances: allowances.remove(&RoleId::from_uuid(id)).unwrap_or_default(),
+                    standard: r.get("standard"),
                 })
             })
             .collect()

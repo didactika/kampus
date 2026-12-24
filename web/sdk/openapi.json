@@ -482,6 +482,47 @@
         ],
         "type": "object"
       },
+      "Allowances": {
+        "description": "The roles a role may act on.",
+        "properties": {
+          "grant": {
+            "default": [],
+            "description": "Those it may grant.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "override": {
+            "default": [],
+            "description": "Those whose permissions it may override.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "view_as": {
+            "default": [],
+            "description": "Those it may see a scope as.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "grant",
+          "override",
+          "view_as"
+        ],
+        "type": "object"
+      },
       "Applied": {
         "description": "The job that applies a template.",
         "properties": {
@@ -2526,6 +2567,21 @@
             "type": "string"
           },
           {
+            "const": "gone",
+            "description": "What was asked for existed and is no longer there, such as a package whose time ended.",
+            "type": "string"
+          },
+          {
+            "const": "too_large",
+            "description": "What was sent is larger than what is taken, or than the room left for it.",
+            "type": "string"
+          },
+          {
+            "const": "unsupported_type",
+            "description": "What was sent is of a type that is not taken.",
+            "type": "string"
+          },
+          {
             "const": "rate_limited",
             "description": "The caller sent too many requests.",
             "type": "string"
@@ -3990,6 +4046,13 @@
             "format": "uuid",
             "type": "string"
           },
+          "not_applicable": {
+            "description": "What of the package is left out, since the installation does not have what it needs.",
+            "items": {
+              "$ref": "#/components/schemas/NotApplicable"
+            },
+            "type": "array"
+          },
           "scope": {
             "description": "The scope it goes into.",
             "format": "uuid",
@@ -4001,6 +4064,7 @@
           "scope",
           "checksum",
           "differences",
+          "not_applicable",
           "applied_at"
         ],
         "type": "object"
@@ -5076,6 +5140,34 @@
           "prefix",
           "token",
           "expires_at"
+        ],
+        "type": "object"
+      },
+      "NotApplicable": {
+        "description": "A part of a package that is left out of an import, since it needs something the installation does not have, such as\na widget or an event of a module that is not installed.",
+        "properties": {
+          "key": {
+            "description": "The customisation, as differences name it.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PackageKind",
+            "description": "The kind of the customisation it belongs to."
+          },
+          "missing": {
+            "description": "The code of what the installation does not have.",
+            "type": "string"
+          },
+          "partial": {
+            "description": "Whether only that part is left out: the rest of the customisation is taken, as a page without one of its\nwidgets.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "missing",
+          "partial"
         ],
         "type": "object"
       },
@@ -7332,6 +7424,43 @@
         ],
         "type": "object"
       },
+      "RoleDifference": {
+        "description": "A permission whose value differs between a role and its template.",
+        "properties": {
+          "permission": {
+            "description": "The permission.",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role's value, if any."
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The template's value, if any."
+          }
+        },
+        "required": [
+          "permission",
+          "role",
+          "template"
+        ],
+        "type": "object"
+      },
       "RoleMember": {
         "description": "Someone who holds a role in a scope.",
         "properties": {
@@ -7396,6 +7525,10 @@
       "RoleView": {
         "description": "A role of a campus with the value it gives each permission.",
         "properties": {
+          "allowances": {
+            "$ref": "#/components/schemas/Allowances",
+            "description": "The roles it may act on."
+          },
           "id": {
             "description": "The role.",
             "format": "uuid",
@@ -7423,6 +7556,10 @@
             "description": "Its short name, unique in its campus.",
             "type": "string"
           },
+          "standard": {
+            "description": "Whether it is the role the campus has from its template, which stays.",
+            "type": "boolean"
+          },
           "template": {
             "description": "The template it was made from.",
             "type": "string"
@@ -7448,7 +7585,9 @@
           "second_factor_required",
           "version",
           "values",
-          "protected"
+          "protected",
+          "allowances",
+          "standard"
         ],
         "type": "object"
       },
@@ -9952,6 +10091,55 @@
       }
     },
     "/access/roles/{role}": {
+      "delete": {
+        "operationId": "delete_access_roles_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a role nobody holds that is not the one the campus has from its template (`If-Match` with its version)",
+        "tags": [
+          "access"
+        ]
+      },
       "get": {
         "operationId": "get_access_roles_role",
         "parameters": [
@@ -9995,6 +10183,222 @@
           }
         ],
         "summary": "A role with its values",
+        "tags": [
+          "access"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_access_roles_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What changes of a role; what is absent stays as it is.",
+                "properties": {
+                  "allowances": {
+                    "default": null,
+                    "description": "The roles it may act on, all of them.",
+                    "properties": {
+                      "grant": {
+                        "default": [],
+                        "description": "Those it may grant.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "override": {
+                        "default": [],
+                        "description": "Those whose permissions it may override.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "view_as": {
+                        "default": [],
+                        "description": "Those it may see a scope as.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "kinds": {
+                    "default": null,
+                    "description": "The kinds of scope where it may be granted; the grants there are stay.",
+                    "items": {
+                      "description": "The kinds of scope, in the order of the tree.",
+                      "oneOf": [
+                        {
+                          "const": "platform",
+                          "description": "The whole installation.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "tenant",
+                          "description": "One tenant of a multi-tenant installation.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "campus",
+                          "description": "One campus.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "category",
+                          "description": "A category of courses, possibly nested.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "course",
+                          "description": "A course.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "section",
+                          "description": "A section of a course, possibly nested.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "activity",
+                          "description": "An activity or material.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "widget",
+                          "description": "A widget shown in some scope.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "user",
+                          "description": "A person, hanging from their campus.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "second_factor_required": {
+                    "default": null,
+                    "description": "Whether whoever holds it must sign in with a second factor.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "short_name": {
+                    "default": null,
+                    "description": "Its short name, unique in its campus whatever its case.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "values": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "description": "The value a role gives a permission.",
+                          "oneOf": [
+                            {
+                              "const": "allow",
+                              "description": "The role allows it.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "deny",
+                              "description": "The role does not allow it here; a lower scope may allow it again.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "forbid",
+                              "description": "No role and no lower scope may allow it.",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "default": {},
+                    "description": "The value it gives each permission named; null takes the value away, so the role does not allow it.",
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change the name of a role, where it is granted, whom it may act on, its values or its second factor, all or nothing (`If-Match` with its version)",
         "tags": [
           "access"
         ]
@@ -10102,7 +10506,65 @@
             "token": []
           }
         ],
-        "summary": "Set the value a role gives a permission; null takes it away",
+        "summary": "Set the value a role gives a permission; null takes it away (`If-Match` with the version of the role)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/roles/{role}/reset": {
+      "post": {
+        "operationId": "post_access_roles_role_reset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Give a role back the values of the latest version of its template (`If-Match` with the version its differences were read of)",
         "tags": [
           "access"
         ]
@@ -10180,7 +10642,59 @@
             "token": []
           }
         ],
-        "summary": "Whether whoever holds a role must sign in with a second factor",
+        "summary": "Whether whoever holds a role must sign in with a second factor (`If-Match` with the version of the role)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/roles/{role}/template-differences": {
+      "get": {
+        "operationId": "get_access_roles_role_template_differences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleDifference"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a role gives that the latest version of its template does not, and the other way round, with the version of the role in `ETag`",
         "tags": [
           "access"
         ]
@@ -10365,6 +10879,15 @@
               "schema": {
                 "description": "A role to grant.",
                 "properties": {
+                  "from": {
+                    "default": null,
+                    "description": "From when it counts; from now when absent, and from when it did for who holds it already.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "principal": {
                     "description": "Who receives it.",
                     "format": "uuid",
@@ -10425,7 +10948,7 @@
             "token": []
           }
         ],
-        "summary": "Grant a role to a principal in a scope",
+        "summary": "Grant a role to a principal in a scope; whoever holds it there already keeps their grant, with the period this one says (200)",
         "tags": [
           "access"
         ]
@@ -10586,7 +11109,7 @@
             "token": []
           }
         ],
-        "summary": "Override the value of a permission for a role in a scope and below; null takes the override away",
+        "summary": "Override the value of a permission for a role in a scope and below; null takes the override away (`If-Match` with the version of the override, 0 when there is none)",
         "tags": [
           "access"
         ]
@@ -21072,6 +21595,70 @@
       }
     },
     "/customise/scopes/{scope}/flags/{code}": {
+      "delete": {
+        "operationId": "delete_customise_scopes_scope_flags_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flag"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take back the value a scope gave a feature, so it is the one above gives",
+        "tags": [
+          "customise"
+        ]
+      },
       "get": {
         "operationId": "get_customise_scopes_scope_flags_code",
         "parameters": [

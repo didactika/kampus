@@ -107,7 +107,7 @@ async fn the_roles_of_a_campus_are_read_created_and_changed_through_the_server()
             Method::PUT,
             &format!("/api/v1/access/roles/{role}/permissions/access.review"),
             Some(&admin),
-            &[],
+            &[("if-match", "\"1\"")],
             Some(json!({ "value": "forbid" })),
         )
         .await;
@@ -118,7 +118,7 @@ async fn the_roles_of_a_campus_are_read_created_and_changed_through_the_server()
             Method::PUT,
             &format!("/api/v1/access/roles/{role}/permissions/access.review"),
             Some(&admin),
-            &[],
+            &[("if-match", "\"2\"")],
             Some(json!({ "value": null })),
         )
         .await;
@@ -132,12 +132,89 @@ async fn the_roles_of_a_campus_are_read_created_and_changed_through_the_server()
             Method::PUT,
             &format!("/api/v1/access/roles/{role}/second-factor"),
             Some(&admin),
-            &[],
+            &[("if-match", "\"3\"")],
             Some(json!({ "required": true })),
         )
         .await;
     assert_eq!(factor.body["second_factor_required"], true, "{}", factor.body);
 
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_role_is_changed_reset_and_deleted_from_the_version_someone_read() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let campus = site.campus.to_string();
+    let created = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/access/scopes/{campus}/roles"),
+            Some(&admin),
+            &[],
+            Some(json!({ "short_name": "Assistant", "template": "teacher", "kinds": ["course"] })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(
+        (&created.body["short_name"], &created.body["standard"]),
+        (&json!("Assistant"), &json!(false))
+    );
+    let role = format!("/api/v1/access/roles/{}", created.body["id"].as_str().unwrap());
+    let change = json!({ "short_name": "Tutor", "values": { "access.grant.create": "deny" } });
+    let without = site
+        .call(Method::PATCH, &role, Some(&admin), &[], Some(change.clone()))
+        .await;
+    assert_eq!(
+        (without.status, without.code()),
+        (StatusCode::PRECONDITION_FAILED, "module.if_match_required")
+    );
+    let first = [("if-match", "\"1\"")];
+    let changed = site
+        .call(Method::PATCH, &role, Some(&admin), &first, Some(change.clone()))
+        .await;
+    assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
+    assert_eq!(
+        (&changed.body["short_name"], &changed.body["version"]),
+        (&json!("Tutor"), &json!(2))
+    );
+    let stale = site
+        .call(Method::PATCH, &role, Some(&admin), &first, Some(change))
+        .await;
+    assert_eq!(
+        (stale.status, stale.code()),
+        (StatusCode::PRECONDITION_FAILED, "access.role_changed")
+    );
+
+    let differences = site
+        .call(
+            Method::GET,
+            &format!("{role}/template-differences"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(
+        differences.body,
+        json!([{ "permission": "access.grant.create", "role": "deny", "template": "allow" }])
+    );
+    let reset = format!("{role}/reset");
+    let old = site.call(Method::POST, &reset, Some(&admin), &first, None).await;
+    assert_eq!(old.status, StatusCode::PRECONDITION_FAILED);
+    let second = [("if-match", "\"2\"")];
+    let done = site.call(Method::POST, &reset, Some(&admin), &second, None).await;
+    assert_eq!(
+        done.body["values"]["access.grant.create"], "allow",
+        "{}",
+        done.body
+    );
+
+    let third = [("if-match", "\"3\"")];
+    let deleted = site.call(Method::DELETE, &role, Some(&admin), &third, None).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.body);
+    let gone = site.call(Method::GET, &role, Some(&admin), &[], None).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
     site.drop().await;
 }
 
@@ -164,6 +241,21 @@ async fn a_scope_grants_overrides_and_explains_through_the_server() {
         .await;
     assert_eq!(granted.status, StatusCode::CREATED, "{}", granted.body);
     let grant = granted.body["id"].as_str().unwrap().to_owned();
+    let again = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/access/scopes/{campus}/grants"),
+            Some(&admin),
+            &[],
+            Some(json!({ "role": manager, "principal": principal, "until": "2100-01-01T00:00:00Z" })),
+        )
+        .await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(
+        again.body["id"],
+        grant.as_str(),
+        "the grant there was, with its new end"
+    );
     let grants = site
         .call(
             Method::GET,
@@ -189,11 +281,24 @@ async fn a_scope_grants_overrides_and_explains_through_the_server() {
             Method::PUT,
             &format!("/api/v1/access/scopes/{campus}/overrides/{manager}/access.review"),
             Some(&admin),
-            &[],
+            &[("if-match", "\"0\"")],
             Some(json!({ "value": "deny" })),
         )
         .await;
     assert_eq!(overridden.status, StatusCode::NO_CONTENT, "{}", overridden.body);
+    let stale = site
+        .call(
+            Method::PUT,
+            &format!("/api/v1/access/scopes/{campus}/overrides/{manager}/access.review"),
+            Some(&admin),
+            &[("if-match", "\"0\"")],
+            Some(json!({ "value": null })),
+        )
+        .await;
+    assert_eq!(
+        (stale.status, stale.code()),
+        (StatusCode::PRECONDITION_FAILED, "access.override_changed")
+    );
     let overrides = site
         .call(
             Method::GET,
@@ -289,7 +394,7 @@ async fn an_administrator_role_keeps_every_permission_its_template_allows() {
             Method::PUT,
             &format!("/api/v1/access/roles/{admin_role}/permissions/access.role.manage"),
             Some(&admin),
-            &[],
+            &[("if-match", "\"1\"")],
             Some(json!({ "value": "deny" })),
         )
         .await;

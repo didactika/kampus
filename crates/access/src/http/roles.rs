@@ -34,18 +34,22 @@
 
 //! The roles of a campus: what each gives every permission, and whether it asks for a second factor.
 
+use std::collections::BTreeMap;
+
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, put};
+use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_module::Operation;
-use kampus_module::http::{ApiResult, Body, id};
+use kampus_module::http::{ApiResult, Body, id, if_match, with_etag};
 use serde::Deserialize;
 
 use super::Shared;
 use crate::permissions::ROLE_MANAGE;
-use crate::{Acting, PermissionInfo, RoleId, RoleView, ScopeId, ScopeKind, Value};
+use crate::{
+    Access, Acting, PermissionInfo, RoleChange, RoleDifference, RoleId, RoleView, ScopeId, ScopeKind, Value,
+};
 
 /// The operations of roles.
 pub(super) const OPERATIONS: &[Operation] = &[
@@ -71,15 +75,36 @@ pub(super) const OPERATIONS: &[Operation] = &[
     .body::<NewRole>()
     .creates::<RoleView>(),
     Operation::get("/roles/{role}", "A role with its values").returns::<RoleView>(),
+    Operation::patch(
+        "/roles/{role}",
+        "Change the name of a role, where it is granted, whom it may act on, its values or its second factor, all or nothing (`If-Match` with its version)",
+    )
+    .body::<RoleChange>()
+    .returns::<RoleView>(),
+    Operation::delete(
+        "/roles/{role}",
+        "Delete a role nobody holds that is not the one the campus has from its template (`If-Match` with its version)",
+    )
+    .no_content(),
+    Operation::get(
+        "/roles/{role}/template-differences",
+        "What a role gives that the latest version of its template does not, and the other way round, with the version of the role in `ETag`",
+    )
+    .returns::<Vec<RoleDifference>>(),
+    Operation::post(
+        "/roles/{role}/reset",
+        "Give a role back the values of the latest version of its template (`If-Match` with the version its differences were read of)",
+    )
+    .returns::<RoleView>(),
     Operation::put(
         "/roles/{role}/permissions/{permission}",
-        "Set the value a role gives a permission; null takes it away",
+        "Set the value a role gives a permission; null takes it away (`If-Match` with the version of the role)",
     )
     .body::<RoleValue>()
     .returns::<RoleView>(),
     Operation::put(
         "/roles/{role}/second-factor",
-        "Whether whoever holds a role must sign in with a second factor",
+        "Whether whoever holds a role must sign in with a second factor (`If-Match` with the version of the role)",
     )
     .body::<SecondFactor>()
     .returns::<RoleView>(),
@@ -91,7 +116,9 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/scopes/{scope}/abilities", get(abilities))
         .route("/scopes/{scope}/permissions", get(permissions))
         .route("/scopes/{scope}/roles", get(roles).post(create))
-        .route("/roles/{role}", get(role))
+        .route("/roles/{role}", get(role).patch(change).delete(remove))
+        .route("/roles/{role}/template-differences", get(differences))
+        .route("/roles/{role}/reset", post(reset))
         .route("/roles/{role}/permissions/{permission}", put(set_value))
         .route("/roles/{role}/second-factor", put(second_factor))
 }
@@ -155,7 +182,9 @@ async fn create(
     let role = access
         .create_role(actor, campus, body.short_name.trim(), &body.template, &body.kinds)
         .await?;
-    Ok((StatusCode::CREATED, Json(access.role(&acting, role).await?)).into_response())
+    let role = access.role(&acting, role).await?;
+    let version = role.version;
+    Ok(with_etag((StatusCode::CREATED, Json(role)), version))
 }
 
 /// A role.
@@ -164,7 +193,86 @@ async fn role(
     Extension(acting): Extension<Acting>,
     Path(role): Path<String>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.access()?.role(&acting, id(&role)?).await?).into_response())
+    answer(shared.access()?, &acting, id(&role)?).await
+}
+
+/// A role with its version in `ETag`.
+async fn answer(access: &Access, acting: &Acting, role: RoleId) -> ApiResult<Response> {
+    let role = access.role(acting, role).await?;
+    let version = role.version;
+    Ok(with_etag(Json(role), version))
+}
+
+/// Makes a change of a role of the version the request names, and answers the role.
+async fn change_and_answer(
+    shared: &Shared,
+    acting: &Acting,
+    role: RoleId,
+    headers: &HeaderMap,
+    change: &RoleChange,
+) -> ApiResult<Response> {
+    let expected = Some(if_match(headers)?);
+    let access = shared.access()?;
+    let actor = access
+        .acting(acting, ROLE_MANAGE, access.campus_of_role(role).await?)
+        .await?;
+    access.change_role(actor, role, expected, change).await?;
+    answer(access, acting, role).await
+}
+
+/// Changes a role.
+async fn change(
+    State(shared): State<Shared>,
+    Extension(acting): Extension<Acting>,
+    Path(role): Path<String>,
+    headers: HeaderMap,
+    Body(change): Body<RoleChange>,
+) -> ApiResult<Response> {
+    change_and_answer(&shared, &acting, id(&role)?, &headers, &change).await
+}
+
+/// Deletes a role nobody holds.
+async fn remove(
+    State(shared): State<Shared>,
+    Extension(acting): Extension<Acting>,
+    Path(role): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult<StatusCode> {
+    let role: RoleId = id(&role)?;
+    let expected = Some(if_match(&headers)?);
+    let access = shared.access()?;
+    let actor = access
+        .acting(&acting, ROLE_MANAGE, access.campus_of_role(role).await?)
+        .await?;
+    access.delete_role(actor, role, expected).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// What differs between a role and its template.
+async fn differences(
+    State(shared): State<Shared>,
+    Extension(acting): Extension<Acting>,
+    Path(role): Path<String>,
+) -> ApiResult<Response> {
+    let (version, found) = shared.access()?.role_differences(&acting, id(&role)?).await?;
+    Ok(with_etag(Json(found), version))
+}
+
+/// Gives a role back the values of its template.
+async fn reset(
+    State(shared): State<Shared>,
+    Extension(acting): Extension<Acting>,
+    Path(role): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
+    let role: RoleId = id(&role)?;
+    let expected = Some(if_match(&headers)?);
+    let access = shared.access()?;
+    let actor = access
+        .acting(&acting, ROLE_MANAGE, access.campus_of_role(role).await?)
+        .await?;
+    access.reset_to_template(actor, role, expected, true).await?;
+    answer(access, &acting, role).await
 }
 
 /// Sets the value a role gives a permission.
@@ -172,17 +280,14 @@ async fn set_value(
     State(shared): State<Shared>,
     Extension(acting): Extension<Acting>,
     Path((role, permission)): Path<(String, String)>,
+    headers: HeaderMap,
     Body(body): Body<RoleValue>,
 ) -> ApiResult<Response> {
-    let role: RoleId = id(&role)?;
-    let access = shared.access()?;
-    let actor = access
-        .acting(&acting, ROLE_MANAGE, access.campus_of_role(role).await?)
-        .await?;
-    access
-        .set_role_value(actor, role, &permission, body.value)
-        .await?;
-    Ok(Json(access.role(&acting, role).await?).into_response())
+    let change = RoleChange {
+        values: BTreeMap::from([(permission, body.value)]),
+        ..RoleChange::default()
+    };
+    change_and_answer(&shared, &acting, id(&role)?, &headers, &change).await
 }
 
 /// Sets whether a role asks for a second factor.
@@ -190,15 +295,14 @@ async fn second_factor(
     State(shared): State<Shared>,
     Extension(acting): Extension<Acting>,
     Path(role): Path<String>,
+    headers: HeaderMap,
     Body(body): Body<SecondFactor>,
 ) -> ApiResult<Response> {
-    let role: RoleId = id(&role)?;
-    let access = shared.access()?;
-    let actor = access
-        .acting(&acting, ROLE_MANAGE, access.campus_of_role(role).await?)
-        .await?;
-    access.set_role_second_factor(actor, role, body.required).await?;
-    Ok(Json(access.role(&acting, role).await?).into_response())
+    let change = RoleChange {
+        second_factor_required: Some(body.required),
+        ..RoleChange::default()
+    };
+    change_and_answer(&shared, &acting, id(&role)?, &headers, &change).await
 }
 
 /// What the caller may do in a scope.

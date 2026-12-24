@@ -117,6 +117,8 @@ export type RoleView = Schema<"RoleView">;
 
 /** A declared permission. */
 export type PermissionInfo = Schema<"PermissionInfo">;
+/** A permission whose value differs between a role and its template. */
+export type RoleDifference = Schema<"RoleDifference">;
 
 /** A role granted in a scope. */
 export type GrantView = Schema<"GrantView">;

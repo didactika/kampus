@@ -55,7 +55,7 @@ import { useMemo, useState } from "react";
 
 import { Icon, ScrollRegion, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useAction } from "../../shell/useAction";
@@ -78,8 +78,13 @@ export interface PermissionMatrixProps {
 /** `<PermissionMatrix roles={roles} permissions={permissions} />` */
 export function PermissionMatrix({ roles: initial, permissions }: PermissionMatrixProps) {
   const { t } = useI18n();
-  const { busy, run } = useAction();
-  const [roles, setRoles] = useState(initial);
+  const { busy, run } = useAction({ stale: t("admin.roles.conflict") });
+  // What the API answered of each role changed here, until the page is read again and brings a later one.
+  const [changed, setChanged] = useState<Readonly<Record<string, RoleView>>>({});
+  const roles = initial.map((role) => {
+    const later = changed[role.id];
+    return later && later.version > role.version ? later : role;
+  });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -93,17 +98,17 @@ export function PermissionMatrix({ roles: initial, permissions }: PermissionMatr
     return [...byModule.entries()];
   }, [permissions, query, t]);
 
-  const replace = (role: RoleView) => setRoles((current) => current.map((r) => (r.id === role.id ? role : r)));
+  const replace = (role: RoleView) => setChanged((current) => ({ ...current, [role.id]: role }));
 
   function choose(value: Choice) {
     if (!open) return;
     const { role, permission } = open;
     setOpen(null);
-    void run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/permissions/${encodeURIComponent(permission)}`, { method: "PUT", body: { value: value === "none" ? null : value } })), { done: t("admin.roles.saved") });
+    void run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/permissions/${encodeURIComponent(permission)}`, { method: "PUT", headers: versioned(role.version), body: { value: value === "none" ? null : value } })), { done: t("admin.roles.saved") });
   }
 
   const factor = (role: RoleView) =>
-    run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required: !role.second_factor_required } })), { done: t("admin.roles.saved") });
+    run(async () => replace(await browserApi<RoleView>(`/access/roles/${role.id}/second-factor`, { method: "PUT", headers: versioned(role.version), body: { required: !role.second_factor_required } })), { done: t("admin.roles.saved") });
 
   const sticky = { position: "sticky", insetInlineStart: 0, zIndex: 1, bgcolor: "background.paper" } as const;
   const current: Choice = open ? ((open.role.values[open.permission] as Choice | undefined) ?? "none") : "none";

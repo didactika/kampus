@@ -45,6 +45,15 @@ use crate::service::history::Told;
 use crate::service::role::principal;
 use crate::{Access, Actor, AllowanceKind, GrantId, PrincipalId, RoleId, ScopeId, sql};
 
+/// What giving a role answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Granted {
+    /// The grant that holds.
+    pub id: GrantId,
+    /// Whether it is a new one, and not one there was.
+    pub created: bool,
+}
+
 /// Who a new grant comes from.
 enum Origin<'a> {
     /// A person, with the permission and the allowance.
@@ -54,12 +63,14 @@ enum Origin<'a> {
 }
 
 impl Access {
-    /// Grants a role to a principal in a scope, from now until `until`.
+    /// Grants a role to a principal in a scope, from now until `until`. Who already holds it there by hand keeps
+    /// their grant, which ends when this one says; one that ended gives way to a new one.
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `access.grant.create` or an allowance for the role, `validation` when
-    /// the role cannot be granted in this kind of scope, `conflict` for an existing manual grant.
+    /// `permission_denied` without `access.grant.create` or an allowance for the role, `validation` when the role
+    /// cannot be granted in this kind of scope, for an end that is not to come and for an unknown principal,
+    /// `conflict` when nobody could manage access in the campus once it ends.
     pub async fn grant(
         &self,
         actor: &Actor,
@@ -68,8 +79,31 @@ impl Access {
         to: PrincipalId,
         until: Option<Timestamp>,
     ) -> Result<GrantId> {
-        self.insert_grant(Origin::Manual(actor), role, scope, to, until)
+        self.give(actor, role, scope, to, (None, until))
             .await
+            .map(|granted| granted.id)
+    }
+
+    /// As [`Access::grant`], from `from` when it says (the start of the grant there is, or now, when absent), and says
+    /// whether the grant is a new one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::grant`].
+    pub async fn give(
+        &self,
+        actor: &Actor,
+        role: RoleId,
+        scope: ScopeId,
+        to: PrincipalId,
+        (from, until): (Option<Timestamp>, Option<Timestamp>),
+    ) -> Result<Granted> {
+        let mut tx = self.db.begin().await?;
+        let granted = self
+            .insert_grant_in(&mut tx, Origin::Manual(actor), role, scope, to, (from, until))
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(granted)
     }
 
     /// Grants a role on behalf of a module, which owns the grant and is the only one to remove it.
@@ -85,8 +119,12 @@ impl Access {
         to: PrincipalId,
         until: Option<Timestamp>,
     ) -> Result<GrantId> {
-        self.insert_grant(Origin::Module(module), role, scope, to, until)
-            .await
+        let mut tx = self.db.begin().await?;
+        let id = self
+            .grant_for_module_in(&mut tx, module, role, scope, to, until)
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(id)
     }
 
     /// Grants a role on behalf of a module inside the caller's transaction, so the grant comes and goes
@@ -106,6 +144,7 @@ impl Access {
     ) -> Result<GrantId> {
         self.insert_grant_in(conn, Origin::Module(module), role, scope, to, (None, until))
             .await
+            .map(|granted| granted.id)
     }
 
     /// Grants a role on behalf of a module inside the caller's transaction, valid from `from` (now when
@@ -127,6 +166,7 @@ impl Access {
     ) -> Result<GrantId> {
         self.insert_grant_in(conn, Origin::Module(module), role, scope, to, (from, until))
             .await
+            .map(|granted| granted.id)
     }
 
     /// The role of a campus made from a template, the oldest when there are several.
@@ -153,23 +193,6 @@ impl Access {
         .map_err(kampus_db::classify)?
         .map(RoleId::from_uuid)
         .ok_or_else(|| Error::not_found("access.role_not_found").with_param("template", template))
-    }
-
-    /// Inserts a grant after its checks.
-    async fn insert_grant(
-        &self,
-        origin: Origin<'_>,
-        role: RoleId,
-        scope: ScopeId,
-        to: PrincipalId,
-        until: Option<Timestamp>,
-    ) -> Result<GrantId> {
-        let mut tx = self.db.begin().await?;
-        let id = self
-            .insert_grant_in(&mut tx, origin, role, scope, to, (None, until))
-            .await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(id)
     }
 
     /// Fails unless a role may be granted in a scope: in its kind, and in a scope of the campus of the role.
@@ -208,7 +231,7 @@ impl Access {
     }
 
     /// Inserts a grant after its checks, inside the caller's transaction, valid from the first instant of the
-    /// period (now when absent) until its second.
+    /// period (now when absent) until its second. A manual one there is already stays, with the end of the new one.
     async fn insert_grant_in(
         &self,
         tx: &mut PgConnection,
@@ -217,7 +240,7 @@ impl Access {
         scope: ScopeId,
         to: PrincipalId,
         (from, until): (Option<Timestamp>, Option<Timestamp>),
-    ) -> Result<GrantId> {
+    ) -> Result<Granted> {
         let (origin_text, module, by) = match origin {
             Origin::Manual(actor) => {
                 self.require_with_allowance(&mut *tx, actor, GRANT_CREATE, scope, role, AllowanceKind::Grant)
@@ -227,11 +250,27 @@ impl Access {
             Origin::Module(module) => ("module", Some(module), None),
         };
         self.require_assignable_in(&mut *tx, role, scope).await?;
-        let id = GrantId::generate();
+        let asked = (from, until);
         let from = from.unwrap_or_else(|| self.now());
-        sqlx::query(sql(format!(
+        if until.is_some_and(|until| until <= from) {
+            return Err(Error::validation(
+                "access.grant_period",
+                vec![FieldError::new("until", "after_from")],
+            ));
+        }
+        if module.is_none()
+            && let Some(there) = self.renew_grant_in(&mut *tx, by, role, scope, to, asked).await?
+        {
+            return Ok(Granted {
+                id: there,
+                created: false,
+            });
+        }
+        let id = GrantId::generate();
+        let inserted = sqlx::query(sql(format!(
             "insert into {} (id, role_id, scope_id, principal_id, origin, origin_module, valid_from, valid_until, granted_by)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             on conflict (role_id, scope_id, principal_id) where origin = 'manual' do nothing",
             self.table("grant")
         )))
         .bind(id.as_uuid())
@@ -245,7 +284,16 @@ impl Access {
         .bind(by.map(|b| b.as_uuid()))
         .execute(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
+        .map_err(|error| ungrantable(kampus_db::classify(error)))?
+        .rows_affected();
+        if inserted == 0 {
+            // Someone else gave the same role at the same time: theirs is there now.
+            return self
+                .renew_grant_in(&mut *tx, by, role, scope, to, asked)
+                .await?
+                .map(|id| Granted { id, created: false })
+                .ok_or_else(|| Error::unavailable("access.grant_changing"));
+        }
         let after =
             json!({ "role": role, "scope": scope, "principal": to, "origin": origin_text, "module": module });
         self.record(&mut *tx, by, "grant", &id.to_string(), None, Some(after))
@@ -261,7 +309,7 @@ impl Access {
             }),
         };
         self.tell(&mut *tx, told).await?;
-        Ok(id)
+        Ok(Granted { id, created: true })
     }
 
     /// Removes a manual grant: needs `access.grant.delete`; grants owned by a module are removed only by
@@ -453,5 +501,28 @@ impl Access {
         } else {
             Err(Error::permission_denied("access.no_allowance").with_param("kind", kind.as_str()))
         }
+    }
+}
+
+/// What is wrong with a grant whose role, scope or principal was not there when it was written.
+fn ungrantable(error: Error) -> Error {
+    if error.code() != "db.foreign_key_violation" {
+        return error;
+    }
+    let of = |column: &str| {
+        error
+            .params()
+            .iter()
+            .any(|(name, value)| name == "constraint" && value.contains(column))
+    };
+    if of("role_id") {
+        Error::not_found("access.role_not_found")
+    } else if of("scope_id") {
+        Error::not_found("access.scope_not_found")
+    } else {
+        Error::validation(
+            "access.principal_unknown",
+            vec![FieldError::new("principal", "exists")],
+        )
     }
 }

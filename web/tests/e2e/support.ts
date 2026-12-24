@@ -76,7 +76,7 @@ export async function read<T>(page: Page, path: string): Promise<T> {
 }
 
 /** Changes something through the API as the person signed in, failing with what the server says. */
-export async function change<T = unknown>(page: Page, method: "POST" | "PUT" | "DELETE", path: string, data?: unknown, headers: Readonly<Record<string, string>> = {}): Promise<T> {
+export async function change<T = unknown>(page: Page, method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, data?: unknown, headers: Readonly<Record<string, string>> = {}): Promise<T> {
   const answer = await page.request.fetch(`/api/v1${path}`, { method, headers: { ...CHANGE, ...headers }, ...(data === undefined ? {} : { data }) });
   const body = await answer.text();
   expect(answer.ok(), `${method} ${path} answers ${answer.status()}: ${body}`).toBe(true);

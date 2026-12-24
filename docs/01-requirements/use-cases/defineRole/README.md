@@ -57,7 +57,8 @@ Every role comes from a versioned template. New versions of Kampus may bring new
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
 | A1 | 4 | The role changed after the preview | `precondition_failed`; preview again | Failure |
-| A2 | 1 | The actor deletes a role with grants | `conflict`: grants must be removed first | Failure |
+| A2 | 1 | The actor deletes a role that people hold, or will | `conflict`: grants must be removed first. Those that ended go with the role: their history is kept, and nobody loses anything | Failure |
+| A3 | 1 | The actor deletes a role a way into a course or the approval of a course uses, or the one the campus has from a template | `conflict`, with what uses it | Failure |
 
 ## Business rules
 

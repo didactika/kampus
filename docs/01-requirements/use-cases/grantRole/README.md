@@ -56,7 +56,7 @@ Roles reach people manually, through this use case, or through modules that own 
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 3 | The same manual grant already exists | Returns the existing grant (unique constraint, idempotent) | Success |
+| A1 | 3 | The person already holds the role there by hand | Returns the grant there is, with the period asked for when it is another one (recorded and told); a grant that had ended does not count, and a new one is created | Success |
 | A2 | 2 | The role is not assignable here or not allowed for the actor | `permission_denied` with the reason | Failure |
 | A3 | 3 | The actor removes a grant instead | Manual grants only; a module grant answers `conflict` (RN-016) | Success or failure |
 

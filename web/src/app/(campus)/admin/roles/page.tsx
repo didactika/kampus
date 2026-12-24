@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
 import type { PermissionInfo, RoleView } from "../../../../api/types";
+import { NewRole } from "../../../../features/admin/roles/NewRole";
 import { PermissionMatrix } from "../../../../features/admin/roles/PermissionMatrix";
 import { EmptyState } from "../../../../features/shell/EmptyState";
 import { PageHeader } from "../../../../features/shell/PageHeader";
@@ -58,18 +59,17 @@ export default async function RolesPage() {
     optional<RoleView[] | null>(`/access/scopes/${campus}/roles`, null),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
   ]);
-  const header = <PageHeader title={t("admin.page.roles")} lead={t("admin.page.roles.lead")} />;
   if (!roles) {
     return (
       <>
-        {header}
+        <PageHeader title={t("admin.page.roles")} lead={t("admin.page.roles.lead")} />
         <EmptyState icon="shield" message={t("admin.roles.empty")} />
       </>
     );
   }
   return (
     <>
-      {header}
+      <PageHeader title={t("admin.page.roles")} lead={t("admin.page.roles.lead")} actions={<NewRole campus={campus} roles={roles} />} />
       <PermissionMatrix roles={roles} permissions={permissions} />
     </>
   );

@@ -80,10 +80,12 @@ export type paths = {
         get: operations["get_access_roles_role"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a role nobody holds that is not the one the campus has from its template (`If-Match` with its version) */
+        delete: operations["delete_access_roles_role"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change the name of a role, where it is granted, whom it may act on, its values or its second factor, all or nothing (`If-Match` with its version) */
+        patch: operations["patch_access_roles_role"];
         trace?: never;
     };
     "/access/roles/{role}/permissions/{permission}": {
@@ -94,9 +96,26 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Set the value a role gives a permission; null takes it away */
+        /** Set the value a role gives a permission; null takes it away (`If-Match` with the version of the role) */
         put: operations["put_access_roles_role_permissions_permission"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/roles/{role}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a role back the values of the latest version of its template (`If-Match` with the version its differences were read of) */
+        post: operations["post_access_roles_role_reset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -111,8 +130,25 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Whether whoever holds a role must sign in with a second factor */
+        /** Whether whoever holds a role must sign in with a second factor (`If-Match` with the version of the role) */
         put: operations["put_access_roles_role_second_factor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/roles/{role}/template-differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a role gives that the latest version of its template does not, and the other way round, with the version of the role in `ETag` */
+        get: operations["get_access_roles_role_template_differences"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -164,7 +200,7 @@ export type paths = {
         /** The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`) */
         get: operations["get_access_scopes_scope_grants"];
         put?: never;
-        /** Grant a role to a principal in a scope */
+        /** Grant a role to a principal in a scope; whoever holds it there already keeps their grant, with the period this one says (200) */
         post: operations["post_access_scopes_scope_grants"];
         delete?: never;
         options?: never;
@@ -197,7 +233,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Override the value of a permission for a role in a scope and below; null takes the override away */
+        /** Override the value of a permission for a role in a scope and below; null takes the override away (`If-Match` with the version of the override, 0 when there is none) */
         put: operations["put_access_scopes_scope_overrides_role_permission"];
         post?: never;
         delete?: never;
@@ -1636,7 +1672,8 @@ export type paths = {
         /** Turn a feature of a scope on or off, and lock it */
         put: operations["put_customise_scopes_scope_flags_code"];
         post?: never;
-        delete?: never;
+        /** Take back the value a scope gave a feature, so it is the one above gives */
+        delete: operations["delete_customise_scopes_scope_flags_code"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5090,6 +5127,24 @@ export type components = {
             /** @description What happens in the window, in order: their own entries and those of the calendars they follow. */
             items: components["schemas"]["Item"][];
         };
+        /** @description The roles a role may act on. */
+        Allowances: {
+            /**
+             * @description Those it may grant.
+             * @default []
+             */
+            grant: string[];
+            /**
+             * @description Those whose permissions it may override.
+             * @default []
+             */
+            override: string[];
+            /**
+             * @description Those it may see a scope as.
+             * @default []
+             */
+            view_as: string[];
+        };
         /** @description The job that applies a template. */
         Applied: {
             /**
@@ -6015,7 +6070,7 @@ export type components = {
             text: string | null;
         };
         /** @description The kind of an error, which decides how every client handles it. */
-        ErrorKind: "not_found" | "unauthenticated" | "permission_denied" | "validation" | "conflict" | "precondition_failed" | "rate_limited" | "unavailable" | "internal";
+        ErrorKind: "not_found" | "unauthenticated" | "permission_denied" | "validation" | "conflict" | "precondition_failed" | "gone" | "too_large" | "unsupported_type" | "rate_limited" | "unavailable" | "internal";
         /** @description An exception of a course module. */
         Exception: {
             /**
@@ -6691,6 +6746,8 @@ export type components = {
              * @description The import.
              */
             id: string;
+            /** @description What of the package is left out, since the installation does not have what it needs. */
+            not_applicable: components["schemas"]["NotApplicable"][];
             /**
              * Format: uuid
              * @description The scope it goes into.
@@ -7157,6 +7214,23 @@ export type components = {
             prefix: string;
             /** @description The secret to give to the integration. */
             token: string;
+        };
+        /**
+         * @description A part of a package that is left out of an import, since it needs something the installation does not have, such as
+         *     a widget or an event of a module that is not installed.
+         */
+        NotApplicable: {
+            /** @description The customisation, as differences name it. */
+            key: string;
+            /** @description The kind of the customisation it belongs to. */
+            kind: components["schemas"]["PackageKind"];
+            /** @description The code of what the installation does not have. */
+            missing: string;
+            /**
+             * @description Whether only that part is left out: the rest of the customisation is taken, as a page without one of its
+             *     widgets.
+             */
+            partial: boolean;
         };
         /** @description One notification to one person. */
         Notification: {
@@ -8149,6 +8223,15 @@ export type components = {
              */
             within: string | null;
         };
+        /** @description A permission whose value differs between a role and its template. */
+        RoleDifference: {
+            /** @description The permission. */
+            permission: string;
+            /** @description The role's value, if any. */
+            role: components["schemas"]["Value"] | null;
+            /** @description The template's value, if any. */
+            template: components["schemas"]["Value"] | null;
+        };
         /** @description Someone who holds a role in a scope. */
         RoleMember: {
             /**
@@ -8182,6 +8265,8 @@ export type components = {
         };
         /** @description A role of a campus with the value it gives each permission. */
         RoleView: {
+            /** @description The roles it may act on. */
+            allowances: components["schemas"]["Allowances"];
             /**
              * Format: uuid
              * @description The role.
@@ -8195,6 +8280,8 @@ export type components = {
             second_factor_required: boolean;
             /** @description Its short name, unique in its campus. */
             short_name: string;
+            /** @description Whether it is the role the campus has from its template, which stays. */
+            standard: boolean;
             /** @description The template it was made from. */
             template: string;
             /** @description The value it gives each permission it names; a permission it does not name is not allowed. */
@@ -9326,6 +9413,120 @@ export interface operations {
             };
         };
     };
+    delete_access_roles_role: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_access_roles_role: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The roles it may act on, all of them.
+                     * @default null
+                     */
+                    allowances?: {
+                        /**
+                         * @description Those it may grant.
+                         * @default []
+                         */
+                        grant?: string[];
+                        /**
+                         * @description Those whose permissions it may override.
+                         * @default []
+                         */
+                        override?: string[];
+                        /**
+                         * @description Those it may see a scope as.
+                         * @default []
+                         */
+                        view_as?: string[];
+                    } | null;
+                    /**
+                     * @description The kinds of scope where it may be granted; the grants there are stay.
+                     * @default null
+                     */
+                    kinds?: ("platform" | "tenant" | "campus" | "category" | "course" | "section" | "activity" | "widget" | "user")[] | null;
+                    /**
+                     * @description Whether whoever holds it must sign in with a second factor.
+                     * @default null
+                     */
+                    second_factor_required?: boolean | null;
+                    /**
+                     * @description Its short name, unique in its campus whatever its case.
+                     * @default null
+                     */
+                    short_name?: string | null;
+                    /**
+                     * @description The value it gives each permission named; null takes the value away, so the role does not allow it.
+                     * @default {}
+                     */
+                    values?: {
+                        [key: string]: ("allow" | "deny" | "forbid") | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     put_access_roles_role_permissions_permission: {
         parameters: {
             query?: never;
@@ -9350,6 +9551,40 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_access_roles_role_reset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {
@@ -9399,6 +9634,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleView"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_access_roles_role_template_differences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDifference"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -9520,6 +9786,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description From when it counts; from now when absent, and from when it did for who holds it already.
+                     * @default null
+                     */
+                    from?: string | null;
                     /**
                      * Format: uuid
                      * @description Who receives it.
@@ -15266,6 +15538,41 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flag"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_customise_scopes_scope_flags_code: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {

@@ -48,7 +48,7 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 | RN-012 | A permission is meaningful only in scopes of its lowest kind and above; overriding it below that kind is refused. |
 | RN-013 | Granting a role needs `access.grant.create` in the scope and an allowance from one of the actor's roles to grant that role; the role must be assignable in that scope kind. |
 | RN-014 | Overriding needs `access.override.update` and an allowance to override that role; a permission with risks needs `access.override.risky` as well. |
-| RN-015 | Setting a value to inherit deletes the override; every change to grants, overrides and roles is recorded with who, when and the previous value. |
+| RN-015 | A change of a role or an override names the version it was read at and is refused when it is another one; a version never comes back. Setting a value to inherit deletes the override; every change to grants, overrides and roles is recorded with who, when and the previous value. |
 | RN-016 | A grant made by a module (an enrolment, a system group sync) is owned by that module: only the module removes it, through its own link to the grant; manual grants are removed by people with `access.grant.delete`. |
 | RN-017 | A role is created from a template version; resetting a role to its template shows the differences first and applies them only when confirmed, and an unknown template is an error, never an empty role. |
 | RN-018 | "View as" needs `access.view_as` in the scope and an allowance for the target role. It is read-only, limited to the scope and its descendants, ends with the session or on request, and is recorded in the audit log (HL-014). |
@@ -59,16 +59,16 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 ## Main flows
 
 - **Check** `can(context, permission, scope)` (UC-003): reject unknown permissions (RN-021) and inactive accounts (RN-010); apply the guest and frozen-scope limits (RN-009, RN-011); load the actor's active grants on the scope path with the values of their roles; compute each role's value bottom-up (RN-004); decide (RN-005, RN-006), within what the API token of the request carries (RN-033); optionally return the explanation (RN-019). A check takes two queries, and the same two check every scope a list asks for at once.
-- **Grant a role** (UC-001): check RN-013, insert the grant (unique per role, scope, user and origin), publish `access.grant_created`, invalidate the actor cache of that user.
+- **Grant a role** (UC-001): check RN-013, insert the grant (unique per role, scope, user and origin), publish `access.grant_created`, invalidate the actor cache of that user. Who holds the role there by hand already keeps their grant: with the period asked for if it is another one, which is recorded and told (`access.grant_updated`); one that had ended gives way to a new one.
 - **Override** (UC-002): check RN-014 and RN-012, upsert or delete the override (RN-015), publish `access.override_changed`, invalidate the cache of the scope subtree.
 - **Define a role** (UC-004): create from a template version, adjust values, set allowances and assignable kinds; reset with a preview (RN-017).
 - **View as** (UC-005): open a read-only overlay for one role in one scope (RN-018).
 
 ## Lifecycles
 
-- **Grant:** created (manual or by a module) → active between `valid_from` and `valid_until` → removed (by a person or its owning module) or expired. Expired grants stay as history.
+- **Grant:** created (manual or by a module) → active between `valid_from` and `valid_until` → removed (by a person or its owning module) or expired. A manual grant given again keeps its id and takes the new period. Expired grants stay until the role is given again or deleted; the history of changes keeps them for good.
 - **Scope:** created with its entity → moved (re-parented in the closure table, in one transaction) → frozen or unfrozen → deleted with its entity, deleting its overrides and grants by cascade.
-- **Role:** created from a template → edited → reset to a template version → deleted only when it has no grants.
+- **Role:** created from a template → edited → reset to a template version → deleted, when nobody holds it now or will, no module needs it (a way into a course, the approval of a course) and it is not the role the campus has from each template, which modules look for.
 
 ## Customisation (DEC-008)
 
@@ -84,7 +84,7 @@ Module `kampus-access` (level 1, [architecture](../03-design/architecture.md#mod
 | Kind | Items |
 | --- | --- |
 | Service API | `can`, `explain`, `require`, `filter_query` (list filtering), `grant`, `revoke`, `override`, `define_role`, `reset_role`, `view_as` |
-| Events | `access.scope_created`, `access.scope_moved`, `access.scope_frozen`, `access.scope_deleted`, `access.grant_created`, `access.grant_removed`, `access.override_changed`, `access.role_created`, `access.role_updated`, `access.view_as_started`, `access.view_as_ended`, each in the transaction of its change; all are audited but the first two and `access.scope_deleted`. A grant ends by itself at the `valid_until` its event says, and those of a deleted scope go with it: no other event tells either |
+| Events | `access.scope_created`, `access.scope_moved`, `access.scope_frozen`, `access.scope_deleted`, `access.grant_created`, `access.grant_updated`, `access.grant_removed`, `access.override_changed`, `access.role_created`, `access.role_updated`, `access.role_deleted`, `access.view_as_started`, `access.view_as_ended`, each in the transaction of its change; all are audited but the first two and `access.scope_deleted`. A grant ends by itself at the `valid_until` its event says, and those of a deleted scope go with it: no other event tells either |
 | API | [access.openapi.yaml](../03-design/api/access.openapi.yaml): scopes, roles, templates, grants, overrides, allowances, checks with explanation, view as |
 | Permissions | `access.grant.create`, `access.grant.delete`, `access.override.update`, `access.override.risky`, `access.role.manage`, `access.review`, `access.view_as`, `access.scope.freeze` |
 | Data | [access data model](../03-design/data-model/access.md) |

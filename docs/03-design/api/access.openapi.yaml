@@ -26,35 +26,38 @@ paths:
   /api/v1/access/scopes/{scope_id}/roles:
     get: { summary: 'Roles of the campus of a scope, with their values', parameters: [{ $ref: '#/components/parameters/ScopeId' }], responses: { '200': { description: The roles } } }
     post:
-      summary: Create a role from a template version
+      summary: Create a role from the latest version of a template, with the allowances the campus gives its own role of it
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/RoleInput' } } } }
-      responses: { '201': { description: Created } }
+      responses: { '201': { description: Created }, '409': { description: Another role has that name (access.role_name_taken) }, '422': { description: The name or the kinds do not do } }
   /api/v1/access/roles/{role_id}:
     get: { summary: 'A role with its values, allowances and assignable scope kinds', responses: { '200': { description: The role } } }
     patch:
-      summary: Change names, values, allowances or assignable kinds
+      summary: 'Change the name, values, allowances, assignable kinds or second factor, all or nothing'
       parameters: [{ $ref: '#/components/parameters/IfMatch' }]
-      responses: { '200': { description: Updated }, '412': { description: Stale version } }
-    delete: { summary: Delete a role without grants, responses: { '204': { description: Deleted }, '409': { description: The role still has grants } } }
+      responses: { '200': { description: Updated }, '409': { description: 'Another role has the name, an administrator may not lose the permission, or nobody could manage access' }, '412': { description: Stale version (access.role_changed) } }
+    delete:
+      summary: Delete a role nobody holds; the grants of it that ended go with it
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses: { '204': { description: Deleted }, '409': { description: 'Somebody holds it (access.role_has_grants), a module needs it (access.role_in_use) or the campus has it from its template (access.role_is_standard)' }, '412': { description: Stale version } }
   /api/v1/access/roles/{role_id}/permissions/{permission}:
-    put: { summary: 'Set the value a role gives a permission; null takes it away', responses: { '200': { description: The role } } }
+    put: { summary: 'Set the value a role gives a permission; null takes it away', parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: The role }, '412': { description: Stale version } } }
   /api/v1/access/roles/{role_id}/second-factor:
-    put: { summary: Whether whoever holds the role signs in with a second factor, responses: { '200': { description: The role } } }
-  /api/v1/access/roles/{role_id}/reset-preview:
-    post: { summary: Differences between the role and a template version (RN-017), responses: { '200': { description: The differences } } }
+    put: { summary: Whether whoever holds the role signs in with a second factor, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: The role }, '412': { description: Stale version } } }
+  /api/v1/access/roles/{role_id}/template-differences:
+    get: { summary: 'Differences between the role and the latest version of its template, with the version of the role in ETag (RN-017)', responses: { '200': { description: The differences } } }
   /api/v1/access/roles/{role_id}/reset:
-    post: { summary: Apply a previewed reset, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Reset } } }
+    post: { summary: Apply the differences that were read, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Reset }, '412': { description: The role changed after they were read } } }
   /api/v1/access/scopes/{scope_id}/grants:
     get:
       summary: Grants in a scope (optionally including inherited ones)
       parameters: [{ $ref: '#/components/parameters/ScopeId' }, { name: inherited, in: query, schema: { type: boolean } }]
       responses: { '200': { description: A page of grants } }
     post:
-      summary: Grant a role to a user in the scope (RN-013)
+      summary: 'Grant a role to a user in the scope, for a period (RN-013); whoever holds it there already keeps the grant, with this period'
       parameters: [{ $ref: '#/components/parameters/ScopeId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/GrantInput' } } } }
-      responses: { '201': { description: Granted }, '403': { description: Not allowed to grant this role } }
+      responses: { '200': { description: The grant there was }, '201': { description: Granted }, '403': { description: Not allowed to grant this role } }
   /api/v1/access/grants/{grant_id}:
     delete: { summary: Remove a manual grant (RN-016), responses: { '204': { description: Removed }, '409': { description: Owned by a module } } }
   /api/v1/access/scopes/{scope_id}/overrides:
@@ -62,8 +65,8 @@ paths:
   /api/v1/access/scopes/{scope_id}/overrides/{role_id}/{permission}:
     put:
       summary: 'Set or clear (inherit, with null) the override of a permission for a role in the scope (RN-014, RN-015)'
-      parameters: [{ $ref: '#/components/parameters/ScopeId' }]
-      responses: { '204': { description: Updated } }
+      parameters: [{ $ref: '#/components/parameters/ScopeId' }, { $ref: '#/components/parameters/IfMatch' }]
+      responses: { '204': { description: 'Updated; ETag is the version left, 0 when there is no override' }, '412': { description: 'Stale version (access.override_changed); 0 names no override' } }
   /api/v1/access/scopes/{scope_id}/explain:
     get:
       summary: 'Why a principal may or may not use a permission in the scope, with every role considered (RN-019)'
@@ -89,19 +92,19 @@ components:
         frozen: { type: boolean }
     RoleInput:
       type: object
-      required: [short_name, template_code, template_version]
+      required: [short_name, template, kinds]
       properties:
-        short_name: { type: string }
-        template_code: { type: string }
-        template_version: { type: integer }
+        short_name: { type: string, description: Its name as people read it }
+        template: { type: string }
+        kinds: { type: array, items: { type: string }, description: Where it is assigned }
     GrantInput:
       type: object
-      required: [role_id, user_id]
+      required: [role, principal]
       properties:
-        role_id: { type: string, format: uuid }
-        user_id: { type: string, format: uuid }
-        valid_from: { type: string, format: date-time }
-        valid_until: { type: [string, 'null'], format: date-time }
+        role: { type: string, format: uuid }
+        principal: { type: string, format: uuid }
+        from: { type: [string, 'null'], format: date-time }
+        until: { type: [string, 'null'], format: date-time }
     CheckInput:
       type: object
       required: [user_id, permissions]

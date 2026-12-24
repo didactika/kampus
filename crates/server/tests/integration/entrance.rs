@@ -418,11 +418,19 @@ async fn guests_read_a_course_open_to_them_and_leave_nothing_in_it() {
     );
 
     let allowed = format!(
-        "/access/scopes/{}/overrides/{}/courses.guest.view",
+        "/api/v1/access/scopes/{}/overrides/{}/courses.guest.view",
         site.campus, site.roles["guest"]
     );
-    site.done(&admin, Method::PUT, &allowed, Some(json!({ "value": "allow" })))
+    let opened = site
+        .call(
+            Method::PUT,
+            &allowed,
+            Some(&admin),
+            &[("if-match", "\"0\"")],
+            Some(json!({ "value": "allow" })),
+        )
         .await;
+    assert_eq!(opened.status, StatusCode::NO_CONTENT, "{}", opened.body);
     for path in &content {
         assert_eq!(site.reads(None, path).await, StatusCode::OK, "{path}");
     }

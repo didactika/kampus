@@ -49,6 +49,9 @@ use kampus_common::{ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
 use sqlx::Row;
 
+mod renewals;
+mod roles;
+
 /// Read a course and its content.
 const VIEW: &str = "courses.course.view";
 /// Change a course's settings; meaningful down to courses.
@@ -618,16 +621,6 @@ async fn granting_needs_the_permission_an_allowance_and_an_assignable_kind() {
         "access.role_not_assignable",
         "teachers are granted in courses and sections"
     );
-    let duplicate = w
-        .access
-        .grant(&w.teacher, w.roles["learner"], w.course, someone, None)
-        .await
-        .unwrap_err();
-    assert_eq!(
-        duplicate.code(),
-        "db.unique_violation",
-        "one manual grant per role, scope and person"
-    );
     w.drop().await;
 }
 
@@ -759,7 +752,11 @@ async fn roles_come_from_templates_and_reset_only_when_confirmed() {
         .set_role_value(&w.admin, tutor, EDIT, Some(Value::Deny))
         .await
         .unwrap();
-    let preview = w.access.reset_to_template(&w.admin, tutor, false).await.unwrap();
+    let preview = w
+        .access
+        .reset_to_template(&w.admin, tutor, None, false)
+        .await
+        .unwrap();
     assert_eq!(preview.len(), 1);
     assert_eq!(
         (preview[0].role, preview[0].template),
@@ -770,7 +767,10 @@ async fn roles_come_from_templates_and_reset_only_when_confirmed() {
         1,
         "a preview changes nothing"
     );
-    w.access.reset_to_template(&w.admin, tutor, true).await.unwrap();
+    w.access
+        .reset_to_template(&w.admin, tutor, None, true)
+        .await
+        .unwrap();
     assert_eq!(w.access.template_differences(tutor).await.unwrap().len(), 0);
     w.drop().await;
 }
@@ -1542,14 +1542,28 @@ async fn every_change_of_who_may_do_what_is_told_and_audited_with_it() {
         .unwrap();
     w.access.set_role_value(&w.admin, role, EDIT, None).await.unwrap();
     w.access
-        .set_allowance(&w.admin, role, learner, kampus_access::AllowanceKind::Grant, true)
+        .change_role(
+            &w.admin,
+            role,
+            None,
+            &kampus_access::RoleChange {
+                allowances: Some(kampus_access::Allowances {
+                    grant: BTreeSet::from([learner]),
+                    ..kampus_access::Allowances::default()
+                }),
+                ..kampus_access::RoleChange::default()
+            },
+        )
         .await
         .unwrap();
     w.access
         .set_role_second_factor(&w.admin, role, true)
         .await
         .unwrap();
-    w.access.reset_to_template(&w.admin, role, true).await.unwrap();
+    w.access
+        .reset_to_template(&w.admin, role, None, true)
+        .await
+        .unwrap();
     let session = w
         .access
         .start_view_as(id(w.admin), w.course, teacher)
@@ -1591,7 +1605,7 @@ async fn every_change_of_who_may_do_what_is_told_and_audited_with_it() {
         (&serde_json::Value::Null, &serde_json::json!("allow"))
     );
     let whats: Vec<_> = events[4..8].iter().map(|e| e.2["what"].clone()).collect();
-    assert_eq!(whats, ["permission", "allowance", "second_factor", "template"]);
+    assert_eq!(whats, ["permissions", "allowances", "second_factor", "template"]);
     w.drop().await;
 }
 

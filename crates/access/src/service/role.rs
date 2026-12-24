@@ -45,10 +45,11 @@ use sqlx::{PgConnection, Row};
 use crate::events::{ROLE_CREATED, ROLE_UPDATED};
 use crate::permissions::ROLE_MANAGE;
 use crate::service::history::Told;
+use crate::service::role_change::some_kinds;
 use crate::{Access, Actor, AllowanceKind, PrincipalId, RoleId, ScopeId, ScopeKind, Value, sql};
 
 /// A permission whose value differs between a role and its template.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RoleDifference {
     /// The permission.
     pub permission: String,
@@ -169,12 +170,13 @@ impl Access {
         Ok(roles)
     }
 
-    /// Creates a role of a campus from the latest version of a template.
+    /// Creates a role of a campus from the latest version of a template, with the values of the template and the
+    /// allowances the campus gives its own role of that template: whom it may act on, and who may act on it.
     ///
     /// # Errors
     ///
     /// `permission_denied` without `access.role.manage`, `not_found` for an unknown template, `conflict`
-    /// for a short name already used in the campus.
+    /// for a short name already used in the campus, `validation` for a name or kinds that do not do.
     pub async fn create_role(
         &self,
         actor: &Actor,
@@ -184,17 +186,13 @@ impl Access {
         kinds: &[ScopeKind],
     ) -> Result<RoleId> {
         self.require(actor, ROLE_MANAGE, campus).await?;
+        let kinds = some_kinds(kinds)?;
         let mut tx = self.db.begin().await?;
+        let short_name = self.free_role_name_in(&mut tx, campus, None, short_name).await?;
         let role = self
-            .insert_role(
-                &mut tx,
-                principal(actor),
-                campus,
-                &short_name.to_lowercase(),
-                template,
-                kinds,
-            )
+            .insert_role(&mut tx, principal(actor), campus, &short_name, template, &kinds)
             .await?;
+        self.copy_allowances_in(&mut tx, campus, role, template).await?;
         self.record(
             &mut tx,
             principal(actor),
@@ -292,118 +290,33 @@ impl Access {
         .map_err(kampus_db::classify)
     }
 
-    /// Gives a role a value for a permission, or removes its value with `None`; refused when it would
-    /// leave the campus without anyone able to manage access. Recorded.
-    ///
-    /// # Errors
-    ///
-    /// `permission_denied` without `access.role.manage`, `conflict` when it would leave the campus without anyone to manage it.
-    pub async fn set_role_value(
+    /// Gives a new role what the campus allows its own role of the same template: the roles it may grant, override and
+    /// view as, and the roles that may do so with it, itself included when that one may.
+    async fn copy_allowances_in(
         &self,
-        actor: &Actor,
+        conn: &mut PgConnection,
+        campus: ScopeId,
         role: RoleId,
-        permission: &str,
-        value: Option<Value>,
+        template: &str,
     ) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let campus = self.role_campus(&mut tx, role).await?;
-        if !self
-            .evaluate(&mut tx, actor, ROLE_MANAGE, campus, false)
-            .await?
-            .allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", ROLE_MANAGE));
+        let like = self.campus_role_in(&mut *conn, campus, template).await?;
+        if like == role {
+            return Ok(());
         }
-        if value != Some(Value::Allow) && self.protected_in(&mut tx, role, permission).await? {
-            return Err(Error::conflict("access.permission_protected")
-                .with_param("permission", permission.to_owned()));
-        }
-        let before = self.role_value(&mut tx, role, permission).await?;
-        let managed = self.managed_from(&mut tx, &[campus]).await?;
-        let table = self.table("role_permission");
-        match value {
-            Some(value) => sqlx::query(sql(format!(
-                "insert into {table} (role_id, permission_code, value) values ($1, $2, $3)
-                 on conflict (role_id, permission_code) do update set value = excluded.value"
-            )))
-            .bind(role.as_uuid())
-            .bind(permission)
-            .bind(value.as_str()),
-            None => sqlx::query(sql(format!(
-                "delete from {table} where role_id = $1 and permission_code = $2"
-            )))
-            .bind(role.as_uuid())
-            .bind(permission),
-        }
-        .execute(&mut *tx)
+        sqlx::query(sql(format!(
+            "insert into {allowance} (role_id, target_role_id, kind)
+             select $1, target_role_id, kind from {allowance} where role_id = $2
+             union select role_id, $1, kind from {allowance} where target_role_id = $2
+             union select $1, $1, kind from {allowance} where role_id = $2 and target_role_id = $2
+             on conflict do nothing",
+            allowance = self.table("role_allowance")
+        )))
+        .bind(role.as_uuid())
+        .bind(like.as_uuid())
+        .execute(conn)
         .await
-        .map_err(kampus_db::classify)?;
-        self.ensure_still_managed(&mut tx, &managed).await?;
-        let key = format!("{role}/{permission}");
-        self.record(
-            &mut tx,
-            principal(actor),
-            "role_permission",
-            &key,
-            before.map(|v| json!(v)),
-            value.map(|v| json!(v)),
-        )
-        .await?;
-        let changed = json!({ "permission": permission, "before": before, "value": value });
-        self.tell_role(&mut tx, actor, campus, role, "permission", changed)
-            .await?;
-        tx.commit().await.map_err(kampus_db::classify)
-    }
-
-    /// Lets one role grant, override or view as another, or stops it.
-    ///
-    /// # Errors
-    ///
-    /// `permission_denied` without `access.role.manage`.
-    pub async fn set_allowance(
-        &self,
-        actor: &Actor,
-        role: RoleId,
-        target: RoleId,
-        kind: AllowanceKind,
-        allowed: bool,
-    ) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let campus = self.role_campus(&mut tx, role).await?;
-        if !self
-            .evaluate(&mut tx, actor, ROLE_MANAGE, campus, false)
-            .await?
-            .allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", ROLE_MANAGE));
-        }
-        if allowed {
-            self.insert_allowance(&mut tx, role, target, kind).await?;
-        } else {
-            sqlx::query(sql(format!(
-                "delete from {} where role_id = $1 and target_role_id = $2 and kind = $3",
-                self.table("role_allowance")
-            )))
-            .bind(role.as_uuid())
-            .bind(target.as_uuid())
-            .bind(kind.as_str())
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
-        }
-        self.record(
-            &mut tx,
-            principal(actor),
-            "role_allowance",
-            &format!("{role}/{target}/{}", kind.as_str()),
-            None,
-            Some(json!(allowed)),
-        )
-        .await?;
-        let changed = json!({ "target": target, "kind": kind.as_str(), "value": allowed });
-        self.tell_role(&mut tx, actor, campus, role, "allowance", changed)
-            .await?;
-        tx.commit().await.map_err(kampus_db::classify)
+        .map(drop)
+        .map_err(kampus_db::classify)
     }
 
     /// The permissions whose value differs between a role and the latest version of its template.
@@ -414,48 +327,6 @@ impl Access {
     pub async fn template_differences(&self, role: RoleId) -> Result<Vec<RoleDifference>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.differences(&mut conn, role).await
-    }
-
-    /// Makes a role require a second factor from the people who hold it, or not; needs
-    /// `access.role.manage` in the role's campus. The change is recorded.
-    ///
-    /// # Errors
-    ///
-    /// `permission_denied` without the permission, `not_found` for an unknown role.
-    pub async fn set_role_second_factor(&self, actor: &Actor, role: RoleId, required: bool) -> Result<()> {
-        let mut tx = self.db.begin().await?;
-        let campus = self.role_campus(&mut tx, role).await?;
-        if !self
-            .evaluate(&mut tx, actor, ROLE_MANAGE, campus, false)
-            .await?
-            .allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", ROLE_MANAGE));
-        }
-        let before: bool = sqlx::query_scalar(sql(format!(
-            "update {} r set second_factor_required = $2, version = r.version + 1 from {} o
-             where r.id = $1 and o.id = r.id returning o.second_factor_required",
-            self.table("role"),
-            self.table("role")
-        )))
-        .bind(role.as_uuid())
-        .bind(required)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(kampus_db::classify)?;
-        self.record(
-            &mut tx,
-            principal(actor),
-            "role_second_factor",
-            &role.to_string(),
-            Some(json!({ "required": before })),
-            Some(json!({ "required": required })),
-        )
-        .await?;
-        let changed = json!({ "before": before, "value": required });
-        self.tell_role(&mut tx, actor, campus, role, "second_factor", changed)
-            .await?;
-        tx.commit().await.map_err(kampus_db::classify)
     }
 
     /// Whether a principal holds, now, a role that requires a second factor.
@@ -492,71 +363,8 @@ impl Access {
         .map_err(kampus_db::classify)
     }
 
-    /// Resets a role to the latest version of its template: without `confirm` it only shows the
-    /// differences; with it, it applies them.
-    ///
-    /// # Errors
-    ///
-    /// `permission_denied` without `access.role.manage`, `conflict` when it would leave the campus without anyone to manage it.
-    pub async fn reset_to_template(
-        &self,
-        actor: &Actor,
-        role: RoleId,
-        confirm: bool,
-    ) -> Result<Vec<RoleDifference>> {
-        let mut tx = self.db.begin().await?;
-        let campus = self.role_campus(&mut tx, role).await?;
-        if !self
-            .evaluate(&mut tx, actor, ROLE_MANAGE, campus, false)
-            .await?
-            .allowed
-        {
-            return Err(Error::permission_denied("access.denied").with_param("permission", ROLE_MANAGE));
-        }
-        let differences = self.differences(&mut tx, role).await?;
-        if !confirm {
-            return Ok(differences);
-        }
-        let managed = self.managed_from(&mut tx, &[campus]).await?;
-        let table = self.table("role_permission");
-        for difference in &differences {
-            match difference.template {
-                Some(value) => sqlx::query(sql(format!(
-                    "insert into {table} (role_id, permission_code, value) values ($1, $2, $3)
-                     on conflict (role_id, permission_code) do update set value = excluded.value"
-                )))
-                .bind(role.as_uuid())
-                .bind(&difference.permission)
-                .bind(value.as_str()),
-                None => sqlx::query(sql(format!(
-                    "delete from {table} where role_id = $1 and permission_code = $2"
-                )))
-                .bind(role.as_uuid())
-                .bind(&difference.permission),
-            }
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
-        }
-        self.ensure_still_managed(&mut tx, &managed).await?;
-        self.record(
-            &mut tx,
-            principal(actor),
-            "role",
-            &role.to_string(),
-            Some(json!(differences)),
-            Some(json!("reset to template")),
-        )
-        .await?;
-        let changed = json!({ "permissions": differences });
-        self.tell_role(&mut tx, actor, campus, role, "template", changed)
-            .await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
-        Ok(differences)
-    }
-
     /// Tells that a role changed: what of it, and how it was and is.
-    async fn tell_role(
+    pub(super) async fn tell_role(
         &self,
         conn: &mut PgConnection,
         actor: &Actor,
@@ -578,7 +386,11 @@ impl Access {
     }
 
     /// The differences between a role and its template, on a connection.
-    async fn differences(&self, conn: &mut PgConnection, role: RoleId) -> Result<Vec<RoleDifference>> {
+    pub(super) async fn differences(
+        &self,
+        conn: &mut PgConnection,
+        role: RoleId,
+    ) -> Result<Vec<RoleDifference>> {
         let rows = sqlx::query(sql(format!(
             "with latest as (
                  select t2.id from {role} r join {template} t on t.id = r.template_id
@@ -628,25 +440,6 @@ impl Access {
         .map_err(kampus_db::classify)?
         .map(ScopeId::from_uuid)
         .ok_or_else(|| Error::not_found("access.role_not_found"))
-    }
-
-    /// The role's own value for a permission.
-    async fn role_value(
-        &self,
-        conn: &mut PgConnection,
-        role: RoleId,
-        permission: &str,
-    ) -> Result<Option<Value>> {
-        let value: Option<String> = sqlx::query_scalar(sql(format!(
-            "select value from {} where role_id = $1 and permission_code = $2",
-            self.table("role_permission")
-        )))
-        .bind(role.as_uuid())
-        .bind(permission)
-        .fetch_optional(conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        value.map(|v| v.parse()).transpose()
     }
 }
 

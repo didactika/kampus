@@ -11,6 +11,6 @@ status: accepted
 - Decision:
   - A grant has `valid_from` and an optional `valid_until`; expired grants stop counting and stay as history.
   - A grant is manual or owned by a module; a module owns its grants through its own link table (it is higher in the ranking) and is the only one that removes them.
-  - Manual grants are unique per role, scope and person; module grants are unique through their link.
+  - Manual grants are unique per role, scope and person; module grants are unique through their link. Giving a role by hand to who holds it is not an error: the grant there is takes the period asked for, and one that had ended gives way to a new one, so a term is extended or closed in one step and an old grant never blocks another. Every period it had is in the history of changes.
 - Consequences: Temporary roles end on time without anyone remembering; removing an enrolment never removes a role a person was given by hand; no polymorphic owner column.
 - Affected artifacts: `crates/access`, `crates/enrol`, `crates/users`.
