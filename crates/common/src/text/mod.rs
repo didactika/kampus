@@ -37,6 +37,7 @@
 //! of [`content`], which contains this one.
 
 pub mod content;
+pub mod csv;
 pub mod fold;
 
 use std::collections::HashSet;

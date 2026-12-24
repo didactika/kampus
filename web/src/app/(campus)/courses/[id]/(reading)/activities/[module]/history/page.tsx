@@ -46,7 +46,8 @@ import { openActivity } from "../../../../../../../../features/course/activity/o
 import { offers } from "../../../../../../../../features/course/activity/places";
 import { NO_RECORDS } from "../../../../../../../../features/course/course-data";
 import { ordered, type ReportPage } from "../../../../../../../../features/course/grades/types";
-import { askedOf, GRADED, gradesAddress } from "../../../../../../../../features/course/reports";
+import { GRADED, gradesAddress } from "../../../../../../../../features/course/reports";
+import { askedOf } from "../../../../../../../../features/lists/address";
 import { TABLE_SIZE } from "../../../../../../../../features/lists/pages";
 
 /** The props of the page. */

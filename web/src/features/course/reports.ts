@@ -57,8 +57,3 @@ export function gradesAddress(course: string, { q, who }: Readonly<Record<keyof 
 export function progressAddress(course: string, { q, who, state }: Readonly<Record<keyof typeof FOLLOWED, string>>): PageAddress {
   return listAddress(`/progress/courses/${course}/progress-report`, { search: q, active: activeOf(who), completed: state === "all" ? undefined : String(state === "completed") });
 }
-
-/** `askedOf(GRADED, await searchParams)`: what the address of a page asks, the usual where it says nothing. */
-export function askedOf<K extends string>(usual: Readonly<Record<K, string>>, params: Readonly<Record<string, string | string[] | undefined>>): Readonly<Record<K, string>> {
-  return Object.fromEntries(Object.entries<string>(usual).map(([name, value]) => [name, typeof params[name] === "string" ? params[name] : value])) as Record<K, string>;
-}

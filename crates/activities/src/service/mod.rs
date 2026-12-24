@@ -43,6 +43,7 @@ pub(crate) mod lifecycle;
 pub mod material;
 pub mod module;
 pub mod opened;
+pub mod people;
 pub mod purge;
 pub mod reference;
 pub mod reset;

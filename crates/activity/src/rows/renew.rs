@@ -63,17 +63,18 @@ pub struct Place<'p> {
 pub enum Origin<'p> {
     /// Another course module of the same campus, with its course.
     Here(Uuid, Uuid),
-    /// An export, with what its identifiers are here.
-    Export(&'p Identities),
+    /// An export, with what its identifiers are here. Each row that is brought is noted in it, for those of a later part
+    /// that name it.
+    Export(&'p mut Identities),
 }
 
 impl Place<'_> {
     /// What a column names in the new place, but for a row of the tables; none when it is not there.
     fn named(&self, column: &KeptColumn, old: Uuid) -> Option<Uuid> {
-        let known = |kind| match self.from {
+        let known = |kind| match &self.from {
             Origin::Export(identities) => identities.get(kind, old),
-            Origin::Here(module, _) if kind == Identities::MODULE && old == module => Some(self.module),
-            Origin::Here(_, course) if kind == Identities::GROUP && course != self.course => None,
+            Origin::Here(module, _) if kind == Identities::MODULE && old == *module => Some(self.module),
+            Origin::Here(_, course) if kind == Identities::GROUP && *course != self.course => None,
             Origin::Here(..) => Some(old),
         };
         match column.holds {
@@ -82,7 +83,15 @@ impl Place<'_> {
             Holds::File(_) => known(Identities::FILE),
             Holds::Author => known(Identities::ACCOUNT).or(self.actor),
             Holds::Campus => matches!(self.from, Origin::Here(..)).then_some(old),
-            Holds::Value | Holds::Decimal | Holds::Row(_) => Some(old),
+            Holds::Value | Holds::Decimal | Holds::Content(_) | Holds::Row(_) => Some(old),
+        }
+    }
+
+    /// What a row of a part that was brought before is here.
+    fn brought(&self, old: Uuid) -> Option<Uuid> {
+        match &self.from {
+            Origin::Export(identities) => identities.get(Identities::ROW, old),
+            Origin::Here(..) => None,
         }
     }
 }
@@ -95,14 +104,14 @@ pub(super) fn identifier(row: &Map<String, Value>, column: &str) -> Option<Uuid>
 /// Gives each row an identifier of its own and what its columns name in the new place. Those that need something that
 /// is not there are left out, and what a row may be without is forgotten.
 #[must_use]
-pub fn renew(kept: &KeptRows, mut rows: Rows, place: &Place<'_>) -> Rows {
+pub fn renew(kept: &KeptRows, mut rows: Rows, place: &mut Place<'_>) -> Rows {
     rows.retain(|name, _| kept.tables.iter().any(|t| t.name == name));
     for table in kept.tables {
         if let Some(rows) = rows.get_mut(table.name) {
             rows.retain_mut(|row| identifier(row, "id").is_some() && place_in(table, row, place));
         }
     }
-    leave_out(kept, &mut rows);
+    leave_out(kept, &mut rows, place);
     let mut new: HashMap<(&str, Uuid), Uuid> = HashMap::new();
     for table in kept.tables {
         for row in rows.get(table.name).into_iter().flatten() {
@@ -120,12 +129,16 @@ pub fn renew(kept: &KeptRows, mut rows: Rows, place: &Place<'_>) -> Rows {
             });
             for (column, of) in own.chain(others) {
                 if let Some(old) = identifier(row, column) {
-                    let here = new
-                        .get(&(of, old))
-                        .map_or(Value::Null, |id| id.to_string().into());
+                    let here = new.get(&(of, old)).copied().or_else(|| place.brought(old));
+                    let here = here.map_or(Value::Null, |id| id.to_string().into());
                     row.insert(column.to_owned(), here);
                 }
             }
+        }
+    }
+    if let Origin::Export(identities) = &mut place.from {
+        for ((_, old), here) in new {
+            identities.insert(Identities::ROW, old, here);
         }
     }
     rows
@@ -134,7 +147,10 @@ pub fn renew(kept: &KeptRows, mut rows: Rows, place: &Place<'_>) -> Rows {
 /// Gives a row what it names in the new place, but for other rows; says whether it has what it needs.
 fn place_in(table: &KeptTable, row: &mut Map<String, Value>, place: &Place<'_>) -> bool {
     for column in table.columns {
-        if matches!(column.holds, Holds::Value | Holds::Decimal | Holds::Row(_)) {
+        if matches!(
+            column.holds,
+            Holds::Value | Holds::Decimal | Holds::Content(_) | Holds::Row(_)
+        ) {
             continue;
         }
         let Some(old) = identifier(row, column.name) else {
@@ -157,7 +173,7 @@ fn place_in(table: &KeptTable, row: &mut Map<String, Value>, place: &Place<'_>) 
 }
 
 /// Leaves out the rows that need one that is not among them, until every one has what it needs.
-fn leave_out(kept: &KeptRows, rows: &mut Rows) {
+fn leave_out(kept: &KeptRows, rows: &mut Rows, place: &Place<'_>) {
     loop {
         let there: HashSet<(&str, Uuid)> = kept
             .tables
@@ -176,7 +192,8 @@ fn leave_out(kept: &KeptRows, rows: &mut Rows) {
             rows.retain(|row| {
                 table.columns.iter().all(|column| match column.holds {
                     Holds::Row(other) if column.required || column.name == table.by => {
-                        identifier(row, column.name).is_some_and(|old| there.contains(&(other, old)))
+                        identifier(row, column.name)
+                            .is_some_and(|old| there.contains(&(other, old)) || place.brought(old).is_some())
                     }
                     _ => true,
                 })

@@ -1,0 +1,209 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   kampus-activity
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+//! The people of an activity, for whoever looks at the work of others in it: those who are to take part and those who
+//! did, by name and a page at a time, found by their name, their group and whether they took part. A type says who took
+//! part, which only it knows; who may be looked at, who is expected and what they are called are answered here.
+
+use std::collections::BTreeSet;
+
+use kampus_access::{Access, Actor, PrincipalId};
+use kampus_activities::{Activities, Opened};
+use kampus_common::{Cursor, PageRequest, Result};
+use kampus_courses::{Courses, GroupId};
+use kampus_module::ServiceContext;
+use kampus_users::Users;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// What the people of an activity may do in it, by the permissions of its type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Roster {
+    /// The permission to look at the work of others.
+    pub review: &'static str,
+    /// The permission to take part, whose holders in the course are expected to.
+    pub take_part: &'static str,
+}
+
+/// Which people are asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+pub struct Asked {
+    /// Words of their name.
+    pub search: Option<String>,
+    /// A group they are in.
+    pub group: Option<GroupId>,
+    /// Those who took part, or those who are expected to and did not; both without it.
+    pub took_part: Option<bool>,
+}
+
+/// A person of an activity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Participant {
+    /// The person.
+    pub account: PrincipalId,
+    /// The name they show.
+    pub name: String,
+    /// Whether they take part in the course now; what somebody who left did stays.
+    pub active: bool,
+    /// Whether they took part in the activity.
+    pub took_part: bool,
+}
+
+/// A page of the people of an activity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Participants {
+    /// The people of the page, in the order of their names.
+    pub people: Vec<Participant>,
+    /// Where the next page starts, when there are more.
+    pub next: Option<Cursor>,
+    /// How many people the search finds in all.
+    pub total: i64,
+    /// Of all those who may be looked at, how many are expected to take part.
+    pub expected: i64,
+    /// Of those expected, how many did.
+    pub took_part: i64,
+}
+
+/// A number of people as it is told.
+fn count(people: usize) -> i64 {
+    i64::try_from(people).unwrap_or(i64::MAX)
+}
+
+impl Roster {
+    /// A page of the people of an activity, among those the actor may look at: in separate groups, those of their own.
+    /// It asks the same number of queries however many people there are.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission to look at the work of others or for a group that is not theirs, and
+    /// `validation` (`common.page_invalid`) for a cursor of another list.
+    pub async fn page(
+        &self,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        asked: &Asked,
+        page: &PageRequest,
+        services: &ServiceContext,
+    ) -> Result<Participants> {
+        let seen = services
+            .service::<Activities>()?
+            .reviewed(actor, self.review, (opened.course, &opened.module), asked.group)
+            .await?
+            .map(|people| people.into_iter().collect::<BTreeSet<Uuid>>());
+        let is_seen = |person: &Uuid| seen.as_ref().is_none_or(|seen| seen.contains(person));
+        let there = self.there(opened, services).await?;
+        let expected: BTreeSet<Uuid> = self
+            .expected_among(&there, opened, services)
+            .await?
+            .into_iter()
+            .map(|person| person.as_uuid())
+            .filter(is_seen)
+            .collect();
+        let did: BTreeSet<Uuid> = took_part.iter().copied().filter(is_seen).collect();
+        let found: Vec<Uuid> = match asked.took_part {
+            Some(true) => did.iter().copied().collect(),
+            Some(false) => expected.difference(&did).copied().collect(),
+            None => expected.union(&did).copied().collect(),
+        };
+        let lines: Vec<_> = found
+            .into_iter()
+            .map(|person| (person, PrincipalId::from_uuid(person)))
+            .collect();
+        let named = services
+            .service::<Users>()?
+            .page_by_name(&lines, asked.search.as_deref(), page)
+            .await?;
+        let there: BTreeSet<PrincipalId> = there.into_iter().collect();
+        Ok(Participants {
+            people: named
+                .lines
+                .into_iter()
+                .map(|line| {
+                    let account = PrincipalId::from_uuid(line.key);
+                    Participant {
+                        account,
+                        name: line.name,
+                        active: there.contains(&account),
+                        took_part: did.contains(&line.key),
+                    }
+                })
+                .collect(),
+            next: named.next,
+            total: named.total,
+            expected: count(expected.len()),
+            took_part: count(expected.intersection(&did).count()),
+        })
+    }
+
+    /// Everybody who is expected to take part in an activity and did not, whoever asks: for a job that reminds them.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn missing(
+        &self,
+        opened: &Opened,
+        took_part: &[Uuid],
+        services: &ServiceContext,
+    ) -> Result<Vec<PrincipalId>> {
+        let did: BTreeSet<&Uuid> = took_part.iter().collect();
+        let there = self.there(opened, services).await?;
+        let expected = self.expected_among(&there, opened, services).await?;
+        Ok(expected
+            .into_iter()
+            .filter(|person| !did.contains(&person.as_uuid()))
+            .collect())
+    }
+
+    /// Who takes part in the course now.
+    async fn there(&self, opened: &Opened, services: &ServiceContext) -> Result<Vec<PrincipalId>> {
+        services
+            .service::<Courses>()?
+            .participants_of(opened.course)
+            .await
+    }
+
+    /// Those, among some people, who are expected to take part.
+    async fn expected_among(
+        &self,
+        people: &[PrincipalId],
+        opened: &Opened,
+        services: &ServiceContext,
+    ) -> Result<BTreeSet<PrincipalId>> {
+        services
+            .service::<Access>()?
+            .holding_among(people, self.take_part, opened.module.scope)
+            .await
+    }
+}

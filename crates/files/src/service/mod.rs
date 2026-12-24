@@ -35,6 +35,7 @@
 //! The service API of files, one file per area, and what they share: reading files from their rows, the
 //! principal behind an actor, publishing, and the areas modules declare.
 
+pub mod attach;
 pub mod convert;
 pub mod copy;
 pub mod file;
@@ -93,12 +94,25 @@ impl Files {
         file: &File,
         payload: Value,
     ) -> Result<()> {
-        let mut event = kampus_events::Publish::new(code, Some(file.id.as_uuid()), payload);
-        event.scope = Some(file.scope.as_uuid());
-        event.actor = file.uploader;
-        event.summary = Some(format!("{code} {}", file.id));
+        self.publish_among_in(conn, code, [(file, payload)]).await
+    }
+
+    /// Publishes the same event about several files, in the transaction of the change.
+    pub(crate) async fn publish_among_in<'f>(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        files: impl IntoIterator<Item = (&'f File, Value)>,
+    ) -> Result<()> {
+        let told = files.into_iter().map(|(file, payload)| {
+            let mut event = kampus_events::Publish::new(code, Some(file.id.as_uuid()), payload);
+            event.scope = Some(file.scope.as_uuid());
+            event.actor = file.uploader;
+            event.summary = Some(format!("{code} {}", file.id));
+            event
+        });
         kampus_events::Events::new(self.db.clone())
-            .publish_in(conn, event)
+            .publish_many_in(conn, told.collect())
             .await
             .map(drop)
     }
@@ -147,21 +161,25 @@ impl Files {
 }
 
 impl Files {
-    /// Counts one more use of a blob, which takes it out of the trash.
-    pub(crate) async fn use_blob_in(&self, conn: &mut PgConnection, blob: uuid::Uuid) -> Result<()> {
+    /// Counts one more use of some blobs, as many as times each is there, which takes them out of the trash. They are
+    /// locked in the same order by everybody.
+    pub(crate) async fn use_blobs_in(&self, conn: &mut PgConnection, blobs: &[uuid::Uuid]) -> Result<()> {
         sqlx::query(sql(format!(
-            "update {} set ref_count = ref_count + 1 where id = $1",
-            self.table("blob")
+            "with used as (select id, count(*)::int as uses from unnest($1::uuid[]) as id group by id),
+                  held as (select b.id from {t} b where b.id in (select id from used) order by b.id for update)
+             update {t} b set ref_count = b.ref_count + used.uses from used, held
+             where b.id = used.id and held.id = b.id",
+            t = self.table("blob")
         )))
-        .bind(blob)
+        .bind(blobs)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         sqlx::query(sql(format!(
-            "delete from {} where blob_id = $1",
+            "delete from {} where blob_id = any($1)",
             self.table("trash")
         )))
-        .bind(blob)
+        .bind(blobs)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
