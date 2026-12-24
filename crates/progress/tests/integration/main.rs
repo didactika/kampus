@@ -42,4 +42,5 @@
 
 mod activity;
 mod course;
+mod lifecycle;
 mod world;
