@@ -59,16 +59,17 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { settingName } from "../../i18n/names";
 import { useOfferEditMode } from "../shell/EditMode";
 import { useLeaveGuard } from "../shell/LeaveGuard";
+import { whenOpened } from "../shell/when-opened";
 import { useAction } from "../shell/useAction";
-import { AddWidget } from "./AddWidget";
 import { agrees, fall, filled, keyed, saved, withWidget, type Arranged, type PlacedWidget } from "./arrangement";
 import type { Item } from "./grid/engine";
 import { GridView } from "./GridView";
 import { useAutosave } from "./useAutosave";
-import { WidgetFrame } from "./WidgetFrame";
 
 export type { PlacedWidget } from "./arrangement";
 
+const AddWidget = whenOpened(() => import("./AddWidget").then((module) => module.AddWidget));
+const WidgetFrame = lazy(() => import("./WidgetFrame").then((module) => ({ default: module.WidgetFrame })));
 const GridEditor = lazy(() => import("./GridEditor").then((module) => ({ default: module.GridEditor })));
 const WidgetSettings = lazy(() => import("./WidgetSettings").then((module) => ({ default: module.WidgetSettings })));
 
@@ -270,7 +271,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
           <GridEditor columns={grid.columns} row={grid.row} items={items.map(framed)} onChange={arrange} onRemove={remove} onPin={pin} />
         </Suspense>
       ) : (
-        <>
+        <Suspense fallback={view}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("grid.narrow")}
           </Typography>
@@ -289,7 +290,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
               };
             })}
           />
-        </>
+        </Suspense>
       )}
 
       <AddWidget
