@@ -341,7 +341,7 @@ pub(super) fn changing(block: &[Out], changes: &[bool]) -> Vec<bool> {
     for out in block {
         out.each(false, &mut |code, _| codes.push(code));
     }
-    let changed = |name: &str| {
+    let is_given = |name: &str| {
         codes.iter().any(|code| {
             code.strip_prefix(name)
                 .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with('.'))
@@ -351,7 +351,7 @@ pub(super) fn changing(block: &[Out], changes: &[bool]) -> Vec<bool> {
     let mut found = vec![false; changes.len()];
     for (name, variable) in given {
         if let (Some(true), Some(place)) = (changes.get(variable), found.get_mut(variable)) {
-            *place = changed(name);
+            *place = is_given(name);
         }
     }
     found
