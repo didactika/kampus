@@ -1,0 +1,13 @@
+{
+  "local_loans.choice.order.code": "Código",
+  "local_loans.loancount.one": "{n} préstamo",
+  "local_loans.loancount.other": "{n} préstamos",
+  "local_loans.manage.permission": "Prestar cosas y recogerlas",
+  "local_loans.name": "Registro de préstamos",
+  "local_loans.noitems": "Este curso todavía no presta nada.",
+  "local_loans.overduebody": "Hola, {name}: {item} vencía el {date}.",
+  "local_loans.setting.days": "Días de un préstamo",
+  "local_loans.setting.days.hint": "Cuántos días se presta una cosa.",
+  "local_loans.setting.remind": "Recordar a las personas",
+  "local_loans.view.permission": "Ver lo que presta un curso"
+}

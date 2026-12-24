@@ -1,0 +1,115 @@
+{
+  "source": "items",
+  "name": "items",
+  "summary": "The things a course lends",
+  "root": [
+    {
+      "element": "stack",
+      "children": [
+        {
+          "element": "heading",
+          "level": 3,
+          "children": [
+            {
+              "element": "message",
+              "key": "local_loans.name",
+              "values": []
+            }
+          ]
+        },
+        {
+          "element": "each",
+          "path": "hasitems",
+          "children": [
+            {
+              "element": "list",
+              "children": [
+                {
+                  "element": "each",
+                  "path": "items",
+                  "children": [
+                    {
+                      "element": "item",
+                      "children": [
+                        {
+                          "element": "link",
+                          "to": [
+                            {
+                              "element": "value",
+                              "path": "url",
+                              "html": false
+                            }
+                          ],
+                          "children": [
+                            {
+                              "element": "value",
+                              "path": "name",
+                              "html": false
+                            }
+                          ]
+                        },
+                        {
+                          "element": "badge",
+                          "children": [
+                            {
+                              "element": "value",
+                              "path": "code",
+                              "html": false
+                            }
+                          ]
+                        },
+                        {
+                          "element": "without",
+                          "path": "visible",
+                          "children": [
+                            {
+                              "element": "icon",
+                              "name": "visibility"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "element": "view",
+              "name": "actions"
+            }
+          ]
+        },
+        {
+          "element": "without",
+          "path": "hasitems",
+          "children": [
+            {
+              "element": "text",
+              "quiet": true,
+              "children": [
+                {
+                  "element": "message",
+                  "key": "local_loans.noitems",
+                  "values": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "example": {
+    "hasitems": true,
+    "items": [
+      {
+        "code": "CAM-01",
+        "id": 1,
+        "name": "Camera",
+        "url": "https://example.org",
+        "visible": true
+      }
+    ]
+  }
+}

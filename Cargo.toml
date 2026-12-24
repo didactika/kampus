@@ -34,7 +34,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/*/adapters/*", "crates/*/plugins/*", "tools/moodle2kampus"]
+members = ["crates/*", "crates/*/adapters/*", "crates/*/plugins/*", "tools/moodle2kampus", "tools/moodle2kampus/tests/expected/native/*"]
 
 [workspace.package]
 version = "0.1.0"

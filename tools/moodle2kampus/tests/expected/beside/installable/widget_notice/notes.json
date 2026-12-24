@@ -1,0 +1,8 @@
+[
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "Write the component that answers for the plugin with the SDK, and put it in the package as component.wasm."
+  }
+]

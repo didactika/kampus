@@ -1,0 +1,262 @@
+{
+  "identity": {
+    "kind": "activity",
+    "name": "checklist",
+    "component": "activity_checklist",
+    "service": "Checklist",
+    "version": "1.0.0",
+    "maturity": "stable",
+    "summary": "Checklist",
+    "license": "GPL-3.0-or-later",
+    "copyrights": [
+      "2026 Example Workshop <workshop@example.org>"
+    ],
+    "source": "mod_checklist",
+    "source_version": "2026010100"
+  },
+  "tables": [
+    {
+      "source": "checklist",
+      "name": "checklist",
+      "comment": "The checklists of the courses",
+      "columns": [
+        {
+          "source": "id",
+          "name": "id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "row"
+        },
+        {
+          "source": "course",
+          "name": "course_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": "courses",
+            "table": "course",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "name",
+          "name": "name",
+          "comment": "",
+          "kind": {
+            "type": "varchar",
+            "max": 255
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "intro",
+          "name": "introduction",
+          "comment": "",
+          "kind": {
+            "type": "text",
+            "rich": true
+          },
+          "nullable": true,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "timemodified",
+          "name": "updated_at",
+          "comment": "",
+          "kind": {
+            "type": "timestamp"
+          },
+          "nullable": false,
+          "default": "now",
+          "reference": null,
+          "origin": "seconds"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        [
+          "course_id"
+        ]
+      ],
+      "dropped": [
+        "introformat"
+      ]
+    },
+    {
+      "source": "checklist_entry",
+      "name": "entry",
+      "comment": "What there is to do in each",
+      "columns": [
+        {
+          "source": "id",
+          "name": "id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "row"
+        },
+        {
+          "source": "checklist",
+          "name": "checklist_id",
+          "comment": "",
+          "kind": {
+            "type": "uuid"
+          },
+          "nullable": false,
+          "default": null,
+          "reference": {
+            "module": null,
+            "table": "checklist",
+            "cascade": true
+          },
+          "origin": "row"
+        },
+        {
+          "source": "label",
+          "name": "label",
+          "comment": "",
+          "kind": {
+            "type": "varchar",
+            "max": 255
+          },
+          "nullable": false,
+          "default": null,
+          "reference": null,
+          "origin": "same"
+        },
+        {
+          "source": "sortorder",
+          "name": "position",
+          "comment": "",
+          "kind": {
+            "type": "integer",
+            "big": false
+          },
+          "nullable": false,
+          "default": {
+            "int": 0
+          },
+          "reference": null,
+          "origin": "same"
+        }
+      ],
+      "unique": [],
+      "indexes": [
+        [
+          "checklist_id"
+        ]
+      ],
+      "dropped": []
+    }
+  ],
+  "steps": [],
+  "permissions": [
+    {
+      "source": "mod/checklist:view",
+      "name": "view",
+      "summary": "See a checklist",
+      "writes": false,
+      "risks": [],
+      "lowest": "activity",
+      "roles": [
+        [
+          "platform_administrator",
+          "Allow"
+        ],
+        [
+          "campus_administrator",
+          "Allow"
+        ],
+        [
+          "learner",
+          "Allow"
+        ],
+        [
+          "guest",
+          "Deny"
+        ]
+      ]
+    }
+  ],
+  "settings": [],
+  "events": [],
+  "listeners": [],
+  "jobs": [],
+  "notifications": [],
+  "operations": [],
+  "pieces": [],
+  "personal": [],
+  "caches": [],
+  "shown": {
+    "pages": [],
+    "single": false,
+    "does": true,
+    "features": [
+      "copy"
+    ],
+    "fields": []
+  },
+  "strings": {
+    "en": {
+      "activity_checklist.about": "Checklist",
+      "activity_checklist.name": "Checklist",
+      "activity_checklist.view.permission": "See a checklist"
+    }
+  },
+  "text_keys": {
+    "checklist:view": "activity_checklist.view.permission",
+    "pluginname": "activity_checklist.name"
+  },
+  "views": [],
+  "notes": [
+    {
+      "state": "check",
+      "file": "db/access.php",
+      "line": 0,
+      "text": "Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them."
+    },
+    {
+      "state": "left",
+      "file": "db/access.php",
+      "line": 11,
+      "text": "mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 7,
+      "text": "checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 10,
+      "text": "checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
+    },
+    {
+      "state": "check",
+      "file": "db/install.xml",
+      "line": 20,
+      "text": "checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null."
+    }
+  ]
+}
