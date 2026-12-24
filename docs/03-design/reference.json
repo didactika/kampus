@@ -4691,7 +4691,7 @@
                 8,
                 10
               ],
-              "grows": false,
+              "grows": true,
               "max": [
                 8,
                 10
