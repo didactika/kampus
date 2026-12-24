@@ -201,7 +201,7 @@ pub(crate) fn filled(path: &str, ids: &BTreeMap<&str, String>) -> String {
         let known = match part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
             None => Some(part.to_owned()),
             Some("id") => ids.get(path).or_else(|| ids.get(before)).cloned(),
-            Some(name) => ids.get(name).cloned().or_else(|| {
+            Some(name) => ids.get(path).or_else(|| ids.get(name)).cloned().or_else(|| {
                 word(&format!("{before}/{part}"))
                     .or_else(|| word(part))
                     .map(|(_, word)| (*word).to_owned())

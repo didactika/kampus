@@ -4782,6 +4782,48 @@
           }
         ]
       },
+      "NamedPlace": {
+        "description": "The course or the category of a scope, as a page names where somebody is.",
+        "properties": {
+          "category": {
+            "description": "The category, for a category.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course, for a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name: the full name of a course, the name of a category.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Its scope.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "seen": {
+            "description": "Whether the caller sees it; false only for whoever looks at it as a role that does not.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "course",
+          "category",
+          "name",
+          "seen"
+        ],
+        "type": "object"
+      },
       "NamedRequest": {
         "description": "A pending request with the name its person shows, as the requests of a course list it.",
         "properties": {
@@ -19231,6 +19273,55 @@
           }
         ],
         "summary": "Replace a saved search",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/courses/scopes/{scope}": {
+      "get": {
+        "operationId": "get_courses_scopes_scope",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedPlace"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course or the category of a scope, by its name, for whoever sees it or looks at it as another role",
         "tags": [
           "courses"
         ]

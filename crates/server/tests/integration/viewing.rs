@@ -132,6 +132,13 @@ async fn a_course_is_seen_as_a_learner_until_the_person_leaves() {
         codes(&mine).contains(&"courses.course.update"),
         "another browser of the person is not touched"
     );
+    let place = site.get(&admin, &format!("/courses/scopes/{scope}")).await;
+    assert_eq!(
+        (&place.body["course"], &place.body["seen"]),
+        (&json!(course), &json!(true)),
+        "{}",
+        place.body
+    );
 
     let refused = site
         .call(
@@ -165,6 +172,47 @@ async fn a_course_is_seen_as_a_learner_until_the_person_leaves() {
         .get(&admin, &format!("/access/scopes/{scope}/abilities"))
         .await;
     assert!(codes(&able).contains(&"courses.course.update"));
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_the_role_does_not_see_is_still_named_to_whoever_chose_it() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (category, _) = site.course(&admin).await;
+    let unlisted = async |code: &str| {
+        let made = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/courses/categories/{category}/courses"),
+                Some(&admin),
+                &[],
+                Some(json!({ "short_name": code, "full_name": code, "visibility": { "mode": "hidden" } })),
+            )
+            .await;
+        assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+        let text = |field: &str| made.body[field].as_str().unwrap().to_owned();
+        (text("id"), text("scope"))
+    };
+    let (chosen, scope) = unlisted("PHY102").await;
+    let (_, elsewhere) = unlisted("PHY103").await;
+    let started = site.see_as(&admin, &scope, "learner").await;
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.body);
+
+    let read = site.get(&admin, &format!("/courses/courses/{chosen}")).await;
+    assert_eq!(read.status, StatusCode::NOT_FOUND, "it is hidden from learners");
+    let place = site.get(&admin, &format!("/courses/scopes/{scope}")).await;
+    assert_eq!(
+        (&place.body["name"], &place.body["seen"]),
+        (&json!("PHY102"), &json!(false)),
+        "{}",
+        place.body
+    );
+    let hidden = site.get(&admin, &format!("/courses/scopes/{elsewhere}")).await;
+    assert_eq!(
+        (hidden.status, hidden.code()),
+        (StatusCode::NOT_FOUND, "courses.scope_not_found")
+    );
     site.drop().await;
 }
 

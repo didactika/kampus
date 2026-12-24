@@ -1365,6 +1365,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/courses/scopes/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The course or the category of a scope, by its name, for whoever sees it or looks at it as another role */
+        get: operations["get_courses_scopes_scope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/sections/{id}": {
         parameters: {
             query?: never;
@@ -7028,6 +7045,28 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description The course or the category of a scope, as a page names where somebody is. */
+        NamedPlace: {
+            /**
+             * Format: uuid
+             * @description The category, for a category.
+             */
+            category: string | null;
+            /**
+             * Format: uuid
+             * @description The course, for a course.
+             */
+            course: string | null;
+            /** @description Its name: the full name of a course, the name of a category. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Its scope.
+             */
+            scope: string;
+            /** @description Whether the caller sees it; false only for whoever looks at it as a role that does not. */
+            seen: boolean;
+        };
         /** @description A pending request with the name its person shows, as the requests of a course list it. */
         NamedRequest: {
             /**
@@ -14377,6 +14416,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_courses_scopes_scope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedPlace"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

@@ -34,11 +34,11 @@
 
 //! The names of the courses and categories behind some scopes.
 
-use kampus_access::ScopeId;
-use kampus_common::Result;
+use kampus_access::{Acting, Actor, ScopeId};
+use kampus_common::{Error, Result};
 use sqlx::Row;
 
-use crate::{CourseId, Courses, Named, sql};
+use crate::{CategoryId, CourseId, Courses, Named, NamedPlace, sql};
 
 impl Courses {
     /// The courses and the categories among some scopes, each with its name; a scope that is neither is left
@@ -53,9 +53,9 @@ impl Courses {
         }
         let ids: Vec<uuid::Uuid> = scopes.iter().map(ScopeId::as_uuid).collect();
         let rows = sqlx::query(sql(format!(
-            "select scope_id, id as course_id, full_name as name from {} where scope_id = any($1)
+            "select scope_id, id as course_id, null::uuid as category_id, full_name as name from {} where scope_id = any($1)
              union all
-             select scope_id, null::uuid, name from {} where scope_id = any($1)",
+             select scope_id, null::uuid, id, name from {} where scope_id = any($1)",
             self.table("course"),
             self.table("category")
         )))
@@ -70,8 +70,31 @@ impl Courses {
                 course: r
                     .get::<Option<uuid::Uuid>, _>("course_id")
                     .map(CourseId::from_uuid),
+                category: r
+                    .get::<Option<uuid::Uuid>, _>("category_id")
+                    .map(CategoryId::from_uuid),
                 name: r.get("name"),
             })
             .collect())
+    }
+
+    /// The course or the category of a scope, for whoever sees it. Whoever looks at it as a role that does not see it
+    /// is told its name all the same, since they chose it.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`courses.scope_not_found`) for a scope that is neither, and for one the caller does not see.
+    pub async fn place(&self, acting: &Acting, scope: ScopeId) -> Result<NamedPlace> {
+        let unknown = || Error::not_found("courses.scope_not_found");
+        let named = self.named(&[scope]).await?.pop().ok_or_else(unknown)?;
+        let seen = self.sees(&acting.actor, scope).await?;
+        let chosen = !seen
+            && matches!(acting.actor, Actor::ViewAs(..))
+            && self.access.view_as(acting).await?.scope == scope;
+        if seen || chosen {
+            Ok(NamedPlace { named, seen })
+        } else {
+            Err(unknown())
+        }
     }
 }
