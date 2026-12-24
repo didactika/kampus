@@ -41,6 +41,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Pager, pageSize, type PagerProps } from "@kampus/ui";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import { TABLE_SIZE, TABLE_SIZES } from "./pages";
 
 /** `<ListPager total={62} page={0} size={12} onPage={…} onSize={…} />` */
 export function ListPager(props: Omit<PagerProps, "labels">) {
@@ -58,9 +59,6 @@ export function ListPager(props: Omit<PagerProps, "labels">) {
   return <Pager {...props} labels={labels} />;
 }
 
-/** The sizes of the pages of a long table. */
-const SIZES = [25, 50, 100, 200] as const;
-
 /** What `usePages` gives. */
 export interface Pages<T> {
   /** The items of the page shown. */
@@ -73,20 +71,20 @@ export interface Pages<T> {
  * `const { shown, pager } = usePages(rows)`: a list the page holds whole, a page at a time, so a course of thousands of
  * people is not drawn at once; a list that gets shorter, such as by a search, goes back to a page it has.
  */
-export function usePages<T>(items: readonly T[], preferred: number = SIZES[1]): Pages<T> {
+export function usePages<T>(items: readonly T[], preferred: number = TABLE_SIZE): Pages<T> {
   const [asked, setAsked] = useState(preferred);
   const [wanted, setWanted] = useState(0);
-  const size = pageSize(asked, items.length, preferred, SIZES);
+  const size = pageSize(asked, items.length, preferred, TABLE_SIZES);
   const per = size === 0 ? Math.max(items.length, 1) : size;
   const page = Math.min(wanted, Math.max(0, Math.ceil(items.length / per) - 1));
   const shown = useMemo(() => items.slice(page * per, (page + 1) * per), [items, page, per]);
   const pager =
-    items.length > SIZES[0] ? (
+    items.length > TABLE_SIZES[0] ? (
       <ListPager
         total={items.length}
         page={page}
         size={size}
-        sizes={SIZES}
+        sizes={TABLE_SIZES}
         onPage={setWanted}
         onSize={(next) => {
           setAsked(next);

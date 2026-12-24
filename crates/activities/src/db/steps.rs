@@ -337,6 +337,21 @@ pub const STEPS: &[Step] = &[
             }),
         ],
     },
+    Step {
+        sequence: 5,
+        name: "the content of a page as rich text",
+        revert: &[],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "update {schema}.\"module_setting\" s
+                  set \"values\" = jsonb_set(s.\"values\", array['content'], to_jsonb('<p>' || replace(replace(replace(
+                      replace(s.\"values\" ->> 'content', '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), chr(10), '<br>') || '</p>'))
+                  from {schema}.\"course_module\" m
+                  where m.id = s.course_module_id and m.type_code = 'activities.page'
+                    and coalesce(s.\"values\" ->> 'content', '') <> '';",
+            reason: "the plain text written before becomes the same text in the format of rich text, inside a JSON value",
+        }],
+    },
 ];
 
 /// How the nodes of a tree of conditions combine: every child, any child, the opposite of its only child, or

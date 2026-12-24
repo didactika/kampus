@@ -1,4 +1,5 @@
 {
+  "courses.add_to_group.action": "Añadir a la persona a un grupo",
   "courses.catalogue_size": "Cursos por página del catálogo",
   "courses.catalogue_size.hint": "Cuántos cursos muestra cada página del catálogo cuando el lector no elige otro número.",
   "courses.catalogue_view": "Presentación del catálogo",
@@ -22,6 +23,7 @@
   "courses.group_mode.separate": "Grupos separados",
   "courses.group_mode.visible": "Grupos visibles",
   "courses.groups.access_all.permission": "Ver todos los grupos de un curso",
+  "courses.groups.data": "Grupos de los cursos, cursos de los que es responsable y búsquedas guardadas para otros",
   "courses.groups.flag": "Grupos",
   "courses.groups.flag.hint": "Grupos y agrupamientos en los cursos, para trabajar y calificar por separado.",
   "courses.groups.manage.permission": "Gestionar grupos",

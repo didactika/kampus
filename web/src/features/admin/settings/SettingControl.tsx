@@ -52,6 +52,7 @@ import { SelectField } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { RichTextEditor } from "../../editor/LazyRichTextEditor";
 import { optionName, settingName } from "../names";
 import { pluginName, unitOf } from "./format";
 
@@ -144,17 +145,16 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
       />
     );
   }
+  if (kind.type === "rich_text") return <RichTextEditor value={typeof value === "string" ? value : ""} onChange={onChange} label={settingName(t, setting)} />;
   return (
     <OutlinedInput
       size="small"
       value={typeof value === "string" ? value : ""}
       disabled={disabled}
       error={invalid}
-      multiline={kind.type === "rich_text"}
-      minRows={kind.type === "rich_text" ? 3 : undefined}
       onChange={(event) => onChange(event.target.value)}
       inputProps={{ maxLength: kind.max, ...aria, "aria-invalid": invalid || undefined }}
-      sx={{ inlineSize: kind.type === "rich_text" ? "100%" : kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
+      sx={{ inlineSize: kind.max <= 64 ? "min(100%, 18rem)" : "min(100%, 28rem)" }}
     />
   );
 }

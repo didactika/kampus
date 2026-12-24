@@ -43,7 +43,7 @@ use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::support::sort_key;
 use kampus_courses::{CourseId, Place, Section, SectionId};
 use kampus_db::references::ExternalReference;
-use kampus_module::ActivityTypeDeclaration;
+use kampus_module::{ActivityTypeDeclaration, ValueKind};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
@@ -64,7 +64,7 @@ fn checked_title(title: &str, problems: &mut Vec<FieldError>) -> String {
 }
 
 /// The settings of a course module: only the ones its type declares, each of its kind, with the defaults
-/// of those left out.
+/// of those left out and its rich text sanitised.
 fn checked_settings(
     declared: &ActivityTypeDeclaration,
     given: BTreeMap<String, Value>,
@@ -86,7 +86,19 @@ fn checked_settings(
             .entry(setting.key.to_owned())
             .or_insert_with(|| setting.kind.default_value());
     }
+    sanitise(declared, &mut settings);
     settings
+}
+
+/// Sanitises the rich text among the settings of a type.
+pub(super) fn sanitise(declared: &ActivityTypeDeclaration, settings: &mut BTreeMap<String, Value>) {
+    for setting in declared.settings {
+        if let (ValueKind::RichText { .. }, Some(Value::String(html))) =
+            (setting.kind, settings.get_mut(setting.key))
+        {
+            *html = kampus_common::text::sanitise_rich(html);
+        }
+    }
 }
 
 /// The error of a change made on another version than the stored one.

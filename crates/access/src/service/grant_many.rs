@@ -33,12 +33,15 @@
 // ------------------------------------------------------------------------------
 
 //! Grants a module gives to many people at once, or takes back, in a fixed number of queries: what changing a method
-//! that enrolled thousands costs. Each one is recorded as if it were made alone.
+//! that enrolled thousands costs. Each one is recorded and told as if it were made alone.
+
+use std::collections::BTreeMap;
 
 use kampus_common::{Error, Result, Timestamp};
 use serde_json::json;
 use sqlx::{PgConnection, Row};
 
+use crate::events::{GRANT_CREATED, GRANT_REMOVED};
 use crate::{Access, GrantId, PrincipalId, RoleId, ScopeId, sql};
 
 /// The grant of a role to a person: from when it holds, and until when if it ends.
@@ -94,7 +97,17 @@ impl Access {
                 json!({ "role": role, "scope": scope, "principal": to, "origin": "module", "module": module })
             })
             .collect();
-        self.record_grants_in(conn, &ids, "after", after).await?;
+        self.record_grants_in(&mut *conn, &ids, "after", after).await?;
+        let told = people.iter().zip(&grants).map(|((to, from, until), grant)| {
+            (
+                grant.as_uuid(),
+                json!({
+                    "grant": grant, "role": role, "scope": scope, "principal": to, "module": module,
+                    "valid_from": from, "valid_until": until,
+                }),
+            )
+        });
+        self.tell_many(conn, GRANT_CREATED, scope, told.collect()).await?;
         Ok(grants)
     }
 
@@ -140,7 +153,24 @@ impl Access {
                 })
             })
             .collect();
-        self.record_grants_in(conn, &removed, "before", before).await
+        self.record_grants_in(&mut *conn, &removed, "before", before)
+            .await?;
+        let mut told: BTreeMap<ScopeId, Vec<(uuid::Uuid, serde_json::Value)>> = BTreeMap::new();
+        for r in &rows {
+            let scope = ScopeId::from_uuid(r.get("scope_id"));
+            let grant: uuid::Uuid = r.get("id");
+            told.entry(scope).or_default().push((
+                grant,
+                json!({
+                    "grant": GrantId::from_uuid(grant), "role": RoleId::from_uuid(r.get("role_id")), "scope": scope,
+                    "principal": PrincipalId::from_uuid(r.get("principal_id")), "module": module,
+                }),
+            ));
+        }
+        for (scope, changes) in told {
+            self.tell_many(&mut *conn, GRANT_REMOVED, scope, changes).await?;
+        }
+        Ok(())
     }
 
     /// Records grants made, by what is `after` them, or removed, by what was `before`.

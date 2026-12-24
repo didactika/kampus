@@ -467,6 +467,10 @@ async fn scales_from_before_names_read_by_their_code_in_words() {
     let every = schemas[records].steps;
     schemas[records].steps = &every[..7];
     Upgrader::new(&db, &schemas, "0.1.0").apply(true).await.unwrap();
+    kampus_events::Events::new(db.clone())
+        .sync_declarations(&INSTALLED)
+        .await
+        .unwrap();
     let access = kampus_access::Access::new(db.clone(), std::sync::Arc::new(kampus_common::SystemClock));
     let platform = access.create_platform().await.unwrap();
     let table = format!("{}.\"scale\"", db.prefix().schema("records"));

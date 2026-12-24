@@ -42,9 +42,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseModule, CourseWithOwners, Section } from "../../../../../api/types";
+import type { CourseWithOwners, Section } from "../../../../../api/types";
 import { CourseBuilder } from "../../../../../features/course/builder/CourseBuilder";
 import type { BinItem, ModuleType } from "../../../../../features/course/builder/types";
+import { modulesOf } from "../../../../../features/course/course-data";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -73,7 +74,7 @@ export default async function ContentPage({ params }: ContentProps) {
     optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${id}/groups`, []),
     optional<{ readonly records: readonly { readonly id: string; readonly title: string }[] }>(`/records/courses/${id}/records`, { records: [] }),
   ]);
-  const lists = await Promise.all(sections.map((s) => optional<CourseModule[]>(`/activities/sections/${s.id}/course-modules`, [])));
+  const lists = await modulesOf(id, sections);
   const modules = Object.fromEntries(sections.map((s, i) => [s.id, lists[i] ?? []]));
   return <CourseBuilder course={{ id, full_name: course.full_name }} sections={sections} modules={modules} types={types} bin={bin} groups={groups.map((g) => ({ id: g.id, name: g.name }))} records={tree.records.map((r) => ({ id: r.id, title: r.title }))} />;
 }

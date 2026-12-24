@@ -97,7 +97,7 @@ Two kinds, never mixed:
 
 ### Observability
 
-OpenTelemetry for traces and metrics, structured JSON logs with the request id and trace id, health and readiness endpoints, and metrics for jobs (queued, running, failed), outbox lag and cache hit rates (DEC-019). The **audit log** (who did what to which object) is a separate, append-only store written by the event system, never mixed with operational logs.
+OpenTelemetry for traces and metrics, structured JSON logs with the request id and trace id, health and readiness endpoints (an instance is out of service while the database, its upgrade steps, the storage or the scanner fail; a cache that fails is only reported as `degraded`), and metrics for jobs (queued, running, failed), outbox lag and cache hit rates (DEC-019). The **audit log** (who did what to which object) is a separate, append-only store written by the event system, never mixed with operational logs.
 
 ### Internationalisation and time
 

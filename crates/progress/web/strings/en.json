@@ -1,8 +1,13 @@
 {
   "progress.activity.data": "Activity in courses and the decisions about it",
+  "progress.activity_changed.event": "The progress of a person in an activity changed",
+  "progress.approved.event": "A person was approved for a criterion of a course",
+  "progress.course_completed.event": "A person completed a course",
   "progress.course_completed.mail": "You have completed a course. Open the campus to see your progress.",
   "progress.course_completed.notification": "Course completed",
+  "progress.course_revoked.event": "The completion of a course was revoked",
   "progress.exception.permission": "Decide the progress of a person",
+  "progress.exception_changed.event": "A teacher decided the progress of a person in an activity",
   "progress.group.completion": "Completion",
   "progress.manage.permission": "Set completion rules",
   "progress.mark_own.permission": "Mark one's own progress",

@@ -184,7 +184,7 @@ impl Records {
         Ok(found)
     }
 
-    /// The exports the actor asked for in a course, newest first.
+    /// The exports the actor asked for in a course, newest first; needs `records.export` there.
     ///
     /// # Errors
     ///

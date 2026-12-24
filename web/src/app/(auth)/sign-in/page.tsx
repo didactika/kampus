@@ -52,7 +52,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Why a person is asked to sign in again, by the `changed` of the address. */
-const NOTICES: Readonly<Record<string, string>> = { password: "signin.notice.password" };
+const NOTICES: Readonly<Record<string, { readonly text: string; readonly tone: "success" | "info" }>> = {
+  password: { text: "signin.notice.password", tone: "success" },
+  factor: { text: "error.second_factor", tone: "info" },
+};
 
 /** Why a sign-in through a provider did not end well, by the `problem` of the address. */
 const REFUSALS: Readonly<Record<string, string>> = {
@@ -64,7 +67,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
 export default async function SignInPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (await currentAccount()) redirect("/");
   const [{ t }, { changed, problem }, options] = await Promise.all([requestI18n(), searchParams, optional<SignInOptions>("/identity/auth/options", { self_sign_up: false, providers: [] })]);
-  const notice = typeof changed === "string" && NOTICES[changed] ? t(NOTICES[changed]) : undefined;
+  const known = typeof changed === "string" ? NOTICES[changed] : undefined;
+  const notice = known && { ...known, text: t(known.text) };
   const refusal = typeof problem === "string" ? t(REFUSALS[problem] ?? "signin.problem.other") : undefined;
   return (
     <AuthFrame>

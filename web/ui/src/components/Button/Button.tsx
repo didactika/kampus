@@ -73,9 +73,10 @@ export function Button({ variant = "outlined", tone = "primary", icon, busy = fa
     variant === "elevated"
       ? {
           backgroundColor: "var(--k-palette-surface-containerLow)",
+          backgroundImage: "none",
           color: `var(--k-palette-${color}-main)`,
           boxShadow: 1,
-          "&:hover": { boxShadow: 2, backgroundColor: "var(--k-palette-surface-containerLow)" },
+          "&:hover": { boxShadow: 2, backgroundColor: "var(--k-palette-surface-containerLow)", backgroundImage: "none" },
         }
       : {};
   return (

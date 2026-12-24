@@ -14,6 +14,8 @@ paths:
     post: { summary: 'Complete sign-in with an app code, a recovery code, an email code, or a first authenticator app', responses: { '200': { description: 'Signed in; recovery codes when a first factor was set up' }, '401': { description: Wrong factor; the challenge ends } } }
   /api/v1/identity/auth/second-factor/email-code:
     post: { summary: Send the email code of a pending sign-in, responses: { '202': { description: Sent when the account has codes by email } } }
+  /api/v1/identity/auth/second-factor/setup:
+    post: { summary: 'A new secret for the first authenticator app of a pending sign-in that needs one', responses: { '200': { description: Secret and otpauth link }, '409': { description: The account has a second factor to give } } }
   /api/v1/identity/auth/oidc/{provider_id}/start:
     get: { summary: 'Start sign-in with an identity provider; the state waits in the flow cookie', responses: { '303': { description: Redirect to the provider } } }
   /api/v1/identity/auth/oidc/{provider_id}/callback:
@@ -73,7 +75,7 @@ paths:
     get: { summary: 'My preferences, by key, with their defaults', responses: { '200': { description: Preferences } } }
     patch: { summary: 'Set preferences; null goes back to the default', responses: { '204': { description: Set } } }
   /api/v1/identity/campuses/{campus_id}/accounts:
-    get: { summary: 'Accounts of a campus, newest first; q finds words of the username or email, status and kind keep some', parameters: [{ name: q, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string } }, { name: kind, in: query, schema: { type: string } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page of accounts } } }
+    get: { summary: 'Accounts of a campus, newest first; q finds words of the username or email, status and kind keep some; deleted ones only with status=deleted', parameters: [{ name: q, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string } }, { name: kind, in: query, schema: { type: string } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page of accounts } } }
     post: { summary: 'Invite a person (a set-password link is sent), or create them active with a password chosen for them', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '201': { description: Invited } } }
   /api/v1/identity/campuses/{campus_id}/service-accounts:
     post: { summary: 'Create a service account, which acts only with API tokens', responses: { '201': { description: Created } } }

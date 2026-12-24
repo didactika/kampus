@@ -354,6 +354,7 @@ fn who(actor: &Actor) -> Option<uuid::Uuid> {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() {
     let w = world().await;
     let a = w.add_page(&w.first, "A").await;
@@ -401,6 +402,25 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         empty.settings["content"],
         json!(""),
         "defaults fill what is left out"
+    );
+    let unsafe_page = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.second.id,
+            "activities.page",
+            page(
+                "Unsafe",
+                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
+            ),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        unsafe_page.settings["content"],
+        json!("<p>Read <strong>this</strong></p>"),
+        "rich text is sanitised as it is stored"
     );
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));

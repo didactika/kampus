@@ -43,7 +43,9 @@ import type { CourseWithOwners, Scale, ScopeSetting, Tree } from "../../../../..
 import { GradesView } from "../../../../../features/course/grades/GradesView";
 import { NO_RECORDS } from "../../../../../features/course/course-data";
 import { showsGrades } from "../../../../../features/course/grades/show";
-import { type ExportView, GRADE_TABS, type ReportRow, ordered } from "../../../../../features/course/grades/types";
+import { type ExportView, GRADE_TABS, ordered, type ReportPage } from "../../../../../features/course/grades/types";
+import { askedOf, GRADED, gradesAddress } from "../../../../../features/course/reports";
+import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { requestI18n } from "../../../../../i18n/server";
 import INSTALLED from "../../../../../plugins/installed.generated.json";
 
@@ -60,47 +62,20 @@ export async function generateMetadata({ params }: GradesProps): Promise<Metadat
   return { title: `${t("grades.title")} · ${course?.full_name ?? ""}` };
 }
 
-/** How many people a page of the report gives at most, and how many are read in all. */
-const PAGE = 200;
-const MOST = 5000;
-
-/** Every person with grades in the course, read a page at a time from the first one. */
-async function everyGraded(course: string, first: { readonly rows: readonly ReportRow[]; readonly next: string | null }): Promise<ReportRow[]> {
-  const rows = [...first.rows];
-  let next = first.next;
-  while (next && rows.length < MOST) {
-    const page = await optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null }>(`/records/courses/${course}/grader-report?limit=${PAGE}&after=${encodeURIComponent(next)}`, { rows: [], next: null });
-    rows.push(...page.rows);
-    next = page.next;
-  }
-  return rows;
-}
-
 /** The grades of a course. */
 export default async function GradesPage({ params, searchParams }: GradesProps) {
   const { id } = await params;
-  const asked = (await searchParams)["tab"];
-  const tab = GRADE_TABS.find((value) => value === asked) ?? "report";
-  const [course, report] = await Promise.all([
-    optional<CourseWithOwners | null>(`/courses/courses/${id}`, null),
-    optional<{ readonly rows: readonly ReportRow[]; readonly next: string | null } | null>(`/records/courses/${id}/grader-report?limit=${PAGE}`, null),
-  ]);
-  if (!course || report === null) notFound();
-  const [tree, participants, exports, graded, scales, settings] = await Promise.all([
+  const asked = await searchParams;
+  const tab = GRADE_TABS.find((value) => value === asked["tab"]) ?? "report";
+  // The other tabs only ask whether the person may read the report, with a page of one row.
+  const address = gradesAddress(id, askedOf(GRADED, asked))(tab === "report" ? TABLE_SIZE : 1);
+  const [course, page] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<ReportPage | null>(address, null)]);
+  if (!course || page === null) notFound();
+  const [tree, exports, scales, settings] = await Promise.all([
     optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
-    tab === "report" ? optional<{ readonly account: string; readonly name: string }[]>(`/enrol/courses/${id}/participants`, []) : Promise.resolve([]),
     tab === "exports" ? optional<ExportView[]>(`/records/courses/${id}/exports`, []) : Promise.resolve([] as ExportView[]),
-    tab === "report" ? everyGraded(id, report) : Promise.resolve([] as ReportRow[]),
     tab === "setup" || tab === "scales" ? optional<Scale[]>(`/records/courses/${id}/scales`, []) : Promise.resolve([] as Scale[]),
     tab === "scales" ? optional<ScopeSetting[]>(`/settings/scopes/${course.scope}`, []) : Promise.resolve([] as ScopeSetting[]),
   ]);
-  const names = Object.fromEntries(participants.map((p) => [p.account, p.name]));
-  // A row for every participant, graded or not yet, then the people who have grades but no longer take part.
-  const people = new Set(participants.map((p) => p.account));
-  const known = new Map(graded.map((r) => [r.account, r]));
-  const rows: ReportRow[] = [
-    ...[...people].map((account) => known.get(account) ?? { account, active: true, grades: [] }),
-    ...graded.filter((r) => !people.has(r.account)).map((r) => ({ ...r, active: false })),
-  ].sort((a, b) => Number(b.active) - Number(a.active) || (names[a.account] ?? a.account).localeCompare(names[b.account] ?? b.account));
-  return <GradesView course={{ id, full_name: course.full_name, scope: course.scope }} tab={tab} records={ordered(tree.records, tree.categories)} categories={tree.categories} rows={rows} names={names} exports={exports} showing={tree} grading={{ scales, settings: settings.filter(showsGrades), installed: INSTALLED }} />;
+  return <GradesView course={{ id, full_name: course.full_name, scope: course.scope }} tab={tab} records={ordered(tree.records, tree.categories)} categories={tree.categories} people={{ address, page }} exports={exports} showing={tree} grading={{ scales, settings: settings.filter(showsGrades), installed: INSTALLED }} />;
 }

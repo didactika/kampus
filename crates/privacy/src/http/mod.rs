@@ -234,6 +234,7 @@ async fn package(
     Extension(caller): Extension<Caller>,
     Path(request): Path<String>,
 ) -> ApiResult<Response> {
+    kampus_access::person_only()?;
     let actor = asking(&shared, &caller).await?;
     Ok(Json(shared.privacy()?.package(actor, id(&request)?).await?).into_response())
 }
@@ -263,6 +264,8 @@ async fn policies(State(shared): State<Shared>, Extension(caller): Extension<Cal
 
 /// The policies the caller has not accepted.
 async fn pending(State(shared): State<Shared>, Extension(caller): Extension<Caller>) -> ApiResult<Response> {
+    caller.signed_in()?;
+    kampus_access::person_only()?;
     Ok(Json(shared.privacy()?.pending_policies(&caller.actor).await?).into_response())
 }
 

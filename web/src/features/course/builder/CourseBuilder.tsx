@@ -52,12 +52,15 @@ import { useState } from "react";
 
 import { Button, ConfirmDialog, Icon, RowList, Row, SectionCard, StatusBadge, TextField } from "@kampus/ui";
 
+import { browserApi } from "../../../api/browser";
 import type { CourseModule, Section } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
+import { AccessFields } from "./AccessFields";
 import { addModule, addSection, copyModule, deleteModule, deleteSection, emptyFromBin, moveModule, moveSection, restoreModule, restoreSection, saveSection } from "./builder-api";
+import { type Access, conditionsOf } from "./conditions";
 import { DRAGGED_MODULE, ModuleRow } from "./ModuleRow";
 import { ModuleDialog } from "./ModuleDialog";
 import { TypePicker } from "./TypePicker";
@@ -99,12 +102,15 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
   const [editing, setEditing] = useState<CourseModule | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [naming, setNaming] = useState<{ readonly section: Section | null; readonly parent: string | null } | null>(null);
+  /** What was changed of who may open the section being edited. */
+  const [access, setAccess] = useState<Access | null>(null);
   const [names, setNames] = useState({ title: "", summary: "", shown: true });
   const [removing, setRemoving] = useState<Section | null>(null);
   const [undone, setUndone] = useState<Section | null>(null);
   const [purging, setPurging] = useState<BinItem | null>(null);
   const typeOf = (code: string) => types.find((type) => type.code === code);
   const moduleById = (id: string) => Object.values(modules).flat().find((m) => m.id === id);
+  const refer = { modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records };
   const siblings = (section: Section) => sections.filter((s) => s.parent === section.parent);
 
   const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
@@ -120,8 +126,13 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
     run(
       async () => {
         const { section, parent } = naming;
-        if (section) await saveSection(section, { title: names.title.trim() || null, summary: names.summary.trim() || null, shown: names.shown });
-        else await addSection(course.id, names.title.trim(), parent);
+        if (!section) await addSection(course.id, names.title.trim(), parent);
+        else {
+          // The access goes first: a section saved has a new version, and another try would find it changed.
+          const conditions = conditionsOf(access);
+          if (conditions !== undefined) await browserApi(`/activities/sections/${section.id}/conditions`, { method: "PUT", body: conditions });
+          await saveSection(section, { title: names.title.trim() || null, summary: names.summary.trim() || null, shown: names.shown });
+        }
         setNaming(null);
       },
       { done: naming.section ? t("builder.section.saved") : t("builder.section.added") },
@@ -231,6 +242,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
                     size="small"
                     icon="edit"
                     onClick={() => {
+                      setAccess(null);
                       setNames({ title: section.title ?? "", summary: section.summary ?? "", shown: section.visibility.mode !== "hidden" });
                       setNaming({ section, parent: section.parent });
                     }}
@@ -319,7 +331,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
       <ModuleDialog
         module={editing}
         type={editing ? typeOf(editing.type) : undefined}
-        refer={{ modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records }}
+        refer={refer}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -329,6 +341,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
       <FormDialog
         open={naming !== null}
         title={naming?.section ? t("builder.section.edit") : naming?.parent ? t("builder.section.sub") : t("builder.section.add")}
+        maxWidth={naming?.section ? "md" : "sm"}
         submit={naming?.section ? t("builder.save") : t("builder.section.create")}
         busy={busy}
         ready={Boolean(names.title.trim())}
@@ -340,6 +353,16 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
           <>
             <TextField label={t("builder.section.summary")} multiline minRows={2} value={names.summary} error={problems["summary"]} onChange={(event) => (forget("summary"), setNames({ ...names, summary: event.target.value }))} />
             <FormControlLabel control={<Switch checked={names.shown} onChange={(event) => setNames({ ...names, shown: event.target.checked })} />} label={t("builder.section.shown")} />
+            <Typography variant="h4" component="h3">
+              {t("builder.module.access")}
+            </Typography>
+            <AccessFields
+              address={`/activities/sections/${naming.section.id}/conditions`}
+              lead={t("builder.section.access.lead")}
+              access={access}
+              refer={{ ...refer, modules: refer.modules.filter((m) => !(modules[naming.section!.id] ?? []).some((own) => own.id === m.id)) }}
+              onChange={setAccess}
+            />
           </>
         ) : null}
       </FormDialog>

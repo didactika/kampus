@@ -189,8 +189,10 @@ impl MakeRequestId for KampusRequestId {
 async fn live() -> Response {
     axum::Json(json!({ "status": "live", "version": PLATFORM_VERSION })).into_response()
 }
-/// The process can serve: the database answers and its upgrade steps match this build, and the storage and
-/// the cache answer.
+
+/// The process can serve: the database answers and its upgrade steps match this build, and the storage and the
+/// scanner answer. A cache that fails is told as `degraded` and takes no instance out: what it holds is always read
+/// again from the database, and it is the same for every instance, so none would be left to serve.
 async fn ready(State(state): State<AppState>) -> Response {
     let mut reasons = Vec::new();
     match state.db.ping().await {
@@ -215,16 +217,18 @@ async fn ready(State(state): State<AppState>) -> Response {
     {
         reasons.push(format!("storage: {error}"));
     }
-    if let Err(error) = state.ports.cache.check().await {
-        reasons.push(format!("cache: {error}"));
-    }
     if let Some(scanner) = &state.ports.scanner
         && let Err(error) = scanner.check().await
     {
         reasons.push(format!("scanner: {error}"));
     }
     if reasons.is_empty() {
-        axum::Json(json!({ "status": "ready", "version": PLATFORM_VERSION })).into_response()
+        let mut body = json!({ "status": "ready", "version": PLATFORM_VERSION });
+        if let Err(error) = state.ports.cache.check().await {
+            tracing::warn!(%error, "the cache does not answer");
+            body["degraded"] = json!([format!("cache: {error}")]);
+        }
+        axum::Json(body).into_response()
     } else {
         let body = json!({ "status": "not_ready", "version": PLATFORM_VERSION, "reasons": reasons });
         (StatusCode::SERVICE_UNAVAILABLE, axum::Json(body)).into_response()

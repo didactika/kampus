@@ -38,7 +38,9 @@ use kampus_common::{Error, FieldError, Result};
 use serde_json::json;
 use sqlx::Row;
 
+use crate::events::OVERRIDE_CHANGED;
 use crate::permissions::{OVERRIDE_RISKY, OVERRIDE_UPDATE};
+use crate::service::history::Told;
 use crate::service::role::principal;
 use crate::{Access, Actor, AllowanceKind, RoleId, ScopeId, ScopeKind, Value, sql};
 
@@ -126,10 +128,20 @@ impl Access {
             principal(actor),
             "permission_override",
             &key,
-            before.map(|v| json!(v)),
+            before.as_ref().map(|v| json!(v)),
             value.map(|v| json!(v)),
         )
         .await?;
+        let told = Told {
+            code: OVERRIDE_CHANGED,
+            scope,
+            actor: principal(actor),
+            object: role.as_uuid(),
+            payload: json!({
+                "scope": scope, "role": role, "permission": permission, "before": before, "value": value,
+            }),
+        };
+        self.tell(&mut tx, told).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
 }

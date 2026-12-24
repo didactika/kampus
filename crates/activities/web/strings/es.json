@@ -3,6 +3,7 @@
   "activities.conditions.ignore.permission": "Abrir actividades sin cumplir sus condiciones",
   "activities.conditions.manage.permission": "Definir las condiciones de las actividades",
   "activities.exception.manage.permission": "Conceder excepciones en actividades",
+  "activities.exceptions.data": "Fechas, tiempo e intentos acordados para algunas actividades, y el motivo",
   "activities.file.type": "Archivo",
   "activities.material.term": "Material",
   "activities.module.manage.permission": "Añadir y modificar actividades",

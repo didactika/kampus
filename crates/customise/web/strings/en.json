@@ -15,6 +15,7 @@
   "customise.package.manage.permission": "Export and import customisation",
   "customise.page_sizes": "Items per page",
   "customise.page_sizes.hint": "The sizes of page offered by lists that set none of their own, separated by commas, such as 12, 24, 48, 96. Only sizes smaller than the list are offered, and All for lists of up to 500 items.",
+  "customise.pages.data": "Pages arranged for oneself and mentions in the customisation of the campus",
   "customise.rule.manage.permission": "Manage automatic rules",
   "customise.term.manage.permission": "Rename terms",
   "customise.theme.manage.permission": "Change the theme"

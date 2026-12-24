@@ -55,8 +55,8 @@ import { subjectIcon } from "../courses/subject";
 export interface CourseHeaderProps {
   readonly course: CourseWithOwners;
   readonly categoryPath: string | null;
-  /** How many activities the course has. */
-  readonly activities: number;
+  /** How many activities the course has, when the person may read them. */
+  readonly activities?: number;
   /** Whether the person builds its content, and so is offered its editor. */
   readonly builds?: boolean;
   /** Whether the person reads its participants, and so is offered their page. */
@@ -96,7 +96,7 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
           <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mt: 2 }}>
             {dates ? <Chip icon={<Icon name="event" size="small" />} label={dates} variant="outlined" /> : null}
             {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={course.language_code.toUpperCase()} variant="outlined" /> : null}
-            <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />
+            {activities === undefined ? null : <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />}
           </Stack>
           {builds || enrols || grades || progress ? (
             <Stack direction="row" spacing={1} sx={{ mt: 2.5, flexWrap: "wrap" }}>

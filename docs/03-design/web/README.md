@@ -150,6 +150,22 @@ The look and behaviour of every screen, its principles (Didactika prevails, late
 | Live updates | WebSocket subscription to the events the viewer may see, for notifications, messages and activity states |
 | Offline | Out of scope for the first release (RF-117) |
 
+## What has no screen
+
+Every route of the API has a screen of the client, except those below. A new route either gets its screen or a line here.
+
+| Routes | Why |
+| --- | --- |
+| `…/by-reference/{system}/{external_id}` of every module | They are for the systems that know a record by their own identifier. The client uses the identifiers of Kampus, and the identifiers other systems give a record are seen and changed on its page |
+| `/activities/course-modules/{id}/references`, `/enrol/enrolments/{id}/references`, `/users/system-groups/{id}/references` | The integration that brought the record writes them; a person has no reason to change one by hand |
+| `/activities/course-modules/{id}/exceptions`, `/activities/exceptions/{id}`, `…/effective-values/{account}` | Exceptions move the dates, the time limit or the attempts of an activity, and no type of the core sets any. The screen comes with the first type that does |
+| `/progress/course-modules/{id}/type-rules` | The rules a type of activity brings of its own; no type of the core brings any |
+| `/courses/categories/{id}/catalogue` with its settings and saved searches | The catalogue of the client is that of the campus, narrowed to a category by its filter. The catalogue of one category serves the sites that show only that category |
+| `/users/me/preferences` | A module declares the preferences it keeps for a person, and none of the core declares any |
+| `/progress/course-modules/{id}/states/{account}`, `/progress/courses/{id}/states/{account}`, `/progress/courses/{id}/course-progress`, `/records/courses/{id}/grades/{account}` | One person or one activity at a time, for integrations; the reports of the client read everyone at once |
+| `/customise/imports/{id}`, `/records/exports/{id}`, `/files/content/{id}`, `/customise/scopes/{scope}/theme.css`, `/calendar/feed/{secret}`, `/identity/auth/oidc/{provider}/callback` | They are followed, not shown: the answer of another request leads to them, or a calendar, a browser or a provider asks for them |
+| `/files/scopes/{scope}/quota` | The room of a campus is watched and set by who runs the platform |
+
 ## Quality
 
 Playwright end-to-end tests per use case, automated accessibility scans on every page (axe) plus a manual audit per release (RNF-003), visual regression of the design system, and a budget for the JavaScript each page loads before it can be used (`web/bundle-budget.json`, checked in CI after the build with `npm run budget -w @kampus/web`; `-- --report` only tells the sizes). What is heavy and not needed at once, such as the rich editor, the editor of the grid or a code to scan, loads when it is shown (`next/dynamic`). Hooks and plain functions have unit tests (`web/tests/unit`), and the design system is tested in a real browser (`web/ui/tests`). Wireframes of each use case are in its requirements card.
