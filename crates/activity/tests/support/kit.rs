@@ -361,18 +361,27 @@ impl Stage<'_> {
         }
         assert!(!handlers.is_empty(), "what people do has a privacy handler");
         let module = self.module("Theirs").await;
-        let asked = |account: Uuid, purge: bool| PrivacyRun {
+        let asked = |category: &'static str, account: Uuid, purge: bool| PrivacyRun {
+            category,
             account,
             services: &self.site.context,
             purge,
         };
         let mut told = false;
         for handler in handlers {
-            let nothing = (handler.export)(asked(self.outsider.id, false)).await.unwrap();
-            let before = (handler.export)(asked(self.learner.id, false)).await.unwrap();
+            let nothing = (handler.export)(asked(handler.code, self.outsider.id, false))
+                .await
+                .unwrap();
+            let before = (handler.export)(asked(handler.code, self.learner.id, false))
+                .await
+                .unwrap();
             told |= before != nothing;
-            (handler.erase)(asked(self.learner.id, true)).await.unwrap();
-            let after = (handler.export)(asked(self.learner.id, false)).await.unwrap();
+            (handler.erase)(asked(handler.code, self.learner.id, true))
+                .await
+                .unwrap();
+            let after = (handler.export)(asked(handler.code, self.learner.id, false))
+                .await
+                .unwrap();
             assert_eq!(after, nothing, "{} after an erasure", handler.code);
         }
         assert!(told, "what a person did is given to them");
