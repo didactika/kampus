@@ -50,6 +50,7 @@ use kampus_enrol::{
 use kampus_identity::{
     FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, PasswordHasher, SecretKey,
 };
+use kampus_tasks::{JobState, Tasks, Worker};
 use kampus_users::{GroupKind, Users};
 
 /// The password of every account of these tests.
@@ -152,6 +153,7 @@ pub(crate) async fn world() -> World {
     let db = Database::connect(&url, prefix, 6).await.unwrap();
     let modules = [
         &kampus_events::MODULE,
+        &kampus_tasks::MODULE,
         &kampus_access::MODULE,
         &kampus_identity::MODULE,
         &kampus_files::MODULE,
@@ -167,6 +169,10 @@ pub(crate) async fn world() -> World {
     access.sync_modules(&modules).await.unwrap();
     kampus_events::Events::new(db.clone())
         .sync_declarations(&modules)
+        .await
+        .unwrap();
+    Tasks::new(db.clone())
+        .sync_declarations(&modules, kampus_common::Clock::now(&SystemClock))
         .await
         .unwrap();
     let platform = access.create_platform().await.unwrap();
@@ -258,6 +264,28 @@ impl World {
             .allowed
     }
 
+    /// Runs the jobs queued until none is left.
+    async fn work(&self) {
+        let tasks = Tasks::new(self.db.clone());
+        let services = kampus_module::ServiceContext::default().with(self.enrol.clone());
+        let jobs = kampus_enrol::jobs::JOBS.iter().copied();
+        let worker = Worker::new(tasks.clone(), jobs, services, "test".to_owned());
+        loop {
+            while worker.run_once().await.unwrap() {}
+            let failed = tasks.jobs(None, Some(JobState::Failed), 1).await.unwrap();
+            assert!(failed.is_empty(), "{failed:?}");
+            if tasks
+                .jobs(None, Some(JobState::Queued), 1)
+                .await
+                .unwrap()
+                .is_empty()
+            {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+
     /// Drops the installation.
     pub(crate) async fn drop(self) {
         for module in [
@@ -268,6 +296,7 @@ impl World {
             "files",
             "identity",
             "access",
+            "tasks",
             "events",
             "db",
         ] {
@@ -706,6 +735,61 @@ async fn a_system_group_instance_follows_its_group() {
             .await
             .unwrap()
     );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_people_of_a_group_enter_when_its_way_in_is_added_and_when_it_is_enabled_again() {
+    let w = world().await;
+    let cohort = w
+        .users
+        .create_group(&w.admin, w.campus, "C2026", "Cohort 2026", GroupKind::Manual)
+        .await
+        .unwrap();
+    let ana = w.person("ana@example.org").await;
+    let bea = w.person("bea@example.org").await;
+    w.users.add_member(&w.admin, cohort, id(&ana)).await.unwrap();
+    let mut fields = w.fields("Cohort", "learner");
+    let linked = w
+        .enrol
+        .create_instance(
+            &w.admin,
+            w.course.id,
+            Method::SystemGroup,
+            fields.clone(),
+            None,
+            Some(cohort),
+        )
+        .await
+        .unwrap();
+    let takes_part = async |person| {
+        w.enrol
+            .is_active_participant(w.course.id, id(person))
+            .await
+            .unwrap()
+    };
+    assert!(!takes_part(&ana).await, "adding it waits for nobody");
+    w.work().await;
+    assert!(takes_part(&ana).await);
+
+    fields.enabled = false;
+    w.enrol
+        .update_instance(&w.admin, linked.id, fields.clone(), None)
+        .await
+        .unwrap();
+    w.users.add_member(&w.admin, cohort, id(&bea)).await.unwrap();
+    w.work().await;
+    assert!(!takes_part(&ana).await && !takes_part(&bea).await);
+    fields.enabled = true;
+    w.enrol
+        .update_instance(&w.admin, linked.id, fields, None)
+        .await
+        .unwrap();
+    assert!(takes_part(&ana).await, "who was in is back at once");
+    w.work().await;
+    assert!(takes_part(&bea).await, "who came meanwhile enters");
+
+    w.enrol.delete_instance(&w.admin, linked.id, None).await.unwrap();
     w.drop().await;
 }
 

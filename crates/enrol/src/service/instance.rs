@@ -142,7 +142,8 @@ fn taken(error: Error) -> Error {
 
 impl Enrol {
     /// Adds a method instance to a course; needs `enrol.instance.manage` there and being able to grant
-    /// its role. A self instance may take a key; a system group instance takes the group it follows.
+    /// its role. A self instance may take a key; a system group instance takes the group it follows, whose members a job
+    /// enrols at once.
     ///
     /// # Errors
     ///
@@ -223,6 +224,7 @@ impl Enrol {
             .map_err(kampus_db::classify)?;
         }
         let created = self.read_instance_in(&mut tx, id, false).await?;
+        self.queue_sync_in(&mut tx, &created).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(created)
     }
@@ -322,7 +324,8 @@ impl Enrol {
         rows.iter().map(instance).collect()
     }
 
-    /// Changes an instance; disabling it suspends the participation it gives without deleting anything.
+    /// Changes an instance; disabling it suspends the participation it gives without deleting anything, and a job brings
+    /// one that follows a group in step with it: who came in while it was disabled, full or closed enters now.
     /// Needs `enrol.instance.manage` and being able to grant its role.
     ///
     /// # Errors
@@ -368,6 +371,7 @@ impl Enrol {
                 .await?;
         }
         let updated = self.read_instance_in(&mut tx, id, false).await?;
+        self.queue_sync_in(&mut tx, &updated).await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(updated)
     }

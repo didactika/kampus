@@ -27,6 +27,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 - A category of grades moves with its total under another one or to another place (`POST /api/v1/records/record-categories/{category}/move` with `parent` and `place`).
 - The door of a course tells its way in for guests (`guest`: its name, whether it is open, when it opens and closes, and whether the caller has to sign in first), and visitors read the door of the courses they see.
 - Whoever asked to join a course is told that they were approved or rejected, once per decision, in their language and with the reason when there is one (`enrol.request_approved` and `enrol.request_rejected`, in the inbox and by mail). A decided request has its `reason`.
+- The people of a group enter a course as soon as its way in is added, and those who joined the group while it was disabled as soon as it is enabled again: a job does it at once (`enrol.sync_instance`), where they waited up to fifteen minutes.
 - The ways into a course say how many people are enrolled through each (`enrolments`), and the members of a group come with their names.
 - Whoever stops running a course no longer reads the grades of it they exported, neither the list nor the files.
 - An archived course is still read whole by whoever runs it: conditions, exceptions, the bin, group sets, ways in, requests, formulas and subscriptions were refused as if they were changes.
