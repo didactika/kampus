@@ -19,7 +19,7 @@ Each function is a piece of the service, in `src/service/<file>.rs`: those that 
 | `partly` | What came before the first step that is not certain, while it changes nothing: usually, what it reads and the permissions it asks for. Then it answers `<component>.not_written` |
 | `waiting` | It answers `<component>.not_written`, a `503` in an operation; it never panics |
 
-The documentation of a function that is not whole tells in words what is left, why it stops and the line of the plugin where it does. The source of the plugin is never written in the converted one.
+The documentation of a function that is written says that it is a draft and where the one it comes from is, to read one against the other. That of a function that is not whole tells in words what is left, why it stops and the line of the plugin where it does. The source of the plugin is never written in the converted one.
 
 ## How a function is read
 
@@ -59,9 +59,15 @@ They are different things in a plugin, and its loose comparisons mix them. For e
 | A text | Whether it is empty or `"0"`, or is not there |
 | A list | Whether it has nothing in it |
 
+A question whose answer would always be the same stops the function: whoever wrote it knew of another answer, so what the converter knows of the value is not all. A type that is declared changes in the plugin what is of another one, so a function that declares a text and answers no stops too.
+
 A comparison that tells them apart (`=== null`, `=== false`, `=== 0`, `isset`, `??`) is written when the value can be without one in that way only. Otherwise the function stops: a column that was 0 and now is empty cannot answer what was asked. Two texts that may be numbers are only compared with their types, because `"10" == "1e1"` there.
 
 A column of one digit says yes or no only when the code of the plugin uses it so; if not, it is a number ([tables](./declarations.md#tables)).
+
+## Names and constants
+
+A text that names something of the plugin has the name of now: a permission, an event, the plugin itself. The name of a table, of a permission of the platform or of a class stops the function. A constant outside a class is known when the plugin gives it a value once, or always the same, in a file that is not a page and without a condition; those of a page only hold while that page is asked for.
 
 ## What is written
 
@@ -103,6 +109,7 @@ A statement of SQL written by hand, whole or a part of it kept in a text, a meth
 | --- | --- |
 | `mod.rs` | The plugin while it is translated: its classes, constants, tables and functions, and what each one is once it is done |
 | `body.rs` | The statements |
+| `names.rs` | The names that are others now, and the constants outside classes |
 | `known.rs`, `objects.rs` | What each variable holds at each step, and where several ways meet; the objects that two names may have |
 | `expr.rs`, `condition.rs`, `value.rs` | Values, conditions and their types |
 | `calls.rs`, `data.rs`, `filter.rs` | The calls of the platform, of the plugin and of the language; the queries; the conditions of a query |
