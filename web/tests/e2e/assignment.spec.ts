@@ -46,7 +46,7 @@ test("a learner writes, keeps a draft, hands in with a file, takes it back and r
   const { course, name, add, address } = await furnished(page, undo);
   const lea = await person("Lea");
   await enrol(page, await wayInto(page, undo, course, { name }), [lea.id]);
-  const module = await add("activity_assignment", `Essay ${name}`, { about: "<p>Tell your summer.</p>", hand_in: "both", max_words: 5, file_kinds: "txt", drafts: true, declaration: true, max_grade: "10", pass_grade: "5" });
+  const module = await add("activity_assignment", `Essay ${name}`, { about: "<p>Tell your summer.</p>", hand_in: "both", max_words: 5, file_kinds: "txt", drafts: true, declaration: true, max_grade: 10, pass_grade: 5 });
 
   const learner = lea.page;
   await learner.goto(address(module));
@@ -97,7 +97,7 @@ test("a teacher grades one after another with the keyboard, and gives work back"
   const { course, name, add, address } = await furnished(page, undo);
   const [ada, bea, cleo] = [await person("Ada"), await person("Bea"), await person("Cleo")];
   await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id, cleo.id]);
-  const module = await add("activity_assignment", `Report ${name}`, { hand_in: "text", max_grade: "10" });
+  const module = await add("activity_assignment", `Report ${name}`, { hand_in: "text", max_grade: 10 });
   await handIn(ada.page, module, "The work of Ada");
   await handIn(bea.page, module, "The work of Bea");
 
