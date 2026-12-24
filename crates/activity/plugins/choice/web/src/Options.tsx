@@ -154,9 +154,9 @@ export function Options({ module, choice }: OptionsProps) {
         </Stack>
       ) : null}
       <Stack spacing={0.5}>
-        {results.tell_names && choice.may_answer ? (
+        {choice.may_answer ? (
           <Typography variant="body2" color="text.secondary">
-            {t("activity_choice.names")}
+            {t(results.tell_names ? "activity_choice.names" : "activity_choice.names.teachers")}
           </Typography>
         ) : null}
         {choice.answered_at ? (
