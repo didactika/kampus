@@ -32,18 +32,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-
 "use client";
 
 /**
- * A course module in the editor of a course: dragged to another place or section, moved up or down from the keyboard,
- * shown or hidden, edited, copied, given its own permissions, or put in the recycle bin.
+ * A course module in the content of a course being edited: dragged to another place or section, renamed where it is
+ * read, and with everything else that may be done with it in its menu.
  */
 
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
+import MuiLink from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 import { useState } from "react";
@@ -51,44 +49,54 @@ import { useState } from "react";
 import { Icon, StatusBadge } from "@kampus/ui";
 
 import type { CourseModule } from "../../../api/types";
+import { activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { ItemMenu } from "../../shell/ItemMenu";
+import { RenameInPlace } from "../../shell/RenameInPlace";
 import { type ModuleType, typeIcon, typeName } from "./types";
 
 /** The kind of what a module row carries when dragged. */
 export const DRAGGED_MODULE = "application/x-kampus-module";
 
-/** What a row may do. */
+/** What may be done with a course module. */
 export interface ModuleActions {
+  readonly onRename: (title: string) => Promise<boolean>;
   readonly onEdit: () => void;
+  /** Opens who may open it. */
+  readonly onAccess: () => void;
+  readonly onShow: (shown: boolean) => void;
   readonly onCopy: () => void;
   readonly onDelete: () => void;
   readonly onUp?: () => void;
   readonly onDown?: () => void;
+  /** Chooses another section for it; none when the course has one section. */
+  readonly onMove?: () => void;
   /** The page of its permissions, for whoever may change them. */
   readonly permissions?: string;
   /** Something dragged was dropped on the row, to go before it. */
   readonly onDropBefore: (module: string) => void;
 }
 
-/** `<ModuleRow module={module} type={type} busy={busy} {...actions} />` */
-export function ModuleRow({ module, type, busy, onEdit, onCopy, onDelete, onUp, onDown, permissions, onDropBefore }: { readonly module: CourseModule; readonly type: ModuleType | undefined; readonly busy: boolean } & ModuleActions) {
+/** The props of `ModuleRow`. */
+export interface ModuleRowProps extends ModuleActions {
+  readonly course: string;
+  readonly module: CourseModule;
+  readonly type: ModuleType | undefined;
+  readonly busy: boolean;
+}
+
+/** `<ModuleRow course={id} module={module} type={type} busy={busy} {...actions} />` */
+export function ModuleRow({ course, module, type, busy, onRename, onEdit, onAccess, onShow, onCopy, onDelete, onUp, onDown, onMove, permissions, onDropBefore }: ModuleRowProps) {
   const { t } = useI18n();
   const [over, setOver] = useState(false);
+  // While its name is written the row is not dragged, so the pointer selects the text.
+  const [writing, setWriting] = useState(false);
   const hidden = module.visibility.mode === "hidden";
-  const action = (label: string, icon: string, run: (() => void) | undefined) =>
-    run ? (
-      <Tooltip title={label}>
-        <span>
-          <IconButton size="small" aria-label={`${label}: ${module.title}`} disabled={busy} onClick={run}>
-            <Icon name={icon} size="small" />
-          </IconButton>
-        </span>
-      </Tooltip>
-    ) : null;
+  const name = module.title;
   return (
     <Box
       component="li"
-      draggable
+      draggable={!writing}
       onDragStart={(event) => {
         event.dataTransfer.setData(DRAGGED_MODULE, module.id);
         event.dataTransfer.effectAllowed = "move";
@@ -107,34 +115,43 @@ export function ModuleRow({ module, type, busy, onEdit, onCopy, onDelete, onUp, 
         const dragged = event.dataTransfer.getData(DRAGGED_MODULE);
         if (dragged && dragged !== module.id) onDropBefore(dragged);
       }}
-      sx={{ display: "flex", flexWrap: { xs: "wrap", sm: "nowrap" }, alignItems: "center", gap: 1.5, px: 1.5, py: 1, borderRadius: "var(--k-shape-borderRadius)", border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none", opacity: hidden ? 0.7 : 1 }}
+      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 1, borderRadius: "var(--k-shape-borderRadius)", border: 1, borderColor: "divider", bgcolor: "background.paper", boxShadow: over ? "inset 0 3px 0 0 var(--k-palette-primary-main)" : "none" }}
     >
       <Icon name="drag_indicator" size="small" sx={{ color: "text.secondary", cursor: "grab" }} />
-      <Icon name={typeIcon(type)} size="small" />
-      <Stack sx={{ flex: 1, minInlineSize: { xs: "60%", sm: 0 } }}>
-        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-          {module.title}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {typeName(t, type)}
-        </Typography>
-      </Stack>
-      {hidden ? <StatusBadge label={t("builder.hidden")} tone="neutral" /> : null}
-      {!module.on_course_page ? <StatusBadge label={t("builder.unlisted")} tone="neutral" /> : null}
-      <Stack direction="row" sx={{ flexShrink: 0, marginInlineStart: "auto" }}>
-        {action(t("builder.up"), "arrow_upward", onUp)}
-        {action(t("builder.down"), "arrow_downward", onDown)}
-        {action(t("builder.edit"), "edit", onEdit)}
-        {type?.features.includes("copy") ? action(t("builder.copy"), "content_copy", onCopy) : null}
-        {permissions ? (
-          <Tooltip title={t("builder.permissions")}>
-            <IconButton component={Link} href={permissions} size="small" aria-label={`${t("builder.permissions")}: ${module.title}`}>
-              <Icon name="shield_person" size="small" />
-            </IconButton>
-          </Tooltip>
-        ) : null}
-        {action(t("builder.delete"), "delete", onDelete)}
-      </Stack>
+      <Icon name={typeIcon(type)} size="small" sx={{ color: hidden ? "text.secondary" : undefined }} />
+      <Box sx={{ flex: 1, minInlineSize: 0, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5 }}>
+        <Stack sx={{ flex: "1 1 9rem", minInlineSize: 0 }}>
+          <Typography component="div" variant="subtitle1" color={hidden ? "text.secondary" : undefined}>
+            <RenameInPlace name={name} label={t("builder.rename", { name })} onRename={onRename} onWriting={setWriting} disabled={busy}>
+              {(shown) => (
+                <MuiLink component={Link} href={activityHref(course, module.id)} color="inherit" underline="hover" draggable={false}>
+                  {shown}
+                </MuiLink>
+              )}
+            </RenameInPlace>
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {typeName(t, type)}
+          </Typography>
+        </Stack>
+        {hidden ? <StatusBadge label={t("builder.hidden")} tone="neutral" /> : null}
+        {!module.on_course_page ? <StatusBadge label={t("builder.unlisted")} tone="neutral" /> : null}
+      </Box>
+      <ItemMenu
+        label={t("builder.actions.of", { name })}
+        disabled={busy}
+        actions={[
+          { label: t("builder.settings"), icon: "settings", onSelect: onEdit },
+          { label: t("builder.access"), icon: "lock", onSelect: onAccess },
+          { label: t(hidden ? "builder.show" : "builder.hide"), icon: hidden ? "visibility" : "visibility_off", onSelect: () => onShow(hidden) },
+          onUp && { label: t("builder.up"), icon: "arrow_upward", onSelect: onUp },
+          onDown && { label: t("builder.down"), icon: "arrow_downward", onSelect: onDown },
+          onMove && { label: t("builder.move"), icon: "drive_file_move", onSelect: onMove },
+          Boolean(type?.features.includes("copy")) && { label: t("builder.copy"), icon: "content_copy", onSelect: onCopy },
+          permissions !== undefined && { label: t("builder.permissions"), icon: "shield_person", href: permissions },
+          { label: t("builder.delete"), icon: "delete", onSelect: onDelete, danger: true },
+        ]}
+      />
     </Box>
   );
 }

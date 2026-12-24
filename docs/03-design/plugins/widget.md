@@ -37,7 +37,7 @@ crates/widget/plugins/<name>/
 | `summary` | What it shows, in English, for the administration |
 | `icon` | Its icon, by the name the design system gives it |
 | `single` | A page holds it once at most (the welcome, the content of a course) |
-| `required` | Every page it goes on holds it, at one size and never removed, though it may move (the content and the summary of a course); a required widget is single and of one size |
+| `required` | Every page it goes on holds it, at one size and never removed, though it may move (the content of a course); a required widget is single and of one size |
 | `sizes` | For each page kind it goes on, its smallest, default and largest size in cells and how it may be resized; it goes on no other page kind. `WidgetSize::fixed` gives one size |
 | `grows` (of a size) | Its height is the height of its content, however tall, and only its width is chosen: resized horizontally or not at all. The text widget grows, so a long text is never cut |
 | `bands` (of a size) | The heights it takes between two widths, when it needs fewer rows wider: the welcome takes up to six rows at six columns and up to four when wider. Every width is in one band at most, and the default size keeps to its band |

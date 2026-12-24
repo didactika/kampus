@@ -48,7 +48,7 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, ConfirmDialog, useIconShapes, useToast } from "@kampus/ui";
 
@@ -59,16 +59,17 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { settingName } from "../../i18n/names";
 import { useOfferEditMode } from "../shell/EditMode";
 import { useLeaveGuard } from "../shell/LeaveGuard";
+import { whenOpened } from "../shell/when-opened";
 import { useAction } from "../shell/useAction";
-import { AddWidget } from "./AddWidget";
 import { agrees, fall, filled, keyed, saved, withWidget, type Arranged, type PlacedWidget } from "./arrangement";
 import type { Item } from "./grid/engine";
 import { GridView } from "./GridView";
 import { useAutosave } from "./useAutosave";
-import { WidgetFrame } from "./WidgetFrame";
 
 export type { PlacedWidget } from "./arrangement";
 
+const AddWidget = whenOpened(() => import("./AddWidget").then((module) => module.AddWidget));
+const WidgetFrame = lazy(() => import("./WidgetFrame").then((module) => ({ default: module.WidgetFrame })));
 const GridEditor = lazy(() => import("./GridEditor").then((module) => ({ default: module.GridEditor })));
 const WidgetSettings = lazy(() => import("./WidgetSettings").then((module) => ({ default: module.WidgetSettings })));
 
@@ -98,13 +99,18 @@ export interface ArrangedPageProps {
   readonly endpoint?: string;
   /** Whether the arrangement may be put back to what the scope inherits. */
   readonly resettable?: boolean;
+  /** The editor of a widget whose content is edited where it is, by the code of the widget; the edit mode shows it in its place. */
+  readonly editors?: Readonly<Record<string, ReactNode>>;
 }
+
+/** No widget has an editor of its own. */
+const NONE: Readonly<Record<string, ReactNode>> = {};
 
 /** The settings a widget declares, as the API sends them. */
 const settingsOf = (widget: AvailableWidget | undefined): DeclaredSetting[] => (widget?.settings ?? []) as DeclaredSetting[];
 
 /** `<ArrangedPage scope="…" pageKind="customise.dashboard" grid={{ columns: 12, row: 72 }} widgets={…} … />` */
-export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available, endpoint, resettable = true }: ArrangedPageProps) {
+export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available, endpoint, resettable = true, editors = NONE }: ArrangedPageProps) {
   const address = endpoint ?? `/customise/scopes/${scope}/layouts/${pageKind}`;
   const { t, or } = useI18n();
   const shapes = useIconShapes();
@@ -113,7 +119,9 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
   const { busy, run } = useAction();
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
-  const editing = useOfferEditMode(editable);
+  // Whoever may edit what a widget holds is offered the mode, though the arrangement is not theirs to change.
+  const on = useOfferEditMode(editable || Object.keys(editors).length > 0);
+  const editing = on && editable;
   // The keys of the first widgets are their places, the same on the server and in the browser.
   const last = useRef(widgets.length);
   const nextKey = () => last.current++;
@@ -223,15 +231,21 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
     </Stack>
   );
   const rectangle = ({ key, placement: { x, y, w, h, pinned, grows } }: Arranged) => ({ key, x, y, w, h, pinned, grows });
+  /** What a widget shows: its own editor while the mode is on, when it has one, and then all of it. */
+  const shown = (one: Arranged) => {
+    const editor = on ? editors[one.placement.widget] : undefined;
+    return { ...rectangle(one), node: editor ?? one.node, live: Boolean(editor), ...(editor ? { grows: true } : {}) };
+  };
+
   const framed = (one: Arranged) => {
     const { widget, held, locked, settings } = one.placement;
     const own = declared(widget);
     return {
-      ...rectangle(one),
+      ...shown(one),
       sizes: own?.sizes,
       name: name(widget),
       icon: iconOf(widget),
-      node: one.node ?? shape,
+      node: shown(one).node ?? shape,
       onSettings: settingsOf(own).length > 0 && !held ? () => setConfiguring(one.key) : undefined,
       // A widget every page holds is never removed, nor one a scope above locks here.
       removable: !own?.required && !held,
@@ -244,7 +258,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
         : { settings, declared: settingsOf(own), nameOf: (key: string) => settingName(t, `${widget}.${key}`, key), set: (key: string, value: unknown) => changeOne(one.key, (x) => ({ ...x, placement: { ...x.placement, settings: { ...x.placement.settings, [key]: value } } })) },
     };
   };
-  const view = <GridView columns={grid.columns} row={grid.row} items={items.map((one) => ({ ...rectangle(one), node: one.node }))} />;
+  const view = <GridView columns={grid.columns} row={grid.row} items={items.map(shown)} />;
 
   return (
     <>
@@ -271,7 +285,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
           <GridEditor columns={grid.columns} row={grid.row} items={items.map(framed)} onChange={arrange} onRemove={remove} onPin={pin} />
         </Suspense>
       ) : (
-        <>
+        <Suspense fallback={view}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("grid.narrow")}
           </Typography>
@@ -281,16 +295,23 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
             items={items.map((one) => {
               const f = framed(one);
               return {
-                ...rectangle(one),
+                ...shown(one),
                 node: (
-                  <WidgetFrame name={f.name} icon={f.icon} onSettings={f.onSettings} onRemove={f.removable ? () => remove(one.key) : undefined} style={{ cursor: "default", blockSize: 320 }}>
+                  <WidgetFrame
+                    live={f.live}
+                    name={f.name}
+                    icon={f.icon}
+                    onSettings={f.onSettings}
+                    onRemove={f.removable ? () => remove(one.key) : undefined}
+                    style={{ cursor: "default", blockSize: "auto" }}
+                  >
                     {f.node}
                   </WidgetFrame>
                 ),
               };
             })}
           />
-        </>
+        </Suspense>
       )}
 
       <AddWidget

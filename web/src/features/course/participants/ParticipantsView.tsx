@@ -78,12 +78,17 @@ export function ParticipantsView({ campus, course, tab, tabs, people, instances,
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("participants.title")} meta={t("participants.count", { n: people.page.people })} />
-      <PageTabs
-        base={courseHref(course.id, "participants")}
-        tab={tab}
-        label={t("participants.title")}
-        tabs={tabs.map((id) => ({ id, label: id === "requests" && requests.length ? t("participants.tab.requests.count", { n: requests.length }) : t(`participants.tab.${id}`), icon: ICONS[id] }))}
+      <PageHeader
+        title={t("participants.title")}
+        meta={t("participants.count", { n: people.page.people })}
+        tabs={
+          <PageTabs
+            base={courseHref(course.id, "participants")}
+            tab={tab}
+            label={t("participants.title")}
+            tabs={tabs.map((id) => ({ id, label: id === "requests" && requests.length ? t("participants.tab.requests.count", { n: requests.length }) : t(`participants.tab.${id}`), icon: ICONS[id] }))}
+          />
+        }
       />
       {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} /> : null}
       {tab === "methods" ? <MethodsTab course={course.id} instances={instances} roles={roles} groups={systemGroups} /> : null}

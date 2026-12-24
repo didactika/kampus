@@ -18,7 +18,7 @@ status: accepted
   - **Dependencies.** A plugin depends on core modules and on the crate of its type only; what one type needs of another goes through the core that owns its registry. The core keeps the services, permissions, cache and events every plugin reuses.
   - **Locks by scope:** a platform, a tenant, a campus or a category may lock a widget for the scopes below it: every layout below shows it as placed there, pinned, and ignores what a writer sends of it; a course, a section and a person lock nothing, since nothing below them arranges the same page. It applies to the page of a course and to the home of each person alike.
 - Consequences:
-  - The content and the summary of a course are required widgets from this release; the summary keeps one size.
+  - The content and the summary of a course are required widgets from this release; the summary keeps one size. Since [DEC-093](./DEC-093-one-frame-per-place.md) only the content is: the summary is told by the head of the first page.
   - `courses` keeps the data of sections and the setting of the outline of a course; `kampus-outline` and `kampus-activity` arrive as type crates with the standard outline and the first activities, each in its own pull request.
   - The editor of a page shows required widgets without a way to remove them, with the lock of their fixed size.
 - Affected artifacts: the [plugins guide](../../03-design/plugins/README.md), [widget plugins](../../03-design/plugins/widget.md), `kampus-module`, `kampus-widget`, `customise`, `courses`, `activities`, the web client.

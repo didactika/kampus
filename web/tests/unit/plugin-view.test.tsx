@@ -36,7 +36,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@kampus/ui";
 
@@ -91,9 +91,13 @@ async function write(label: string, value: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   viewing.now = false;
-  document.body.replaceChildren();
   place = document.body.appendChild(document.createElement("div"));
   root = createRoot(place);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  place.remove();
 });
 
 describe("what a plugin shows", () => {

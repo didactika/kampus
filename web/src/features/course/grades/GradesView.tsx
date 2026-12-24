@@ -35,21 +35,24 @@
 
 "use client";
 
-/** The grades of a course in tabs: the grader report, how the course grades, and its exports. */
+/** The grades of a course in tabs: the grader report, how the course grades, and its exports; each tab loads what it shows. */
 
 import Stack from "@mui/material/Stack";
+import dynamic from "next/dynamic";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
 import { PageTabs } from "../../shell/PageTabs";
 import { courseHref } from "../frame/tabs";
-import { ExportsPanel } from "./ExportsPanel";
-import { GradebookSetup } from "./GradebookSetup";
 import { GraderReport } from "./GraderReport";
-import { GradingPanel, type GradingPanelProps } from "./GradingPanel";
+import type { GradingPanelProps } from "./GradingPanel";
 import type { Showing } from "./show";
 import { type CategoryView, type ExportView, GRADE_TABS, type GradeTab, type RecordView, type ReportPage } from "./types";
+
+const GradebookSetup = dynamic(() => import("./GradebookSetup").then((module) => module.GradebookSetup));
+const GradingPanel = dynamic(() => import("./GradingPanel").then((module) => module.GradingPanel));
+const ExportsPanel = dynamic(() => import("./ExportsPanel").then((module) => module.ExportsPanel));
 
 /** The icon of each tab. */
 const ICONS: Readonly<Record<GradeTab, string>> = { report: "grading", setup: "account_tree", scales: "text_fields", exports: "download" };
@@ -74,8 +77,10 @@ export function GradesView({ course, tab, records, categories, people, exports, 
   const { t } = useI18n();
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("grades.title")} />
-      <PageTabs base={courseHref(course.id, "grades")} tab={tab} label={t("grades.title")} tabs={GRADE_TABS.map((id) => ({ id, label: t(`grades.tab.${id}`), icon: ICONS[id] }))} />
+      <PageHeader
+        title={t("grades.title")}
+        tabs={<PageTabs base={courseHref(course.id, "grades")} tab={tab} label={t("grades.title")} tabs={GRADE_TABS.map((id) => ({ id, label: t(`grades.tab.${id}`), icon: ICONS[id] }))} />}
+      />
       {tab === "report" ? <GraderReport course={course.id} records={records} people={people} showing={showing} /> : null}
       {tab === "setup" ? <GradebookSetup course={course.id} records={records} categories={categories} scales={grading.scales} used={showing.scales} /> : null}
       {tab === "scales" ? <GradingPanel scope={course.scope} name={course.full_name} letters={showing.letters ?? null} {...grading} /> : null}

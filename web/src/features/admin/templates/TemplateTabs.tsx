@@ -62,12 +62,14 @@ export function TemplateTabs({ template, tab, children }: { readonly template: T
         lead={t(`admin.templates.kind.${template.page_kind}`)}
         back={{ href: `/admin/appearance/templates?kind=${template.page_kind}`, label: t("admin.page.templates") }}
         meta={template.locked ? <StatusBadge tone="warning" label={t("admin.templates.locked")} /> : undefined}
+        tabs={
+          <Tabs value={tab} aria-label={labelOf(template, language)}>
+            {TEMPLATE_TABS.map((value) => (
+              <Tab key={value} value={value} component={Link} href={value === "arrangement" ? base : `${base}?tab=${value}`} label={t(`admin.templates.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
+            ))}
+          </Tabs>
+        }
       />
-      <Tabs value={tab} aria-label={labelOf(template, language)}>
-        {TEMPLATE_TABS.map((value) => (
-          <Tab key={value} value={value} component={Link} href={value === "arrangement" ? base : `${base}?tab=${value}`} label={t(`admin.templates.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
-        ))}
-      </Tabs>
       {children}
     </Stack>
   );

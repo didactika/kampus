@@ -149,17 +149,19 @@ export function AccountView({ campus, account, profile, grants, roles, reference
             ))}
           </Stack>
         }
+        tabs={
+          <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={name}>
+            <Tab value="profile" component={Link} href={`/admin/people/${account.id}`} label={t("admin.people.tab.profile")} icon={<Icon name="person" size="small" />} iconPosition="start" />
+            <Tab value="roles" component={Link} href={`/admin/people/${account.id}?tab=roles`} label={t("admin.people.tab.roles")} icon={<Icon name="shield" size="small" />} iconPosition="start" />
+            {account.kind === "service" ? (
+              <Tab value="tokens" component={Link} href={`/admin/people/${account.id}?tab=tokens`} label={t("admin.people.tab.tokens")} icon={<Icon name="key" size="small" />} iconPosition="start" />
+            ) : (
+              <Tab value="sessions" component={Link} href={`/admin/people/${account.id}?tab=sessions`} label={t("admin.people.tab.sessions")} icon={<Icon name="lock" size="small" />} iconPosition="start" />
+            )}
+            <Tab value="references" component={Link} href={`/admin/people/${account.id}?tab=references`} label={t("admin.people.tab.references")} icon={<Icon name="link" size="small" />} iconPosition="start" />
+          </Tabs>
+        }
       />
-      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={name}>
-        <Tab value="profile" component={Link} href={`/admin/people/${account.id}`} label={t("admin.people.tab.profile")} icon={<Icon name="person" size="small" />} iconPosition="start" />
-        <Tab value="roles" component={Link} href={`/admin/people/${account.id}?tab=roles`} label={t("admin.people.tab.roles")} icon={<Icon name="shield" size="small" />} iconPosition="start" />
-        {account.kind === "service" ? (
-          <Tab value="tokens" component={Link} href={`/admin/people/${account.id}?tab=tokens`} label={t("admin.people.tab.tokens")} icon={<Icon name="key" size="small" />} iconPosition="start" />
-        ) : (
-          <Tab value="sessions" component={Link} href={`/admin/people/${account.id}?tab=sessions`} label={t("admin.people.tab.sessions")} icon={<Icon name="lock" size="small" />} iconPosition="start" />
-        )}
-        <Tab value="references" component={Link} href={`/admin/people/${account.id}?tab=references`} label={t("admin.people.tab.references")} icon={<Icon name="link" size="small" />} iconPosition="start" />
-      </Tabs>
       {tab === "profile" ? (
         <Stack spacing={3}>
           {profile ? <ProfileEditor account={account} profile={profile} /> : <Typography color="text.secondary">{t("admin.people.noprofile")}</Typography>}

@@ -4578,7 +4578,7 @@
         {
           "code": "widget_course_summary",
           "icon": "info",
-          "required": true,
+          "required": false,
           "settings": [],
           "single": true,
           "sizes": [

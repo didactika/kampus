@@ -35,63 +35,77 @@
 
 /**
  * A course: its head, then the widgets its teachers arranged for its page (courses.course), each taking what it shows
- * from what the page read once for the person; the default page when nothing was arranged. Whoever may arrange it
- * gets the editor.
+ * from what the page read once for the person; the default page when nothing was arranged. In the edit mode, whoever
+ * may do so arranges the page and edits the content of the course where it is read.
  */
 
-import Box from "@mui/material/Box";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { Button } from "@kampus/ui";
+import { isAbsent } from "../../../../../api/problem";
+import { optional } from "../../../../../api/server";
+import type { CourseWithOwners, Layout, Placement, Tree } from "../../../../../api/types";
+import { courseData, listed, NO_RECORDS } from "../../../../../features/course/course-data";
+import { ContentEditor } from "../../../../../features/course/builder/ContentEditor";
+import type { ModuleType } from "../../../../../features/course/builder/types";
+import type { Door } from "../../../../../features/course/CourseDoor";
+import { CourseDoor } from "../../../../../features/course/LazyCourseDoor";
+import { CourseCover } from "../../../../../features/course/CourseCover";
+import { STANDARD_GRID } from "../../../../../features/dashboard/default-layout";
+import { ArrangedPage } from "../../../../../features/layouts/ArrangedPage";
+import { renderWidgets } from "../../../../../features/layouts/render-widgets";
+import { shownHere } from "../../../../../features/plugins/names";
+import { abilitiesIn } from "../../../../../features/session/abilities";
+import { signedInAccount } from "../../../../../features/session/current-account";
+import { EditModeOn } from "../../../../../features/shell/EditMode";
+import { requestI18n } from "../../../../../i18n/server";
+import { OUTLINES } from "../../../../../plugins/outlines.generated";
 
-import { isAbsent } from "../../../../api/problem";
-import { optional } from "../../../../api/server";
-import type { CourseWithOwners, Layout, Placement } from "../../../../api/types";
-import { courseData, listed } from "../../../../features/course/course-data";
-import { type Door, CourseDoor } from "../../../../features/course/CourseDoor";
-import { CourseCover } from "../../../../features/course/CourseCover";
-import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
-import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
-import { renderWidgets } from "../../../../features/layouts/render-widgets";
-import { abilitiesIn } from "../../../../features/session/abilities";
-import { shownHere } from "../../../../features/plugins/names";
-import { signedInAccount } from "../../../../features/session/current-account";
-import { requestI18n } from "../../../../i18n/server";
-import { OUTLINES } from "../../../../plugins/outlines.generated";
+/** The widget that shows the content of the course, edited where it is. */
+const CONTENT_WIDGET = "widget_course_content";
 
 /** The page kind of a course. */
 const COURSE_PAGE = "courses.course";
 
-/** The page of a course until its teachers arrange their own: the content, and beside it the summary, progress and grades. */
+/** The page of a course until its teachers arrange their own: the content, and beside it the progress and the grades. Its summary and its dates are in its cover. */
 const DEFAULT_COURSE: readonly Placement[] = [
-  { widget: "widget_course_content", x: 0, y: 0, w: 8, h: 10, settings: { collapsed: false }, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_course_summary", x: 8, y: 0, w: 4, h: 4, settings: {}, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_course_progress", x: 8, y: 4, w: 4, h: 3, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_course_grades", x: 8, y: 7, w: 4, h: 4, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_upcoming", x: 0, y: 10, w: 4, h: 4, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: CONTENT_WIDGET, x: 0, y: 0, w: 8, h: 10, settings: { collapsed: false }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: "widget_course_progress", x: 8, y: 0, w: 4, h: 3, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: "widget_course_grades", x: 8, y: 3, w: 4, h: 4, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: "widget_upcoming", x: 8, y: 7, w: 4, h: 4, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
 ];
 
 /** The props of a page of a course. */
 interface CoursePageProps {
   readonly params: Promise<{ readonly id: string }>;
+  readonly searchParams: Promise<{ readonly edit?: string | string[] }>;
+}
+
+/** What the editor of the content needs besides the course itself: the types to add, and what a condition may refer to. */
+async function editorOf(id: string) {
+  const [types, groups, tree] = await Promise.all([
+    optional<ModuleType[]>("/activities/types", []),
+    optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${id}/groups`, []),
+    optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
+  ]);
+  return { types, groups: groups.map(({ id: group, name }) => ({ id: group, name })), records: tree.records.map(({ id: record, title }) => ({ id: record, title })) };
 }
 
 /** The title of the page: the name of the course. */
-export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<CoursePageProps, "params">): Promise<Metadata> {
   const { id } = await params;
   const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
   return { title: course?.full_name ?? "" };
 }
 
 /** A course as the person sees it. */
-export default async function CoursePage({ params }: CoursePageProps) {
-  const { id } = await params;
+export default async function CoursePage({ params, searchParams }: CoursePageProps) {
+  const [{ id }, asked] = await Promise.all([params, searchParams]);
   const absent = (failure: unknown) => {
     if (isAbsent(failure)) notFound();
     throw failure;
   };
-  const [account, { t, language, plugins }, data, door] = await Promise.all([
+  const [account, { language, plugins }, data, door] = await Promise.all([
     signedInAccount(),
     requestI18n(),
     courseData(id).catch(absent),
@@ -119,17 +133,11 @@ export default async function CoursePage({ params }: CoursePageProps) {
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: page, collapsed, language }) : null),
   };
   const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
-  const widgets = await renderWidgets(placements, context, language, grid.row);
+  const [widgets, editor] = await Promise.all([renderWidgets(placements, context, language, grid.row), can.has("activities.module.manage") ? editorOf(id) : null]);
   return (
     <>
       <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().length} />
-      {can.has("activities.module.manage") ? (
-        <Box sx={{ mb: 2 }}>
-          <Button href={`/courses/${id}/content`} variant="filled" icon="edit_note">
-            {t("builder.open")}
-          </Button>
-        </Box>
-      ) : null}
+      {asked.edit !== undefined ? <EditModeOn /> : null}
       {outside ? <CourseDoor door={outside} reading={data.course.guest} /> : null}
       <ArrangedPage
         scope={data.course.scope}
@@ -138,6 +146,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         widgets={widgets}
         editable={layout?.editable ?? false}
         lockable={layout?.lockable ?? false}
+        editors={editor ? { [CONTENT_WIDGET]: <ContentEditor course={id} sections={data.sections} modules={data.modules} {...editor} arranges={can.has("courses.section.manage")} governs={can.has("access.review") && can.has("access.override.update")} /> } : undefined}
         available={shownHere(layout?.widgets ?? [], plugins)}
       />
     </>

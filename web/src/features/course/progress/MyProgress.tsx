@@ -83,10 +83,10 @@ export function MyProgress({ course, standing, sections, states, marks, icons }:
   const met = standing?.criteria.filter((criterion) => criterion.met).length ?? 0;
   if (!total && !standing?.criteria.length) {
     return (
-      <>
+      <Stack spacing={2.5}>
         <PageHeader title={t("progress.mine")} />
         <EmptyState icon="trending_up" message={t("course.empty.progress")} />
-      </>
+      </Stack>
     );
   }
   return (
