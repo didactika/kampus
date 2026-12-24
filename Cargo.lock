@@ -3489,6 +3489,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "toml",
  "tree-sitter",
  "tree-sitter-php",

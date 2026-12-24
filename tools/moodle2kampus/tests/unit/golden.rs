@@ -40,12 +40,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use moodle2kampus::analysis;
+use moodle2kampus::conversion;
 use moodle2kampus::equivalence::Table;
 use moodle2kampus::model::Model;
-use moodle2kampus::translate;
 use moodle2kampus::write::{self, Files, Form, Written};
+use moodle2kampus::{report, translate};
 
-use crate::support::parsed;
+use crate::support::{fixture, parsed};
 
 /// The plugins.
 const PLUGINS: [&str; 3] = ["local_loans", "block_notice", "mod_checklist"];
@@ -166,5 +167,25 @@ fn the_plugins_a_campus_installs_are_written_as_they_were_kept() {
             &format!("beside/installable/{}", model.identity.component),
             &written.beside,
         );
+    }
+}
+
+#[test]
+fn each_plugin_has_the_report_that_was_kept() {
+    for plugin in PLUGINS {
+        for (form, name) in [(Form::Native, "native"), (Form::Installable, "installable")] {
+            let options = conversion::Options {
+                write: write::Options {
+                    form,
+                    date: "2026-12-24".to_owned(),
+                    ..write::Options::default()
+                },
+                ..conversion::Options::default()
+            };
+            let done = conversion::convert(&fixture(plugin), &options).unwrap();
+            let mut files = Files::default();
+            files.add("report.md", report::markdown(&done.report));
+            compare(&format!("report/{name}/{plugin}"), &files);
+        }
     }
 }

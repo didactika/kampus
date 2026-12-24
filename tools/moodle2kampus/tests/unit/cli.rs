@@ -68,3 +68,49 @@ fn a_failure_is_one_sentence() {
     assert_eq!(answer.stdout, [] as [u8; 0]);
     assert_eq!(String::from_utf8(answer.stderr).unwrap().lines().count(), 1);
 }
+
+#[test]
+fn a_conversion_writes_the_plugin_and_its_report_and_never_over_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let out = folder.path().join("loans");
+    let plugin = fixture("local_loans");
+    let arguments = [
+        "convert",
+        plugin.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--date",
+        "2026-12-24",
+    ];
+    let answer = run(&arguments);
+    let said = String::from_utf8(answer.stdout).unwrap();
+    assert!(answer.status.success());
+    assert!(said.starts_with("local_loans is local_loans now, in "), "{said}");
+    assert!(said.contains("Copy it to crates/local/plugins/loans"), "{said}");
+    for file in ["plugin/Cargo.toml", "report/report.md", "report/report.html"] {
+        assert!(out.join(file).is_file(), "{file}");
+    }
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("report/report.json")).unwrap()).unwrap();
+    assert_eq!(report["plugin"]["component"], "local_loans");
+    std::fs::write(out.join("plugin/src/lib.rs"), "mine").unwrap();
+    let again = run(&arguments);
+    assert!(!again.status.success());
+    assert_eq!(
+        std::fs::read_to_string(out.join("plugin/src/lib.rs")).unwrap(),
+        "mine"
+    );
+    let elsewhere = folder.path().join("package");
+    let answer = run(&[
+        "convert",
+        plugin.to_str().unwrap(),
+        "--out",
+        elsewhere.to_str().unwrap(),
+        "--installable",
+        "--publisher",
+        "org.example.workshop",
+    ]);
+    assert!(answer.status.success());
+    let manifest = std::fs::read_to_string(elsewhere.join("plugin/kampus-plugin.toml")).unwrap();
+    assert!(manifest.contains("id = \"org.example.workshop.local_loans\""));
+}
