@@ -163,6 +163,39 @@ impl Out {
         }
     }
 
+    /// The names it gives, with their variables, and those of what is inside.
+    fn gives<'o>(&'o self, found: &mut Vec<(&'o str, usize)>) {
+        let mut inside: Vec<&'o [Self]> = Vec::new();
+        match self {
+            Self::If { branches, otherwise } => {
+                inside.extend(branches.iter().map(|(_, block)| block.as_slice()));
+                inside.extend(otherwise.as_deref());
+            }
+            Self::LetIf {
+                branches, otherwise, ..
+            } => {
+                inside.extend(branches.iter().map(|(_, block, _)| block.as_slice()));
+                inside.push(&otherwise.0);
+            }
+            Self::Guard { otherwise: block, .. } | Self::For { body: block, .. } => inside.push(block),
+            _ => {}
+        }
+        for out in inside.into_iter().flatten() {
+            out.gives(found);
+        }
+        match self {
+            Self::Let { name, variable, .. }
+            | Self::LetIf { name, variable, .. }
+            | Self::Guard { name, variable, .. }
+            | Self::For {
+                pattern: name,
+                variable,
+                ..
+            } => found.push((name, *variable)),
+            _ => {}
+        }
+    }
+
     /// Whether it leaves the function or the turn of a loop, whatever happens.
     pub(super) fn leaves(&self) -> bool {
         match self {
@@ -173,6 +206,12 @@ impl Out {
             } => branches.iter().all(|(_, b)| ends(b)) && ends(otherwise),
             _ => false,
         }
+    }
+
+    /// Whether it is a choice that does nothing.
+    fn is_idle(&self) -> bool {
+        matches!(self, Self::If { branches, otherwise: None }
+            if branches.iter().all(|(condition, block)| block.is_empty() && !acts(condition)))
     }
 
     /// Whether it changes something.
@@ -266,24 +305,56 @@ fn raises(out: &Out) -> bool {
     }
 }
 
-/// The names a block gives and nobody uses.
+/// The names a block gives and nothing after them reads.
 pub(super) fn unused(block: &[Out]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    for out in block {
-        if let Out::Let { name, .. } | Out::LetIf { name, .. } | Out::Guard { name, .. } = out
-            && !names.contains(name)
-        {
-            names.push(name.clone());
+    for (position, out) in block.iter().enumerate() {
+        if let Out::Let { name, .. } | Out::LetIf { name, .. } | Out::Guard { name, .. } = out {
+            names.retain(|n| n != name);
+            if !reads(&block[position + 1..], name) {
+                names.push(name.clone());
+            }
         }
     }
-    names.retain(|name| {
-        let mut used = false;
-        for out in block {
-            out.each(false, &mut |code, _| used |= uses(code, name));
-        }
-        !used
-    });
     names
+}
+
+/// Whether a block reads a name, and does not only give it another value.
+fn reads(block: &[Out], name: &str) -> bool {
+    let mut found = false;
+    for out in block {
+        out.each(false, &mut |code, _| {
+            let given = code.strip_prefix(name).and_then(|rest| rest.strip_prefix(" = "));
+            found |= uses(given.unwrap_or(code), name);
+        });
+    }
+    found
+}
+
+/// Of the variables that change in a function, those that change in this part of it.
+pub(super) fn changing(block: &[Out], changes: &[bool]) -> Vec<bool> {
+    let mut given = Vec::new();
+    for out in block {
+        out.gives(&mut given);
+    }
+    let mut codes = Vec::new();
+    for out in block {
+        out.each(false, &mut |code, _| codes.push(code));
+    }
+    let changed = |name: &str| {
+        codes.iter().any(|code| {
+            code.strip_prefix(name)
+                .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with('.'))
+                || code.contains(&format!("&mut {name}"))
+        })
+    };
+    let mut found = vec![false; changes.len()];
+    for (name, variable) in given {
+        if let (Some(true), Some(place)) = (changes.get(variable), found.get_mut(variable)) {
+            *place = changed(name);
+        }
+    }
+    found
 }
 
 /// Whether a block always leaves.
@@ -329,42 +400,56 @@ fn acts(code: &str) -> bool {
 
 /// Takes out the names nobody uses; what may fail is still done.
 pub(super) fn tidy(block: &mut Vec<Out>) {
-    loop {
-        let unused = |block: &[Out], name: &str| {
-            let mut found = false;
-            for out in block {
-                out.each(false, &mut |code, _| found |= uses(code, name));
-            }
-            !found
-        };
-        let whole = block.clone();
-        let mut changed = false;
-        sweep(block, &|name| unused(&whole, name), &mut changed);
-        if !changed {
-            return;
-        }
-    }
+    sweep(block, &|_| false, &|_| false);
 }
 
-/// Takes the names nobody uses out of a block and of those inside.
-fn sweep(block: &mut Vec<Out>, unused: &dyn Fn(&str) -> bool, changed: &mut bool) {
-    let mut kept = Vec::with_capacity(block.len());
-    for mut out in std::mem::take(block) {
+/// Takes out of the beginning of a function the names nobody uses in the blocks inside it, and the lists and values that
+/// are still empty, of which nobody can tell what they hold; the others stay for whoever goes on with it.
+pub(super) fn tidy_beginning(block: &mut Vec<Out>) {
+    sweep(block, &|_| false, &|code| !matches!(code, "Vec::new()" | "None"));
+}
+
+/// Takes the names nobody uses out of a block and of those inside. A name is only seen by what goes after it in its
+/// block and, when the block gives a value, by `given`; `stays` keeps some of this block and of no other.
+fn sweep(block: &mut Vec<Out>, given: &dyn Fn(&str) -> bool, stays: &dyn Fn(&str) -> bool) {
+    let mut later: Vec<Out> = Vec::with_capacity(block.len());
+    for mut out in std::mem::take(block).into_iter().rev() {
         match &mut out {
-            Out::Let { name, code, .. } if unused(name) => {
-                *changed = true;
+            Out::Let { name, code, .. } if !given(name) && !uses_name(&later, name) && !stays(code) => {
                 if acts(code) {
-                    kept.push(Out::Do(std::mem::take(code)));
+                    later.push(Out::Do(std::mem::take(code)));
                 }
+                continue;
+            }
+            Out::LetIf {
+                name,
+                branches,
+                otherwise,
+                ..
+            } if !given(name) && !uses_name(&later, name) && !stays("") => {
+                let does = |(mut block, value): (Vec<Out>, Option<String>)| {
+                    block.extend(value.filter(|v| acts(v)).map(Out::Do));
+                    block
+                };
+                let mut chosen = vec![Out::If {
+                    branches: std::mem::take(branches)
+                        .into_iter()
+                        .map(|(condition, block, value)| (condition, does((block, value))))
+                        .collect(),
+                    otherwise: Some(does(std::mem::take(otherwise))),
+                }];
+                tidy(&mut chosen);
+                chosen.retain(|out| !out.is_idle());
+                later.append(&mut chosen);
                 continue;
             }
             Out::If { branches, otherwise } => {
                 for (condition, inside) in branches.iter_mut() {
-                    sweep(inside, unused, changed);
+                    tidy(inside);
                     unnamed(condition, |name| uses_name(inside, name));
                 }
                 if let Some(inside) = otherwise {
-                    sweep(inside, unused, changed);
+                    tidy(inside);
                 }
                 if otherwise.as_ref().is_some_and(Vec::is_empty) {
                     *otherwise = None;
@@ -374,20 +459,25 @@ fn sweep(block: &mut Vec<Out>, unused: &dyn Fn(&str) -> bool, changed: &mut bool
                 branches, otherwise, ..
             } => {
                 for (condition, inside, value) in branches.iter_mut() {
-                    sweep(inside, unused, changed);
-                    unnamed(condition, |name| {
-                        uses_name(inside, name) || value.as_ref().is_some_and(|v| uses(v, name))
-                    });
+                    let given = |name: &str| value.as_ref().is_some_and(|v| uses(v, name));
+                    sweep(inside, &given, &|_| false);
+                    unnamed(condition, |name| uses_name(inside, name) || given(name));
                 }
-                sweep(&mut otherwise.0, unused, changed);
+                let (inside, value) = otherwise;
+                sweep(
+                    inside,
+                    &|name| value.as_ref().is_some_and(|v| uses(v, name)),
+                    &|_| false,
+                );
             }
-            Out::Guard { otherwise, .. } => sweep(otherwise, unused, changed),
-            Out::For { body, .. } => sweep(body, unused, changed),
+            Out::Guard { otherwise, .. } => tidy(otherwise),
+            Out::For { body, .. } => tidy(body),
             _ => {}
         }
-        kept.push(out);
+        later.push(out);
     }
-    *block = kept;
+    later.reverse();
+    *block = later;
 }
 
 /// Whether the statements of a block use a name.

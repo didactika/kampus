@@ -949,13 +949,15 @@ impl<'m> Program<'m> {
             .rposition(|mark| changed.is_some_and(|at| *mark <= at))
             .map_or(position, |first| first.min(position));
         out.truncate(marks.get(from).copied().unwrap_or(out.len()));
+        out::tidy_beginning(&mut out);
         let begun = out.iter().any(|o| !matches!(o, Out::Let { .. }));
         if !begun {
             out.clear();
             errors.clear();
         }
+        let varying = out::changing(&out, &changes);
         let writing = Writing {
-            changes: &changes,
+            changes: &varying,
             answers,
             fails: true,
         };
