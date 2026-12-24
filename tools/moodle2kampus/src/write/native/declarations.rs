@@ -415,16 +415,21 @@ fn shown(files: &mut Crate<'_>) {
                 ),
             );
         }
-        _ => files.rust(
-            "src/settings/courses.rs",
-            "The outline this plugin offers",
-            &format!(
-                "use kampus_module::OutlineDeclaration;\n\n/// The outline of this plugin.\npub const OUTLINES: \
-                 &[OutlineDeclaration] = &[OutlineDeclaration {{ code: crate::module::NAME, summary: {summary}, icon: \
-                 \"view_agenda\" }}];\n"
-            ),
-        ),
+        _ => outline(files, &summary),
     }
+}
+
+/// Writes the outline a plugin offers.
+fn outline(files: &mut Crate<'_>, summary: &str) {
+    files.rust(
+        "src/settings/courses.rs",
+        "The outline this plugin offers",
+        &format!(
+            "use kampus_module::OutlineDeclaration;\n\n/// The outline of this plugin.\npub const OUTLINES: \
+             &[OutlineDeclaration] = &[OutlineDeclaration {{ code: crate::module::NAME, summary: {summary}, icon: \
+             \"view_agenda\" }}];\n"
+        ),
+    );
 }
 
 /// Writes `src/events/mod.rs`.
