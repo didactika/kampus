@@ -42,7 +42,42 @@ import fs from "node:fs";
 
 import { test } from "./fixtures";
 import { enter, freshPage, signIn } from "./people";
-import { change, firstCourse, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t } from "./support";
+import { adminTab, change, firstCourse, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t } from "./support";
+
+test("the administration has a tab for each area, and a page inside says its tab and its group, with the search at hand", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(adminTab(page, "general")).toHaveAttribute("aria-current", "page");
+  await adminTab(page, "people").click();
+  await expect(page).toHaveURL(/\/admin\?tab=people$/);
+  const group = page.getByRole("region", { name: t("admin.area.accounts"), exact: true });
+  await group.getByRole("link", { name: t("admin.page.groups") }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t("admin.page.groups") })).toBeVisible();
+  await expect(adminTab(page, "people")).toHaveAttribute("aria-current", "page");
+  const trail = page.getByRole("navigation", { name: t("admin.trail") });
+  await expect(trail.getByRole("link")).toHaveText([t("admin.tab.people"), t("admin.area.accounts")]);
+
+  const search = page.getByRole("searchbox", { name: t("admin.search.all") });
+  const found = page.getByRole("list", { name: t("admin.search.results") });
+  await search.fill(t("admin.page.log"));
+  await expect(found.getByRole("link")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(found).toBeHidden();
+  await expect(search).toBeFocused();
+  await search.click();
+  await expect(found.getByRole("link"), "the field opens again what it had found").toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/system\/activity$/);
+  await expect(adminTab(page, "reports")).toHaveAttribute("aria-current", "page");
+  await expect(found).toBeHidden();
+  await search.fill("zzzz");
+  await expect(page.getByRole("status").filter({ hasText: t("admin.search.none", { q: "zzzz" }) })).toBeVisible();
+
+  await trail.getByRole("link", { name: t("admin.tab.reports"), exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\?tab=reports$/);
+  await page.goto("/admin?tab=nothing");
+  await expect(adminTab(page, "general"), "a tab that does not exist opens the first").toHaveAttribute("aria-current", "page");
+});
 
 test("an account is suspended, which closes its sessions and its door, and brought back", async ({ page, person, browser }) => {
   const somebody = await person("Olga");

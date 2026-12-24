@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The administration: the map of its pages beside the page open, with the settings of the campus for its search. */
+/** The administration: its tabs above the page open, with the settings of the campus for its search. */
 
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";

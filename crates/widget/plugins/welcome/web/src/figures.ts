@@ -55,5 +55,5 @@ export function figuresOf(known: Known): Figure[] {
     const { courses, categories } = known.catalogue;
     return [{ icon: "school", label: "stats.courses", value: courses, href: "/courses" }, ...(categories === null ? [] : [{ icon: "category", label: "stats.categories", value: categories }]), ...unread];
   }
-  return [{ icon: "school", label: "stats.inprogress", value: known.inProgress, href: "/my-courses?view=in_progress" }, { icon: "event", label: "card.upcoming", value: known.dates, href: "/calendar" }, ...unread];
+  return [{ icon: "school", label: "stats.inprogress", value: known.inProgress, href: "/my-courses?view=in_progress" }, { icon: "calendar_month", label: "card.upcoming", value: known.dates, href: "/calendar" }, ...unread];
 }
