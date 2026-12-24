@@ -19,8 +19,8 @@ Analysis: [README](../../../02-analysis/use-cases/buildPlugin/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| SDK and test harness | tool | `crates/sdk`, `crates/plugin-host/src/harness.rs` |
-| WIT packages | contract | `docs/03-design/sdk/kampus.wit` |
+| SDK and test harness | tool | `crates/sdk`, `crates/plugin-host/src/harness/mod.rs` |
+| WIT packages | contract | `crates/plugin-host/wit/kampus.wit` |
 
 ## Sequence
 

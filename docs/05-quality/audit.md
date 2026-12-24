@@ -27,7 +27,7 @@ Result: **no blocking findings**. Every finding below is fixed except AUD-B12 an
 | AUD-B04 | major | DEC-014 asked for reversible migrations, DEC-065 for forward-only ones | decision records | contradictory rule for every module | forward-only with expand and contract (DEC-080) | fixed (#32) |
 | AUD-B05 | minor | The data model overview was a template placeholder | `03-design/data-model/data-model.puml` | no overview of the schemas | generated from the data models | fixed (#32) |
 | AUD-B06 | minor | Every use case wireframe was a placeholder | `01-requirements/use-cases/*/wireframes.puml` | screens not specified | generated from each use case's flows inside the shell | fixed (#31) |
-| AUD-B07 | major | The plugin storage interface took SQL text filters, against the rule of no raw SQL for plugins | `03-design/sdk/kampus.wit` | sandbox bypass | structured conditions | fixed (#30) |
+| AUD-B07 | major | The plugin storage interface took SQL text filters, against the rule of no raw SQL for plugins | `crates/plugin-host/wit/kampus.wit` | sandbox bypass | structured conditions | fixed (#30) |
 | AUD-B08 | major | Custom field values carried a polymorphic owner id | `customise.field_value` | the anti-pattern DEC-014 forbids | link tables in the owning modules (DM-03) | fixed (#30) |
 | AUD-B09 | major | Eleven Must non-functional requirements were not traced in the architecture | `03-design/architecture.md` | no evidence of where they are met | traceability table completed | fixed (this review) |
 | AUD-B10 | minor | Twenty-three business rules were covered by no use case | domain models | rules without a scenario or a test | added to the use cases that exercise them | fixed (this review) |

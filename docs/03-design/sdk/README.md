@@ -7,72 +7,89 @@ sourceOfTruth: model
 
 # Plugin SDK
 
-The contract between Kampus and installable plugins (DEC-003, DEC-067 to DEC-069). A plugin is a **WebAssembly component** that exports the world of its plugin type and imports only host interfaces. The WIT packages are in [kampus.wit](./kampus.wit); the SDK crate (`kampus-sdk`) and the web SDK (`@kampus/sdk`) wrap them for Rust and for UI modules. Runtime rules are in the [plugins domain model](../../00-domain-model/plugins.md).
+The contract between Kampus and installable plugins (DEC-003, DEC-067 to DEC-069, DEC-096). A plugin is a **WebAssembly component** that exports the world of its type and imports only the interfaces of the campus, which are in [kampus.wit](../../../crates/plugin-host/wit/kampus.wit) and nowhere else. The SDK crate (`kampus-sdk`) wraps them for Rust. What a plugin may do and what is done against one that is hostile is in the [threat model](./threat-model.md); the rules of its life are in the [plugins domain model](../../00-domain-model/plugins.md).
 
 ![Plugin lifecycle](./lifecycle.svg)
 
+## Two kinds of plugin
+
+| | Native | Installable |
+| --- | --- | --- |
+| What it is | a crate of the repository, in `crates/<type>/plugins/<name>` (DEC-091, DEC-092) | a signed package with a component |
+| How it arrives | built with the campus, with each release | uploaded to a running campus |
+| What it may do | anything a module may | only what its capabilities open |
+| Interface | its own React package | [views](#views) the campus draws |
+| In administration | listed, with its version | listed, with its version, state, capabilities and failures |
+
+Both add to the same registries, so a page, a course or a search sees no difference.
+
 ## Plugin types and their worlds
 
-Where each type lives in the repository and the rules of native plugins are in the [plugins guide](../plugins/README.md). The worlds below are the contract of the plugins installed as WebAssembly components.
-
-| Plugin type | World | Exports (what the plugin implements) | Extension points |
+| Plugin type | World | Exports (what the plugin implements) | State |
 | --- | --- | --- | --- |
-| Activity | `activity-plugin` | the activity contract of RN-075: settings schema, create, update, delete, copy, view model, grading, progress conditions, exceptions, backup | course modules, records, progress |
-| Widget | `widget-plugin` | view model for the size it is given, sizes per page kind, settings schema | layouts (RN-216) |
-| Authentication | `auth-plugin` | sign-in step of the pipeline (DEC-030), profile mapping | sign-in pipeline |
-| Enrolment | `enrol-plugin` | method settings, enrol, unenrol, sync job | enrolment methods (DEC-040) |
-| Report | `report-plugin` | report definition, query through host data interfaces, export | reports |
-| Question type | `question-plugin` | definition, render, response validation, grading | question bank |
-| Course format | `format-plugin` | section presentation, navigation, layout defaults | course layouts (DEC-037) |
-| Theme | `theme-plugin` | design tokens and assets, no code | themes (RN-217) |
-| Local | `local-plugin` | listeners, jobs, routes, rule actions | anywhere through declared contributions |
+| Widget | `widget-plugin` | `widget`: the view for a place and its settings, and what its actions do | runs |
+| Local | `local-plugin` | `pages`: the view of each page and what its actions do | runs |
+| Activity | `activity-plugin` | the activity contract of RN-075 | next |
+| Outline, enrolment, authentication, report, question, theme | — | — | the name is kept; installing one answers that the campus does not run it yet |
 
-Every world also exports `lifecycle` (install, upgrade, uninstall hooks) and may export `listener`, `job`, `route` and `rule-action`.
+Every world also exports `lifecycle` (installed, upgraded), `listener` (the events it declares it listens to) and `worker` (its jobs). The SDK answers the ones a plugin does not use.
 
-## Host interfaces (imports)
+## Interfaces of the campus
 
-| Interface | Gives access to | Capability |
-| --- | --- | --- |
-| `kampus:host/context` | the request or job context: account, scope, language, time zone | always |
-| `kampus:host/permissions` | `require` and `check` of declared permissions in a scope | always |
-| `kampus:host/storage` | typed queries on the plugin's **own** tables | `own-data` |
-| `kampus:host/data` | read models of core modules (courses, users, enrolments, records) filtered by the caller's permissions | `read:<module>` per module |
-| `kampus:host/events` | publish the plugin's declared events | `events` |
-| `kampus:host/jobs` | enqueue the plugin's declared jobs | `jobs` |
-| `kampus:host/files` | files of the plugin's areas (DEC-053) | `files` |
-| `kampus:host/strings` | the plugin's messages and terms, resolved (DEC-062, RN-212) | always |
-| `kampus:host/settings` | the plugin's settings, resolved by scope | always |
-| `kampus:host/http` | outbound HTTPS to hosts declared in the manifest | `http:<host>` |
-| `kampus:host/log` | structured logs and metrics with the plugin's id | always |
+Each one is answered as whoever the plugin works for would be answered: what they may not see is as if it was not there.
 
-No interface gives raw SQL, the file system, environment variables, clocks other than the context's, or network access outside `http`.
+| Interface | Gives access to | Capability | Risk |
+| --- | --- | --- | --- |
+| `context` | who the call is for, its scope, language, time zone and instant; new identifiers | always | |
+| `permissions` | whether they hold a permission in a scope | always | |
+| `settings` | the settings the plugin declares, as they apply in the scope | always | |
+| `strings` | the texts of the plugin and the words of the campus (DEC-062, RN-212) | always | |
+| `log` | lines of the log, with the plugin and the request beside them | always | |
+| `storage` | the plugin's **own** tables: reads, and lists of changes made whole or not at all | `storage` | low |
+| `events` | publishing the events it declares | `events` | low |
+| `jobs` | the jobs it declares | `jobs` | low |
+| `listener` (exported) | learning of the events it declares it listens to | `listen` | medium |
+| `files` | files of its own, scanned and counted like any other (DEC-053) | `files` | medium |
+| `courses` | courses as the person sees them | `read:courses` | medium |
+| `people` | names of people as the person sees them | `read:people` | high |
+| `http` | HTTPS requests to one host | `http:<host>` | high |
+
+No interface gives SQL, the file system, environment variables, a clock other than the instant of the call, or the network outside `http`.
 
 ## Manifest
 
-A `kampus-plugin.toml` inside the package declares:
+`kampus-plugin.toml`, read by [`Manifest`](../../../crates/plugin-host/src/manifest/mod.rs). What it does not declare does not exist, and what it does not know is an error.
 
-| Section | Content |
+| Part | Content |
 | --- | --- |
-| `[plugin]` | id (reverse domain), type, name, version, publisher, SDK range, licence |
-| `[capabilities]` | the capabilities of the table above, each with a reason shown to administrators |
-| `[contributions]` | permissions, settings, events, jobs, schedules, routes, UI modules, help topics, messages, terms, rule triggers and actions, feature flags (the `Module` contract of DEC-015) |
-| `[schema]` | the neutral schema of its tables (DEC-065) and its migrations |
-| `[privacy]` | data categories and the export and erase handlers (RN-178) |
+| `[plugin]` | id (reverse domain), type, name, version, publisher, range of the SDK, licence, summary, homepage |
+| `[capabilities]` | each capability with the reason an administrator reads |
+| `[[permissions]]`, `[[settings]]`, `[[events]]`, `[[listeners]]`, `[[jobs]]` | what it adds, named without the name of the plugin, which the campus puts before them |
+| `[widget]` | for a widget: whether a page holds one, its sizes by kind of page and its settings |
+| `[[pages]]` | for a local plugin: its pages and the permission that opens each one |
+| `[[migrations]]` | its tables, as steps that are never changed once published |
 
-## Lifecycle
+A column is `uuid`, `text`, `integer`, `decimal`, `boolean`, `date`, `timestamp`, `json`, or a reference to the campus: `account`, `course`, `course_module` or `scope`. A `uuid` may refer to another table of the plugin.
 
-| Step | What the host does |
-| --- | --- |
-| Install | verifies signature, digest and SDK range (RN-203); validates the manifest; shows the capabilities (RN-205) |
-| Grant | records the administrator's grants; nothing runs before |
-| Migrate | applies the plugin's migrations, one transaction per step (RN-207) |
-| Enable | registers contributions; the plugin's routes, listeners, jobs and UI modules become live |
-| Upgrade | as install, then migrations; new capabilities wait for a grant while the old version runs |
-| Disable | stops everything at once, keeps data (RN-209) |
-| Remove | privacy handler, then tables and files after confirmation (RN-210) |
+## Limits
+
+| Limit | Page | Background |
+| --- | --- | --- |
+| Computation | 1 000 million instructions | 50 000 million |
+| Time | 5 s | 60 s |
+| Memory | 64 MiB | 64 MiB |
+| Asking the campus | 200 times | 5 000 times |
+| Requests to the internet | 5 | 50 |
+| Answer | 512 KiB | 512 KiB |
+
+One read answers 500 rows and 4 MiB at most; one list holds 500 changes; a request and its answer have 1 MiB of body each and 10 seconds; a component has 10 MiB.
+
+## Views
+
+A plugin answers a view: a document that says what to show, which the campus checks and draws with its own components. A plugin sends no HTML, no styles and no scripts to the browser.
 
 ## Compatibility and tooling
 
-- The SDK follows semantic versioning; host interfaces change additively within a major version (RN-211). Deprecated functions keep working until the next major.
-- `kampus plugin new <type>` scaffolds a plugin; `kampus plugin test` runs it against a host test harness with an in-memory database; `kampus plugin pack` builds, signs and packages it.
+- The SDK follows semantic versioning; interfaces only grow within a major version (RN-211), so a plugin built for 1.x runs on every later 1.y.
+- The harness (`kampus_plugin_host::harness`) is a campus in memory: the tests of a plugin run its real component in the real engine, with the real limits.
 - The migration tool (`moodle2kampus`, DEC-006) targets these worlds.
