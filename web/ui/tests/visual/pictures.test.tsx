@@ -77,6 +77,7 @@ import {
   SelectField,
   SelectionBar,
   StatusBadge,
+  Tally,
   TextField,
   ToastProvider,
   ViewToggle,
@@ -262,6 +263,17 @@ const PICTURES: readonly Picture[] = [
         <ProgressRing value={40} label="Under way" />
         <ProgressRing value={100} label="Complete" size={64} />
       </Together>
+    ),
+  },
+  {
+    name: "tallies",
+    shows: ["Tally"],
+    node: (
+      <Stack spacing={1} sx={{ maxInlineSize: 480 }}>
+        <Tally value={0} total={30} label="Monday" text="0 · 0%" />
+        <Tally value={12} total={30} label="Tuesday" text="12 · 40%" />
+        <Tally value={30} total={30} label="Friday" text="30 · 100%" />
+      </Stack>
     ),
   },
   {
