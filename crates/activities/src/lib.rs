@@ -52,7 +52,7 @@ use kampus_access::Access;
 use kampus_courses::Courses;
 use kampus_db::Database;
 use kampus_files::Files;
-use kampus_module::{ActivityTypeDeclaration, Module as Declared};
+use kampus_module::{ActivityTypeDeclaration, Modules};
 
 pub use model::{
     ActivityType, Availability, BinItem, ConditionNode, Conditions, Module, ModuleFields, ModuleId,
@@ -76,8 +76,8 @@ pub struct Activities {
     courses: Courses,
     /// Files, for the files of materials.
     files: Files,
-    /// The modules of the build, for the types they provide.
-    modules: &'static [&'static Declared],
+    /// The modules of the campus, for the types they provide.
+    modules: Modules,
 }
 
 impl std::fmt::Debug for Activities {
@@ -91,20 +91,23 @@ impl std::fmt::Debug for Activities {
 impl Activities {
     /// The activities of an installation, which know no types until they know the modules.
     #[must_use]
-    pub const fn new(db: Database, access: Access, courses: Courses, files: Files) -> Self {
+    pub fn new(db: Database, access: Access, courses: Courses, files: Files) -> Self {
         Self {
             db,
             access,
             courses,
             files,
-            modules: &[],
+            modules: Modules::default(),
         }
     }
 
     /// The activities with the modules of the build, whose types they register.
     #[must_use]
-    pub fn with_modules(self, modules: &'static [&'static Declared]) -> Self {
-        Self { modules, ..self }
+    pub fn with_modules(self, modules: impl Into<Modules>) -> Self {
+        Self {
+            modules: modules.into(),
+            ..self
+        }
     }
 
     /// The type a module of the build declares with a code.

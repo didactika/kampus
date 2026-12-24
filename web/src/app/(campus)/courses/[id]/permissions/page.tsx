@@ -34,6 +34,7 @@
 
 /** The roles given in a course and the permissions changed there, for whoever reviews its access. */
 
+import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -79,16 +80,13 @@ export default async function PermissionsPage({ params, searchParams }: Permissi
     accounts || !grants.length ? {} : knownNames(id),
   ]);
   return (
-    <>
-      <PageHeader title={t("course.page.permissions")} />
-      {changes ? <PageTabs base={courseHref(id, "permissions")} tab={tab} label={t("course.page.permissions")} tabs={[{ id: "roles", label: t("admin.scope.tab.roles"), icon: "shield_person" }, { id: "permissions", label: t("admin.scope.tab.permissions"), icon: "tune" }]} /> : null}
-      <div style={{ marginBlockStart: 24 }}>
-        {tab === "roles" ? (
-          <ScopeGrants campus={course.campus} scope={course.scope} kind="course" grants={grants} roles={data.roles} people={Object.fromEntries(people)} names={names} gives={accounts && can.has("access.grant.create")} takes={can.has("access.grant.delete")} />
-        ) : (
-          <ScopeOverrides scope={course.scope} {...data} />
-        )}
-      </div>
-    </>
+    <Stack spacing={2.5}>
+      <PageHeader title={t("course.page.permissions")} tabs={changes ? <PageTabs base={courseHref(id, "permissions")} tab={tab} label={t("course.page.permissions")} tabs={[{ id: "roles", label: t("admin.scope.tab.roles"), icon: "shield_person" }, { id: "permissions", label: t("admin.scope.tab.permissions"), icon: "tune" }]} /> : null} />
+      {tab === "roles" ? (
+        <ScopeGrants campus={course.campus} scope={course.scope} kind="course" grants={grants} roles={data.roles} people={Object.fromEntries(people)} names={names} gives={accounts && can.has("access.grant.create")} takes={can.has("access.grant.delete")} />
+      ) : (
+        <ScopeOverrides scope={course.scope} {...data} />
+      )}
+    </Stack>
   );
 }

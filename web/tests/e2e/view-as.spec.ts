@@ -44,7 +44,7 @@ import type { CoursePage } from "../../src/api/types";
 
 import { test } from "./fixtures";
 import type { Somebody } from "./people";
-import { change, courseTab, enrol, expectAccessible, moreOfCourse, read, SOON, stamp, t, wayInto } from "./support";
+import { change, courseTab, editMode, enrol, expectAccessible, moreOfCourse, read, SOON, stamp, t, wayInto } from "./support";
 
 /** A course of the campus, open to its people. */
 interface Course {
@@ -74,7 +74,7 @@ test("a teacher sees their course as a learner, changes nothing meanwhile, and l
   await give(page, undo, teacher, course.scope, "teacher");
   const own = teacher.page;
   const bar = own.getByRole("region", { name: t("viewas.bar") });
-  const edit = own.getByRole("link", { name: t("builder.open") });
+  const edit = editMode(own);
 
   await test.step("it starts at the course, as a learner unless another role is chosen", async () => {
     await own.goto(`/courses/${course.id}`);

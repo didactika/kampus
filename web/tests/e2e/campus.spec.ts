@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, courseTab, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { act, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -136,7 +136,7 @@ test("the profile offers its unsaved changes in a floating bar and asks before l
   await expect(bar).toBeHidden();
 });
 
-test("a course being arranged keeps its content and summary: they move, but are never removed", async ({ page, undo }) => {
+test("a course being arranged keeps its content: it moves, but is never removed", async ({ page, undo }) => {
   await firstCourse(page);
   await page.getByRole("heading", { level: 1 }).first().waitFor();
   const mode = page.getByRole("switch", { name: t("editmode.label") });
@@ -147,13 +147,11 @@ test("a course being arranged keeps its content and summary: they move, but are 
     // Nothing was changed, so leaving the mode saves nothing.
     await mode.uncheck();
   });
-  for (const widget of ["widget_course_content", "widget_course_summary"]) {
-    const frame = page.getByRole("group", { name: new RegExp(`^${t(`${widget}.name`)}:`) });
-    await expect(frame, `${widget} is on the page`).toHaveCount(1);
-    await frame.hover();
-    await expect(frame.getByRole("button", { name: t("dashboard.remove") })).toHaveCount(0);
-    await expect(frame.getByRole("img", { name: t("grid.fixed") })).toBeVisible();
-  }
+  const frame = page.getByRole("group", { name: new RegExp(`^${t("widget_course_content.name")}:`) });
+  await expect(frame).toHaveCount(1);
+  await frame.focus();
+  await expect(frame.getByRole("button", { name: t("dashboard.remove") })).toHaveCount(0);
+  await expect(frame.getByRole("img", { name: t("grid.fixed") })).toBeVisible();
 });
 
 test("every page of the campus has its frame: the notifications, the language and the foot with the version", async ({ page }) => {
@@ -453,10 +451,9 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   test.setTimeout(90_000);
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  const editor = page.getByRole("link", { name: t("builder.open") });
-  test.skip(!(await editor.isVisible()), "the account does not build this course");
-  await editor.click();
-  await expect(page.getByRole("heading", { level: 1, name: t("builder.title") })).toBeVisible();
+  test.skip(!(await editMode(page).isVisible()), "the account does not build this course");
+  await editMode(page).check();
+  await expect(page.getByRole("region", { name: t("builder.title") })).toBeVisible(SOON);
   type Listed = { readonly id: string; readonly title: string | null; readonly version: number };
   const listed = async () => ((await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as Listed[]);
   // What the course held before, so whatever the test adds is taken away, even when it stops half way.
@@ -485,7 +482,7 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   await expect.poll(async () => (await listed()).some((s) => s.title === title)).toBe(true);
   section = (await listed()).find((s) => s.title === title)!.id;
 
-  await card.getByRole("button", { name: t("builder.add") }).click();
+  await card.getByRole("button", { name: `${t("builder.add")}: ${title}` }).click();
   await page.getByRole("dialog", { name: t("builder.add") }).getByRole("button", { name: new RegExp(t("activities.page.type")) }).click();
   const dialog = page.getByRole("dialog", { name: new RegExp(t("builder.module.edit", { name: "" }).trim().slice(0, 6)) });
   await dialog.getByRole("textbox", { name: t("builder.module.title") }).fill("E2E page");
@@ -497,9 +494,9 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   made.push(...(await modules()));
 
   // Access: only from a date on, and listed meanwhile.
-  await list.getByRole("button", { name: `${t("builder.edit")}: E2E page` }).click();
+  await act(list, "E2E page", "builder.access");
   const access = page.getByRole("dialog", { name: t("builder.module.edit", { name: "E2E page" }) });
-  await access.getByRole("tab", { name: t("builder.module.access") }).click();
+  await expect(access.getByRole("tab", { name: t("builder.module.access") })).toHaveAttribute("aria-selected", "true");
   await access.getByRole("radio", { name: t("conditions.all") }).check();
   await access.getByLabel(t("conditions.date.from")).fill("2030-01-01T09:00");
   await access.getByRole("button", { name: t("builder.module.save") }).click();
@@ -510,13 +507,11 @@ test("a section and a page are added to a course, edited, copied, put in the bin
     .toBe("activities.date");
 
   // Each change is waited for in the API and on the page before the next one, since every change reads the page again.
-  await list.getByRole("button", { name: `${t("builder.copy")}: E2E page` }).click();
+  await act(list, "E2E page", "builder.copy");
   await expect.poll(async () => (await modules()).length).toBe(2);
   await expect(list.getByText("E2E page")).toHaveCount(2);
   made.push(...(await modules()).filter((id) => !made.includes(id)));
-  const remove = list.getByRole("button", { name: `${t("builder.delete")}: E2E page` }).last();
-  await expect(remove).toBeEnabled();
-  await remove.click();
+  await act(list, "E2E page", "builder.delete");
   await expect.poll(async () => (await modules()).length).toBe(1);
   await expect(list.getByText("E2E page")).toHaveCount(1);
   await (await moreOfCourse(page)).getByRole("menuitem", { name: t("course.page.bin") }).click();
@@ -525,7 +520,7 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   await expect(restore).toBeEnabled();
   await restore.click();
   await expect.poll(async () => (await modules()).length).toBe(2);
-  await page.goto(`/courses/${course}/content`);
+  await courseTab(page, "itself").click();
   await expect(list.getByText("E2E page")).toHaveCount(2);
 });
 

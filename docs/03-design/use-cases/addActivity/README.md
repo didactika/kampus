@@ -21,6 +21,7 @@ Analysis: [README](../../../02-analysis/use-cases/addActivity/README.md)
 | --- | --- | --- |
 | Course module service | service | `crates/activities/src/module.rs` |
 | `POST /api/v1/activities/sections/{section_id}/course-modules` | API endpoint | `docs/03-design/api/activities.openapi.yaml` |
+| A name written in place, and the menu of an activity | component | `web/src/features/course/builder/ModuleRow.tsx` |
 
 ## Sequence
 

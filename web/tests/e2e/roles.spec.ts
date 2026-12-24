@@ -40,7 +40,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, expectAccessible, read, remove, self, SOON, stamp, tAccount as t } from "./support";
+import { act, change, expectAccessible, read, remove, self, SOON, stamp, tAccount as t } from "./support";
 
 /** A role as the API lists it. */
 interface Role {
@@ -151,9 +151,10 @@ test("what a role may do is changed in one activity from the editor of its cours
   const changed = () => read<readonly { readonly permission: string; readonly value: string }[]>(page, `/access/scopes/${activity.scope}/overrides`);
 
   await page.goto(`/courses/${course.id}/content`);
-  await page.getByRole("link", { name: `${t("builder.permissions")}: Workshop ${word}`, exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: t("builder.permissions"), exact: true })).toBeVisible(SOON);
-  await expect(page.getByText(`Workshop ${word}`, { exact: true })).toBeVisible();
+  await expect(page, "the address the editor had opens the course in the edit mode").toHaveURL(new RegExp(`/courses/${course.id}$`));
+  await act(page, `Workshop ${word}`, "builder.permissions");
+  await expect(page).toHaveURL(new RegExp(`/activities/${activity.id}/permissions$`), SOON);
+  await expect(page.getByRole("heading", { level: 1, name: `Workshop ${word}`, exact: true })).toBeVisible();
   await page.getByRole("button", { name: t("admin.scope.overrides.add"), exact: true }).click();
   const dialog = page.getByRole("dialog", { name: t("admin.scope.overrides.add"), exact: true });
   await dialog.getByRole("combobox", { name: t("admin.scope.grants.role"), exact: true }).click();
@@ -172,6 +173,7 @@ test("what a role may do is changed in one activity from the editor of its cours
   expect(await changed()).toEqual([]);
 
   await page.goto(`/courses/${course.id}/content/permissions/${section.id}`);
-  await expect(page.getByText(`Practice ${word}`, { exact: true })).toBeVisible(SOON);
+  await expect(page, "the address they had leads to the one they have").toHaveURL(new RegExp(`/courses/${course.id}/sections/${section.id}/permissions$`));
+  await expect(page.getByRole("main").getByText(`Practice ${word}`, { exact: true })).toBeVisible(SOON);
   await expect(page.getByRole("button", { name: t("admin.scope.overrides.add"), exact: true })).toBeVisible();
 });

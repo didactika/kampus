@@ -2,7 +2,7 @@
 
 Date: 2026-12-24. Scope: the 60 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **51 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 5 are covered by the tests of the server alone, and 4 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **51 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -115,13 +115,18 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-058 shareCustomisation](../01-requirements/use-cases/shareCustomisation/README.md) | [administration](../../web/tests/e2e/administration.spec.ts): the customisation is exported, a package with mistakes is refused telling each of them, and one without them is applied |  |
 | [UC-059 openHelp](../01-requirements/use-cases/openHelp/README.md) | [administration](../../web/tests/e2e/administration.spec.ts): the help of the bar leads to the page of the handbook about what is on the screen |  |
 
+### Plugins
+
+| Use case | Tests | Note |
+| --- | --- | --- |
+| [UC-049 installPlugin](../01-requirements/use-cases/installPlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_plugin_is_installed_once_its_publisher_is_trusted_and_what_it_asks_for_is_granted` | The pages of the administration for it come next |
+| [UC-050 managePlugin](../01-requirements/use-cases/managePlugin/README.md) | [plugins](../../crates/server/tests/integration/plugins.rs): `a_new_version_takes_its_place_with_its_tables_and_anything_else_is_refused`, `a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back_empty`, `a_plugin_that_keeps_failing_is_disabled_and_whoever_manages_plugins_is_told` | As installPlugin |
+
 ### Not in this version
 
 | Use case | Tests | Note |
 | --- | --- | --- |
 | [UC-048 subscribeWebhook](../01-requirements/use-cases/subscribeWebhook/README.md) | — | Webhooks come with the phase of integrations, after the plugins: nothing sends them yet, so there is no screen either |
-| [UC-049 installPlugin](../01-requirements/use-cases/installPlugin/README.md) | — | Plugins are part of the build in this version; none is installed on a running site |
-| [UC-050 managePlugin](../01-requirements/use-cases/managePlugin/README.md) | — | As installPlugin |
 | [UC-051 buildPlugin](../01-requirements/use-cases/buildPlugin/README.md) | [widget](../../crates/widget/tests/unit/conformance.rs): `a_plugin_with_one_widget_named_as_itself_keeps_the_rules` | For developers: there is no harness of its own yet; every plugin in the repository runs the conformance tests of its type |
 | [UC-060 takeGuidedTour](../01-requirements/use-cases/takeGuidedTour/README.md) | — | Tours come with the help inside the product, in a later phase; the help of every page opens the handbook meanwhile |
 

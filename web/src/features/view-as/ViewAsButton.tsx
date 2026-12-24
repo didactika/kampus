@@ -41,7 +41,8 @@ import { useState } from "react";
 import { Button } from "@kampus/ui";
 
 import { useI18n } from "../../i18n/I18nProvider";
-import { ViewAsDialog, type ViewAsDialogProps } from "./ViewAsDialog";
+import { ViewAsDialog } from "./LazyViewAsDialog";
+import type { ViewAsDialogProps } from "./ViewAsDialog";
 
 /** `<ViewAsButton place={{ scope, name: course.full_name, home: courseHome(course.id) }} />` */
 export function ViewAsButton({ place }: Pick<ViewAsDialogProps, "place">) {

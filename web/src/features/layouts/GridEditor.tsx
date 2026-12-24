@@ -75,6 +75,8 @@ export interface EditedWidget extends Item {
   readonly onSettings?: () => void;
   /** Its settings and how to change one, for the texts it edits in place. */
   readonly edit?: EditInPlaceValue;
+  /** Whether what it shows is an editor of its own, used where it is; it is then dragged only by its name. */
+  readonly live?: boolean;
   /** Whether the person may remove it; a widget every page holds is not removed. */
   readonly removable: boolean;
   /** Whether a scope above locks it here: it stays as that scope placed it, and nothing here changes it. */
@@ -375,7 +377,9 @@ export function GridEditor({ columns, row, items, onChange, onRemove, onPin }: G
                     }}
                     maxContent={item.grows ? undefined : rows(metrics, item.h)}
                     onFocus={() => setSelected(item.key)}
-                    onPointerDown={item.held ? undefined : (event) => begin(event, item.key, "move")}
+                    onPointerDown={item.held || item.live ? undefined : (event) => begin(event, item.key, "move")}
+                    live={item.live}
+                    onGrab={item.live && !item.held ? (event) => begin(event, item.key, "move") : undefined}
                     onPointerMove={follow}
                     onPointerUp={end}
                     onPointerCancel={() => setGesture(null)}

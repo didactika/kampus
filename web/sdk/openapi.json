@@ -605,6 +605,34 @@
         ],
         "type": "object"
       },
+      "Asked": {
+        "description": "Something a plugin asks for.",
+        "properties": {
+          "because": {
+            "description": "Why it says it needs it, in its own words.",
+            "type": "string"
+          },
+          "capability": {
+            "description": "The capability, such as `read:courses` or `http:api.example.org`.",
+            "type": "string"
+          },
+          "granted": {
+            "description": "Whether the version that runs has it already.",
+            "type": "boolean"
+          },
+          "risk": {
+            "description": "How much to think before granting it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "risk",
+          "because",
+          "granted"
+        ],
+        "type": "object"
+      },
       "Attempt": {
         "description": "One execution of a job.",
         "properties": {
@@ -4038,6 +4066,24 @@
         ],
         "type": "object"
       },
+      "Icon": {
+        "description": "The shape of an icon, drawn in one colour that the campus chooses.",
+        "properties": {
+          "path": {
+            "description": "Its paths, one after another.",
+            "type": "string"
+          },
+          "view_box": {
+            "description": "The box it is drawn in: four numbers.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view_box",
+          "path"
+        ],
+        "type": "object"
+      },
       "IdentifiedGrantId": {
         "description": "The answer that names what an operation created or found by its identifier: `{ \"id\": ... }`.",
         "properties": {
@@ -5570,6 +5616,51 @@
         ],
         "type": "object"
       },
+      "NewVersion": {
+        "description": "A version that waits for an administrator.",
+        "properties": {
+          "asks": {
+            "description": "Everything it asks for, the riskiest first.",
+            "items": {
+              "$ref": "#/components/schemas/Asked"
+            },
+            "type": "array"
+          },
+          "digest": {
+            "description": "The digest of its package, which whoever grants it repeats: it is that one they looked at.",
+            "type": "string"
+          },
+          "signed": {
+            "description": "Whether its publisher signed it.",
+            "type": "boolean"
+          },
+          "tables": {
+            "description": "The tables it adds or changes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uploaded_at": {
+            "description": "When it was uploaded.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "digest",
+          "signed",
+          "asks",
+          "tables",
+          "uploaded_at"
+        ],
+        "type": "object"
+      },
       "NotApplicable": {
         "description": "A part of a package that is left out of an import, since it needs something the installation does not have, such as\na widget or an event of a module that is not installed.",
         "properties": {
@@ -6497,6 +6588,54 @@
         ],
         "type": "object"
       },
+      "PageOfPluginInfo": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/PluginInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfRecorded": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Recorded"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfRoleMember": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -6836,6 +6975,341 @@
           "permission"
         ],
         "type": "object"
+      },
+      "PluginDetail": {
+        "description": "A plugin of the campus with everything there is to know of it.",
+        "properties": {
+          "about": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it does by language, as its name.",
+            "type": "object"
+          },
+          "bytes": {
+            "description": "How much its tables take, in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "component": {
+            "description": "Its name in the campus, `<type>_<name>`.",
+            "type": "string"
+          },
+          "failures": {
+            "description": "How many times it failed in the days its failures are kept.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "files": {
+            "description": "How many files it keeps.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "granted": {
+            "description": "What the version that runs was granted, the riskiest first.",
+            "items": {
+              "$ref": "#/components/schemas/Asked"
+            },
+            "type": "array"
+          },
+          "homepage": {
+            "description": "Where to read about it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Icon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its icon."
+          },
+          "id": {
+            "description": "Its identifier, the same in every version; none for one built with the campus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_at": {
+            "description": "When it was installed.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PluginKind",
+            "description": "How it came."
+          },
+          "license": {
+            "description": "Its licence.",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name by language; empty for one built with the campus, whose texts the client has.",
+            "type": "object"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewVersion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that waits."
+          },
+          "problem": {
+            "description": "What this process found wrong when it loaded it, when it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
+            "description": "Who publishes it; none for one built with the campus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it does not run."
+          },
+          "settings": {
+            "description": "Whether it has settings of the campus.",
+            "type": "boolean"
+          },
+          "signed": {
+            "description": "Whether its publisher signed it; one built with the campus needs no signature.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PluginState",
+            "description": "Where it is in its life; one built with the campus is always enabled."
+          },
+          "tables": {
+            "description": "Its tables.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "description": "Its type, such as `widget`.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version; that of the one that waits when none ran yet.",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The version that waits to take its place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "component",
+          "kind",
+          "type",
+          "version",
+          "state",
+          "reason",
+          "problem",
+          "waiting",
+          "publisher",
+          "signed",
+          "name",
+          "about",
+          "icon",
+          "id",
+          "license",
+          "homepage",
+          "granted",
+          "next",
+          "tables",
+          "bytes",
+          "files",
+          "failures",
+          "settings",
+          "installed_at"
+        ],
+        "type": "object"
+      },
+      "PluginInfo": {
+        "description": "A plugin of the campus, as it is listed.",
+        "properties": {
+          "about": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it does by language, as its name.",
+            "type": "object"
+          },
+          "component": {
+            "description": "Its name in the campus, `<type>_<name>`.",
+            "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Icon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its icon."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PluginKind",
+            "description": "How it came."
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name by language; empty for one built with the campus, whose texts the client has.",
+            "type": "object"
+          },
+          "problem": {
+            "description": "What this process found wrong when it loaded it, when it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
+            "description": "Who publishes it; none for one built with the campus.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it does not run."
+          },
+          "signed": {
+            "description": "Whether its publisher signed it; one built with the campus needs no signature.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PluginState",
+            "description": "Where it is in its life; one built with the campus is always enabled."
+          },
+          "type": {
+            "description": "Its type, such as `widget`.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version; that of the one that waits when none ran yet.",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The version that waits to take its place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "component",
+          "kind",
+          "type",
+          "version",
+          "state",
+          "reason",
+          "problem",
+          "waiting",
+          "publisher",
+          "signed",
+          "name",
+          "about",
+          "icon"
+        ],
+        "type": "object"
+      },
+      "PluginKind": {
+        "description": "How a plugin came to the campus.",
+        "oneOf": [
+          {
+            "const": "native",
+            "description": "It is built with the campus, and comes and goes with its releases.",
+            "type": "string"
+          },
+          {
+            "const": "installed",
+            "description": "It was installed from a package.",
+            "type": "string"
+          }
+        ]
+      },
+      "PluginReason": {
+        "description": "Why a plugin does not run.",
+        "oneOf": [
+          {
+            "const": "administrator",
+            "description": "Somebody disabled it.",
+            "type": "string"
+          },
+          {
+            "const": "failures",
+            "description": "It failed several times in a row.",
+            "type": "string"
+          }
+        ]
+      },
+      "PluginState": {
+        "description": "Where a plugin is in its life.",
+        "oneOf": [
+          {
+            "const": "waiting",
+            "description": "It waits for an administrator to grant what it asks for, and has never run.",
+            "type": "string"
+          },
+          {
+            "const": "disabled",
+            "description": "It does not run, and its data stays.",
+            "type": "string"
+          },
+          {
+            "const": "enabled",
+            "description": "It runs.",
+            "type": "string"
+          }
+        ]
       },
       "Policy": {
         "description": "A policy of a campus, as of its latest version.",
@@ -7388,6 +7862,36 @@
         ],
         "type": "object"
       },
+      "Publisher": {
+        "description": "A publisher the campus trusts.",
+        "properties": {
+          "added_at": {
+            "description": "When it was added.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The publisher.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "Its public key, in base 64.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name its plugins give.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "key",
+          "added_at"
+        ],
+        "type": "object"
+      },
       "PushKey": {
         "description": "The public key of web push.",
         "properties": {
@@ -7834,6 +8338,46 @@
             "type": "string"
           }
         ]
+      },
+      "Recorded": {
+        "description": "A time a plugin failed.",
+        "properties": {
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "detail": {
+            "description": "What is known of it, for whoever makes the plugin.",
+            "type": "string"
+          },
+          "during": {
+            "description": "What it was doing, such as `widget.render`.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The failure.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Why: `broken`, `computation`, `memory`, `time`, `calls` or `answer`.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version then.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "during",
+          "kind",
+          "detail",
+          "at"
+        ],
+        "type": "object"
       },
       "RecoveryCodes": {
         "description": "A new set of recovery codes, shown this once.",
@@ -34268,6 +34812,673 @@
         ]
       }
     },
+    "/plugins/installations": {
+      "get": {
+        "operationId": "get_plugins_installations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfPluginInfo"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The plugins of the campus, those it was built with and those installed, by name, a page at a time (query `limit`, `after`)",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/installations/{component}": {
+      "delete": {
+        "operationId": "delete_plugins_installations_component",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Remove a plugin with everything it keeps; the query `confirm` repeats its name",
+        "tags": [
+          "plugins"
+        ]
+      },
+      "get": {
+        "operationId": "get_plugins_installations_component",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A plugin with what it was granted, what it keeps and the version that waits",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/installations/{component}/enabled": {
+      "delete": {
+        "operationId": "delete_plugins_installations_component_enabled",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Stop a plugin; its data stays",
+        "tags": [
+          "plugins"
+        ]
+      },
+      "put": {
+        "operationId": "put_plugins_installations_component_enabled",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Have a plugin run again",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/installations/{component}/failures": {
+      "get": {
+        "operationId": "get_plugins_installations_component_failures",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfRecorded"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The failures of a plugin of the last days, the last one first, a page at a time (query `limit`, `after`)",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/installations/{component}/grant": {
+      "put": {
+        "operationId": "put_plugins_installations_component_grant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What is granted.",
+                "properties": {
+                  "capabilities": {
+                    "description": "Everything it asks for.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "digest": {
+                    "description": "The digest of the package that was looked at.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "digest",
+                  "capabilities"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Grant what the version that waits asks for, which installs it or upgrades the plugin",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/installations/{component}/waiting": {
+      "delete": {
+        "operationId": "delete_plugins_installations_component_waiting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Turn down the version that waits",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/packages": {
+      "post": {
+        "operationId": "post_plugins_packages",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take a package: it is checked, and waits until what it asks for is granted",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/publishers": {
+      "get": {
+        "operationId": "get_plugins_publishers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Publisher"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The publishers whose signature is trusted",
+        "tags": [
+          "plugins"
+        ]
+      },
+      "post": {
+        "operationId": "post_plugins_publishers",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "A publisher to trust.",
+                "properties": {
+                  "key": {
+                    "description": "Its public key, in base 64.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The name its plugins give, such as `org.example`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Publisher"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Trust a publisher",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
+    "/plugins/publishers/{publisher}": {
+      "delete": {
+        "operationId": "delete_plugins_publishers_publisher",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publisher",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Trust a publisher no more; its plugins go on",
+        "tags": [
+          "plugins"
+        ]
+      }
+    },
     "/privacy/accounts/{id}/holds": {
       "get": {
         "operationId": "get_privacy_accounts_id_holds",
@@ -42519,6 +43730,10 @@
     {
       "description": "Privacy: exports of personal data answered by each module, and the policies of a campus",
       "name": "privacy"
+    },
+    {
+      "description": "Plugins: packages installed on a running campus, what they were granted and how they do",
+      "name": "plugins"
     }
   ]
 }

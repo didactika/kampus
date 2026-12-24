@@ -44,7 +44,7 @@ use kampus_plugin_host::wit::storage as wit;
 use uuid::Uuid;
 use wit::{Comparison, Value};
 
-use crate::guest::local_manifest;
+use crate::prepared::local_manifest;
 
 /// Topics with notes, with a column of each type.
 const TABLES: &str = r#"

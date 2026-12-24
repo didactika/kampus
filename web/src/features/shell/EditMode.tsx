@@ -95,6 +95,16 @@ export function useOfferEditMode(editable: boolean): boolean {
   return Boolean(editable && mode?.on);
 }
 
+/** Turns the mode on as the page opens, for an address that asks for it, and takes that out of the address. */
+export function EditModeOn() {
+  const turn = useContext(EditModeContext)?.turn;
+  useEffect(() => {
+    turn?.(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [turn]);
+  return null;
+}
+
 /** The switch of the bar; nothing on a page the person cannot arrange. */
 export function EditModeSwitch() {
   const { t } = useI18n();
