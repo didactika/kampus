@@ -370,6 +370,7 @@ async fn a_picture_is_taken_away_only_by_whoever_may_change_the_profiles_of_othe
 async fn erased(site: &Site, account: &str) {
     for handler in MODULES.iter().flat_map(|m| m.privacy_handlers) {
         (handler.erase)(PrivacyRun {
+            category: handler.code,
             account: account.parse().unwrap(),
             services: &site.context,
             purge: false,

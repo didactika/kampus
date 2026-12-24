@@ -59,6 +59,7 @@ kampus-mail = { path = "crates/mail" }
 kampus-push = { path = "crates/push" }
 kampus-scan = { path = "crates/scan" }
 kampus-access = { path = "crates/access" }
+kampus-plugin-host = { path = "crates/plugin-host" }
 ammonia = "4.2.5"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 async-trait = "0.1.92"
@@ -76,6 +77,7 @@ aes-gcm = "0.11.1"
 hkdf = "0.13.0"
 p256 = { version = "0.14.0", default-features = false, features = ["ecdh", "ecdsa", "std"] }
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["alloc", "fast"] }
 getrandom = "0.4.3"
 hmac = "0.13.0"
 image = { version = "0.25.6", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
@@ -107,6 +109,7 @@ wasmtime = { version = "52.0.1", default-features = false, features = ["async", 
 wat = "1.264.0"
 wit-component = "0.264.0"
 wit-parser = "0.264.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -79,6 +79,10 @@ export const saveModule = (module: CourseModule, change: { readonly title: strin
     body: { title: change.title, on_course_page: change.listed, visibility: change.shown ? { mode: "shown" } : { mode: "hidden" }, settings: change.settings },
   });
 
+/** A course module with only its title or whether it is shown changed. */
+export const changeModule = (module: CourseModule, change: { readonly title?: string; readonly shown?: boolean }) =>
+  saveModule(module, { title: change.title ?? module.title, shown: change.shown ?? module.visibility.mode !== "hidden", listed: module.on_course_page, settings: module.settings as Readonly<Record<string, unknown>> });
+
 /** A course module moved to a section, at a place among its course modules. */
 export const moveModule = (module: CourseModule, section: string, place: Place) =>
   browserApi(`/activities/course-modules/${module.id}/move`, { method: "POST", headers: versioned(module.version), body: { section, place } });

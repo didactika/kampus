@@ -37,14 +37,14 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { expectAccessible, firstCourse, t } from "./support";
+import { act, editMode, expectAccessible, firstCourse, t } from "./support";
 
 const X = { "X-Kampus": "1" };
 
 test("a page and a file of a course are opened from its content, and being seen completes the one that asks for it", async ({ page }) => {
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  test.skip(!(await page.getByRole("link", { name: t("builder.open") }).isVisible()), "the account does not build this course");
+  test.skip(!(await editMode(page).isVisible()), "the account does not build this course");
   const stamp = Date.now().toString(36);
   const send = async (path: string, data: unknown, method: "post" | "put" = "post") => {
     const answer = await page.request[method](`/api/v1${path}`, { headers: X, data: data as object });
@@ -85,9 +85,9 @@ test("a page and a file of a course are opened from its content, and being seen 
 
     // Only the first sections of a course come open.
     await page.goto(`/courses/${course}`);
-    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) });
+    const opening = page.getByRole("button", { name: new RegExp(`E2E activities ${stamp}`) }).last();
     if ((await opening.getAttribute("aria-expanded")) !== "true") await opening.click();
-    await expect(page.getByRole("link", { name: `Reading ${stamp}` })).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
+    await expect(page.getByRole("link", { name: `Reading ${stamp}` }).last()).toHaveAttribute("href", `/courses/${course}/activities/${text.id}`);
 
     // The section is given its own access in its editor, and it is taken away with its last condition.
     await page.goto(`/courses/${course}/content`);
@@ -95,7 +95,7 @@ test("a page and a file of a course are opened from its content, and being seen 
     const conditions = async () => (await (await page.request.get(`/api/v1/activities/sections/${section.id}/conditions`)).json()) as { readonly tree: { readonly children: readonly { readonly kind: string }[] } } | null;
     const dialog = page.getByRole("dialog", { name: t("builder.section.edit") });
     const editing = async () => {
-      await card.getByRole("button", { name: t("builder.edit"), exact: true }).click();
+      await act(card, `E2E activities ${stamp}`, "builder.settings");
       await expect(dialog.getByRole("heading", { name: t("builder.module.access") })).toBeVisible();
     };
     await editing();

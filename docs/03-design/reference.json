@@ -4048,6 +4048,199 @@
       "activity_types": [],
       "commands": [],
       "condition_kinds": [],
+      "events": [
+        {
+          "audited": true,
+          "code": "plugins.installed",
+          "fields": [
+            "plugin",
+            "component",
+            "version",
+            "capabilities"
+          ],
+          "personal_fields": [],
+          "summary": "A plugin was installed, with what it was granted",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.upgraded",
+          "fields": [
+            "plugin",
+            "component",
+            "version",
+            "from",
+            "capabilities"
+          ],
+          "personal_fields": [],
+          "summary": "A new version of a plugin took the place of the one before",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.enabled",
+          "fields": [
+            "plugin",
+            "component",
+            "version"
+          ],
+          "personal_fields": [],
+          "summary": "A plugin started to run",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.disabled",
+          "fields": [
+            "plugin",
+            "component",
+            "version",
+            "reason"
+          ],
+          "personal_fields": [],
+          "summary": "A plugin stopped running; its data stays",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.removed",
+          "fields": [
+            "plugin",
+            "component",
+            "version"
+          ],
+          "personal_fields": [],
+          "summary": "A plugin was removed with its data",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.failed",
+          "fields": [
+            "plugin",
+            "component",
+            "version",
+            "kind",
+            "during"
+          ],
+          "personal_fields": [],
+          "summary": "A plugin failed several times in a row and was disabled",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.publisher_added",
+          "fields": [
+            "publisher",
+            "name"
+          ],
+          "personal_fields": [],
+          "summary": "A publisher is trusted",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "plugins.publisher_removed",
+          "fields": [
+            "publisher",
+            "name"
+          ],
+          "personal_fields": [],
+          "summary": "A publisher is trusted no more",
+          "version": 1
+        }
+      ],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "image/png",
+            "image/jpeg",
+            "image/gif",
+            "image/webp",
+            "application/pdf",
+            "application/json",
+            "text/plain",
+            "text/csv",
+            "application/octet-stream"
+          ],
+          "code": "plugins.files",
+          "max_size": 1048576,
+          "summary": "Files kept by plugins",
+          "upload_permission": "plugins.manage"
+        }
+      ],
+      "flags": [],
+      "jobs": [
+        {
+          "code": "plugins.purge",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "20 3 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Forget the failures of plugins that are old"
+        }
+      ],
+      "menu_kinds": [],
+      "name": "plugins",
+      "notification_types": [
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "plugins.disabled_by_failures",
+          "required": false,
+          "summary": "A plugin was disabled because it kept failing"
+        }
+      ],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "plugins.manage",
+          "granted_by": [
+            "campus_administrator",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "configuration",
+            "personal_data",
+            "data_loss"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": false,
+            "type": "boolean"
+          },
+          "key": "plugins.allow_unsigned",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "plugins.manage",
+          "restart_required": false,
+          "summary": "Take packages nobody signed, for whoever develops plugins; nothing says who made them"
+        }
+      ],
+      "summary": "Plugins: packages installed on a running campus, what they were granted and how they do",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
       "events": [],
       "field_kinds": [],
       "file_areas": [],
@@ -4385,7 +4578,7 @@
         {
           "code": "widget_course_summary",
           "icon": "info",
-          "required": true,
+          "required": false,
           "settings": [],
           "single": true,
           "sizes": [

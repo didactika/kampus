@@ -67,7 +67,7 @@ test("a course is told in the language it is given in and with its own words, an
 
   await page.goto(`/courses/${course.id}/content`);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1, name: translator(other)("builder.title") })).toBeVisible(SOON);
+  await expect(main.getByRole("region", { name: translator(other)("builder.title") })).toBeVisible(SOON);
   await expect(main.getByRole("button", { name: add, exact: true })).toBeVisible();
   await expect(main.locator(`[lang="${other}"]`).first()).toBeAttached();
   await expect(page.locator("html")).toHaveAttribute("lang", other);

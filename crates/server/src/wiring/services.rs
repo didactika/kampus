@@ -46,8 +46,9 @@ use kampus_enrol::{Enrol, Participation};
 use kampus_files::Files;
 use kampus_identity::http::HttpSettings;
 use kampus_identity::{Courier, Identity, PasswordCost, PasswordHasher, SecretKey, SettingsPolicies};
-use kampus_module::{Module, ServiceContext};
+use kampus_module::{Module, Modules, ServiceContext};
 use kampus_notify::ports::transport::{LogTransport, MailTransport, PushTransport, Transport};
+use kampus_plugins::Declarer;
 use kampus_settings::Settings;
 use kampus_tasks::Tasks;
 use kampus_users::Users;
@@ -55,6 +56,7 @@ use kampus_users::Users;
 use crate::wiring::audiences::GroupAudiences;
 use crate::wiring::courier::MailCourier;
 use crate::wiring::letterhead::CampusLetterhead;
+use crate::wiring::modules::Declarations;
 use crate::wiring::ports::Ports;
 use crate::wiring::registry::MODULES;
 
@@ -120,6 +122,8 @@ pub struct Services {
     pub access: Access,
     /// Identity, which also authenticates every request.
     pub identity: Identity,
+    /// The modules of the campus, those of the build and those installed on it.
+    pub modules: Modules,
     /// What every module's routes read.
     pub context: ServiceContext,
 }
@@ -133,10 +137,11 @@ fn customise(
     access: &Access,
     identity: &Identity,
     files: &Files,
+    modules: &Modules,
 ) -> (Customise, GroupAudiences) {
     let audiences = GroupAudiences::new(access.clone());
     let customise = Customise::new(db.clone(), access.clone())
-        .with_modules(MODULES)
+        .with_modules(modules.clone())
         .with_owners(Arc::new(super::owners::AccountScopes(identity.clone())))
         .with_audiences(Arc::new(audiences.clone()))
         .with_files(files.clone());
@@ -193,6 +198,8 @@ impl Services {
     ///
     /// The error of a module that cannot build its services.
     pub fn build(parts: Parts) -> Result<Self> {
+        let modules = Modules::new(MODULES);
+        let declarer: Arc<dyn Declarer> = Arc::new(Declarations(parts.db.clone()));
         let access = Access::new(parts.db.clone(), parts.clock.clone());
         let settings = Settings::new(parts.db.clone(), access.clone());
         let api_url = format!(
@@ -207,10 +214,10 @@ impl Services {
             parts.secret_key.derive("files.links"),
             api_url.clone(),
         )
-        .with_modules(MODULES)
+        .with_modules(modules.clone())
         .with_scanner(parts.scanner.clone());
         let (identity, post) = identity(&parts, &access, &settings);
-        let (customise, audiences) = customise(&parts.db, &access, &identity, &files);
+        let (customise, audiences) = customise(&parts.db, &access, &identity, &files, &modules);
         let preferences = MODULES
             .iter()
             .flat_map(|m| m.preferences.iter().copied())
@@ -235,7 +242,7 @@ impl Services {
         .with_customise(customise.clone())
         .with_files(files.clone());
         audiences.bind(users.clone(), courses.clone());
-        let learning = Learning::build(&parts.db, &access, &courses, &files, &users);
+        let learning = Learning::build(&parts.db, &access, &courses, &files, (&users, &modules));
         let (email, push) = transports(parts.mailer.clone(), &letterhead, parts.pusher.clone());
         let notify = kampus_notify::Notify::new(parts.db.clone())
             .with_transports(email, push)
@@ -245,7 +252,7 @@ impl Services {
             .with_modules(MODULES)
             .with_letterhead(letterhead);
         let privacy = kampus_privacy::Privacy::new(parts.db.clone(), access.clone())
-            .with_modules(MODULES)
+            .with_modules(modules.clone())
             .with_users(users.clone())
             .with_files(files.clone());
         let hasher = PasswordHasher::new(parts.password_cost.unwrap_or_default());
@@ -278,6 +285,8 @@ impl Services {
             .with(learning.progress)
             .with(notify)
             .with(privacy)
+            .with(modules.clone())
+            .with(declarer)
             .with(HttpSettings {
                 api_url,
                 site_url: parts.site_url,
@@ -286,6 +295,7 @@ impl Services {
         Ok(Self {
             access,
             identity,
+            modules,
             context: register(MODULES, context)?,
         })
     }
@@ -333,10 +343,16 @@ struct Learning {
 
 impl Learning {
     /// Builds them on the services they need.
-    fn build(db: &Database, access: &Access, courses: &Courses, files: &Files, users: &Users) -> Self {
+    fn build(
+        db: &Database,
+        access: &Access,
+        courses: &Courses,
+        files: &Files,
+        (users, modules): (&Users, &Modules),
+    ) -> Self {
         let activities =
             kampus_activities::Activities::new(db.clone(), access.clone(), courses.clone(), files.clone())
-                .with_modules(MODULES);
+                .with_modules(modules.clone());
         let records = kampus_records::Records::new(
             db.clone(),
             access.clone(),
@@ -352,7 +368,7 @@ impl Learning {
             records.clone(),
             users.clone(),
         )
-        .with_modules(MODULES);
+        .with_modules(modules.clone());
         Self {
             activities,
             records,

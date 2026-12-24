@@ -348,15 +348,21 @@ export function componentStyles({ compact, still, fontSize, link }: ComponentOpt
     },
     MuiTabs: {
       styleOverrides: {
-        root: ({ theme }) => ({ borderBottom: `1px solid ${vars(theme).divider}`, minHeight: 44 }),
-        indicator: ({ theme }) => ({ height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundImage: vars(theme).gradient.primary }),
+        // The parts of one page: one control of rounded segments, told apart from the tabs of a place (`NavTabs`).
+        root: ({ theme }) => ({ minHeight: 0, inlineSize: "fit-content", maxInlineSize: "100%", padding: 3, borderRadius: theme.shape.full, backgroundColor: vars(theme).surface.containerHigh }),
+        indicator: { display: "none" },
       },
     },
     MuiTab: {
       styleOverrides: {
         root: ({ theme }) => ({
           ...theme.typography.subtitle2,
-          minHeight: compact ? 40 : 44,
+          minHeight: control - 4,
+          minWidth: 0,
+          padding: theme.spacing(0.5, 1.75),
+          borderRadius: theme.shape.full,
+          color: vars(theme).surface.onVariant,
+          "&.Mui-selected": { backgroundColor: vars(theme).background.paper, color: vars(theme).primary.main, boxShadow: theme.shadows[1] },
           textTransform: "none",
           transition: `color ${EASE}, background-color ${EASE}`,
           "&:hover": { color: vars(theme).primary.main },

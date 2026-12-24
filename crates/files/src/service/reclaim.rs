@@ -128,7 +128,7 @@ impl Files {
     /// so none is taken while it is linked; returns how many.
     pub(super) async fn remove_ownerless(&self) -> Result<u64> {
         let mut removed = 0;
-        for module in self.modules {
+        for module in self.modules.iter() {
             for area in module.file_areas {
                 let Some(owner) = area.owner else { continue };
                 let left = format!(

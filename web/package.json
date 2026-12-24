@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": ["./src/plugins/*.generated.ts"],
   "exports": {
     "./host": "./src/host/index.ts",
     "./host/client": "./src/host/client.ts"

@@ -50,6 +50,8 @@ pub type PrivacyFuture<'p> = Pin<Box<dyn Future<Output = Result<Value>> + Send +
 /// One request to a handler.
 #[derive(Debug, Clone, Copy)]
 pub struct PrivacyRun<'p> {
+    /// The data category, for a handler that answers for several.
+    pub category: &'p str,
     /// The account whose data is exported.
     pub account: uuid::Uuid,
     /// The services of the process.

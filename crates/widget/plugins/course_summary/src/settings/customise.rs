@@ -45,7 +45,7 @@ pub const WIDGETS: &[WidgetDeclaration] = &[WidgetDeclaration {
     summary: "The summary and dates of the course",
     icon: "info",
     single: true,
-    required: true,
+    required: false,
     sizes: &[WidgetSize::fixed(COURSE_PAGE, Cells::new(4, 4))],
     settings: &[],
 }];

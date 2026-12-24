@@ -44,6 +44,8 @@ import "@fontsource-variable/inter/index.css";
 
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -385,6 +387,17 @@ const PICTURES: readonly Picture[] = [
         <NavTabs label="Organic chemistry" tabs={COURSE_TABS} more={[{ id: "calendar", label: "Calendar", icon: "calendar_month", href: "#calendar" }]} moreLabel="More" current="grades" />
         <NavTabs dense label="Grades" tabs={COURSE_TABS.slice(0, 3)} moreLabel="More" current="course" />
       </>
+    ),
+  },
+  {
+    name: "tabs-of-a-page",
+    shows: [],
+    node: (
+      <Tabs value="ways" aria-label="Participants">
+        <Tab value="people" label="People" />
+        <Tab value="ways" label="Ways in" />
+        <Tab value="requests" label="Requests" />
+      </Tabs>
     ),
   },
   {

@@ -63,6 +63,7 @@ kampus-progress = { path = "../progress" }
 kampus-notify = { path = "../notify" }
 kampus-calendar = { path = "../calendar" }
 kampus-privacy = { path = "../privacy" }
+kampus-plugins = { path = "../plugins" }
 kampus-outline-sections = { path = "../outline/plugins/sections" }
 kampus-widget-catalogue = { path = "../widget/plugins/catalogue" }
 kampus-widget-course-content = { path = "../widget/plugins/course_content" }
@@ -120,6 +121,11 @@ openidconnect.workspace = true
 sqlx.workspace = true
 tower.workspace = true
 uuid.workspace = true
+time.workspace = true
+kampus-plugin-host.workspace = true
+wat.workspace = true
+wit-component.workspace = true
+wit-parser.workspace = true
 
 [lints]
 workspace = true

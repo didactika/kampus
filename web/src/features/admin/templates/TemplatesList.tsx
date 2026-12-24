@@ -114,12 +114,17 @@ export function TemplatesList({ campus, mine, kind, templates }: TemplatesListPr
 
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("admin.page.templates")} lead={t("admin.templates.lead")} />
-      <Tabs value={kind} aria-label={t("admin.page.templates")}>
-        {TEMPLATE_KINDS.map((value) => (
-          <Tab key={value} value={value} component={Link} href={`/admin/appearance/templates?kind=${value}`} label={t(`admin.templates.kind.${value}`)} />
-        ))}
-      </Tabs>
+      <PageHeader
+        title={t("admin.page.templates")}
+        lead={t("admin.templates.lead")}
+        tabs={
+          <Tabs value={kind} aria-label={t("admin.page.templates")}>
+            {TEMPLATE_KINDS.map((value) => (
+              <Tab key={value} value={value} component={Link} href={`/admin/appearance/templates?kind=${value}`} label={t(`admin.templates.kind.${value}`)} />
+            ))}
+          </Tabs>
+        }
+      />
       <SectionCard
         icon="dashboard_customize"
         title={t(`admin.templates.kind.${kind}`)}

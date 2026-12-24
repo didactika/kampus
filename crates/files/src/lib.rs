@@ -53,7 +53,7 @@ use std::sync::Arc;
 
 use kampus_access::Access;
 use kampus_db::Database;
-use kampus_module::{FileAreaDeclaration, Module};
+use kampus_module::{FileAreaDeclaration, Modules};
 use kampus_storage::Storage;
 
 pub use model::{File, FileId, SignedUrl, Upload, UploadId};
@@ -85,8 +85,8 @@ pub struct Files {
     signing_key: [u8; 32],
     /// The address of the API, which links point to.
     api_url: String,
-    /// The modules of the build, for their areas.
-    modules: &'static [&'static Module],
+    /// The modules of the campus, for their areas.
+    modules: Modules,
     /// The malware scanner, when one is configured.
     scanner: Option<Arc<dyn kampus_scan::Scanner>>,
 }
@@ -116,15 +116,18 @@ impl Files {
             storage,
             signing_key,
             api_url,
-            modules: &[],
+            modules: Modules::default(),
             scanner: None,
         }
     }
 
     /// The files with the modules of the build, whose areas they read.
     #[must_use]
-    pub fn with_modules(self, modules: &'static [&'static Module]) -> Self {
-        Self { modules, ..self }
+    pub fn with_modules(self, modules: impl Into<Modules>) -> Self {
+        Self {
+            modules: modules.into(),
+            ..self
+        }
     }
 
     /// The files with the malware scanner every upload goes through, or none.

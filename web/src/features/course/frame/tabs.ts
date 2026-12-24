@@ -34,6 +34,9 @@
 
 /** The pages of a course as its frame offers them: the tabs, and those of its menu, each to whoever may use it. */
 
+/** The group of the pages beside the index of the course: its first page and its activities. */
+export const READING = "(reading)";
+
 /** A page of a course beside its first one. */
 export interface CoursePlace {
   /** Its part of the address; the first page has none. */

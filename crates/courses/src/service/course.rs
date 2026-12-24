@@ -246,6 +246,24 @@ impl Courses {
         self.read_course_in(&mut conn, id, false).await
     }
 
+    /// Some courses, as stored, by identifier; one that does not exist is left out. Nothing is checked, as in
+    /// [`Courses::named`].
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn courses_among(&self, ids: &[CourseId]) -> Result<Vec<Course>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where id = any($1) order by id",
+            self.table("course")
+        )))
+        .bind(ids.iter().map(CourseId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        rows.iter().map(course).collect()
+    }
+
     /// A course, as stored, read on a connection the caller holds, such as the transaction of a change.
     ///
     /// # Errors
