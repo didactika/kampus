@@ -23,7 +23,7 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | --- | --- |
 | Overview | What needs attention (a task or a reaction that failed), and the areas, each with its pages |
 | People | Accounts (list, creation with a password or invitation, account page), access methods, system groups, service accounts |
-| Courses | Categories and courses (the tree, a course page), course requests |
+| Courses | Categories and courses (the tree, and the settings of each course), course requests |
 | Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
 | Settings | One page per module that declares settings |
 | Appearance | Theme, menus, terminology, languages, features, custom fields, the home of the campus |
@@ -65,7 +65,7 @@ The terminology says what the campus calls a course, a category, a section, an a
 
 ## Courses
 
-The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level. The permissions of a section or of one activity are changed from the editor of the content of the course, by whoever reviews the access of the course and may change permissions in it. In each place only the permissions that mean something there or below are offered.
+The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A course opens in its [settings](./flow.md#a-course), which are its own and not of the administration: its details (with its custom fields and the identifiers other systems give it) and the settings set in it, with its roles, its permissions and its log in the same tabs. A category has a page here with tabs: its details, the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, the settings set at that level and its log. The permissions of a section or of one activity are changed from the editor of the content of the course, by whoever reviews the access of the course and may change permissions in it. In each place only the permissions that mean something there or below are offered.
 
 ## Languages
 
@@ -81,7 +81,7 @@ A role made from an administrator template never loses a permission its template
 
 What happened in the campus and what the platform does by itself, in the words of people: every event and every task has its own, from the module that declares it, and what a program said when it failed is shown apart, marked as a technical detail.
 
-- The **activity log** tells what happened, who did it, to whom, with which role when one was given or taken, where and when, the newest first, kept by the person who did it or whom it is about, by what happened and by days. A category and a course have the same log in a tab of their page, with what happened in them.
+- The **activity log** tells what happened, who did it, to whom, with which role when one was given or taken, where and when, the newest first, kept by the person who did it or whom it is about, by what happened and by days. A category has the same log in a tab of its page, and a course in the menu of its tabs, with what happened in them.
 - The **background tasks** are followed, repeated when they failed and cancelled before they finish; each tells every time it was tried.
 - The **scheduled tasks** tell how often each is done, and are changed by choosing it (every few minutes, every hour, every day, every week) or, for anything else, with the rule as it is written. They are stopped, and done at once.
 - **What could not be done** lists the reactions to an event that failed after every attempt, to do them again one by one or all together.

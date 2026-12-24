@@ -21,6 +21,7 @@ Analysis: [README](../../../02-analysis/use-cases/viewCalendar/README.md)
 | --- | --- | --- |
 | Calendar view service | service | `crates/calendar/src/view.rs` |
 | `/api/v1/calendar/calendar` | API endpoints | `docs/03-design/api/calendar.openapi.yaml` |
+| Calendar of a course, in the menu of its tabs | client | `web/src/features/calendar/` |
 
 ## Sequence
 

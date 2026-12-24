@@ -21,6 +21,7 @@ Analysis: [README](../../../02-analysis/use-cases/trackActivityProgress/README.m
 | --- | --- | --- |
 | Progress evaluator | service | `crates/progress/src/activity.rs` |
 | progress endpoints | API endpoints | `docs/03-design/api/progress.openapi.yaml` |
+| Progress of a course: that of everyone, or the own one | client | `web/src/features/course/progress/` |
 
 ## Sequence
 

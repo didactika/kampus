@@ -29,7 +29,7 @@ node "kampus-server" {
 router --> manifest : routes and contributions
 layout --> cui : region:course:main
 layout --> pui : activity:<type>
-nav --> rui : menu:course
+nav --> rui : menu:main
 eb ..> cui
 eb ..> pui
 cui --> ds
