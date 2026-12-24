@@ -1,0 +1,18 @@
+{
+  "activity_link.about": "An address of another site, with what the course says of it",
+  "activity_link.choice.opens.inside": "Inside the page",
+  "activity_link.choice.opens.new_tab": "In a new tab",
+  "activity_link.choice.opens.same_tab": "In the same tab",
+  "activity_link.name": "Link",
+  "activity_link.open": "Open the link",
+  "activity_link.open.apart": "Open in a new tab",
+  "activity_link.refused": "The campus does not show {site} inside its pages, so the link opens in a new tab. Whoever administers the campus may allow the site.",
+  "activity_link.setting.about": "Description",
+  "activity_link.setting.address": "Address",
+  "activity_link.setting.address.hint": "The address of a site, of mail (mailto:) or of a telephone (tel:).",
+  "activity_link.setting.embed_sites": "Sites shown inside a page",
+  "activity_link.setting.embed_sites.hint": "One site per line, such as video.example.org. With *.example.org, every site under that name. A site that is not here opens in another tab.",
+  "activity_link.setting.opens": "How it opens",
+  "activity_link.setting.opens.hint": "Inside the page, only for the sites the campus allows. Some sites refuse to be shown in others.",
+  "activity_link.sites.manage.permission": "Choose the sites links may show inside a page"
+}

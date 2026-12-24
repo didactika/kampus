@@ -417,6 +417,20 @@ impl Site {
             .await
     }
 
+    /// Gives a setting a value for the campus, with a session.
+    pub(crate) async fn setting(&self, session: &str, key: &str, value: Value) -> Answer {
+        let path = format!("/settings/scopes/{}/{key}", self.campus);
+        let read = self.get(&self.admin, &path).await.ok().body;
+        let version = read.get("version").filter(|v| v.is_number()).cloned();
+        self.put_version(
+            session,
+            &path,
+            &version.unwrap_or(json!(0)),
+            json!({ "value": value }),
+        )
+        .await
+    }
+
     /// Makes a session see a course as a role.
     pub(crate) async fn see_as(&self, session: &str, course: &Course, role: &str) {
         self.post(

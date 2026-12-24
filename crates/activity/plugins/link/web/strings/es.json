@@ -1,0 +1,18 @@
+{
+  "activity_link.about": "Una dirección de otro sitio, con lo que el curso dice de ella",
+  "activity_link.choice.opens.inside": "Dentro de la página",
+  "activity_link.choice.opens.new_tab": "En una pestaña nueva",
+  "activity_link.choice.opens.same_tab": "En la misma pestaña",
+  "activity_link.name": "Enlace",
+  "activity_link.open": "Abrir el enlace",
+  "activity_link.open.apart": "Abrir en una pestaña nueva",
+  "activity_link.refused": "El campus no muestra {site} dentro de sus páginas, por lo que el enlace se abre en una pestaña nueva. Quien administra el campus puede permitir el sitio.",
+  "activity_link.setting.about": "Descripción",
+  "activity_link.setting.address": "Dirección",
+  "activity_link.setting.address.hint": "La dirección de un sitio, de correo (mailto:) o de un teléfono (tel:).",
+  "activity_link.setting.embed_sites": "Sitios que se muestran dentro de una página",
+  "activity_link.setting.embed_sites.hint": "Un sitio por línea, como video.example.org. Con *.example.org, todos los sitios bajo ese nombre. Un sitio que no esté aquí se abre en otra pestaña.",
+  "activity_link.setting.opens": "Cómo se abre",
+  "activity_link.setting.opens.hint": "Dentro de la página, solo con los sitios que permite el campus. Algunos sitios no admiten mostrarse en otros.",
+  "activity_link.sites.manage.permission": "Elegir los sitios que los enlaces pueden mostrar dentro de una página"
+}

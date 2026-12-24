@@ -63,6 +63,7 @@ kampus-progress = { path = "../progress" }
 kampus-notify = { path = "../notify" }
 kampus-calendar = { path = "../calendar" }
 kampus-privacy = { path = "../privacy" }
+kampus-activity-link = { path = "../activity/plugins/link" }
 kampus-outline-sections = { path = "../outline/plugins/sections" }
 kampus-widget-catalogue = { path = "../widget/plugins/catalogue" }
 kampus-widget-course-content = { path = "../widget/plugins/course_content" }

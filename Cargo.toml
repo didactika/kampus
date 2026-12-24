@@ -101,6 +101,7 @@ tracing = "0.1.44"
 metrics = "0.24.6"
 metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
+url = "2.5.9"
 uuid = { version = "1.29.3", features = ["v7", "serde"] }
 unicode-normalization = "0.1.26"
 wasmtime = { version = "52.0.1", default-features = false, features = ["async", "component-model", "cranelift", "pooling-allocator", "runtime", "std"] }
