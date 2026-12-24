@@ -53,6 +53,7 @@ kampus-module.workspace = true
 kampus-access.workspace = true
 kampus-mail.workspace = true
 kampus-push.workspace = true
+kampus-activities = { path = "../activities" }
 kampus-courses = { path = "../courses" }
 kampus-enrol = { path = "../enrol" }
 kampus-settings = { path = "../settings" }
@@ -75,7 +76,6 @@ uuid.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
-kampus-activities = { path = "../activities" }
 kampus-tasks = { path = "../tasks" }
 kampus-customise = { path = "../customise" }
 kampus-storage.workspace = true

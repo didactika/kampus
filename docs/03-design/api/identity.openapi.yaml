@@ -117,6 +117,7 @@ paths:
     post: { summary: Create a manual or rule-based system group, responses: { '201': { description: Created } } }
   /api/v1/users/system-groups/{group_id}:
     get: { summary: A system group, responses: { '200': { description: Group } } }
+    delete: { summary: Delete a system group with its memberships, responses: { '204': { description: Deleted }, '409': { description: A course or a page template takes its people from it (users.group_in_use) } } }
   /api/v1/users/system-groups/{group_id}/members:
     get: { summary: Members with their origin, responses: { '200': { description: Members } } }
   /api/v1/users/system-groups/{group_id}/members/{account_id}:

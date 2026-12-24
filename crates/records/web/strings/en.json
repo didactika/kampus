@@ -7,7 +7,7 @@
   "records.export_expire.job": "Remove the exports of grades whose time ended",
   "records.grade.permission": "Grade",
   "records.grade_changed.event": "The grade of a person changed",
-  "records.grade_posted.mail": "A new grade has been published for you. Open the campus to see it.",
+  "records.grade_posted.mail": "A new grade has been published for you.\n\n{{about}}\n{{course_name}}\n\nOpen the campus to see it.",
   "records.grade_posted.notification": "New grade published",
   "records.grades.data": "Grades and the history of their changes",
   "records.group.grades": "Grades",
