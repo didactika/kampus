@@ -31,7 +31,7 @@ paths:
 components:
   parameters:
     Id: { name: id, in: path, required: true, description: The course module, schema: { type: string, format: uuid } }
-    Work: { name: work, in: path, required: true, description: What the work is asked for by, as the list gives it, schema: { type: string, format: uuid } }
+    Work: { name: work, in: path, required: true, description: 'What the work is asked for by, as the list gives it', schema: { type: string, format: uuid } }
     Version: { name: If-Match, in: header, required: true, description: 'The version it is changed from, 0 for the first', schema: { type: string } }
   schemas:
     Saved: { type: object, properties: { text: { type: [string, 'null'] }, files: { type: array, maxItems: 50, items: { type: string, format: uuid } }, declared: { type: boolean }, hand_in: { type: boolean } } }
