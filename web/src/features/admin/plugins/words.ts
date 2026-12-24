@@ -85,7 +85,7 @@ export function byType(plugins: readonly PluginInfo[]): readonly TypeGroup[] {
 export const typesName = (t: Translate, type: string): string => textOr(t, `plugins.types.${type}`, typeName(t, type));
 
 /** The icon of a plugin: the one it brings, the one it says of what it adds, or the one of a plugin that has none. */
-export function pluginIcon(plugin: Pick<PluginInfo, "component" | "icon" | "symbol">): string {
+export function pluginIcon(plugin: Pick<PluginInfo, "component" | "icon"> & Partial<Pick<PluginInfo, "symbol">>): string {
   const own = `${plugin.component}.icon`;
   return plugin.icon || iconOf(own) ? own : (plugin.symbol ?? "extension");
 }

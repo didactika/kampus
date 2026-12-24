@@ -54,7 +54,7 @@ const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 const api = vi.hoisted(() => ({ browserApi: vi.fn() }));
 const i18n = vi.hoisted(() => ({ now: {} as Record<string, unknown> }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock("../../src/api/browser", () => api);
 vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => i18n.now }));
 
