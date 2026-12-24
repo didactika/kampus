@@ -241,6 +241,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- For those who work on Kampus: the tools of the tests of the client have no known faults (`vite` 7.3.8, `jsdom` 29.1.1), and the pipeline looks for advisories in the packages of npm as it did in those of Rust.
 - Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
 - Web client: the content of a course with many activities was cut at the height of its widget, with a second bar to scroll.
