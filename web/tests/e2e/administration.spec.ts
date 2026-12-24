@@ -63,7 +63,8 @@ test("the administration has a tab for each area, and a page inside says its tab
   await page.keyboard.press("Escape");
   await expect(found).toBeHidden();
   await expect(search).toBeFocused();
-  await search.fill(t("admin.page.log"));
+  await search.click();
+  await expect(found.getByRole("link"), "the field opens again what it had found").toHaveCount(1);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/admin\/system\/activity$/);

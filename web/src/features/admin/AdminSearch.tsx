@@ -51,8 +51,11 @@ import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { AdminTab } from "./sections";
 
-/** What a search finds, brought when the person writes one. */
-const AdminFound = lazy(() => import("./AdminFound").then((module) => ({ default: module.AdminFound })));
+/** Brings what a search finds, so the pages of the administration do not carry it. */
+const bring = () => import("./AdminFound");
+
+/** What a search finds, brought when the person goes to the field. */
+const AdminFound = lazy(() => bring().then((module) => ({ default: module.AdminFound })));
 
 /** The props of `AdminSearch`. */
 export interface AdminSearchProps {
@@ -94,7 +97,11 @@ export function AdminSearch({ map, settings }: AdminSearchProps) {
           setQuery(event.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          void bring();
+          setOpen(true);
+        }}
+        onClick={() => setOpen(true)}
         inputRef={field}
         inputProps={{ "aria-label": t("admin.search.all") }}
         startAdornment={
