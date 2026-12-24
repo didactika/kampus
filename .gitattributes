@@ -36,3 +36,6 @@
 * text=auto eol=lf
 *.png binary
 *.svg text eol=lf
+
+# Every branch adds its lines at the same place of the changelog: both sides are kept.
+CHANGELOG.md merge=union

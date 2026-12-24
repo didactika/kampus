@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- For developers of Kampus: the tests run on a PostgreSQL of their own (`test-postgres`), disposable and started with the toolbox, instead of a second database of the one that holds the local site. The `kampus_test` database of that one is not used any more and can be dropped.
 - The accounts of a campus with the names they show (`GET /api/v1/users/campuses/{campus}/accounts`), found by their name too, in any order and whatever their accents. The administration lists and finds people by their name, and not only by their username or email.
 - People enrolled together, from a list or by a system group, enter and leave in seconds: 500 in each transaction and with the same queries whatever how many they are, each one still with an answer, an event and a place of their own. Those whose time ends are handled in the same way.
 - `GET /api/v1/courses/categories/{category}/courses` and `GET /api/v1/progress/courses/{course}/course-progress` answer a page (`{ items, next }`, with `limit` up to 200 and `after`) where they answered a list without end; the courses of a category are shown a page at a time in the administration.
