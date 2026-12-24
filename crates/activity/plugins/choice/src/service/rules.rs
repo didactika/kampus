@@ -84,6 +84,7 @@ enum When {
 }
 
 /// What a choice allows.
+#[allow(clippy::struct_excessive_bools, reason = "each is a setting of its own")]
 #[derive(Debug, Clone)]
 pub(super) struct Rules {
     /// Its options.

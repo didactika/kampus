@@ -62,7 +62,7 @@ export function Tally({ value, total, label, text }: TallyProps) {
   return (
     <Stack component="span" direction="row" spacing={1.5} sx={{ alignItems: "center", inlineSize: "100%" }}>
       <LinearProgress variant="determinate" value={share} aria-label={label} aria-valuetext={text} sx={{ display: "block", flex: 1, minInlineSize: 0, blockSize: 8 }} />
-      <Typography component="span" variant="caption" color="text.secondary" aria-hidden sx={{ flex: "none", minInlineSize: "7ch", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+      <Typography component="span" variant="caption" color="text.secondary" aria-hidden sx={{ flex: "none", minInlineSize: "12ch", textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
         {text}
       </Typography>
     </Stack>

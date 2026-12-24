@@ -48,18 +48,37 @@ async fn a_learner_chooses_changes_and_takes_back_and_the_activity_follows() {
     let module = choice(&site, &course, 0, json!({})).await;
 
     let before = read(&site, &module, &lea.session).await;
-    assert_eq!((&before["may_answer"], &before["mine"]), (&json!(true), &json!([])));
+    assert_eq!(
+        (&before["may_answer"], &before["mine"]),
+        (&json!(true), &json!([]))
+    );
     let chosen = choose(&site, &module, &lea.session, &[MONDAY]).await.ok().body;
     assert_eq!(chosen["mine"], json!([MONDAY]));
-    assert_eq!((&chosen["may_answer"], &chosen["may_withdraw"]), (&json!(true), &json!(true)));
+    assert_eq!(
+        (&chosen["may_answer"], &chosen["may_withdraw"]),
+        (&json!(true), &json!(true))
+    );
     let changed = choose(&site, &module, &lea.session, &[TUESDAY]).await.ok().body;
-    assert_eq!(changed["mine"], json!([TUESDAY]), "it takes the place of the other");
+    assert_eq!(
+        changed["mine"],
+        json!([TUESDAY]),
+        "it takes the place of the other"
+    );
     let back = choose(&site, &module, &lea.session, &[]).await.ok().body;
     assert_eq!((&back["mine"], &back["answered_at"]), (&json!([]), &json!(null)));
 
     let two = choose(&site, &module, &lea.session, &[MONDAY, TUESDAY]).await;
-    assert_eq!((two.status, two.code()), (StatusCode::UNPROCESSABLE_ENTITY, "activity_choice.only_one"));
-    let other = choose(&site, &module, &lea.session, &["018f0000-0000-7000-8000-00000000000f"]).await;
+    assert_eq!(
+        (two.status, two.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, "activity_choice.only_one")
+    );
+    let other = choose(
+        &site,
+        &module,
+        &lea.session,
+        &["018f0000-0000-7000-8000-00000000000f"],
+    )
+    .await;
     assert_eq!(
         (other.status, other.code()),
         (StatusCode::UNPROCESSABLE_ENTITY, "activity_choice.option_unknown")
@@ -73,7 +92,9 @@ async fn several_are_chosen_together_and_what_stays_keeps_its_date() {
     let course = site.course("C2").await;
     let lea = learners(&site, &course, &["lea"]).await.remove(0);
     let module = choice(&site, &course, 0, json!({ "several": true })).await;
-    choose(&site, &module, &lea.session, &[MONDAY, FRIDAY, MONDAY]).await.ok();
+    choose(&site, &module, &lea.session, &[MONDAY, FRIDAY, MONDAY])
+        .await
+        .ok();
     let kept = choose(&site, &module, &lea.session, &[FRIDAY]).await.ok().body;
     assert_eq!(kept["mine"], json!([FRIDAY]));
     site.drop().await;
@@ -86,11 +107,17 @@ async fn an_answer_that_may_not_change_stays_as_it_is() {
     let lea = learners(&site, &course, &["lea"]).await.remove(0);
     let module = choice(&site, &course, 0, json!({ "change": false })).await;
     let chosen = choose(&site, &module, &lea.session, &[MONDAY]).await.ok().body;
-    assert_eq!((&chosen["may_answer"], &chosen["may_withdraw"]), (&json!(false), &json!(false)));
+    assert_eq!(
+        (&chosen["may_answer"], &chosen["may_withdraw"]),
+        (&json!(false), &json!(false))
+    );
     choose(&site, &module, &lea.session, &[MONDAY]).await.ok();
     for options in [&[TUESDAY][..], &[]] {
         let refused = choose(&site, &module, &lea.session, options).await;
-        assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, "activity_choice.answered"));
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::CONFLICT, "activity_choice.answered")
+        );
     }
     site.drop().await;
 }
@@ -101,13 +128,28 @@ async fn nobody_answers_before_it_opens_or_after_it_closes() {
     let course = site.course("C4").await;
     let lea = learners(&site, &course, &["lea"]).await.remove(0);
     for (dates, window, code) in [
-        (json!({ "opens_at": "2126-01-01T00:00:00Z" }), "early", "activity_choice.not_open"),
-        (json!({ "closes_at": "2020-01-01T00:00:00Z" }), "closed", "activity_choice.closed"),
+        (
+            json!({ "opens_at": "2126-01-01T00:00:00Z" }),
+            "early",
+            "activity_choice.not_open",
+        ),
+        (
+            json!({ "closes_at": "2020-01-01T00:00:00Z" }),
+            "closed",
+            "activity_choice.closed",
+        ),
     ] {
         let module = choice(&site, &course, 0, dates).await;
         let found = read(&site, &module, &lea.session).await;
-        assert_eq!((&found["window"], &found["may_answer"]), (&json!(window), &json!(false)));
-        assert_eq!(found["options"].as_array().unwrap().len(), 3, "its options are read");
+        assert_eq!(
+            (&found["window"], &found["may_answer"]),
+            (&json!(window), &json!(false))
+        );
+        assert_eq!(
+            found["options"].as_array().unwrap().len(),
+            3,
+            "its options are read"
+        );
         let refused = choose(&site, &module, &lea.session, &[MONDAY]).await;
         assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, code));
     }
@@ -123,11 +165,18 @@ async fn an_option_somebody_chose_is_kept_and_one_nobody_chose_goes() {
     choose(&site, &module, &lea.session, &[MONDAY]).await.ok();
     let all = days(0, &json!({}));
     let without = |id: &str| {
-        let options = all["options"].as_array().unwrap().iter().filter(|o| o["id"] != id);
+        let options = all["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| o["id"] != id);
         json!({ "settings": { "options": options.collect::<Vec<_>>() } })
     };
     let refused = site.change(&module, without(MONDAY)).await;
-    assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, "activity_choice.option_chosen"));
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, "activity_choice.option_chosen")
+    );
     site.change(&module, without(FRIDAY)).await.ok();
     let empty = json!({ "settings": { "options": [{ "id": MONDAY, "text": " ", "places": 0 }] } });
     let refused = site.change(&module, empty).await;

@@ -63,7 +63,7 @@ pub(crate) const KEPT: KeptRows = KeptRows {
     instance: None,
 };
 
-/// Keeps the options of a new choice.
+/// Keeps the options of a new choice, whether it is written, copied or brought in.
 pub(crate) fn created(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {
     Box::pin(keep(change))
 }

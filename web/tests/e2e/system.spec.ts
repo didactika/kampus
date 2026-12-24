@@ -61,8 +61,11 @@ test("the log tells who did what, and keeps to what is asked of it in its addres
     await expect(entries.filter({ hasText: t("customise.changed.event") }).first()).toBeVisible();
   }).toPass({ timeout: 30_000 });
 
-  await page.getByRole("textbox", { name: t("admin.log.until"), exact: true }).fill("2001-01-01");
-  await expect(page.getByText(t("admin.log.none.asked"))).toBeVisible(SOON);
+  // What is written before the page answers is not kept: it is written again until it is.
+  await expect(async () => {
+    await page.getByRole("textbox", { name: t("admin.log.until"), exact: true }).fill("2001-01-01");
+    await expect(page.getByText(t("admin.log.none.asked"))).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page).toHaveURL(/until=2001-01-01/);
   await page.reload();
   await expect(page.getByText(t("admin.log.none.asked"))).toBeVisible();

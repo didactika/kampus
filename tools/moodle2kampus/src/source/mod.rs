@@ -96,6 +96,17 @@ pub struct Source {
     pub files: Vec<SourceFile>,
     /// What was left out, and why.
     pub skipped: Vec<String>,
+    /// The other plugins it carries, which are not part of it.
+    pub carried: Vec<Carried>,
+}
+
+/// Another plugin inside the folder of one: a plugin of its own, with its own version file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Carried {
+    /// Its folder inside the plugin.
+    pub folder: String,
+    /// What it calls itself.
+    pub component: String,
 }
 
 impl Source {
@@ -160,7 +171,40 @@ impl Source {
             })
         });
         files.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(Self { name, files, skipped })
+        let carried = Self::carried(&files);
+        files.retain(|file| {
+            !carried.iter().any(|other| {
+                file.path
+                    .strip_prefix(&other.folder)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            })
+        });
+        Ok(Self {
+            name,
+            files,
+            skipped,
+            carried,
+        })
+    }
+
+    /// The other plugins among the files of one, without those its tests invent.
+    fn carried(files: &[SourceFile]) -> Vec<Carried> {
+        files
+            .iter()
+            .filter_map(|file| {
+                let folder = file.path.strip_suffix("/version.php")?;
+                if folder.split('/').any(|part| part == "tests") {
+                    return None;
+                }
+                let text = file.text()?;
+                let (_, rest) = text.split_once("->component")?;
+                let component = rest.split(['\'', '"']).nth(1)?.to_owned();
+                Some(Carried {
+                    folder: folder.to_owned(),
+                    component,
+                })
+            })
+            .collect()
     }
 
     /// A file by its path.

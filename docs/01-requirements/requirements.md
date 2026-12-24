@@ -70,7 +70,7 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | --- | --- | --- | --- | --- | --- |
 | RF-050 | Activities and resources are plugins registered in an activity framework with common settings (visibility, availability, progress, grading, groups) | Must | baseline | | UC-021, UC-025 |
 | RF-051 | Availability conditions restrict access to activities and sections (dates, grades, progress, groups, profile fields) | Must | baseline | | UC-022 |
-| RF-052 | The standard activities exist: page, URL, file, folder, label, assignment, forum, quiz with question bank, survey, choice | Should | baseline | | UC-062, UC-063, UC-064, UC-065, UC-066, UC-067 |
+| RF-052 | The standard activities exist: page, URL, file, folder, label, assignment, forum, quiz with question bank, survey, choice | Should | baseline | | UC-062, UC-063, UC-064, UC-065, UC-067, UC-068 |
 | RF-053 | Activity types support backup, restore and course reset | Should | baseline | | UC-024, UC-061 |
 | RF-054 | **Exceptions**: every activity with dates, attempts, time limits or submissions accepts exceptions per user and per group (other dates, more attempts, more time), through one model, screen and API in the activity framework. (HL-002) | Must | owner | Owner, 2026-11-17 | UC-023 |
 
@@ -114,7 +114,7 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | ID | Requirement | Priority | Origin | Confirmed by | Use cases |
 | --- | --- | --- | --- | --- | --- |
 | RF-100 | Plugins of these types (activity, widget, authentication, enrolment, report, question type, course format, theme, local) can be installed, upgraded, enabled and removed | Must | owner | Owner, 2026-11-17 | UC-049, UC-050 |
-| RF-101 | A tool converts a Moodle plugin into a Kampus plugin quickly, reporting what needs review | Must | owner | Owner, 2026-11-17 | |
+| RF-101 | A tool converts a Moodle plugin into a Kampus plugin quickly, reporting what needs review | Must | owner | Owner, 2026-11-17 | UC-066 |
 | RF-102 | Plugins run sandboxed with only the permissions they declare | Must | extra | | UC-051 |
 | RF-103 | External systems integrate through a documented API with tokens and scopes | Must | baseline | | UC-047 |
 | RF-104 | Webhooks notify external systems of events | Could | extra | | UC-048 |

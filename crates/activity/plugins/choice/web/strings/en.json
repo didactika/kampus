@@ -1,7 +1,9 @@
 {
   "activity_choice.about": "A question with options to choose from, with places for each if needed",
   "activity_choice.answer.permission": "Choose in a choice",
+  "activity_choice.answered.event": "Somebody chose in a choice",
   "activity_choice.answers": "Answers",
+  "activity_choice.answers.data": "What each person chose in the choices of their courses",
   "activity_choice.answers.manage.permission": "Choose for others in a choice, and take away what they chose",
   "activity_choice.answers.view.permission": "See who chose what in a choice",
   "activity_choice.bulk": "What is done with the people selected",
@@ -44,8 +46,8 @@
   "activity_choice.none": "Nobody is expected to answer this choice yet.",
   "activity_choice.none.found": "Nobody matches what was searched.",
   "activity_choice.nothing": "Has not answered",
-  "activity_choice.options.one": "{title}: choose one option",
-  "activity_choice.options.several": "{title}: choose one or more options",
+  "activity_choice.options.one": "Choose one option",
+  "activity_choice.options.several": "Choose one or more options",
   "activity_choice.people.one": "{n} person has answered.",
   "activity_choice.people.other": "{n} people have answered.",
   "activity_choice.person": "Person",
@@ -98,5 +100,6 @@
   "activity_choice.who": "Names",
   "activity_choice.who.of": "People who chose {name}",
   "activity_choice.withdraw": "Withdraw my answer",
-  "activity_choice.withdrawn": "Your answer has been withdrawn."
+  "activity_choice.withdrawn": "Your answer has been withdrawn.",
+  "activity_choice.withdrawn.event": "What somebody had chosen in a choice was taken back"
 }

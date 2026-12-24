@@ -58,6 +58,7 @@ const OPTION: Table = Table {
     ],
     primary_key: &["course_module_id", "id"],
     foreign_keys: &[OF_MODULE],
+    without_natural_key: Some("two options of a choice may say the same"),
     ..Table::EMPTY
 };
 

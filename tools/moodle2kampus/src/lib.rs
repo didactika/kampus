@@ -44,5 +44,7 @@ pub mod model;
 pub mod php;
 pub mod report;
 pub mod source;
+pub mod suite;
 pub mod translate;
+pub mod work;
 pub mod write;

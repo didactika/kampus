@@ -38,10 +38,10 @@ import { notFound } from "next/navigation";
 
 import { abilitiesIn } from "../session/abilities";
 import { signedInAccount } from "../session/current-account";
-import { adminMap } from "./sections";
+import { adminMap, pagesOf } from "./sections";
 
 /** `await openAdmin("/admin/people")`: goes on for whoever may open that page of the map; it is not found for anybody else. */
 export async function openAdmin(page: string): Promise<void> {
   const can = await abilitiesIn((await signedInAccount()).campus);
-  if (!adminMap([], [...can]).some((category) => category.pages.some(({ href }) => href === page))) notFound();
+  if (!pagesOf(adminMap([], [...can])).some(({ href }) => href === page)) notFound();
 }

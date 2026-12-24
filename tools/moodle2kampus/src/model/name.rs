@@ -175,6 +175,7 @@ const RESERVED: &[&str] = &[
     "macro",
     "override",
     "priv",
+    "type",
     "typeof",
     "unsized",
     "virtual",

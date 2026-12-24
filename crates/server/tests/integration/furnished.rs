@@ -111,7 +111,7 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
 }
 
 /// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
-/// with an option, and a survey somebody answered.
+/// whose only option somebody chose, and a survey somebody answered.
 async fn plugins(
     site: &Site,
     (admin, section, answerer): (&str, &str, &str),
@@ -148,6 +148,14 @@ async fn plugins(
         "settings": { "options": [{ "id": option, "text": "Monday", "places": 0 }] },
     });
     let choice = made(site, admin, &place, choice).await;
+    let schema = site.db.prefix().schema("activity_choice");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.\"answer\" (id, course_module_id, option_id, account_id)
+         values (gen_random_uuid(), '{choice}', '{option}', '{answerer}')"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     let survey = survey(site, admin, (&place, answerer)).await;
     let mut ids = vec![
         ("links", link),

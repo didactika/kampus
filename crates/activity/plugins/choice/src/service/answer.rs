@@ -167,7 +167,12 @@ impl Choices {
     }
 
     /// What a person chose, in the order [`Rules::checked`] gives.
-    async fn chosen_in(&self, conn: &mut PgConnection, id: ModuleId, account: PrincipalId) -> Result<Vec<Uuid>> {
+    async fn chosen_in(
+        &self,
+        conn: &mut PgConnection,
+        id: ModuleId,
+        account: PrincipalId,
+    ) -> Result<Vec<Uuid>> {
         sqlx::query_scalar(sql(format!(
             "select option_id from {} where course_module_id = $1 and account_id = $2 order by option_id",
             self.table("answer")

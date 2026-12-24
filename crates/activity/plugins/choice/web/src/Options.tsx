@@ -57,13 +57,11 @@ import { WhoChose } from "./WhoChose";
 /** The props of `Options`. */
 export interface OptionsProps {
   readonly module: string;
-  /** What the activity is called: the name of the group of its options. */
-  readonly title: string;
   readonly choice: Choice;
 }
 
-/** `<Options module={id} title={title} choice={choice} />` */
-export function Options({ module, title, choice }: OptionsProps) {
+/** `<Options module={id} choice={choice} />` */
+export function Options({ module, choice }: OptionsProps) {
   const { t, date, number } = useI18n();
   const name = useId();
   const { busy, run } = useAction({
@@ -96,7 +94,7 @@ export function Options({ module, title, choice }: OptionsProps) {
       {window === "closed" ? <Alert severity="info">{t("activity_choice.closed")}</Alert> : null}
       <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minInlineSize: 0, display: "grid", gap: 1 }}>
         <Typography component="legend" variant="subtitle2" sx={{ p: 0, mb: 1 }}>
-          {t(choice.several ? "activity_choice.options.several" : "activity_choice.options.one", { title })}
+          {t(choice.several ? "activity_choice.options.several" : "activity_choice.options.one")}
         </Typography>
         {options.map((option) => {
           const own = mine.includes(option.id);

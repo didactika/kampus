@@ -68,11 +68,14 @@ impl Choices {
     ///
     /// `unavailable` when the database fails.
     pub async fn forget(&self, account: Uuid) -> Result<u64> {
-        sqlx::query(sql(format!("delete from {} where account_id = $1", self.table("answer"))))
-            .bind(account)
-            .execute(self.db.pool())
-            .await
-            .map(|done| done.rows_affected())
-            .map_err(kampus_db::classify)
+        sqlx::query(sql(format!(
+            "delete from {} where account_id = $1",
+            self.table("answer")
+        )))
+        .bind(account)
+        .execute(self.db.pool())
+        .await
+        .map(|done| done.rows_affected())
+        .map_err(kampus_db::classify)
     }
 }

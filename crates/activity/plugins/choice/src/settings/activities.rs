@@ -35,8 +35,8 @@
 //! The choice as a type of activity.
 
 use kampus_activity::{
-    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, SummaryDeclaration,
-    ValueKind, feature,
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks,
+    SummaryDeclaration, ValueKind, feature,
 };
 
 use crate::permissions::ANSWERS_VIEW;
@@ -88,7 +88,7 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
                     ActivitySetting {
                         key: "text",
                         kind: ValueKind::Text {
-                            max: 300,
+                            max: 200,
                             default: "",
                         },
                     },
@@ -138,10 +138,10 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     hooks: CourseModuleHooks {
         created: Some(life::created),
         updated: Some(life::updated),
-        copied: Some(|copy| KEPT.copied(copy)),
+        copied: Some(|copy| life::created(copy.copy)),
         reset: Some(|reset| KEPT.reset(reset)),
         export: Some(|export| KEPT.export(export)),
-        import: Some(|import| KEPT.import(import)),
+        import: Some(|import| life::created(import.into)),
         people: Some(PeopleHooks {
             export: |export| KEPT.export_people(export),
             import: |import| KEPT.import_people(import),

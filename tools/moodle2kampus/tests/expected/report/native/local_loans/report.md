@@ -82,7 +82,7 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 | `local_loans\manager::can_manage` (`classes/manager.php:127`) | `can_manage` in `src/service/manager.rs` | written |
 | `local_loans\manager::states` (`classes/manager.php:136`) | `states` in `src/service/manager.rs` | to write: it gives a record that has no type |
 | `local_loans\manager::state` (`classes/manager.php:148`) | `state` in `src/service/manager.rs` | written |
-| `local_loans\manager::overdue` (`classes/manager.php:161`) | `overdue` in `src/service/manager.rs` | to write: it asks the database with a statement of its own |
+| `local_loans\manager::overdue` (`classes/manager.php:161`) | `overdue` in `src/service/manager.rs` | to write: it puts together a statement of the database |
 | `local_loans\observer::course_viewed` (`classes/observer.php:43`) | `course_viewed` in `src/service/observer.rs` | to write: what `event` holds is not known here |
 | `local_loans\period::get_days` (`classes/period.php:44`) | `get_days` in `src/service/period.rs` | to write: it uses `days`, which its object keeps |
 | `local_loans\period::get_name` (`classes/period.php:53`) | `get_name` in `src/service/period.rs` | to write: it uses `name`, which its object keeps |

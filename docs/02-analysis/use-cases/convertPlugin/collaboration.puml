@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Plugin developer" as user <<actor>>
+class "Commands of the converter" as commands <<boundary>>
+class "Analysis" as analysis <<control>>
+class "Conversion" as conversion <<control>>
+class "Work" as work <<control>>
+class "Source of the plugin" as source <<entity>>
+class "Table of equivalences" as table <<entity>>
+class "Plugin in terms of Kampus" as model <<entity>>
+class "Report" as report <<entity>>
+
+user --> commands : 1: asks
+commands --> analysis : 2: analyses
+analysis --> source : 3: reads
+analysis --> table : 4: looks up
+commands --> conversion : 5: converts
+conversion --> model : 6: translates into
+conversion --> report : 7: writes
+commands --> work : 8: finishes
+work --> model : 9: tries and keeps
+
+@enduml

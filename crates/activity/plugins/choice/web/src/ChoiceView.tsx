@@ -52,7 +52,7 @@ export async function ChoiceView({ module, settings }: ActivityProps) {
       <CardContent sx={{ p: { xs: 2.5, md: 4 }, "&:last-child": { pb: { xs: 2.5, md: 4 } } }}>
         <Stack spacing={3}>
           {about ? <Content html={about} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} /> : null}
-          <Options module={module.id} title={module.title} choice={choice} />
+          <Options module={module.id} choice={choice} />
         </Stack>
       </CardContent>
     </Card>

@@ -135,7 +135,10 @@ impl Choices {
             .reviewed(actor, ANSWERS_VIEW, (opened.course, &opened.module), None)
             .await?;
         let given = self.given(id, seen.as_deref()).await?;
-        let accounts: Vec<PrincipalId> = given.keys().map(|account| PrincipalId::from_uuid(*account)).collect();
+        let accounts: Vec<PrincipalId> = given
+            .keys()
+            .map(|account| PrincipalId::from_uuid(*account))
+            .collect();
         let names = self.users.names(&accounts).await?;
         let mut lines: Vec<(&str, &Given)> = given
             .iter()
@@ -211,7 +214,9 @@ fn written(opened: &Opened, lines: &[(&str, &Given)]) -> String {
         csv::line(["name", "answered_at", "option"])
     };
     for (name, given) in lines {
-        let at = given.at.map(|at| Timestamp::from_offset_date_time(at).to_string());
+        let at = given
+            .at
+            .map(|at| Timestamp::from_offset_date_time(at).to_string());
         let start = [*name, at.as_deref().unwrap_or_default()].into_iter();
         if rules.several {
             let marks = rules

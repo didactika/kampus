@@ -56,6 +56,9 @@ const fn declared(code: &'static str, summary: &'static str) -> EventDeclaration
 
 /// The events of this plugin.
 pub const EVENTS: &[EventDeclaration] = &[
-    declared(ANSWERED, "Somebody chose in a choice, or changed what they had chosen"),
+    declared(
+        ANSWERED,
+        "Somebody chose in a choice, or changed what they had chosen",
+    ),
     declared(WITHDRAWN, "What somebody chose in a choice was taken away"),
 ];

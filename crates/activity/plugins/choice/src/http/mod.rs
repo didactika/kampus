@@ -276,10 +276,7 @@ async fn export(
     Ok((
         [
             (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-            (
-                header::CONTENT_DISPOSITION,
-                headers::attachment(&sheet.name),
-            ),
+            (header::CONTENT_DISPOSITION, headers::attachment(&sheet.name)),
             (header::CACHE_CONTROL, "private, no-store".to_owned()),
         ],
         sheet.content,

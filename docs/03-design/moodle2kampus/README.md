@@ -13,13 +13,15 @@ The converter of plugins (RF-101, DEC-006, DEC-095): a program of the command li
 cargo run -p moodle2kampus -- analyse <folder or zip>                 # for people
 cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
 cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin of Kampus and its report
+cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what waits for somebody, with an assistant or without it
+cargo run -p moodle2kampus -- suite <plugins> --out <folder>          # many plugins: converted, built and installed
 ```
 
 ## Parts
 
 | Part | Folder | What it does |
 | --- | --- | --- |
-| Source | `src/source` | Reads a folder or a zip into memory. At most 20,000 files, 8 MiB of each and 256 MiB of all; paths that leave the package, repeated paths and links are refused or left out. The plugin is the folder of the version file that is least deep |
+| Source | `src/source` | Reads a folder or a zip into memory. At most 20,000 files, 8 MiB of each and 256 MiB of all; paths that leave the package, repeated paths and links are refused or left out. The plugin is the folder of the version file that is least deep. A folder inside it with a version file that names a component is another plugin: it is left out, and a note asks to convert it on its own |
 | PHP | `src/php` | Reads PHP into a small tree with the names of the classes resolved, and works out the fixed values of a declaration without running it. A broken file is read as far as it can be, with the lines it was not |
 | Equivalences | `equivalences.toml`, `src/equivalence` | What each thing of the platform is in Kampus |
 | Analysis | `src/analysis` | What the plugin says of itself, the role of each file, its functions, classes and callbacks, and every use of the platform with its file, its line and its equivalence |
@@ -28,7 +30,9 @@ cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin
 | Logic | `src/logic` | The functions of the plugin in Rust, those whose steps are certain: [the logic](./logic.md) |
 | Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
 | Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
+| Work | `src/work` | A package for each function that waits for somebody, and the loop that finishes them and keeps only what passes: [the work that is left](./work.md) |
 | Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |
+| Suite | `src/suite` | The conversion of many plugins, built, installed and counted: [the suite](./suite.md) |
 
 ## The table of equivalences
 

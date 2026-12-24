@@ -87,6 +87,7 @@ pub struct ChoiceOption {
 }
 
 /// A choice as a person finds it.
+#[allow(clippy::struct_excessive_bools, reason = "each answers a question of its own")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Choice {
     /// Where this moment falls between the dates that apply to the person.

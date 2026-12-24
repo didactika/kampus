@@ -1,5 +1,5 @@
 ---
-id: UC-066
+id: UC-067
 name: answerChoice
 title: Answer a choice
 status: accepted
@@ -7,7 +7,7 @@ origin: requirements
 sourceOfTruth: model
 ---
 
-# UC-066 Answer a choice — analysis realization
+# UC-067 Answer a choice — analysis realization
 
 | Overview | Requirements | Analysis | Design | Implementation | Tests |
 | --- | --- | --- | --- | --- | --- |

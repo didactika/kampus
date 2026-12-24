@@ -1,5 +1,5 @@
 ---
-id: UC-066
+id: UC-067
 name: answerChoice
 title: Answer a choice
 actor: Student
@@ -12,7 +12,7 @@ includes:
 extends: 
 ---
 
-# UC-066 Answer a choice
+# UC-067 Answer a choice
 
 | Overview | Requirements | Analysis | Design | Implementation | Tests |
 | --- | --- | --- | --- | --- | --- |

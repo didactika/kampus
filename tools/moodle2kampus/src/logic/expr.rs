@@ -336,6 +336,9 @@ impl Body<'_, '_> {
         if !matches!(e.kind, ExprKind::Template(_) | ExprKind::Float(_))
             && let Some(fixed) = self.program.fixed(self.class, e)
         {
+            if matches!(&fixed, Fixed::Text(text) if is_statement(text)) {
+                return stop(e, STATEMENT);
+            }
             return Ok(Code::fixed(fixed));
         }
         match &e.kind {
@@ -404,6 +407,7 @@ impl Body<'_, '_> {
         let mut given = String::new();
         for part in parts {
             let (at, code) = match part {
+                Part::Text(text) if is_statement(text) => return stop(e, STATEMENT),
                 Part::Text(text) => {
                     pattern.push_str(&escaped(text));
                     continue;
@@ -875,4 +879,28 @@ fn decimal(e: &Expr, text: &str) -> Done<Code> {
         )),
         _ => stop(e, "it uses a number that is not exact"),
     }
+}
+
+/// Why a text that is part of a statement is not one to keep: it names the tables and the columns of before.
+const STATEMENT: &str = "it puts together a statement of the database";
+
+/// Whether a text is part of a statement of the database.
+fn is_statement(text: &str) -> bool {
+    const STARTS: [&str; 10] = [
+        "SELECT ",
+        "INSERT INTO ",
+        "UPDATE {",
+        "DELETE FROM ",
+        "FROM {",
+        "JOIN {",
+        "INNER JOIN ",
+        "LEFT JOIN ",
+        "ORDER BY ",
+        "GROUP BY ",
+    ];
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ") + " ";
+    STARTS.iter().any(|start| words.starts_with(start))
+        || ["FROM {", "JOIN {", "INTO {", "UPDATE {"]
+            .iter()
+            .any(|part| words.contains(part))
 }
