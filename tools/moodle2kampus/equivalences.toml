@@ -325,7 +325,7 @@ apis = [
 [[area]]
 name = "records and progress"
 apis = [
-    { source = "grade_update()", target = "Records::submit_activity_grade", state = "adapted", note = "Declare the record of the activity first." },
+    { source = "grade_update()", target = "Records::submit_activity_grade", state = "adapted", note = "Its record is declared in `grades` of its type." },
     { source = "grade_get_grades()", target = "Records::grades_for", state = "adapted", note = "" },
     { source = "grade_get_course_grade*()", target = "Records::grades_for", state = "adapted", note = "" },
     { source = "grade_regrade_final_grades*()", target = "Records::recalculate", state = "adapted", note = "" },
@@ -680,8 +680,8 @@ apis = [
 [[area]]
 name = "backup"
 apis = [
-    { source = "backup_*", target = "", state = "manual", note = "Kampus copies what a plugin declares; the archive of a course has no contract for plugins yet." },
-    { source = "restore_*", target = "", state = "manual", note = "Kampus copies what a plugin declares; the archive of a course has no contract for plugins yet." },
+    { source = "backup_*", target = "KeptRows, the tables that go with a course module", state = "adapted", note = "An activity says which rows go with a course module; the other types have no part in the archive of a course." },
+    { source = "restore_*", target = "KeptRows, the tables that go with a course module", state = "adapted", note = "An activity says which rows go with a course module; the other types have no part in the archive of a course." },
     { source = "base_*", target = "", state = "manual", note = "A course is not copied into a package yet." },
     { source = "course_ajax_enabled()", target = "", state = "none", note = "The client always works without loading the page again." },
     { source = "moodle1_*", target = "", state = "none", note = "Formats of releases long gone." },
@@ -759,9 +759,9 @@ apis = [
     { source = "callback:after_*", target = "a widget or a listener", state = "manual", note = "A plugin adds nothing to the pages of others." },
     { source = "callback:standard_*", target = "", state = "none", note = "A plugin adds nothing to the pages of others.", lost = "What it added to the pages of others" },
     { source = "callback:render_navbar_output", target = "", state = "none", note = "A plugin adds nothing to the pages of others.", lost = "What it added to the pages of others" },
-    { source = "callback:grade_item_*", target = "the record of the activity", state = "adapted", note = "" },
+    { source = "callback:grade_item_*", target = "`grades` of its type, which the core keeps", state = "direct", note = "" },
     { source = "callback:update_grades", target = "Records::submit_activity_grade", state = "adapted", note = "" },
-    { source = "callback:reset_*", target = "", state = "manual", note = "A course is not emptied: it is copied without its people." },
+    { source = "callback:reset_*", target = "the hook `reset` of its type", state = "adapted", note = "The rows of people go away when a course module starts again." },
     { source = "callback:get_completion_*", target = "the rules of progress of an activity type", state = "adapted", note = "" },
     { source = "callback:core_calendar_*", target = "the dates of an activity", state = "adapted", note = "Calendar reads them by itself." },
     { source = "callback:get_fontawesome_icon_map", target = "the icons of the client", state = "none", note = "" },

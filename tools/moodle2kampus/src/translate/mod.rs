@@ -206,7 +206,7 @@ pub fn translate(
     let pieces = pieces::read(&context, &operations, &jobs, &listeners);
     let personal = privacy::read(&mut context, &mut texts, &tables);
     let caches = caches::read(&mut context);
-    let shown = shown::read(&mut context, &mut texts);
+    let shown = shown::read(&mut context, &mut texts, &tables);
     let mut views = templates::read(&mut context, &mut texts);
     let (strings, text_keys) = texts.write(&mut context, &identity.component);
     templates::name_texts(&mut views, &text_keys, &identity.component);

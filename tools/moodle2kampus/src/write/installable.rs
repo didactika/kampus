@@ -301,7 +301,7 @@ impl Manifest<'_> {
         for field in &shown.fields {
             let text = matches!(
                 field.kind,
-                SettingKind::Text { .. } | SettingKind::RichText { .. }
+                SettingKind::Text { .. } | SettingKind::RichText { .. } | SettingKind::Content { .. }
             );
             self.line(&format!(
                 "[[widget.settings]]\n{}translatable = {text}\n",
@@ -579,7 +579,7 @@ fn setting_lines(setting: &Setting) -> String {
             list(options),
             quoted(default)
         ),
-        SettingKind::Integer { min, max, default } => {
+        SettingKind::Integer { min, max, default } | SettingKind::Decimal { min, max, default } => {
             format!("type = \"integer\"\nmin = {min}\nmax = {max}\ndefault = {default}\n")
         }
         SettingKind::Text { max, default } => {
@@ -589,7 +589,10 @@ fn setting_lines(setting: &Setting) -> String {
                 quoted(default)
             )
         }
-        SettingKind::RichText { max } => format!("type = \"rich_text\"\nmax = {}\n", max.min(&100_000)),
+        SettingKind::Instant => "type = \"text\"\nmax = 40\ndefault = \"\"\n".to_owned(),
+        SettingKind::RichText { max } | SettingKind::Content { max } => {
+            format!("type = \"rich_text\"\nmax = {}\n", max.min(&100_000))
+        }
     };
     format!("name = {}\n{kind}", quoted(&setting.name))
 }

@@ -46,7 +46,7 @@ pub(super) fn write(files: &mut Crate<'_>) {
     } else {
         "the upgrade steps of its schema. Its queries live with the service that runs them"
     };
-    let kept_life = files.hooks.map_or("", |_| "pub mod kept;\n");
+    let kept_life = files.hooks.as_ref().map_or("", |_| "pub mod kept;\n");
     let rows = if super::rows::read(model).is_empty() {
         ""
     } else {

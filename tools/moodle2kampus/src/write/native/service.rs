@@ -35,6 +35,7 @@
 //! The service of the plugin: what it asks Kampus for, its functions, and what it keeps of each person.
 
 use super::Crate;
+use crate::logic::outside;
 use crate::model::{Caller, LogicState, Model, Piece};
 use crate::write::text::{comment, constant, doc, quoted};
 
@@ -230,26 +231,28 @@ const SUPPORT: [(&str, &str); 6] = [
 
 /// Whether some code uses a name of its own and not one of something else. A function is looked for by its calls.
 fn used(code: &str, name: &str) -> bool {
-    let called = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(char::is_alphanumeric);
+    let called =
+        name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(char::is_alphanumeric);
     let wanted = if called && name != "messages" {
         format!("{name}(")
     } else {
         name.to_owned()
     };
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    code.lines()
+    let code: String = code
+        .lines()
         .filter(|line| !line.trim_start().starts_with("///"))
-        .any(|line| {
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    outside(&code).lines().any(|line| {
             line.match_indices(&wanted).any(|(at, _)| {
                 let before = &line[..at];
-                let of_another =
-                    before.ends_with("::") || before.ends_with('.') && !before.ends_with("..");
+                let of_another = before.ends_with("::") || before.ends_with('.') && !before.ends_with("..");
                 let follows = line[at + wanted.len()..].chars().next();
-                !of_another
-                    && !before.ends_with(is_name)
-                    && !(wanted.ends_with(is_name) && follows.is_some_and(is_name))
+                let goes_on = wanted.ends_with(is_name) && follows.is_some_and(is_name);
+                !(of_another || before.ends_with(is_name) || goes_on)
             })
-        })
+    })
 }
 
 /// What is left of a function, for its documentation.
