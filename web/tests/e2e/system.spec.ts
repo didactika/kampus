@@ -58,7 +58,7 @@ test("the log tells who did what, and keeps to what is asked of it in its addres
   const entries = page.getByRole("list", { name: t("admin.log.title") }).getByRole("listitem");
   await expect(entries.filter({ hasText: t("customise.changed.event") }).first()).toBeVisible(SOON);
 
-  await page.getByLabel(t("admin.log.until")).fill("2001-01-01");
+  await page.getByRole("textbox", { name: t("admin.log.until"), exact: true }).fill("2001-01-01");
   await expect(page.getByText(t("admin.log.none.asked"))).toBeVisible(SOON);
   await expect(page).toHaveURL(/until=2001-01-01/);
   await page.reload();
@@ -82,7 +82,7 @@ test("when a task is done is changed in the words of people, and it is done at o
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: t("admin.schedules.cadence") }).click();
   await page.getByRole("option", { name: t("admin.schedules.cadence.daily") }).click();
-  await dialog.getByLabel(t("admin.schedules.time")).fill("05:10");
+  await dialog.getByRole("textbox", { name: t("admin.schedules.time") }).fill("05:10");
   await dialog.getByRole("button", { name: t("admin.schedules.save") }).click();
   await expect(dialog).toBeHidden(SOON);
   const row = page.getByRole("list", { name: t("admin.schedules.title") }).getByRole("listitem").filter({ hasText: name });
@@ -99,7 +99,8 @@ test("when a task is done is changed in the words of people, and it is done at o
 });
 
 test("a rule nobody can follow is refused beside the field, and changes nothing", async ({ page }) => {
-  const code = "files.sweep";
+  // Not the task of the test before: they run at once, and each would find the one of the other changed.
+  const code = "tasks.purge";
   const name = t(`${code}.job`);
   const rule = async () => (await read<readonly Repeating[]>(page, "/tasks/schedules")).find((schedule) => schedule.type_code === code)!.cron;
   const before = await rule();
@@ -108,7 +109,7 @@ test("a rule nobody can follow is refused beside the field, and changes nothing"
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: t("admin.schedules.cadence") }).click();
   await page.getByRole("option", { name: t("admin.schedules.cadence.custom") }).click();
-  await dialog.getByLabel(t("admin.schedules.rule"), { exact: true }).fill("every day");
+  await dialog.getByRole("textbox", { name: t("admin.schedules.rule") }).fill("every day");
   await dialog.getByRole("button", { name: t("admin.schedules.save") }).click();
   await expect(dialog.getByText(t("field.rule.cron"))).toBeVisible(SOON);
   await expect(dialog).toBeVisible();
@@ -127,5 +128,5 @@ test("what could not be done is listed, or said that nothing failed", async ({ p
 test("the log of a course is one of its tabs in the administration", async ({ page }) => {
   await page.goto(`/admin/courses/${await firstCourse(page)}`);
   await page.getByRole("tab", { name: t("admin.scope.tab.activity") }).click();
-  await expect(page.getByRole("heading", { name: t("admin.log.title") })).toBeVisible(SOON);
+  await expect(page.getByRole("heading", { name: t("admin.log.title"), exact: true })).toBeVisible(SOON);
 });
