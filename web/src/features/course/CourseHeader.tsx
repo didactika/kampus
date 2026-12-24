@@ -69,7 +69,7 @@ export interface CourseHeaderProps {
 
 /** `<CourseHeader course={…} categoryPath="Science" activities={12} />` */
 export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false, progress = false }: CourseHeaderProps) {
-  const { t, calendarDay } = useI18n();
+  const { t, calendarDay, languageName } = useI18n();
   const dates =
     course.starts_at && course.ends_at ? t("course.dates", { from: calendarDay(course.starts_at), to: calendarDay(course.ends_at) }) : course.starts_at ? t("course.starts", { date: calendarDay(course.starts_at) }) : null;
   return (
@@ -95,7 +95,7 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
           ) : null}
           <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mt: 2 }}>
             {dates ? <Chip icon={<Icon name="event" size="small" />} label={dates} variant="outlined" /> : null}
-            {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={course.language_code.toUpperCase()} variant="outlined" /> : null}
+            {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={languageName(course.language_code)} variant="outlined" /> : null}
             {activities === undefined ? null : <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />}
           </Stack>
           {builds || enrols || grades || progress ? (

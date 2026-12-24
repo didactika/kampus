@@ -98,7 +98,7 @@ function flat(values: readonly CatalogueFacetValue[], above = ""): { readonly va
 
 /** `<CourseCatalogue campus={campus} first={found} initial="q=phys" />` */
 export function CourseCatalogue({ campus, first, initial = "", heading, titleless = false, inAddress = true, view, contained = false, more }: CourseCatalogueProps) {
-  const { t, or, language } = useI18n();
+  const { t, or, language, languageName } = useI18n();
   const address = useSearchParams().toString();
   const [query, setQuery] = useState<CatalogueQuery>(() => readQuery(new URLSearchParams(inAddress ? address : initial)));
   const headingId = useId();
@@ -141,7 +141,7 @@ export function CourseCatalogue({ campus, first, initial = "", heading, titleles
   const empty = found.total === 0;
   const untouched = !query.q && !active && !query.search;
   const title = (kind: string, label: string) => (kind === "category" ? t("catalogue.category") : kind === "state" ? t("catalogue.state") : kind === "language" ? t("catalogue.language") : label);
-  const said = (kind: string, value: { readonly value: string; readonly label: string }) => (kind === "state" ? t(`coursestate.${value.value}`) : kind === "language" ? value.value.toUpperCase() : value.label);
+  const said = (kind: string, value: { readonly value: string; readonly label: string }) => (kind === "state" ? t(`coursestate.${value.value}`) : kind === "language" ? languageName(value.value) : value.label);
   const order = (code: string, label: string) => or(`sort.${code}`, label);
 
   /** What a facet has chosen in the query, and how to choose in it. */

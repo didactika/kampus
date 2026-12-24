@@ -373,6 +373,8 @@ export function componentStyles({ compact, still, fontSize, link }: ComponentOpt
       styleOverrides: {
         root: ({ theme }) => ({ borderBottomColor: vars(theme).divider }),
         head: ({ theme }) => ({ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: vars(theme).surface.onVariant }),
+        // A head that stays in sight is as white as one that does not.
+        stickyHeader: ({ theme }) => ({ backgroundColor: vars(theme).background.paper }),
       },
     },
     MuiTableRow: {
