@@ -46,7 +46,7 @@ use kampus_courses::{Place, Visibility};
 use kampus_module::Module;
 use uuid::Uuid;
 
-use crate::support::site::{Person, Site, site};
+use crate::support::site::{Course, Person, Site, site};
 
 /// The name of the plugin.
 const NAME: &str = "activity_roll";
@@ -97,8 +97,22 @@ fn names(page: &Participants) -> Vec<&str> {
     page.people.iter().map(|p| p.name.as_str()).collect()
 }
 
-#[tokio::test]
-async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took_part() {
+/// A roll in a course with three learners and a teacher who does not edit, in two groups.
+struct World {
+    /// The site.
+    site: Site,
+    /// The course.
+    course: Course,
+    /// The learners Ana, Bea and Carl; Dora, who is not in the course; and Tess, who teaches it.
+    people: [Person; 5],
+    /// The group of Ana and Tess, and that of Bea.
+    groups: [String; 2],
+    /// The roll, as the administrator opens it.
+    opened: Opened,
+}
+
+/// Makes it.
+async fn world() -> World {
     let s = site().await.with_plugin(&ROLL).await;
     let course = s.course("ROL1").await;
     let mut people = Vec::new();
@@ -131,6 +145,24 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         .opened(&s.administrator, module.id, NAME, &s.context)
         .await
         .unwrap();
+    World {
+        site: s,
+        course,
+        people: [ana, bea, carl, dora, tess],
+        groups: [red, blue],
+        opened,
+    }
+}
+
+#[tokio::test]
+async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took_part() {
+    let World {
+        site: s,
+        people: [ana, bea, carl, dora, _],
+        groups: [_, blue],
+        opened,
+        ..
+    } = world().await;
     let admin = (&s.administrator, &opened);
     let did = [ana.id, dora.id];
 
@@ -194,12 +226,25 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "access.denied");
+    s.drop().await;
+}
+
+#[tokio::test]
+async fn in_separate_groups_somebody_finds_the_people_of_their_own() {
+    let World {
+        site: s,
+        course,
+        people: [ana, _, _, dora, tess],
+        groups: [red, blue],
+        opened,
+    } = world().await;
+    let did = [ana.id, dora.id];
     s.work_apart(&course).await;
     s.role_value(
         &course,
         "non_editing_teacher",
         "courses.groups.access_all",
-        "prevent",
+        "deny",
     )
     .await;
     let teacher = actor(&tess);
