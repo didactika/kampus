@@ -2228,3 +2228,215 @@ async fn nobody_chooses_a_password_that_is_known() {
     w.identity = ours;
     w.drop().await;
 }
+
+#[tokio::test]
+async fn whoever_signs_up_uses_an_address_the_campus_takes_and_accepts_its_terms() {
+    let w = world_with(CampusPolicy {
+        allowed_domains: vec!["example.org".to_owned()],
+        ..policy()
+    })
+    .await;
+    for (email, accepted_terms, expected) in [
+        ("ana@example.com", true, vec!["email domain"]),
+        ("ana.example.org", true, vec!["email format"]),
+        ("ana@example.org", false, vec!["accepted_terms required"]),
+        (
+            "ana@example.com",
+            false,
+            vec!["accepted_terms required", "email domain"],
+        ),
+    ] {
+        let refused = w
+            .identity
+            .sign_up(
+                w.campus,
+                SignUp {
+                    email: email.to_owned(),
+                    accepted_terms,
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), "identity.sign_up_invalid");
+        let problems: Vec<String> = refused
+            .fields()
+            .iter()
+            .map(|f| format!("{} {}", f.field, f.rule))
+            .collect();
+        assert_eq!(problems, expected, "{email}");
+        assert!(w.courier.last_to(email).is_none(), "nothing is sent");
+    }
+    w.identity
+        .sign_up(
+            w.campus,
+            SignUp {
+                email: "ana@EXAMPLE.org".to_owned(),
+                accepted_terms: true,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(w.courier.last_to("ana@example.org").is_some());
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_account_without_a_password_keeps_its_last_way_in() {
+    let _provider = PROVIDER.lock().await;
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let google = provider(&w, "verified", LinkingPolicy::VerifiedEmail).await;
+    let OidcOutcome::SignedIn(SignInOutcome::SignedIn(new)) = through_provider(&w, google).await.unwrap()
+    else {
+        panic!("signed in through the provider");
+    };
+    let links = w.identity.identity_links(&new.session).await.unwrap();
+    assert_eq!(links.len(), 1);
+    let run = async |statement: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+            .execute(w.db.pool())
+            .await
+            .unwrap();
+    };
+    let (kept, password) = (w.table("kept"), w.table("password"));
+    run(format!(
+        "create table {kept} as select * from {password} where account_id = '{ana}';
+         delete from {password} where account_id = '{ana}'"
+    ))
+    .await;
+    assert_eq!(
+        error(w.identity.remove_identity_link(&new.session, links[0].id).await),
+        (ErrorKind::Conflict, "identity.last_way_in".to_owned())
+    );
+    run(format!("insert into {password} select * from {kept}")).await;
+    w.identity
+        .remove_identity_link(&new.session, links[0].id)
+        .await
+        .unwrap();
+    assert_eq!(w.identity.identity_links(&new.session).await.unwrap().len(), 0);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn second_factors_have_a_name_each_and_recovery_codes_need_one() {
+    let w = world().await;
+    w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    assert_eq!(
+        error(w.identity.regenerate_recovery_codes(&session).await),
+        (ErrorKind::Conflict, "identity.no_second_factor".to_owned())
+    );
+    for label in [" ".to_owned(), "x".repeat(101)] {
+        assert_eq!(
+            error(w.identity.add_email_factor(&session, &label).await).1,
+            "identity.factor_label_invalid"
+        );
+    }
+    let first = w
+        .identity
+        .add_email_factor(&session, "mail")
+        .await
+        .unwrap()
+        .recovery_codes
+        .unwrap();
+    assert_eq!(
+        error(w.identity.add_email_factor(&session, "mail").await),
+        (ErrorKind::Conflict, "identity.factor_label_taken".to_owned())
+    );
+    let second = w.identity.regenerate_recovery_codes(&session).await.unwrap();
+    assert_eq!(second.len(), 10);
+    assert!(second.iter().all(|code| !first.contains(code)));
+    let (asked, _) = challenge(&w, "ana@example.org").await;
+    assert_eq!(
+        error(
+            w.identity
+                .complete_sign_in(&asked, Proof::RecoveryCode(first[0].clone()), &Client::default())
+                .await
+        )
+        .1,
+        "identity.second_factor_failed",
+        "the codes before stop working"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_deletion_is_scheduled_once_and_cancelled_once() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let not_yet = w.identity.cancel_deletion(&w.admin, ana, None).await;
+    assert_eq!(
+        error(not_yet),
+        (ErrorKind::Conflict, "identity.deletion_not_scheduled".to_owned())
+    );
+    w.identity
+        .schedule_deletion(&w.admin, ana, "she left", None)
+        .await
+        .unwrap();
+    let due = w.account(ana).await.deletion_due_at;
+    w.advance(time::Duration::days(1));
+    assert_eq!(
+        error(w.identity.schedule_deletion(&w.admin, ana, "again", None).await),
+        (ErrorKind::Conflict, "identity.deletion_scheduled".to_owned())
+    );
+    assert_eq!(
+        w.account(ana).await.deletion_due_at,
+        due,
+        "asking again does not put it off"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_token_is_for_an_active_account_and_says_what_is_missing() {
+    let w = world().await;
+    let service = w
+        .identity
+        .create_service_account(&w.admin, w.campus, "grades-sync")
+        .await
+        .unwrap();
+    let nothing = TokenRequest {
+        name: " ".to_owned(),
+        scopes: Vec::new(),
+        expires_at: Some(Timestamp::from_offset_date_time(
+            w.identity_now() - time::Duration::hours(1),
+        )),
+    };
+    let refused = w
+        .identity
+        .create_token_for(&w.admin, service, nothing.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "identity.api_token_invalid_request");
+    let missing: Vec<&str> = refused.fields().iter().map(|f| f.field.as_str()).collect();
+    assert_eq!(missing, ["name", "expires_at", "scopes"]);
+    w.identity
+        .suspend(&w.admin, service, "retired", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.create_token_for(&w.admin, service, nothing).await),
+        (ErrorKind::Conflict, "identity.account_not_active".to_owned())
+    );
+    for unknown in ["kmp_0123456789_nothing", "", "a word"] {
+        assert_eq!(
+            error(w.identity.authenticate_token(unknown).await).0,
+            ErrorKind::Unauthenticated
+        );
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_new_email_is_another_one() {
+    let w = world().await;
+    w.person("ana@example.org").await;
+    let (session, _) = w.session("ana@example.org").await;
+    for (email, code) in [
+        ("Ana@example.org", "identity.email_unchanged"),
+        ("ana at example.org", "identity.email_invalid"),
+    ] {
+        assert_eq!(error(w.identity.change_email(&session, email).await).1, code);
+    }
+    w.drop().await;
+}

@@ -200,3 +200,23 @@ async fn a_legal_hold_postpones_the_purge() {
     assert_eq!(grades_of_lea(&w).await, 0);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn what_a_campus_keeps_is_kept_at_least_a_day() {
+    let w = world().await;
+    let before = w.privacy.retention(&w.admin).await.unwrap();
+    for days in [0, -30] {
+        let refused = w
+            .privacy
+            .set_retention(&w.admin, "records.grades", Some(days))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), "privacy.keep_days_invalid");
+    }
+    assert_eq!(w.privacy.retention(&w.admin).await.unwrap(), before);
+    w.privacy
+        .set_retention(&w.admin, "records.grades", Some(1))
+        .await
+        .unwrap();
+    w.drop().await;
+}

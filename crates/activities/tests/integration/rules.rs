@@ -1024,3 +1024,52 @@ async fn course_modules_added_at_the_same_moment_get_a_place_each() {
     assert_eq!(w.titles(&w.admin, &w.first).await.len(), 5);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again() {
+    let w = world().await;
+    let page = w.add_page(&w.first, "Kept").await;
+    let other = w.add_page(&w.first, "Free").await;
+    for module in [page.id, other.id] {
+        w.activities.delete_module(&w.admin, module).await.unwrap();
+    }
+    let schema = w.db.prefix().schema("activities");
+    let run = async |statements: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statements))
+            .execute(w.db.pool())
+            .await
+            .unwrap();
+    };
+    run(format!(
+        "create table {schema}.holder (module uuid references {schema}.course_module (id));
+         insert into {schema}.holder values ('{}');
+         update {schema}.bin_item set expires_at = now() - interval '1 hour'",
+        page.id
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!(
+        (purged.removed, purged.failed),
+        (1, 1),
+        "the one that fails does not hold the other"
+    );
+    let bin = w.activities.bin(&w.admin, w.course.id).await.unwrap();
+    assert_eq!(bin.len(), 1);
+    assert_eq!(bin[0].module, page.id);
+    assert_eq!(bin[0].error.as_deref(), Some("db.foreign_key_violation"));
+    let restored = w.activities.restore_module(&w.admin, page.id).await.unwrap();
+    assert_eq!(w.titles(&w.admin, &w.first).await, ["Kept"]);
+    w.activities.delete_module(&w.admin, restored.id).await.unwrap();
+    assert_eq!(
+        w.activities.bin(&w.admin, w.course.id).await.unwrap()[0].error,
+        None,
+        "deleted again, it starts anew"
+    );
+    run(format!(
+        "drop table {schema}.holder; update {schema}.bin_item set expires_at = now() - interval '1 hour'"
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!((purged.removed, purged.failed), (1, 0));
+    w.drop().await;
+}
