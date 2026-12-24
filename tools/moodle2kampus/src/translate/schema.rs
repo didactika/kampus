@@ -40,7 +40,7 @@ use std::collections::BTreeSet;
 use roxmltree::{Document, Node};
 
 use crate::failure::{Failure, Result};
-use crate::model::{Column, ColumnDefault, ColumnKind, Note, Origin, Reference, Table, name};
+use crate::model::{Column, ColumnDefault, ColumnKind, Emptied, Note, Origin, Reference, Table, name};
 
 /// The file of the tables.
 pub(super) const FILE: &str = "db/install.xml";
@@ -383,6 +383,7 @@ impl Translator<'_> {
             default: None,
             reference: None,
             origin: Origin::Same,
+            emptied: emptied(field),
         };
         match field.kind.as_str() {
             "int" | "integer" if length >= 10 && name::is_instant(&field.name) => {
@@ -492,6 +493,7 @@ impl Translator<'_> {
             default: None,
             reference: None,
             origin: Origin::Row,
+            emptied: emptied(field),
         };
         let Some(target) = target else {
             if !looks {
@@ -548,6 +550,15 @@ impl Translator<'_> {
     }
 }
 
+/// What a field has when it has no value: nothing when the database takes it so, zero when that is its default.
+fn emptied(field: &Field) -> Emptied {
+    match (field.required, field.default.as_deref().map(str::trim)) {
+        (true, Some("0")) => Emptied::Zero,
+        (false, None | Some("")) => Emptied::Null,
+        _ => Emptied::Either,
+    }
+}
+
 /// A column of identifiers.
 fn identifier(called: &str) -> Column {
     Column {
@@ -559,6 +570,7 @@ fn identifier(called: &str) -> Column {
         default: None,
         reference: None,
         origin: Origin::Row,
+        emptied: Emptied::Null,
     }
 }
 
