@@ -62,7 +62,11 @@ pub const KEPT: KeptRows = KeptRows {
     tables: &[CHECKLIST, ENTRY, TICK],
     instance: Some(Instance {
         table: "checklist",
-        follows: &[("name", Follows::Title(255)), ("updated_at", Follows::Change)],
+        follows: &[
+            ("name", Follows::Title(255)),
+            ("introduction", Follows::Setting("introduction")),
+            ("updated_at", Follows::Change),
+        ],
         starts: &[],
     }),
 };

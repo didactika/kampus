@@ -36,7 +36,7 @@
 
 mod caches;
 mod declared;
-mod events;
+pub(crate) mod events;
 mod instance;
 mod messages;
 mod observers;
@@ -206,14 +206,11 @@ pub fn translate(
     let pieces = pieces::read(&context, &operations, &jobs, &listeners);
     let personal = privacy::read(&mut context, &mut texts, &tables);
     let caches = caches::read(&mut context);
-    let shown = shown::read(&mut context, &mut texts);
+    let shown = shown::read(&mut context, &mut texts, &tables);
     let mut views = templates::read(&mut context, &mut texts);
     let (strings, text_keys) = texts.write(&mut context, &identity.component);
     templates::name_texts(&mut views, &text_keys, &identity.component);
-    let mut notes = context.notes;
-    notes.sort_by(|a, b| (&a.file, a.line, a.state).cmp(&(&b.file, b.line, b.state)));
-    notes.dedup();
-    Ok(Model {
+    let mut model = Model {
         identity,
         tables,
         steps,
@@ -231,8 +228,10 @@ pub fn translate(
         strings,
         text_keys,
         views,
-        notes,
-    })
+        notes: Note::gathered(context.notes),
+    };
+    crate::logic::write(parsed, analysis, equivalences, &mut model);
+    Ok(model)
 }
 
 /// Reads the tables and their changes.
@@ -339,6 +338,7 @@ fn identity(context: &mut Context<'_>, texts: &mut Texts) -> Identity {
                 "It needs {}: convert that one first, and say it in `version.toml` when it has something this one asks for.",
                 dependency.component
             ),
+            list: Vec::new(),
         });
     }
     let license = plugin.license.clone().unwrap_or_else(|| {

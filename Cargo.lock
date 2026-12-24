@@ -2661,6 +2661,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
+ "time",
  "uuid",
 ]
 
@@ -3656,8 +3657,11 @@ dependencies = [
  "kampus-db",
  "kampus-events",
  "kampus-identity",
+ "kampus-local-loans",
  "kampus-module",
+ "kampus-notify",
  "kampus-server",
+ "kampus-settings",
  "serde_json",
  "sqlx",
  "tempfile",

@@ -32,11 +32,11 @@ It starts with what somebody who decides about the plugin and does not program h
 | What is left | The hours of each kind of work, the files in each state |
 | To do, to check, left out | The notes of the translators and of the writer, each with its file and its line |
 | What the platform did for it | What the plugin uses that asks for a decision, what the converter does not know first |
-| Functions | Each function that has a place in the plugin, and whether it is written |
+| Functions | Each function that has a place in the plugin: written, begun or to write, and why it stops |
 | Files | Each file of the plugin, its state, what it became and what to know |
 
 A file is **to write** (nothing does what it did), **partly converted** (there is a thing to do about it), **to check**, **converted** or **not needed**.
 
 ## The estimate
 
-The hours are a sum of the same simple weights for every plugin (`src/report/estimate.rs`): so many minutes for each function and each ten of its lines, for each decision, page, test and note. They are given as a span, from 0.7 to 1.5 times the sum, by tens when they are more than a hundred. What is done is the time a person would have taken to write what the converter wrote, over the whole. It serves to compare plugins and to see one advance; it is not a promise.
+The hours are a sum of the same simple weights for every plugin (`src/report/estimate.rs`): so many minutes for each function to write and each ten of its lines, to read each one that is written, for each decision, page, test and note. They are given as a span, from 0.7 to 1.5 times the sum, by tens when they are more than a hundred. What is done is the time a person would have taken to write what the converter wrote, over the whole. It serves to compare plugins and to see one advance; it is not a promise.

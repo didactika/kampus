@@ -89,6 +89,9 @@ pub struct Equivalence {
     /// What people have no more when a plugin used it, for whoever does not program; empty when they lose nothing.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub lost: String,
+    /// For an event, the field of the payload that says each of the properties it had.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub carries: BTreeMap<String, String>,
 }
 
 /// The file of the table.

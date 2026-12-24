@@ -39,7 +39,7 @@ use std::fmt::Write as _;
 
 use super::markdown::hours;
 use super::{Brief, Progress, Report};
-use crate::model::Note;
+use crate::model::{LogicState, Note};
 
 /// The styles of the page.
 const STYLE: &str = include_str!("page.css");
@@ -197,17 +197,30 @@ fn notes(out: &mut String, title: &str, notes: &[Note], open: bool) -> std::fmt:
         notes.len()
     )?;
     for note in notes {
-        let place = if note.line == 0 {
+        let place = if note.line == 0 || note.list.iter().any(|i| i.line > 0) {
             note.file.clone()
         } else {
             format!("{}:{}", note.file, note.line)
         };
-        writeln!(
+        write!(
             out,
-            "<li><code>{}</code><p>{}</p></li>",
+            "<li><code>{}</code><p>{}</p>",
             safe(&place),
             safe(&note.text)
         )?;
+        if !note.list.is_empty() {
+            out.push_str("<ul>");
+            for item in &note.list {
+                let line = if item.line == 0 {
+                    String::new()
+                } else {
+                    format!("<span class=\"quiet\">line {}</span> ", item.line)
+                };
+                write!(out, "<li>{line}<code>{}</code></li>", safe(&item.text))?;
+            }
+            out.push_str("</ul>");
+        }
+        out.push_str("</li>\n");
     }
     out.push_str("</ul>\n</details>\n");
     Ok(())
@@ -283,10 +296,10 @@ fn functions(out: &mut String, report: &Report) -> std::fmt::Result {
                         safe(&function.name),
                         safe(&function.file)
                     ),
-                    if function.written {
-                        label("converted", "Written")
-                    } else {
-                        label("left", "To write")
+                    match function.state {
+                        LogicState::Written => label("converted", "Written"),
+                        LogicState::Partly => label("partly", "Begun") + ": " + &safe(&function.why),
+                        LogicState::Waiting => label("left", "To write") + ": " + &safe(&function.why),
                     },
                 ],
                 None,

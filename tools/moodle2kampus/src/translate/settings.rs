@@ -320,6 +320,8 @@ pub(super) fn choice(
         };
         let option = if key.is_empty() {
             "none".to_owned()
+        } else if key.bytes().all(|b| b.is_ascii_digit()) {
+            key.clone()
         } else {
             name::snake(&key)
         };
@@ -336,6 +338,8 @@ pub(super) fn choice(
     }
     let default = if default.is_empty() {
         "none".to_owned()
+    } else if default.bytes().all(|b| b.is_ascii_digit()) {
+        default.to_owned()
     } else {
         name::snake(default)
     };

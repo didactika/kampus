@@ -39,6 +39,7 @@ pub mod analysis;
 pub mod conversion;
 pub mod equivalence;
 pub mod failure;
+mod logic;
 pub mod model;
 pub mod php;
 pub mod report;
