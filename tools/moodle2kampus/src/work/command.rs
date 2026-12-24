@@ -54,18 +54,18 @@ const MOST: usize = 12_000;
 
 /// What a program did.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Ran {
+pub(crate) struct Ran {
     /// Whether it ended well.
-    pub(super) well: bool,
+    pub(crate) well: bool,
     /// What it answered.
-    pub(super) answer: String,
+    pub(crate) answer: String,
     /// What it said besides, or why it did not end.
-    pub(super) said: String,
+    pub(crate) said: String,
 }
 
 impl Ran {
     /// The end of all it wrote.
-    pub(super) fn told(&self) -> String {
+    pub(crate) fn told(&self) -> String {
         let all = format!("{}\n{}", self.answer.trim_end(), self.said.trim_end());
         let all = all.trim();
         let over = all.chars().count().saturating_sub(MOST);
@@ -78,7 +78,7 @@ impl Ran {
 /// # Errors
 ///
 /// When there is no shell.
-pub(super) fn run(command: &str, folder: &Path, input: &str, limit: Duration) -> Result<Ran> {
+pub(crate) fn run(command: &str, folder: &Path, input: &str, limit: Duration) -> Result<Ran> {
     let mut shell = Command::new("sh");
     shell
         .args(["-c", command])
