@@ -4277,6 +4277,262 @@
     {
       "activity_types": [
         {
+          "code": "activity_assignment",
+          "contract": 1,
+          "features": [
+            "copy",
+            "exceptions",
+            "submissions",
+            "grading",
+            "groups"
+          ],
+          "grades": [
+            {
+              "max": "max_grade",
+              "number": 0,
+              "pass": "pass_grade"
+            }
+          ],
+          "icon": "assignment",
+          "kind": "activity",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 100000,
+                "type": "content"
+              },
+              "key": "about"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "opens_at"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "due_at"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "type": "instant"
+              },
+              "key": "cutoff_at"
+            },
+            {
+              "accepts": {
+                "default": "files",
+                "options": [
+                  "files",
+                  "text",
+                  "both"
+                ],
+                "type": "choice"
+              },
+              "key": "hand_in"
+            },
+            {
+              "accepts": {
+                "default": 5,
+                "max": 50,
+                "min": 1,
+                "type": "integer"
+              },
+              "key": "max_files"
+            },
+            {
+              "accepts": {
+                "default": 50,
+                "max": 500,
+                "min": 1,
+                "type": "integer"
+              },
+              "key": "max_file_mb"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 300,
+                "type": "text"
+              },
+              "key": "file_kinds"
+            },
+            {
+              "accepts": {
+                "default": 0,
+                "max": 100000,
+                "min": 0,
+                "type": "integer"
+              },
+              "key": "max_words"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "drafts"
+            },
+            {
+              "accepts": {
+                "default": false,
+                "type": "boolean"
+              },
+              "key": "declaration"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 2000,
+                "type": "text"
+              },
+              "key": "declaration_text"
+            },
+            {
+              "accepts": {
+                "default": 100,
+                "max": 1000,
+                "min": 0,
+                "type": "decimal"
+              },
+              "key": "max_grade"
+            },
+            {
+              "accepts": {
+                "default": 0,
+                "max": 1000,
+                "min": 0,
+                "type": "decimal"
+              },
+              "key": "pass_grade"
+            }
+          ],
+          "summary": "Work people hand in, to be read and graded"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activity_assignment.work",
+          "max_size": 524288000,
+          "summary": "The files people hand in",
+          "upload_permission": "activity_assignment.submit"
+        },
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activity_assignment.feedback",
+          "max_size": 524288000,
+          "summary": "The files given back with a grade",
+          "upload_permission": "activity_assignment.grade"
+        }
+      ],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_assignment",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_assignment.submit",
+          "granted_by": [
+            "learner"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": []
+        },
+        {
+          "code": "activity_assignment.submissions.view",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_assignment.grade",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "activity_assignment.declaration.manage",
+          "granted_by": [
+            "campus_administrator",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": []
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "activity_assignment.work",
+          "purpose": "The work the person handed in, to grade it and to show how it was graded"
+        }
+      ],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": "",
+            "max": 2000,
+            "type": "text"
+          },
+          "key": "activity_assignment.campus_declaration",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "activity_assignment.declaration.manage",
+          "restart_required": false,
+          "summary": "What people accept when they declare that the work they hand in is their own"
+        }
+      ],
+      "summary": "Work people hand in, to be read and graded",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [
+        {
           "code": "activity_folder",
           "contract": 1,
           "features": [
