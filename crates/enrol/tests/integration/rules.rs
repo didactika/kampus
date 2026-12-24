@@ -38,7 +38,7 @@
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, PrincipalId, RoleId, ScopeKind};
-use kampus_common::{ErrorKind, Result, SystemClock, Timestamp};
+use kampus_common::{ErrorKind, PageRequest, Result, SystemClock, Timestamp};
 use kampus_courses::{
     CategoryFields, Course, CourseFields, CourseState, Courses, GroupFields, GroupVisibility, Place,
     Visibility,
@@ -272,12 +272,17 @@ impl World {
         let worker = Worker::new(tasks.clone(), jobs, services, "test".to_owned());
         loop {
             while worker.run_once().await.unwrap() {}
-            let failed = tasks.jobs(None, Some(JobState::Failed), 1).await.unwrap();
-            assert!(failed.is_empty(), "{failed:?}");
-            if tasks
-                .jobs(None, Some(JobState::Queued), 1)
+            let failed = tasks
+                .jobs(None, Some(JobState::Failed), &PageRequest::first(1))
                 .await
                 .unwrap()
+                .items;
+            assert!(failed.is_empty(), "{failed:?}");
+            if tasks
+                .jobs(None, Some(JobState::Queued), &PageRequest::first(1))
+                .await
+                .unwrap()
+                .items
                 .is_empty()
             {
                 break;

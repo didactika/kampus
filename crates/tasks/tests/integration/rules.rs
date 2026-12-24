@@ -38,7 +38,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
-use kampus_common::{Clock, Error, SystemClock};
+use kampus_common::{Clock, Error, PageRequest, SystemClock};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_module::{JobDeclaration, JobFuture, JobRun, Module, ScheduleDeclaration, ServiceContext};
 use kampus_tasks::{JobState, Tasks, Worker};
@@ -268,7 +268,12 @@ async fn a_job_exists_only_if_the_transaction_that_enqueued_it_commits() {
         .unwrap();
     drop(tx);
     assert!(
-        w.tasks.jobs(None, None, 10).await.unwrap().is_empty(),
+        w.tasks
+            .jobs(None, None, &PageRequest::first(10))
+            .await
+            .unwrap()
+            .items
+            .is_empty(),
         "rolled back, nothing queued"
     );
     assert_eq!(
@@ -346,9 +351,14 @@ async fn jobs_sharing_a_concurrency_key_run_one_at_a_time() {
     assert_eq!(MOST.load(Ordering::SeqCst), 1, "never two at once");
     let done = w
         .tasks
-        .jobs(Some("testing.keyed"), Some(JobState::Succeeded), 10)
+        .jobs(
+            Some("testing.keyed"),
+            Some(JobState::Succeeded),
+            &PageRequest::first(10),
+        )
         .await
-        .unwrap();
+        .unwrap()
+        .items;
     assert_eq!(done.len(), 3);
     w.drop().await;
 }

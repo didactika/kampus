@@ -605,6 +605,50 @@
         ],
         "type": "object"
       },
+      "Attempt": {
+        "description": "One execution of a job.",
+        "properties": {
+          "ended_at": {
+            "description": "When it ended.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Its error.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "description": "How it ended.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When it started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "worker": {
+            "description": "The worker that ran it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "started_at",
+          "ended_at",
+          "outcome",
+          "error"
+        ],
+        "type": "object"
+      },
       "AudienceLabel": {
         "description": "A target of an audience with what names it.",
         "properties": {
@@ -630,6 +674,92 @@
           "id",
           "label",
           "detail"
+        ],
+        "type": "object"
+      },
+      "AuditEntry": {
+        "description": "An entry of the audit log.",
+        "properties": {
+          "actor": {
+            "description": "Who did it.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "description": "Its type.",
+            "type": "string"
+          },
+          "event": {
+            "description": "The event it records.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "The entry.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "object": {
+            "description": "What it was about.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "The scope it happened in.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "What happened.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "code",
+          "scope",
+          "actor",
+          "object",
+          "summary",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AuditedType": {
+        "description": "A type of event the audit log keeps.",
+        "properties": {
+          "code": {
+            "description": "The type.",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module that declares it.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What happened, in English.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module",
+          "summary"
         ],
         "type": "object"
       },
@@ -2101,6 +2231,91 @@
           "grants"
         ],
         "type": "object"
+      },
+      "Delivery": {
+        "description": "A delivery as operators see it.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it ran.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "code": {
+            "description": "The type of the event.",
+            "type": "string"
+          },
+          "event": {
+            "description": "The event.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last attempt; of a `done` one, why there was nothing left to do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listener": {
+            "description": "The name of the listener.",
+            "type": "string"
+          },
+          "listener_id": {
+            "description": "The listener, which names the delivery with its event.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module of the listener.",
+            "type": "string"
+          },
+          "occurred_at": {
+            "description": "When the event happened.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused": {
+            "description": "Whether it waits for its listener, which is turned off or whose module is not installed any more.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DeliveryState",
+            "description": "How it goes."
+          }
+        },
+        "required": [
+          "listener_id",
+          "module",
+          "listener",
+          "event",
+          "code",
+          "occurred_at",
+          "state",
+          "paused",
+          "attempts",
+          "last_error"
+        ],
+        "type": "object"
+      },
+      "DeliveryState": {
+        "description": "How a delivery goes.",
+        "oneOf": [
+          {
+            "const": "pending",
+            "description": "Waiting for its turn, or for its next attempt.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "The listener did its work.",
+            "type": "string"
+          },
+          {
+            "const": "dead",
+            "description": "It ran out of attempts.",
+            "type": "string"
+          }
+        ]
       },
       "Detail": {
         "description": "A grade with the entries that made it.",
@@ -4215,6 +4430,219 @@
           }
         ]
       },
+      "Job": {
+        "description": "A job.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it started.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "available_at": {
+            "description": "When it may run.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "cancel_requested": {
+            "description": "Whether someone asked to cancel it.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was enqueued.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "description": "When it finished.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The job.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last failed attempt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_attempts": {
+            "description": "How many times it is tried before it fails.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "progress": {
+            "description": "Its progress, in percent.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "Its state."
+          },
+          "type_code": {
+            "description": "Its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "state",
+          "attempts",
+          "max_attempts",
+          "available_at",
+          "progress",
+          "cancel_requested",
+          "last_error",
+          "created_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "JobDetail": {
+        "description": "A job with its attempts.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it started.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "available_at": {
+            "description": "When it may run.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "cancel_requested": {
+            "description": "Whether someone asked to cancel it.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was enqueued.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "description": "When it finished.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The job.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last failed attempt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_attempts": {
+            "description": "How many times it is tried before it fails.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "progress": {
+            "description": "Its progress, in percent.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "How many times it ran and how each ended, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "Its state."
+          },
+          "type_code": {
+            "description": "Its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "state",
+          "attempts",
+          "max_attempts",
+          "available_at",
+          "progress",
+          "cancel_requested",
+          "last_error",
+          "created_at",
+          "finished_at",
+          "runs"
+        ],
+        "type": "object"
+      },
+      "JobState": {
+        "description": "The state of a job.",
+        "oneOf": [
+          {
+            "const": "queued",
+            "description": "Waiting for a worker.",
+            "type": "string"
+          },
+          {
+            "const": "running",
+            "description": "Run by a worker that holds its lease.",
+            "type": "string"
+          },
+          {
+            "const": "succeeded",
+            "description": "Done.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "Ran out of attempts; its last error is kept.",
+            "type": "string"
+          },
+          {
+            "const": "cancelled",
+            "description": "Cancelled before it finished; what it finished stays.",
+            "type": "string"
+          }
+        ]
+      },
+      "JobType": {
+        "description": "A type of job the modules of the build declare.",
+        "properties": {
+          "code": {
+            "description": "The type.",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module that declares it.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What it does, in English.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module",
+          "summary"
+        ],
+        "type": "object"
+      },
       "Joined": {
         "description": "The outcome of enrolling oneself.",
         "oneOf": [
@@ -5667,6 +6095,30 @@
         ],
         "type": "object"
       },
+      "PageOfAuditEntry": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfConversation": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -5674,6 +6126,54 @@
             "description": "The items of the page.",
             "items": {
               "$ref": "#/components/schemas/Conversation"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfDelivery": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Delivery"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfJob": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Job"
             },
             "type": "array"
           },
@@ -7383,6 +7883,21 @@
         ],
         "type": "object"
       },
+      "Retried": {
+        "description": "What is run again.",
+        "properties": {
+          "deliveries": {
+            "description": "How many deliveries.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deliveries"
+        ],
+        "type": "object"
+      },
       "Risk": {
         "description": "What a permission can expose.",
         "oneOf": [
@@ -8138,6 +8653,61 @@
           "name",
           "version",
           "items"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "description": "A schedule.",
+        "properties": {
+          "cron": {
+            "description": "Its rule.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it fires.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The schedule.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_run_at": {
+            "description": "When it fired last.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_run_at": {
+            "description": "When it fires next.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "The time zone of its rule.",
+            "type": "string"
+          },
+          "type_code": {
+            "description": "The job type it enqueues.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "cron",
+          "time_zone",
+          "enabled",
+          "next_run_at",
+          "last_run_at",
+          "version"
         ],
         "type": "object"
       },
@@ -26659,6 +27229,263 @@
         ]
       }
     },
+    "/events/deliveries": {
+      "get": {
+        "operationId": "get_events_deliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfDelivery"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The deliveries of the installation in a state (query `state`, `dead` when not given), the newest event first, a page at a time (query `limit`, `after`)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/deliveries/retry": {
+      "post": {
+        "operationId": "post_events_deliveries_retry",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retried"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run every dead delivery again",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/deliveries/{listener}/{event}/retry": {
+      "post": {
+        "operationId": "post_events_deliveries_listener_event_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listener",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retried"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run the dead delivery of an event to a listener again",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/scopes/{scope}/audit": {
+      "get": {
+        "operationId": "get_events_scopes_scope_audit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfAuditEntry"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/scopes/{scope}/audited-types": {
+      "get": {
+        "operationId": "get_events_scopes_scope_audited_types",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditedType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The types of events the audit log keeps",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/files/content/{id}": {
       "get": {
         "operationId": "get_files_content_id",
@@ -38717,6 +39544,450 @@
         ]
       }
     },
+    "/tasks/job-types": {
+      "get": {
+        "operationId": "get_tasks_job_types",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The types of jobs of the installation",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs": {
+      "get": {
+        "operationId": "get_tasks_jobs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfJob"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The background work of the installation, newest first, a page at a time (query `type`, `state`, `limit`, `after`)",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}": {
+      "get": {
+        "operationId": "get_tasks_jobs_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A job with its attempts, oldest first",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}/cancel": {
+      "post": {
+        "operationId": "post_tasks_jobs_job_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Cancel a job: one that waits at once, and one that runs at its next step",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}/retry": {
+      "post": {
+        "operationId": "post_tasks_jobs_job_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Do a failed job again",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules": {
+      "get": {
+        "operationId": "get_tasks_schedules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Schedule"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "When what repeats is done, with its last and next time",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules/{schedule}": {
+      "patch": {
+        "operationId": "patch_tasks_schedules_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What changes of a schedule; what is not given stays.",
+                "properties": {
+                  "cron": {
+                    "default": null,
+                    "description": "When the job is done: minute, hour, day of the month, month and day of the week, as in cron.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "enabled": {
+                    "default": null,
+                    "description": "Whether it is done at all.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "time_zone": {
+                    "default": null,
+                    "description": "The time zone those are read in, such as `Europe/Madrid`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change when a job is done, or stop doing it; `If-Match` carries its version",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules/{schedule}/run": {
+      "post": {
+        "operationId": "post_tasks_schedules_schedule_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Do the job of a schedule now",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/users/accounts/{id}/picture": {
       "delete": {
         "operationId": "delete_users_accounts_id_picture",
@@ -40220,6 +41491,14 @@
     }
   ],
   "tags": [
+    {
+      "description": "Events with their outbox, listeners and the audit log",
+      "name": "events"
+    },
+    {
+      "description": "Durable job queue and schedules",
+      "name": "tasks"
+    },
     {
       "description": "Scopes, principals, roles, grants, overrides and permission checks",
       "name": "access"

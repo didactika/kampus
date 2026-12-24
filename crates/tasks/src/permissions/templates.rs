@@ -32,9 +32,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The values tasks gives in the default role templates: none, since it declares no permissions.
+//! The values tasks gives in the default role templates: whoever administers manages the background work.
 
-use kampus_module::RoleTemplateDeclaration;
+use kampus_module::{RoleTemplateDeclaration, Value};
+
+use super::JOB_MANAGE;
+
+/// Managing the background work.
+const OPERATING: &[(&str, Value)] = &[(JOB_MANAGE, Value::Allow)];
 
 /// The values of this module in the role templates.
-pub const TEMPLATES: &[RoleTemplateDeclaration] = &[];
+pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
+    RoleTemplateDeclaration {
+        code: "platform_administrator",
+        version: 1,
+        values: OPERATING,
+    },
+    RoleTemplateDeclaration {
+        code: "campus_administrator",
+        version: 1,
+        values: OPERATING,
+    },
+];

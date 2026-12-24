@@ -37,6 +37,7 @@
 
 use std::time::{Duration, Instant};
 
+use kampus_common::PageRequest;
 use kampus_server::wiring::registry::MODULES;
 use kampus_tasks::{JobState, Tasks, Worker};
 use serde_json::json;
@@ -78,9 +79,17 @@ async fn the_jobs_of_every_module_run_with_the_services_of_the_server() {
         }
     }
     assert_eq!(waiting, [], "every job runs");
-    let failed = tasks.jobs(None, Some(JobState::Failed), 50).await.unwrap();
+    let failed = tasks
+        .jobs(None, Some(JobState::Failed), &PageRequest::first(50))
+        .await
+        .unwrap()
+        .items;
     assert!(failed.is_empty(), "{failed:?}");
-    let done = tasks.jobs(None, Some(JobState::Succeeded), 50).await.unwrap();
+    let done = tasks
+        .jobs(None, Some(JobState::Succeeded), &PageRequest::first(50))
+        .await
+        .unwrap()
+        .items;
     assert_eq!(done.len(), declared.len());
     let scheduled: Vec<String> = tasks
         .schedules()

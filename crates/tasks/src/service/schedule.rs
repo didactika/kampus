@@ -36,13 +36,16 @@
 //! disable it, and each firing is a tick unique per schedule and instant, so several schedulers never
 //! enqueue the same run twice.
 
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, Result, Timestamp};
 use kampus_module::Module;
+use kampus_module::http::Authority;
 use serde_json::json;
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{PgConnection, Row};
 
 use super::instant;
+use crate::events::{SCHEDULE_CHANGED, SCHEDULE_RUN};
+use crate::permissions::JOB_MANAGE;
 use crate::support::cron::Rule;
 use crate::{Schedule, ScheduleId, Tasks, sql};
 
@@ -179,8 +182,97 @@ impl Tasks {
         enabled: bool,
         changed_by: &str,
     ) -> Result<Schedule> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.change_schedule_in(&mut conn, type_code, (cron, time_zone, enabled), changed_by)
+            .await
+    }
+
+    /// Changes a schedule for an operator, telling who did it, how it was and how it is.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `tasks.job.manage` in every campus, `not_found` for an unknown schedule,
+    /// `precondition_failed` (`tasks.schedule_changed`) when it is not at the version given any more, `validation` for a
+    /// rule that does not parse.
+    pub async fn change_schedule_for(
+        &self,
+        operator: &dyn Authority,
+        id: ScheduleId,
+        version: i32,
+        change: (Option<&str>, Option<&str>, Option<bool>),
+    ) -> Result<Schedule> {
+        operator.require_everywhere(JOB_MANAGE).await?;
+        let mut tx = self.db.begin().await?;
+        let before = self.schedule_in(&mut tx, id).await?;
+        if before.version != version {
+            return Err(Error::new(
+                ErrorKind::PreconditionFailed,
+                "tasks.schedule_changed",
+            ));
+        }
+        let (cron, time_zone, enabled) = change;
+        let rule = (
+            cron.map_or(before.cron.as_str(), str::trim),
+            time_zone.unwrap_or(&before.time_zone),
+            enabled.unwrap_or(before.enabled),
+        );
+        let after = self
+            .change_schedule_in(&mut tx, &before.type_code, rule, "administrator")
+            .await?;
+        let told = |s: &Schedule| json!({ "cron": s.cron, "time_zone": s.time_zone, "enabled": s.enabled });
+        if told(&before) != told(&after) {
+            let payload = json!({ "type": before.type_code, "before": told(&before), "after": told(&after) });
+            operator
+                .tell_in(&mut tx, SCHEDULE_CHANGED, Some(id.as_uuid()), payload)
+                .await?;
+        }
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(after)
+    }
+
+    /// Queues the job of a schedule now, for an operator, telling who did it.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without `tasks.job.manage` in every campus, `not_found` for an unknown schedule.
+    pub async fn run_now_for(&self, operator: &dyn Authority, id: ScheduleId) -> Result<crate::Job> {
+        operator.require_everywhere(JOB_MANAGE).await?;
+        let mut tx = self.db.begin().await?;
+        let schedule = self.schedule_in(&mut tx, id).await?;
+        let job = self
+            .enqueue_in(&mut tx, &schedule.type_code, &json!({}), None)
+            .await?;
+        self.tell_in(&mut tx, operator, SCHEDULE_RUN, job).await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        self.job(job).await.map(|(job, _)| job)
+    }
+
+    /// A schedule of a job the build declares, held until the transaction ends.
+    async fn schedule_in(&self, conn: &mut PgConnection, id: ScheduleId) -> Result<Schedule> {
+        sqlx::query(sql(format!(
+            "select {COLUMNS} from {} s where id = $1 and exists
+                 (select 1 from {} t where t.code = s.type_code and t.retired_at is null) for update of s",
+            self.table("schedule"),
+            self.table("job_type")
+        )))
+        .bind(id.as_uuid())
+        .fetch_optional(conn)
+        .await
+        .map_err(kampus_db::classify)?
+        .map(|row| schedule(&row))
+        .ok_or_else(|| Error::not_found("tasks.schedule_not_found"))
+    }
+
+    /// Writes the rule, time zone and state of a schedule, on the caller's connection.
+    async fn change_schedule_in(
+        &self,
+        conn: &mut PgConnection,
+        type_code: &str,
+        (cron, time_zone, enabled): (&str, &str, bool),
+        changed_by: &str,
+    ) -> Result<Schedule> {
         let now: time::OffsetDateTime = sqlx::query_scalar(sql("select now()".to_owned()))
-            .fetch_one(self.db.pool())
+            .fetch_one(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
         let next = next_run(cron, time_zone, Timestamp::from_offset_date_time(now))?;
@@ -195,7 +287,7 @@ impl Tasks {
         .bind(enabled)
         .bind(next.as_offset_date_time())
         .bind(changed_by)
-        .fetch_optional(self.db.pool())
+        .fetch_optional(conn)
         .await
         .map_err(kampus_db::classify)?
         .map(|row| schedule(&row))

@@ -35,7 +35,7 @@
 //! The commands tasks offers on the command line, `kampus-server tasks <command>`: the operator's view of
 //! jobs and schedules until their API arrives.
 
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, FieldError, PageRequest, Result};
 use kampus_module::{Argument, Command, CommandContext, CommandFuture};
 
 use crate::{JobId, JobState, Tasks};
@@ -144,8 +144,11 @@ fn job_id(arguments: &[String]) -> Result<JobId> {
 fn jobs<'c>(context: &'c CommandContext, arguments: &'c [String]) -> CommandFuture<'c> {
     Box::pin(async move {
         let state = arguments.first().map(|s| JobState::read(s));
-        let jobs = Tasks::new(context.db.clone()).jobs(None, state, 50).await?;
+        let jobs = Tasks::new(context.db.clone())
+            .jobs(None, state, &PageRequest::default())
+            .await?;
         Ok(jobs
+            .items
             .iter()
             .map(|j| {
                 format!(

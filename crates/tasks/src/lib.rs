@@ -38,6 +38,8 @@
 
 pub mod commands;
 pub mod db;
+pub mod events;
+pub mod http;
 pub mod jobs;
 pub mod model;
 pub mod module;
@@ -47,7 +49,7 @@ pub mod support;
 
 use kampus_db::Database;
 
-pub use model::{Attempt, Job, JobId, JobState, Schedule, ScheduleId};
+pub use model::{Attempt, Job, JobId, JobState, JobType, Schedule, ScheduleId};
 pub use module::MODULE;
 pub use service::runtime::{Scheduler, Worker};
 

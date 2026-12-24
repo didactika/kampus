@@ -2293,6 +2293,91 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/events/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The deliveries of the installation in a state (query `state`, `dead` when not given), the newest event first, a page at a time (query `limit`, `after`) */
+        get: operations["get_events_deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/deliveries/{listener}/{event}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the dead delivery of an event to a listener again */
+        post: operations["post_events_deliveries_listener_event_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/deliveries/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run every dead delivery again */
+        post: operations["post_events_deliveries_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/scopes/{scope}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`) */
+        get: operations["get_events_scopes_scope_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/scopes/{scope}/audited-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The types of events the audit log keeps */
+        get: operations["get_events_scopes_scope_audited_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/content/{id}": {
         parameters: {
             query?: never;
@@ -4664,6 +4749,142 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/tasks/job-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The types of jobs of the installation */
+        get: operations["get_tasks_job_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The background work of the installation, newest first, a page at a time (query `type`, `state`, `limit`, `after`) */
+        get: operations["get_tasks_jobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/jobs/{job}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A job with its attempts, oldest first */
+        get: operations["get_tasks_jobs_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/jobs/{job}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a job: one that waits at once, and one that runs at its next step */
+        post: operations["post_tasks_jobs_job_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/jobs/{job}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do a failed job again */
+        post: operations["post_tasks_jobs_job_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When what repeats is done, with its last and next time */
+        get: operations["get_tasks_schedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/schedules/{schedule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change when a job is done, or stop doing it; `If-Match` carries its version */
+        patch: operations["patch_tasks_schedules_schedule"];
+        trace?: never;
+    };
+    "/tasks/schedules/{schedule}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do the job of a schedule now */
+        post: operations["post_tasks_schedules_schedule_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/accounts/{id}/picture": {
         parameters: {
             query?: never;
@@ -5182,6 +5403,25 @@ export type components = {
              */
             job: string;
         };
+        /** @description One execution of a job. */
+        Attempt: {
+            /**
+             * Format: date-time
+             * @description When it ended.
+             */
+            ended_at: string | null;
+            /** @description Its error. */
+            error: string | null;
+            /** @description How it ended. */
+            outcome: string | null;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            started_at: string;
+            /** @description The worker that ran it. */
+            worker: string;
+        };
         /** @description A target of an audience with what names it. */
         AudienceLabel: {
             /**
@@ -5196,6 +5436,52 @@ export type components = {
             id: string;
             /** @description Its name; empty when no module names it. */
             label: string;
+        };
+        /** @description A type of event the audit log keeps. */
+        AuditedType: {
+            /** @description The type. */
+            code: string;
+            /** @description The module that declares it. */
+            module: string;
+            /** @description What happened, in English. */
+            summary: string;
+        };
+        /** @description An entry of the audit log. */
+        AuditEntry: {
+            /**
+             * Format: uuid
+             * @description Who did it.
+             */
+            actor: string | null;
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /** @description Its type. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description The event it records.
+             */
+            event: string;
+            /**
+             * Format: uuid
+             * @description The entry.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description What it was about.
+             */
+            object: string | null;
+            /**
+             * Format: uuid
+             * @description The scope it happened in.
+             */
+            scope: string | null;
+            /** @description What happened. */
+            summary: string;
         };
         /** @description A widget that may be placed on a page kind. */
         AvailableWidget: {
@@ -5849,6 +6135,43 @@ export type components = {
              */
             rule: string;
         };
+        /** @description A delivery as operators see it. */
+        Delivery: {
+            /**
+             * Format: int32
+             * @description How many times it ran.
+             */
+            attempts: number;
+            /** @description The type of the event. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description The event.
+             */
+            event: string;
+            /** @description The error of its last attempt; of a `done` one, why there was nothing left to do. */
+            last_error: string | null;
+            /** @description The name of the listener. */
+            listener: string;
+            /**
+             * Format: uuid
+             * @description The listener, which names the delivery with its event.
+             */
+            listener_id: string;
+            /** @description The module of the listener. */
+            module: string;
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            occurred_at: string;
+            /** @description Whether it waits for its listener, which is turned off or whose module is not installed any more. */
+            paused: boolean;
+            /** @description How it goes. */
+            state: components["schemas"]["DeliveryState"];
+        };
+        /** @description How a delivery goes. */
+        DeliveryState: "pending" | "done" | "dead";
         /** @description A grade with the entries that made it. */
         Detail: {
             /** @description Its history, oldest first. */
@@ -6796,6 +7119,111 @@ export type components = {
         };
         /** @description What an item of a calendar is. */
         ItemKind: "entry" | "opens" | "due" | "closes" | "cutoff" | "imported";
+        /** @description A job. */
+        Job: {
+            /**
+             * Format: int32
+             * @description How many times it started.
+             */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When it may run.
+             */
+            available_at: string;
+            /** @description Whether someone asked to cancel it. */
+            cancel_requested: boolean;
+            /**
+             * Format: date-time
+             * @description When it was enqueued.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it finished.
+             */
+            finished_at: string | null;
+            /**
+             * Format: uuid
+             * @description The job.
+             */
+            id: string;
+            /** @description The error of its last failed attempt. */
+            last_error: string | null;
+            /**
+             * Format: int32
+             * @description How many times it is tried before it fails.
+             */
+            max_attempts: number;
+            /**
+             * Format: int32
+             * @description Its progress, in percent.
+             */
+            progress: number;
+            /** @description Its state. */
+            state: components["schemas"]["JobState"];
+            /** @description Its type. */
+            type_code: string;
+        };
+        /** @description A job with its attempts. */
+        JobDetail: {
+            /**
+             * Format: int32
+             * @description How many times it started.
+             */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When it may run.
+             */
+            available_at: string;
+            /** @description Whether someone asked to cancel it. */
+            cancel_requested: boolean;
+            /**
+             * Format: date-time
+             * @description When it was enqueued.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it finished.
+             */
+            finished_at: string | null;
+            /**
+             * Format: uuid
+             * @description The job.
+             */
+            id: string;
+            /** @description The error of its last failed attempt. */
+            last_error: string | null;
+            /**
+             * Format: int32
+             * @description How many times it is tried before it fails.
+             */
+            max_attempts: number;
+            /**
+             * Format: int32
+             * @description Its progress, in percent.
+             */
+            progress: number;
+            /** @description How many times it ran and how each ended, oldest first. */
+            runs: components["schemas"]["Attempt"][];
+            /** @description Its state. */
+            state: components["schemas"]["JobState"];
+            /** @description Its type. */
+            type_code: string;
+        };
+        /** @description The state of a job. */
+        JobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        /** @description A type of job the modules of the build declare. */
+        JobType: {
+            /** @description The type. */
+            code: string;
+            /** @description The module that declares it. */
+            module: string;
+            /** @description What it does, in English. */
+            summary: string;
+        };
         /** @description The outcome of enrolling oneself. */
         Joined: {
             /**
@@ -7439,9 +7867,30 @@ export type components = {
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfAuditEntry: {
+            /** @description The items of the page. */
+            items: components["schemas"]["AuditEntry"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
         PageOfConversation: {
             /** @description The items of the page. */
             items: components["schemas"]["Conversation"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfDelivery: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Delivery"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfJob: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Job"][];
             /** @description The cursor of the next page, absent on the last page. */
             next: string | null;
         };
@@ -8230,6 +8679,14 @@ export type components = {
             /** @description Why the data is kept. */
             purpose: string;
         };
+        /** @description What is run again. */
+        Retried: {
+            /**
+             * Format: uint64
+             * @description How many deliveries.
+             */
+            deliveries: number;
+        };
         /** @description What a permission can expose. */
         Risk: "personal_data" | "configuration" | "script_injection" | "data_loss" | "trust_escalation" | "spam";
         /** @description The holders of a role in a scope or below it. */
@@ -8521,6 +8978,37 @@ export type components = {
             /**
              * Format: int32
              * @description Its version.
+             */
+            version: number;
+        };
+        /** @description A schedule. */
+        Schedule: {
+            /** @description Its rule. */
+            cron: string;
+            /** @description Whether it fires. */
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description The schedule.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it fired last.
+             */
+            last_run_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it fires next.
+             */
+            next_run_at: string;
+            /** @description The time zone of its rule. */
+            time_zone: string;
+            /** @description The job type it enqueues. */
+            type_code: string;
+            /**
+             * Format: int32
+             * @description The version, for `If-Match`.
              */
             version: number;
         };
@@ -18252,6 +18740,164 @@ export interface operations {
             };
         };
     };
+    get_events_deliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfDelivery"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_events_deliveries_listener_event_retry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                event: string;
+                listener: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retried"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_events_deliveries_retry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Retried"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_events_scopes_scope_audit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfAuditEntry"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_events_scopes_scope_audited_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditedType"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_files_content_id: {
         parameters: {
             query?: never;
@@ -24995,6 +25641,280 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingChange"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tasks_job_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobType"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tasks_jobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfJob"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tasks_jobs_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_tasks_jobs_job_cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_tasks_jobs_job_retry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                job: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_tasks_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    patch_tasks_schedules_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description When the job is done: minute, hour, day of the month, month and day of the week, as in cron.
+                     * @default null
+                     */
+                    cron?: string | null;
+                    /**
+                     * @description Whether it is done at all.
+                     * @default null
+                     */
+                    enabled?: boolean | null;
+                    /**
+                     * @description The time zone those are read in, such as `Europe/Madrid`.
+                     * @default null
+                     */
+                    time_zone?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_tasks_schedules_schedule_run: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
                 };
             };
             /** @description A problem (RFC 9457) */
