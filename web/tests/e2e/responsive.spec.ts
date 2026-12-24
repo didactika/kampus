@@ -116,8 +116,14 @@ test("the bar shows the name of the campus and its places whole in the longest l
   }
 });
 
-test("the map of the administration shows the page that is open, however far down it is", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto("/admin/privacy/policies");
-  await expect(page.getByRole("navigation", { name: t("admin.sections") }).locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 });
+test("the tab of the administration that is open is in sight in a narrow window, and the others are in the menu of the tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/admin/system/tasks");
+  const tabs = page.getByRole("navigation", { name: t("admin.sections") });
+  await expect(tabs.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 });
+  await expect(tabs.locator('[aria-current="page"]')).toHaveText(t("admin.tab.system"));
+  await tabs.getByRole("button", { name: t("nav.more") }).click();
+  await page.getByRole("menuitem", { name: t("admin.tab.people"), exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\?tab=people$/);
+  await expect(page.getByRole("main").getByRole("link", { name: t("admin.page.groups") })).toBeVisible();
 });

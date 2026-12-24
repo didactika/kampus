@@ -38,12 +38,22 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-const Framed = createContext(false);
+/** How the head of a page is inside a frame: `tight` when the page itself gives the room after it. */
+type Frame = "none" | "tight" | "spaced";
 
-/** `<WithinFrame>{the page}</WithinFrame>` */
-export function WithinFrame({ children }: { readonly children: ReactNode }) {
-  return <Framed.Provider value>{children}</Framed.Provider>;
+const Framed = createContext<Frame>("none");
+
+/** The props of `WithinFrame`. */
+export interface WithinFrameProps {
+  /** Whether the head of each page keeps some room after it, for pages that do not give it themselves. */
+  readonly spaced?: boolean;
+  readonly children: ReactNode;
 }
 
-/** Whether this is inside the frame of a place with a head of its own. */
+/** `<WithinFrame>{the page}</WithinFrame>` */
+export function WithinFrame({ spaced = false, children }: WithinFrameProps) {
+  return <Framed.Provider value={spaced ? "spaced" : "tight"}>{children}</Framed.Provider>;
+}
+
+/** The frame of the place with a head of its own this is inside of, if any. */
 export const useWithinFrame = () => useContext(Framed);

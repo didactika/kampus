@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The head of a page: an optional way back, its title, a line that says what it is for, its actions and the tabs of its parts; smaller inside the frame of a place, whose pages give the room after it. */
+/** The head of a page: an optional way back, its title, a line that says what it is for, its actions and the tabs of its parts; smaller inside the frame of a place. */
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -67,9 +67,10 @@ export interface PageHeaderProps {
 
 /** `<PageHeader title="Courses" lead="…" />` */
 export function PageHeader({ title, lead, back, actions, leading, meta, tabs }: PageHeaderProps) {
-  const framed = useWithinFrame();
+  const frame = useWithinFrame();
+  const framed = frame !== "none";
   return (
-    <Box component="header" sx={{ mb: framed ? 0 : tabs ? 3 : 4 }}>
+    <Box component="header" sx={{ mb: frame === "tight" ? 0 : tabs || framed ? 3 : 4 }}>
       {back ? (
         <Button component={Link} href={back.href} variant="text" startIcon={<Icon name="arrow_back" size="small" />} sx={{ mb: 1, ml: -1.5 }}>
           {back.label}
