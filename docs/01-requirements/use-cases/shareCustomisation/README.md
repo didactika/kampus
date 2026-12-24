@@ -55,7 +55,8 @@ Packages hold terms, fields, layouts, menus, themes, rules, flags, settings and 
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 2 | The package refers to a widget, field type or event not present | Those parts are listed as not applicable | Success |
+| A1 | 2 | The package refers to a widget, field type, event or anything else that is not declared | Those parts are listed as not applicable, and the rest can be applied | Success |
+| A2 | 2 | Something does not fit the target or a scope above locks it | Refuses the package, naming each item | No change |
 
 ## Business rules
 

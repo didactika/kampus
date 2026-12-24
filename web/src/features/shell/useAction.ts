@@ -46,6 +46,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useToast } from "@kampus/ui";
 
 import { explain, fieldProblems, type Words } from "../../api/explain";
+import { ApiError } from "../../api/problem";
 import { useI18n } from "../../i18n/I18nProvider";
 
 /** How the end of a change is told. */
@@ -54,6 +55,11 @@ export interface Ending {
   readonly done?: string;
   /** The words for the failures expected, by code of the problem or by status, such as `"409"`. */
   readonly words?: Words;
+  /**
+   * What is said when what it changes is no longer as it was read, because someone else changed it meanwhile. The page
+   * is then read again, so it shows what there is now.
+   */
+  readonly stale?: string;
   /** What is said of any other failure; the general message when not given. */
   readonly otherwise?: string;
   /** Whether the page is read again once it is done. */
@@ -104,8 +110,10 @@ export function useAction(usual: Ending = {}): Action {
         return true;
       } catch (failure) {
         setProblems(fieldProblems(t, failure));
-        const message = explain(t, failure, ending.words, ending.otherwise);
+        const stale = ending.stale !== undefined && failure instanceof ApiError && failure.status === 412;
+        const message = stale ? ending.stale : explain(t, failure, ending.words, ending.otherwise);
         if (message) toast(message, "danger");
+        if (stale) router.refresh();
         return false;
       } finally {
         setRunning((n) => n - 1);

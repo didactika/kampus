@@ -166,7 +166,7 @@ describe("a file being sent", () => {
   });
 
   it("is not sent again when it is refused for its size", async () => {
-    const { sent } = api([{ status: 422, body: { code: "files.too_large", params: { max_size: "5" } } }]);
+    const { sent } = api([{ status: 413, body: { code: "files.too_large", params: { max_size: "5" } } }]);
     expect(await outcome()).toBe("files.too_large");
     expect(sent).toHaveLength(1);
   });

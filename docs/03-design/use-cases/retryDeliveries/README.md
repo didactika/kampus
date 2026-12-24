@@ -19,12 +19,15 @@ Analysis: [README](../../../02-analysis/use-cases/retryDeliveries/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| Dispatcher and delivery store | service | `crates/events/src/dispatch.rs` |
+| Dispatcher and delivery store | service | `crates/events/src/service/delivery.rs` |
 | `/api/v1/events/deliveries` | API endpoints | `docs/03-design/api/events.openapi.yaml` |
+| What could not be done | page | `web/src/features/admin/system/FailuresDesk.tsx` |
 
 ## Sequence
 
 ![Sequence](./sequence.svg)
+
+Retrying publishes `events.deliveries_retried`, kept in the audit log with who did it and how many there were.
 
 ## Data touched
 

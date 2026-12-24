@@ -35,7 +35,7 @@
 //! The entities of tasks: jobs with their state and attempts, and schedules.
 
 use kampus_common::Timestamp;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 kampus_common::define_id! {
@@ -49,7 +49,7 @@ kampus_common::define_id! {
 }
 
 /// The state of a job.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JobState {
     /// Waiting for a worker.
@@ -91,18 +91,22 @@ impl JobState {
 }
 
 /// A job.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Job {
     /// The job.
     pub id: JobId,
     /// Its type.
     pub type_code: String,
-    /// Its payload.
+    /// Its payload, for whoever runs it: it may hold what a person must not read, such as a sealed message, so it is
+    /// never told to a client.
+    #[serde(skip)]
     pub payload: Value,
     /// Its state.
     pub state: JobState,
     /// How many times it started.
     pub attempts: i32,
+    /// How many times it is tried before it fails.
+    pub max_attempts: i32,
     /// When it may run.
     pub available_at: Timestamp,
     /// Its progress, in percent.
@@ -118,7 +122,7 @@ pub struct Job {
 }
 
 /// One execution of a job.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Attempt {
     /// The worker that ran it.
     pub worker: String,
@@ -132,8 +136,19 @@ pub struct Attempt {
     pub error: Option<String>,
 }
 
+/// A type of job the modules of the build declare.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct JobType {
+    /// The type.
+    pub code: String,
+    /// The module that declares it.
+    pub module: String,
+    /// What it does, in English.
+    pub summary: String,
+}
+
 /// A schedule.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Schedule {
     /// The schedule.
     pub id: ScheduleId,

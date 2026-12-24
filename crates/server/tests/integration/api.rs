@@ -347,7 +347,7 @@ async fn a_second_factor_demanded_is_told_to_the_session_that_lacks_it_until_it_
             Method::PUT,
             &format!("/api/v1/access/roles/{role}/second-factor"),
             Some(&session),
-            &[],
+            &[("if-match", "\"1\"")],
             Some(json!({ "required": true })),
         )
         .await;
@@ -368,7 +368,7 @@ async fn a_second_factor_demanded_is_told_to_the_session_that_lacks_it_until_it_
             Method::PUT,
             &format!("/api/v1/access/roles/{role}/second-factor"),
             Some(&session),
-            &[],
+            &[("if-match", "\"2\"")],
             Some(json!({ "required": false })),
         )
         .await;

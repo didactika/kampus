@@ -35,9 +35,9 @@
 "use client";
 
 /**
- * A role of the campus: the value it gives each permission, grouped by the module that declares them and found by words
- * of their code, each changed with four choices and saved from the floating bar; and whether it asks for a second
- * factor.
+ * A role of the campus: its name, where it is assigned and whom it may act on; the value it gives each permission,
+ * grouped by the module that declares them and found by words of their code; all of it saved at once from the floating
+ * bar, and only over the role that was read. Whether it asks for a second factor changes at once.
  */
 
 import Box from "@mui/material/Box";
@@ -51,38 +51,46 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
-import { ChangesBar, Icon, SectionCard, TextField, useToast } from "@kampus/ui";
+import { ChangesBar, Icon, SectionCard, TextField } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
-import { each } from "../../../api/each";
+import { browserApi, versioned } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { componentName } from "../../../i18n/names";
 import { PageHeader } from "../../shell/PageHeader";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
 import { useAction } from "../../shell/useAction";
+import { DeleteRole } from "./DeleteRole";
 import type { MembersPage } from "./members";
+import { changeOf, type RoleDraft, UNTOUCHED, valueIn } from "./role-draft";
 import { RoleMembers } from "./RoleMembers";
+import { RoleTemplate } from "./RoleTemplate";
+import { RoleUse } from "./RoleUse";
 import { CHOICES, type Choice, LOOK, permissionName, roleName, valueName } from "./words";
 
 /** The props of `RoleEditor`. */
 export interface RoleEditorProps {
   readonly campus: string;
   readonly role: RoleView;
+  /** The roles of the campus, this one among them. */
+  readonly roles: readonly RoleView[];
   readonly permissions: readonly PermissionInfo[];
   /** The first page of the people who hold the role in the campus itself. */
   readonly members: MembersPage;
 }
 
-/** `<RoleEditor role={role} permissions={permissions} />` */
-export function RoleEditor({ campus, role, permissions, members }: RoleEditorProps) {
+/** `<RoleEditor campus={campus} role={role} roles={roles} permissions={permissions} members={members} />` */
+export function RoleEditor({ campus, role, roles, permissions, members }: RoleEditorProps) {
   const { t } = useI18n();
-  const toast = useToast();
-  const { busy, run } = useAction({ refresh: true });
+  const { busy, run, problems, forget } = useAction({
+    refresh: true,
+    stale: t("admin.roles.conflict"),
+    words: { "access.role_name_taken": t("admin.roles.name.taken"), "access.campus_unmanaged": t("admin.roles.unmanaged") },
+  });
   const [query, setQuery] = useState("");
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, Choice>>(new Map());
-  const guard = useLeaveGuard(drafts.size > 0);
-  const valueOf = (code: string): Choice => drafts.get(code) ?? ((role.values[code] as Choice | undefined) ?? "none");
+  const [draft, setDraft] = useState<RoleDraft>(UNTOUCHED);
+  const { change, count } = changeOf(role, roleName(t, role), draft);
+  const guard = useLeaveGuard(count > 0);
 
   const groups = useMemo(() => {
     const words = query.trim().toLowerCase();
@@ -94,23 +102,12 @@ export function RoleEditor({ campus, role, permissions, members }: RoleEditorPro
     return [...byModule.entries()].sort(([a], [b]) => componentName(t, a).localeCompare(componentName(t, b)));
   }, [permissions, query, t]);
 
-  const choose = (code: string, value: Choice) =>
-    setDrafts((current) => {
-      const next = new Map(current);
-      if (value === ((role.values[code] as Choice | undefined) ?? "none")) next.delete(code);
-      else next.set(code, value);
-      return next;
-    });
+  const choose = (code: string, value: Choice) => setDraft((current) => ({ ...current, values: new Map(current.values).set(code, value) }));
 
-  /** Saves each value changed on its own; those that could not be saved stay to save. */
-  const save = () =>
-    run(async () => {
-      const failed = await each([...drafts], ([code, value]) => browserApi(`/access/roles/${role.id}/permissions/${encodeURIComponent(code)}`, { method: "PUT", body: { value: value === "none" ? null : value } }), { atOnce: 1 });
-      setDrafts(new Map(failed.map(({ item }) => item)));
-      toast(failed.length ? t("admin.failed", { n: failed.length }) : t("admin.roles.saved.all"), failed.length ? "danger" : "success");
-    });
+  /** Saves everything changed, or nothing when someone else changed the role meanwhile. */
+  const save = () => run(() => browserApi(`/access/roles/${role.id}`, { method: "PATCH", headers: versioned(role.version), body: change }).then(() => setDraft(UNTOUCHED)), { done: t("admin.roles.saved.all") });
 
-  const factor = (required: boolean) => run(() => browserApi(`/access/roles/${role.id}/second-factor`, { method: "PUT", body: { required } }), { done: t("admin.roles.saved") });
+  const factor = (required: boolean) => run(() => browserApi(`/access/roles/${role.id}/second-factor`, { method: "PUT", headers: versioned(role.version), body: { required } }), { done: t("admin.roles.saved") });
 
   return (
     <Stack spacing={2.5}>
@@ -119,11 +116,25 @@ export function RoleEditor({ campus, role, permissions, members }: RoleEditorPro
         lead={t("admin.roles.lead", { where: role.kinds.map((k) => t(`admin.roles.kind.${k}`)).join(", ") || "—" })}
         back={{ href: "/admin/roles", label: t("admin.page.roles") }}
         actions={
-          <FormControlLabel
-            control={<Switch checked={role.second_factor_required} disabled={busy} onChange={(event) => void factor(event.target.checked)} />}
-            label={t("admin.roles.factor.ask")}
-          />
+          <>
+            <FormControlLabel
+              control={<Switch checked={role.second_factor_required} disabled={busy} onChange={(event) => void factor(event.target.checked)} />}
+              label={t("admin.roles.factor.ask")}
+            />
+            <RoleTemplate role={role} />
+            {role.standard ? null : <DeleteRole role={role} />}
+          </>
         }
+      />
+      <RoleUse
+        role={role}
+        roles={roles}
+        draft={draft}
+        problems={problems}
+        onChange={(next) => {
+          forget();
+          setDraft(next);
+        }}
       />
       <RoleMembers campus={campus} role={role} first={members} />
       <TextField
@@ -141,7 +152,7 @@ export function RoleEditor({ campus, role, permissions, members }: RoleEditorPro
       {groups.map(([module, items]) => (
         <SectionCard key={module} title={componentName(t, module)}>
           {items.map((permission) => {
-            const value = valueOf(permission.code);
+            const value = valueIn(role, draft, permission.code);
             const kept = role.protected.includes(permission.code);
             const risks = permission.risks.map((r) => t(`access.risk.${r}`)).join(", ");
             return (
@@ -154,7 +165,7 @@ export function RoleEditor({ campus, role, permissions, members }: RoleEditorPro
                   flexWrap: "wrap",
                   py: 1.25,
                   "& + &": { borderTop: 1, borderColor: "divider" },
-                  bgcolor: drafts.has(permission.code) ? "color-mix(in srgb, var(--k-palette-warning-main) 8%, transparent)" : "transparent",
+                  bgcolor: value !== valueIn(role, UNTOUCHED, permission.code) ? "color-mix(in srgb, var(--k-palette-warning-main) 8%, transparent)" : "transparent",
                   mx: -1,
                   px: 1,
                   borderRadius: "var(--k-shape-small)",
@@ -202,14 +213,14 @@ export function RoleEditor({ campus, role, permissions, members }: RoleEditorPro
         </SectionCard>
       ))}
       <ChangesBar
-        open={drafts.size > 0}
+        open={count > 0}
         label={roleName(t, role)}
-        message={t("admin.changes", { n: drafts.size })}
+        message={t("admin.changes", { n: count })}
         saveLabel={t("admin.roles.save")}
         discardLabel={t("changes.discard")}
         busy={busy}
         onSave={() => void save()}
-        onDiscard={() => setDrafts(new Map())}
+        onDiscard={() => setDraft(UNTOUCHED)}
       />
       {guard}
     </Stack>

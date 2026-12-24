@@ -1055,7 +1055,7 @@ async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again()
     let bin = w.activities.bin(&w.admin, w.course.id).await.unwrap();
     assert_eq!(bin.len(), 1);
     assert_eq!(bin[0].module, page.id);
-    assert_eq!(bin[0].error.as_deref(), Some("db.foreign_key_violation"));
+    assert_eq!(bin[0].error.as_deref(), Some("module.in_use"));
     let restored = w.activities.restore_module(&w.admin, page.id).await.unwrap();
     assert_eq!(w.titles(&w.admin, &w.first).await, ["Kept"]);
     w.activities.delete_module(&w.admin, restored.id).await.unwrap();

@@ -76,14 +76,15 @@ async function pathOf(category: Category): Promise<string[]> {
 /** A category. */
 export default async function CategoryPage({ params, searchParams }: CategoryProps) {
   const { id } = await params;
-  const tab = scopeTabOf((await searchParams)["tab"]);
+  const asked = await searchParams;
+  const tab = scopeTabOf(asked["tab"]);
   const campus = (await signedInAccount()).campus;
   const category = await optional<Category | null>(`/courses/categories/${id}`, null);
   if (!category) notFound();
   const [path, references, data, can] = await Promise.all([
     pathOf(category),
     tab === "details" ? optional<Reference[]>(`/courses/categories/${id}/references`, []) : Promise.resolve([] as Reference[]),
-    scopeData(campus, category.scope, tab),
+    scopeData(campus, category.scope, "category", tab, asked),
     abilitiesIn(category.scope),
   ]);
   return <CategoryEditor campus={campus} category={category} path={path} references={references} tab={tab} data={data} viewsAs={can.has("access.view_as")} />;

@@ -32,9 +32,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The values events gives in the default role templates: none, since it declares no permissions.
+//! The values events gives in the default role templates: whoever administers sees the audit log and manages the
+//! deliveries; managers and teachers see the audit log of what is theirs.
 
-use kampus_module::RoleTemplateDeclaration;
+use kampus_module::{RoleTemplateDeclaration, Value};
+
+use super::{AUDIT_VIEW, DELIVERY_MANAGE};
+
+/// Seeing everything and having failures done again.
+const OPERATING: &[(&str, Value)] = &[(AUDIT_VIEW, Value::Allow), (DELIVERY_MANAGE, Value::Allow)];
+
+/// Seeing what happened in their place.
+const SEEING: &[(&str, Value)] = &[(AUDIT_VIEW, Value::Allow)];
 
 /// The values of this module in the role templates.
-pub const TEMPLATES: &[RoleTemplateDeclaration] = &[];
+pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
+    RoleTemplateDeclaration {
+        code: "platform_administrator",
+        version: 1,
+        values: OPERATING,
+    },
+    RoleTemplateDeclaration {
+        code: "campus_administrator",
+        version: 1,
+        values: OPERATING,
+    },
+    RoleTemplateDeclaration {
+        code: "manager",
+        version: 1,
+        values: SEEING,
+    },
+    RoleTemplateDeclaration {
+        code: "teacher",
+        version: 1,
+        values: SEEING,
+    },
+];

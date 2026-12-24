@@ -86,7 +86,7 @@ export async function read<T>(page: Page, path: string): Promise<T> {
 }
 
 /** Changes something through the API as the person signed in, failing with what the server says. */
-export async function change<T = unknown>(page: Page, method: "POST" | "PUT" | "DELETE", path: string, data?: unknown, headers: Readonly<Record<string, string>> = {}): Promise<T> {
+export async function change<T = unknown>(page: Page, method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, data?: unknown, headers: Readonly<Record<string, string>> = {}): Promise<T> {
   const answer = await page.request.fetch(`/api/v1${path}`, { method, headers: { ...CHANGE, ...headers }, ...(data === undefined ? {} : { data }) });
   const body = await answer.text();
   expect(answer.ok(), `${method} ${path} answers ${answer.status()}: ${body}`).toBe(true);
@@ -115,12 +115,17 @@ export function self(page: Page): Promise<{ readonly id: string; readonly campus
   return read(page, "/identity/me");
 }
 
-/** Opens the first course of the catalogue; its id. */
+/**
+ * Opens the first course of the catalogue that is not given in a language of its own, or the first one when all are, and
+ * answers its id. The pages of a course given in a language speak it, whatever the one of who reads them.
+ */
 export async function firstCourse(page: Page): Promise<string> {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
-  return page.url().split("/courses/")[1]!;
+  const { campus } = await self(page);
+  const { items } = await read<{ readonly items: readonly { readonly id: string; readonly language_code: string | null }[] }>(page, `/courses/campuses/${campus}/catalogue`);
+  const course = items.find((one) => !one.language_code) ?? items[0];
+  expect(course, "the campus has a course").toBeDefined();
+  await page.goto(`/courses/${course!.id}`);
+  return course!.id;
 }
 
 /**
@@ -198,6 +203,10 @@ export const PAGES: readonly string[] = [
   "/admin/appearance/languages",
   "/admin/automation/rules",
   "/admin/automation/packages",
+  "/admin/system/activity",
+  "/admin/system/tasks",
+  "/admin/system/schedules",
+  "/admin/system/failures",
 ];
 
 /** The pages of a course that whoever teaches it opens, in every tab. */

@@ -40,7 +40,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::http::{Method, StatusCode};
-use kampus_common::{Error, Result};
+use kampus_common::{Error, PageRequest, Result};
 use kampus_mail::{Mail, Mailer};
 use kampus_server::wiring::registry::MODULES;
 use kampus_settings::Settings;
@@ -202,9 +202,10 @@ async fn a_notice_waits_for_a_mail_server_that_does_not_answer_and_its_secret_is
     work(&site).await;
     let tasks = Tasks::new(site.db.clone());
     let waiting = tasks
-        .jobs(None, Some(JobState::Queued), 50)
+        .jobs(None, Some(JobState::Queued), &PageRequest::first(50))
         .await
         .unwrap()
+        .items
         .into_iter()
         .find(|j| j.type_code == "identity.deliver_notice")
         .expect("the notice stays in the queue");

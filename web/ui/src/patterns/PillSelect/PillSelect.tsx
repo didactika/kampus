@@ -84,6 +84,7 @@ export function PillSelect({ label, options, value, onChange, icon, compact = fa
   const longest = Math.max(1, ...options.map((option) => option.label.length));
   return (
     <Select
+      displayEmpty
       value={value}
       onChange={(event) => onChange(String(event.target.value))}
       inputProps={{ id, "aria-label": label, title: label }}

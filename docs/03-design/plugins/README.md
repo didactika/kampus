@@ -96,7 +96,7 @@ The server tests check every route of the build, those of the plugins too: `no_r
 
 1. The folder and the package follow the rule above, and `version.toml` says what it requires.
 2. `tests/unit/conformance.rs` runs the rules of its type and passes.
-3. Its texts are in `web/strings`, in English and in every language of the repository, under its prefix.
+3. Its texts are in `web/strings`, in English and in every language of the repository, under its prefix, and [name](../web/design-system.md#the-words-of-a-campus) what a campus may rename (`{courses.course}`) instead of writing it.
 4. Its web part imports only the host API, and `tools/repo-check` is green.
 5. Seen as another role it shows what that role sees and changes nothing.
 6. Its page in this guide or the guide of its type says what it does, and the CHANGELOG says it arrived.

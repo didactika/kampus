@@ -57,7 +57,7 @@ const MODES = [
 
 /** A button that opens the choice of appearance. */
 export function SchemeMenu() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { mode, setMode } = useColorScheme();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menu = useId();
@@ -76,7 +76,7 @@ export function SchemeMenu() {
           <Icon name={current[1]} />
         </IconButton>
       </Tooltip>
-      <Menu id={menu} anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+      <Menu id={menu} lang={language} anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
         {MODES.map(([name, icon]) => (
           <MenuItem
             key={name}

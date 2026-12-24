@@ -1,4 +1,5 @@
 {
+  "settings.changed.event": "A setting changed",
   "settings.changes.data": "Settings changed, and when",
   "settings.name": "Settings"
 }

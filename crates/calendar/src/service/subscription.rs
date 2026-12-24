@@ -106,7 +106,8 @@ impl Calendar {
     /// # Errors
     ///
     /// `permission_denied`, `validation` (`calendar.subscription_invalid`) for an address that is not http
-    /// or https, a missing title or a refresh under fifteen minutes, `conflict` for an address already there.
+    /// or https, a missing title or a refresh under fifteen minutes, `conflict` (`calendar.subscription_exists`)
+    /// for an address the scope has already.
     pub async fn subscribe(
         &self,
         actor: &Actor,
@@ -147,7 +148,14 @@ impl Calendar {
         .bind(person(actor).map(|p| p.as_uuid()))
         .fetch_one(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
+        .map_err(kampus_db::classify)
+        .map_err(|error| {
+            if error.code() == "db.unique_violation" {
+                Error::conflict("calendar.subscription_exists")
+            } else {
+                error
+            }
+        })?;
         kampus_tasks::Tasks::new(self.db.clone())
             .enqueue_in(&mut tx, "calendar.refresh", &json!({}), None)
             .await?;

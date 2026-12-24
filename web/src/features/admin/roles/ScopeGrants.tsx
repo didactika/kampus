@@ -38,18 +38,19 @@
 /**
  * The roles given in one category or course and what is below it: who holds which role there, given by hand or by a
  * module (an enrolment, a rule of a group); a role is given to a person found by a search, and one given by hand is
- * taken back.
+ * taken back. A role may be given for a time; given again to who holds it, it takes the time it says.
  */
 
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 
-import { Button, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
+import { Button, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { GrantView, Me, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { momentOf } from "../../../i18n/moments";
 import { usePages } from "../../lists/ListPager";
 import { useAction } from "../../shell/useAction";
 import { accountName } from "../people/words";
@@ -70,8 +71,9 @@ export interface ScopeGrantsProps {
 
 /** `<ScopeGrants campus={campus} scope={course} kind="course" grants={grants} roles={roles} people={people} />` */
 export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }: ScopeGrantsProps) {
-  const { t } = useI18n();
-  const { busy, run } = useAction({ refresh: true });
+  const { t, day, timeZone } = useI18n();
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "access.grant_period": t("admin.scope.grants.period.wrong") } });
+  const [period, setPeriod] = useState({ from: "", until: "" });
   const roles = all.filter((r) => r.kinds.includes(kind));
   const [person, setPerson] = useState<Me | null>(null);
   const [role, setRole] = useState(roles[0]?.id ?? "");
@@ -79,19 +81,40 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
   const here = useMemo(() => grants.filter((g) => g.scope === scope), [grants, scope]);
   const { shown, pager } = usePages(here);
 
+  /** From when and until when a role is held, when it is not for good from the start. */
+  const held = (grant: GrantView) =>
+    [Date.parse(grant.valid_from) > Date.now() ? t("admin.grants.since", { date: day(grant.valid_from) }) : null, grant.valid_until ? t("admin.grants.until", { date: day(grant.valid_until) }) : null].filter(Boolean).join(" · ");
+
+  const give = (to: Me) =>
+    run(
+      async () => {
+        const body = { role, principal: to.id, from: momentOf(period.from, timeZone), until: momentOf(period.until, timeZone) };
+        await browserApi(`/access/scopes/${scope}/grants`, { method: "POST", body });
+        setPerson(null);
+        setPeriod({ from: "", until: "" });
+      },
+      { done: t("admin.scope.grants.given") },
+    );
+
   return (
     <Stack spacing={2.5}>
       <SectionCard title={t("admin.scope.grants.give")} lead={t("admin.scope.grants.give.lead")}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
           <AccountPicker campus={campus} value={person} onChange={setPerson} />
           <SelectField label={t("admin.scope.grants.role")} width="medium" value={role} onChange={setRole} options={roles.map((r) => ({ value: r.id, label: roleName(t, r) }))} />
-          <Button
-            variant="filled"
-            icon="add_moderator"
-            busy={busy}
-            disabled={!person || !role}
-            onClick={() => person && void run(() => browserApi(`/access/scopes/${scope}/grants`, { method: "POST", body: { role, principal: person.id } }).then(() => setPerson(null)), { done: t("admin.scope.grants.given") })}
-          >
+          <TextField label={t("admin.scope.grants.from")} type="datetime-local" width="medium" value={period.from} onChange={(event) => setPeriod({ ...period, from: event.target.value })} />
+          <TextField
+            label={t("admin.scope.grants.until")}
+            type="datetime-local"
+            width="medium"
+            value={period.until}
+            error={problems["until"]}
+            onChange={(event) => {
+              forget("until");
+              setPeriod({ ...period, until: event.target.value });
+            }}
+          />
+          <Button variant="filled" icon="add_moderator" busy={busy} disabled={!person || !role} onClick={() => person && void give(person)}>
             {t("admin.scope.grants.do")}
           </Button>
         </Stack>
@@ -109,6 +132,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
                   meta={
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                       <span>{names.get(grant.role) ?? grant.role}</span>
+                      {held(grant) ? <span>{held(grant)}</span> : null}
                       {grant.origin !== "manual" ? <StatusBadge label={t("admin.scope.grants.by.module")} tone="info" /> : null}
                     </Stack>
                   }

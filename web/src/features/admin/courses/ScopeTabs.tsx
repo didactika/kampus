@@ -35,7 +35,7 @@
 
 "use client";
 
-/** The tabs of the page of a category or a course: its details, the roles given there, its permissions and its settings. */
+/** The tabs of the page of a category or a course: its details, the roles given there, its permissions, its settings and what happened in it. */
 
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
@@ -47,7 +47,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import type { ScopeTab } from "./scope-tabs";
 
 /** The icon of each tab. */
-const ICONS: Readonly<Record<ScopeTab, string>> = { details: "edit_note", roles: "shield_person", permissions: "tune", settings: "settings" };
+const ICONS: Readonly<Record<ScopeTab, string>> = { details: "edit_note", roles: "shield_person", permissions: "tune", settings: "settings", activity: "history" };
 
 /** `<ScopeTabs base="/admin/courses/1" tab="roles" label="Physics" />` */
 export function ScopeTabs({ base, tab, label }: { readonly base: string; readonly tab: ScopeTab; readonly label: string }) {

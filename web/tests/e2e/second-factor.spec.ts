@@ -63,7 +63,10 @@ test("whoever must have a second factor and has none sets it up while signing in
   const role = roles.find((r) => r.template === "course_creator" && !r.second_factor_required);
   const [category] = await read<readonly { readonly scope: string }[]>(page, `/courses/campuses/${campus}/categories`);
   test.skip(!role || !category, "the campus has no role to ask for a second factor, or no category to give it in");
-  const asks = (required: boolean) => change(page, "PUT", `/access/roles/${role!.id}/second-factor`, { required });
+  const asks = async (required: boolean) => {
+    const { version } = await read<{ readonly version: number }>(page, `/access/roles/${role!.id}`);
+    await change(page, "PUT", `/access/roles/${role!.id}/second-factor`, { required }, { "If-Match": `"${version}"` });
+  };
 
   const ana = await person("Ana");
   const door = ana.page;

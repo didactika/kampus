@@ -1,5 +1,7 @@
 {
   "customise.about": "Cómo paginan sus elementos las listas del campus.",
+  "customise.apply_template.job": "Aplicar una plantilla a las páginas que alcanza",
+  "customise.changed.event": "Cambió la personalización de un lugar",
   "customise.field.edit.permission": "Rellenar campos personalizados",
   "customise.field.manage.permission": "Definir campos personalizados",
   "customise.field.view.permission": "Ver campos personalizados",
@@ -12,7 +14,9 @@
   "customise.name": "Personalización",
   "customise.package.manage.permission": "Exportar e importar la personalización",
   "customise.pages.data": "Páginas organizadas para uso propio y menciones en la personalización del campus",
+  "customise.purge.job": "Limpiar ejecuciones de reglas e importaciones antiguas",
   "customise.rule.manage.permission": "Gestionar reglas automáticas",
+  "customise.rule_failed.event": "Una regla no pudo realizar sus acciones",
   "customise.setting.default_language": "Idioma predeterminado",
   "customise.setting.languages": "Idiomas instalados",
   "customise.setting.name": "Nombre del campus",

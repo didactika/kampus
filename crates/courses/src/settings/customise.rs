@@ -38,8 +38,8 @@
 use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, FieldError};
 use kampus_module::{
-    FieldKindDeclaration, FlagDeclaration, Grid, JobFuture, PageKindDeclaration, RuleActionDeclaration,
-    RuleActionRun, RuleParameter, TermDeclaration, TermForms, ValueKind,
+    FieldKindDeclaration, FlagDeclaration, Gender, Grid, JobFuture, PageKindDeclaration,
+    RuleActionDeclaration, RuleActionRun, RuleParameter, TermDeclaration, TermForms, ValueKind,
 };
 use serde_json::Value;
 
@@ -64,11 +64,13 @@ pub const TERMS: &[TermDeclaration] = &[
                 language: "en",
                 singular: "category",
                 plural: "categories",
+                gender: None,
             },
             TermForms {
                 language: "es",
                 singular: "categoría",
                 plural: "categorías",
+                gender: Some(Gender::Feminine),
             },
         ],
     },
@@ -79,11 +81,13 @@ pub const TERMS: &[TermDeclaration] = &[
                 language: "en",
                 singular: "course",
                 plural: "courses",
+                gender: None,
             },
             TermForms {
                 language: "es",
                 singular: "curso",
                 plural: "cursos",
+                gender: Some(Gender::Masculine),
             },
         ],
     },
@@ -94,11 +98,13 @@ pub const TERMS: &[TermDeclaration] = &[
                 language: "en",
                 singular: "section",
                 plural: "sections",
+                gender: None,
             },
             TermForms {
                 language: "es",
                 singular: "sección",
                 plural: "secciones",
+                gender: Some(Gender::Feminine),
             },
         ],
     },

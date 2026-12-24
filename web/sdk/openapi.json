@@ -535,6 +535,47 @@
           }
         ]
       },
+      "Allowances": {
+        "description": "The roles a role may act on.",
+        "properties": {
+          "grant": {
+            "default": [],
+            "description": "Those it may grant.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "override": {
+            "default": [],
+            "description": "Those whose permissions it may override.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "view_as": {
+            "default": [],
+            "description": "Those it may see a scope as.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "grant",
+          "override",
+          "view_as"
+        ],
+        "type": "object"
+      },
       "AppliedGroupRule": {
         "description": "How many members a group has after its rule was applied.",
         "properties": {
@@ -564,6 +605,50 @@
         ],
         "type": "object"
       },
+      "Attempt": {
+        "description": "One execution of a job.",
+        "properties": {
+          "ended_at": {
+            "description": "When it ended.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Its error.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "description": "How it ended.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When it started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "worker": {
+            "description": "The worker that ran it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "started_at",
+          "ended_at",
+          "outcome",
+          "error"
+        ],
+        "type": "object"
+      },
       "AudienceLabel": {
         "description": "A target of an audience with what names it.",
         "properties": {
@@ -589,6 +674,92 @@
           "id",
           "label",
           "detail"
+        ],
+        "type": "object"
+      },
+      "AuditEntry": {
+        "description": "An entry of the audit log.",
+        "properties": {
+          "actor": {
+            "description": "Who did it.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "description": "Its type.",
+            "type": "string"
+          },
+          "event": {
+            "description": "The event it records.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "The entry.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "object": {
+            "description": "What it was about.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "The scope it happened in.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "What happened.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "code",
+          "scope",
+          "actor",
+          "object",
+          "summary",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AuditedType": {
+        "description": "A type of event the audit log keeps.",
+        "properties": {
+          "code": {
+            "description": "The type.",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module that declares it.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What happened, in English.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module",
+          "summary"
         ],
         "type": "object"
       },
@@ -2061,6 +2232,91 @@
         ],
         "type": "object"
       },
+      "Delivery": {
+        "description": "A delivery as operators see it.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it ran.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "code": {
+            "description": "The type of the event.",
+            "type": "string"
+          },
+          "event": {
+            "description": "The event.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last attempt; of a `done` one, why there was nothing left to do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listener": {
+            "description": "The name of the listener.",
+            "type": "string"
+          },
+          "listener_id": {
+            "description": "The listener, which names the delivery with its event.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module of the listener.",
+            "type": "string"
+          },
+          "occurred_at": {
+            "description": "When the event happened.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused": {
+            "description": "Whether it waits for its listener, which is turned off or whose module is not installed any more.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DeliveryState",
+            "description": "How it goes."
+          }
+        },
+        "required": [
+          "listener_id",
+          "module",
+          "listener",
+          "event",
+          "code",
+          "occurred_at",
+          "state",
+          "paused",
+          "attempts",
+          "last_error"
+        ],
+        "type": "object"
+      },
+      "DeliveryState": {
+        "description": "How a delivery goes.",
+        "oneOf": [
+          {
+            "const": "pending",
+            "description": "Waiting for its turn, or for its next attempt.",
+            "type": "string"
+          },
+          {
+            "const": "done",
+            "description": "The listener did its work.",
+            "type": "string"
+          },
+          {
+            "const": "dead",
+            "description": "It ran out of attempts.",
+            "type": "string"
+          }
+        ]
+      },
       "Detail": {
         "description": "A grade with the entries that made it.",
         "properties": {
@@ -2438,6 +2694,21 @@
           {
             "const": "precondition_failed",
             "description": "The resource changed since the caller read it (`If-Match`).",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "What was asked for existed and is no longer there, such as a package whose time ended.",
+            "type": "string"
+          },
+          {
+            "const": "too_large",
+            "description": "What was sent is larger than what is taken, or than the room left for it.",
+            "type": "string"
+          },
+          {
+            "const": "unsupported_type",
+            "description": "What was sent is of a type that is not taken.",
             "type": "string"
           },
           {
@@ -3192,6 +3463,26 @@
         ],
         "type": "object"
       },
+      "Gender": {
+        "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+        "oneOf": [
+          {
+            "const": "masculine",
+            "description": "Masculine, as `el curso`.",
+            "type": "string"
+          },
+          {
+            "const": "feminine",
+            "description": "Feminine, as `la categoría`.",
+            "type": "string"
+          },
+          {
+            "const": "neuter",
+            "description": "Neuter, as `das Fach`.",
+            "type": "string"
+          }
+        ]
+      },
       "Grade": {
         "description": "The current grade of a person on a record.",
         "properties": {
@@ -3860,6 +4151,13 @@
             "format": "uuid",
             "type": "string"
           },
+          "not_applicable": {
+            "description": "What of the package is left out, since the installation does not have what it needs.",
+            "items": {
+              "$ref": "#/components/schemas/NotApplicable"
+            },
+            "type": "array"
+          },
           "scope": {
             "description": "The scope it goes into.",
             "format": "uuid",
@@ -3871,6 +4169,7 @@
           "scope",
           "checksum",
           "differences",
+          "not_applicable",
           "applied_at"
         ],
         "type": "object"
@@ -4150,6 +4449,219 @@
             "type": "string"
           }
         ]
+      },
+      "Job": {
+        "description": "A job.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it started.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "available_at": {
+            "description": "When it may run.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "cancel_requested": {
+            "description": "Whether someone asked to cancel it.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was enqueued.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "description": "When it finished.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The job.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last failed attempt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_attempts": {
+            "description": "How many times it is tried before it fails.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "progress": {
+            "description": "Its progress, in percent.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "Its state."
+          },
+          "type_code": {
+            "description": "Its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "state",
+          "attempts",
+          "max_attempts",
+          "available_at",
+          "progress",
+          "cancel_requested",
+          "last_error",
+          "created_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "JobDetail": {
+        "description": "A job with its attempts.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it started.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "available_at": {
+            "description": "When it may run.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "cancel_requested": {
+            "description": "Whether someone asked to cancel it.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was enqueued.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "description": "When it finished.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The job.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "The error of its last failed attempt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_attempts": {
+            "description": "How many times it is tried before it fails.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "progress": {
+            "description": "Its progress, in percent.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "How many times it ran and how each ended, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "Its state."
+          },
+          "type_code": {
+            "description": "Its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "state",
+          "attempts",
+          "max_attempts",
+          "available_at",
+          "progress",
+          "cancel_requested",
+          "last_error",
+          "created_at",
+          "finished_at",
+          "runs"
+        ],
+        "type": "object"
+      },
+      "JobState": {
+        "description": "The state of a job.",
+        "oneOf": [
+          {
+            "const": "queued",
+            "description": "Waiting for a worker.",
+            "type": "string"
+          },
+          {
+            "const": "running",
+            "description": "Run by a worker that holds its lease.",
+            "type": "string"
+          },
+          {
+            "const": "succeeded",
+            "description": "Done.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "Ran out of attempts; its last error is kept.",
+            "type": "string"
+          },
+          {
+            "const": "cancelled",
+            "description": "Cancelled before it finished; what it finished stays.",
+            "type": "string"
+          }
+        ]
+      },
+      "JobType": {
+        "description": "A type of job the modules of the build declare.",
+        "properties": {
+          "code": {
+            "description": "The type.",
+            "type": "string"
+          },
+          "module": {
+            "description": "The module that declares it.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What it does, in English.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module",
+          "summary"
+        ],
+        "type": "object"
       },
       "Joined": {
         "description": "The outcome of enrolling oneself.",
@@ -5040,6 +5552,34 @@
         ],
         "type": "object"
       },
+      "NotApplicable": {
+        "description": "A part of a package that is left out of an import, since it needs something the installation does not have, such as\na widget or an event of a module that is not installed.",
+        "properties": {
+          "key": {
+            "description": "The customisation, as differences name it.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PackageKind",
+            "description": "The kind of the customisation it belongs to."
+          },
+          "missing": {
+            "description": "The code of what the installation does not have.",
+            "type": "string"
+          },
+          "partial": {
+            "description": "Whether only that part is left out: the rest of the customisation is taken, as a page without one of its\nwidgets.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "missing",
+          "partial"
+        ],
+        "type": "object"
+      },
       "Notification": {
         "description": "One notification to one person.",
         "properties": {
@@ -5612,6 +6152,17 @@
             "description": "The term.",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its gender, when it is another than that of the word it stands for."
+          },
           "language": {
             "description": "The language.",
             "type": "string"
@@ -5736,6 +6287,30 @@
         ],
         "type": "object"
       },
+      "PageOfAuditEntry": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfConversation": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -5791,6 +6366,54 @@
             "description": "The items of the page.",
             "items": {
               "$ref": "#/components/schemas/CourseProgress"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfDelivery": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Delivery"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfJob": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Job"
             },
             "type": "array"
           },
@@ -7524,6 +8147,21 @@
         ],
         "type": "object"
       },
+      "Retried": {
+        "description": "What is run again.",
+        "properties": {
+          "deliveries": {
+            "description": "How many deliveries.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deliveries"
+        ],
+        "type": "object"
+      },
       "Risk": {
         "description": "What a permission can expose.",
         "oneOf": [
@@ -7580,6 +8218,43 @@
         "required": [
           "role",
           "within"
+        ],
+        "type": "object"
+      },
+      "RoleDifference": {
+        "description": "A permission whose value differs between a role and its template.",
+        "properties": {
+          "permission": {
+            "description": "The permission.",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role's value, if any."
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Value"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The template's value, if any."
+          }
+        },
+        "required": [
+          "permission",
+          "role",
+          "template"
         ],
         "type": "object"
       },
@@ -7647,6 +8322,10 @@
       "RoleView": {
         "description": "A role of a campus with the value it gives each permission.",
         "properties": {
+          "allowances": {
+            "$ref": "#/components/schemas/Allowances",
+            "description": "The roles it may act on."
+          },
           "id": {
             "description": "The role.",
             "format": "uuid",
@@ -7674,6 +8353,10 @@
             "description": "Its short name, unique in its campus.",
             "type": "string"
           },
+          "standard": {
+            "description": "Whether it is the role the campus has from its template, which stays.",
+            "type": "boolean"
+          },
           "template": {
             "description": "The template it was made from.",
             "type": "string"
@@ -7699,7 +8382,9 @@
           "second_factor_required",
           "version",
           "values",
-          "protected"
+          "protected",
+          "allowances",
+          "standard"
         ],
         "type": "object"
       },
@@ -8232,6 +8917,61 @@
           "name",
           "version",
           "items"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "description": "A schedule.",
+        "properties": {
+          "cron": {
+            "description": "Its rule.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it fires.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The schedule.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_run_at": {
+            "description": "When it fired last.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_run_at": {
+            "description": "When it fires next.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "The time zone of its rule.",
+            "type": "string"
+          },
+          "type_code": {
+            "description": "The job type it enqueues.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type_code",
+          "cron",
+          "time_zone",
+          "enabled",
+          "next_run_at",
+          "last_run_at",
+          "version"
         ],
         "type": "object"
       },
@@ -9380,6 +10120,17 @@
             "description": "The term.",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The gender of the word, in a language where the words around it agree with it."
+          },
           "language": {
             "description": "The language of the forms.",
             "type": "string"
@@ -9402,6 +10153,7 @@
           "language",
           "singular",
           "plural",
+          "gender",
           "origin"
         ],
         "type": "object"
@@ -9987,6 +10739,43 @@
           }
         ]
       },
+      "Whereabouts": {
+        "description": "Where a scope is: itself or the nearest course or category above it, such as the course of an activity.",
+        "properties": {
+          "category": {
+            "description": "The category it is in, for one outside every course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course": {
+            "description": "The course it is in, for one inside a course.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of that course or category.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The scope that was asked for.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "course",
+          "category",
+          "name"
+        ],
+        "type": "object"
+      },
       "WidgetSizes": {
         "description": "The sizes a widget takes on a page kind.",
         "properties": {
@@ -10297,6 +11086,55 @@
       }
     },
     "/access/roles/{role}": {
+      "delete": {
+        "operationId": "delete_access_roles_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a role nobody holds that is not the one the campus has from its template (`If-Match` with its version)",
+        "tags": [
+          "access"
+        ]
+      },
       "get": {
         "operationId": "get_access_roles_role",
         "parameters": [
@@ -10340,6 +11178,222 @@
           }
         ],
         "summary": "A role with its values",
+        "tags": [
+          "access"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_access_roles_role",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What changes of a role; what is absent stays as it is.",
+                "properties": {
+                  "allowances": {
+                    "default": null,
+                    "description": "The roles it may act on, all of them.",
+                    "properties": {
+                      "grant": {
+                        "default": [],
+                        "description": "Those it may grant.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "override": {
+                        "default": [],
+                        "description": "Those whose permissions it may override.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "view_as": {
+                        "default": [],
+                        "description": "Those it may see a scope as.",
+                        "items": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "kinds": {
+                    "default": null,
+                    "description": "The kinds of scope where it may be granted; the grants there are stay.",
+                    "items": {
+                      "description": "The kinds of scope, in the order of the tree.",
+                      "oneOf": [
+                        {
+                          "const": "platform",
+                          "description": "The whole installation.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "tenant",
+                          "description": "One tenant of a multi-tenant installation.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "campus",
+                          "description": "One campus.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "category",
+                          "description": "A category of courses, possibly nested.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "course",
+                          "description": "A course.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "section",
+                          "description": "A section of a course, possibly nested.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "activity",
+                          "description": "An activity or material.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "widget",
+                          "description": "A widget shown in some scope.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "user",
+                          "description": "A person, hanging from their campus.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "second_factor_required": {
+                    "default": null,
+                    "description": "Whether whoever holds it must sign in with a second factor.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "short_name": {
+                    "default": null,
+                    "description": "Its short name, unique in its campus whatever its case.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "values": {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "description": "The value a role gives a permission.",
+                          "oneOf": [
+                            {
+                              "const": "allow",
+                              "description": "The role allows it.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "deny",
+                              "description": "The role does not allow it here; a lower scope may allow it again.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "forbid",
+                              "description": "No role and no lower scope may allow it.",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "default": {},
+                    "description": "The value it gives each permission named; null takes the value away, so the role does not allow it.",
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change the name of a role, where it is granted, whom it may act on, its values or its second factor, all or nothing (`If-Match` with its version)",
         "tags": [
           "access"
         ]
@@ -10447,7 +11501,65 @@
             "token": []
           }
         ],
-        "summary": "Set the value a role gives a permission; null takes it away",
+        "summary": "Set the value a role gives a permission; null takes it away (`If-Match` with the version of the role)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/roles/{role}/reset": {
+      "post": {
+        "operationId": "post_access_roles_role_reset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Give a role back the values of the latest version of its template (`If-Match` with the version its differences were read of)",
         "tags": [
           "access"
         ]
@@ -10525,7 +11637,59 @@
             "token": []
           }
         ],
-        "summary": "Whether whoever holds a role must sign in with a second factor",
+        "summary": "Whether whoever holds a role must sign in with a second factor (`If-Match` with the version of the role)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/roles/{role}/template-differences": {
+      "get": {
+        "operationId": "get_access_roles_role_template_differences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleDifference"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a role gives that the latest version of its template does not, and the other way round, with the version of the role in `ETag`",
         "tags": [
           "access"
         ]
@@ -10710,6 +11874,15 @@
               "schema": {
                 "description": "A role to grant.",
                 "properties": {
+                  "from": {
+                    "default": null,
+                    "description": "From when it counts; from now when absent, and from when it did for who holds it already.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "principal": {
                     "description": "Who receives it.",
                     "format": "uuid",
@@ -10770,7 +11943,7 @@
             "token": []
           }
         ],
-        "summary": "Grant a role to a principal in a scope",
+        "summary": "Grant a role to a principal in a scope; whoever holds it there already keeps their grant, with the period this one says (200)",
         "tags": [
           "access"
         ]
@@ -10931,7 +12104,7 @@
             "token": []
           }
         ],
-        "summary": "Override the value of a permission for a role in a scope and below; null takes the override away",
+        "summary": "Override the value of a permission for a role in a scope and below; null takes the override away (`If-Match` with the version of the override, 0 when there is none)",
         "tags": [
           "access"
         ]
@@ -20357,6 +21530,49 @@
         ]
       }
     },
+    "/courses/whereabouts": {
+      "get": {
+        "operationId": "get_courses_whereabouts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Whereabouts"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The course or the category each of some scopes is in, of those the caller sees (query `scopes`, separated by commas, at most 200)",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
     "/courses/{kind}/{id}/references": {
       "get": {
         "operationId": "get_courses_kind_id_references",
@@ -21733,6 +22949,70 @@
       }
     },
     "/customise/scopes/{scope}/flags/{code}": {
+      "delete": {
+        "operationId": "delete_customise_scopes_scope_flags_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flag"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take back the value a scope gave a feature, so it is the one above gives",
+        "tags": [
+          "customise"
+        ]
+      },
       "get": {
         "operationId": "get_customise_scopes_scope_flags_code",
         "parameters": [
@@ -22413,6 +23693,34 @@
                         "code": {
                           "description": "The term.",
                           "type": "string"
+                        },
+                        "gender": {
+                          "anyOf": [
+                            {
+                              "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+                              "oneOf": [
+                                {
+                                  "const": "masculine",
+                                  "description": "Masculine, as `el curso`.",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "feminine",
+                                  "description": "Feminine, as `la categoría`.",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "neuter",
+                                  "description": "Neuter, as `das Fach`.",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Its gender, when it is another than that of the word it stands for."
                         },
                         "language": {
                           "description": "The language.",
@@ -23890,6 +25198,35 @@
               "schema": {
                 "description": "The word a scope gives a term.",
                 "properties": {
+                  "gender": {
+                    "anyOf": [
+                      {
+                        "description": "The grammatical gender of a word, for the languages where the words around it agree with it.",
+                        "oneOf": [
+                          {
+                            "const": "masculine",
+                            "description": "Masculine, as `el curso`.",
+                            "type": "string"
+                          },
+                          {
+                            "const": "feminine",
+                            "description": "Feminine, as `la categoría`.",
+                            "type": "string"
+                          },
+                          {
+                            "const": "neuter",
+                            "description": "Neuter, as `das Fach`.",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Its gender, in a language where the words around it agree with it; that of the declared word when it is not said."
+                  },
                   "language": {
                     "default": "en",
                     "description": "The language.",
@@ -26632,6 +27969,263 @@
         "summary": "The requests of the caller that wait for a decision",
         "tags": [
           "enrol"
+        ]
+      }
+    },
+    "/events/deliveries": {
+      "get": {
+        "operationId": "get_events_deliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfDelivery"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The deliveries of the installation in a state (query `state`, `dead` when not given), the newest event first, a page at a time (query `limit`, `after`)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/deliveries/retry": {
+      "post": {
+        "operationId": "post_events_deliveries_retry",
+        "parameters": [
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retried"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run every dead delivery again",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/deliveries/{listener}/{event}/retry": {
+      "post": {
+        "operationId": "post_events_deliveries_listener_event_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listener",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retried"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Run the dead delivery of an event to a listener again",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/scopes/{scope}/audit": {
+      "get": {
+        "operationId": "get_events_scopes_scope_audit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfAuditEntry"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/events/scopes/{scope}/audited-types": {
+      "get": {
+        "operationId": "get_events_scopes_scope_audited_types",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditedType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The types of events the audit log keeps",
+        "tags": [
+          "events"
         ]
       }
     },
@@ -38791,6 +40385,450 @@
         ]
       }
     },
+    "/tasks/job-types": {
+      "get": {
+        "operationId": "get_tasks_job_types",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The types of jobs of the installation",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs": {
+      "get": {
+        "operationId": "get_tasks_jobs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfJob"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The background work of the installation, newest first, a page at a time (query `type`, `state`, `limit`, `after`)",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}": {
+      "get": {
+        "operationId": "get_tasks_jobs_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A job with its attempts, oldest first",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}/cancel": {
+      "post": {
+        "operationId": "post_tasks_jobs_job_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Cancel a job: one that waits at once, and one that runs at its next step",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/jobs/{job}/retry": {
+      "post": {
+        "operationId": "post_tasks_jobs_job_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Do a failed job again",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules": {
+      "get": {
+        "operationId": "get_tasks_schedules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Schedule"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "When what repeats is done, with its last and next time",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules/{schedule}": {
+      "patch": {
+        "operationId": "patch_tasks_schedules_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "What changes of a schedule; what is not given stays.",
+                "properties": {
+                  "cron": {
+                    "default": null,
+                    "description": "When the job is done: minute, hour, day of the month, month and day of the week, as in cron.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "enabled": {
+                    "default": null,
+                    "description": "Whether it is done at all.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "time_zone": {
+                    "default": null,
+                    "description": "The time zone those are read in, such as `Europe/Madrid`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change when a job is done, or stop doing it; `If-Match` carries its version",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/tasks/schedules/{schedule}/run": {
+      "post": {
+        "operationId": "post_tasks_schedules_schedule_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Do the job of a schedule now",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/users/accounts/{id}/picture": {
       "delete": {
         "operationId": "delete_users_accounts_id_picture",
@@ -40343,6 +42381,14 @@
     }
   ],
   "tags": [
+    {
+      "description": "Events with their outbox, listeners and the audit log",
+      "name": "events"
+    },
+    {
+      "description": "Durable job queue and schedules",
+      "name": "tasks"
+    },
     {
       "description": "Scopes, principals, roles, grants, overrides and permission checks",
       "name": "access"

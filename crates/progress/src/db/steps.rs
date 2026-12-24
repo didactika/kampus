@@ -299,6 +299,17 @@ create unique index \"rule_course_module_id_kind_code_key\" on {schema}.\"rule\"
             }),
         ],
     },
+    Step {
+        sequence: 6,
+        name: "a role that approves a course is not deleted",
+        revert: &[],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "alter table {schema}.\"criterion_role_approval\" drop constraint \"criterion_role_approval_role_id_fkey\",
+    add constraint \"criterion_role_approval_role_id_fkey\" foreign key (\"role_id\") references {schema:access}.\"role\" (\"id\") on delete restrict;",
+            reason: "the neutral schema cannot change what a foreign key does when the row it points to is deleted",
+        }],
+    },
 ];
 
 /// The kinds of a criterion of a course.

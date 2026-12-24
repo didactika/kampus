@@ -46,6 +46,7 @@ publish.workspace = true
 kind = "module"
 
 [dependencies]
+async-trait.workspace = true
 kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true

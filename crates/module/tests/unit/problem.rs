@@ -36,7 +36,7 @@
 
 use axum::http::StatusCode;
 use axum::http::header::RETRY_AFTER;
-use kampus_common::{Error, ErrorKind};
+use kampus_common::{Error, ErrorKind, FieldError};
 use kampus_module::http::{problem, problem_as};
 
 #[test]
@@ -47,6 +47,45 @@ fn a_rate_limit_says_when_to_try_again() {
     assert_eq!(answer.headers()[RETRY_AFTER], "42");
     let other = problem(&Error::conflict("testing.taken").with_param("retry_after", "42"));
     assert!(!other.headers().contains_key(RETRY_AFTER));
+}
+
+#[tokio::test]
+async fn what_the_database_refused_is_told_without_its_names() {
+    for (refused, status, code) in [
+        (
+            Error::conflict("db.unique_violation").with_param("constraint", "kmp_access.role_key"),
+            StatusCode::CONFLICT,
+            "module.already_exists",
+        ),
+        (
+            Error::conflict("db.foreign_key_violation").with_param("constraint", "grant_role_id_fkey"),
+            StatusCode::CONFLICT,
+            "module.in_use",
+        ),
+        (
+            Error::validation(
+                "db.check_violation",
+                vec![FieldError::new("grant_period_check", "check")],
+            ),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "module.value_invalid",
+        ),
+        (
+            Error::unavailable("db.query").with_param("sqlstate", "42P01"),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "module.unavailable",
+        ),
+    ] {
+        let answer = problem(&refused);
+        assert_eq!(answer.status(), status);
+        let body = axum::body::to_bytes(answer.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let told: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(told["code"], code);
+        assert_eq!(told["params"], serde_json::json!({}));
+        assert_eq!(told["fields"], serde_json::json!([]));
+    }
 }
 
 #[test]

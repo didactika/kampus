@@ -40,15 +40,16 @@ Audit entries are written in the change's transaction and never altered; reports
 
 ## Postconditions
 
-- Success: the entries matching the filters, visible to the actor, are shown or exported.
+- Success: the entries matching the filters, visible to the actor, are shown.
 - Failure: nothing is shown.
 
 ## Main flow
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Filters by scope, person, object and dates | Returns a page of entries visible to the actor (RN-144) |
-| 2 | Exports the range | Queues an export job and notifies when ready |
+| 1 | Filters by scope, person, object, type of event and dates | Returns a page of entries visible to the actor, the newest first (RN-144) |
+
+The export of a range comes with the reports (phase D), whose exports it shares.
 
 ## Alternative flows
 

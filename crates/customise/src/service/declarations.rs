@@ -61,7 +61,7 @@ impl Customise {
                 let forms: Vec<_> = term
                     .forms
                     .iter()
-                    .map(|f| json!({ "language": f.language, "singular": f.singular, "plural": f.plural }))
+                    .map(|f| json!({ "language": f.language, "singular": f.singular, "plural": f.plural, "gender": f.gender }))
                     .collect();
                 sqlx::query(sql(format!(
                     "insert into {} (code, module, forms) values ($1, $2, $3)

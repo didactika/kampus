@@ -32,14 +32,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The permissions tasks declares: none yet. Jobs and schedules are managed by the operator on the command
-//! line; their API, with its permissions, arrives with the API module.
+//! The permissions tasks declares: one, over the background work of the installation, which every campus of it shares.
 
-use kampus_module::PermissionDeclaration;
+use kampus_module::{PermissionDeclaration, PermissionKind, Risk, ScopeKind};
 
 pub mod templates;
 
 pub use templates::TEMPLATES;
 
+/// See the background work, have a failure done again, stop it and change when it is done.
+pub const JOB_MANAGE: &str = "tasks.job.manage";
+
 /// The permissions of this module.
-pub const PERMISSIONS: &[PermissionDeclaration] = &[];
+pub const PERMISSIONS: &[PermissionDeclaration] = &[PermissionDeclaration {
+    code: JOB_MANAGE,
+    kind: PermissionKind::Write,
+    risks: &[Risk::Configuration],
+    lowest_kind: ScopeKind::Campus,
+}];

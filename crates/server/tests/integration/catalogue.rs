@@ -221,7 +221,7 @@ impl Site {
                     self.roles[role]
                 ),
                 Some(admin),
-                &[],
+                &[("if-match", "\"0\"")],
                 Some(json!({ "value": value })),
             )
             .await;

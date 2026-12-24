@@ -81,6 +81,8 @@ export interface CourseBuilderProps {
   /** The groups and the grade records of the course, for the conditions that refer to them. */
   readonly groups: readonly { readonly id: string; readonly name: string }[];
   readonly records: readonly { readonly id: string; readonly title: string }[];
+  /** Whether the person may change what a role may do in a section or an activity, and so is offered it. */
+  readonly governs?: boolean;
 }
 
 /** How deep a section is, from the top of the course. */
@@ -95,7 +97,7 @@ function depthOf(section: Section, all: readonly Section[]): number {
 }
 
 /** `<CourseBuilder course={course} sections={sections} modules={modules} types={types} bin={bin} />` */
-export function CourseBuilder({ course, sections, modules, types, bin, groups, records }: CourseBuilderProps) {
+export function CourseBuilder({ course, sections, modules, types, bin, groups, records, governs = false }: CourseBuilderProps) {
   const { t, relative } = useI18n();
   const router = useRouter();
   const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("builder.failed") });
@@ -112,6 +114,9 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
   const moduleById = (id: string) => Object.values(modules).flat().find((m) => m.id === id);
   const refer = { modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records };
   const siblings = (section: Section) => sections.filter((s) => s.parent === section.parent);
+
+  /** The page of the permissions of a section or an activity. */
+  const permissionsOf = (item: string) => `/courses/${course.id}/content/permissions/${item}`;
 
   const act = (change: () => Promise<unknown>, done: string) => run(change, { done });
 
@@ -260,6 +265,11 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
                   >
                     {t("builder.section.sub")}
                   </Button>
+                  {governs ? (
+                    <Button variant="text" size="small" icon="shield_person" href={permissionsOf(section.id)}>
+                      {t("builder.permissions")}
+                    </Button>
+                  ) : null}
                   <Button variant="text" size="small" tone="danger" icon="delete" onClick={() => setRemoving(section)}>
                     {t("builder.delete")}
                   </Button>
@@ -280,6 +290,7 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
                         onDelete={() => void act(() => deleteModule(module), t("builder.binned"))}
                         onUp={index > 0 ? () => void act(() => moveModule(module, section.id, { at: "before", sibling: own[index - 1]!.id }), t("builder.moved")) : undefined}
                         onDown={index < own.length - 1 ? () => void act(() => moveModule(module, section.id, { at: "after", sibling: own[index + 1]!.id }), t("builder.moved")) : undefined}
+                        permissions={governs ? permissionsOf(module.id) : undefined}
                         onDropBefore={dropBefore(module)}
                       />
                     ))}

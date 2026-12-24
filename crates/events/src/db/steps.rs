@@ -231,4 +231,26 @@ create trigger \"audit_entry_append_only\" before update or delete on {schema}.\
             reason: "the neutral schema has no partial index: a claim looks only at the deliveries that wait, among those of an object kept for their retention",
         }],
     },
+    Step {
+        sequence: 3,
+        name: "the audit log read from the newest entry",
+        revert: &[],
+        action: None,
+        changes: &[
+            Change::AddIndex {
+                table: "audit_entry",
+                index: Index {
+                    columns: &["at", "id"],
+                    unique: false,
+                },
+            },
+            Change::AddIndex {
+                table: "audit_entry",
+                index: Index {
+                    columns: &["campus", "at"],
+                    unique: false,
+                },
+            },
+        ],
+    },
 ];

@@ -38,6 +38,7 @@
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
+use kampus_module::Gender;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
@@ -45,7 +46,8 @@ use super::export::checksum;
 use super::menu::flatten;
 use super::principal;
 use super::theme::checked;
-use crate::model::package::{Difference, Import, ImportId, Package, PackageField, PackageKind};
+use crate::model::package::{Difference, Import, ImportId, Package, PackageField, PackageFile, PackageKind};
+use crate::permissions::PACKAGE_MANAGE;
 use crate::{Customise, FieldVisibility, sql};
 
 /// Every kind a package holds, in the order they are compared and applied.
@@ -124,30 +126,45 @@ fn differences(package: &Package, current: &Package) -> Vec<Difference> {
 impl Customise {
     /// Reads a package for a scope: validates it against what the scope may set and keeps it with its
     /// differences, to be applied later; needs `customise.package.manage` and the permission of every kind
-    /// it holds there.
+    /// it holds there. What needs something the installation does not have is left out, and told.
     ///
     /// # Errors
     ///
     /// `permission_denied` without a permission, `validation` (`customise.package_invalid`) naming every
-    /// item that is not declared, does not fit, or is locked above.
-    pub async fn preview_import(&self, actor: &Actor, scope: ScopeId, package: Package) -> Result<Import> {
-        let problems = self.package_problems(actor, scope, &package).await?;
+    /// item that does not fit or is locked above, where the file has it.
+    pub async fn preview_import(
+        &self,
+        actor: &Actor,
+        scope: ScopeId,
+        file: impl Into<PackageFile>,
+    ) -> Result<Import> {
+        let file = file.into();
+        self.access.require(actor, PACKAGE_MANAGE, scope).await?;
+        let written = checksum(&file.package);
+        let parts = self.applicable(file).await?;
+        let problems = self.package_problems(actor, scope, &parts.package).await?;
         if !problems.is_empty() {
-            return Err(Error::validation("customise.package_invalid", problems));
+            return Err(Error::validation(
+                "customise.package_invalid",
+                parts.in_the_file(problems),
+            ));
         }
+        let package = parts.package;
         let current = self.set_in(scope, KINDS).await?;
         let found = differences(&package, &current);
         let id = ImportId::generate();
         sqlx::query(sql(format!(
-            "insert into {} (id, scope_id, actor, checksum, package, differences) values ($1, $2, $3, $4, $5, $6)",
+            "insert into {} (id, scope_id, actor, checksum, package, differences, not_applicable)
+             values ($1, $2, $3, $4, $5, $6, $7)",
             self.table("package_import")
         )))
         .bind(id.as_uuid())
         .bind(scope.as_uuid())
         .bind(principal(actor))
-        .bind(checksum(&package))
+        .bind(written)
         .bind(json!(package))
         .bind(json!(found))
+        .bind(json!(parts.not_applicable))
         .execute(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
@@ -161,7 +178,7 @@ impl Customise {
     /// `not_found` (`customise.import_not_found`) for an unknown import.
     pub async fn import(&self, id: ImportId) -> Result<Import> {
         let row = sqlx::query(sql(format!(
-            "select scope_id, checksum, differences, applied_at from {} where id = $1",
+            "select scope_id, checksum, differences, not_applicable, applied_at from {} where id = $1",
             self.table("package_import")
         )))
         .bind(id.as_uuid())
@@ -174,6 +191,10 @@ impl Customise {
             scope: ScopeId::from_uuid(row.get("scope_id")),
             checksum: row.get("checksum"),
             differences: serde_json::from_value(row.get("differences")).unwrap_or_default(),
+            not_applicable: row
+                .get::<Option<Value>, _>("not_applicable")
+                .and_then(|v| serde_json::from_value(v).ok())
+                .unwrap_or_default(),
             applied_at: row
                 .get::<Option<time::OffsetDateTime>, _>("applied_at")
                 .map(Timestamp::from_offset_date_time),
@@ -251,9 +272,9 @@ impl Customise {
     ) -> Result<()> {
         for term in &package.terms {
             sqlx::query(sql(format!(
-                "insert into {t} (term_code, scope_id, language_code, singular, plural, locked) values ($1, $2, $3, $4, $5, $6)
+                "insert into {t} (term_code, scope_id, language_code, singular, plural, locked, gender) values ($1, $2, $3, $4, $5, $6, $7)
                  on conflict (term_code, scope_id, language_code) do update set singular = excluded.singular,
-                 plural = excluded.plural, locked = excluded.locked, version = {t}.version + 1",
+                 plural = excluded.plural, locked = excluded.locked, gender = excluded.gender, version = {t}.version + 1",
                 t = self.table("term_override")
             )))
             .bind(&term.code)
@@ -262,6 +283,7 @@ impl Customise {
             .bind(term.singular.trim())
             .bind(term.plural.trim())
             .bind(term.locked)
+            .bind(term.gender.map(Gender::as_str))
             .execute(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;

@@ -33,40 +33,34 @@
 // ------------------------------------------------------------------------------
 
 
-/** What the tabs of a category or a course read on the server: the roles given there, its permissions and its settings. */
+/** What the tabs of a category or a course read on the server: the roles given there, its permissions, its settings and what happened in it. */
 
 import { optional } from "../../../api/server";
-import type { GrantView, Me, PermissionInfo, RoleView, ScopeSetting } from "../../../api/types";
+import type { GrantView, Me, RoleView, ScopeSetting } from "../../../api/types";
 import INSTALLED from "../../../plugins/installed.generated.json";
 import { accountsById, NOBODY } from "../people/by-id";
-import type { OverrideView } from "../roles/ScopeOverrides";
+import { overridesData, type OverridesData } from "../roles/overrides-data";
+import { type Asked, logData, type LogData } from "../system/log-data";
 import type { ScopeTab } from "./scope-tabs";
 
 /** The data of a tab other than the details. */
-export interface ScopeData {
-  readonly roles: readonly RoleView[];
+export interface ScopeData extends OverridesData {
   readonly grants: readonly GrantView[];
   readonly people: Readonly<Record<string, Me>>;
-  readonly overrides: readonly OverrideView[];
-  readonly permissions: readonly PermissionInfo[];
   readonly settings: readonly ScopeSetting[];
   readonly installed: Readonly<Record<string, readonly string[]>>;
+  /** What happened in it, or nothing for whoever may not read it. */
+  readonly log: LogData | null;
 }
 
-/** `await scopeData(campus, course, "roles")`: only what the tab shows is read. */
-export async function scopeData(campus: string, scope: string, tab: ScopeTab): Promise<ScopeData> {
-  const none: ScopeData = { roles: [], grants: [], people: {}, overrides: [], permissions: [], settings: [], installed: {} };
+/** `await scopeData(campus, course.scope, "course", "roles", asked)`: only what the tab shows is read, and of what happened only what is asked in the address. */
+export async function scopeData(campus: string, scope: string, kind: "category" | "course", tab: ScopeTab, asked: Asked): Promise<ScopeData> {
+  const none: ScopeData = { roles: [], grants: [], people: {}, overrides: [], permissions: [], settings: [], installed: {}, log: null };
   if (tab === "settings") {
     return { ...none, settings: await optional<ScopeSetting[]>(`/settings/scopes/${scope}`, []), installed: INSTALLED };
   }
-  if (tab === "permissions") {
-    const [roles, overrides, permissions] = await Promise.all([
-      optional<RoleView[]>(`/access/scopes/${campus}/roles`, []),
-      optional<OverrideView[]>(`/access/scopes/${scope}/overrides`, []),
-      optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
-    ]);
-    return { ...none, roles, overrides, permissions };
-  }
+  if (tab === "activity") return { ...none, log: await logData(campus, scope, asked) };
+  if (tab === "permissions") return { ...none, ...(await overridesData(scope, kind)) };
   if (tab === "roles") {
     const [roles, grants] = await Promise.all([optional<RoleView[]>(`/access/scopes/${campus}/roles`, []), optional<GrantView[]>(`/access/scopes/${scope}/grants`, [])]);
     const people = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));

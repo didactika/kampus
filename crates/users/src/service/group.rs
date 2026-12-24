@@ -48,6 +48,18 @@ use crate::permissions::GROUP_MANAGE;
 use crate::{GroupId, GroupKind, GroupRule, GroupSummary, Member, Origin, SystemGroup, Users, sql};
 use kampus_db::references::ExternalReference;
 
+/// Somebody to add who is no account answered as a wrong field.
+fn member_unknown(error: Error) -> Error {
+    if error.code() == "db.foreign_key_violation" {
+        Error::validation(
+            "users.group_member_unknown",
+            vec![FieldError::new("account", "exists")],
+        )
+    } else {
+        error
+    }
+}
+
 /// A system group from its row.
 fn group_of(row: &PgRow) -> Result<SystemGroup> {
     let kind = match row.get::<Option<serde_json::Value>, _>("rule") {
@@ -220,11 +232,13 @@ impl Users {
         self.insert_members(group.id, &[account], Origin::Manual).await
     }
 
-    /// Removes the membership a person added by hand; memberships of a rule or a sync stay.
+    /// Removes the membership a person added by hand; those of a rule or of a system that keeps the group stay with
+    /// what makes them.
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `users.system_group.manage` in the group's scope.
+    /// `permission_denied` without `users.system_group.manage` in the group's scope, `conflict`
+    /// (`users.group_member_owned`, with its `origin`) when the person is in the group only through one of those.
     pub async fn remove_member(&self, actor: &Actor, group: GroupId, account: AccountId) -> Result<()> {
         let group = self.managed(actor, group).await?;
         let mut tx = self.db.begin().await?;
@@ -240,6 +254,19 @@ impl Users {
         .rows_affected();
         if removed > 0 {
             self.members_changed_in(&mut tx, group.id).await?;
+        } else {
+            let owner: Option<String> = sqlx::query_scalar(sql(format!(
+                "select origin from {} where group_id = $1 and account_id = $2 order by origin limit 1",
+                self.table("system_group_member")
+            )))
+            .bind(group.id.as_uuid())
+            .bind(account.as_uuid())
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+            if let Some(origin) = owner {
+                return Err(Error::conflict("users.group_member_owned").with_param("origin", origin));
+            }
         }
         tx.commit().await.map_err(kampus_db::classify)
     }
@@ -360,7 +387,8 @@ impl Users {
         .bind(&wanted)
         .execute(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
+        .map_err(kampus_db::classify)
+        .map_err(member_unknown)?;
         self.members_changed_in(&mut tx, group).await?;
         tx.commit().await.map_err(kampus_db::classify)
     }
@@ -378,7 +406,8 @@ impl Users {
         .bind(&ids)
         .execute(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?
+        .map_err(kampus_db::classify)
+        .map_err(member_unknown)?
         .rows_affected();
         if added > 0 {
             self.members_changed_in(&mut tx, group).await?;

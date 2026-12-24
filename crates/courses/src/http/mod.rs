@@ -43,6 +43,7 @@ mod groups;
 mod references;
 mod saved_searches;
 mod sections;
+mod whereabouts;
 
 use crate::Courses;
 use axum::Router;
@@ -63,6 +64,7 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
     groups::OPERATIONS,
     references::OPERATIONS,
     saved_searches::OPERATIONS,
+    whereabouts::OPERATIONS,
 ];
 
 /// The routes of courses.
@@ -81,6 +83,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .merge(groups::routes())
         .merge(references::routes())
         .merge(saved_searches::routes())
+        .merge(whereabouts::routes())
         .with_state(shared)
 }
 

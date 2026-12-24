@@ -34,13 +34,13 @@
 
 //! The names of some courses, and of the courses and categories behind some scopes.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use kampus_access::{Acting, Actor, ScopeId};
 use kampus_common::{Error, Result};
 use sqlx::Row;
 
-use crate::{CategoryId, CourseId, Courses, Named, NamedPlace, sql};
+use crate::{CategoryId, CourseId, Courses, Named, NamedPlace, Whereabouts, sql};
 
 impl Courses {
     /// The courses and the categories among some scopes, each with its name; a scope that is neither is left
@@ -119,5 +119,44 @@ impl Courses {
         } else {
             Err(unknown())
         }
+    }
+
+    /// Where each of some scopes is: the course or the category it is, or the nearest one above it. A scope that is in
+    /// none, or in one the actor does not see, is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn whereabouts(&self, actor: &Actor, scopes: &[ScopeId]) -> Result<Vec<Whereabouts>> {
+        if scopes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let paths = {
+            let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+            self.access.paths_in(&mut conn, scopes).await?
+        };
+        let above: BTreeSet<ScopeId> = paths.values().flatten().map(|s| s.id).collect();
+        let above: Vec<ScopeId> = above.into_iter().collect();
+        let places: HashMap<ScopeId, Named> = self
+            .named(&above)
+            .await?
+            .into_iter()
+            .map(|place| (place.scope, place))
+            .collect();
+        let known: Vec<ScopeId> = places.keys().copied().collect();
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        let seen = self.seen_among_in(&mut conn, actor, &known).await?;
+        Ok(paths
+            .iter()
+            .filter_map(|(scope, path)| {
+                let place = path.iter().find_map(|above| places.get(&above.id))?;
+                seen.contains(&place.scope).then(|| Whereabouts {
+                    scope: *scope,
+                    course: place.course,
+                    category: place.category,
+                    name: place.name.clone(),
+                })
+            })
+            .collect())
     }
 }

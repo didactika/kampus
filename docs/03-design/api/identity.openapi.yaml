@@ -121,7 +121,7 @@ paths:
     get: { summary: Members with their origin, responses: { '200': { description: Members } } }
   /api/v1/users/system-groups/{group_id}/members/{account_id}:
     put: { summary: Add a member by hand, responses: { '204': { description: Added } } }
-    delete: { summary: 'Remove a member added by hand; other origins keep theirs', responses: { '204': { description: Removed } } }
+    delete: { summary: 'Remove a member added by hand; other origins keep theirs', responses: { '204': { description: Removed }, '409': { description: 'The rule or another system put the person in the group, and it alone takes them out (users.group_member_owned, with the origin)' } } }
   /api/v1/users/system-groups/{group_id}/apply-rule:
     post: { summary: 'Apply the rule: add who matches, remove who no longer does', responses: { '200': { description: Members after the rule } } }
   /api/v1/identity/accounts/{account_id}/references:

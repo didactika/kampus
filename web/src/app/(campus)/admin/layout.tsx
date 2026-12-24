@@ -39,11 +39,16 @@ import type { ReactNode } from "react";
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminFrame } from "../../../features/admin/AdminFrame";
+import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 
 /** The frame of every page of the administration. */
 export default async function AdminLayout({ children }: { readonly children: ReactNode }) {
   const campus = (await signedInAccount()).campus;
-  const settings = await optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []);
-  return <AdminFrame settings={settings}>{children}</AdminFrame>;
+  const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
+  return (
+    <AdminFrame settings={settings} can={[...can]}>
+      {children}
+    </AdminFrame>
+  );
 }

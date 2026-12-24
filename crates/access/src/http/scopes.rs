@@ -36,13 +36,14 @@
 //! principal may or may not do something there.
 
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, put};
 use axum::{Extension, Json, Router};
 use kampus_common::Timestamp;
 use kampus_module::Operation;
-use kampus_module::http::{ApiResult, Body, Identified, id};
+use kampus_module::http::{ApiResult, Body, Identified, id, if_match, with_etag};
 use serde::Deserialize;
 
 use super::Shared;
@@ -58,7 +59,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
         "The roles granted in a scope itself, newest first, a thousand at most (query `role`, `limit`, `after`)",
     )
     .returns::<Vec<GrantView>>(),
-    Operation::post("/scopes/{scope}/grants", "Grant a role to a principal in a scope")
+    Operation::post("/scopes/{scope}/grants", "Grant a role to a principal in a scope; whoever holds it there already keeps their grant, with the period this one says (200)")
         .body::<NewGrant>()
         .creates::<Identified<GrantId>>(),
     Operation::delete("/grants/{grant}", "Take a grant back").no_content(),
@@ -74,7 +75,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
     .returns::<Vec<OverrideView>>(),
     Operation::put(
         "/scopes/{scope}/overrides/{role}/{permission}",
-        "Override the value of a permission for a role in a scope and below; null takes the override away",
+        "Override the value of a permission for a role in a scope and below; null takes the override away (`If-Match` with the version of the override, 0 when there is none)",
     )
     .body::<OverrideValue>()
     .no_content(),
@@ -109,6 +110,9 @@ struct NewGrant {
     role: RoleId,
     /// Who receives it.
     principal: PrincipalId,
+    /// From when it counts; from now when absent, and from when it did for who holds it already.
+    #[serde(default)]
+    from: Option<Timestamp>,
     /// Until when it counts; for good when absent.
     #[serde(default)]
     until: Option<Timestamp>,
@@ -141,7 +145,7 @@ async fn grants(
     Ok(Json(shared.access()?.grants_in(&acting, id(&scope)?, &filter).await?).into_response())
 }
 
-/// Grants a role in a scope.
+/// Grants a role in a scope: 201 for a new grant, 200 for the one there was, with the period the request says.
 async fn grant(
     State(shared): State<Shared>,
     Extension(acting): Extension<Acting>,
@@ -152,9 +156,14 @@ async fn grant(
     let access = shared.access()?;
     let actor = access.acting(&acting, GRANT_CREATE, scope).await?;
     let grant = access
-        .grant(actor, body.role, scope, body.principal, body.until)
+        .give(actor, body.role, scope, body.principal, (body.from, body.until))
         .await?;
-    Ok((StatusCode::CREATED, Json(Identified { id: grant })).into_response())
+    let status = if grant.created {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    Ok((status, Json(Identified { id: grant.id })).into_response())
 }
 
 /// Takes a grant back.
@@ -181,20 +190,22 @@ async fn overrides(
     Ok(Json(shared.access()?.overrides_in(&acting, id(&scope)?).await?).into_response())
 }
 
-/// Overrides the value of a permission for a role in a scope.
+/// Overrides the value of a permission for a role in a scope, and answers the version it leaves.
 async fn set_override(
     State(shared): State<Shared>,
     Extension(acting): Extension<Acting>,
     Path((scope, role, permission)): Path<(String, String, String)>,
+    headers: HeaderMap,
     Body(body): Body<OverrideValue>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Response> {
     let scope: ScopeId = id(&scope)?;
+    let expected = Some(if_match(&headers)?);
     let access = shared.access()?;
     let actor = access.acting(&acting, OVERRIDE_UPDATE, scope).await?;
-    access
-        .set_override(actor, scope, id(&role)?, &permission, body.value)
+    let version = access
+        .change_override(actor, scope, id(&role)?, &permission, expected, body.value)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(with_etag(StatusCode::NO_CONTENT, version))
 }
 
 /// Explains a check.

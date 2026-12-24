@@ -243,3 +243,64 @@ fn every_data_category_is_named_after_its_module_and_told_in_each_language() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+#[test]
+fn every_event_and_every_job_is_told_in_each_language() {
+    use kampus_server::wiring::registry::MODULES;
+    let mut problems = Vec::new();
+    for module in MODULES {
+        let keys: Vec<String> = module
+            .events
+            .iter()
+            .map(|e| format!("{}.event", e.code))
+            .chain(module.jobs.iter().map(|j| format!("{}.job", j.code)))
+            .collect();
+        for language in languages(module) {
+            let path = folder(module.name).join(format!("web/strings/{language}.json"));
+            let texts: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
+                    .unwrap();
+            for key in keys.iter().filter(|key| !texts.contains_key(*key)) {
+                problems.push(format!("{key} has no text in {}", path.display()));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn every_word_a_campus_renames_is_in_the_texts_of_its_module_as_it_is_declared() {
+    use kampus_server::wiring::registry::MODULES;
+    let mut problems = Vec::new();
+    for module in MODULES {
+        for (term, forms) in module
+            .terms
+            .iter()
+            .flat_map(|term| term.forms.iter().map(move |forms| (term, forms)))
+        {
+            let path = folder(module.name).join(format!("web/strings/{}.json", forms.language));
+            let texts: std::collections::BTreeMap<String, String> =
+                serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| "{}".to_owned()))
+                    .unwrap();
+            let told = |part: &str| {
+                texts
+                    .get(&format!("{}.term.{part}", term.code))
+                    .map(String::as_str)
+            };
+            let expected = [
+                ("one", Some(forms.singular)),
+                ("many", Some(forms.plural)),
+                ("gender", forms.gender.map(kampus_module::Gender::as_str)),
+            ];
+            for (part, word) in expected.into_iter().filter(|(part, word)| told(part) != *word) {
+                problems.push(format!(
+                    "{}.term.{part} is {:?} in {}, and {word:?} in its declaration",
+                    term.code,
+                    told(part),
+                    path.display()
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

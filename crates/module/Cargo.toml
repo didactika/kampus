@@ -46,6 +46,7 @@ publish.workspace = true
 kind = "foundation"
 
 [dependencies]
+async-trait.workspace = true
 kampus-common.workspace = true
 kampus-db.workspace = true
 axum.workspace = true

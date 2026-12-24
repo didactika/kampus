@@ -33,8 +33,8 @@
 // ------------------------------------------------------------------------------
 
 /**
- * The document of every page: its language and direction, the fonts of the theme served by Kampus itself, the
- * scheme chosen before the first paint, and the theme of the campus of the person.
+ * The document of every page: the language of the person and its direction, the fonts of the theme served by Kampus
+ * itself, the scheme chosen before the first paint, and the theme of the campus of the person.
  */
 
 import "@fontsource-variable/inter/index.css";
@@ -47,12 +47,12 @@ import type { ReactNode } from "react";
 
 import { currentAccount } from "../features/session/current-account";
 import { Providers } from "../features/shell/Providers";
-import { requestI18n } from "../i18n/server";
+import { frameI18n } from "../i18n/server";
 import { scopeTheme } from "../theme/scope-theme";
 
 /** The title of every page, after the name of the application in the language of the request, and the icon. */
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await requestI18n();
+  const { t } = await frameI18n();
   const name = t("app.name");
   return { title: { default: name, template: `%s · ${name}` }, icons: { icon: "/kampus-icon.svg" } };
 }
@@ -61,7 +61,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 /** The root of every page. */
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
-  const [{ language, languages, direction, timeZone }, account, asked] = await Promise.all([requestI18n(), currentAccount(), headers()]);
+  const [{ language, languages, direction, timeZone, words }, account, asked] = await Promise.all([frameI18n(), currentAccount(), headers()]);
   const theme = await scopeTheme(account?.campus);
   const nonce = asked.get("x-nonce") ?? undefined;
   return (
@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
       <body>
         <InitColorSchemeScript nonce={nonce} attribute="data-theme" defaultMode={theme.tokens.scheme ?? "system"} modeStorageKey="kampus-scheme" />
         <AppRouterCacheProvider options={{ key: "k", nonce }}>
-          <Providers language={language} languages={languages} timeZone={timeZone} theme={theme}>
+          <Providers language={language} languages={languages} timeZone={timeZone} words={words} theme={theme}>
             {children}
           </Providers>
         </AppRouterCacheProvider>

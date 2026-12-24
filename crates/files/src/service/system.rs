@@ -37,7 +37,7 @@
 
 use bytes::Bytes;
 use kampus_access::{PrincipalId, ScopeId};
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, Result};
 use serde_json::{Value, json};
 use sqlx::Row;
 
@@ -76,11 +76,7 @@ impl Files {
         let allowed: Vec<String> =
             serde_json::from_value(row.get::<Value, _>("allowed_types")).unwrap_or_default();
         if !sniff::allowed(&allowed, media_type) {
-            return Err(Error::validation(
-                "files.type_not_allowed",
-                vec![FieldError::new("content", "type")],
-            )
-            .with_param("media_type", media_type.to_owned()));
+            return Err(super::upload::not_taken(media_type));
         }
         let status = self.scan(&content).await?;
         let blob = self.store(content, media_type, status).await?;

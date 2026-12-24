@@ -124,7 +124,7 @@ impl Files {
     /// # Errors
     ///
     /// `not_found` for an unknown file or one of someone else, `validation` (`files.area_mismatch`) for a
-    /// file of another area, `conflict` (`files.already_attached`), or (`files.quota_exceeded`) when it no
+    /// file of another area, `conflict` (`files.already_attached`), or `too_large` (`files.quota_exceeded`) when it no
     /// longer fits a quota.
     pub async fn attach_in(
         &self,
@@ -211,7 +211,7 @@ impl Files {
     /// # Errors
     ///
     /// `not_found` for an unknown file, `conflict` (`files.not_attached`) for one nobody attached,
-    /// (`files.quota_exceeded`) when the copy no longer fits.
+    /// `too_large` (`files.quota_exceeded`) when the copy no longer fits.
     pub async fn copy_attached_in(
         &self,
         conn: &mut PgConnection,

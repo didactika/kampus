@@ -70,8 +70,9 @@ test("the catalogue searches, keeps the search in the address and shows a list",
 });
 
 test("a course opens from the catalogue with its content", async ({ page }) => {
+  const course = await firstCourse(page);
   await page.goto("/courses");
-  const first = page.locator('a[href^="/courses/"]').first();
+  const first = page.locator(`a[href="/courses/${course}"]`).first();
   const name = (await first.getByRole("heading").textContent())!.trim();
   await first.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
@@ -136,8 +137,7 @@ test("the profile offers its unsaved changes in a floating bar and asks before l
 });
 
 test("a course being arranged keeps its content and summary: they move, but are never removed", async ({ page, undo }) => {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
+  await firstCourse(page);
   await page.getByRole("heading", { level: 1 }).first().waitFor();
   const mode = page.getByRole("switch", { name: t("editmode.label") });
   await mode.waitFor({ timeout: 5000 }).catch(() => undefined);
@@ -384,7 +384,7 @@ test("a role and a permission are given in a category and taken back, and course
   const category = new URL(page.url()).searchParams.get("category")!;
   const scope = ((await (await page.request.get(`/api/v1/courses/categories/${category}`)).json()) as { readonly scope: string }).scope;
   const grants = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/grants`)).json()) as { readonly id: string; readonly principal: string; readonly origin: string }[]).filter((g) => g.principal === me.id && g.origin === "manual");
-  const overrides = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/overrides`)).json()) as { readonly role: string; readonly permission: string }[]);
+  const overrides = async () => ((await (await page.request.get(`/api/v1/access/scopes/${scope}/overrides`)).json()) as { readonly role: string; readonly permission: string; readonly version: number }[]);
   const before = { grants: (await grants()).map((g) => g.id), overrides: (await overrides()).map((o) => `${o.role}:${o.permission}`) };
 
   // Courses chosen are offered a move to another category.
@@ -401,7 +401,7 @@ test("a role and a permission are given in a category and taken back, and course
   undo(async () => {
     for (const grant of await grants()) if (!before.grants.includes(grant.id)) await page.request.delete(`/api/v1/access/grants/${grant.id}`, { headers: { "X-Kampus": "1" } });
     for (const o of await overrides()) {
-      if (!before.overrides.includes(`${o.role}:${o.permission}`)) await page.request.put(`/api/v1/access/scopes/${scope}/overrides/${o.role}/${encodeURIComponent(o.permission)}`, { headers: { "X-Kampus": "1" }, data: { value: null } });
+      if (!before.overrides.includes(`${o.role}:${o.permission}`)) await page.request.put(`/api/v1/access/scopes/${scope}/overrides/${o.role}/${encodeURIComponent(o.permission)}`, { headers: { "X-Kampus": "1", "If-Match": `"${o.version}"` }, data: { value: null } });
     }
   });
   await page.goto(`/admin/courses/categories/${category}?tab=roles`);
@@ -451,15 +451,12 @@ test("a category is given an identifier of another system and it is taken away a
 
 test("a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was", async ({ page, undo }) => {
   test.setTimeout(90_000);
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   const editor = page.getByRole("link", { name: t("builder.open") });
   test.skip(!(await editor.isVisible()), "the account does not build this course");
   await editor.click();
   await expect(page.getByRole("heading", { level: 1, name: t("builder.title") })).toBeVisible();
-  const course = page.url().split("/courses/")[1]!.split("/")[0]!;
   type Listed = { readonly id: string; readonly title: string | null; readonly version: number };
   const listed = async () => ((await (await page.request.get(`/api/v1/courses/courses/${course}/sections`)).json()) as Listed[]);
   // What the course held before, so whatever the test adds is taken away, even when it stops half way.
@@ -532,13 +529,10 @@ test("a section and a page are added to a course, edited, copied, put in the bin
 
 test("a way in by hand is added, a person enrolled, changed and put in a group, and everything is taken away again", async ({ page, undo, person }) => {
   test.setTimeout(180_000);
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   const link = page.getByRole("link", { name: t("participants.open") });
   test.skip(!(await link.isVisible()), "the account does not manage the participants of this course");
-  const course = page.url().split("/courses/")[1]!;
   const stamp = Date.now().toString(36);
   type Instance = { readonly id: string; readonly name: string; readonly expiry_action: string; readonly version: number };
   const instances = async () => ((await (await page.request.get(`/api/v1/enrol/courses/${course}/enrolment-instances`)).json()) as Instance[]);
@@ -600,13 +594,10 @@ test("a grade record is added by hand, a grade written in the report, and the re
   test.setTimeout(180_000);
   const soon = { timeout: 12_000 };
   const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   const link = page.getByRole("link", { name: t("grades.open") });
   test.skip(!(await link.isVisible()), "the account does not grade this course");
-  const course = page.url().split("/courses/")[1]!;
   const title = `E2E record ${Date.now().toString(36)}`;
   type Tree = { readonly records: readonly { readonly id: string; readonly title: string; readonly version: number }[] };
   const records = async () => ((await (await page.request.get(`/api/v1/records/courses/${course}/records`)).json()) as Tree).records;
@@ -649,12 +640,9 @@ test("a grade record is added by hand, a grade written in the report, and the re
 });
 
 test("a criterion is added to what completes a course and saved, and the course is left as it was", async ({ page, undo }) => {
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
   test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
-  const course = page.url().split("/courses/")[1]!;
   const url = `/api/v1/progress/courses/${course}/criteria`;
   type Criteria = { readonly aggregation: string; readonly final: boolean; readonly criteria: readonly { readonly kind: string; readonly on_or_after?: string }[] };
   const read = async () => (await (await page.request.get(url)).json()) as Criteria;

@@ -40,7 +40,7 @@ import { createContext, use, useContext, useMemo, useSyncExternalStore, type Rea
 
 import { LOADERS } from "./generated/loaders";
 import { deviceZone } from "./moments";
-import { formatsOf, textOr, translatorOf, type Formats, type Texts, type Translate } from "./translator";
+import { formatsOf, textOr, translatorOf, type Formats, type Texts, type Translate, type Words } from "./translator";
 
 /** What a component needs to speak the language of the page. */
 export interface I18n extends Formats {
@@ -85,6 +85,8 @@ export interface I18nProviderProps {
   readonly languages: readonly string[];
   /** The time zone of the profile of the person, when they chose one. */
   readonly timeZone: string | null;
+  /** The words the campus, or the course of the page, uses in place of those of the texts. */
+  readonly words: Words;
   readonly children: ReactNode;
 }
 
@@ -93,7 +95,7 @@ export interface I18nProviderProps {
  * one in the profile the page is first told in UTC, the same in the server and in the browser, and at once in the time
  * of the device.
  */
-export function I18nProvider({ language, languages, timeZone: chosen, children }: I18nProviderProps) {
+export function I18nProvider({ language, languages, timeZone: chosen, words, children }: I18nProviderProps) {
   const texts = use(textsOf(language));
   const timeZone = useSyncExternalStore(
     never,
@@ -101,9 +103,9 @@ export function I18nProvider({ language, languages, timeZone: chosen, children }
     () => chosen ?? "UTC",
   );
   const value = useMemo<I18n>(() => {
-    const t = translatorOf(language, texts);
+    const t = translatorOf(language, texts, words);
     return { language, languages, timeZone, t, or: (key, fallback) => textOr(t, key, fallback), ...formatsOf(language, timeZone) };
-  }, [language, languages, timeZone, texts]);
+  }, [language, languages, timeZone, texts, words]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

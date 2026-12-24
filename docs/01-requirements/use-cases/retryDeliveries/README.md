@@ -22,7 +22,7 @@ extends:
 
 | Field | Value |
 | --- | --- |
-| Actor | Campus administrator or operator (with `events.deliveries.manage`) |
+| Actor | Whoever administers every campus of the installation (with `events.delivery.manage` in each), or the operator on the command line |
 | Package | events |
 | Goal | See which listeners failed and retry them once the cause is fixed |
 | Type | Primary, real |
@@ -36,7 +36,7 @@ Listeners receive each event at least once; after the last retry a delivery goes
 
 ## Preconditions
 
-- The actor holds `events.deliveries.manage`.
+- The actor holds `events.delivery.manage` in every campus: a delivery belongs to the installation, and what failed in one campus may hold back what waits in another.
 
 ## Postconditions
 
@@ -55,6 +55,7 @@ Listeners receive each event at least once; after the last retry a delivery goes
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
 | A1 | 2 | The listener belongs to a disabled plugin | The delivery stays paused until the plugin is enabled (RN-142) | Success |
+| A2 | 2 | The delivery is no longer dead | It is refused and the list shows how it is now | Failure |
 
 ## Business rules
 

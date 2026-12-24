@@ -11,17 +11,17 @@ How Kampus is administered from the client: where the administration is, how it 
 
 ## Where it is
 
-The administration lives at `/admin`. The main bar of the campus shows **Administration** to whoever may administer anything in it: change a setting of the campus, or read its accounts. It is never in the menu of the account, which holds what belongs to the person (their account, their language, their preferences).
+The administration lives at `/admin`. The main bar of the campus shows **Administration** to whoever may administer anything in it: change a setting of the campus, or open any of the pages of the map. It is never in the menu of the account, which holds what belongs to the person (their account, their language, their preferences).
 
 ## How it is organised
 
 A side panel holds a search and the map of the administration; the page open is beside it. On a narrow screen the panel opens from a button above the page.
 
-The map is a list of **areas**, each with its **pages**. An area shows only the pages the person may open, and an area without any is not shown.
+The map is a list of **areas**, each with its **pages**. An area shows only the pages the person may open, and an area without any is not shown: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`).
 
 | Area | Pages |
 | --- | --- |
-| Overview | The areas, each with its pages and what needs attention |
+| Overview | What needs attention (a task or a reaction that failed), and the areas, each with its pages |
 | People | Accounts (list, creation with a password or invitation, account page), access methods, system groups, service accounts |
 | Courses | Categories and courses (the tree, a course page), course requests |
 | Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
@@ -30,6 +30,7 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | Communication | Notification channels and templates |
 | Privacy | Policies, retention, requests |
 | Automation | Rules, packages |
+| System | Activity log, background tasks, scheduled tasks, what could not be done |
 
 The search finds pages by their name and settings by their name, their help and their key, and leads to the setting itself on its page.
 
@@ -60,19 +61,32 @@ The ways people join and sign in (registration by email, invitation, identity pr
 
 The theme of a scope sets its colours, typefaces, size, corners, density, motion and scheme with a live preview, and its brand: the logo, wide, shown at the head of every page and of every mail, and the mark, square, shown beside the name of the campus when it has no logo. Each is set for the scope and what is below it, and a scope that sets none shows the one above, or Kampus's.
 
+The terminology says what the campus calls a course, a category, a section, an activity or a material, for one and for several and, in the languages that have it, with its gender: every text of the client uses those words and agrees with them ("Asignatura creada").
+
 ## Courses
 
-The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level.
+The tree of categories sits beside the courses of the category chosen. A course or a category dragged onto a category of the tree moves there, last among its siblings, and a category dropped on the tree itself goes to its top; the Move dialog does the same from the keyboard, with a tree to choose from. The courses chosen are published, archived or moved together. A category and a course each have a page with tabs: their details (with the custom fields of courses and the identifiers other systems give them), the roles given there to people (only the roles that may be given at that level), the permissions changed there for a role, which hold there and below, and the settings set at that level. The permissions of a section or of one activity are changed from the editor of the content of the course, by whoever reviews the access of the course and may change permissions in it. In each place only the permissions that mean something there or below are offered.
 
 ## Languages
 
 The site speaks only the languages installed on it. A language is available when the client has texts for it: every module and plugin keeps its own, one file per language in its strings folder, and the shell keeps its own. A language available but not installed is not offered: nobody may choose it, and texts are not written in it. English is the base language: it stays installed, and a text another language lacks is read in English. The Languages page installs and uninstalls the available languages, with how much of each is translated, and chooses the default language, which cannot be uninstalled while it is the default. Both are set for the whole platform, which every campus follows, or for a campus, unless the platform locks them.
 
-A request is spoken in the language of the profile of the person when it is installed, then in the first language the browser asks for that is installed, then in the default language of the campus.
+A page of a course is spoken in the language the course is given in, when it is given in one and that one is installed; the bar and the foot around it stay in the language of the person. Any other page is spoken in the language of the profile of the person when it is installed, then in the first language the browser asks for that is installed, then in the default language of the campus.
 
 ## Administrators
 
 A role made from an administrator template never loses a permission its template allows: the server refuses it (`access.permission_protected`) and the client shows those permissions locked. Nobody can leave a campus without a person able to give roles in it.
+
+## System
+
+What happened in the campus and what the platform does by itself, in the words of people: every event and every task has its own, from the module that declares it, and what a program said when it failed is shown apart, marked as a technical detail.
+
+- The **activity log** tells what happened, who did it, to whom, where and when, the newest first, kept by person, by what happened and by days. A category and a course have the same log in a tab of their page, with what happened in them.
+- The **background tasks** are followed, repeated when they failed and cancelled before they finish; each tells every time it was tried.
+- The **scheduled tasks** tell how often each is done, and are changed by choosing it (every few minutes, every hour, every day, every week) or, for anything else, with the rule as it is written. They are stopped, and done at once.
+- **What could not be done** lists the reactions to an event that failed after every attempt, to do them again one by one or all together.
+
+The last three belong to every campus of the installation, so they are only for whoever administers them all; whoever administers some is told so.
 
 ## How a module adds pages
 

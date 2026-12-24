@@ -1,5 +1,5 @@
 {
-  "widget_course_content.about": "Secciones y actividades del curso, con el progreso del usuario",
-  "widget_course_content.name": "Contenido del curso",
-  "widget_course_content.setting.collapsed": "Plegar las secciones"
+  "widget_course_content.about": "{Courses.section:many} y {activities.activity:many} {courses.course:del}, con el progreso del usuario",
+  "widget_course_content.name": "Contenido {courses.course:del}",
+  "widget_course_content.setting.collapsed": "Plegar {courses.section:el:many}"
 }

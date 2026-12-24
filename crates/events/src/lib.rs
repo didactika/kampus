@@ -40,6 +40,7 @@
 pub mod commands;
 pub mod db;
 pub mod events;
+pub mod http;
 pub mod jobs;
 pub mod module;
 pub mod permissions;
@@ -50,8 +51,8 @@ use kampus_db::Database;
 
 pub use events::ANY;
 pub use module::MODULE;
-pub use service::audit::{AuditEntry, Purged};
-pub use service::delivery::Delivery;
+pub use service::audit::{AuditEntry, AuditFilter, AuditedType, Purged};
+pub use service::delivery::{Delivery, DeliveryState};
 pub use service::publish::{MAX_DEPTH, Publish};
 pub use service::runtime::Dispatcher;
 

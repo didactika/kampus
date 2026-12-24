@@ -56,9 +56,9 @@ pub use descriptor::{
     ScheduleDeclaration, SettingDeclaration, StoredKind, ValueKind,
 };
 pub use descriptor::{
-    Band, Cells, FieldKindDeclaration, FlagDeclaration, Grid, MenuKindDeclaration, OutlineDeclaration,
-    PageKindDeclaration, Resize, RowHeight, TermDeclaration, TermForms, WidgetDeclaration, WidgetSetting,
-    WidgetSize,
+    Band, Cells, FieldKindDeclaration, FlagDeclaration, Gender, Grid, MenuKindDeclaration,
+    OutlineDeclaration, PageKindDeclaration, Resize, RowHeight, TermDeclaration, TermForms,
+    WidgetDeclaration, WidgetSetting, WidgetSize,
 };
 pub use descriptor::{Content, Method, Operation, SchemaOf, schema_of};
 pub use descriptor::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};

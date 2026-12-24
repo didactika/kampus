@@ -32,14 +32,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The audit log: append-only entries of the audited events, read by scope or by actor, and removed only
-//! by their retention.
+//! The audit log: append-only entries of the audited events, read by where they happened, by who did them or by what
+//! they are about, and removed only by their retention.
 
-use kampus_common::{Result, Timestamp};
+use std::collections::BTreeSet;
+
+use kampus_common::{Cursor, Page, PageRequest, Result, Timestamp};
+use kampus_module::http::{Authority, Reach};
 use serde::Serialize;
 use sqlx::Row;
 
+use crate::permissions::AUDIT_VIEW;
 use crate::{Events, sql};
+
+/// How many pages of entries nobody may see are read at most for one page of the log.
+const MOST_READS: usize = 10;
 
 /// How long events that no audit entry keeps are retained, in days.
 const EVENT_RETENTION_DAYS: i32 = 90;
@@ -48,8 +55,10 @@ const EVENT_RETENTION_DAYS: i32 = 90;
 const AUDIT_RETENTION_DAYS: i32 = 730;
 
 /// An entry of the audit log.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct AuditEntry {
+    /// The entry.
+    pub id: uuid::Uuid,
     /// The event it records.
     pub event: uuid::Uuid,
     /// Its type.
@@ -66,6 +75,32 @@ pub struct AuditEntry {
     pub at: Timestamp,
 }
 
+/// What the log is asked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuditFilter {
+    /// Who did it.
+    pub actor: Option<uuid::Uuid>,
+    /// What it was about.
+    pub object: Option<uuid::Uuid>,
+    /// The type of the event.
+    pub code: Option<String>,
+    /// Since when, included.
+    pub from: Option<Timestamp>,
+    /// Until when, left out.
+    pub until: Option<Timestamp>,
+}
+
+/// A type of event the audit log keeps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct AuditedType {
+    /// The type.
+    pub code: String,
+    /// The module that declares it.
+    pub module: String,
+    /// What happened, in English.
+    pub summary: String,
+}
+
 /// What was purged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 pub struct Purged {
@@ -76,44 +111,126 @@ pub struct Purged {
 }
 
 impl Events {
-    /// The latest audit entries of a scope, of an actor, or of both, newest first. Who may read them is
-    /// decided by the caller, as for the objects they are about.
+    /// The entries that match a filter among what a reach holds, newest first. Who may read them is decided by the
+    /// caller, as for the objects they are about.
+    ///
+    /// # Errors
+    ///
+    /// `validation` for a cursor that is not one, `unavailable` when the database fails.
+    pub async fn audit(
+        &self,
+        reach: &Reach,
+        filter: &AuditFilter,
+        page: &PageRequest,
+    ) -> Result<Page<AuditEntry>> {
+        let after = page.after().map(Cursor::instant).transpose()?;
+        let (campus, scopes) = match reach {
+            Reach::Everything => (None, None),
+            Reach::Campus(campus, scopes) => (Some(*campus), Some(scopes)),
+            Reach::Scopes(scopes) => (None, Some(scopes)),
+        };
+        let rows = sqlx::query(sql(format!(
+            "select a.id, a.event_id, e.type_code, a.scope, a.actor, a.object, a.summary, a.at
+             from {} a join {} e on e.id = a.event_id
+             where ($1::uuid[] is null or a.scope = any($1) or a.campus = $2)
+               and ($3::uuid is null or a.actor = $3) and ($4::uuid is null or a.object = $4)
+               and ($5::text is null or e.type_code = $5)
+               and ($6::timestamptz is null or a.at >= $6) and ($7::timestamptz is null or a.at < $7)
+               and ($8::timestamptz is null or (a.at, a.id) < ($8, $9))
+             order by a.at desc, a.id desc limit $10",
+            self.table("audit_entry"),
+            self.table("event")
+        )))
+        .bind(scopes)
+        .bind(campus)
+        .bind(filter.actor)
+        .bind(filter.object)
+        .bind(filter.code.as_deref())
+        .bind(filter.from.map(|t| t.as_offset_date_time()))
+        .bind(filter.until.map(|t| t.as_offset_date_time()))
+        .bind(after.map(|(at, _)| at.as_offset_date_time()))
+        .bind(after.map(|(_, id)| id))
+        .bind(i64::from(page.limit()) + 1)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let at = |r: &sqlx::postgres::PgRow| Timestamp::from_offset_date_time(r.get("at"));
+        Page::read(
+            &rows,
+            page.limit(),
+            |r| Cursor::at_instant(at(r), r.get("id")),
+            |r| {
+                Ok(AuditEntry {
+                    id: r.get("id"),
+                    event: r.get("event_id"),
+                    code: r.get("type_code"),
+                    scope: r.get("scope"),
+                    actor: r.get("actor"),
+                    object: r.get("object"),
+                    summary: r.get("summary"),
+                    at: at(r),
+                })
+            },
+        )
+    }
+
+    /// The entries of a scope and of the scopes below it that whoever asks may see, newest first; needs
+    /// `events.audit.view` there, and what happened in a scope below where they do not hold it is left out. A page may
+    /// hold fewer entries than asked for and still have a next one.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` without the permission, `not_found` for an unknown scope, and those of [`Events::audit`].
+    pub async fn audit_for(
+        &self,
+        reader: &dyn Authority,
+        scope: uuid::Uuid,
+        filter: &AuditFilter,
+        page: &PageRequest,
+    ) -> Result<Page<AuditEntry>> {
+        reader.require(AUDIT_VIEW, scope).await?;
+        let reach = reader.reach(scope).await?;
+        let mut asked = page.clone();
+        let mut reads = 0;
+        loop {
+            let mut found = self.audit(&reach, filter, &asked).await?;
+            let scopes: BTreeSet<uuid::Uuid> = found.items.iter().filter_map(|e| e.scope).collect();
+            let hidden = reader
+                .hidden_among(AUDIT_VIEW, &scopes.into_iter().collect::<Vec<_>>())
+                .await?;
+            found
+                .items
+                .retain(|e| e.scope.is_none_or(|s| !hidden.contains(&s)));
+            reads += 1;
+            match &found.next {
+                Some(next) if found.items.is_empty() && reads < MOST_READS => {
+                    asked = PageRequest::new(Some(page.limit()), Some(&next.encode()))?;
+                }
+                _ => return Ok(found),
+            }
+        }
+    }
+
+    /// The types of events the audit log keeps, by module.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
-    pub async fn audit(
-        &self,
-        scope: Option<uuid::Uuid>,
-        actor: Option<uuid::Uuid>,
-        limit: i64,
-    ) -> Result<Vec<AuditEntry>> {
-        let rows = sqlx::query(sql(format!(
-            "select a.event_id, e.type_code, a.scope, a.actor, a.object, a.summary, a.at
-             from {} a join {} e on e.id = a.event_id
-             where ($1::uuid is null or a.scope = $1) and ($2::uuid is null or a.actor = $2)
-             order by a.at desc, a.id desc limit $3",
-            self.table("audit_entry"),
-            self.table("event")
+    pub async fn audited_types(&self) -> Result<Vec<AuditedType>> {
+        Ok(sqlx::query(sql(format!(
+            "select code, module, summary from {} where audited and retired_at is null order by module, code",
+            self.table("event_type")
         )))
-        .bind(scope)
-        .bind(actor)
-        .bind(limit.clamp(1, 500))
         .fetch_all(self.db.pool())
         .await
-        .map_err(kampus_db::classify)?;
-        Ok(rows
-            .iter()
-            .map(|r| AuditEntry {
-                event: r.get("event_id"),
-                code: r.get("type_code"),
-                scope: r.get("scope"),
-                actor: r.get("actor"),
-                object: r.get("object"),
-                summary: r.get("summary"),
-                at: Timestamp::from_offset_date_time(r.get("at")),
-            })
-            .collect())
+        .map_err(kampus_db::classify)?
+        .iter()
+        .map(|r| AuditedType {
+            code: r.get("code"),
+            module: r.get("module"),
+            summary: r.get("summary"),
+        })
+        .collect())
     }
 
     /// Removes audit entries and events past their retention; events still waiting for a delivery stay, unless its

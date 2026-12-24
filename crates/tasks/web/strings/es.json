@@ -1,3 +1,8 @@
 {
-  "tasks.name": "Tareas"
+  "tasks.job_cancelled.event": "Se canceló una tarea",
+  "tasks.job_retried.event": "Se repitió una tarea fallida",
+  "tasks.name": "Tareas",
+  "tasks.purge.job": "Limpiar tareas terminadas",
+  "tasks.schedule_changed.event": "Cambió la programación de una tarea",
+  "tasks.schedule_run.event": "Se ejecutó a mano una tarea programada"
 }

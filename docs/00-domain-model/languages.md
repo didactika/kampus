@@ -27,9 +27,9 @@ Module `kampus-i18n` (level 1, [architecture](../03-design/architecture.md#modul
 | --- | --- |
 | RN-187 | No user-facing text is written in code: the lint fails on literal strings in UI modules and API errors; messages are referenced by key. |
 | RN-188 | Messages use ICU MessageFormat with named placeholders, plurals and selects; text is never concatenated from pieces, and a translation with other placeholders than the source is refused. |
-| RN-189 | The language of a request is the course's forced language (`courses.course`), else the person's choice (`users.profile`), else the `Accept-Language` of a visitor, else the campus default; only enabled languages qualify. |
+| RN-189 | The language of a request is the course's forced language (`courses.course`), else the person's choice (`users.profile`), else the `Accept-Language` of a visitor, else the campus default; only enabled languages qualify. The forced language is that of the pages of the course; the main bar, the menus and the foot around them stay in the language of the person, who leaves the course by them, and each part says its language to assistive technology. |
 | RN-190 | A missing translation falls back along the language's parent chain (for example `es-MX` → `es` → campus default → source) and is counted per pack, so missing strings are visible. |
-| RN-191 | Resolution order for one message: customised message for the scope (walking up the scope), then the pack translation, then the fallback chain; terminology is applied to the result. |
+| RN-191 | Resolution order for one message: customised message for the scope (walking up the scope), then the pack translation, then the fallback chain; terminology is applied to the result: the words of the course in its pages, those of the campus elsewhere. |
 | RN-192 | Dates, times, numbers, money and lists are formatted with CLDR data for the resolved locale and the viewer's time zone (DEC-022, DEC-023); right-to-left languages switch the direction of the whole client. |
 | RN-193 | Language packs are installed and updated per module and version; an update never overwrites customised messages, and messages removed from a module are reported. |
 | RN-194 | Content written by people (course names, posts) is not translated by packs; multilingual content uses the per-language text values of DEC-024. |

@@ -1,4 +1,4 @@
 {
-  "widget_course_summary.about": "Summary and dates of the course",
-  "widget_course_summary.name": "Course summary"
+  "widget_course_summary.about": "Summary and dates of the {courses.course}",
+  "widget_course_summary.name": "{Courses.course} summary"
 }

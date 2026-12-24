@@ -635,3 +635,62 @@ async fn a_course_can_keep_its_people_from_being_told_about_their_progress() {
     );
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_role_that_approves_a_course_or_enrols_in_it_is_not_deleted() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (_, course) = site.open_course(&admin).await;
+    let role = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/access/scopes/{}/roles", site.campus),
+            Some(&admin),
+            &[],
+            Some(json!({ "short_name": "tutor", "template": "teacher", "kinds": ["course"] })),
+        )
+        .await;
+    let role = role.body["id"].as_str().unwrap().to_owned();
+    let delete = || {
+        let (site, admin, path) = (&site, &admin, format!("/api/v1/access/roles/{role}"));
+        async move {
+            site.call(Method::DELETE, &path, Some(admin), &[("if-match", "\"1\"")], None)
+                .await
+        }
+    };
+    let criteria = format!("/api/v1/progress/courses/{course}/criteria");
+    let approves = json!({ "criteria": [{ "kind": "role_approval", "role": role }] });
+    let defined = site
+        .call(Method::PUT, &criteria, Some(&admin), &[], Some(approves))
+        .await;
+    assert_eq!(defined.status, StatusCode::OK, "{}", defined.body);
+    let used = delete().await;
+    assert_eq!(
+        (used.status, used.code(), &used.body["params"]["module"]),
+        (StatusCode::CONFLICT, "access.role_in_use", &json!("progress"))
+    );
+    site.call(
+        Method::PUT,
+        &criteria,
+        Some(&admin),
+        &[],
+        Some(json!({ "criteria": [] })),
+    )
+    .await;
+    let way = site
+        .call(
+            Method::POST,
+            &format!("/api/v1/enrol/courses/{course}/enrolment-instances"),
+            Some(&admin),
+            &[],
+            Some(json!({ "method": "self", "name": "Tutors", "role": role })),
+        )
+        .await;
+    assert_eq!(way.status, StatusCode::CREATED, "{}", way.body);
+    let used = delete().await;
+    assert_eq!(
+        (used.code(), &used.body["params"]["module"]),
+        ("access.role_in_use", &json!("enrol"))
+    );
+    site.drop().await;
+}

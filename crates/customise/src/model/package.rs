@@ -39,12 +39,13 @@ use std::collections::BTreeMap;
 
 use kampus_access::ScopeId;
 use kampus_common::Timestamp;
+use kampus_module::Gender;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::FieldSpec;
 use super::layout::{MenuItem, Placement};
 use super::rule::RuleSpec;
+use super::{FieldSpec, FieldType};
 
 kampus_common::define_id! {
     /// Identifies an import of a package.
@@ -87,6 +88,9 @@ pub struct PackageTerm {
     pub singular: String,
     /// The word for several.
     pub plural: String,
+    /// Its gender, when it is another than that of the word it stands for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gender: Option<Gender>,
     /// Whether the scopes below keep it.
     #[serde(default)]
     pub locked: bool,
@@ -202,6 +206,78 @@ pub struct Exported {
     pub checksum: String,
 }
 
+/// A part of a package that is left out of an import, since it needs something the installation does not have, such as
+/// a widget or an event of a module that is not installed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct NotApplicable {
+    /// The kind of the customisation it belongs to.
+    pub kind: PackageKind,
+    /// The customisation, as differences name it.
+    pub key: String,
+    /// The code of what the installation does not have.
+    pub missing: String,
+    /// Whether only that part is left out: the rest of the customisation is taken, as a page without one of its
+    /// widgets.
+    pub partial: bool,
+}
+
+/// A package as read from a file: what this release understands of it, and the custom fields of types it does not have.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PackageFile {
+    /// What is understood.
+    pub package: Package,
+    /// The custom fields left out for their type.
+    pub not_applicable: Vec<NotApplicable>,
+    /// The place each custom field of the package has in the file.
+    pub(crate) fields: Vec<usize>,
+}
+
+impl From<Package> for PackageFile {
+    fn from(package: Package) -> Self {
+        let fields = (0..package.fields.len()).collect();
+        Self {
+            package,
+            not_applicable: Vec::new(),
+            fields,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for PackageFile {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut written = Value::deserialize(deserializer)?;
+        let mut not_applicable = Vec::new();
+        let mut places = Vec::new();
+        if let Some(fields) = written.get_mut("fields").and_then(Value::as_array_mut) {
+            let mut at = 0;
+            fields.retain(|field| {
+                let text = |name: &str| field.get(name).and_then(Value::as_str);
+                let unknown = text("type").filter(|t| t.parse::<FieldType>().is_err());
+                let left_out =
+                    if let (Some(missing), Some(kind), Some(code)) = (unknown, text("kind"), text("code")) {
+                        not_applicable.push(NotApplicable {
+                            kind: PackageKind::Fields,
+                            key: format!("{kind}/{code}"),
+                            missing: missing.to_owned(),
+                            partial: false,
+                        });
+                        true
+                    } else {
+                        places.push(at);
+                        false
+                    };
+                at += 1;
+                !left_out
+            });
+        }
+        Ok(Self {
+            package: Package::deserialize(written).map_err(serde::de::Error::custom)?,
+            not_applicable,
+            fields: places,
+        })
+    }
+}
+
 /// What an import would do to one customisation of the scope.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Difference {
@@ -226,6 +302,8 @@ pub struct Import {
     pub checksum: String,
     /// What it adds or changes; what the scope already sets the same way is left out.
     pub differences: Vec<Difference>,
+    /// What of the package is left out, since the installation does not have what it needs.
+    pub not_applicable: Vec<NotApplicable>,
     /// When it was applied, if it was.
     pub applied_at: Option<Timestamp>,
 }

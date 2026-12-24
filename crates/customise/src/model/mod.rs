@@ -48,6 +48,7 @@ use std::str::FromStr;
 
 use kampus_access::ScopeId;
 use kampus_common::{Error, FieldError};
+use kampus_module::Gender;
 use serde::{Deserialize, Serialize};
 
 kampus_common::define_id! {
@@ -95,8 +96,31 @@ pub struct Term {
     pub singular: String,
     /// The word for several.
     pub plural: String,
+    /// The gender of the word, in a language where the words around it agree with it.
+    pub gender: Option<Gender>,
     /// Where the forms came from.
     pub origin: Origin,
+}
+
+/// The word a scope gives a term: for one, for several and, in a language that has it, its gender.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wording<'a> {
+    /// The word for one.
+    pub singular: &'a str,
+    /// The word for several.
+    pub plural: &'a str,
+    /// Its gender; that of the word the module declares when it is not said.
+    pub gender: Option<Gender>,
+}
+
+impl<'a> From<(&'a str, &'a str)> for Wording<'a> {
+    fn from((singular, plural): (&'a str, &'a str)) -> Self {
+        Self {
+            singular,
+            plural,
+            gender: None,
+        }
+    }
 }
 
 /// Whether a feature is on in a scope.

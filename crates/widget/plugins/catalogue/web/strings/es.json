@@ -1,11 +1,11 @@
 {
-  "widget_catalogue.about": "Cursos del campus con búsqueda y filtros",
+  "widget_catalogue.about": "{Courses.course:many} del campus con búsqueda y filtros",
   "widget_catalogue.choice.view.grid": "Tarjetas",
   "widget_catalogue.choice.view.list": "Lista",
   "widget_catalogue.error.sizes": "Introduzca números enteros de 1 a {max} separados por comas, por ejemplo 5, 10, 200.",
-  "widget_catalogue.name": "Catálogo de cursos",
+  "widget_catalogue.name": "Catálogo de {courses.course:many}",
   "widget_catalogue.setting.heading": "Título",
-  "widget_catalogue.setting.size": "Cursos por página",
+  "widget_catalogue.setting.size": "{Courses.course:many} por página",
   "widget_catalogue.setting.sizes": "Tamaños de página ofrecidos (por ejemplo 5, 10, 200)",
   "widget_catalogue.setting.view": "Vista"
 }

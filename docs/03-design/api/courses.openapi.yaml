@@ -56,7 +56,7 @@ paths:
     get: { summary: 'Members with their names and their origin, as the group visibility allows; deleted accounts are left out', responses: { '200': { description: Members } } }
     post: { summary: 'Add a participant by hand (RN-053)', responses: { '204': { description: Added } } }
   /api/v1/courses/groups/{group_id}/members/{account_id}:
-    delete: { summary: 'Remove a manual membership; one a module added stays (RN-054)', responses: { '204': { description: Removed } } }
+    delete: { summary: 'Remove a manual membership; one a module added stays (RN-054)', responses: { '204': { description: Removed }, '409': { description: 'Only a module put the person in the group, and it alone takes them out (courses.member_owned, with the module)' } } }
   /api/v1/courses/courses/{course_id}/group-sets:
     get: { summary: Group sets of a course with their groups, responses: { '200': { description: Group sets } } }
     post: { summary: Create a group set, responses: { '201': { description: Created } } }

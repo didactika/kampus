@@ -1,8 +1,13 @@
 {
   "calendar.entries.data": "Personal calendar entries",
+  "calendar.entry_created.event": "A calendar entry was created",
+  "calendar.entry_deleted.event": "A calendar entry was deleted",
+  "calendar.entry_updated.event": "A calendar entry changed",
   "calendar.feed_created.event": "A calendar address was created",
   "calendar.feed_revoked.event": "A calendar address was revoked",
   "calendar.manage.permission": "Manage calendar events",
   "calendar.name": "Calendar",
+  "calendar.refresh.job": "Read again the calendars of other systems",
+  "calendar.subscription_refreshed.event": "A calendar of another system was read again",
   "calendar.view.permission": "See the calendar"
 }

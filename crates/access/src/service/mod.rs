@@ -37,6 +37,7 @@
 pub mod abilities;
 pub mod acting;
 pub mod audience;
+pub mod authority;
 pub mod check;
 pub mod grant;
 pub mod grant_many;
@@ -46,8 +47,10 @@ pub(crate) mod managed;
 pub mod many;
 pub mod overrides;
 pub(crate) mod rank;
+pub(crate) mod renew;
 pub mod review;
 pub mod role;
+pub mod role_change;
 pub mod scope;
 pub mod sync;
 pub mod view_as;

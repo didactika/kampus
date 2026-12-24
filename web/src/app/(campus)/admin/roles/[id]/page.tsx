@@ -59,11 +59,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolePage({ params }: RoleProps) {
   const { id } = await params;
   const campus = (await signedInAccount()).campus;
-  const [role, permissions, members] = await Promise.all([
+  const [role, roles, permissions, members] = await Promise.all([
     optional<RoleView | null>(`/access/roles/${id}`, null),
+    optional<RoleView[]>(`/access/scopes/${campus}/roles`, []),
     optional<PermissionInfo[]>(`/access/scopes/${campus}/permissions`, []),
     optional<MembersPage>(membersAddress(campus, id), NO_MEMBERS),
   ]);
   if (!role) notFound();
-  return <RoleEditor campus={campus} role={role} permissions={permissions} members={members} />;
+  return <RoleEditor campus={campus} role={role} roles={roles} permissions={permissions} members={members} />;
 }

@@ -36,7 +36,8 @@
 //! scope tree down to sections with locks, typed custom fields and their values, and permissions.
 
 use kampus_common::ErrorKind;
-use kampus_customise::{FieldSpec, FieldType, FieldVisibility, Origin};
+use kampus_customise::{FieldSpec, FieldType, FieldVisibility, Origin, Wording};
+use kampus_module::Gender;
 use serde_json::{Value, json};
 
 use crate::world::world;
@@ -77,6 +78,39 @@ async fn a_term_comes_from_its_module_until_a_scope_renames_it_in_a_language() {
         .unwrap();
     let term = c.term("testing.course", w.section, "es").await.unwrap();
     assert_eq!(term.origin, Origin::Declared);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_renamed_word_has_the_gender_said_or_that_of_the_word_it_stands_for() {
+    let w = world().await;
+    let c = &w.customise;
+    let gender = async || c.term("testing.course", w.section, "es").await.unwrap().gender;
+    assert_eq!(gender().await, Some(Gender::Masculine));
+    let feminine = Wording {
+        singular: "asignatura",
+        plural: "asignaturas",
+        gender: Some(Gender::Feminine),
+    };
+    c.rename_term(&w.admin, "testing.course", w.category, "es", feminine, false)
+        .await
+        .unwrap();
+    assert_eq!(gender().await, Some(Gender::Feminine));
+    c.rename_term(
+        &w.admin,
+        "testing.course",
+        w.section,
+        "es",
+        ("módulo", "módulos"),
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(gender().await, Some(Gender::Masculine));
+    assert_eq!(
+        c.term("testing.course", w.section, "en").await.unwrap().gender,
+        None
+    );
     w.drop().await;
 }
 
@@ -160,6 +194,19 @@ async fn a_flag_resolves_down_to_sections_and_guards_what_it_offers() {
     );
     let flags = c.flags(w.section).await.unwrap();
     assert_eq!(flags.len(), 1);
+    c.reset_flag(&w.admin, "testing.groups", w.category)
+        .await
+        .unwrap();
+    assert!(
+        c.flag("testing.groups", w.section).await.unwrap().enabled,
+        "the section has its own value again"
+    );
+    let inherits = c.reset_flag(&w.admin, "testing.groups", w.section).await.unwrap();
+    assert!(!inherits.enabled, "and without it, the one of its course");
+    let inherits = c.reset_flag(&w.admin, "testing.groups", w.course).await.unwrap();
+    assert_eq!((inherits.enabled, inherits.origin), (true, Origin::Declared));
+    let again = c.reset_flag(&w.admin, "testing.groups", w.course).await.unwrap();
+    assert!(again.enabled, "taking back what is not set changes nothing");
     let unknown = c.flag("testing.nothing", w.section).await.unwrap_err();
     assert_eq!(unknown.kind(), ErrorKind::NotFound);
     w.drop().await;
@@ -171,6 +218,11 @@ async fn changing_a_customisation_needs_its_permission() {
     let c = &w.customise;
     let denied = c
         .set_flag(&w.nobody, "testing.groups", w.course, false, false)
+        .await
+        .unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+    let denied = c
+        .reset_flag(&w.nobody, "testing.groups", w.course)
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);

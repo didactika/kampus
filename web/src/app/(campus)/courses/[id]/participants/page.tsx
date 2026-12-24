@@ -36,7 +36,7 @@
 /** The participants of a course, for whoever reads them: the people, the ways in, the requests and the groups. */
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { CourseWithOwners, RoleView, ViewAsRole } from "../../../../../api/types";
@@ -72,6 +72,9 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
   const address = peopleAddress(id, tab === "people" ? askedOf(EVERYONE, asked) : EVERYONE)(tab === "people" || tab === "groups" ? TABLE_SIZE : 1);
   const [course, page] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<PeoplePage | null>(address, null)]);
   if (!course || page === null) notFound();
+  // A campus or a course that works without groups shows none of them.
+  const { enabled: grouped } = await optional<{ readonly enabled: boolean }>(`/customise/scopes/${course.scope}/flags/courses.groups`, { enabled: true });
+  if (tab === "groups" && !grouped) redirect(`/courses/${id}/participants`);
   const [instances, requests, groups, sets, roles, systemGroups, viewable] = await Promise.all([
     optional<InstanceView[]>(`/enrol/courses/${id}/enrolment-instances`, []),
     optional<RequestView[]>(`/enrol/courses/${id}/enrolment-requests`, []),
@@ -87,6 +90,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
       campus={campus}
       course={{ id, scope: course.scope, full_name: course.full_name }}
       tab={tab}
+      tabs={PARTICIPANT_TABS.filter((value) => grouped || value !== "groups")}
       people={{ address, page }}
       instances={instances}
       viewable={viewable}
@@ -96,7 +100,7 @@ export default async function ParticipantsPage({ params, searchParams }: Partici
       // The role of a learner comes first, as the role most ways in give.
       roles={roles
         .filter((r) => r.kinds.includes("course"))
-        .sort((a, b) => Number(b.short_name === "learner") - Number(a.short_name === "learner"))
+        .sort((a, b) => Number(b.template === "learner") - Number(a.template === "learner"))
         .map((r) => ({ id: r.id, name: roleName(t, r) }))}
       systemGroups={systemGroups.map((g) => ({ id: g.id, name: g.name }))}
     />

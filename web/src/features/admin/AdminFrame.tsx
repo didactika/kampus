@@ -70,6 +70,8 @@ const SHOWN = 12;
 export interface AdminFrameProps {
   /** The settings of the campus the person may change, for the map and the search. */
   readonly settings: readonly ScopeSetting[];
+  /** The permissions the person holds in the campus, for the pages of the map. */
+  readonly can: readonly string[];
   readonly children: ReactNode;
 }
 
@@ -105,18 +107,16 @@ function MapList({ map, path, onGo }: { readonly map: readonly AdminCategory[]; 
   return (
     <>
       <List disablePadding>{item("/admin", t("admin.page.overview"), "dashboard")}</List>
-      {map.map((category) =>
-        category.pages.length ? (
-          <Box key={category.id} sx={{ mt: 2 }}>
-            <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: "block", lineHeight: 2 }} id={`admin-${category.id}`}>
-              {t(category.label)}
-            </Typography>
-            <List disablePadding aria-labelledby={`admin-${category.id}`}>
-              {category.pages.map((page) => item(page.href, t(page.label), page.icon))}
-            </List>
-          </Box>
-        ) : null,
-      )}
+      {map.map((category) => (
+        <Box key={category.id} sx={{ mt: 2 }}>
+          <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: "block", lineHeight: 2 }} id={`admin-${category.id}`}>
+            {t(category.label)}
+          </Typography>
+          <List disablePadding aria-labelledby={`admin-${category.id}`}>
+            {category.pages.map((page) => item(page.href, t(page.label), page.icon))}
+          </List>
+        </Box>
+      ))}
     </>
   );
 }
@@ -166,14 +166,14 @@ function Results({ map, settings, query, onGo }: { readonly map: readonly AdminC
   );
 }
 
-/** `<AdminFrame settings={settings}>{page}</AdminFrame>` */
-export function AdminFrame({ settings, children }: AdminFrameProps) {
+/** `<AdminFrame settings={settings} can={can}>{page}</AdminFrame>` */
+export function AdminFrame({ settings, can, children }: AdminFrameProps) {
   const { t } = useI18n();
   const path = usePathname();
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
-  const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b)))), [settings, t]);
+  const map = useMemo(() => adminMap([...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), can), [settings, can, t]);
   const here = pageOf(map, path);
   useEffect(() => bringCurrent(frame.current), [path]);
   const go = () => {

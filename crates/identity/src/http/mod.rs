@@ -242,6 +242,9 @@ pub async fn authenticate(State(identity): State<Identity>, mut request: Request
         Ok(caller) => {
             let acting = caller.as_acting();
             request.extensions_mut().insert(acting.clone());
+            request
+                .extensions_mut()
+                .insert(identity.access.authorized(acting.actor));
             request.extensions_mut().insert(caller);
             kampus_access::within_token(acting, next.run(request)).await
         }

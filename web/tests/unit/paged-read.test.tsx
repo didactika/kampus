@@ -101,6 +101,19 @@ describe("a list read a page at a time", () => {
     expect(list.now().page.rows[0]).toBe(50);
   });
 
+  it("reads a page with what else it needs", async () => {
+    const answers = server(() => total);
+    const doubled = async (at: string): Promise<Numbers> => {
+      const page = await answers(at);
+      return { ...page, rows: page.rows.map((row) => row * 2) };
+    };
+    const served = { address: address(50), page: await doubled(address(50)) };
+    const list = await running<Given, PagedRead<Numbers>>((given) => usePagedRead(given.address, given.served, doubled), { address, served });
+    await act(async () => pagerOf(list.now())!.onPage(1));
+    expect(list.now().page.rows[0]).toBe(100);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("starts from the first page when something else is asked of it, or another size", async () => {
     const { list, served } = await start();
     await act(async () => pagerOf(list.now())!.onPage(1));

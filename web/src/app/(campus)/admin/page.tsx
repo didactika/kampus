@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminOverview } from "../../../features/admin/AdminOverview";
+import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
@@ -51,5 +52,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The categories of the administration and their pages. */
 export default async function AdminPage() {
   const campus = (await signedInAccount()).campus;
-  return <AdminOverview settings={await optional<ScopeSetting[]>(`/settings/scopes/${campus}`, [])} />;
+  const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
+  // What failed is told on the first page, or nobody would know until somebody missed it.
+  const any = async (permission: string, address: string) => can.has(permission) && (await optional<{ readonly items: readonly unknown[] }>(address, { items: [] })).items.length > 0;
+  const [reactions, tasks] = await Promise.all([any("events.delivery.manage", "/events/deliveries?limit=1"), any("tasks.job.manage", "/tasks/jobs?state=failed&limit=1")]);
+  return <AdminOverview settings={settings} can={[...can]} failed={{ reactions, tasks }} />;
 }

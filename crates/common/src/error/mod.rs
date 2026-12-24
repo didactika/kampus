@@ -58,6 +58,12 @@ pub enum ErrorKind {
     Conflict,
     /// The resource changed since the caller read it (`If-Match`).
     PreconditionFailed,
+    /// What was asked for existed and is no longer there, such as a package whose time ended.
+    Gone,
+    /// What was sent is larger than what is taken, or than the room left for it.
+    TooLarge,
+    /// What was sent is of a type that is not taken.
+    UnsupportedType,
     /// The caller sent too many requests.
     RateLimited,
     /// A dependency is not available; retrying later may work.
@@ -77,6 +83,9 @@ impl ErrorKind {
             Self::Validation => 422,
             Self::Conflict => 409,
             Self::PreconditionFailed => 412,
+            Self::Gone => 410,
+            Self::TooLarge => 413,
+            Self::UnsupportedType => 415,
             Self::RateLimited => 429,
             Self::Unavailable => 503,
             Self::Internal => 500,
@@ -93,6 +102,9 @@ impl ErrorKind {
             Self::Validation => "validation",
             Self::Conflict => "conflict",
             Self::PreconditionFailed => "precondition_failed",
+            Self::Gone => "gone",
+            Self::TooLarge => "too_large",
+            Self::UnsupportedType => "unsupported_type",
             Self::RateLimited => "rate_limited",
             Self::Unavailable => "unavailable",
             Self::Internal => "internal",

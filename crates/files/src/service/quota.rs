@@ -38,7 +38,7 @@
 //! is opened, and an attachment that no longer fits is refused inside its transaction.
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Error, FieldError, Result};
+use kampus_common::{Error, ErrorKind, FieldError, Result};
 use serde::Serialize;
 use sqlx::{PgConnection, Row};
 
@@ -54,11 +54,12 @@ pub struct Quota {
     pub used_bytes: i64,
 }
 
-/// The error of a limit a file does not fit.
-fn exceeded(what: &str, limit: i64) -> Error {
-    Error::conflict("files.quota_exceeded")
+/// The error of a limit a file does not fit: the limit, and what the files that were there take.
+fn exceeded(what: &str, (limit, used): (i64, i64)) -> Error {
+    Error::new(ErrorKind::TooLarge, "files.quota_exceeded")
         .with_param("quota", what.to_owned())
         .with_param("limit_bytes", limit.to_string())
+        .with_param("used_bytes", used.to_string())
 }
 
 impl Files {
@@ -82,8 +83,8 @@ impl Files {
         size: i64,
     ) -> Result<()> {
         let scopes = self.counted_scopes(conn, scope).await?;
-        let full: Option<i64> = sqlx::query_scalar(sql(format!(
-            "select limit_bytes from {} where scope_id = any($1) and used_bytes + $2 > limit_bytes limit 1",
+        let full: Option<(i64, i64)> = sqlx::query_as(sql(format!(
+            "select limit_bytes, used_bytes from {} where scope_id = any($1) and used_bytes + $2 > limit_bytes limit 1",
             self.table("quota")
         )))
         .bind(&scopes)
@@ -91,11 +92,11 @@ impl Files {
         .fetch_optional(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        if let Some(limit) = full {
-            return Err(exceeded("scope", limit));
+        if let Some(full) = full {
+            return Err(exceeded("scope", full));
         }
-        let personal: Option<i64> = sqlx::query_scalar(sql(format!(
-            "select limit_bytes from {} where principal_id = $1 and used_bytes + $2 > limit_bytes",
+        let personal: Option<(i64, i64)> = sqlx::query_as(sql(format!(
+            "select limit_bytes, used_bytes from {} where principal_id = $1 and used_bytes + $2 > limit_bytes",
             self.table("principal_quota")
         )))
         .bind(uploader)
@@ -104,7 +105,7 @@ impl Files {
         .await
         .map_err(kampus_db::classify)?;
         match personal {
-            Some(limit) => Err(exceeded("person", limit)),
+            Some(full) => Err(exceeded("person", full)),
             None => Ok(()),
         }
     }
@@ -132,11 +133,13 @@ impl Files {
         .map_err(kampus_db::classify)?
         .iter()
         .find_map(|r| {
+            let used: i64 = r.get("used_bytes");
             r.get::<Option<i64>, _>("limit_bytes")
-                .filter(|l| r.get::<i64, _>("used_bytes") > *l)
+                .filter(|limit| used > *limit)
+                .map(|limit| (limit, used - size))
         });
-        if let (Some(limit), true) = (over, size > 0) {
-            return Err(exceeded("scope", limit));
+        if let (Some(full), true) = (over, size > 0) {
+            return Err(exceeded("scope", full));
         }
         let Some(uploader) = uploader else { return Ok(()) };
         let statement = if size > 0 {
@@ -158,7 +161,10 @@ impl Files {
             && let Some(limit) = row.get::<Option<i64>, _>("limit_bytes")
             && row.get::<i64, _>("used_bytes") > limit
         {
-            return Err(exceeded("person", limit));
+            return Err(exceeded(
+                "person",
+                (limit, row.get::<i64, _>("used_bytes") - size),
+            ));
         }
         Ok(())
     }

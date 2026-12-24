@@ -35,8 +35,10 @@
 //! What modules need to offer HTTP routes: the services the server composed, errors as problem details
 //! (RFC 9457) with the request id, and the conditional requests of `If-Match`.
 
+mod authority;
 mod client;
 
+pub use authority::{Authority, Authorized, Reach};
 pub use client::ClientAddress;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -138,25 +140,51 @@ pub fn problem(error: &Error) -> Response {
     problem_as(error, status)
 }
 
+/// The code a client reads for what the database refused: the names of tables, columns and constraints are of the
+/// server. A service that expects a refusal answers a code of its own; this is what is told of the others, in the answer
+/// to a request and wherever the code of a failure is kept for a person to read.
+#[must_use]
+pub fn told(code: &str) -> &str {
+    match code {
+        "db.unique_violation" => "module.already_exists",
+        "db.foreign_key_violation" => "module.in_use",
+        "db.check_violation"
+        | "db.not_null_violation"
+        | "db.value_too_long"
+        | "db.value_out_of_range"
+        | "db.value_not_text" => "module.value_invalid",
+        other if other.starts_with("db.") => "module.unavailable",
+        other => other,
+    }
+}
+
 /// Problem details of an error, as [`problem`], with a status of HTTP that its kind does not have, such as 405.
 #[must_use]
 pub fn problem_as(error: &Error, status: StatusCode) -> Response {
     let request_id = REQUEST_ID.try_with(Clone::clone).unwrap_or_default();
     let internal = error.kind() == ErrorKind::Internal;
+    let code = told(error.code());
+    let inner = internal || code != error.code();
     if internal || error.kind() == ErrorKind::Unavailable {
         tracing::error!(error = error.with_causes(), request_id, "{} error", error.kind());
+    } else if inner {
+        tracing::warn!(
+            error = error.with_causes(),
+            request_id,
+            "the database refused a request"
+        );
     }
     let body = Problem {
         kind: format!("https://kampus.didactika.org/problems/{}", error.kind()),
         title: error.kind(),
         status: status.as_u16(),
-        code: if internal { "internal" } else { error.code() }.to_owned(),
-        params: if internal {
+        code: if internal { "internal" } else { code }.to_owned(),
+        params: if inner {
             BTreeMap::new()
         } else {
             error.params().iter().cloned().collect()
         },
-        fields: if internal {
+        fields: if inner {
             Vec::new()
         } else {
             error.fields().to_vec()

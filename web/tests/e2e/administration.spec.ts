@@ -125,7 +125,7 @@ test("a rule is written, switched off, its runs are read, and it is removed", as
   await expect.poll(rules, SOON).toEqual([]);
 });
 
-test("the customisation is exported, a package with mistakes is refused telling each of them, and one without them is applied", async ({ page, undo }) => {
+test("the customisation is exported, a package with mistakes is refused telling each of them, and one without them is applied without what the site does not have", async ({ page, undo }) => {
   const { campus } = await self(page);
   const code = `e2e_${stamp()}`;
   const fields = async () => (await read<readonly { readonly id: string; readonly code: string }[]>(page, `/customise/scopes/${campus}/fields?kind=courses.course`)).filter((field) => field.code === code);
@@ -143,14 +143,14 @@ test("the customisation is exported, a package with mistakes is refused telling 
   // What appears twice is told first; what does not fit the campus, once the package holds together.
   await bring({ format: exported.format, fields: [field, field] });
   await expect(problems.getByRole("listitem").filter({ hasText: "Room" })).toContainText(t("admin.packages.rule.unique"), SOON);
-  await bring({ format: exported.format, fields: [{ ...field, type: "choice" }], terms: [{ code: "e2e.nothing", language: "en", singular: "Thing", plural: "Things" }], theme: { tokens: { radius: "900" }, locked: false } });
-  await expect(problems.getByRole("listitem")).toHaveCount(3, SOON);
-  await expect(problems.getByRole("listitem").filter({ hasText: "e2e.nothing" })).toContainText(t("admin.packages.rule.one_of"));
+  await bring({ format: exported.format, fields: [{ ...field, type: "choice" }], theme: { tokens: { radius: "900" }, locked: false } });
+  await expect(problems.getByRole("listitem")).toHaveCount(2, SOON);
   await expect(problems.getByRole("listitem").filter({ hasText: "Room" })).toContainText(t("admin.packages.rule.type"));
   expect(await fields(), "a package with mistakes brings nothing").toEqual([]);
 
-  await bring({ format: exported.format, fields: [field] });
+  await bring({ format: exported.format, fields: [field], terms: [{ code: "e2e.nothing", language: "en", singular: "Thing", plural: "Things" }] });
   await expect(page.getByRole("list", { name: t("admin.packages.import") }).getByRole("listitem")).toContainText(code, SOON);
+  await expect(page.getByRole("list", { name: t("admin.packages.left_out.list") }).getByRole("listitem")).toContainText("e2e.nothing");
   await expect(problems).toBeHidden();
   await page.getByRole("button", { name: t("admin.packages.apply") }).click();
   await expect.poll(async () => (await fields()).length, SOON).toBe(1);

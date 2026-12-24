@@ -44,7 +44,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -53,6 +53,18 @@ const labels = {
   next: "Next page",
   range: (from: number, to: number, total: number, more: boolean) => `${from}–${to} of ${more ? "more than " : ""}${total}`,
 };
+
+describe("the list in the chrome of a list", () => {
+  it("says what it chooses when that is everything, whose value is empty", async () => {
+    const options = [{ value: "", label: "Any state" }, { value: "done", label: "Done" }];
+    const screen = await render(
+      <KampusThemeProvider>
+        <PillSelect label="State" value="" onChange={() => undefined} options={options} />
+      </KampusThemeProvider>,
+    );
+    await expect.element(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Any state");
+  });
+});
 
 describe("the pager", () => {
   it("offers 12, 24, 48 and 96 only below the size of the list, and All up to 500", () => {

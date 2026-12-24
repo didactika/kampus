@@ -1,3 +1,8 @@
 {
-  "tasks.name": "Tasks"
+  "tasks.job_cancelled.event": "A task was cancelled",
+  "tasks.job_retried.event": "A failed task was done again",
+  "tasks.name": "Tasks",
+  "tasks.purge.job": "Clean up finished tasks",
+  "tasks.schedule_changed.event": "The schedule of a task changed",
+  "tasks.schedule_run.event": "A scheduled task was run by hand"
 }

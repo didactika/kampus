@@ -58,8 +58,8 @@ pub use model::layout::{
     WidgetSizes,
 };
 pub use model::package::{
-    Difference, Exported, Import, ImportId, Package, PackageField, PackageFlag, PackageKind, PackageLayout,
-    PackageMenu, PackageTerm, PackageTheme,
+    Difference, Exported, Import, ImportId, NotApplicable, Package, PackageField, PackageFile, PackageFlag,
+    PackageKind, PackageLayout, PackageMenu, PackageTerm, PackageTheme,
 };
 pub use model::rule::{Comparison, Condition, Operator, Rule, RuleAction, RuleId, RuleRun, RuleSpec};
 pub use model::template::{
@@ -70,7 +70,7 @@ pub use model::theme::Theme;
 pub use model::value::{ChoiceId, FieldChoice, FieldValueView};
 pub use model::{
     Choice, Field, FieldEntry, FieldId, FieldSpec, FieldType, FieldValueId, FieldVisibility, Flag, Origin,
-    Term,
+    Term, Wording,
 };
 pub use module::MODULE;
 pub use ports::audiences::{AudienceGroups, AudienceView, Audiences, NoAudiences};

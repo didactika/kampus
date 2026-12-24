@@ -61,6 +61,7 @@ mod install;
 mod jobs;
 mod mail;
 mod messaging;
+mod operations;
 mod people;
 mod privacy;
 mod progress;

@@ -41,8 +41,8 @@ use std::sync::Arc;
 use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind};
 use kampus_common::{ErrorKind, PageRequest, Result, SystemClock, Timestamp};
 use kampus_courses::{
-    CampusMembers, CategoryFields, CourseFields, CourseId, CourseState, Courses, Entrance, GroupFields,
-    GroupMode, GroupVisibility, MemberOrigin, Place, SectionFields, Visibility,
+    CampusMembers, CategoryFields, CategoryId, CourseFields, CourseId, CourseState, Courses, Entrance,
+    GroupFields, GroupMode, GroupVisibility, MemberOrigin, Place, SectionFields, Visibility, Whereabouts,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_identity::{AccountId, FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
@@ -740,8 +740,22 @@ async fn groups_have_unique_names_and_each_origin_removes_only_its_memberships()
     let members = c.members(&w.admin, red.id).await.unwrap();
     assert_eq!(members.len(), 1, "the membership enrolment added stays");
     assert_eq!(members[0].origin, MemberOrigin::Module("enrol".to_owned()));
+    let owned = c.remove_member(&w.admin, red.id, ana_id).await.unwrap_err();
+    assert_eq!(
+        (owned.kind(), owned.code()),
+        (ErrorKind::Conflict, "courses.member_owned")
+    );
+    assert_eq!(
+        owned.params(),
+        [("module".to_owned(), "enrol".to_owned())],
+        "it says where the membership comes from"
+    );
+    assert_eq!(c.members(&w.admin, red.id).await.unwrap().len(), 1);
     c.remove_module_member("enrol", red.id, ana_id).await.unwrap();
     assert_eq!(c.members(&w.admin, red.id).await.unwrap(), []);
+    c.remove_member(&w.admin, red.id, ana_id)
+        .await
+        .expect("taking out who is not in the group changes nothing");
     assert_eq!(
         error(c.add_module_member("manual", red.id, ana_id).await).1,
         "courses.member_origin_invalid"
@@ -1288,6 +1302,46 @@ async fn seeing_a_course_is_not_entering_it_and_a_role_in_a_section_enters_only_
     );
     let theirs = c.sections(&leo, physics.id).await.unwrap();
     assert_eq!(theirs.iter().map(|s| s.id).collect::<Vec<_>>(), [second.id]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_scope_is_told_by_the_course_or_the_category_it_is_in_when_the_reader_sees_it() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let unit = c.sections(&w.admin, physics.id).await.unwrap().remove(0);
+    let asked = [w.campus, science.scope, physics.scope, unit.scope];
+    let told = |found: Vec<Whereabouts>| -> Vec<(ScopeId, Option<CategoryId>, Option<CourseId>)> {
+        found
+            .into_iter()
+            .map(|w| (w.scope, w.category, w.course))
+            .collect()
+    };
+    let mut all = told(c.whereabouts(&w.admin, &asked).await.unwrap());
+    all.sort_by_key(|(scope, ..)| asked.iter().position(|s| s == scope));
+    assert_eq!(
+        all,
+        [
+            (science.scope, Some(science.id), None),
+            (physics.scope, None, Some(physics.id)),
+            (unit.scope, None, Some(physics.id)),
+        ],
+        "a campus is in no category"
+    );
+    let ana = w.person("ana@example.org").await;
+    assert_eq!(
+        told(c.whereabouts(&ana, &asked).await.unwrap()),
+        [(science.scope, Some(science.id), None)],
+        "the name of a draft is told only to who sees it"
+    );
     w.drop().await;
 }
 

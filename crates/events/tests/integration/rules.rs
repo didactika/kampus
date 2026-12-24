@@ -40,9 +40,12 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kampus_common::Error;
+use kampus_common::{Error, PageRequest};
 use kampus_db::{Database, Prefix, Upgrader};
-use kampus_events::{Dispatcher, Events, MAX_DEPTH, Publish};
+use kampus_events::{
+    AuditEntry, AuditFilter, Delivery, DeliveryState, Dispatcher, Events, MAX_DEPTH, Publish,
+};
+use kampus_module::http::Reach;
 use kampus_module::{EventDeclaration, EventRun, JobFuture, ListenerDeclaration, Module, ServiceContext};
 use serde_json::json;
 
@@ -174,6 +177,34 @@ async fn world() -> World {
 }
 
 impl World {
+    /// The latest deliveries in a state.
+    async fn deliveries(&self, state: DeliveryState) -> Vec<Delivery> {
+        self.events
+            .deliveries(state, &PageRequest::first(10))
+            .await
+            .unwrap()
+            .items
+    }
+
+    /// The latest entries of the audit log of a scope, of an actor, or of both.
+    async fn audit(
+        &self,
+        scope: Option<uuid::Uuid>,
+        actor: Option<uuid::Uuid>,
+        limit: u32,
+    ) -> Vec<AuditEntry> {
+        let reach = scope.map_or(Reach::Everything, |s| Reach::Scopes(vec![s]));
+        let filter = AuditFilter {
+            actor,
+            ..AuditFilter::default()
+        };
+        self.events
+            .audit(&reach, &filter, &PageRequest::first(limit))
+            .await
+            .unwrap()
+            .items
+    }
+
     /// Publishes an event about an object, committed.
     async fn publish(&self, object: uuid::Uuid, n: i64) {
         let mut tx = self.db.begin().await.unwrap();
@@ -310,13 +341,13 @@ async fn a_failing_delivery_holds_later_events_of_its_object_dies_and_can_be_rep
         w.hurry().await;
         w.drain().await;
     }
-    let dead = w.events.deliveries("dead", 10).await.unwrap();
+    let dead = w.deliveries(DeliveryState::Dead).await;
     assert_eq!(dead.len(), 1);
     assert!(dead[0].last_error.as_deref().unwrap().contains("testing.refused"));
     w.drain().await;
     assert_eq!(seen(&[object]), [2], "once the first is dead, the next one goes");
     assert_eq!(w.events.replay(Some(dead[0].event)).await.unwrap(), 1);
-    assert_eq!(w.events.deliveries("pending", 10).await.unwrap().len(), 1);
+    assert_eq!(w.deliveries(DeliveryState::Pending).await.len(), 1);
     w.drop().await;
 }
 
@@ -330,7 +361,7 @@ async fn an_audited_event_keeps_an_entry_that_cannot_be_changed() {
     event.summary = Some("something worth auditing".to_owned());
     w.events.publish_in(&mut tx, event).await.unwrap();
     tx.commit().await.unwrap();
-    let entries = w.events.audit(None, Some(actor), 10).await.unwrap();
+    let entries = w.audit(None, Some(actor), 10).await;
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].summary, "something worth auditing");
     let changed = sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
@@ -388,7 +419,7 @@ async fn the_deliveries_of_a_listener_turned_off_wait_and_are_not_lost() {
     w.publish(object, 5).await;
     w.drain().await;
     assert_eq!(seen(&[object]), Vec::<i64>::new());
-    assert_eq!(w.events.deliveries("pending", 10).await.unwrap().len(), 1);
+    assert_eq!(w.deliveries(DeliveryState::Pending).await.len(), 1);
     w.events.set_listener("testing", "record", true).await.unwrap();
     w.drain().await;
     assert_eq!(seen(&[object]), [5]);
@@ -403,7 +434,7 @@ async fn a_listener_that_panics_fails_its_delivery_and_nothing_else() {
     w.publish(other, 1).await;
     w.drain().await;
     assert_eq!(seen(&[object, other]), [1]);
-    let waiting = w.events.deliveries("pending", 10).await.unwrap();
+    let waiting = w.deliveries(DeliveryState::Pending).await;
     assert_eq!(waiting.len(), 1);
     assert!(
         waiting[0]
@@ -423,7 +454,7 @@ async fn a_delivery_about_something_deleted_since_is_closed_with_the_answer_of_i
     w.publish(object, 2).await;
     w.drain().await;
     assert_eq!(seen(&[object]), [2], "nothing to retry, so the next one goes");
-    let done = w.events.deliveries("done", 10).await.unwrap();
+    let done = w.deliveries(DeliveryState::Done).await;
     assert!(done.iter().any(|d| {
         d.attempts == 1
             && d.last_error
@@ -446,7 +477,7 @@ async fn a_delivery_whose_process_stops_every_time_ends_dead() {
     .await;
     w.drain().await;
     assert_eq!(seen(&[object]), Vec::<i64>::new(), "it is not tried for ever");
-    assert_eq!(w.events.deliveries("dead", 10).await.unwrap().len(), 1);
+    assert_eq!(w.deliveries(DeliveryState::Dead).await.len(), 1);
     w.drop().await;
 }
 
@@ -466,7 +497,7 @@ async fn a_run_that_outlives_its_lease_does_not_undo_the_one_that_followed() {
     OUTLIVED_MAY_END.store(true, Ordering::SeqCst);
     first.await.unwrap();
     assert_eq!(
-        w.events.deliveries("done", 10).await.unwrap().len(),
+        w.deliveries(DeliveryState::Done).await.len(),
         1,
         "the late failure of the first run changes nothing"
     );
@@ -574,7 +605,7 @@ async fn an_event_waits_for_the_one_before_it_that_another_process_is_dispatchin
         !second.is_finished(),
         "it waits for the process that holds the first"
     );
-    assert_eq!(w.events.deliveries("pending", 10).await.unwrap().len(), 0);
+    assert_eq!(w.deliveries(DeliveryState::Pending).await, Vec::new());
     other.rollback().await.unwrap();
     assert_eq!(second.await.unwrap().unwrap(), 2);
     w.drain().await;
@@ -612,7 +643,7 @@ async fn two_processes_deliver_the_events_of_each_object_in_their_order() {
     }
     until(async || {
         w.hurry().await;
-        w.events.deliveries("pending", 1).await.unwrap().is_empty()
+        w.deliveries(DeliveryState::Pending).await.is_empty()
             && w.events.dispatch().await.unwrap() == 0
             && SEEN
                 .lock()
@@ -655,7 +686,7 @@ async fn the_audit_log_is_read_by_scope_and_by_actor_newest_first() {
         tx.commit().await.unwrap();
     }
     let read = async |scope: Option<uuid::Uuid>, actor: Option<uuid::Uuid>, limit| {
-        let entries = w.events.audit(scope, actor, limit).await.unwrap();
+        let entries = w.audit(scope, actor, limit).await;
         assert!(entries.is_sorted_by(|a, b| a.at >= b.at), "newest first");
         entries.into_iter().map(|entry| entry.summary).collect::<Vec<_>>()
     };

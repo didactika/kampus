@@ -45,6 +45,8 @@ export interface AdminPage {
   /** The key of its name. */
   readonly label: string;
   readonly icon: string;
+  /** The permissions that open it, any of which is enough; whoever holds none does not see it in the map. */
+  readonly needs?: readonly string[];
 }
 
 /** A category of pages. */
@@ -100,69 +102,90 @@ export function settingModules(settings: readonly { readonly module: string; rea
   return [...new Set(settings.filter((s) => ownPageOf(s.group) === null).map((s) => s.module))];
 }
 
-/** `adminMap(["identity", "notify"])`: the categories, with a page of settings for each module given. */
-export function adminMap(modules: readonly string[]): readonly AdminCategory[] {
+/**
+ * `adminMap(["identity", "notify"], can)`: the categories with the pages whoever holds some permissions may open, and a
+ * page of settings for each module given; a category without any is left out.
+ */
+export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminCategory[] {
+  const opens = ({ needs }: AdminPage) => !needs || needs.some((permission) => can.includes(permission));
+  return everyPage(modules)
+    .map((category) => ({ ...category, pages: category.pages.filter(opens) }))
+    .filter((category) => category.pages.length > 0);
+}
+
+/** Every category and page of the administration, whoever may open them. */
+function everyPage(modules: readonly string[]): readonly AdminCategory[] {
   return [
     {
       id: "people",
       label: "admin.category.people",
       pages: [
-        { href: "/admin/people", label: "admin.page.people", icon: "groups" },
-        { href: "/admin/people/groups", label: "admin.page.groups", icon: "diversity_3" },
-        { href: "/admin/people/methods", label: "admin.page.methods", icon: "key" },
+        { href: "/admin/people", label: "admin.page.people", icon: "groups", needs: ["identity.account.read"] },
+        { href: "/admin/people/groups", label: "admin.page.groups", icon: "diversity_3", needs: ["users.system_group.manage"] },
+        { href: "/admin/people/methods", label: "admin.page.methods", icon: "key", needs: ["identity.provider.manage", "identity.policy.manage"] },
       ],
     },
     {
       id: "courses",
       label: "admin.category.courses",
       pages: [
-        { href: "/admin/courses", label: "admin.page.courses", icon: "school" },
-        { href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading" },
+        { href: "/admin/courses", label: "admin.page.courses", icon: "school", needs: ["courses.category.manage", "courses.course.create", "courses.course.update"] },
+        { href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading", needs: ["records.manage"] },
       ],
     },
     {
       id: "appearance",
       label: "admin.category.appearance",
       pages: [
-        { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette" },
-        { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu" },
-        { href: "/admin/appearance/templates", label: "admin.page.templates", icon: "dashboard_customize" },
-        { href: "/admin/appearance/catalogue", label: "admin.page.catalogue", icon: "search" },
-        { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate" },
-        { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language" },
-        { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune" },
-        { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note" },
+        { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette", needs: ["customise.theme.manage"] },
+        { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu", needs: ["customise.menu.manage"] },
+        { href: "/admin/appearance/templates", label: "admin.page.templates", icon: "dashboard_customize", needs: ["customise.layout.manage"] },
+        { href: "/admin/appearance/catalogue", label: "admin.page.catalogue", icon: "search", needs: ["courses.category.manage"] },
+        { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate", needs: ["customise.term.manage"] },
+        { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language", needs: ["customise.language.manage"] },
+        { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune", needs: ["customise.flag.manage"] },
+        { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note", needs: ["customise.field.manage"] },
       ],
     },
     {
       id: "automation",
       label: "admin.category.automation",
       pages: [
-        { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt" },
-        { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive" },
+        { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt", needs: ["customise.rule.manage"] },
+        { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive", needs: ["customise.package.manage"] },
       ],
     },
     {
       id: "communication",
       label: "admin.category.communication",
-      pages: [{ href: "/admin/communication/notifications", label: "admin.page.notifications", icon: "notifications" }],
+      pages: [{ href: "/admin/communication/notifications", label: "admin.page.notifications", icon: "notifications", needs: ["notify.defaults.manage", "notify.template.manage"] }],
     },
     {
       id: "access",
       label: "admin.category.access",
       pages: [
-        { href: "/admin/roles", label: "admin.page.roles", icon: "shield" },
-        { href: "/admin/roles/check", label: "admin.page.check", icon: "help" },
+        { href: "/admin/roles", label: "admin.page.roles", icon: "shield", needs: ["access.role.manage", "access.review"] },
+        { href: "/admin/roles/check", label: "admin.page.check", icon: "help", needs: ["access.review"] },
       ],
     },
     {
       id: "privacy",
       label: "admin.category.privacy",
       pages: [
-        { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox" },
-        { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description" },
-        { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule" },
-        { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel" },
+        { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox", needs: ["privacy.request.manage", "privacy.request.approve"] },
+        { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description", needs: ["privacy.policy.manage"] },
+        { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule", needs: ["privacy.retention.manage"] },
+        { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel", needs: ["privacy.hold.manage"] },
+      ],
+    },
+    {
+      id: "system",
+      label: "admin.category.system",
+      pages: [
+        { href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] },
+        { href: "/admin/system/tasks", label: "admin.page.tasks", icon: "sync", needs: ["tasks.job.manage"] },
+        { href: "/admin/system/schedules", label: "admin.page.schedules", icon: "event_repeat", needs: ["tasks.job.manage"] },
+        { href: "/admin/system/failures", label: "admin.page.failures", icon: "error", needs: ["events.delivery.manage"] },
       ],
     },
     {

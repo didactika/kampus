@@ -275,7 +275,6 @@ async fn exceptions_are_replaced_validated_and_limited_to_types_that_support_the
     let listed = w.activities.exceptions(&w.admin, module.id).await.unwrap();
     assert_eq!(listed.len(), 1, "one per person");
     assert_eq!(listed[0].values.attempts, Some(5));
-
     let empty = w
         .activities
         .set_exception(
@@ -492,6 +491,52 @@ async fn a_type_turned_off_adds_nothing_new_and_what_there_was_stays() {
     assert_eq!(
         w.activities.module(&w.learner, there.id).await.unwrap().title,
         "Quiz"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_exception_is_for_somebody_there_is_and_two_at_once_leave_one() {
+    let w = world().await;
+    let learner = person(&w.learner);
+    let module = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.first.id,
+            QUIZ,
+            quiz("2030-01-10T10:00:00Z", 1800, 1),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    let attempts = |n| Values {
+        attempts: Some(n),
+        ..Values::default()
+    };
+    let nobody = w
+        .activities
+        .set_exception(
+            &w.admin,
+            module.id,
+            Target::Person(PrincipalId::generate()),
+            attempts(3),
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(nobody.code(), "activities.exception_invalid");
+    assert_eq!(nobody.fields()[0].field, "account");
+    let (one, other) = tokio::join!(
+        w.activities
+            .set_exception(&w.admin, module.id, Target::Person(learner), attempts(6), None),
+        w.activities
+            .set_exception(&w.admin, module.id, Target::Person(learner), attempts(7), None),
+    );
+    assert!(one.is_ok() && other.is_ok(), "two at once: the last one stays");
+    assert_eq!(
+        w.activities.exceptions(&w.admin, module.id).await.unwrap().len(),
+        1
     );
     w.drop().await;
 }

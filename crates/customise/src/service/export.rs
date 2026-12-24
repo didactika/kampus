@@ -40,6 +40,7 @@ use std::fmt::Write;
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::Result;
+use kampus_module::Gender;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sqlx::Row;
@@ -116,7 +117,7 @@ impl Customise {
         let rows = self
             .rows_in(
                 "term_override",
-                "term_code, language_code, singular, plural, locked",
+                "term_code, language_code, singular, plural, gender, locked",
                 "term_code, language_code",
                 scope,
             )
@@ -128,6 +129,9 @@ impl Customise {
                 language: r.get("language_code"),
                 singular: r.get("singular"),
                 plural: r.get("plural"),
+                gender: r
+                    .get::<Option<String>, _>("gender")
+                    .and_then(|gender| Gender::read(&gender)),
                 locked: r.get("locked"),
             })
             .collect())

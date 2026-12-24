@@ -151,7 +151,25 @@ No text a person reads is written in code: every one is a key with a text per la
 | Placeholders | `{name}` in a text is filled by the caller: `t("pager.range", { from, to, total })` |
 | Components | Components of `@kampus/ui` hold no text of their own: every label, title and message comes from the caller |
 | Formats | Dates, days and numbers go through the formatters of the language (`date`, `day`, `relative`, `number`), never by hand, and moments are told in the time zone of the profile of the reader, or in the one of their device. A field of a day and time is filled and read with `momentInput` and `momentOf`, in that same zone; a day chosen as such, such as the first one of a course, is the same day everywhere (`calendarDay`, `dayInput`) |
-| Words of the domain | What a campus calls a course or a category comes from the terms of customisation (RN-187) |
+| Words of the domain | What a campus calls a course or a category comes from the terms of customisation (RN-212), named in the texts: [the words of a campus](#the-words-of-a-campus) |
+
+### The words of a campus
+
+A text never writes a word a campus may rename (course, category, section, activity, material, or a term of a plugin): it names the term, and the client puts there the word of the campus, or of the course in its pages.
+
+| In the text | English | Spanish | With *asignatura* |
+| --- | --- | --- | --- |
+| `{courses.course}` | course | curso | asignatura |
+| `{Courses.course:many}` | Courses | Cursos | Asignaturas |
+| `{courses.course:a}` | a course, *an assignment* | | |
+| `Volver {courses.course:al}` | | Volver al curso | Volver a la asignatura |
+| `{Courses.course} cread{courses.course:o}.` | | Curso creado. | Asignatura creada. |
+
+- A capital at the start of the name gives a capital at the start of what is written; `:many` gives the word for several.
+- Any other form is a text of the language, `grammar.<form>`, with `{word}` where the word goes (`grammar.al`: "al {word}"), or without it for what agrees with the word (`grammar.o`: "o"). It may have variants for several (`.many`), for a gender (`.feminine`, `.neuter`) and for the words whose sound changes the article (`.sound`), which `grammar.sound` tells with a regular expression: `grammar.a.sound` is "an {word}". Each language has the forms its sentences need, so a new one brings its own.
+- The word a text gets when nobody renamed it is in the texts of the module that declares it: `<code>.term.one`, `<code>.term.many` and, in a language with genders, `<code>.term.gender`. A test of the server compares them with the declaration, and one of the client looks for terms and forms that do not exist.
+- What the server writes itself, `<type>.mail` and `<type>.notification`, names no term: it says the plain word.
+- A component that needs a word on its own asks for it: `useTerms(scope)` or `requestTerms(scope)`.
 
 ## Theming per scope
 

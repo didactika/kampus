@@ -58,9 +58,12 @@ pub use model::{
 pub use module::MODULE;
 pub use service::acting::{person_only, within_token};
 pub use service::check::{Decision, GrantEvaluation};
+pub use service::grant::Granted;
 pub use service::grant_many::Period as GrantPeriod;
 pub use service::granting::Granting;
 pub use service::review::{GrantFilter, GrantView, OverrideView, PermissionInfo, RoleView};
+pub use service::role::RoleDifference;
+pub use service::role_change::{Allowances, RoleChange};
 pub use service::scope::PathScope;
 pub use service::view_as::{VIEW_AS_LASTS, ViewAs, ViewAsRole};
 

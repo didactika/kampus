@@ -48,8 +48,11 @@ pub const MODULE: Module = Module {
     permissions: crate::permissions::PERMISSIONS,
     templates: crate::permissions::TEMPLATES,
     commands: crate::commands::COMMANDS,
+    events: crate::events::EVENTS,
     jobs: crate::jobs::JOBS,
     schedules: crate::jobs::SCHEDULES,
     services: Some(crate::service::register),
+    routes: Some(crate::http::routes),
+    operations: crate::http::OPERATIONS,
     ..Module::EMPTY
 };

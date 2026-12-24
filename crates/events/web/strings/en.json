@@ -1,4 +1,7 @@
 {
   "events.actions.data": "Actions kept in the audit log",
-  "events.name": "Events"
+  "events.any.event": "Anything that happens in the campus",
+  "events.deliveries_retried.event": "Failed reactions were done again",
+  "events.name": "Events",
+  "events.purge.job": "Clean up old events and entries of the activity log"
 }

@@ -159,6 +159,18 @@
           "personal_fields": [],
           "summary": "Any event: a listener of it receives every event; it is never published",
           "version": 1
+        },
+        {
+          "audited": true,
+          "code": "events.deliveries_retried",
+          "fields": [
+            "listener",
+            "event",
+            "deliveries"
+          ],
+          "personal_fields": [],
+          "summary": "Someone had failed deliveries run again",
+          "version": 1
         }
       ],
       "field_kinds": [],
@@ -180,7 +192,34 @@
       "notification_types": [],
       "outlines": [],
       "page_kinds": [],
-      "permissions": [],
+      "permissions": [
+        {
+          "code": "events.audit.view",
+          "granted_by": [
+            "campus_administrator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "course",
+          "risks": [
+            "personal_data"
+          ]
+        },
+        {
+          "code": "events.delivery.manage",
+          "granted_by": [
+            "campus_administrator",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "configuration"
+          ]
+        }
+      ],
       "preferences": [],
       "privacy_handlers": [
         {
@@ -228,7 +267,53 @@
         }
       ],
       "condition_kinds": [],
-      "events": [],
+      "events": [
+        {
+          "audited": true,
+          "code": "tasks.job_retried",
+          "fields": [
+            "job",
+            "type"
+          ],
+          "personal_fields": [],
+          "summary": "Someone had a failed job done again",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "tasks.job_cancelled",
+          "fields": [
+            "job",
+            "type"
+          ],
+          "personal_fields": [],
+          "summary": "Someone cancelled a job",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "tasks.schedule_changed",
+          "fields": [
+            "type",
+            "before",
+            "after"
+          ],
+          "personal_fields": [],
+          "summary": "Someone changed when a job is done",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "tasks.schedule_run",
+          "fields": [
+            "job",
+            "type"
+          ],
+          "personal_fields": [],
+          "summary": "Someone had a scheduled job done outside its schedule",
+          "version": 1
+        }
+      ],
       "field_kinds": [],
       "file_areas": [],
       "flags": [],
@@ -248,7 +333,20 @@
       "notification_types": [],
       "outlines": [],
       "page_kinds": [],
-      "permissions": [],
+      "permissions": [
+        {
+          "code": "tasks.job.manage",
+          "granted_by": [
+            "campus_administrator",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "configuration"
+          ]
+        }
+      ],
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
@@ -329,6 +427,25 @@
         },
         {
           "audited": true,
+          "code": "access.grant_updated",
+          "fields": [
+            "grant",
+            "role",
+            "scope",
+            "principal",
+            "module",
+            "valid_from",
+            "valid_until",
+            "before"
+          ],
+          "personal_fields": [
+            "principal"
+          ],
+          "summary": "A role someone holds starts or ends at another moment, and `before` is the period it had",
+          "version": 1
+        },
+        {
+          "audited": true,
           "code": "access.grant_removed",
           "fields": [
             "grant",
@@ -376,7 +493,19 @@
             "what"
           ],
           "personal_fields": [],
-          "summary": "A role changed: its permissions, whom it may act on or the second factor it asks for",
+          "summary": "A role changed: its name, where it is granted, whom it may act on, its permissions or the second factor it asks for",
+          "version": 1
+        },
+        {
+          "audited": true,
+          "code": "access.role_deleted",
+          "fields": [
+            "role",
+            "short_name",
+            "template"
+          ],
+          "personal_fields": [],
+          "summary": "A role nobody held was deleted, with its overrides",
           "version": 1
         },
         {

@@ -3,5 +3,7 @@
   "users.profile.data": "Nombre, imagen, idioma, preferencias y grupos del sistema",
   "users.profile.update_any.permission": "Modificar el perfil de cualquiera",
   "users.profile.update_own.permission": "Modificar su propio perfil",
-  "users.system_group.manage.permission": "Gestionar grupos del sistema"
+  "users.profile_updated.event": "Cambió el perfil de una persona",
+  "users.system_group.manage.permission": "Gestionar grupos del sistema",
+  "users.system_group_members_changed.event": "Cambiaron los miembros de un grupo del campus"
 }

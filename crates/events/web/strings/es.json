@@ -1,4 +1,7 @@
 {
   "events.actions.data": "Acciones que conserva el registro de auditoría",
-  "events.name": "Eventos"
+  "events.any.event": "Cualquier cosa que ocurre en el campus",
+  "events.deliveries_retried.event": "Se repitieron reacciones fallidas",
+  "events.name": "Eventos",
+  "events.purge.job": "Limpiar eventos y entradas antiguas del registro de actividad"
 }

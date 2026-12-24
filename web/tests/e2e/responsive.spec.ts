@@ -37,7 +37,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, coursePages, PAGES, t } from "./support";
+import { change, coursePages, firstCourse, PAGES, read, self, t } from "./support";
 
 /** The narrowest window a page is used in, and the one of a tablet. */
 const WIDTHS = [320, 768] as const;
@@ -84,11 +84,17 @@ for (const path of PAGES) {
 
 test("the pages of a course fit a narrow window", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/courses");
-  await page.locator('a[href^="/courses/"]').first().click();
-  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
-  const course = page.url().split("/courses/")[1]!;
+  const course = await firstCourse(page);
   for (const path of [`/courses/${course}`, ...coursePages(course)]) await fits(page, path);
+});
+
+test("the pages of a course given in the longest language fit a narrow window", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { campus } = await self(page);
+  const { items } = await read<{ readonly items: readonly { readonly id: string; readonly language_code: string | null }[] }>(page, `/courses/campuses/${campus}/catalogue`);
+  const course = items.find((one) => one.language_code === "es")?.id;
+  test.skip(!course, "the campus gives no course in Spanish");
+  for (const path of [`/courses/${course}`, ...coursePages(course!)]) await fits(page, path);
 });
 
 test("the bar shows the name of the campus and its places whole in the longest language", async ({ page, person }) => {

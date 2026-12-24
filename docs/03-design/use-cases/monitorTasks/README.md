@@ -19,12 +19,15 @@ Analysis: [README](../../../02-analysis/use-cases/monitorTasks/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| Job runner and scheduler | service | `crates/tasks/src/runner.rs` |
-| `/api/v1/tasks/jobs`, `/api/v1/tasks/schedules` | API endpoints | `docs/03-design/api/tasks.openapi.yaml` |
+| Queue, runtime and schedule | service | `crates/tasks/src/service/` |
+| `/api/v1/tasks/jobs`, `/api/v1/tasks/job-types`, `/api/v1/tasks/schedules` | API endpoints | `docs/03-design/api/tasks.openapi.yaml` |
+| Background tasks, scheduled tasks | pages | `web/src/features/admin/system/` |
 
 ## Sequence
 
 ![Sequence](./sequence.svg)
+
+Retrying, cancelling, changing a schedule and running it publish `tasks.job_retried`, `tasks.job_cancelled`, `tasks.schedule_changed` and `tasks.schedule_run`, kept in the audit log with who did it.
 
 ## Data touched
 

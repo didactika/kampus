@@ -36,7 +36,7 @@
 "use client";
 
 /**
- * The permissions a category or a course changes for a role, there and below: each with the value it gives in place of
+ * The permissions a place (a category, a course, a section or an activity) changes for a role, there and below: each with the value it gives in place of
  * the one of the role; one is added in a dialog (a role, a permission found by name, a value) and taken away again.
  */
 
@@ -46,7 +46,7 @@ import { useState } from "react";
 
 import { Button, Icon, RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
-import { browserApi } from "../../../api/browser";
+import { browserApi, versioned } from "../../../api/browser";
 import type { PermissionInfo, RoleView } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { componentName } from "../../../i18n/names";
@@ -68,7 +68,7 @@ const VALUES: readonly Exclude<Choice, "none">[] = ["allow", "deny", "forbid"];
 /** `<ScopeOverrides scope={course} overrides={overrides} roles={roles} permissions={permissions} />` */
 export function ScopeOverrides({ scope, overrides, roles, permissions }: { readonly scope: string; readonly overrides: readonly OverrideView[]; readonly roles: readonly RoleView[]; readonly permissions: readonly PermissionInfo[] }) {
   const { t } = useI18n();
-  const { busy, run } = useAction({ refresh: true });
+  const { busy, run } = useAction({ refresh: true, stale: t("admin.scope.overrides.conflict"), words: { "access.no_allowance": t("admin.scope.overrides.not.theirs"), "access.override_below_lowest_kind": t("admin.scope.overrides.too.low") } });
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ role: roles[0]?.id ?? "", permission: "", value: "allow" as Exclude<Choice, "none"> });
   const names = new Map(roles.map((r) => [r.id, roleName(t, r)]));
@@ -79,7 +79,7 @@ export function ScopeOverrides({ scope, overrides, roles, permissions }: { reado
   const put = (role: string, permission: string, value: string | null, done: string) =>
     run(
       async () => {
-        await browserApi(`/access/scopes/${scope}/overrides/${role}/${encodeURIComponent(permission)}`, { method: "PUT", body: { value } });
+        await browserApi(`/access/scopes/${scope}/overrides/${role}/${encodeURIComponent(permission)}`, { method: "PUT", headers: versioned(overrides.find((o) => o.role === role && o.permission === permission)?.version ?? 0), body: { value } });
         setOpen(false);
       },
       { done },

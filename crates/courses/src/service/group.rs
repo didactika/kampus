@@ -320,15 +320,32 @@ impl Courses {
         tx.commit().await.map_err(kampus_db::classify)
     }
 
-    /// Removes the membership a person added by hand; one a module added stays.
+    /// Removes the membership a person added by hand. One a module added, such as an enrolment, is removed where it
+    /// comes from.
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `courses.groups.manage`.
+    /// `permission_denied` without `courses.groups.manage`, `conflict` (`courses.member_owned`, with the `module`
+    /// it comes from) when the person is in the group only through a module.
     pub async fn remove_member(&self, actor: &Actor, group: GroupId, account: PrincipalId) -> Result<()> {
         let (group, course) = self.group_and_course(group).await?;
         self.access.require(actor, GROUPS_MANAGE, course.scope).await?;
-        self.delete_member(group.id, account, MANUAL).await
+        if self.delete_member(group.id, account, MANUAL).await? {
+            return Ok(());
+        }
+        let owner: Option<String> = sqlx::query_scalar(sql(format!(
+            "select origin from {} where group_id = $1 and account_id = $2 order by origin limit 1",
+            self.table("group_member")
+        )))
+        .bind(group.id.as_uuid())
+        .bind(account.as_uuid())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        match owner {
+            Some(module) => Err(Error::conflict("courses.member_owned").with_param("module", module)),
+            None => Ok(()),
+        }
     }
 
     /// Adds a membership that a module owns on behalf of an actor, such as a rule acting as its owner;
@@ -416,7 +433,7 @@ impl Courses {
         account: PrincipalId,
     ) -> Result<()> {
         let origin = module_origin(module)?;
-        self.delete_member(group, account, origin).await
+        self.delete_member(group, account, origin).await.map(drop)
     }
 
     /// The members of a group the actor sees: all of them with `courses.groups.access_all`, or when the
@@ -754,8 +771,8 @@ impl Courses {
         .map(drop)
     }
 
-    /// Deletes the membership of one origin.
-    async fn delete_member(&self, group: GroupId, account: PrincipalId, origin: &str) -> Result<()> {
+    /// Deletes the membership of one origin; whether there was one.
+    async fn delete_member(&self, group: GroupId, account: PrincipalId, origin: &str) -> Result<bool> {
         sqlx::query(sql(format!(
             "delete from {} where group_id = $1 and account_id = $2 and origin = $3",
             self.table("group_member")
@@ -765,7 +782,7 @@ impl Courses {
         .bind(origin)
         .execute(self.db.pool())
         .await
-        .map(drop)
+        .map(|done| done.rows_affected() > 0)
         .map_err(kampus_db::classify)
     }
 

@@ -67,7 +67,7 @@ const SHOWN = 30;
 /** `<GroupsTab course={id} groups={groups} sets={sets} people={{ address, page }} />` */
 export function GroupsTab({ course, groups, sets, people: served }: { readonly course: string; readonly groups: readonly GroupView[]; readonly sets: readonly GroupSetView[]; readonly people: Served<PeoplePage> }) {
   const { t } = useI18n();
-  const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("participants.groups.failed") });
+  const { busy, run, problems, forget } = useAction({ refresh: true, words: { "courses.member_owned": t("participants.groups.member.owned") }, otherwise: t("participants.groups.failed") });
   const [creating, setCreating] = useState<"group" | "set" | null>(null);
   const [name, setName] = useState("");
   const [over, setOver] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
 
   return (
     <Stack spacing={2.5}>
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
         <Button variant="filled" icon="group_add" onClick={() => setCreating("group")}>
           {t("participants.groups.add")}
         </Button>
@@ -151,7 +151,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
                     ))}
                     {group.members.length ? null : <Typography variant="body2" color="text.secondary">{t("participants.groups.empty")}</Typography>}
                   </Stack>
-                  <Stack direction="row" spacing={1}>
+                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                     <Button variant="tonal" size="small" icon="person_add" aria-label={t("participants.groups.add.to", { name: group.name })} onClick={() => setAdding(group.id)}>
                       {t("participants.groups.add.people")}
                     </Button>

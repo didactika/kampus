@@ -1,18 +1,22 @@
 {
   "enrol.enrolment.manage.permission": "Matricular y dar de baja",
   "enrol.enrolment.read.permission": "Ver matrículas",
-  "enrol.enrolment_created.event": "Se matriculó a una persona en un curso",
+  "enrol.enrolment_created.event": "Se matriculó a una persona en {courses.course:un}",
   "enrol.enrolment_removed.event": "Se eliminó una matrícula",
   "enrol.enrolment_updated.event": "Una matrícula se suspendió, se reactivó o cambió de fechas",
-  "enrol.enrolments.data": "Los cursos en los que la persona participa o ha participado y cómo solicitó unirse a ellos",
+  "enrol.enrolments.data": "{Courses.course:el:many} en {courses.course:art:many} que la persona participa o ha participado y cómo solicitó unirse a {courses.course:ello:many}",
   "enrol.instance.manage.permission": "Gestionar métodos de matriculación",
   "enrol.name": "Matriculación",
+  "enrol.purge_attempts.job": "Limpiar intentos antiguos de matricularse con clave",
   "enrol.request.decide.permission": "Resolver solicitudes de matrícula",
   "enrol.request_approved.mail": "Se ha aprobado su solicitud para unirse a {{course_name}}. Abra el campus para entrar en el curso.\n\n{{reason}}",
   "enrol.request_approved.notification": "Se ha aprobado su solicitud para unirse a un curso",
-  "enrol.request_created.event": "Una persona solicitó entrar en un curso",
-  "enrol.request_decided.event": "Se respondió una solicitud de entrada en un curso",
+  "enrol.request_created.event": "Una persona solicitó entrar en {courses.course:un}",
+  "enrol.request_decided.event": "Se respondió una solicitud de entrada en {courses.course:un}",
   "enrol.request_rejected.mail": "Se ha rechazado su solicitud para unirse a {{course_name}}.\n\n{{reason}}",
   "enrol.request_rejected.notification": "Se ha rechazado su solicitud para unirse a un curso",
-  "enrol.self.permission": "Matricularse uno mismo"
+  "enrol.run_expiry.job": "Aplicar lo que ocurre con las matrículas terminadas",
+  "enrol.self.permission": "Matricularse uno mismo",
+  "enrol.sync.job": "Poner al día las matrículas por grupo",
+  "enrol.sync_instance.job": "Poner al día las matrículas de un grupo"
 }

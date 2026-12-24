@@ -36,7 +36,8 @@
 
 /**
  * The words of the campus: how it calls a course, a category, a section, an activity or a material, in each installed
- * language, one and many; a word the campus sets is taken back to the one above.
+ * language, one and many, with its gender where the language has them, so that every sentence agrees with it; a word the
+ * campus sets is taken back to the one above.
  */
 
 import Box from "@mui/material/Box";
@@ -45,7 +46,7 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 
-import { Button, ChangesBar, SectionCard, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ChangesBar, SectionCard, SelectField, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { each } from "../../../api/each";
@@ -62,41 +63,45 @@ export interface TermView {
   readonly language: string;
   readonly singular: string;
   readonly plural: string;
-  readonly origin: { readonly from: string; readonly scope?: string };
+  readonly gender?: string | null;
+  readonly origin: { readonly from: string; readonly scope?: string; readonly locked?: boolean };
 }
 
-/** A word, one and many. */
+/** A word, one and many, and its gender where the language has them. */
 interface Forms {
   readonly singular: string;
   readonly plural: string;
+  readonly gender: string;
 }
 
 /** The props of `TermsEditor`. */
 export interface TermsEditorProps {
   readonly scope: string;
   readonly language: string;
+  /** The genders of the words of that language, if others agree with them. */
+  readonly genders: readonly string[];
   readonly terms: readonly TermView[];
 }
 
-/** `<TermsEditor scope={campus} language="es" terms={terms} />` */
-export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
+/** `<TermsEditor scope={campus} language="es" genders={["masculine", "feminine"]} terms={terms} />` */
+export function TermsEditor({ scope, language, genders, terms }: TermsEditorProps) {
   const { t, or, languages } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const { busy, run } = useAction({ refresh: true });
-  const start = useMemo(() => Object.fromEntries(terms.map((term) => [term.code, { singular: term.singular, plural: term.plural }])), [terms]);
+  const start = useMemo(() => Object.fromEntries(terms.map((term) => [term.code, { singular: term.singular, plural: term.plural, gender: term.gender ?? "" }])), [terms]);
   const { draft: values, change, dirty, discard, settle } = useDraft<Readonly<Record<string, Forms>>>(start);
-  const formsOf = (code: string): Forms => values[code] ?? { singular: "", plural: "" };
-  const changed = terms.filter((term) => formsOf(term.code).singular !== term.singular || formsOf(term.code).plural !== term.plural);
+  const formsOf = (code: string): Forms => values[code] ?? { singular: "", plural: "", gender: "" };
+  const changed = terms.filter(({ code }) => (Object.keys(formsOf(code)) as (keyof Forms)[]).some((part) => formsOf(code)[part] !== start[code]?.[part]));
   const guard = useLeaveGuard(dirty);
-  const set = (code: string, form: "singular" | "plural", value: string) => change((current) => ({ ...current, [code]: { ...formsOf(code), ...current[code], [form]: value } }));
+  const set = (code: string, form: keyof Forms, value: string) => change((current) => ({ ...current, [code]: { ...formsOf(code), ...current[code], [form]: value } }));
   const name = (code: string) => or(`${code}.term`, code);
 
   /** Saves each word changed on its own; those that could not be saved stay to save. */
   const save = () =>
     run(async () => {
-      const failed = await each(changed, ({ code }) =>
-        browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(code)}`, { method: "PUT", body: { language, singular: formsOf(code).singular.trim(), plural: formsOf(code).plural.trim(), locked: false } }),
+      const failed = await each(changed, ({ code, origin }) =>
+        browserApi(`/customise/scopes/${scope}/terms/${encodeURIComponent(code)}`, { method: "PUT", body: { language, singular: formsOf(code).singular.trim(), plural: formsOf(code).plural.trim(), gender: formsOf(code).gender || null, locked: origin.scope === scope && Boolean(origin.locked) } }),
       );
       const kept = new Set(failed.map(({ item }) => item.code));
       settle(Object.fromEntries(Object.entries(values).map(([code, forms]) => [code, kept.has(code) ? (start[code] ?? forms) : forms])));
@@ -135,9 +140,10 @@ export function TermsEditor({ scope, language, terms }: TermsEditorProps) {
                   </Box>
                 ) : null}
               </Box>
-              <Stack direction="row" spacing={1.5}>
+              <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "flex-end" }}>
                 <TextField label={t("admin.terms.singular")} width="short" value={formsOf(term.code).singular} onChange={(event) => set(term.code, "singular", event.target.value)} />
                 <TextField label={t("admin.terms.plural")} width="short" value={formsOf(term.code).plural} onChange={(event) => set(term.code, "plural", event.target.value)} />
+                {genders.length ? <SelectField label={t("admin.terms.gender")} width="short" value={formsOf(term.code).gender} onChange={(gender) => set(term.code, "gender", gender)} options={genders.map((gender) => ({ value: gender, label: t(`admin.terms.gender.${gender}`) }))} /> : null}
               </Stack>
               <Box>
                 {here ? (

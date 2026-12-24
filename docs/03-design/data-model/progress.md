@@ -29,7 +29,7 @@ PostgreSQL schema `progress`, owned by `kampus-progress`, following DEC-014, DEC
 | `criterion_grade` | `criterion_id` PK FK (`CASCADE`), `record_id` FK → `records.record` (`CASCADE`), `min_percent` | The grade as a share of the range of the record, read as kept |
 | `criterion_date` | `criterion_id` PK FK (`CASCADE`), `on_or_after` | |
 | `criterion_duration` | `criterion_id` PK FK (`CASCADE`), `enrolled_days` | Days taking part without a break, from the start of the active enrolments |
-| `criterion_role_approval` | `criterion_id` PK FK (`CASCADE`), `role_id` FK → `access.role` (`CASCADE`) | |
+| `criterion_role_approval` | `criterion_id` PK FK (`CASCADE`), `role_id` FK → `access.role` (`RESTRICT`, step 6: a course would lose what it asks for if its role was deleted) | |
 | `criterion_course` | `criterion_id` PK FK (`CASCADE`), `required_course_id` FK → `courses.course` (`CASCADE`) | Another course completed; a course that would require itself, directly or through others, is refused |
 | `approval` | `criterion_id` FK (`CASCADE`), `account_id` FK → `identity.account` (`CASCADE`), `approved_by` (soft), `at` | PK (`criterion_id`, `account_id`); given by someone who holds the role of the criterion in the course |
 | `prerequisite` | `course_id` FK → `courses.course` (`CASCADE`), `requires_course_id` FK → `courses.course` (`CASCADE`) | PK (`course_id`, `requires_course_id`); index (`requires_course_id`); the course itself and cycles are refused on save, also through course criteria (RN-122) (step 4) |
