@@ -42,6 +42,7 @@ use std::ops::Range;
 
 use bytes::Bytes;
 use futures_util::stream::{self, BoxStream, StreamExt};
+use kampus_access::Actor;
 use kampus_common::{Error, Result, Timestamp};
 use kampus_module::ServiceContext;
 use kampus_storage::{ReadHeaders, StorageKey};
@@ -86,18 +87,18 @@ impl Part<'_> {
 }
 
 impl Files {
-    /// A link that reads a file for a few minutes, for a principal who may read it.
+    /// A link that reads a file for a few minutes, for an actor who may read it.
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown file or one the principal may not read, `unavailable` when storage fails.
+    /// `not_found` for an unknown file or one the actor may not read, `unavailable` when storage fails.
     pub async fn signed_url(
         &self,
-        principal: Option<uuid::Uuid>,
+        actor: &Actor,
         id: FileId,
         services: &ServiceContext,
     ) -> Result<SignedUrl> {
-        let found = self.file(principal, id, services).await?;
+        let found = self.file(actor, id, services).await?;
         self.link(&found, Part::Original).await
     }
 

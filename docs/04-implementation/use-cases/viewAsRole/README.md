@@ -32,5 +32,6 @@ Design: [README](../../../03-design/use-cases/viewAsRole/README.md)
 | --- | --- | --- | --- |
 | Integration tests of the module | RN-018, RN-019 | `crates/access/tests/integration/rules.rs` | done |
 | Every route of the API, seen as another role | RN-018 | `crates/server/tests/integration/viewing.rs` | done |
+| The content of a course and its files, seen as a learner and as a guest | RN-018 | `crates/server/tests/integration/entrance.rs` | done |
 | The bar and where a view ends | A2, A3 | `web/tests/unit/view-as.test.tsx` | done |
 | A course seen as a learner in a browser | Main flow, A2, A4 | `web/tests/e2e/view-as.spec.ts` | done |

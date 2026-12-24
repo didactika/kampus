@@ -326,6 +326,73 @@ async fn the_content_of_a_course_is_read_by_whoever_enters_it_and_by_nobody_else
 }
 
 #[tokio::test]
+async fn a_course_seen_as_a_role_is_read_as_that_role_reads_it() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let course = site.furnished(&admin).await;
+    site.moved(&admin, &course.id, "published").await;
+    let card = format!("/courses/courses/{}", course.id);
+    let own = site.done(&admin, Method::GET, &card, None).await;
+    let other = site
+        .done(
+            &admin,
+            Method::POST,
+            &format!(
+                "/courses/categories/{}/courses",
+                own["category"].as_str().unwrap()
+            ),
+            Some(json!({ "short_name": "PHY102", "full_name": "Physics II" })),
+        )
+        .await;
+    let other = other["id"].as_str().unwrap();
+    site.moved(&admin, other, "published").await;
+    let reads = site.content_reads(&course).await;
+    let view = format!("/access/scopes/{}/view-as", course.scope);
+    let link = format!("/api/v1/files/files/{}/url", course.file);
+    let mut wrong: Vec<String> = Vec::new();
+    for (role, enters) in [("learner", true), ("guest", false)] {
+        let started = site.see_as(&admin, &course.scope, role).await;
+        assert_eq!(started.status, StatusCode::CREATED, "{}", started.body);
+        let seen = site.done(&admin, Method::GET, &card, None).await;
+        assert_eq!(
+            (&seen["enters"], &seen["guest"]),
+            (&json!(enters), &json!(false)),
+            "{role}"
+        );
+        let place = format!("/courses/scopes/{}", course.scope);
+        let place = site.done(&admin, Method::GET, &place, None).await;
+        assert_eq!(
+            (&place["seen"], &place["enters"]),
+            (&json!(true), &json!(enters)),
+            "{role}"
+        );
+        for (route, path) in &reads {
+            let status = site.reads(Some(&admin), path).await;
+            let expected = if !enters {
+                refused(status)
+            } else if route.contains("{account}") {
+                refused(status) || site.get(&admin, path).await.body == json!([])
+            } else {
+                refused(status) == refused(site.reads(Some(&course.session), path).await)
+            };
+            if !expected {
+                wrong.push(format!("{route} seen as {role}: {status}"));
+            }
+        }
+        let file = site
+            .call(Method::POST, &link, Some(&admin), &[("x-kampus", "1")], None)
+            .await;
+        assert_eq!(file.status.is_success(), enters, "{role}: {}", file.body);
+        let elsewhere = format!("/courses/courses/{other}");
+        let elsewhere = site.done(&admin, Method::GET, &elsewhere, None).await;
+        assert_eq!(elsewhere["enters"], false, "{role} only of the course seen");
+        site.done(&admin, Method::DELETE, &view, None).await;
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    site.drop().await;
+}
+
+#[tokio::test]
 #[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn guests_read_a_course_open_to_them_and_leave_nothing_in_it() {
     let site = site().await;
