@@ -43,6 +43,7 @@ import { PolicyGate } from "../../features/privacy/PolicyGate";
 import type { Policy } from "../../features/privacy/types";
 import { signedInAccount } from "../../features/session/current-account";
 import type { Viewed } from "../../features/view-as/place";
+import { ViewingProvider } from "../../features/view-as/Viewing";
 
 /** What the browser sees as another role, if anything. */
 async function viewedNow(): Promise<Viewed | null> {
@@ -69,8 +70,10 @@ export default async function CampusLayout({ children }: { readonly children: Re
   ]);
   // Seen as another role the pages are other pages: nothing of one stays in the other.
   return (
-    <CampusFrame key={viewed?.view.id ?? "self"} viewed={viewed} account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? null} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ name: brand?.name ?? null, logo: brand?.assets.find((b) => b.kind === "logo")?.url ?? null, mark: brand?.assets.find((b) => b.kind === "mark")?.url ?? null }}>
-      {policies.length ? <PolicyGate policies={policies} /> : children}
-    </CampusFrame>
+    <ViewingProvider viewing={viewed !== null}>
+      <CampusFrame key={viewed?.view.id ?? "self"} viewed={viewed} account={account} profile={profile} menu={menu?.items ?? []} footer={footer?.items ?? []} unread={inbox?.unread ?? null} administers={settings.length > 0 || accounts !== null} help={process.env["KAMPUS_HELP_URL"] ?? null} brand={{ name: brand?.name ?? null, logo: brand?.assets.find((b) => b.kind === "logo")?.url ?? null, mark: brand?.assets.find((b) => b.kind === "mark")?.url ?? null }}>
+        {policies.length ? <PolicyGate policies={policies} /> : children}
+      </CampusFrame>
+    </ViewingProvider>
   );
 }

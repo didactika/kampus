@@ -78,6 +78,19 @@ pub enum Actor {
     ViewAs(PrincipalId, ViewAsId),
 }
 
+impl Actor {
+    /// Who reads through a port that carries only identifiers, such as the one of files: a principal, or that principal
+    /// seeing a scope as another role; none for a visitor.
+    #[must_use]
+    pub fn reading(principal: Option<uuid::Uuid>, viewing: Option<uuid::Uuid>) -> Option<Self> {
+        let principal = PrincipalId::from_uuid(principal?);
+        Some(match viewing {
+            Some(view) => Self::ViewAs(principal, ViewAsId::from_uuid(view)),
+            None => Self::Principal(principal),
+        })
+    }
+}
+
 /// The kind of an allowance between roles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AllowanceKind {

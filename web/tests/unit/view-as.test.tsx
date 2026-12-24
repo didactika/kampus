@@ -42,9 +42,13 @@ import { ToastProvider } from "@kampus/ui";
 
 import { ApiError } from "../../src/api/problem";
 import type { NamedPlace, ViewAs, ViewAsRole } from "../../src/api/types";
+import { NoteView } from "../../src/features/course/activity/NoteView";
+import { MarkDone } from "../../src/features/course/MarkDone";
+import { UploadField } from "../../src/features/files/UploadField";
 import { standingOf, type Viewed } from "../../src/features/view-as/place";
 import { ViewAsBar } from "../../src/features/view-as/ViewAsBar";
 import { ViewAsDialog, type ViewAsDialogProps } from "../../src/features/view-as/ViewAsDialog";
+import { ViewingProvider } from "../../src/features/view-as/Viewing";
 import "./support/render";
 
 const at = vi.hoisted(() => ({ path: "/courses/physics" }));
@@ -86,10 +90,35 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+describe("an activity seen as another role", () => {
+  const activity = (viewing: boolean) => (
+    <ViewingProvider viewing={viewing}>
+      <NoteView module="reading" state={null} />
+      <MarkDone module="reading" title="Read me" marked={false} />
+      <UploadField area="activity_task.answers" scope="s-physics" label="Your answer" onUploaded={() => undefined} />
+    </ViewingProvider>
+  );
+  const disabled = () => [...document.querySelectorAll("button")].map((button) => button.disabled);
+
+  it("is not visited, marked nor sent anything, and says why", async () => {
+    await draw(activity(true));
+    expect(api).not.toHaveBeenCalled();
+    expect(disabled()).toEqual([true, true]);
+    expect(text()).toContain("error.viewing");
+  });
+
+  it("is what it always was for whoever sees it as themselves", async () => {
+    await draw(activity(false));
+    expect(api.mock.calls).toEqual([["/progress/course-modules/reading/views", { method: "POST" }]]);
+    expect(disabled()).toEqual([false, false]);
+    expect(text()).not.toContain("error.viewing");
+  });
+});
+
 describe("where it ends", () => {
   it("is every page of the course for a course", () => {
     expect(standingOf(seen(COURSE), "/courses/physics")).toBe("inside");
-    expect(standingOf(seen(COURSE), "/courses/physics/modules/reading")).toBe("inside");
+    expect(standingOf(seen(COURSE), "/courses/physics/activities/reading")).toBe("inside");
     expect(standingOf(seen(COURSE), "/courses/physics-2")).toBe("outside");
     expect(standingOf(seen(COURSE), "/courses")).toBe("outside");
     expect(standingOf(seen(COURSE), "/")).toBe("outside");
