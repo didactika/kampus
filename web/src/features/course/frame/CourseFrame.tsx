@@ -54,6 +54,7 @@ import { NavTabs, StatusBadge } from "@kampus/ui";
 import type { CourseWithOwners } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { stateTone } from "../../admin/courses/words";
+import { WIDE_PAGE, WIDER } from "../../navigation/edge";
 import { WithinFrame } from "../../shell/WithinFrame";
 import { categoryHome, courseHome } from "../../view-as/place";
 import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
@@ -83,11 +84,11 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
   const first = parts.length === 0;
   const entry = ({ id, label, icon }: CoursePlaces["tabs"][number]) => ({ id, label: t(label), icon, href: courseHref(course.id, id) });
   return (
-    <>
+    <Box {...WIDE_PAGE} sx={{ marginInline: WIDER }}>
       <Box component="header" sx={{ mb: 3 }}>
         <Breadcrumbs aria-label={t("course.trail")} sx={{ typography: "body2", mb: 0.5 }}>
           <MuiLink component={Link} href="/courses" variant="body2" color="text.secondary" underline="hover">
-            {t("nav.courses")}
+            {t("nav.catalogue")}
           </MuiLink>
           {trail.map((category) => (
             <MuiLink key={category.id} component={Link} href={categoryHome(category.id)} variant="body2" color="text.secondary" underline="hover">
@@ -120,6 +121,6 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
       </Box>
       <WithinFrame>{children}</WithinFrame>
       <ViewAsDialog open={viewing} place={{ scope: course.scope, name: course.full_name, home: courseHome(course.id) }} onClose={() => setViewing(false)} />
-    </>
+    </Box>
   );
 }

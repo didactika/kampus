@@ -38,13 +38,13 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { act, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { act, adminTab, change, courseTab, editMode, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
   // The welcome may carry a heading the campus wrote, so the test asks only for a heading with text.
   await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(/\S/);
-  await expect(page.getByRole("heading", { name: t("catalogue.title") })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toBeVisible();
   const mode = page.getByRole("switch", { name: t("editmode.label") });
   // The switch shows once the page has offered it, a moment after it renders.
   await mode.waitFor({ timeout: 5000 }).catch(() => undefined);
@@ -162,8 +162,7 @@ test("every page of the campus has its frame: the notifications, the language an
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("contentinfo")).toContainText(t("footer.version", { version: "0.1.0" }));
-  // The bell, which names the unread ones, and not the item of the main menu of the same name.
-  await page.getByRole("banner").locator('a[href="/notifications"][aria-label]').click();
+  await page.getByRole("banner").locator('a[href="/notifications"]').click();
   await expect(page.getByRole("heading", { level: 1, name: t("notifications.title") })).toBeVisible();
 });
 
@@ -222,7 +221,8 @@ test("the matrix of roles changes a value at once and the check explains why a p
   await expect(page.getByText(t("admin.roles.saved"))).toBeVisible();
   await expect(cell).toHaveAccessibleName(`Mentor, access.view_as: ${t(`access.value.${other}`)}`);
 
-  await page.getByRole("navigation", { name: t("admin.sections") }).getByRole("link", { name: t("admin.page.check") }).click();
+  await adminTab(page, "people").click();
+  await page.getByRole("main").getByRole("link", { name: t("admin.page.check") }).click();
   await page.getByLabel(t("admin.account.search")).fill("admin");
   await page.getByRole("listitem").getByRole("button").first().click();
   await page.getByRole("button", { name: t("admin.explain.check") }).click();

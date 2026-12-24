@@ -66,9 +66,9 @@ export default async function ActivityView({ params }: ActivityViewProps) {
   const { id, module } = await params;
   const [open, { t }] = await Promise.all([openActivity(id, module), requestI18n()]);
   if (!open) notFound();
-  const { data, props, pages } = open;
+  const { data, props, frame } = open;
   return (
-    <ActivityFrame {...data.frame} pages={pages.map(({ code, label, icon }) => ({ code, label, icon }))}>
+    <ActivityFrame {...frame}>
       {data.module.available ? (
         <>
           <NoteView module={data.module.id} state={data.state} />

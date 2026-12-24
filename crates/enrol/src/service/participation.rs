@@ -189,6 +189,26 @@ impl Participants for Participation {
         self.is_active_in(conn, course, account).await
     }
 
+    async fn courses_of_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        account: PrincipalId,
+    ) -> Result<Vec<CourseId>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select distinct i.course_id from {} e join {} i on i.id = e.instance_id
+             where e.account_id = $1 and {}",
+            table(&self.db, "enrolment"),
+            table(&self.db, "instance"),
+            active("$2")
+        )))
+        .bind(account.as_uuid())
+        .bind(self.now())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().map(CourseId::from_uuid).collect())
+    }
+
     async fn any(&self, course: CourseId) -> Result<bool> {
         self.anyone(course).await
     }

@@ -1061,6 +1061,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/courses/campuses/{campus}/my-courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of the courses of a campus the caller takes part in, with how many each view holds: query `q` (every word, ignoring case and accents), `view` (`all`, `in_progress`, `future`, `past`, `starred` or `put_away`; one put away is only in the last), `sort` (`name` or `newest`), `locale` (the reader's language), `limit` and `after` */
+        get: operations["get_courses_campuses_campus_my_courses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/courses/campuses/{campus}/saved-searches": {
         parameters: {
             query?: never;
@@ -1337,6 +1354,23 @@ export type paths = {
         put?: never;
         /** Move a course to another category and/or another place */
         post: operations["post_courses_courses_id_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courses/courses/{id}/my-mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Star a course the caller takes part in, or put it away in their own lists; nobody else sees it */
+        put: operations["put_courses_courses_id_my_mark"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4552,6 +4586,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/progress/my-courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the caller has gone through each of some courses: query `course`, once for each, up to a hundred; one where progress does not follow the caller is left out */
+        get: operations["get_progress_my_courses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/records/courses/{id}/exports": {
         parameters: {
             query?: never;
@@ -4715,6 +4766,23 @@ export type paths = {
         };
         /** An export of grades */
         get: operations["get_records_exports_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/records/my-courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The total of the caller in each of some courses: query `course`, once for each, up to a hundred; one without a total, or whose grades the caller may not see, is left out */
+        get: operations["get_records_my_courses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6297,6 +6365,26 @@ export type components = {
             /** @description Its own visibility. */
             visibility: components["schemas"]["Visibility"];
         };
+        /** @description How far a person has gone through a course. */
+        CourseAdvance: {
+            /** @description Whether they completed the course. */
+            completed: boolean;
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /**
+             * Format: uint32
+             * @description How many of the course modules that count they have done.
+             */
+            done: number;
+            /**
+             * Format: uint32
+             * @description How many course modules count: those they see that ask for something.
+             */
+            total: number;
+        };
         /** @description What a course requires and how. */
         CourseCriteria: {
             /**
@@ -6311,6 +6399,13 @@ export type components = {
              * @default false
              */
             final: boolean;
+        };
+        /** @description The marks a person puts on a course they take part in. */
+        CourseMark: {
+            /** @description Whether they put it away, out of every list of their courses but the one of those put away. */
+            put_away: boolean;
+            /** @description Whether it is one of their favourites. */
+            starred: boolean;
         };
         /** @description Where a person stands in a course. */
         CourseProgress: {
@@ -6336,6 +6431,22 @@ export type components = {
         };
         /** @description The lifecycle state of a course. */
         CourseState: "draft" | "published" | "archived" | "deletion_scheduled";
+        /** @description The total of a person in a course, with what is needed to show it. */
+        CourseTotal: {
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            course: string;
+            /** @description How the grades of the course are shown. */
+            display: components["schemas"]["Display"];
+            /** @description The grade, when there is one the person may see. */
+            grade: components["schemas"]["Grade"] | null;
+            /** @description The letters that apply in the course, if any scope sets them. */
+            letters: components["schemas"]["LetterSet"] | null;
+            /** @description The grade record of the total. */
+            record: components["schemas"]["Record"];
+        };
         /** @description One thing a course requires. */
         Criterion: {
             /** @constant */
@@ -7347,6 +7458,11 @@ export type components = {
              * @description How many of all of them the person has not read.
              */
             unread: number;
+            /**
+             * Format: int64
+             * @description How many of the conversations they take part in hold messages they have not read; those muted do not count.
+             */
+            unread_conversations: number;
         };
         /** @description A method configured in a course. */
         Instance: {
@@ -7830,6 +7946,57 @@ export type components = {
         };
         /** @description Where a course module stands. */
         ModuleState: "active" | "in_bin";
+        /** @description A course of a person. */
+        MyCourse: {
+            /** @description The course, as its card in the catalogue tells it, without the fields a catalogue chooses. */
+            course: components["schemas"]["CatalogueItem"];
+            /** @description The marks of the person. */
+            mark: components["schemas"]["CourseMark"];
+            /** @description Where it is in time. */
+            stage: components["schemas"]["Stage"];
+        };
+        /** @description A page of the courses of a person. */
+        MyCourses: {
+            /** @description How many each view holds. */
+            counts: components["schemas"]["MyCoursesCounts"];
+            /** @description The courses of the page, in order. */
+            items: components["schemas"]["MyCourse"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description How many courses each view holds, of those the search finds. */
+        MyCoursesCounts: {
+            /**
+             * Format: int64
+             * @description Every one not put away.
+             */
+            all: number;
+            /**
+             * Format: int64
+             * @description Those that have not started.
+             */
+            future: number;
+            /**
+             * Format: int64
+             * @description Those that go on now.
+             */
+            in_progress: number;
+            /**
+             * Format: int64
+             * @description Those that ended.
+             */
+            past: number;
+            /**
+             * Format: int64
+             * @description Those put away.
+             */
+            put_away: number;
+            /**
+             * Format: int64
+             * @description Those starred.
+             */
+            starred: number;
+        };
         /** @description An account with the name it shows. */
         NamedAccount: {
             /**
@@ -9939,6 +10106,8 @@ export type components = {
         };
         /** @description Where a state came from. */
         Source: "automatic" | "exception";
+        /** @description Where a course is in time: one archived or past its end is past, one that has not started is future. */
+        Stage: "in_progress" | "future" | "past";
         /** @description The state of a person on a course module. */
         State: "not_started" | "in_progress" | "done" | "done_passed" | "done_failed";
         /** @description The status of an enrolment. */
@@ -14113,6 +14282,37 @@ export interface operations {
             };
         };
     };
+    get_courses_campuses_campus_my_courses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campus: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourses"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_courses_campuses_campus_saved_searches: {
         parameters: {
             query?: never;
@@ -15511,6 +15711,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Course"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_courses_courses_id_my_mark: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether they put it away, out of every list of their courses but the one of those put away. */
+                    put_away: boolean;
+                    /** @description Whether it is one of their favourites. */
+                    starred: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMark"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -25378,6 +25621,35 @@ export interface operations {
             };
         };
     };
+    get_progress_my_courses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseAdvance"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_records_courses_id_exports: {
         parameters: {
             query?: never;
@@ -25844,6 +26116,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Export"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_records_my_courses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseTotal"][];
                 };
             };
             /** @description A problem (RFC 9457) */

@@ -167,6 +167,8 @@ export async function expectAccessible(page: Page): Promise<void> {
 /** The pages of the client with an address of their own, for the account of the tests. */
 export const PAGES: readonly string[] = [
   "/",
+  "/my-courses",
+  "/my-grades",
   "/courses",
   "/calendar",
   "/calendar?view=week",
@@ -184,6 +186,9 @@ export const PAGES: readonly string[] = [
   "/admin/privacy/retention",
   "/admin/privacy/policies",
   "/admin",
+  "/admin?tab=people",
+  "/admin?tab=courses",
+  "/admin?tab=system",
   "/admin/settings/identity",
   "/admin/roles",
   "/admin/roles/check",
@@ -222,6 +227,11 @@ export function coursePages(course: string): readonly string[] {
 /** `courseTab(page, "grades")`: a page of a course in its tabs, by its part of the address; the menu of the tabs holds those not in sight. */
 export function courseTab(page: Page, place: string): Locator {
   return page.getByRole("navigation", { name: tAccount("course.pages") }).getByRole("link", { name: tAccount(`course.page.${place}`), exact: true });
+}
+
+/** `adminTab(page, "people")`: a tab of the administration; the menu of the tabs holds those not in sight. */
+export function adminTab(page: Page, tab: string): Locator {
+  return page.getByRole("navigation", { name: tAccount("admin.sections") }).getByRole("link", { name: tAccount(`admin.tab.${tab}`), exact: true });
 }
 
 /** The switch of the edit mode in the bar, for whoever may edit the page. */

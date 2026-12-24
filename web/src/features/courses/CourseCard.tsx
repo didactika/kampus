@@ -37,7 +37,8 @@
 /**
  * A course in the catalogue, as a card or as a row. Its name opens it; its cover says its subject; its category and
  * the fields its catalogue chose (its code, its dates, its language, custom fields) say the rest at a glance; a course
- * not yet published or archived, or hidden, says so on its cover.
+ * not yet published or archived, or hidden, says so on its cover. Among the courses of a person it also shows how far
+ * they have gone and what they can do with it.
  */
 
 import Box from "@mui/material/Box";
@@ -46,6 +47,7 @@ import CardActionArea from "@mui/material/CardActionArea";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { CoverArt, Icon, StatusBadge, type StatusTone } from "@kampus/ui";
 
@@ -73,6 +75,10 @@ export interface CourseCardProps {
   readonly course: CatalogueItem;
   /** The fields its catalogue chose, in order; the usual ones when none. */
   readonly card: readonly CatalogueLabel[];
+  /** How far the person has gone in it. */
+  readonly progress?: ReactNode;
+  /** What the person can do with it, beside its link and not in it. */
+  readonly actions?: ReactNode;
 }
 
 /** Whether a card shows a field. */
@@ -84,7 +90,7 @@ function above(course: CatalogueItem, card: readonly CatalogueLabel[]): string {
 }
 
 /** What a course says about its dates, its language and its custom fields. */
-function Facts({ course, card }: CourseCardProps) {
+function Facts({ course, card }: Pick<CourseCardProps, "course" | "card">) {
   const { t, calendarDay, languageName } = useI18n();
   const from = shows(card, "starts") ? course.starts_at : null;
   const to = shows(card, "ends") ? course.ends_at : null;
@@ -127,11 +133,12 @@ function State({ course }: { readonly course: CatalogueItem }) {
 }
 
 /** `<CourseCard course={…} card={…} />`: a course as a card of the grid. */
-export function CourseCard({ course, card }: CourseCardProps) {
+export function CourseCard({ course, card, progress, actions }: CourseCardProps) {
   const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
   return (
     <Card
       sx={{
+        position: "relative",
         blockSize: "100%",
         transition: (theme) => theme.transitions.create(["box-shadow", "transform"], { duration: 250 }),
         "&:hover": { boxShadow: 4, transform: "translateY(-2px)" },
@@ -156,17 +163,23 @@ export function CourseCard({ course, card }: CourseCardProps) {
           ) : null}
           <Box sx={{ flex: 1 }} />
           <Facts course={course} card={card} />
+          {progress}
         </Stack>
       </CardActionArea>
+      {actions ? (
+        <Stack direction="row" spacing={0.75} sx={{ position: "absolute", insetInlineEnd: 12, insetBlockStart: 128 - 44 }}>
+          {actions}
+        </Stack>
+      ) : null}
     </Card>
   );
 }
 
 /** `<CourseRow course={…} card={…} />`: a course as a row of the list. */
-export function CourseRow({ course, card }: CourseCardProps) {
+export function CourseRow({ course, card, progress, actions }: CourseCardProps) {
   const icon = subjectIcon(course.full_name, course.short_name, course.category.path.join(" / "));
-  return (
-    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: "var(--k-shape-borderRadius)" }}>
+  const row = (
+    <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: "var(--k-shape-borderRadius)", minInlineSize: 0 }}>
       <Box sx={{ inlineSize: 72, flex: "none", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
         <CoverArt seed={course.id} height={56} />
       </Box>
@@ -177,14 +190,24 @@ export function CourseRow({ course, card }: CourseCardProps) {
         <Typography variant="body2" color="text.secondary" noWrap>
           {above(course, card)}
         </Typography>
+        {progress ? <Box sx={{ display: { md: "none" }, mt: 0.75 }}>{progress}</Box> : null}
       </Box>
       <Box sx={{ display: { xs: "none", md: "block" } }}>
         <Facts course={course} card={card} />
       </Box>
+      {progress ? <Box sx={{ display: { xs: "none", md: "block" }, inlineSize: 240, flex: "none" }}>{progress}</Box> : null}
       <State course={course} />
-      <Box sx={{ color: "text.secondary", display: "flex" }}>
+      <Box sx={{ color: "text.secondary", display: { xs: actions ? "none" : "flex", sm: "flex" } }}>
         <Icon name={icon} />
       </Box>
     </CardActionArea>
+  );
+  return actions ? (
+    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", pr: 1 }}>
+      {row}
+      {actions}
+    </Stack>
+  ) : (
+    row
   );
 }

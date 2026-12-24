@@ -35,9 +35,9 @@
 "use client";
 
 /**
- * What is around every activity, whatever its type: the way back to the course, its name and type, the state of the
- * person on it, its dates and limits as they apply to them, the mark they make when they complete it themselves, the
- * tabs of the pages its type adds, and the activities before and after it.
+ * What is around every activity, whatever its type, inside the frame of its course: its name and type, the tabs of its
+ * pages and, on its first page, the state of the person on it, its dates and limits as they apply to them, the mark they
+ * make when they complete it themselves, and the activities before and after it.
  */
 
 import Box from "@mui/material/Box";
@@ -50,12 +50,13 @@ import type { ReactNode } from "react";
 import { Icon, IconTile, NavTabs, StatusBadge } from "@kampus/ui";
 
 import type { ActivityValues } from "../../../api/types";
-import { type ActivityPage, activityHref } from "../../../host/activity";
+import { activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { MarkDone } from "../MarkDone";
 import { STATE_TONES } from "../activity-look";
 import type { Neighbour } from "./neighbours";
+import type { ActivityPlaces } from "./places";
 
 /** The props of `ActivityFrame`. */
 export interface ActivityFrameProps {
@@ -73,8 +74,8 @@ export interface ActivityFrameProps {
   readonly values: ActivityValues | null;
   readonly previous: Neighbour | null;
   readonly next: Neighbour | null;
-  /** The pages of its own its type offers the person; the tabs show when there is any. */
-  readonly pages?: readonly Pick<ActivityPage, "code" | "label" | "icon">[];
+  /** The pages the person is offered; there are no tabs when it is only the activity. */
+  readonly places: ActivityPlaces;
   /** The one open; the activity itself when none is. */
   readonly page?: string;
   readonly children: ReactNode;
@@ -89,7 +90,7 @@ const DATES = [
 ] as const;
 
 /** `<ActivityFrame course={…} module={…} …>{the activity}</ActivityFrame>` */
-export function ActivityFrame({ course, module, type, section, state, marked, values, previous, next, pages = [], page = "", children }: ActivityFrameProps) {
+export function ActivityFrame({ course, module, type, section, state, marked, values, previous, next, places, page = "", children }: ActivityFrameProps) {
   const { t, date } = useI18n();
   const facts = [
     ...DATES.flatMap(([key, text, icon]) => (values?.[key] ? [{ key, icon, label: t(text, { date: date(values[key]) }) }] : [])),
@@ -111,18 +112,24 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
         </Box>
       </Button>
     ) : null;
+  const tab = ({ id, label, icon }: ActivityPlaces["tabs"][number]) => ({ id, label: t(label), icon, href: activityHref(course.id, module.id, id || undefined) });
+  const own = page === "";
   return (
     <>
       <Box sx={{ mb: 2 }}>
         <PageHeader
-        title={module.title}
-        lead={[type.name, section].filter(Boolean).join(" · ")}
-        back={{ href: `/courses/${course.id}`, label: course.full_name }}
-        leading={<IconTile name={type.icon} size="large" />}
-        actions={marked === null ? undefined : <MarkDone module={module.id} title={module.title} marked={marked} />}
+          title={module.title}
+          lead={[type.name, section].filter(Boolean).join(" · ")}
+          leading={<IconTile name={type.icon} size="large" />}
+          actions={own && marked !== null ? <MarkDone module={module.id} title={module.title} marked={marked} /> : undefined}
         />
       </Box>
-      {state || facts.length ? (
+      {places.tabs.length + places.more.length > 1 ? (
+        <Box sx={{ mb: 3 }}>
+          <NavTabs dense label={t("activity.pages")} moreLabel={t("nav.more")} current={page} tabs={places.tabs.map(tab)} more={places.more.map(tab)} />
+        </Box>
+      ) : null}
+      {own && (state || facts.length) ? (
         <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1, mb: 3 }}>
           {state ? <StatusBadge tone={STATE_TONES[state] ?? "neutral"} label={t(`state.${state}`)} /> : null}
           {facts.map((fact) => (
@@ -130,18 +137,8 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
           ))}
         </Stack>
       ) : null}
-      {pages.length ? (
-        <Box sx={{ mb: 3 }}>
-          <NavTabs
-            label={t("activity.pages")}
-            moreLabel={t("nav.more")}
-            current={page}
-            tabs={[{ id: "", label: t("activity.page.itself"), icon: type.icon, href: activityHref(course.id, module.id) }, ...pages.map((one) => ({ id: one.code, label: t(one.label), icon: one.icon, href: activityHref(course.id, module.id, one.code) }))]}
-          />
-        </Box>
-      ) : null}
       {children}
-      {previous || next ? (
+      {own && (previous || next) ? (
         <Stack component="nav" aria-label={t("activity.around")} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 4 }}>
           {beside(previous, "previous")}
           {beside(next, "next")}

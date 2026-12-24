@@ -752,4 +752,17 @@ alter table {schema}.\"placement\" alter column \"position\" drop not null;",
         table: "term_override",
         column: Column::new("gender", Type::Text).nullable(),
     }],
+}, Step {
+    sequence: 15,
+    name: "a main menu left as it came follows the new places",
+    revert: &[],
+    action: None,
+    changes: &[Change::Postgres {
+        sql: "delete from {schema}.\"menu\" m where m.\"menu_kind_code\" = 'customise.main' and not m.\"locked\"
+and not exists (select 1 from {schema}.\"menu_item\" i where i.\"menu_id\" = m.\"id\" and (i.\"parent_id\" is not null or i.\"permission\" is not null
+    or i.\"label\" not in ('Home', 'Courses', 'Calendar', 'Messages', 'Notifications', 'Inicio', 'Cursos', 'Calendario', 'Mensajes', 'Notificaciones')))
+and (select array_agg(i.\"target\" order by i.\"position\") from {schema}.\"menu_item\" i where i.\"menu_id\" = m.\"id\")
+    in (array['/', '/courses', '/notifications'], array['/', '/courses', '/calendar', '/messages', '/notifications']);",
+        reason: "a menu that says what the client showed on its own is taken back to the places it shows now; one somebody changed stays",
+    }],
 }];

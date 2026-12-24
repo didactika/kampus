@@ -495,6 +495,21 @@ pub struct Tree {
     pub display: Display,
 }
 
+/// The total of a person in a course, with what is needed to show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct CourseTotal {
+    /// The course.
+    pub course: CourseId,
+    /// The grade record of the total.
+    pub record: Record,
+    /// The grade, when there is one the person may see.
+    pub grade: Option<Grade>,
+    /// The letters that apply in the course, if any scope sets them.
+    pub letters: Option<LetterSet>,
+    /// How the grades of the course are shown.
+    pub display: Display,
+}
+
 /// How a grade is shown: the number kept is always the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]

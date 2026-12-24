@@ -200,6 +200,19 @@ impl Notify {
         .fetch_one(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
+        let unread_conversations: i64 = sqlx::query_scalar(sql(format!(
+            "select count(*) from {member} m where m.account_id = $1 and m.left_at is null and not m.muted
+             and exists (select 1 from {message} x where x.conversation_id = m.conversation_id and x.author_id <> $1
+                 and x.sent_at > coalesce(m.last_read_at, '-infinity') and not exists
+                     (select 1 from {deletion} d where d.message_id = x.id and d.account_id = $1))",
+            member = self.table("member"),
+            message = self.table("message"),
+            deletion = self.table("message_deletion"),
+        )))
+        .bind(me.as_uuid())
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
         let more = i64::try_from(rows.len()).unwrap_or(i64::MAX) > limit;
         let notifications: Vec<Notification> = rows
             .iter()
@@ -214,6 +227,7 @@ impl Notify {
         Ok(Inbox {
             notifications,
             unread,
+            unread_conversations,
             next,
         })
     }

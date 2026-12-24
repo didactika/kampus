@@ -44,10 +44,10 @@ import { notFound } from "next/navigation";
 
 import { isAbsent } from "../../../../../api/problem";
 import { optional } from "../../../../../api/server";
-import type { CourseWithOwners, Layout, Placement, Tree } from "../../../../../api/types";
-import { courseData, listed, NO_RECORDS } from "../../../../../features/course/course-data";
+import type { CourseWithOwners, Layout, Placement } from "../../../../../api/types";
+import { courseData, listed } from "../../../../../features/course/course-data";
 import { ContentEditor } from "../../../../../features/course/builder/ContentEditor";
-import type { ModuleType } from "../../../../../features/course/builder/types";
+import { editorData } from "../../../../../features/course/builder/editor-data";
 import type { Door } from "../../../../../features/course/CourseDoor";
 import { CourseDoor } from "../../../../../features/course/LazyCourseDoor";
 import { CourseCover } from "../../../../../features/course/CourseCover";
@@ -79,16 +79,6 @@ const DEFAULT_COURSE: readonly Placement[] = [
 interface CoursePageProps {
   readonly params: Promise<{ readonly id: string }>;
   readonly searchParams: Promise<{ readonly edit?: string | string[] }>;
-}
-
-/** What the editor of the content needs besides the course itself: the types to add, and what a condition may refer to. */
-async function editorOf(id: string) {
-  const [types, groups, tree] = await Promise.all([
-    optional<ModuleType[]>("/activities/types", []),
-    optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${id}/groups`, []),
-    optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
-  ]);
-  return { types, groups: groups.map(({ id: group, name }) => ({ id: group, name })), records: tree.records.map(({ id: record, title }) => ({ id: record, title })) };
 }
 
 /** The title of the page: the name of the course. */
@@ -133,7 +123,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: page, collapsed, language }) : null),
   };
   const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
-  const [widgets, editor] = await Promise.all([renderWidgets(placements, context, language, grid.row), can.has("activities.module.manage") ? editorOf(id) : null]);
+  const [widgets, editor] = await Promise.all([renderWidgets(placements, context, language, grid.row), can.has("activities.module.manage") ? editorData(id) : null]);
   return (
     <>
       <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().length} />

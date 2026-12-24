@@ -66,9 +66,9 @@ export async function generateMetadata(props: ActivityOwnPageProps): Promise<Met
 export default async function ActivityOwnPage(asked: ActivityOwnPageProps) {
   const [found, { t }, search] = await Promise.all([pageAsked(asked), requestI18n(), asked.searchParams]);
   if (!found) notFound();
-  const { data, props, pages, page } = found;
+  const { props, frame, page } = found;
   return (
-    <ActivityFrame {...data.frame} pages={pages.map(({ code, label, icon }) => ({ code, label, icon }))} page={page.code}>
+    <ActivityFrame {...frame} page={page.code}>
       {await renderActivityPage(page, { ...props, asked: search }, t)}
     </ActivityFrame>
   );

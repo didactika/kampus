@@ -55,6 +55,7 @@ import { Button, Row, RowList } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
+import { useUnread } from "../notifications/Unread";
 import { EmptyState } from "../shell/EmptyState";
 import { useAction } from "../shell/useAction";
 import { usePolling } from "../shell/usePolling";
@@ -105,7 +106,11 @@ export function Messages({ me, campus, initial, blocked: blockedAtFirst }: Messa
     setConversations((known) => [...page.items, ...known.filter((c) => !fresh.has(c.id))]);
   }, []);
   usePolling(reload, EVERY);
-  const changed = useCallback(() => void reload().catch(() => undefined), [reload]);
+  const { look } = useUnread();
+  const changed = useCallback(() => {
+    look();
+    void reload().catch(() => undefined);
+  }, [look, reload]);
 
   const show = useCallback(
     (id: string | null) => {

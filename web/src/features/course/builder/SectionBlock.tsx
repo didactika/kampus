@@ -44,7 +44,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { DragEvent, ReactNode } from "react";
 
-import { Button, Icon, SectionCard, StatusBadge } from "@kampus/ui";
+import { Button, Icon, IconTile, SectionCard, StatusBadge } from "@kampus/ui";
 
 import type { Section } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -60,6 +60,10 @@ export interface SectionBlockProps {
   readonly section: Section;
   /** Its name, or what stands for it when it has none. */
   readonly name: string;
+  /** Its number in the course, as whoever reads it sees. */
+  readonly number: number;
+  /** How many activities it holds. */
+  readonly count: number;
   /** How deep it is, from the top of the course. */
   readonly depth: number;
   readonly busy: boolean;
@@ -82,7 +86,7 @@ export interface SectionBlockProps {
 }
 
 /** `<SectionBlock section={section} name="Unit 1" depth={0} busy={busy} editable {...actions}>{rows}</SectionBlock>` */
-export function SectionBlock({ section, name, depth, busy, editable, children, onAdd, onRename, onEdit, onShow, onInside, onDelete, onUp, onDown, permissions, onDropped }: SectionBlockProps) {
+export function SectionBlock({ section, name, number, count, depth, busy, editable, children, onAdd, onRename, onEdit, onShow, onInside, onDelete, onUp, onDown, permissions, onDropped }: SectionBlockProps) {
   const { t } = useI18n();
   const hidden = section.visibility.mode === "hidden";
   const takes = (event: DragEvent) => [...event.dataTransfer.types].some((type) => type === DRAGGED_MODULE || (editable && type === DRAGGED_SECTION));
@@ -100,14 +104,21 @@ export function SectionBlock({ section, name, depth, busy, editable, children, o
       <SectionCard
         dense
         label={name}
+        // The number and the count keep the head as it is read, so nothing moves when the mode is turned on.
+        leading={<IconTile text={String(number)} />}
         title={
-          editable ? (
-            <RenameInPlace name={section.title ?? ""} label={t("builder.rename", { name })} onRename={onRename} disabled={busy}>
-              {(shown) => shown || name}
-            </RenameInPlace>
-          ) : (
-            name
-          )
+          <>
+            {editable ? (
+              <RenameInPlace name={section.title ?? ""} label={t("builder.rename", { name })} onRename={onRename} disabled={busy}>
+                {(shown) => shown || name}
+              </RenameInPlace>
+            ) : (
+              name
+            )}
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("course.section.count", { n: count })}
+            </Typography>
+          </>
         }
         lead={section.summary ?? undefined}
         actions={

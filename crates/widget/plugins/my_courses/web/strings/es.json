@@ -1,0 +1,10 @@
+{
+  "widget_my_courses.about": "{Courses.course:many} en {courses.course:art:many} que participa la persona, con su progreso",
+  "widget_my_courses.choice.view.all": "Tod{courses.course:o:many}",
+  "widget_my_courses.choice.view.in_progress": "En curso",
+  "widget_my_courses.choice.view.starred": "Destacad{courses.course:o:many}",
+  "widget_my_courses.name": "Mis {courses.course:many}",
+  "widget_my_courses.setting.heading": "Título",
+  "widget_my_courses.setting.size": "{Courses.course:many} que se muestran",
+  "widget_my_courses.setting.view": "Selección que se muestra"
+}

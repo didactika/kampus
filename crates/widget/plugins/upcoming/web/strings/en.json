@@ -1,5 +1,5 @@
 {
-  "widget_upcoming.about": "Dates of the {courses.course} in the coming days",
+  "widget_upcoming.about": "Dates in the coming days: of the person on their home, of the {courses.course} on its page",
   "widget_upcoming.name": "Upcoming dates",
   "widget_upcoming.setting.days": "Days shown"
 }

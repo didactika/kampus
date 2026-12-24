@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The first page of the administration. */
+/** The pages of the tabs of the administration, each asked with `?tab=`. */
 
 import type { Metadata } from "next";
 
@@ -45,14 +45,20 @@ import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 import { requestI18n } from "../../../i18n/server";
 
+/** The props of the page. */
+interface AdminProps {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await requestI18n();
   return { title: t("admin.title") };
 }
 
-/** The categories of the administration and their pages. */
-export default async function AdminPage() {
+/** The groups of a tab and their pages. */
+export default async function AdminPage({ searchParams }: AdminProps) {
+  const { tab } = await searchParams;
   const campus = (await signedInAccount()).campus;
   const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
   // What failed is told on the first page, or nobody would know until somebody missed it.
@@ -62,5 +68,5 @@ export default async function AdminPage() {
     any("events.delivery.manage", "/events/deliveries?limit=1"),
     any("tasks.job.manage", "/tasks/jobs?state=failed&limit=1"),
   ]);
-  return <AdminOverview settings={settings} can={[...can]} failed={{ reactions, tasks }} plugins={plugins} />;
+  return <AdminOverview tab={typeof tab === "string" ? tab : null} settings={settings} can={[...can]} failed={{ reactions, tasks }} plugins={plugins} />;
 }

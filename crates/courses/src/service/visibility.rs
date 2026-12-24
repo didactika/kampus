@@ -131,7 +131,7 @@ impl Courses {
     }
 
     /// What each of some scopes is now with every node above it; an unknown scope is left out.
-    async fn standings_in(
+    pub(super) async fn standings_in(
         &self,
         conn: &mut PgConnection,
         scopes: &[ScopeId],
@@ -158,7 +158,7 @@ impl Courses {
 
     /// The nodes the actor sees among some whose standing is known: those shown, those not published where they may
     /// change the course, and any where they hold `courses.hidden.view`.
-    async fn seen_of_in(
+    pub(super) async fn seen_of_in(
         &self,
         conn: &mut PgConnection,
         actor: &Actor,
