@@ -85,6 +85,9 @@ test("a widget of the home moves and resizes with the keyboard, every change is 
 test("the settings of a widget are checked before they apply", async ({ person }) => {
   const { page } = await person("Rosa");
   await arranging(page);
+  await page.getByRole("button", { name: t("dashboard.add"), exact: true }).click();
+  await page.getByRole("dialog", { name: t("dashboard.add.title") }).getByRole("button", { name: new RegExp(`^${t("widget_catalogue.name")}`) }).click();
+  await page.getByRole("dialog", { name: t("dashboard.add.widget", { widget: t("widget_catalogue.name") }) }).getByRole("button", { name: t("dashboard.insert") }).click();
   const catalogue = page.getByRole("group", { name: new RegExp(`^${t("widget_catalogue.name")}:`) }).first();
   await catalogue.hover();
   await catalogue.getByRole("button", { name: t("dashboard.settings") }).click();

@@ -54,11 +54,14 @@ export type { TermForms, Terms } from "../features/terms/terms";
 export { currentAccount, currentName } from "../features/session/current-account";
 
 export { catalogueCount, searchCatalogue, type CatalogueCount } from "../features/courses/catalogue";
+export { myCourses } from "../features/courses/own-courses";
+export type { OwnCourses } from "../features/courses/my-courses";
 export { listSizes } from "../features/lists/list-sizes";
 export { CourseCatalogue } from "../features/courses/LazyCourseCatalogue";
 export { CourseOutline } from "../features/course/CourseOutline";
 export { CalendarCard, GradesCard, ProgressCard, SummaryCard } from "../features/course/CourseCards";
 export { gradeText, type Showing } from "../features/course/grades/show";
+export { datesAhead, type DatesAhead } from "../features/calendar/dates-ahead";
 export { DAYS_AHEAD } from "../features/course/course-data";
 export { EmptyState } from "../features/shell/EmptyState";
 export { isDone } from "../features/course/activity-look";
