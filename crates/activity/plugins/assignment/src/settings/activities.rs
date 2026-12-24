@@ -164,6 +164,15 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
             },
         },
     ],
+    more: &[
+        MAX_FILE_MB,
+        FILE_KINDS,
+        MAX_WORDS,
+        DRAFTS,
+        DECLARATION,
+        DECLARATION_TEXT,
+        PASS_GRADE,
+    ],
     grades: &[GradeItemDeclaration {
         number: 0,
         name: None,
