@@ -1,6 +1,6 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 65 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-24. Scope: the 66 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
 Result: **55 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 8 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
@@ -133,6 +133,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | --- | --- | --- |
 | [UC-048 subscribeWebhook](../01-requirements/use-cases/subscribeWebhook/README.md) | — | Webhooks come with the phase of integrations, after the plugins: nothing sends them yet, so there is no screen either |
 | [UC-051 buildPlugin](../01-requirements/use-cases/buildPlugin/README.md) | [widget](../../crates/widget/tests/unit/conformance.rs): `a_plugin_with_one_widget_named_as_itself_keeps_the_rules` | For developers: there is no harness of its own yet; every plugin in the repository runs the conformance tests of its type |
+| [UC-066 convertPlugin](../01-requirements/use-cases/convertPlugin/README.md) | [cli](../../tools/moodle2kampus/tests/unit/cli.rs): `a_conversion_writes_the_plugin_and_its_report_and_never_over_another`<br>[work](../../tools/moodle2kampus/tests/unit/work.rs): `a_plugin_is_finished_to_its_last_function`<br>[installed](../../tools/moodle2kampus/tests/converted/tests/integration/installed.rs): `each_plugin_installs_and_leaves_nothing_behind` | For developers: a program of the command line, without a screen |
 | [UC-060 takeGuidedTour](../01-requirements/use-cases/takeGuidedTour/README.md) | — | Tours come with the help inside the product, in a later phase; the help of every page opens the handbook meanwhile |
 
 ## Alternative flows

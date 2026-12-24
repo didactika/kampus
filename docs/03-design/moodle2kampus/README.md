@@ -14,6 +14,7 @@ cargo run -p moodle2kampus -- analyse <folder or zip>                 # for peop
 cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
 cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin of Kampus and its report
 cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what waits for somebody, with an assistant or without it
+cargo run -p moodle2kampus -- suite <plugins> --out <folder>          # many plugins: converted, built and installed
 ```
 
 ## Parts
@@ -31,6 +32,7 @@ cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what wai
 | Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
 | Work | `src/work` | A package for each function that waits for somebody, and the loop that finishes them and keeps only what passes: [the work that is left](./work.md) |
 | Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |
+| Suite | `src/suite` | The conversion of many plugins, built, installed and counted: [the suite](./suite.md) |
 
 ## The table of equivalences
 
