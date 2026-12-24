@@ -60,8 +60,8 @@ const KINDS = [
   [/\.sql$/, 'dash'],
 ];
 
-/** Paths that never carry the header: the specification, generated or binary files, the licence. */
-const EXEMPT = [/^docs\//, /\.md$/, /\.mdx$/, /\.json$/, /\.lock$/, /^LICENSE$/, /\.(svg|png|jpg|ico|woff2?)$/, /(^|\/)node_modules\//, /^target\//];
+/** Paths that never carry the header: the specification, generated or binary files, the licence, and what the converter of plugins reads and writes in its tests, which keeps the notice of its own. */
+const EXEMPT = [/^docs\//, /^tools\/moodle2kampus\/tests\/(fixtures|expected)\//, /\.md$/, /\.mdx$/, /\.json$/, /\.lock$/, /^LICENSE$/, /\.(svg|png|jpg|ico|woff2?)$/, /(^|\/)node_modules\//, /^target\//];
 
 /** The project line every header starts its notice with. */
 export const MARKER = 'This file is part of Kampus';
