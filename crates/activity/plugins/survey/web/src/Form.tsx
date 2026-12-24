@@ -148,24 +148,42 @@ function Steps({ module, title, survey, preview, notes }: Omit<FormProps, "links
   const last = here === steps.length - 1;
   const asked = steps.flatMap((one) => one.questions);
 
-  // What is written is kept a while after the last change. It is not told when it cannot be: sending it will tell why.
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What is written is kept a while after the last change, or at once when the person leaves. It is not told when it cannot
+  // be: sending it will tell why.
+  const pending = useRef<{ readonly timer: ReturnType<typeof setTimeout>; readonly save: () => void } | null>(null);
+  const saving = useRef<Promise<void>>(Promise.resolve());
   const forget = () => {
-    if (pending.current) clearTimeout(pending.current);
+    if (pending.current) clearTimeout(pending.current.timer);
     pending.current = null;
   };
-  useEffect(() => forget, []);
+  useEffect(() => {
+    const leave = () => {
+      const save = pending.current?.save;
+      forget();
+      save?.();
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") leave();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      leave();
+    };
+  }, []);
   const keep = (next: Writing) => {
     if (preview) return;
     forget();
     setKept(false);
-    pending.current = setTimeout(() => {
+    const save = () => {
+      pending.current = null;
       const answers = answersOf(questions, next).filter((answer) => answer.options?.length || answer.number != null || answer.text != null);
-      browserApi(`/activity_survey/surveys/${module}/draft`, { method: "PUT", body: { answers } }).then(
+      saving.current = browserApi(`/activity_survey/surveys/${module}/draft`, { method: "PUT", body: { answers } }).then(
         () => setKept(true),
         () => setKept(false),
       );
-    }, PAUSE);
+    };
+    pending.current = { timer: setTimeout(save, PAUSE), save };
   };
   const write = (question: string, part: Partial<Written>) => {
     const next = { ...writing, [question]: { ...(writing[question] ?? BLANK), ...part } };
@@ -201,6 +219,8 @@ function Steps({ module, title, survey, preview, notes }: Omit<FormProps, "links
     forget();
     await run(
       async () => {
+        // A draft that is on its way goes first: after the answers it would be another.
+        await saving.current;
         try {
           await browserApi(`/activity_survey/surveys/${module}/responses`, { method: "POST", body: { answers: answersOf(asked, writing) } });
         } catch (failure) {
