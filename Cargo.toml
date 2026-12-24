@@ -103,6 +103,10 @@ metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
 uuid = { version = "1.29.3", features = ["v7", "serde"] }
 unicode-normalization = "0.1.26"
+wasmtime = { version = "52.0.1", default-features = false, features = ["async", "component-model", "cranelift", "pooling-allocator", "runtime", "std"] }
+wat = "1.264.0"
+wit-component = "0.264.0"
+wit-parser = "0.264.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
