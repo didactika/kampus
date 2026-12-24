@@ -55,10 +55,10 @@ import { STANDARD_GRID } from "../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../../../features/layouts/render-widgets";
 import { abilitiesIn } from "../../../../features/session/abilities";
+import { shownHere } from "../../../../features/plugins/names";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
 import { OUTLINES } from "../../../../plugins/outlines.generated";
-import INSTALLED from "../../../../plugins/installed.generated.json";
 
 /** The page kind of a course. */
 const COURSE_PAGE = "courses.course";
@@ -91,7 +91,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     if (isAbsent(failure)) notFound();
     throw failure;
   };
-  const [account, { t, language }, data, door] = await Promise.all([
+  const [account, { t, language, plugins }, data, door] = await Promise.all([
     signedInAccount(),
     requestI18n(),
     courseData(id).catch(absent),
@@ -114,6 +114,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const page = { ...data, modules: listed(data.modules) };
   const context = {
     campus: account.campus,
+    page: { kind: COURSE_PAGE, scope: data.course.scope },
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: page, collapsed, language }) : null),
   };
@@ -137,7 +138,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         widgets={widgets}
         editable={layout?.editable ?? false}
         lockable={layout?.lockable ?? false}
-        available={(layout?.widgets ?? []).filter((w) => INSTALLED.widget.includes(w.code))}
+        available={shownHere(layout?.widgets ?? [], plugins)}
       />
     </>
   );
