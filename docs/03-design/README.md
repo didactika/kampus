@@ -49,6 +49,10 @@ The types of plugin, the folder of each, what a plugin may depend on and the che
 
 Plugin types and their worlds, host interfaces, manifest and lifecycle: [plugin SDK](./sdk/README.md), with the WIT packages in [kampus.wit](./sdk/kampus.wit) (DEC-003, DEC-067 to DEC-069).
 
+## Converting plugins
+
+The program that turns a plugin of another platform into one of Kampus, how it reads it and what it writes: [moodle2kampus](./moodle2kampus/README.md) (DEC-006, DEC-095).
+
 ## Module layout
 
 The descriptor every module exposes and the folders every module crate follows: [module layout](./module-layout.md) (DEC-015, DEC-087).

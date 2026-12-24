@@ -1,0 +1,61 @@
+---
+id: DESIGN-MOODLE2KAMPUS
+status: accepted
+origin: requirements
+sourceOfTruth: model
+---
+
+# moodle2kampus
+
+The converter of plugins (RF-101, DEC-006, DEC-095): a program of the command line, `tools/moodle2kampus`, that reads a plugin of Moodle and says what it is, what it holds and what each thing it uses is in Kampus. It never runs anything of the plugin.
+
+```sh
+cargo run -p moodle2kampus -- analyse <folder or zip>                 # for people
+cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
+```
+
+## Parts
+
+| Part | Folder | What it does |
+| --- | --- | --- |
+| Source | `src/source` | Reads a folder or a zip into memory. At most 20,000 files, 8 MiB of each and 256 MiB of all; paths that leave the package, repeated paths and links are refused or left out. The plugin is the folder of the version file that is least deep |
+| PHP | `src/php` | Reads PHP into a small tree with the names of the classes resolved, and works out the fixed values of a declaration without running it. A broken file is read as far as it can be, with the lines it was not |
+| Equivalences | `equivalences.toml`, `src/equivalence` | What each thing of the platform is in Kampus |
+| Analysis | `src/analysis` | What the plugin says of itself, the role of each file, its functions, classes and callbacks, and every use of the platform with its file, its line and its equivalence |
+
+## The table of equivalences
+
+A row is what the plugin uses, what it is in Kampus, how much work it leaves and what to know:
+
+```toml
+{ source = "require_capability()", target = "Access::require", state = "direct" }
+```
+
+| Source is written | Stands for |
+| --- | --- |
+| `name()` | A call of a function |
+| `Class`, `$GLOBAL` | Any use of a class or of a global |
+| `Class::method()`, `$GLOBAL->method()` | A call of a method |
+| `callback:name` | A function the platform looks for in the plugin, without the prefix of the plugin |
+| `script:module` | A module of the browser |
+
+`*` stands for anything. The row with the exact name is taken first, then the first pattern that fits. The table grows without touching the code; a test asks every row to say something.
+
+| State | What is left to do |
+| --- | --- |
+| `direct` | Nothing: the same thing with another name |
+| `adapted` | To check: the same purpose, done another way |
+| `manual` | A person decides |
+| `none` | Nothing takes its place: Kampus does not have it or does not need it, and the note says why |
+
+What the table does not know is told as *unknown* and counts as `manual`. The functions and classes that PHP itself brings are told apart (`data/`), and are not uses of the platform.
+
+## What each type of plugin becomes
+
+| Type | In Kampus |
+| --- | --- |
+| `mod` | [Activity](../plugins/activity.md) |
+| `block` | [Widget](../plugins/widget.md) |
+| `format` | [Outline](../plugins/outline.md) |
+| `local` | [Local](../plugins/local.md) |
+| Any other | A local plugin with its declarations and its logic, and a note with what its type lacks in Kampus |
