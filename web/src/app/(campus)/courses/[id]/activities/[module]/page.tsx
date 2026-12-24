@@ -43,39 +43,36 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../../api/server";
 import type { CourseModule } from "../../../../../../api/types";
 import { ActivityFrame } from "../../../../../../features/course/activity/ActivityFrame";
-import { activityData, namesFor } from "../../../../../../features/course/activity/activity-data";
-import { MATERIALS } from "../../../../../../features/course/activity/materials";
+import { namesFor } from "../../../../../../features/course/activity/activity-data";
 import { NoteView } from "../../../../../../features/course/activity/NoteView";
+import { openActivity, TYPES } from "../../../../../../features/course/activity/open-activity";
 import { renderActivity } from "../../../../../../features/course/activity/render-activity";
 import { RequirementList } from "../../../../../../features/course/activity/RequirementList";
-import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
-import { ACTIVITIES } from "../../../../../../plugins/activities.generated";
 
 /** The props of the page of an activity. */
-interface ActivityPageProps {
+interface ActivityViewProps {
   readonly params: Promise<{ readonly id: string; readonly module: string }>;
 }
 
 /** The title of the page: the title of the activity. */
-export async function generateMetadata({ params }: ActivityPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ActivityViewProps): Promise<Metadata> {
   const { module } = await params;
   return { title: (await optional<CourseModule | null>(`/activities/course-modules/${module}`, null))?.title ?? "" };
 }
 
 /** An activity as the person sees it. */
-export default async function ActivityPage({ params }: ActivityPageProps) {
+export default async function ActivityView({ params }: ActivityViewProps) {
   const { id, module } = await params;
-  const [account, { t, language }] = await Promise.all([signedInAccount(), requestI18n()]);
-  const data = await activityData(id, module, account.id, t);
-  if (!data) notFound();
-  const props = { course: data.course, module: data.module, settings: data.module.settings, state: data.state, language };
+  const [open, { t }] = await Promise.all([openActivity(id, module), requestI18n()]);
+  if (!open) notFound();
+  const { data, props, pages } = open;
   return (
-    <ActivityFrame {...data.frame}>
+    <ActivityFrame {...data.frame} pages={pages.map(({ code, label, icon }) => ({ code, label, icon }))}>
       {data.module.available ? (
         <>
           <NoteView module={data.module.id} state={data.state} />
-          {await renderActivity({ ...ACTIVITIES, ...MATERIALS }, props, t)}
+          {await renderActivity(TYPES, props, t)}
         </>
       ) : (
         <RequirementList requirements={data.requirements} names={await namesFor(data)} />

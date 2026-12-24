@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** What the view of a type of activity receives, and what its plugin gives the client. */
+/** What the pages of a type of activity receive, and what its plugin gives the client. */
 
 import type { ReactNode } from "react";
 
@@ -53,10 +53,44 @@ export interface ActivityProps {
   readonly language: string;
 }
 
+/** What a page of its own of an activity receives: the same as its view, and what its address asks after the `?`. */
+export interface ActivityPageProps extends ActivityProps {
+  /** The parameters of the address, such as a search, a filter or the person shown, by name. */
+  readonly asked: Readonly<Record<string, string | readonly string[] | undefined>>;
+}
+
+/**
+ * A page of its own of a type of activity beside its view, such as what people handed in or its questions. The client
+ * serves it at `/courses/{course}/activities/{module}/{code}`, inside the frame of the activity, and offers it as a tab
+ * there, in the order the plugin gives them.
+ */
+export interface ActivityPage {
+  /** Its part of the address, in lower case with dashes; none of `RESERVED_PAGES`. */
+  readonly code: string;
+  /** The key of its name in the texts of the plugin, a word or two: the text of the tab and the title of the page. */
+  readonly label: string;
+  /** Its icon, by name. */
+  readonly icon: string;
+  /** Whether the person is offered it. Who is not finds no tab and no page; the routes behind it ask again. */
+  readonly offered: (props: ActivityProps) => boolean | Promise<boolean>;
+  /** What it shows: a server component, which may hold client components. It draws no title of its own. */
+  readonly render: (props: ActivityPageProps) => ReactNode | Promise<ReactNode>;
+}
+
+/** The pages every activity has from the client, whose addresses no plugin takes. */
+export const RESERVED_PAGES: readonly string[] = ["settings", "permissions", "exceptions", "history"];
+
 /** A type of activity as its plugin gives it to the web client: the code of its declaration and how it renders. */
 export interface ActivityPlugin {
   /** The name of the plugin, `activity_<name>`, which is the code of the type. */
   readonly code: string;
   /** Its view: a server component, which may hold client components. */
   readonly render: (props: ActivityProps) => ReactNode | Promise<ReactNode>;
+  /** Its other pages, in the order of their tabs. */
+  readonly pages?: readonly ActivityPage[];
+}
+
+/** `activityHref(course.id, module.id, "submissions")`: the address of an activity, or of a page of its own. */
+export function activityHref(course: string, module: string, page?: string): string {
+  return `/courses/${course}/activities/${module}${page ? `/${page}` : ""}`;
 }
