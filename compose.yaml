@@ -48,7 +48,6 @@ services:
       - "55432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./tools/dev/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kampus -d kampus"]
       interval: 2s
@@ -193,12 +192,64 @@ services:
       timeout: 10s
       start_period: 300s
 
+  test-postgres:
+    image: postgres:17
+    profiles: ["tools"]
+    command:
+      - postgres
+      - -c
+      - max_connections=300
+      - -c
+      - fsync=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - checkpoint_timeout=60s
+      - -c
+      - checkpoint_completion_target=0.1
+    shm_size: 512mb
+    environment:
+      POSTGRES_USER: kampus
+      POSTGRES_PASSWORD: kampus
+      POSTGRES_DB: kampus_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kampus -d kampus_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  test-pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    profiles: ["tools"]
+    environment:
+      DB_HOST: test-postgres
+      DB_USER: kampus
+      DB_PASSWORD: kampus
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: session
+      MAX_CLIENT_CONN: "2000"
+      DEFAULT_POOL_SIZE: "200"
+      MAX_DB_CONNECTIONS: "200"
+      QUERY_WAIT_TIMEOUT: "300"
+      SERVER_IDLE_TIMEOUT: "30"
+    depends_on:
+      test-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U kampus -d kampus_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   rust:
+    profiles: ["tools"]
     build: tools/dev
     image: kampus-dev:1.100.0
     working_dir: /work
     environment:
-      KAMPUS_TEST_DATABASE_URL: postgres://kampus:kampus@pgbouncer:5432/kampus_test
+      KAMPUS_TEST_DATABASE_URL: postgres://kampus:kampus@test-pgbouncer:5432/kampus_test
       KAMPUS_TEST_S3_ENDPOINT: http://s3:8333
       KAMPUS_TEST_CACHE_URL: redis://valkey:6379
       KAMPUS_TEST_OIDC_URL: http://oidc:8080
@@ -212,9 +263,7 @@ services:
       - cargo-git:/usr/local/cargo/git
       - target:/target
     depends_on:
-      pgbouncer:
-        condition: service_healthy
-      postgres:
+      test-pgbouncer:
         condition: service_healthy
       s3-buckets:
         condition: service_completed_successfully
