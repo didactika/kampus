@@ -80,10 +80,12 @@ export interface AdminOverviewProps {
   readonly can: readonly string[];
   /** Whether something the platform does by itself failed and waits for somebody. */
   readonly failed: { readonly reactions: boolean; readonly tasks: boolean };
+  /** Whether a plugin waits for a decision or does not run as it should. */
+  readonly plugins: boolean;
 }
 
-/** `<AdminOverview settings={settings} can={can} failed={{ reactions: false, tasks: true }} />` */
-export function AdminOverview({ settings, can, failed }: AdminOverviewProps) {
+/** `<AdminOverview settings={settings} can={can} failed={{ reactions: false, tasks: true }} plugins={false} />` */
+export function AdminOverview({ settings, can, failed, plugins }: AdminOverviewProps) {
   const { t } = useI18n();
   const modules = useMemo(() => [...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), [settings, t]);
   const map = adminMap(modules, can);
@@ -96,6 +98,7 @@ export function AdminOverview({ settings, can, failed }: AdminOverviewProps) {
       <PageHeader title={t("admin.title")} lead={t("admin.lead")} />
       {failed.reactions ? <Attention message={t("admin.attention.reactions")} href="/admin/system/failures" /> : null}
       {failed.tasks ? <Attention message={t("admin.attention.tasks")} href="/admin/system/tasks?state=failed" /> : null}
+      {plugins ? <Attention message={t("admin.attention.plugins")} href="/admin/plugins" /> : null}
       {map.map((category) => (
         <SectionCard key={category.id} title={t(category.label)} lead={t(`${category.label}.lead`)}>
           <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>

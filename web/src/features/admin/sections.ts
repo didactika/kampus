@@ -60,6 +60,7 @@ export interface AdminCategory {
 /** The icons of the settings of the modules of the core. */
 const MODULE_ICONS: Readonly<Record<string, string>> = {
   identity: "shield_person",
+  plugins: "extension",
   courses: "school",
   notify: "notifications",
   progress: "trending_up",
@@ -153,6 +154,14 @@ function everyPage(modules: readonly string[]): readonly AdminCategory[] {
       pages: [
         { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt", needs: ["customise.rule.manage"] },
         { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive", needs: ["customise.package.manage"] },
+      ],
+    },
+    {
+      id: "plugins",
+      label: "admin.category.plugins",
+      pages: [
+        { href: "/admin/plugins", label: "admin.page.plugins", icon: "extension", needs: ["plugins.manage"] },
+        { href: "/admin/plugins/publishers", label: "admin.page.publishers", icon: "verified", needs: ["plugins.manage"] },
       ],
     },
     {
