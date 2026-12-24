@@ -138,7 +138,11 @@ fn package(
             left: logic.left.clone(),
         },
         checks: checks(piece, functions),
-        tables: tables(model, &source.text, &parsed.source.text(&piece.file).unwrap_or_default()),
+        tables: tables(
+            model,
+            &source.text,
+            &parsed.source.text(&piece.file).unwrap_or_default(),
+        ),
         equivalences: equivalences(analysis, &source),
         helpers: helpers(model, plugin, piece, &source.text),
         tests: tests(piece),
@@ -179,7 +183,9 @@ fn checks(piece: &Piece, functions: &BTreeMap<(&str, usize), Original>) -> Vec<O
 fn tables(model: &Model, text: &str, file: &str) -> Vec<Touched> {
     let by_constant = |table: &str| {
         file.lines().any(|line| {
-            let named = line.split_once("const ").and_then(|(_, rest)| rest.split_once('='));
+            let named = line
+                .split_once("const ")
+                .and_then(|(_, rest)| rest.split_once('='));
             named.is_some_and(|(name, value)| {
                 let name = name.split_whitespace().last().unwrap_or_default();
                 value.trim().trim_end_matches(';').trim_matches(['\'', '"']) == table
@@ -270,7 +276,11 @@ fn helpers(model: &Model, plugin: &Files, piece: &Piece, source: &str) -> Vec<He
             continue;
         }
         let file = plugin.get(&format!("src/service/{}.rs", other.module));
-        found.extend(helper(file.unwrap_or_default(), &other.name, other.summary.clone()));
+        found.extend(helper(
+            file.unwrap_or_default(),
+            &other.name,
+            other.summary.clone(),
+        ));
     }
     found
 }
@@ -315,9 +325,16 @@ fn tests(piece: &Piece) -> Vec<String> {
     if any("For each element, ") {
         tests.push("Over nothing, over one element and over several".to_owned());
     }
-    for (step, name) in [("dds rows to ", "adds"), ("hanges rows of ", "changes"), ("akes rows out of ", "takes away")] {
+    for (step, name) in [
+        ("dds rows to ", "adds"),
+        ("hanges rows of ", "changes"),
+        ("akes rows out of ", "takes away"),
+    ] {
         for step in logic.left.iter().filter_map(|s| s.split_once(step)) {
-            tests.push(format!("The rows it {name} in {}, and that it touches no other", step.1));
+            tests.push(format!(
+                "The rows it {name} in {}, and that it touches no other",
+                step.1
+            ));
         }
     }
     if any("sks for the permission ") {

@@ -107,7 +107,10 @@ fn an_answer_stays_in_the_folders_of_the_code_and_silences_nothing() {
     assert_eq!(refused("I could not do it."), "the answer has no unified diff");
     for path in ["Cargo.toml", "src/../Cargo.toml", "/etc/hosts", "tests"] {
         let answer = format!("--- /dev/null\n+++ b/{path}\n@@ -0,0 +1 @@\n+x\n");
-        assert!(refused(&answer).contains("only changes the files under"), "{path}");
+        assert!(
+            refused(&answer).contains("only changes the files under"),
+            "{path}"
+        );
     }
     let gone = format!("--- a/{FILE}\n+++ /dev/null\n@@ -1 +0,0 @@\n-impl Keys {{\n");
     assert!(refused(&gone).contains("may not take a file away"));
@@ -210,10 +213,7 @@ fn an_answer_that_does_not_pass_leaves_the_plugin_as_it_was() {
         panic!("it should wait");
     };
     assert!(why.contains("the check found a fault"), "{why}");
-    assert_eq!(
-        std::fs::read_to_string(task.plugin.join(FILE)).unwrap(),
-        WAITS
-    );
+    assert_eq!(std::fs::read_to_string(task.plugin.join(FILE)).unwrap(), WAITS);
     assert!(!task.plugin.join("tests/unit/cabinet.rs").exists());
     let asked: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(folder.path().join("asked.json")).unwrap()).unwrap();
@@ -251,5 +251,5 @@ fn a_plugin_that_does_not_pass_is_not_touched_and_a_command_has_a_limit() {
     assert!(failure.contains("does not pass its checks as it is"), "{failure}");
     assert!(failure.contains("It did not end in"), "{failure}");
     task.only = vec!["cabinet::another".to_owned()];
-    assert!(finish(&task, &mut |_| ()).unwrap().0.is_empty());
+    assert_eq!(finish(&task, &mut |_| ()).unwrap().0.len(), 0);
 }

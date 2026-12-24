@@ -109,7 +109,9 @@ pub(super) fn run(command: &str, folder: &Path, input: &str, limit: Duration) ->
         thread::sleep(LOOK);
     };
     let words = |from: Option<Receiver<Vec<u8>>>| {
-        let bytes = from.and_then(|r| r.recv_timeout(LAST_WORDS).ok()).unwrap_or_default();
+        let bytes = from
+            .and_then(|r| r.recv_timeout(LAST_WORDS).ok())
+            .unwrap_or_default();
         String::from_utf8_lossy(&bytes).replace("\r\n", "\n")
     };
     let (answer, mut said) = (words(answer), words(said));
@@ -138,7 +140,10 @@ fn gathered(mut from: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
 fn stop(child: &mut Child) {
     if cfg!(unix) {
         let group = format!("kill -s KILL -- -{}", child.id());
-        let _ = Command::new("sh").args(["-c", &group]).stderr(Stdio::null()).status();
+        let _ = Command::new("sh")
+            .args(["-c", &group])
+            .stderr(Stdio::null())
+            .status();
     }
     let _ = child.kill();
     let _ = child.wait();

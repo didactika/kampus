@@ -92,7 +92,9 @@ pub fn apply(files: &BTreeMap<String, String>, answer: &str) -> Result<BTreeMap<
     let mut now = files.clone();
     for change in changes {
         let path = &change.path;
-        let inside = Path::new(path).components().all(|c| matches!(c, Component::Normal(_)));
+        let inside = Path::new(path)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)));
         if !inside || !FOLDERS.iter().any(|f| path.starts_with(&format!("{f}/"))) {
             return Err(Failure::at(
                 path,
@@ -101,7 +103,10 @@ pub fn apply(files: &BTreeMap<String, String>, answer: &str) -> Result<BTreeMap<
         }
         for line in change.hunks.iter().flat_map(|h| &h.added) {
             if let Some(found) = REFUSED.iter().find(|r| line.contains(**r)) {
-                return Err(Failure::at(path, format!("an answer may not add `{}`", found.trim())));
+                return Err(Failure::at(
+                    path,
+                    format!("an answer may not add `{}`", found.trim()),
+                ));
             }
         }
         let mut text = match (now.get(path), change.new) {
@@ -195,7 +200,8 @@ impl Hunk {
 
     /// Takes away the empty lines after it, which are of the text around the diff.
     fn trim(&mut self) {
-        while self.before.last().is_some_and(String::is_empty) && self.after.last().is_some_and(String::is_empty)
+        while self.before.last().is_some_and(String::is_empty)
+            && self.after.last().is_some_and(String::is_empty)
         {
             self.before.pop();
             self.after.pop();
@@ -216,7 +222,12 @@ fn put(text: &str, hunk: &Hunk) -> std::result::Result<String, String> {
         }
     } else {
         (0..(lines.len() + 1).saturating_sub(count))
-            .filter(|at| lines[*at..at + count].iter().zip(&hunk.before).all(|(a, b)| a.trim_end() == b.trim_end()))
+            .filter(|at| {
+                lines[*at..at + count]
+                    .iter()
+                    .zip(&hunk.before)
+                    .all(|(a, b)| a.trim_end() == b.trim_end())
+            })
             .min_by_key(|at| at.abs_diff(wanted))
     };
     let Some(at) = found else {

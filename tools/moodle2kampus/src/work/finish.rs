@@ -128,12 +128,7 @@ pub fn finish(task: &Task, tell: &mut dyn FnMut(&str)) -> Result<Finished> {
 }
 
 /// Tries a function until an answer passes or the attempts end.
-fn attempts(
-    task: &Task,
-    assistant: &str,
-    package: &Package,
-    tell: &mut dyn FnMut(&str),
-) -> Result<Outcome> {
+fn attempts(task: &Task, assistant: &str, package: &Package, tell: &mut dyn FnMut(&str)) -> Result<Outcome> {
     let name = package.name();
     let beside = task
         .work

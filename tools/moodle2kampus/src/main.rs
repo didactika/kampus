@@ -224,8 +224,14 @@ fn said(done: &Conversion, form: Form, plugin: &Path, out: &Path) -> String {
     };
     let waiting = match done.work.iter().count() {
         0 => String::new(),
-        1 => format!("One function waits for somebody, with its package in {}.\n", work(out)),
-        many => format!("{many} functions wait for somebody, with their packages in {}.\n", work(out)),
+        1 => format!(
+            "One function waits for somebody, with its package in {}.\n",
+            work(out)
+        ),
+        many => format!(
+            "{many} functions wait for somebody, with their packages in {}.\n",
+            work(out)
+        ),
     };
     format!(
         "{} is {} now, in {}. {next}\n{} % is done; between {} and {} hours of a person are left: {} things to do and {} to \
