@@ -49,7 +49,7 @@ Disabling keeps data; removing deletes it without running the plugin; an upgrade
 | --- | --- | --- |
 | 1 | Uploads a new version | Checks it as an install; it takes the place of the one before when what it asks for is granted (RN-205) |
 | 2 | Disables the plugin | Stops its listeners, jobs, pages and widgets in every process; its deliveries wait (RN-209) |
-| 3 | Removes it and confirms | Deletes its tables at once and its files with the next cleaning; what referenced it shows as unavailable (RN-210) |
+| 3 | Removes it and writes its name to confirm | Deletes its tables at once and its files with the next cleaning; what referenced it shows as unavailable (RN-210) |
 
 ## Alternative flows
 
@@ -57,11 +57,13 @@ Disabling keeps data; removing deletes it without running the plugin; an upgrade
 | --- | --- | --- | --- | --- |
 | A1 | — | The plugin keeps failing | It is disabled, and whoever manages plugins is told (RN-208) | Success |
 | A2 | 1 | The tables of the new version cannot be made | The previous version stays installed and enabled (RN-207) | Failure |
+| A3 | 1 or 3 | The last sign-in is not recent | The password is asked for, and it goes on (RN-032) | Success |
 
 ## Business rules
 
 | ID | Rule |
 | --- | --- |
+| RN-032 | Recent sign-in |
 | RN-205 | New capabilities wait |
 | RN-207 | Migrations |
 | RN-208 | Limits and automatic disabling |

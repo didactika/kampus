@@ -81,10 +81,12 @@ export interface AdminOverviewProps {
   readonly can: readonly string[];
   /** Whether something the platform does by itself failed and waits for somebody. */
   readonly failed: { readonly reactions: boolean; readonly tasks: boolean };
+  /** Whether a plugin waits for a decision or does not run as it should. */
+  readonly plugins: boolean;
 }
 
-/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} />` */
-export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps) {
+/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} plugins={false} />` */
+export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOverviewProps) {
   const { t } = useI18n();
   const map = useAdminMap(settings, can);
   const shown = tabOf(map, tab);
@@ -101,6 +103,7 @@ export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps
     <Stack spacing={3}>
       {shown === map[0] && failed.reactions ? <Attention message={t("admin.attention.reactions")} href="/admin/system/failures" /> : null}
       {shown === map[0] && failed.tasks ? <Attention message={t("admin.attention.tasks")} href="/admin/system/tasks?state=failed" /> : null}
+      {shown === map[0] && plugins ? <Attention message={t("admin.attention.plugins")} href="/admin/plugins" /> : null}
       {shown?.groups.map((group) => (
         <Box key={group.id} id={group.id} sx={{ scrollMarginBlockStart: 88 }}>
           <SectionCard title={t(group.label)} lead={t(`${group.label}.lead`)}>

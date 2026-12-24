@@ -17,7 +17,7 @@ The administration lives at `/admin`. The main bar of the campus shows **Adminis
 
 Above every page are the name of the administration, a search and its **tabs**. A tab is a page of links (`/admin?tab=<tab>`) in **groups**, with a line that says what each page is for. A page inside a tab keeps it open and says over its title the tab and the group it is in. On a narrow screen the tabs that do not fit go into the menu at their end.
 
-A tab shows only the pages the person may open: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`). A group without any page is not shown, and neither is a tab without any group, so *Plugins* appears once a plugin has something to set. The settings of each module go to the group of what they are about; those of a module the client does not know, which is a plugin, go to *Plugins*. When a page already shows every setting of a module, as the page of grading does with those of the grades, that page is the only entry, and the page of settings is offered only to whoever may not open it (`SHOWN_IN`).
+A tab shows only the pages the person may open: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`). A group without any page is not shown, and neither is a tab without any group. The settings of each module go to the group of what they are about; those of a module the client does not know, which is a plugin, go to *Plugins*. When a page already shows every setting of a module, as the page of grading does with those of the grades, that page is the only entry, and the page of settings is offered only to whoever may not open it (`SHOWN_IN`).
 
 | Tab | Groups and pages |
 | --- | --- |
@@ -25,12 +25,12 @@ A tab shows only the pages the person may open: each page names the permissions 
 | People | Accounts (accounts, system groups); joining and signing in (access methods, their settings); permissions (roles, check access) |
 | Courses | Courses and catalogue (categories and courses, catalogue, custom fields); how courses work (the settings of courses, activities, enrolment and progress) |
 | Grades | Grading (scales and letters, the settings of the grades) |
-| Plugins | The settings of each plugin |
+| Plugins | Every plugin of the campus, the publishers whose packages it accepts, and the settings of each plugin |
 | Appearance | Look and navigation (theme, menus, page templates, their settings) |
 | System | Work of the platform (background tasks, scheduled tasks, what could not be done); settings of the platform (files and what supports the campus) |
 | Reports | Activity log |
 
-The first tab the person has opens when none is asked for, and tells what needs attention: a task or a reaction that failed.
+The first tab the person has opens when none is asked for, and tells what needs attention: a task or a reaction that failed, or a plugin that waits for a decision or does not run.
 
 The search finds pages by their name and settings by their name, their help and their key, and leads to the setting itself on its page.
 
@@ -87,6 +87,17 @@ What happened in the campus and what the platform does by itself, in the words o
 - **What could not be done** lists the reactions to an event that failed after every attempt, to do them again one by one or all together.
 
 The last three belong to every campus of the installation, so they are only for whoever administers them all; whoever administers some is told so.
+
+## Plugins
+
+Every plugin is in one list, those the campus was built with and those installed from a package, found by name and kept by type, state and origin with how many there are of each. The ones somebody has to look at come first: a version that waits for a decision, one that was disabled because it kept failing, one that cannot start. The first page of the administration says so too. The pages are for whoever manages plugins in every campus of the installation, since a plugin runs in all of them; whoever administers some is told so.
+
+- **Installing and updating** are the same: a `.kplugin` file is dropped or chosen, and it is checked before anything of it runs. A package that is refused says why in plain words, with the detail its publisher needs apart. One that is taken opens the page of the plugin, which says what the version asks to do in plain words, the riskiest first and marked, what its publisher says it needs it for, what is new since the version before and the tables it will keep. It is accepted whole or discarded; meanwhile, the version before goes on.
+- **The page of a plugin** says what it is, whose it is and whether its signature was checked, what it may do, how much it keeps and the pages it has, with its failures of the last days in a tab. From its head it is enabled and disabled, and its settings are opened; updating and removing are in its menu. A plugin built with the campus is only looked at.
+- **Removing** says how much is lost, offers to disable it instead, and asks to write the name of the plugin.
+- **The publishers** are added with their name and their public key, and taken off without touching the plugins that are installed.
+
+Accepting a version, adding a publisher and removing a plugin ask for the password when the last sign-in is not recent.
 
 ## How a module adds pages
 

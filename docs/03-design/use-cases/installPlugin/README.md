@@ -24,6 +24,9 @@ Analysis: [README](../../../02-analysis/use-cases/installPlugin/README.md)
 | Its tables | service | `crates/plugins/src/service/migrate.rs` |
 | Trusted publishers | service | `crates/plugins/src/service/publisher.rs` |
 | The plugins of a process | service | `crates/plugins/src/service/load.rs` |
+| The page of a plugin, with what a version asks for | page | `web/src/features/admin/plugins/PluginPage.tsx`, `GrantReview.tsx` |
+| Bringing a package | dialog | `web/src/features/admin/plugins/InstallDialog.tsx` |
+| The publishers | page | `web/src/features/admin/plugins/Publishers.tsx` |
 | `/api/v1/plugins/packages`, `/api/v1/plugins/installations/{component}/grant` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
 
 ## Sequence

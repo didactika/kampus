@@ -34,7 +34,7 @@
 
 //! Removing a plugin with everything it keeps. None of its code runs, so one that is broken is removed as any other.
 
-use kampus_access::Actor;
+use kampus_access::Acting;
 use kampus_common::{Error, FieldError, Result};
 
 use super::about;
@@ -51,11 +51,11 @@ impl Plugins {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `plugins.manage`, `not_found` for an unknown plugin or one built with the campus,
+    /// `permission_denied` without `plugins.manage` or a recent sign-in, `not_found` for an unknown plugin or one built with the campus,
     /// `validation` (`plugins.remove_unconfirmed`) unless `confirm` is its name in the campus, and `conflict`
     /// (`plugins.not_granted`) for one that was never installed, which is turned down instead.
-    pub async fn remove(&self, actor: &Actor, component: &str, confirm: &str) -> Result<()> {
-        self.require_manager(actor).await?;
+    pub async fn remove(&self, acting: &Acting, component: &str, confirm: &str) -> Result<()> {
+        self.require_deciding(acting).await?;
         let mut tx = self.0.db.begin().await?;
         self.turn_in(&mut tx).await?;
         let (id, version, _) = self.standing_in(&mut tx, component).await?;
@@ -98,8 +98,13 @@ impl Plugins {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        self.tell_in(&mut tx, REMOVED, Some(actor), about(&id, component, &version))
-            .await?;
+        self.tell_in(
+            &mut tx,
+            REMOVED,
+            Some(&acting.actor),
+            about(&id, component, &version),
+        )
+        .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.settle().await
     }
