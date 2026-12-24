@@ -86,7 +86,7 @@ export function ResponseList({ module, survey, served, account }: ResponseListPr
       <div>
         {page.items.map((one, index) => (
           <Accordion key={one.id} disableGutters defaultExpanded={index === 0} slotProps={{ transition: { unmountOnExit: true } }}>
-            <AccordionSummary expandIcon={<Icon name="expand_more" />}>
+            <AccordionSummary expandIcon={<Icon name="keyboard_arrow_down" />}>
               <Typography component="span" sx={{ fontWeight: 600 }} suppressHydrationWarning>
                 {told(one)}
               </Typography>
