@@ -32,6 +32,10 @@ class CourseLayout <<plugin>> {
   settings
 }
 class CourseOwner
+class CourseMark {
+  starred
+  put_away
+}
 class Group {
   name
   code
@@ -71,6 +75,8 @@ Section "0..1" <-- "*" Section : parent
 Course "*" --> "1" CourseLayout
 CourseOwner "*" --> "1" Course
 CourseOwner "*" --> "1" Account
+CourseMark "*" --> "1" Course
+CourseMark "*" --> "1" Account
 Group "*" --> "1" Course
 Group "*" --> "0..1" Section : limited to
 GroupMembership "*" --> "1" Group

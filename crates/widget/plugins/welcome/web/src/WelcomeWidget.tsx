@@ -35,30 +35,28 @@
 
 /** The welcome of the home: a greeting in the colours of the brand with the figures of the person. */
 
-import { catalogueCount, currentName, optional, type Inbox, type WidgetProps } from "@kampus/web/host";
+import { catalogueCount, currentName, datesAhead, myCoursesCounts, optional, type Inbox, type WidgetProps } from "@kampus/web/host";
+
+import { figuresOf } from "./figures";
 import { Welcome } from "./Welcome";
+
+/** The days ahead whose dates are counted, the same as the dates ahead of the home tell. */
+const DAYS = 30;
 
 /** The fewest rows that hold the figures under the greeting. */
 const ROWS_FOR_FIGURES = 4;
 
+/** The figures of a person: their courses, dates and notifications, and how much the catalogue holds for who is in no course. */
+async function figuresFor(campus: string, language: string) {
+  const [courses, inbox] = await Promise.all([myCoursesCounts(campus, language), optional<Inbox | null>("/notify/inbox?limit=1", null)]);
+  const unread = inbox ? inbox.unread : null;
+  if (courses.all + courses.put_away === 0) return figuresOf({ catalogue: await catalogueCount(campus, language), unread });
+  return figuresOf({ inProgress: courses.in_progress, dates: (await datesAhead(DAYS)).total, unread });
+}
+
 /** The greeting, and the figures of the reader when the widget is tall enough. */
 export async function WelcomeWidget({ settings, context, size, language }: WidgetProps) {
   // Its presentation follows its size: the greeting alone when short, with the figures of the reader when taller.
-  const figures = size.h >= ROWS_FOR_FIGURES;
-  const [name, catalogue, inbox] = await Promise.all([
-    currentName(),
-    figures ? catalogueCount(context.campus, language) : null,
-    figures ? optional<Inbox | null>("/notify/inbox?limit=1", null) : null,
-  ]);
-  return (
-    <Welcome
-      name={name}
-      heading={settings["heading"]}
-      figures={
-        catalogue
-          ? { ...catalogue, unread: inbox ? inbox.unread : null }
-          : null
-      }
-    />
-  );
+  const [name, figures] = await Promise.all([currentName(), size.h >= ROWS_FOR_FIGURES ? figuresFor(context.campus, language) : []]);
+  return <Welcome name={name} heading={settings["heading"]} figures={figures} />;
 }

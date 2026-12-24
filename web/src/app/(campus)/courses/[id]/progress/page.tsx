@@ -50,7 +50,8 @@ import { type Abilities, type CriteriaView, type ModuleView, type PrerequisitesV
 import { iconsOf, type Mark, modulesOf, typesOf } from "../../../../../features/course/course-data";
 import { openCourse } from "../../../../../features/course/frame/open-course";
 import { FOLLOWED, progressAddress } from "../../../../../features/course/reports";
-import { askedOf, TABLE_SIZE } from "../../../../../features/lists/pages";
+import { askedOf } from "../../../../../features/lists/address";
+import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 

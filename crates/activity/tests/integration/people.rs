@@ -117,7 +117,9 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
     let admin = (&s.administrator, &opened);
     let did = [ana.id, dora.id];
 
-    let first = page(&s, admin, &did, &Asked::default(), (Some(3), None)).await.unwrap();
+    let first = page(&s, admin, &did, &Asked::default(), (Some(3), None))
+        .await
+        .unwrap();
     assert_eq!(names(&first), ["ana", "bea", "carl"]);
     assert_eq!((first.total, first.expected, first.took_part), (4, 3, 1));
     let next = first.next.unwrap().encode();
@@ -132,10 +134,34 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         "what somebody who is not there did stays"
     );
     for (asked, found) in [
-        (Asked { took_part: Some(true), ..Asked::default() }, vec!["ana", "dora"]),
-        (Asked { took_part: Some(false), ..Asked::default() }, vec!["bea", "carl"]),
-        (Asked { search: Some("BE".to_owned()), ..Asked::default() }, vec!["bea"]),
-        (Asked { group: Some(blue.parse().unwrap()), ..Asked::default() }, vec!["bea"]),
+        (
+            Asked {
+                took_part: Some(true),
+                ..Asked::default()
+            },
+            vec!["ana", "dora"],
+        ),
+        (
+            Asked {
+                took_part: Some(false),
+                ..Asked::default()
+            },
+            vec!["bea", "carl"],
+        ),
+        (
+            Asked {
+                search: Some("BE".to_owned()),
+                ..Asked::default()
+            },
+            vec!["bea"],
+        ),
+        (
+            Asked {
+                group: Some(blue.parse().unwrap()),
+                ..Asked::default()
+            },
+            vec!["bea"],
+        ),
     ] {
         let answer = page(&s, admin, &did, &asked, (None, None)).await.unwrap();
         assert_eq!(names(&answer), found, "{asked:?}");
@@ -151,7 +177,9 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "access.denied");
-    s.setting(&s.admin, "courses.group_mode", json!("separate")).await.ok();
+    s.setting(&s.admin, "courses.group_mode", json!("separate"))
+        .await
+        .ok();
     let teacher = actor(&tess);
     let own = page(&s, (&teacher, &opened), &did, &Asked::default(), (None, None))
         .await

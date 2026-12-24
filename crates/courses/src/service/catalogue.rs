@@ -1162,7 +1162,7 @@ impl Courses {
 
     /// The collation names are ordered by in a language: the one of the language and its region, of the language,
     /// or the root one, among those of the database, read once; none when it has none of them.
-    async fn collation_in(&self, conn: &mut PgConnection, locale: Option<&str>) -> Result<String> {
+    pub(super) async fn collation_in(&self, conn: &mut PgConnection, locale: Option<&str>) -> Result<String> {
         if self.collations.get().is_none() {
             let names: Vec<String> =
                 sqlx::query_scalar("select collname::text from pg_collation where collname like '%-x-icu'")

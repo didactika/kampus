@@ -4,6 +4,7 @@
   "@kampus/widget-course-grades",
   "@kampus/widget-course-progress",
   "@kampus/widget-course-summary",
+  "@kampus/widget-my-courses",
   "@kampus/widget-notifications",
   "@kampus/widget-text",
   "@kampus/widget-upcoming",

@@ -38,4 +38,5 @@
  * client component the others with `usePagedRead` and `useAddress` of `@kampus/web/host/client`, so both ask the same.
  */
 
-export { askedOf, listAddress, TABLE_SIZE, type ListPage, type PageAddress } from "../features/lists/pages";
+export { askedOf } from "../features/lists/address";
+export { listAddress, TABLE_SIZE, type ListPage, type PageAddress } from "../features/lists/pages";

@@ -212,6 +212,13 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     .execute(site.db.pool())
     .await
     .unwrap();
+    let courses = site.db.prefix().schema("courses");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {courses}.\"course_mark\" (course_id, account_id, starred) values ('{course}', '{account}', true)"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     let groups = format!("/courses/courses/{course}/groups");
     let group = made(site, admin, &groups, json!({ "name": "Morning" })).await;
     let instance = site.enrol(admin, &course, &account, "learner").await;

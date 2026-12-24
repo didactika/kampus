@@ -305,7 +305,8 @@ async fn grades_come_back_with_the_people_who_are_here() {
             .await
             .unwrap();
         let mut after = None;
-        while people {
+        let mut more = people;
+        while more {
             let part = activities
                 .export_people(&w.admin, made.id, after.as_ref(), services)
                 .await
@@ -315,9 +316,7 @@ async fn grades_come_back_with_the_people_who_are_here() {
                 .await
                 .unwrap();
             after = part.next;
-            if after.is_none() {
-                break;
-            }
+            more = after.is_some();
         }
         let record = w.items(&back).await.remove(0);
         assert_eq!(w.mark(&record).await, expected, "{people} {known}");

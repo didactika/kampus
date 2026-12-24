@@ -691,3 +691,53 @@ async fn the_page_of_a_hidden_course_is_read_only_by_who_sees_the_course() {
     assert_eq!(arranged.status, StatusCode::OK, "{}", arranged.body);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_main_menu_left_as_it_came_is_taken_back_and_one_somebody_changed_stays() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let path = format!("/customise/scopes/{}/menus/customise.main", site.campus);
+    let step = kampus_customise::db::steps::STEPS
+        .iter()
+        .find(|s| s.sequence == 15)
+        .unwrap();
+    let upgrade = step.changes.iter().find_map(|change| match change {
+        kampus_db::schema::Change::Postgres { sql, .. } => {
+            Some(sql.replace("{schema}", &site.db.prefix().schema("customise")))
+        }
+        _ => None,
+    });
+    let upgrade = upgrade.unwrap();
+    let item = |label: &str, target: &str| json!({ "label": label, "target": target });
+    let as_it_came = [
+        item("Inicio", "/"),
+        item("Cursos", "/courses"),
+        item("Notificaciones", "/notifications"),
+    ];
+    let renamed = [
+        item("Inicio", "/"),
+        item("Asignaturas", "/courses"),
+        item("Notificaciones", "/notifications"),
+    ];
+    let longer = [
+        item("Home", "/"),
+        item("Courses", "/courses"),
+        item("Library", "https://example.org"),
+    ];
+    for (items, left) in [(&as_it_came, 0), (&renamed, 3), (&longer, 3)] {
+        site.done(
+            &admin,
+            Method::PUT,
+            &path,
+            Some(json!({ "items": items, "locked": false })),
+        )
+        .await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(upgrade.clone()))
+            .execute(site.db.pool())
+            .await
+            .unwrap();
+        let menu = site.done(&admin, Method::GET, &path, None).await;
+        assert_eq!(menu["items"].as_array().unwrap().len(), left, "{menu}");
+    }
+    site.drop().await;
+}

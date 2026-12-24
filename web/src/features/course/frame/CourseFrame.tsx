@@ -54,17 +54,12 @@ import { NavTabs, StatusBadge } from "@kampus/ui";
 import type { CourseWithOwners } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { stateTone } from "../../admin/courses/words";
+import { WIDE_PAGE, WIDER } from "../../navigation/edge";
 import { WithinFrame } from "../../shell/WithinFrame";
 import { categoryHome, courseHome } from "../../view-as/place";
 import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
 import { IndexButton } from "./IndexState";
 import { courseHref, type CoursePlaces, READING, placeOf } from "./tabs";
-
-/**
- * How far a course goes past the column of the campus on a wide window, at each side: the room its index takes, so the
- * index, the name and the tabs start at one edge on every page of it.
- */
-const WIDER = "calc(-1 * clamp(0px, (100vw - 1232px) / 2, 156px))";
 
 /** The props of `CourseFrame`. */
 export interface CourseFrameProps {
@@ -89,11 +84,11 @@ export function CourseFrame({ course, trail, places, viewsAs, children }: Course
   const first = parts.length === 0;
   const entry = ({ id, label, icon }: CoursePlaces["tabs"][number]) => ({ id, label: t(label), icon, href: courseHref(course.id, id) });
   return (
-    <Box sx={{ marginInline: WIDER }}>
+    <Box {...WIDE_PAGE} sx={{ marginInline: WIDER }}>
       <Box component="header" sx={{ mb: 3 }}>
         <Breadcrumbs aria-label={t("course.trail")} sx={{ typography: "body2", mb: 0.5 }}>
           <MuiLink component={Link} href="/courses" variant="body2" color="text.secondary" underline="hover">
-            {t("nav.courses")}
+            {t("nav.catalogue")}
           </MuiLink>
           {trail.map((category) => (
             <MuiLink key={category.id} component={Link} href={categoryHome(category.id)} variant="body2" color="text.secondary" underline="hover">

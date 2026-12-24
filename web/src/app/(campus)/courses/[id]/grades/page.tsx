@@ -50,7 +50,8 @@ import { showsGrades } from "../../../../../features/course/grades/show";
 import { type ExportView, GRADE_TABS, ordered, type ReportPage } from "../../../../../features/course/grades/types";
 import { openCourse } from "../../../../../features/course/frame/open-course";
 import { GRADED, gradesAddress } from "../../../../../features/course/reports";
-import { askedOf, TABLE_SIZE } from "../../../../../features/lists/pages";
+import { askedOf } from "../../../../../features/lists/address";
+import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { requestI18n } from "../../../../../i18n/server";
 import INSTALLED from "../../../../../plugins/installed.generated.json";
 

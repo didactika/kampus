@@ -248,5 +248,8 @@ fn what_people_did_names_the_rows_of_a_part_that_was_brought_before() {
     let prepared = bring(prepared);
     let brought = bring(Rows::from([("opinion".to_owned(), opinions)]));
     assert_eq!(brought["opinion"].len(), 1, "somebody did not come");
-    assert_eq!(of(&brought, "opinion", 0, "card_id"), of(&prepared, "card", 0, "id"));
+    assert_eq!(
+        of(&brought, "opinion", 0, "card_id"),
+        of(&prepared, "card", 0, "id")
+    );
 }

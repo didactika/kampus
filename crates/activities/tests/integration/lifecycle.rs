@@ -41,8 +41,8 @@ use kampus_common::Error;
 use kampus_courses::{Place, Visibility};
 use kampus_module::{
     ActivityFuture, ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Module,
-    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, PeopleExport, PeopleHooks,
-    PeoplePart, ValueKind, feature,
+    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, PeopleExport, PeopleHooks, PeoplePart,
+    ValueKind, feature,
 };
 use serde_json::{Value, json};
 

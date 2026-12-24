@@ -84,12 +84,7 @@ impl KeptRows {
     }
 
     /// The rows teachers prepared in a course module.
-    pub(super) async fn prepared(
-        &self,
-        conn: &mut PgConnection,
-        schema: &str,
-        module: Uuid,
-    ) -> Result<Rows> {
+    pub(super) async fn prepared(&self, conn: &mut PgConnection, schema: &str, module: Uuid) -> Result<Rows> {
         let mut found = Rows::new();
         for table in self.tables.iter().filter(|t| !t.people) {
             let rows = self

@@ -78,6 +78,8 @@ export { linksTo, type LinkedFile } from "../features/files/links";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";
 export { useViewing } from "../features/view-as/Viewing";
+export { CourseCard } from "../features/courses/CourseCard";
+export { CourseProgress } from "../features/courses/CourseProgress";
 export { useTerms } from "../features/terms/useTerms";
 export type { TermForms, Terms } from "../features/terms/terms";
 export { NotificationRow } from "../features/notifications/NotificationRow";
