@@ -42,7 +42,7 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { IconTile, type IconTileProps } from "../../components/IconTile/index";
 
@@ -71,7 +71,7 @@ export interface RowProps {
   readonly title: ReactNode;
   /** A line about it. */
   readonly meta?: ReactNode;
-  /** Its actions, at its end. */
+  /** Its actions, at its end; assistive technology says what the row is with them, so each only needs its verb. */
   readonly actions?: ReactNode;
   /** Whether it is marked, such as something not read yet. */
   readonly marked?: boolean;
@@ -79,6 +79,7 @@ export interface RowProps {
 
 /** `<Row icon="devices" title="Chrome on Linux" meta="…" actions={…} />` */
 export function Row({ icon, tone, title, meta, actions, marked = false }: RowProps) {
+  const name = useId();
   return (
     <Stack
       component="li"
@@ -97,7 +98,7 @@ export function Row({ icon, tone, title, meta, actions, marked = false }: RowPro
       <Stack direction="row" spacing={2} sx={{ alignItems: "center", flex: 1, minInlineSize: 0 }}>
         {icon ? <IconTile name={icon} tone={tone} /> : null}
         <Box sx={{ flex: 1, minInlineSize: 0 }}>
-          <Typography variant="subtitle2" noWrap sx={{ fontWeight: marked ? 700 : 600 }}>
+          <Typography id={name} variant="subtitle2" noWrap sx={{ fontWeight: marked ? 700 : 600 }}>
             {title}
           </Typography>
           {meta ? (
@@ -107,7 +108,11 @@ export function Row({ icon, tone, title, meta, actions, marked = false }: RowPro
           ) : null}
         </Box>
       </Stack>
-      {actions ? <Stack direction="row" spacing={1} sx={{ flex: "none", alignItems: "center" }}>{actions}</Stack> : null}
+      {actions ? (
+        <Stack direction="row" role="group" aria-labelledby={name} spacing={1} sx={{ flex: "none", alignItems: "center" }}>
+          {actions}
+        </Stack>
+      ) : null}
     </Stack>
   );
 }

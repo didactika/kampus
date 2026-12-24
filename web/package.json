@@ -6,7 +6,8 @@
   "sideEffects": ["./src/plugins/*.generated.ts"],
   "exports": {
     "./host": "./src/host/index.ts",
-    "./host/client": "./src/host/client.ts"
+    "./host/client": "./src/host/client.ts",
+    "./host/lists": "./src/host/lists.ts"
   },
   "license": "AGPL-3.0-or-later",
   "scripts": {

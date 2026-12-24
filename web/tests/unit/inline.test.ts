@@ -35,7 +35,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CourseModule } from "../../src/api/types";
-import { inlineTexts, withPage } from "../../src/features/course/inline";
+import { countOf, inlineTexts, isInline, withPage } from "../../src/features/course/inline";
 
 const module = (id: string, type: string, settings: Readonly<Record<string, unknown>> = {}) => ({ id, type, settings }) as unknown as CourseModule;
 const types = [
@@ -48,6 +48,12 @@ describe("the activities shown in the content of a course", () => {
 
   it("tell their text by the activity, and the others tell none", () => {
     expect(inlineTexts(types, modules)).toEqual({ a: "<p>Hello</p>", c: "" });
+  });
+
+  it("are not counted among the activities, nor are those kept out of the page of the course", () => {
+    const listed = modules.flat().map((one) => ({ ...one, on_course_page: one.id !== "d" }));
+    const more = [...listed, { ...module("e", "page"), on_course_page: true }];
+    expect(countOf(more, (one) => isInline(types.find((type) => type.code === one.type)))).toBe(2);
   });
 
   it("are left out of what has a page", () => {

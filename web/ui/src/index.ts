@@ -64,6 +64,7 @@ export * from "./patterns/RowList";
 export * from "./patterns/ScrollRegion";
 export * from "./patterns/SectionCard";
 export * from "./patterns/SelectionBar";
+export * from "./patterns/Tally";
 export * from "./patterns/ViewToggle";
 export { CORE_ICONS } from "./icons/core";
 export { defineIcons, iconNames, iconOf, onIconsChange, overrideIcons, type IconSource } from "./icons/registry";

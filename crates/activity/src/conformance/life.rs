@@ -125,6 +125,12 @@ pub(super) fn problems(plugin: &Module, activity: &ActivityTypeDeclaration) -> V
                 activity.code
             ));
         }
+        if activity.hooks.people.is_none() {
+            problems.push(format!(
+                "what people did in {} does not go with them when a course module is taken out",
+                activity.code
+            ));
+        }
         if plugin.privacy_handlers.is_empty() {
             problems.push(format!(
                 "{} keeps something of people and has no privacy handler",

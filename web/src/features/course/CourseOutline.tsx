@@ -59,6 +59,7 @@ import type { ActivityState, CourseModule, Section } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { advanceOf } from "./advance";
 import { STATE_TONES, isDone } from "./activity-look";
+import { countOf } from "./inline";
 import { Content } from "../editor/Content";
 import { MarkDone } from "./MarkDone";
 
@@ -113,7 +114,7 @@ export function CourseOutline({ sections, modules, progress, tracked, marks = []
                     {section.title ?? t("course.untitled", { n: at + 1 })}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {t("course.section.count", { n: list.filter((module) => inline[module.id] === undefined).length })}
+                    {t("course.section.count", { n: countOf(list, (module) => inline[module.id] !== undefined) })}
                   </Typography>
                 </Box>
                 {total > 0 ? (

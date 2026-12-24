@@ -42,7 +42,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use axum::http::{Method, StatusCode};
-use kampus_activities::{Activities, Exported, ModuleId};
+use kampus_activities::{Activities, Exported, ExportedFile, ExportedPeople, ModuleId};
 use kampus_courses::Place;
 use kampus_files::{FileId, Files};
 use kampus_module::{Identities, Module, PrivacyRun, feature};
@@ -184,20 +184,45 @@ impl Stage<'_> {
         self.site.call(Method::GET, &path, session, None).await
     }
 
-    /// Takes a course module out.
-    async fn exported(&self, module: &str, people: bool) -> Exported {
+    /// Takes a course module out, without what people did.
+    async fn exported(&self, module: &str) -> Exported {
         let activities = self.site.context.service::<Activities>().unwrap();
         let id: ModuleId = module.parse().unwrap();
         activities
-            .export_module(&self.site.administrator, id, people, &self.site.context)
+            .export_module(&self.site.administrator, id, &self.site.context)
             .await
             .unwrap()
     }
 
+    /// Takes out what people did in a course module, part by part.
+    async fn exported_people(&self, module: &str) -> Vec<ExportedPeople> {
+        let activities = self.site.context.service::<Activities>().unwrap();
+        let id: ModuleId = module.parse().unwrap();
+        let mut parts: Vec<ExportedPeople> = Vec::new();
+        loop {
+            let after = parts.last().and_then(|part| part.next.clone());
+            if !parts.is_empty() && after.is_none() {
+                return parts;
+            }
+            let part = activities
+                .export_people(&self.site.administrator, id, after.as_ref(), &self.site.context)
+                .await
+                .unwrap();
+            parts.push(part);
+        }
+    }
+
     /// What a course module has, to compare with another: without its identifiers.
     async fn content(&self, module: &str, people: bool) -> Value {
-        let mut content = serde_json::to_value(self.exported(module, people).await).unwrap();
+        let mut content = serde_json::to_value(self.exported(module).await).unwrap();
         content["module"].take();
+        if people {
+            let parts = self.exported_people(module).await;
+            content["people"] = parts
+                .into_iter()
+                .map(|part| json!({ "keeper": part.keeper, "data": part.data, "files": part.files }))
+                .collect();
+        }
         anonymous(&content)
     }
 
@@ -330,13 +355,13 @@ impl Stage<'_> {
         self.site.enrol(&away, "learner", &[&self.learner]).await;
         let activities = self.site.context.service::<Activities>().unwrap();
         for people in [false, true] {
-            let exported = self.exported(&module, people).await;
+            let exported = self.exported(&module).await;
             let written = serde_json::to_string(&exported).unwrap();
             let mut identities = Identities::default();
             if people {
                 identities.insert(Identities::ACCOUNT, self.learner.id, self.learner.id);
             }
-            self.bring_files(&exported, &away, &mut identities).await;
+            self.bring_files(&exported.files, &away, &mut identities).await;
             let brought = activities
                 .import_module(
                     &self.site.administrator,
@@ -347,6 +372,22 @@ impl Stage<'_> {
                 )
                 .await
                 .unwrap();
+            if people {
+                for part in self.exported_people(&module).await {
+                    self.bring_files(&part.files, &away, &mut identities).await;
+                    let context = &self.site.context;
+                    activities
+                        .import_people(
+                            &self.site.administrator,
+                            brought.id,
+                            &part,
+                            &mut identities,
+                            context,
+                        )
+                        .await
+                        .unwrap();
+                }
+            }
             assert_eq!(
                 self.content(&brought.id.to_string(), people).await,
                 self.content(&module, people).await,
@@ -356,10 +397,10 @@ impl Stage<'_> {
     }
 
     /// Stores the files of what was taken out in another course, as whoever brings a course in does first.
-    async fn bring_files(&self, exported: &Exported, to: &Course, identities: &mut Identities) {
+    async fn bring_files(&self, exported: &[ExportedFile], to: &Course, identities: &mut Identities) {
         let files = self.site.context.service::<Files>().unwrap();
         let mut conn = self.site.db.pool().acquire().await.unwrap();
-        for file in &exported.files {
+        for file in exported {
             let brought = files
                 .duplicate_in(&mut conn, FileId::from_uuid(file.id), to.scope.parse().unwrap())
                 .await

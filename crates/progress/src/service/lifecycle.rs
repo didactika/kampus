@@ -31,10 +31,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // -----------------------------------------------------------------------------//! The progress of a course module along its life: a copy asks for the same as the original, a course module that starts
-//! again has nobody's progress, and what it asks for, with who did it when asked, is taken out and brought in with it.
+//! again has nobody's progress, and what it asks for is taken out and brought in with it, who did it by parts.
 //! Each is the work of a hook of activities, in its transaction.
-
-use std::collections::HashMap;
 
 use kampus_access::PrincipalId;
 use kampus_activities::ModuleId;
@@ -42,6 +40,7 @@ use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::CourseId;
 use kampus_module::{
     ActivityFuture, CourseModuleHooks, Identities, ModuleCopy, ModuleExport, ModuleImport, ModuleReset,
+    PeopleExport, PeopleHooks, PeoplePart,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -56,6 +55,10 @@ pub const HOOKS: CourseModuleHooks = CourseModuleHooks {
     reset: Some(reset),
     export: Some(export),
     import: Some(import),
+    people: Some(PeopleHooks {
+        export: export_people,
+        import: import_people,
+    }),
     ..CourseModuleHooks::NONE
 };
 
@@ -90,13 +93,11 @@ fn reset(reset: ModuleReset<'_>) -> ActivityFuture<'_, ()> {
     })
 }
 
-/// Takes the rules of a course module out, with who did what when asked.
+/// Takes the rules of a course module out.
 fn export(export: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
     Box::pin(async move {
         let progress = export.services.service::<Progress>()?;
-        let taken = progress
-            .exported_in(export.conn, export.module, export.people)
-            .await?;
+        let taken = progress.exported_in(export.conn, export.module).await?;
         Ok(json!(taken))
     })
 }
@@ -110,24 +111,58 @@ fn import(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
             .into
             .services
             .service::<Progress>()?
-            .import_in(import.into.conn, import.into.module, &taken, import.identities)
+            .import_in(import.into.conn, import.into.module, &taken)
             .await
     })
 }
 
-/// What a course module asks for and who did it.
-#[derive(Debug, Default, Serialize, Deserialize)]
+/// How many people go in a part.
+const PART: i64 = 1_000;
+
+/// Takes a part of what people did on a course module out, a person whole in it.
+fn export_people(export: PeopleExport<'_>) -> ActivityFuture<'_, PeoplePart> {
+    Box::pin(async move {
+        let after = export
+            .after
+            .and_then(|after| serde_json::from_value(after.clone()).ok())
+            .unwrap_or_default();
+        export
+            .services
+            .service::<Progress>()?
+            .exported_people_in(export.conn, export.module, after)
+            .await
+    })
+}
+
+/// Brings a part of what people did in, that of those who are here.
+fn import_people(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
+    Box::pin(async move {
+        let taken: Done = serde_json::from_value(import.data.clone())
+            .map_err(|_| Error::validation("activities.export_unreadable", Vec::new()))?;
+        import
+            .into
+            .services
+            .service::<Progress>()?
+            .import_people_in(import.into.conn, import.into.module, &taken, import.identities)
+            .await
+    })
+}
+
+/// What a course module asks for.
+#[derive(Debug, Serialize, Deserialize)]
 struct Exported {
     /// The rules.
     rules: Vec<Rule>,
-    /// What people did; none when only what teachers prepared was taken out.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+}
+
+/// What some people did on a course module.
+#[derive(Debug, Serialize, Deserialize)]
+struct Done {
+    /// What they did.
     signals: Vec<Signal>,
-    /// What the type said of people on its own rules.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// What the type said of them on its own rules.
     of_type: Vec<TypeSignal>,
-    /// What teachers decided of people.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// What teachers decided of them.
     decided: Vec<Decision>,
 }
 
@@ -207,52 +242,77 @@ impl Progress {
         self.queue_course_in(conn, course, &people).await
     }
 
-    /// What a course module asks for, with what people did in it when asked.
-    async fn exported_in(&self, conn: &mut PgConnection, module: Uuid, people: bool) -> Result<Exported> {
+    /// What a course module asks for.
+    async fn exported_in(&self, conn: &mut PgConnection, module: Uuid) -> Result<Exported> {
         let rules: Vec<(String, Option<String>)> = sqlx::query_as(sql(format!(
             "select kind, type_rule_code from {} where course_module_id = $1 order by kind, type_rule_code",
             self.table("rule")
-        )))
-        .bind(module)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let rules = rules
-            .into_iter()
-            .map(|(kind, type_rule_code)| Rule { kind, type_rule_code })
-            .collect();
-        if !people {
-            return Ok(Exported {
-                rules,
-                ..Exported::default()
-            });
-        }
-        let signals: Vec<(Uuid, String, time::OffsetDateTime)> = sqlx::query_as(sql(format!(
-            "select account_id, kind, \"at\" from {} where course_module_id = $1 order by account_id, kind",
-            self.table("signal")
-        )))
-        .bind(module)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let of_type: Vec<(Uuid, String, bool)> = sqlx::query_as(sql(format!(
-            "select account_id, code, met from {} where course_module_id = $1 order by account_id, code",
-            self.table("type_signal")
-        )))
-        .bind(module)
-        .fetch_all(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        let decided: Vec<(Uuid, String, String)> = sqlx::query_as(sql(format!(
-            "select account_id, state, reason from {} where course_module_id = $1 order by account_id",
-            self.table("activity_exception")
         )))
         .bind(module)
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
         Ok(Exported {
-            rules,
+            rules: rules
+                .into_iter()
+                .map(|(kind, type_rule_code)| Rule { kind, type_rule_code })
+                .collect(),
+        })
+    }
+
+    /// What people did on a course module, a part of them after a person.
+    async fn exported_people_in(
+        &self,
+        conn: &mut PgConnection,
+        module: Uuid,
+        after: Uuid,
+    ) -> Result<PeoplePart> {
+        let people: Vec<Uuid> = sqlx::query_scalar(sql(format!(
+            "select account_id from {} where course_module_id = $1 and account_id > $2
+             union select account_id from {} where course_module_id = $1 and account_id > $2
+             union select account_id from {} where course_module_id = $1 and account_id > $2
+             order by account_id limit $3",
+            self.table("signal"),
+            self.table("type_signal"),
+            self.table("activity_exception")
+        )))
+        .bind(module)
+        .bind(after)
+        .bind(PART)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let signals: Vec<(Uuid, String, time::OffsetDateTime)> = sqlx::query_as(sql(format!(
+            "select account_id, kind, \"at\" from {} where course_module_id = $1 and account_id = any($2)
+             order by account_id, kind",
+            self.table("signal")
+        )))
+        .bind(module)
+        .bind(&people)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let of_type: Vec<(Uuid, String, bool)> = sqlx::query_as(sql(format!(
+            "select account_id, code, met from {} where course_module_id = $1 and account_id = any($2)
+             order by account_id, code",
+            self.table("type_signal")
+        )))
+        .bind(module)
+        .bind(&people)
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let decided: Vec<(Uuid, String, String)> = sqlx::query_as(sql(format!(
+            "select account_id, state, reason from {} where course_module_id = $1 and account_id = any($2)
+             order by account_id",
+            self.table("activity_exception")
+        )))
+        .bind(module)
+        .bind(&people)
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let done = Done {
             signals: signals
                 .into_iter()
                 .map(|(account, kind, at)| Signal {
@@ -273,24 +333,39 @@ impl Progress {
                     reason,
                 })
                 .collect(),
+        };
+        let whole = i64::try_from(people.len()).is_ok_and(|n| n == PART);
+        Ok(PeoplePart {
+            data: json!(done),
+            next: people.last().filter(|_| whole).map(|last| json!(last)),
         })
     }
 
-    /// Gives a course module what came with it: its rules, and what the people who are here did, whose state a job
-    /// evaluates.
-    async fn import_in(
-        &self,
-        conn: &mut PgConnection,
-        module: Uuid,
-        taken: &Exported,
-        identities: &Identities,
-    ) -> Result<()> {
-        let here = |account: Uuid| identities.get(Identities::ACCOUNT, account);
+    /// Gives a course module the rules that came with it.
+    async fn import_in(&self, conn: &mut PgConnection, module: Uuid, taken: &Exported) -> Result<()> {
         let rules: Vec<Value> = taken
             .rules
             .iter()
             .map(|r| json!({ "id": Uuid::now_v7(), "kind": r.kind, "type_rule_code": r.type_rule_code }))
             .collect();
+        self.bring_in(
+            conn,
+            module,
+            ("rule", "id uuid, kind text, type_rule_code text"),
+            rules,
+        )
+        .await
+    }
+
+    /// Gives a course module what the people who are here did, whose state a job evaluates.
+    async fn import_people_in(
+        &self,
+        conn: &mut PgConnection,
+        module: Uuid,
+        taken: &Done,
+        identities: &Identities,
+    ) -> Result<()> {
+        let here = |account: Uuid| identities.get(Identities::ACCOUNT, account);
         let signals: Vec<Value> = taken
             .signals
             .iter()
@@ -308,42 +383,54 @@ impl Progress {
                 Some(json!({ "account_id": here(d.account)?, "state": d.state, "reason": d.reason }))
             })
             .collect();
-        let anyone = !(signals.is_empty() && of_type.is_empty() && decided.is_empty());
-        let columns: HashMap<&str, &str> = HashMap::from([
-            ("rule", "id uuid, kind text, type_rule_code text"),
-            ("signal", "account_id uuid, kind text, \"at\" timestamptz"),
-            ("type_signal", "account_id uuid, code text, met boolean"),
-            ("activity_exception", "account_id uuid, state text, reason text"),
-        ]);
-        for (table, rows) in [
-            ("rule", rules),
-            ("signal", signals),
-            ("type_signal", of_type),
-            ("activity_exception", decided),
+        if signals.is_empty() && of_type.is_empty() && decided.is_empty() {
+            return Ok(());
+        }
+        for (place, rows) in [
+            (
+                ("signal", "account_id uuid, kind text, \"at\" timestamptz"),
+                signals,
+            ),
+            (
+                ("type_signal", "account_id uuid, code text, met boolean"),
+                of_type,
+            ),
+            (
+                ("activity_exception", "account_id uuid, state text, reason text"),
+                decided,
+            ),
         ] {
-            if rows.is_empty() {
-                continue;
-            }
-            let typed = columns[table];
-            let names: Vec<&str> = typed
-                .split(", ")
-                .filter_map(|column| column.split(' ').next())
-                .collect();
-            let names = names.join(", ");
-            sqlx::query(sql(format!(
-                "insert into {} (course_module_id, {names}) select $1, {names} from jsonb_to_recordset($2) as r({typed})
-                 on conflict do nothing",
-                self.table(table)
-            )))
-            .bind(module)
-            .bind(json!(rows))
-            .execute(&mut *conn)
-            .await
-            .map_err(kampus_db::classify)?;
+            self.bring_in(&mut *conn, module, place, rows).await?;
         }
-        if anyone {
-            self.queue_in(conn, ModuleId::from_uuid(module)).await?;
+        self.queue_in(conn, ModuleId::from_uuid(module)).await
+    }
+
+    /// Writes rows of a course module in a table, given its columns and their kinds, in one statement.
+    async fn bring_in(
+        &self,
+        conn: &mut PgConnection,
+        module: Uuid,
+        (table, typed): (&str, &str),
+        rows: Vec<Value>,
+    ) -> Result<()> {
+        if rows.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        let names: Vec<&str> = typed
+            .split(", ")
+            .filter_map(|column| column.split(' ').next())
+            .collect();
+        let names = names.join(", ");
+        sqlx::query(sql(format!(
+            "insert into {} (course_module_id, {names}) select $1, {names} from jsonb_to_recordset($2) as r({typed})
+             on conflict do nothing",
+            self.table(table)
+        )))
+        .bind(module)
+        .bind(json!(rows))
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
     }
 }

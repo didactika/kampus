@@ -106,11 +106,14 @@ A setting is checked by its kind, wherever it comes from, and the editor draws i
 | `copied` | After `created`, for a copy | Copies what teachers prepared in its tables, never what people did |
 | `reset` | When a teacher starts it again | Deletes what people did (RN-236) |
 | `deleted` | Before it is removed for good | What a foreign key with `CASCADE` does not reach |
-| `export`, `import` | For a copy of a course that another campus reads | Writes and reads its part, in the version `format` (RN-238) |
+| `export`, `import` | For a copy of a course that another campus reads | Writes and reads what teachers prepared, in the version `format` (RN-238) |
+| `people` | After them, when the people go too | Writes and reads what people did, a part at a time |
 
 Each receives the connection of the transaction and does everything on it: an error undoes the whole change (RN-235). `records` and `progress` have the same hooks in `Module.course_modules`, for any course module, so a type exports neither grades nor progress.
 
 In an export every identifier of a person, a group, a file or a course module stays as it was, and `import` asks `identities` what it is in the new place. What is not there did not come: an answer of a person who did not come is left out, not an error.
+
+What people did may be millions of rows, so it is never whole in memory nor in one transaction. `people` holds an `export` and an `import` of parts: the first gives some rows and where the next part starts, the second brings one in. `Activities::export_people` gives the parts of the type and then those of the modules that keep something of people, and `import_people` brings each into the course module that came before, with the same `identities`. A part names the rows of those before by `Identities::ROW`.
 
 ### Tables of its own
 
@@ -135,13 +138,15 @@ const VOTE: KeptTable = KeptTable {
 ```
 
 - `by` is the column that says which course module a row goes with: one that names it, or a row that goes with it. A table comes after those it refers to; what names a row of a later one is written when both are there.
-- `people` marks what people did: it stays out of a copy, goes away when the course module starts again and is taken out only with the people.
+- `people` marks what people did: it stays out of a copy, goes away when the course module starts again and is taken out only with the people, two thousand rows at a time (`KEPT.export_people`, `KEPT.import_people`).
 - Each row has an identifier of its own in the new place, and its columns what they named there: a row of the tables, the course, or a person, a group, a file or a course module by `identities`. A row that needs something that did not come is left out with those that need it, and one that may be without it forgets it.
 - A column with a file says of which area of the plugin (`Holds::File(AREA)`): a copy has a file of its own, counted where the copy is, and one that is brought in is attached to its row. The area names the table and the column in its `owner`, so a file goes when its row does.
+- A column with a text of whoever teaches says what its place is called (`Holds::Content("question")` is the place `question:<id of the row>`, the one the service gave to `Activities::keep_content_in`): the files it names go with it.
+- Whatever the number of rows, their files are copied or attached in the same few statements. A service does the same with `Files::attach_among_in` and `Files::copy_attached_among_in`.
 - A column that is not declared goes nowhere: neither in a copy, where it has what the database gives it, nor in an export.
 - `instance` is the table with one row for each course module, made with it, whose columns follow its title and its settings.
 
-A type whose rows need more than that, such as a text that names other rows or a limit an export may not pass, writes its own hook and calls these from it.
+A type whose rows need more than that, such as a limit an export may not pass, writes its own hook and calls these from it.
 
 ## Text with files
 
@@ -155,7 +160,10 @@ A setting of kind `Content` needs nothing else. The files are named in the text 
 | It needs the dates and limits of the person | `Activities::effective_values(module, account)` and `Values::window` |
 | It says who reads the files it keeps | `Activities::readable_by`: whoever sees the course module and meets its conditions |
 | It looks at the work of others | `Activities::reviewed`: all of them, or those of the groups of whoever looks when groups are separate |
+| It lists the people of a course module | `kampus_activity::people::Roster`: by name and in pages, with who is expected, who took part and who is missing, by a search, a group and whether they did |
 | A person hands in, or takes it back | `Progress::notify_submission_in`, `withdraw_submission_in`, in its transaction |
+| A teacher does it for many people | `Progress::set_submitted_in`, in its transaction; a job evaluates them |
+| It tells many people the same, as a reminder does | `Notify::notify_people`, in one statement and once for each cause; `Roster::missing` gives who |
 | A grade is given | `Records::submit_activity_grades_in`, in its transaction |
 
 A notification of a type carries `about` (the title of the activity), `course_name`, `course` and `module`, so it says what it is about and opens it.
@@ -175,7 +183,7 @@ A notification of a type carries `about` (the title of the activity), `course_na
 
 ## The view
 
-The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`, where the parts of the client that a type may use are too: the fields, the menu of a row (`ItemMenu`), the way to send files. It draws no title of its own: the page has it.
+The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`, where the parts of the client that a type may use are too: the fields, the menu of a row (`ItemMenu`), the way to send files. It draws no title of its own: the page has it. A list of people is shown a page at a time with `usePagedRead`: the server component reads the first page at the address `listAddress` gives, and the client component the others at the same one, with what is searched kept in the address of the page by `useAddress`.
 
 ## Pages of its own
 

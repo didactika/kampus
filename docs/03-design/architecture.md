@@ -53,7 +53,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 3 Learning | `kampus-courses` | Categories, courses, sections (nested), course layouts, groups and group sets | access, users, files, customise |
 | 4 Learning | `kampus-enrol` | Enrolment methods and enrolments | courses, users, access, tasks |
 | 4 Learning | `kampus-activities` | Activity registry, course modules, availability, exceptions (RF-054) | courses, access, files, identity, events |
-| 4 Learning | `kampus-activity` | The activity type: what a course holds, and what the tables of a type hold as its course modules are copied, started again and taken elsewhere; its plugins live in `crates/activity/plugins` | common, db, module, access, files |
+| 4 Learning | `kampus-activity` | The activity type: what a course holds, and what the tables of a type hold as its course modules are copied, started again and taken elsewhere; its plugins live in `crates/activity/plugins` | common, db, module, access, files, users, courses, activities |
 | 5 Learning | `kampus-records` | Academic records: grade records, categories, aggregation | activities, users, enrol |
 | 5 Learning | `kampus-progress` | Activity and course progress | activities, records, users, enrol |
 | 6 Services | `kampus-notify` | Notifications and messaging through channels | users, settings, courses, enrol, customise, tasks, mail, push |

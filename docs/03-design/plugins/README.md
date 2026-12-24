@@ -51,7 +51,7 @@ A type whose contract still lives in a module (method in `enrol`) moves to its o
 - A plugin depends on **core modules** and on **the crate of its type**, never on another plugin. `tools/repo-check` refuses anything else.
 - Only `kampus-server` depends on plugins: its registry is written from the plugin folders by `tools/repo-check --fix`, after the core modules.
 - When a plugin needs what another type offers, it asks the **core**, which owns the registry of that type: the content widget asks `courses` for the outline of the course, and the outline asks `activities` for how each activity shows. The core reuses its services, permissions, cache and events, so a plugin never reimplements them.
-- The web part of a plugin imports only `@kampus/ui`, `@kampus/sdk` and the host API of the client: `@kampus/web/host` on the server and `@kampus/web/host/client` in the browser (a client component may still import types from the server host). The host exports only what plugins may rely on; the rest of the client may change at any time.
+- The web part of a plugin imports only `@kampus/ui`, `@kampus/sdk` and the host API of the client: `@kampus/web/host` on the server and `@kampus/web/host/client` in the browser (a client component may still import types from the server host), with `@kampus/web/host/lists` in both for the addresses of its lists. The host exports only what plugins may rely on; the rest of the client may change at any time.
 
 ## Installing and removing
 

@@ -115,7 +115,7 @@ async fn progress_comes_back_with_the_people_who_are_here() {
     for module in [page.id, decided.id] {
         for (known, state) in [(true, State::Done), (false, State::NotStarted)] {
             let out = activities
-                .export_module(&w.admin, module, true, &services)
+                .export_module(&w.admin, module, &services)
                 .await
                 .unwrap();
             let mut here = Identities::default();
@@ -126,6 +126,21 @@ async fn progress_comes_back_with_the_people_who_are_here() {
                 .import_module(&w.admin, (page.section, Place::Last), &out, &mut here, &services)
                 .await
                 .unwrap();
+            let mut after = None;
+            loop {
+                let part = activities
+                    .export_people(&w.admin, module, after.as_ref(), &services)
+                    .await
+                    .unwrap();
+                activities
+                    .import_people(&w.admin, back.id, &part, &mut here, &services)
+                    .await
+                    .unwrap();
+                after = part.next;
+                if after.is_none() {
+                    break;
+                }
+            }
             w.progress.recalculate().await.unwrap();
             assert_eq!(w.stands(back.id).await, state, "{known}");
             assert_eq!(
@@ -173,5 +188,29 @@ async fn a_submission_counts_in_the_transaction_that_keeps_it_and_may_be_taken_b
         .unwrap();
     tx.commit().await.unwrap();
     assert_eq!(w.stands(page.id).await, State::NotStarted);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_somebody_hands_in_for_others_counts_for_them() {
+    let w = world().await;
+    let page = w.page("Chapter 1").await;
+    w.progress
+        .define_rules(&w.admin, page.id, vec![RuleKind::Submit])
+        .await
+        .unwrap();
+    let lea = who(&w.lea);
+    for (submitted, state) in [(true, State::Done), (false, State::NotStarted)] {
+        for people in [&[][..], &[lea], &[lea]] {
+            let mut tx = w.db.begin().await.unwrap();
+            w.progress
+                .set_submitted_in(&mut tx, page.id, people, submitted)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+        }
+        w.progress.recalculate().await.unwrap();
+        assert_eq!(w.stands(page.id).await, state);
+    }
     w.drop().await;
 }
