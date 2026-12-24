@@ -47,6 +47,9 @@ use crate::{AccountId, CampusPolicy, Identity, MfaLevel, Session, SessionId, Ses
 /// How often the last use of a session is written, so reading a session rarely writes.
 const SEEN_EVERY: time::Duration = time::Duration::minutes(1);
 
+/// How often it is written that an account is in, however many sessions it has.
+const ACCOUNT_SEEN_EVERY: time::Duration = time::Duration::minutes(5);
+
 /// Where a session is opened from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Client {
@@ -120,7 +123,8 @@ impl Identity {
     /// second factor the session did not.
     pub async fn authenticate(&self, token: &str) -> Result<Session> {
         let row = sqlx::query(sql(format!(
-            "select s.id, s.account_id, a.campus_id, s.mfa_level, s.strong_auth_at, s.expires_at, s.last_seen_at
+            "select s.id, s.account_id, a.campus_id, s.mfa_level, s.strong_auth_at, s.expires_at, s.last_seen_at,
+                 a.last_seen_at as account_seen_at
              from {} s join {} a on a.id = s.account_id
              where s.token_hash = $1 and a.status = 'active'",
             self.table("session"),
@@ -165,7 +169,26 @@ impl Identity {
             .await
             .map_err(kampus_db::classify)?;
         }
+        let account_seen: Option<time::OffsetDateTime> = row.get("account_seen_at");
+        if account_seen.is_none_or(|at| now.as_offset_date_time() - at >= ACCOUNT_SEEN_EVERY) {
+            self.note_seen(session.account, now).await;
+        }
         Ok(session)
+    }
+
+    /// Writes that an account is in. A failure of it is told to whoever runs the campus and stops nobody.
+    async fn note_seen(&self, account: AccountId, now: Timestamp) {
+        let written = sqlx::query(sql(format!(
+            "update {} set last_seen_at = greatest(last_seen_at, $2) where id = $1",
+            self.table("account")
+        )))
+        .bind(account.as_uuid())
+        .bind(now.as_offset_date_time())
+        .execute(self.db.pool())
+        .await;
+        if let Err(failure) = written {
+            tracing::warn!(error = %failure, "when an account was last in could not be written");
+        }
     }
 
     /// Ends the session of a token, and what it was seeing as another role: signing out. Unknown tokens are ignored.
