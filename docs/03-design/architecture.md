@@ -33,6 +33,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 0 Foundation | `kampus-outline` | The outline type: how the content of a course is presented; its plugins live in `crates/outline/plugins` (DEC-092) | common, module |
 | 0 Foundation | `kampus-activity` | The activity type: what a course holds; its plugins live in `crates/activity/plugins` | common, module |
 | 0 Foundation | `kampus-local` | The local type: jobs, listeners, routes and rule actions with no place of their own on a page; its plugins live in `crates/local/plugins` | common, module |
+| 0 Foundation | `kampus-plugin-host` | The engine of installable plugins: their manifest, their component within its limits, and the interfaces it reaches the campus through; it has neither tables nor routes (DEC-096) | common, db, module |
 | 0 Foundation | `kampus-storage` | File storage port: local and S3-compatible first (DEC-009) | common |
 | 0 Foundation | `kampus-cache` | Cache port: in-process in front of Redis or Valkey, invalidation by event | common |
 | 0 Foundation | `kampus-scan` | Malware scanning port: content is scanned before it is kept, with a clamd adapter (RN-129) | common |
@@ -56,7 +57,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 6 Services | `kampus-calendar` | Calendar of campus, course, group and user events | courses, activities |
 | 6 Services | `kampus-privacy` | Data export, deletion and retention requests; every module contributes its own data handler through `Module`, so privacy never depends on the modules it serves | identity, tasks |
 | 7 Edge | `kampus-api` | HTTP API: REST routes, OpenAPI document, tokens and scopes, webhooks, problem details | the service APIs of every module |
-| 7 Edge | `kampus-plugin-host` | WebAssembly runtime for installable plugins and the host side of the SDK (DEC-003) | the service APIs it exposes to plugins |
+| 7 Edge | `kampus-plugins` | Installable plugins in a campus: packages, signatures, grants, their life and what the interfaces of the host answer (DEC-067, DEC-096) | plugin-host, the service APIs it exposes to plugins |
 | Binary | `kampus-server` | Configuration, composition of modules, HTTP server, worker and scheduler roles (DEC-020) | all |
 
 The web client (`web/`, DEC-004) is a separate application that talks only to `kampus-api`.

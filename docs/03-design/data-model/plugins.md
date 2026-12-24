@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Data model: plugins
 
-PostgreSQL schema `plugins`, owned by `kampus-plugin-host`, following DEC-014, DEC-021, DEC-022 and DEC-026. Rules refer to the [plugins domain model](../../00-domain-model/plugins.md). Names are logical; physically the schema carries the installation prefix, `kmp_plugins` by default (DEC-039).
+PostgreSQL schema `plugins`, owned by `kampus-plugins`, following DEC-014, DEC-021, DEC-022 and DEC-026. Rules refer to the [plugins domain model](../../00-domain-model/plugins.md). Names are logical; physically the schema carries the installation prefix, `kmp_plugins` by default (DEC-039).
 
 ![plugins schema](./plugins.svg)
 
@@ -24,7 +24,7 @@ PostgreSQL schema `plugins`, owned by `kampus-plugin-host`, following DEC-014, D
 | `migration` | `version_id` FK → `version` (`CASCADE`), `sequence`, `checksum` bytea, `applied_at` | PK (`version_id`, `sequence`) |
 | `failure` | `id`, `plugin_id` FK → `plugin` (`CASCADE`), `interface`, `kind` (`trap`, `fuel`, `memory`, `timeout`), `detail`, `at` | Index (`plugin_id`, `at`); purged by retention |
 
-The plugin's own tables live in a schema per plugin (`kmp_plugin_<short id>` by default), created and migrated by the host from the plugin's neutral schema (RN-206, DEC-065).
+The plugin's own tables live in a schema per plugin, named as the plugin in the campus (`kmp_local_register` by default, DEC-096), created and migrated by the host from the plugin's neutral schema (RN-206, DEC-065).
 
 ## Anti-patterns avoided (DEC-014)
 

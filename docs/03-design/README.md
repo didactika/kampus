@@ -47,7 +47,7 @@ The types of plugin, the folder of each, what a plugin may depend on and the che
 
 ![Plugin lifecycle](./sdk/lifecycle.svg)
 
-Plugin types and their worlds, host interfaces, manifest and lifecycle: [plugin SDK](./sdk/README.md), with the WIT packages in [kampus.wit](./sdk/kampus.wit) (DEC-003, DEC-067 to DEC-069).
+Plugin types and their worlds, host interfaces, manifest and lifecycle: [plugin SDK](./sdk/README.md), with the interfaces in [kampus.wit](../../crates/plugin-host/wit/kampus.wit) and what is done against a hostile one in its [threat model](./sdk/threat-model.md) (DEC-003, DEC-067 to DEC-069, DEC-096).
 
 ## Converting plugins
 
