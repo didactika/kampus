@@ -745,15 +745,15 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/activity_choice/choices/{id}": {
+    "/activity_assignment/assignments/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A choice as the caller finds it, by its course module: its options, what they chose and the results they may see */
-        get: operations["get_activity_choice_choices_id"];
+        /** An assignment as the caller finds it, by its course module: what it asks for, their work and, for whoever looks at the work of others, how everybody stands */
+        get: operations["get_activity_assignment_assignments_id"];
         put?: never;
         post?: never;
         delete?: never;
@@ -762,7 +762,41 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/activity_choice/choices/{id}/answer": {
+    "/activity_assignment/assignments/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people of an assignment with where the work of each stands, by name (query `search`, `group`, `standing`, `limit`, `after`) */
+        get: operations["get_activity_assignment_assignments_id_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/submissions/{work}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The work of a person with its grade and what happened to it; a draft they may still change is not shown */
+        get: operations["get_activity_assignment_assignments_id_submissions_work"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/submissions/{work}/grade": {
         parameters: {
             query?: never;
             header?: never;
@@ -770,8 +804,8 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Choose: the options given take the place of those chosen before, and none takes them back */
-        put: operations["put_activity_choice_choices_id_answer"];
+        /** Grade the work of a person and say something of it, or take the grade away with nothing (`If-Match` with the version of the grade, 0 for the first) */
+        put: operations["put_activity_assignment_assignments_id_submissions_work_grade"];
         post?: never;
         delete?: never;
         options?: never;
@@ -779,58 +813,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/activity_choice/choices/{id}/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Who chose what, in a CSV file */
-        get: operations["get_activity_choice_choices_id_export"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/activity_choice/choices/{id}/options/{option}/people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Those who chose an option, by name, for whoever may read who they are (query `search`, `limit`, `after`) */
-        get: operations["get_activity_choice_choices_id_options_option_people"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/activity_choice/choices/{id}/people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The people of a choice with what each chose, by name (query `search`, `group`, `answered`, `option`, `limit`, `after`) */
-        get: operations["get_activity_choice_choices_id_people"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/activity_choice/choices/{id}/people/answers": {
+    "/activity_assignment/assignments/{id}/submissions/{work}/return": {
         parameters: {
             query?: never;
             header?: never;
@@ -838,9 +821,43 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Choose for up to 200 people, or take away what they chose with no options */
-        put: operations["put_activity_choice_choices_id_people_answers"];
+        put?: never;
+        /** Give work back to its author, who may go on with it and hand it in again */
+        post: operations["post_activity_assignment_assignments_id_submissions_work_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the work of the caller and, when they say so or the assignment has no drafts, hand it in (`If-Match` with the version of their work, 0 for the first) */
+        put: operations["put_activity_assignment_assignments_id_work"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/work/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back what the caller handed in, while it is open and nobody graded it */
+        post: operations["post_activity_assignment_assignments_id_work_take_back"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5977,8 +5994,240 @@ export type components = {
         AccountKind: "person" | "service";
         /** @description The status of an account, a state machine. */
         AccountStatus: "invited" | "pending_confirmation" | "active" | "suspended" | "deleted";
-        /** @description A person of a choice and what they chose, for whoever looks at it. */
-        ActivityChoiceAnswerer: {
+        /** @description An assignment as a person finds it. */
+        ActivityAssignmentAssignment: {
+            /** @description How everybody stands, for whoever looks at the work of others. */
+            counts: components["schemas"]["ActivityAssignmentCounts"] | null;
+            /** @description Whether they grade. */
+            grades: boolean;
+            /** @description Their work, for whoever hands in. */
+            mine: components["schemas"]["ActivityAssignmentMine"] | null;
+            /** @description What it asks for. */
+            rules: components["schemas"]["ActivityAssignmentRules"];
+        };
+        /** @description Why a person cannot change their work now. */
+        ActivityAssignmentClosed: "not_open" | "ended" | "handed_in" | "graded";
+        /** @description How the people of an assignment stand, for whoever looks at their work. */
+        ActivityAssignmentCounts: {
+            /**
+             * Format: int64
+             * @description How many are expected to hand in.
+             */
+            expected: number;
+            /**
+             * Format: int64
+             * @description How many of them did.
+             */
+            handed_in: number;
+            /**
+             * Format: int64
+             * @description How many pieces of work wait to be graded.
+             */
+            to_grade: number;
+        };
+        /** @description The grade a person was given, as they may read it. */
+        ActivityAssignmentGiven: {
+            /** @description What was said with it. */
+            feedback: string | null;
+            /** @description The files given back with it. */
+            files: components["schemas"]["ActivityAssignmentHandedInFile"][];
+            /**
+             * Format: date-time
+             * @description When it was given.
+             */
+            graded_at: string;
+            /** @description The grade, as it counts. */
+            value: string | null;
+        };
+        /** @description A file of a piece of work or of what is said of it. */
+        ActivityAssignmentHandedInFile: {
+            /**
+             * Format: uuid
+             * @description The file.
+             */
+            id: string;
+            /** @description Its media type. */
+            media_type: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size, in bytes.
+             */
+            size: number;
+        };
+        /** @description Something that happened to a piece of work. */
+        ActivityAssignmentHappened: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /** @description Who did it; none when they are no longer known. */
+            by: components["schemas"]["ActivityAssignmentPerson"] | null;
+            /** @description The grade there is since. */
+            grade_after: string | null;
+            /** @description The grade there was, when it changed. */
+            grade_before: string | null;
+            /** @description What was said when it was given back. */
+            note: string | null;
+            /** @description What. */
+            what: components["schemas"]["ActivityAssignmentWhat"];
+        };
+        /** @description The grade of a piece of work, for whoever grades. */
+        ActivityAssignmentMark: {
+            /** @description Who gave it; none when they are no longer known. */
+            by: components["schemas"]["ActivityAssignmentPerson"] | null;
+            /** @description What counts of it, when the gradebook has something else. */
+            counts: string | null;
+            /** @description What is said with it. */
+            feedback: string | null;
+            /** @description The files given back with it. */
+            files: components["schemas"]["ActivityAssignmentHandedInFile"][];
+            /**
+             * Format: date-time
+             * @description When it was given.
+             */
+            graded_at: string;
+            /** @description The grade as it was given. */
+            value: string | null;
+            /**
+             * Format: int32
+             * @description The version to change it from.
+             */
+            version: number;
+        };
+        /** @description The work of whoever reads an assignment. */
+        ActivityAssignmentMine: {
+            /** @description Why they cannot change it now; none when they can. */
+            closed: components["schemas"]["ActivityAssignmentClosed"] | null;
+            /** @description Their grade, once they may read it. */
+            grade: components["schemas"]["ActivityAssignmentGiven"] | null;
+            /** @description Whether they may take back what they handed in. */
+            may_take_back: boolean;
+            /**
+             * Format: int32
+             * @description The version to change it from, 0 before there is one.
+             */
+            version: number;
+            /** @description What they have; none before they keep anything. */
+            work: components["schemas"]["ActivityAssignmentWork"] | null;
+        };
+        /** @description Somebody, by the name they show. */
+        ActivityAssignmentPerson: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description The name they show. */
+            name: string;
+        };
+        /** @description The work of a person, for whoever looks at it. */
+        ActivityAssignmentReviewing: {
+            /** @description Whether they take part in the course now. */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description The last moment they may hand in.
+             */
+            cutoff_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it is due for them.
+             */
+            due_at: string | null;
+            /** @description What happened to it, the last first. */
+            history: components["schemas"]["ActivityAssignmentHappened"][];
+            /**
+             * Format: uuid
+             * @description What it is asked for by.
+             */
+            key: string;
+            /** @description Their grade. */
+            mark: components["schemas"]["ActivityAssignmentMark"] | null;
+            /** @description The person. */
+            person: components["schemas"]["ActivityAssignmentPerson"];
+            /** @description Where their work stands; none before they keep anything. */
+            state: components["schemas"]["ActivityAssignmentState"] | null;
+            /** @description Whether it waits for a grade. */
+            to_grade: boolean;
+            /**
+             * Format: int32
+             * @description The version of the work told here, to say which one was looked at when it is graded or given back; 0 without one.
+             */
+            version: number;
+            /** @description Their work; none while it is a draft they may still change. */
+            work: components["schemas"]["ActivityAssignmentWork"] | null;
+        };
+        /** @description What an assignment asks for. */
+        ActivityAssignmentRules: {
+            /** @description Whether people declare that the work is their own. */
+            asks_declaration: boolean;
+            /** @description What they accept; the text of the client when neither the assignment nor the campus has one. */
+            declaration: string | null;
+            /** @description Whether what is saved waits until its author hands it in. */
+            drafts: boolean;
+            /** @description The ends of the names of the files it takes, such as `pdf`; any when it is empty. */
+            file_kinds: string[];
+            /**
+             * Format: int64
+             * @description The size of the largest file, in bytes.
+             */
+            max_file_size: number;
+            /**
+             * Format: int64
+             * @description How many files at most; 0 when none is handed in.
+             */
+            max_files: number;
+            /** @description The highest grade; none when it is not graded with a number. */
+            max_grade: string | null;
+            /**
+             * Format: int64
+             * @description How many words at most; none without a limit.
+             */
+            max_words: number | null;
+            /** @description The grade that passes. */
+            pass_grade: string | null;
+            /** @description Whether a text is handed in. */
+            text: boolean;
+        };
+        /** @description Where a piece of work stands. */
+        ActivityAssignmentState: "draft" | "submitted" | "returned";
+        /** @description What happened to a piece of work. */
+        ActivityAssignmentWhat: "handed_in" | "taken_back" | "returned" | "graded" | "grade_removed";
+        /** @description What a person handed in, or keeps to hand it in. */
+        ActivityAssignmentWork: {
+            /**
+             * Format: date-time
+             * @description When it last changed.
+             */
+            changed_at: string;
+            /** @description Whether its author declared that it is their own. */
+            declared: boolean;
+            /** @description Its files, in the order their author gave them. */
+            files: components["schemas"]["ActivityAssignmentHandedInFile"][];
+            /**
+             * Format: date-time
+             * @description When it was handed in, the last time.
+             */
+            handed_in_at: string | null;
+            /** @description Whether it was handed in past the due date. */
+            late: boolean;
+            /** @description What was said when it was given back. */
+            returned_note: string | null;
+            /** @description Where it stands. */
+            state: components["schemas"]["ActivityAssignmentState"];
+            /** @description Its text. */
+            text: string | null;
+            /**
+             * Format: int64
+             * @description How many words the text has.
+             */
+            words: number;
+        };
+        /** @description A person of an assignment, with where their work stands. */
+        ActivityAssignmentWorker: {
             /**
              * Format: uuid
              * @description The person.
@@ -5987,134 +6236,55 @@ export type components = {
             /** @description Whether they take part in the course now. */
             active: boolean;
             /**
-             * Format: date-time
-             * @description When they chose it.
+             * Format: int64
+             * @description How many files it has.
              */
-            answered_at: string | null;
-            /** @description Whether somebody chose it for them. */
-            by_other: boolean;
+            files: number;
+            /** @description Its grade, as it was given. */
+            grade: string | null;
+            /**
+             * Format: date-time
+             * @description When it was graded.
+             */
+            graded_at: string | null;
+            /**
+             * Format: date-time
+             * @description When they handed it in, the last time.
+             */
+            handed_in_at: string | null;
+            /**
+             * Format: uuid
+             * @description What their work is asked for by.
+             */
+            key: string;
+            /** @description Whether that was past their due date. */
+            late: boolean;
             /** @description The name they show. */
             name: string;
-            /** @description What they chose; nothing when they did not. */
-            options: string[];
+            /** @description Where their work stands; none before they keep anything. */
+            state: components["schemas"]["ActivityAssignmentState"] | null;
+            /** @description Whether it waits for a grade. */
+            to_grade: boolean;
+            /**
+             * Format: int64
+             * @description How many words its text has.
+             */
+            words: number;
         };
-        /** @description A page of the people of a choice, by name. */
-        ActivityChoiceAnswerers: {
-            /**
-             * Format: int64
-             * @description Of those, how many did.
-             */
-            answered: number;
-            /**
-             * Format: int64
-             * @description How many people are expected to choose.
-             */
-            expected: number;
-            /** @description The people of the page. */
-            items: components["schemas"]["ActivityChoiceAnswerer"][];
-            /** @description Where the next page starts, when there are more. */
+        /** @description A page of the people of an assignment. */
+        ActivityAssignmentWorkers: {
+            /** @description How everybody stands, whatever is asked for. */
+            counts: components["schemas"]["ActivityAssignmentCounts"];
+            /** @description The people of the page, in the order of their names. */
+            items: components["schemas"]["ActivityAssignmentWorker"][];
+            /** @description The cursor of the next page, when there is one. */
             next: string | null;
             /**
              * Format: int64
-             * @description How many people the search finds in all.
+             * @description How many people are found in all.
              */
             total: number;
         };
-        /** @description A choice as a person finds it. */
-        ActivityChoiceChoice: {
-            /**
-             * Format: date-time
-             * @description When they chose it.
-             */
-            answered_at: string | null;
-            /** @description Whether somebody chose it for them. */
-            by_other: boolean;
-            /** @description Whether they choose for others. */
-            manages: boolean;
-            /** @description Whether the person may choose now, or change what they chose. */
-            may_answer: boolean;
-            /** @description Whether they may take back what they chose. */
-            may_withdraw: boolean;
-            /** @description What the person chose. */
-            mine: string[];
-            /** @description Its options, in their order. */
-            options: components["schemas"]["ActivityChoiceChoiceOption"][];
-            /** @description The results. */
-            results: components["schemas"]["ActivityChoiceResults"];
-            /** @description Whether the person looks at who chose what. */
-            reviews: boolean;
-            /** @description Whether several may be chosen. */
-            several: boolean;
-            /** @description Where this moment falls between the dates that apply to the person. */
-            window: components["schemas"]["ActivityChoiceWindow"];
-        };
-        /** @description An option. */
-        ActivityChoiceChoiceOption: {
-            /**
-             * Format: int64
-             * @description How many people chose it; none when the results are not shown.
-             */
-            answers: number | null;
-            /** @description Whether it has no places left. */
-            full: boolean;
-            /**
-             * Format: uuid
-             * @description The option.
-             */
-            id: string;
-            /**
-             * Format: int64
-             * @description How many places are left; none without a limit, or when that is not told.
-             */
-            left: number | null;
-            /**
-             * Format: int64
-             * @description How many people may choose it; none without a limit.
-             */
-            places: number | null;
-            /** @description What it says. */
-            text: string;
-        };
-        /** @description Somebody who chose an option. */
-        ActivityChoiceChooser: {
-            /**
-             * Format: uuid
-             * @description The person.
-             */
-            account: string;
-            /** @description The name they show. */
-            name: string;
-        };
-        /** @description A page of those who chose an option, by name. */
-        ActivityChoiceChoosers: {
-            /** @description The people of the page. */
-            items: components["schemas"]["ActivityChoiceChooser"][];
-            /** @description Where the next page starts, when there are more. */
-            next: string | null;
-            /**
-             * Format: int64
-             * @description How many there are in all.
-             */
-            total: number;
-        };
-        /** @description The results of a choice. */
-        ActivityChoiceResults: {
-            /** @description Whether who chose each option may be read. */
-            named: boolean;
-            /**
-             * Format: int64
-             * @description How many people chose, among those the caller may count; none when they are not shown.
-             */
-            people: number | null;
-            /** @description Whether they are here, or why not. */
-            shown: components["schemas"]["ActivityChoiceShown"];
-            /** @description Whether whoever sees the results also sees who chose what, now or when they are shown. */
-            tell_names: boolean;
-        };
-        /** @description What the results of a choice are for whoever reads it. */
-        ActivityChoiceShown: "shown" | "never" | "after_answering" | "after_closing" | "too_few";
-        /** @description Where a moment falls between the dates that apply to a person. */
-        ActivityChoiceWindow: "early" | "open" | "late" | "closed";
         /** @description Whether a folder is sent whole in one file. */
         ActivityFolderArchive: "offered" | "off" | "too_large";
         /** @description A file or a folder inside. */
@@ -13957,7 +14127,7 @@ export interface operations {
             };
         };
     };
-    get_activity_choice_choices_id: {
+    get_activity_assignment_assignments_id: {
         parameters: {
             query?: never;
             header?: never;
@@ -13974,7 +14144,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActivityChoiceChoice"];
+                    "application/json": components["schemas"]["ActivityAssignmentAssignment"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -13988,7 +14158,181 @@ export interface operations {
             };
         };
     };
-    put_activity_choice_choices_id_answer: {
+    get_activity_assignment_assignments_id_submissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentWorkers"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity_assignment_assignments_id_submissions_work: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                work: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentReviewing"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_assignment_assignments_id_submissions_work_grade: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                work: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What is said with it.
+                     * @default null
+                     */
+                    feedback?: string | null;
+                    /**
+                     * @description The files given back, in their order: those there were, and those just sent to `activity_assignment.feedback`.
+                     *     The ones left out are deleted.
+                     * @default []
+                     */
+                    files?: string[];
+                    /**
+                     * @description The grade; none to say something without one.
+                     * @default null
+                     */
+                    value?: string | number | null;
+                    /**
+                     * Format: int32
+                     * @description The version of the work that was looked at, as reading it gives it; 0 when nothing was there to read.
+                     */
+                    work_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentReviewing"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_activity_assignment_assignments_id_submissions_work_return: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+                work: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What is left to do.
+                     * @default null
+                     */
+                    note?: string | null;
+                    /**
+                     * Format: int32
+                     * @description The version of the work that was looked at, as reading it gives it.
+                     */
+                    work_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentReviewing"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_activity_assignment_assignments_id_work: {
         parameters: {
             query?: never;
             header: {
@@ -14003,8 +14347,27 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description The options; none takes back what was chosen. */
-                    options: string[];
+                    /**
+                     * @description Whether they declare that it is their own.
+                     * @default false
+                     */
+                    declared?: boolean;
+                    /**
+                     * @description The files, in their order: those there were, and those just sent to `activity_assignment.work`. The ones left
+                     *     out are deleted.
+                     * @default []
+                     */
+                    files?: string[];
+                    /**
+                     * @description Whether they hand it in; an assignment without drafts takes all that is saved as handed in.
+                     * @default false
+                     */
+                    hand_in?: boolean;
+                    /**
+                     * @description The text.
+                     * @default null
+                     */
+                    text?: string | null;
                 };
             };
         };
@@ -14015,7 +14378,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActivityChoiceChoice"];
+                    "application/json": components["schemas"]["ActivityAssignmentAssignment"];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -14029,101 +14392,7 @@ export interface operations {
             };
         };
     };
-    get_activity_choice_choices_id_export: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            /** @description A problem (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_activity_choice_choices_id_options_option_people: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                option: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivityChoiceChoosers"];
-                };
-            };
-            /** @description A problem (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_activity_choice_choices_id_people: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivityChoiceAnswerers"];
-                };
-            };
-            /** @description A problem (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    put_activity_choice_choices_id_people_answers: {
+    post_activity_assignment_assignments_id_work_take_back: {
         parameters: {
             query?: never;
             header: {
@@ -14135,23 +14404,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description The people. */
-                    accounts: string[];
-                    /** @description The options; none takes away what they chose. */
-                    options: string[];
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Done, with nothing to answer */
-            204: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentAssignment"];
+                };
             };
             /** @description A problem (RFC 9457) */
             default: {

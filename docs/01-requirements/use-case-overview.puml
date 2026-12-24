@@ -127,6 +127,10 @@ rectangle "Kampus" {
     usecase "Answer a choice" as UC_answerChoice
     usecase "See who chose what" as UC_reviewChoice
   }
+  package "assignment" {
+    usecase "Hand in an assignment" as UC_handInAssignment
+    usecase "Grade an assignment" as UC_gradeAssignment
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -214,5 +218,7 @@ A_Campus_administrator --> UC_allowEmbeddedSites
 A_Plugin_developer --> UC_convertPlugin
 A_Student --> UC_answerChoice
 A_Teacher --> UC_reviewChoice
+A_Student --> UC_handInAssignment
+A_Teacher --> UC_gradeAssignment
 
 @enduml

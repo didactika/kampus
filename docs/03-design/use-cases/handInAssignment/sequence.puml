@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Assignment service" as svc
+database "assignment schema + outbox" as db
+
+a -> api : Opens the assignment
+api -> svc : request
+svc -> db : Shows what is asked for, until when, and the work the person has (RN-280, RN-281)
+a -> api : Writes the text and adds the files
+api -> svc : request
+svc -> db : Keeps them as a draft when the assignment has drafts (RN-282)
+a -> api : Hands it in
+api -> svc : request
+svc -> db : Checks the dates and what the work lacks, hands it in and writes it down in the history (RN-284, RN-290, RN-292)
+svc --> a : result
+@enduml

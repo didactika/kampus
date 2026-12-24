@@ -110,9 +110,9 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
     }
 }
 
-/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and a choice
-/// whose only option somebody chose.
-async fn plugins(site: &Site, (admin, section, answerer): (&str, &str, &str)) -> [(&'static str, String); 5] {
+/// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
+/// whose only option somebody chose, and an assignment they handed work in to.
+async fn plugins(site: &Site, (admin, section, author): (&str, &str, &str)) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
@@ -148,17 +148,29 @@ async fn plugins(site: &Site, (admin, section, answerer): (&str, &str, &str)) ->
     let schema = site.db.prefix().schema("activity_choice");
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "insert into {schema}.\"answer\" (id, course_module_id, option_id, account_id)
-         values (gen_random_uuid(), '{choice}', '{option}', '{answerer}')"
+         values (gen_random_uuid(), '{choice}', '{option}', '{author}')"
     )))
     .execute(site.db.pool())
     .await
     .unwrap();
-    [
+    let assignment = json!({ "type": "activity_assignment", "title": "My summer" });
+    let assignment = made(site, admin, &place, assignment).await;
+    let schema = site.db.prefix().schema("activity_assignment");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.\"submission\" (id, course_module_id, account_id, state, handed_in_at)
+         values (gen_random_uuid(), '{assignment}', '{author}', 'submitted', now())"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+    vec![
         ("links", link),
         ("folders", folder),
         ("entry", inside),
         ("choices", choice),
         ("option", option.to_owned()),
+        ("assignments", assignment),
+        ("work", author.to_owned()),
     ]
 }
 

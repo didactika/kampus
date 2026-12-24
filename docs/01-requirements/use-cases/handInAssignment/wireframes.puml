@@ -1,0 +1,22 @@
+@startsalt
+{+
+  {* Kampus | assignment | Search | Help | Account }
+  ==
+  Home > assignment > Page of the assignment
+  --
+  <b>Hand in an assignment
+  Hand in their work before it is due, and know that it arrived
+  --
+  {
+    1. Opens the assignment | [ Open ]
+    2. Writes the text and adds the files | [ Write ]
+    3. Hands it in | [ Hand ]
+  }
+  --
+  <&warning> The work is empty, too long, or is not declared as their own: Says what is…
+  <&warning> It is not open yet, or the last moment passed: Shows the work without a wa…
+  <&warning> It was changed from another device meanwhile: Refuses it and shows the wor…
+  --
+  [ Save ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

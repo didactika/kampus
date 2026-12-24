@@ -548,6 +548,49 @@ impl Activities {
             })
             .collect())
     }
+
+    /// What applies to each of some people on a course module, as [`Activities::effective_values`] answers for one, in
+    /// two queries however many they are.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn effective_values_of_people(
+        &self,
+        module: &Module,
+        accounts: &[PrincipalId],
+    ) -> Result<HashMap<PrincipalId, Values>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS} from {} where course_module_id = $1 and (account_id = any($2) or group_id is not null)",
+            self.table("exception")
+        )))
+        .bind(module.id.as_uuid())
+        .bind(accounts.iter().map(PrincipalId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut own: HashMap<PrincipalId, Values> = HashMap::new();
+        let mut of_groups: HashMap<GroupId, Values> = HashMap::new();
+        for found in rows.iter().map(exception) {
+            match found.target {
+                Target::Person(account) => drop(own.insert(account, found.values)),
+                Target::Group(group) => drop(of_groups.insert(group, found.values)),
+            }
+        }
+        let groups: Vec<GroupId> = of_groups.keys().copied().collect();
+        let mut theirs: HashMap<PrincipalId, Vec<Values>> = HashMap::new();
+        for (group, account) in self.courses.memberships_among(&groups, accounts).await? {
+            theirs.entry(account).or_default().extend(of_groups.get(&group));
+        }
+        Ok(accounts
+            .iter()
+            .map(|account| {
+                let mine = own.get(account).copied().unwrap_or_default();
+                let theirs = generous(theirs.get(account).map_or(&[], Vec::as_slice));
+                (*account, mine.or(theirs).or(own_values(module)))
+            })
+            .collect())
+    }
 }
 
 impl Activities {

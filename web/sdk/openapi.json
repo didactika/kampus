@@ -347,222 +347,348 @@
           }
         ]
       },
-      "ActivityChoiceAnswerer": {
-        "description": "A person of a choice and what they chose, for whoever looks at it.",
+      "ActivityAssignmentAssignment": {
+        "description": "An assignment as a person finds it.",
         "properties": {
-          "account": {
-            "description": "The person.",
-            "format": "uuid",
-            "type": "string"
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How everybody stands, for whoever looks at the work of others."
           },
-          "active": {
-            "description": "Whether they take part in the course now.",
-            "type": "boolean"
-          },
-          "answered_at": {
-            "description": "When they chose it.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "by_other": {
-            "description": "Whether somebody chose it for them.",
-            "type": "boolean"
-          },
-          "name": {
-            "description": "The name they show.",
-            "type": "string"
-          },
-          "options": {
-            "description": "What they chose; nothing when they did not.",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "account",
-          "name",
-          "active",
-          "options",
-          "answered_at",
-          "by_other"
-        ],
-        "type": "object"
-      },
-      "ActivityChoiceAnswerers": {
-        "description": "A page of the people of a choice, by name.",
-        "properties": {
-          "answered": {
-            "description": "Of those, how many did.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "expected": {
-            "description": "How many people are expected to choose.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "items": {
-            "description": "The people of the page.",
-            "items": {
-              "$ref": "#/components/schemas/ActivityChoiceAnswerer"
-            },
-            "type": "array"
-          },
-          "next": {
-            "description": "Where the next page starts, when there are more.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "total": {
-            "description": "How many people the search finds in all.",
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "next",
-          "total",
-          "expected",
-          "answered"
-        ],
-        "type": "object"
-      },
-      "ActivityChoiceChoice": {
-        "description": "A choice as a person finds it.",
-        "properties": {
-          "answered_at": {
-            "description": "When they chose it.",
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "by_other": {
-            "description": "Whether somebody chose it for them.",
-            "type": "boolean"
-          },
-          "manages": {
-            "description": "Whether they choose for others.",
-            "type": "boolean"
-          },
-          "may_answer": {
-            "description": "Whether the person may choose now, or change what they chose.",
-            "type": "boolean"
-          },
-          "may_withdraw": {
-            "description": "Whether they may take back what they chose.",
+          "grades": {
+            "description": "Whether they grade.",
             "type": "boolean"
           },
           "mine": {
-            "description": "What the person chose.",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentMine"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their work, for whoever hands in."
           },
-          "options": {
-            "description": "Its options, in their order.",
-            "items": {
-              "$ref": "#/components/schemas/ActivityChoiceChoiceOption"
-            },
-            "type": "array"
-          },
-          "results": {
-            "$ref": "#/components/schemas/ActivityChoiceResults",
-            "description": "The results."
-          },
-          "reviews": {
-            "description": "Whether the person looks at who chose what.",
-            "type": "boolean"
-          },
-          "several": {
-            "description": "Whether several may be chosen.",
-            "type": "boolean"
-          },
-          "window": {
-            "$ref": "#/components/schemas/ActivityChoiceWindow",
-            "description": "Where this moment falls between the dates that apply to the person."
+          "rules": {
+            "$ref": "#/components/schemas/ActivityAssignmentRules",
+            "description": "What it asks for."
           }
         },
         "required": [
-          "window",
-          "options",
-          "several",
+          "rules",
           "mine",
-          "answered_at",
-          "by_other",
-          "may_answer",
-          "may_withdraw",
-          "results",
-          "reviews",
-          "manages"
+          "counts",
+          "grades"
         ],
         "type": "object"
       },
-      "ActivityChoiceChoiceOption": {
-        "description": "An option.",
+      "ActivityAssignmentClosed": {
+        "description": "Why a person cannot change their work now.",
+        "oneOf": [
+          {
+            "const": "not_open",
+            "description": "It has not opened yet.",
+            "type": "string"
+          },
+          {
+            "const": "ended",
+            "description": "The last moment to hand in passed.",
+            "type": "string"
+          },
+          {
+            "const": "handed_in",
+            "description": "It was handed in, and is no longer a draft.",
+            "type": "string"
+          },
+          {
+            "const": "graded",
+            "description": "It was graded.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityAssignmentCounts": {
+        "description": "How the people of an assignment stand, for whoever looks at their work.",
         "properties": {
-          "answers": {
-            "description": "How many people chose it; none when the results are not shown.",
+          "expected": {
+            "description": "How many are expected to hand in.",
             "format": "int64",
+            "type": "integer"
+          },
+          "handed_in": {
+            "description": "How many of them did.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "to_grade": {
+            "description": "How many pieces of work wait to be graded.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected",
+          "handed_in",
+          "to_grade"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentGiven": {
+        "description": "The grade a person was given, as they may read it.",
+        "properties": {
+          "feedback": {
+            "description": "What was said with it.",
             "type": [
-              "integer",
+              "string",
               "null"
             ]
           },
-          "full": {
-            "description": "Whether it has no places left.",
-            "type": "boolean"
+          "files": {
+            "description": "The files given back with it.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentHandedInFile"
+            },
+            "type": "array"
           },
+          "graded_at": {
+            "description": "When it was given.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "description": "The grade, as it counts.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "feedback",
+          "files",
+          "graded_at"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentHandedInFile": {
+        "description": "A file of a piece of work or of what is said of it.",
+        "properties": {
           "id": {
-            "description": "The option.",
+            "description": "The file.",
             "format": "uuid",
             "type": "string"
           },
-          "left": {
-            "description": "How many places are left; none without a limit, or when that is not told.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "places": {
-            "description": "How many people may choose it; none without a limit.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "text": {
-            "description": "What it says.",
+          "media_type": {
+            "description": "Its media type.",
             "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Its size, in bytes.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "id",
-          "text",
-          "places",
-          "left",
-          "full",
-          "answers"
+          "name",
+          "media_type",
+          "size"
         ],
         "type": "object"
       },
-      "ActivityChoiceChooser": {
-        "description": "Somebody who chose an option.",
+      "ActivityAssignmentHappened": {
+        "description": "Something that happened to a piece of work.",
+        "properties": {
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who did it; none when they are no longer known."
+          },
+          "grade_after": {
+            "description": "The grade there is since.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grade_before": {
+            "description": "The grade there was, when it changed.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "What was said when it was given back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "what": {
+            "$ref": "#/components/schemas/ActivityAssignmentWhat",
+            "description": "What."
+          }
+        },
+        "required": [
+          "what",
+          "by",
+          "at",
+          "grade_before",
+          "grade_after",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentMark": {
+        "description": "The grade of a piece of work, for whoever grades.",
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gave it; none when they are no longer known."
+          },
+          "counts": {
+            "description": "What counts of it, when the gradebook has something else.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feedback": {
+            "description": "What is said with it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "description": "The files given back with it.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentHandedInFile"
+            },
+            "type": "array"
+          },
+          "graded_at": {
+            "description": "When it was given.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "description": "The grade as it was given.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version to change it from.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "counts",
+          "feedback",
+          "files",
+          "by",
+          "graded_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentMine": {
+        "description": "The work of whoever reads an assignment.",
+        "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentClosed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they cannot change it now; none when they can."
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentGiven"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their grade, once they may read it."
+          },
+          "may_take_back": {
+            "description": "Whether they may take back what they handed in.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The version to change it from, 0 before there is one.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentWork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What they have; none before they keep anything."
+          }
+        },
+        "required": [
+          "work",
+          "version",
+          "closed",
+          "may_take_back",
+          "grade"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentPerson": {
+        "description": "Somebody, by the name they show.",
         "properties": {
           "account": {
             "description": "The person.",
@@ -580,25 +706,413 @@
         ],
         "type": "object"
       },
-      "ActivityChoiceChoosers": {
-        "description": "A page of those who chose an option, by name.",
+      "ActivityAssignmentReviewing": {
+        "description": "The work of a person, for whoever looks at it.",
         "properties": {
-          "items": {
-            "description": "The people of the page.",
+          "active": {
+            "description": "Whether they take part in the course now.",
+            "type": "boolean"
+          },
+          "cutoff_at": {
+            "description": "The last moment they may hand in.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "description": "When it is due for them.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "history": {
+            "description": "What happened to it, the last first.",
             "items": {
-              "$ref": "#/components/schemas/ActivityChoiceChooser"
+              "$ref": "#/components/schemas/ActivityAssignmentHappened"
+            },
+            "type": "array"
+          },
+          "key": {
+            "description": "What it is asked for by.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentMark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their grade."
+          },
+          "person": {
+            "$ref": "#/components/schemas/ActivityAssignmentPerson",
+            "description": "The person."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where their work stands; none before they keep anything."
+          },
+          "to_grade": {
+            "description": "Whether it waits for a grade.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The version of the work told here, to say which one was looked at when it is graded or given back; 0 without one.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentWork"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their work; none while it is a draft they may still change."
+          }
+        },
+        "required": [
+          "key",
+          "person",
+          "active",
+          "state",
+          "work",
+          "version",
+          "due_at",
+          "cutoff_at",
+          "mark",
+          "to_grade",
+          "history"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentRules": {
+        "description": "What an assignment asks for.",
+        "properties": {
+          "asks_declaration": {
+            "description": "Whether people declare that the work is their own.",
+            "type": "boolean"
+          },
+          "declaration": {
+            "description": "What they accept; the text of the client when neither the assignment nor the campus has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drafts": {
+            "description": "Whether what is saved waits until its author hands it in.",
+            "type": "boolean"
+          },
+          "file_kinds": {
+            "description": "The ends of the names of the files it takes, such as `pdf`; any when it is empty.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_file_size": {
+            "description": "The size of the largest file, in bytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_files": {
+            "description": "How many files at most; 0 when none is handed in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_grade": {
+            "description": "The highest grade; none when it is not graded with a number.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_words": {
+            "description": "How many words at most; none without a limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pass_grade": {
+            "description": "The grade that passes.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Whether a text is handed in.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "max_words",
+          "max_files",
+          "max_file_size",
+          "file_kinds",
+          "drafts",
+          "asks_declaration",
+          "declaration",
+          "max_grade",
+          "pass_grade"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentState": {
+        "description": "Where a piece of work stands.",
+        "oneOf": [
+          {
+            "const": "draft",
+            "description": "Its author keeps it and did not hand it in.",
+            "type": "string"
+          },
+          {
+            "const": "submitted",
+            "description": "It was handed in.",
+            "type": "string"
+          },
+          {
+            "const": "returned",
+            "description": "It was given back to go on with it.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityAssignmentWhat": {
+        "description": "What happened to a piece of work.",
+        "oneOf": [
+          {
+            "const": "handed_in",
+            "description": "Its author handed it in, for the first time or again.",
+            "type": "string"
+          },
+          {
+            "const": "taken_back",
+            "description": "Its author took it back.",
+            "type": "string"
+          },
+          {
+            "const": "returned",
+            "description": "Whoever teaches gave it back to go on with it.",
+            "type": "string"
+          },
+          {
+            "const": "graded",
+            "description": "It was graded, or its grade changed.",
+            "type": "string"
+          },
+          {
+            "const": "grade_removed",
+            "description": "Its grade was taken away.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityAssignmentWork": {
+        "description": "What a person handed in, or keeps to hand it in.",
+        "properties": {
+          "changed_at": {
+            "description": "When it last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "declared": {
+            "description": "Whether its author declared that it is their own.",
+            "type": "boolean"
+          },
+          "files": {
+            "description": "Its files, in the order their author gave them.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentHandedInFile"
+            },
+            "type": "array"
+          },
+          "handed_in_at": {
+            "description": "When it was handed in, the last time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "late": {
+            "description": "Whether it was handed in past the due date.",
+            "type": "boolean"
+          },
+          "returned_note": {
+            "description": "What was said when it was given back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActivityAssignmentState",
+            "description": "Where it stands."
+          },
+          "text": {
+            "description": "Its text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "description": "How many words the text has.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "text",
+          "words",
+          "files",
+          "declared",
+          "handed_in_at",
+          "late",
+          "changed_at",
+          "returned_note"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentWorker": {
+        "description": "A person of an assignment, with where their work stands.",
+        "properties": {
+          "account": {
+            "description": "The person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "active": {
+            "description": "Whether they take part in the course now.",
+            "type": "boolean"
+          },
+          "files": {
+            "description": "How many files it has.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "grade": {
+            "description": "Its grade, as it was given.",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "graded_at": {
+            "description": "When it was graded.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handed_in_at": {
+            "description": "When they handed it in, the last time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "What their work is asked for by.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "late": {
+            "description": "Whether that was past their due date.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name they show.",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityAssignmentState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where their work stands; none before they keep anything."
+          },
+          "to_grade": {
+            "description": "Whether it waits for a grade.",
+            "type": "boolean"
+          },
+          "words": {
+            "description": "How many words its text has.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "account",
+          "name",
+          "active",
+          "state",
+          "handed_in_at",
+          "late",
+          "files",
+          "words",
+          "to_grade",
+          "grade",
+          "graded_at"
+        ],
+        "type": "object"
+      },
+      "ActivityAssignmentWorkers": {
+        "description": "A page of the people of an assignment.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ActivityAssignmentCounts",
+            "description": "How everybody stands, whatever is asked for."
+          },
+          "items": {
+            "description": "The people of the page, in the order of their names.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAssignmentWorker"
             },
             "type": "array"
           },
           "next": {
-            "description": "Where the next page starts, when there are more.",
+            "description": "The cursor of the next page, when there is one.",
             "type": [
               "string",
               "null"
             ]
           },
           "total": {
-            "description": "How many there are in all.",
+            "description": "How many people are found in all.",
             "format": "int64",
             "type": "integer"
           }
@@ -606,96 +1120,10 @@
         "required": [
           "items",
           "next",
-          "total"
+          "total",
+          "counts"
         ],
         "type": "object"
-      },
-      "ActivityChoiceResults": {
-        "description": "The results of a choice.",
-        "properties": {
-          "named": {
-            "description": "Whether who chose each option may be read.",
-            "type": "boolean"
-          },
-          "people": {
-            "description": "How many people chose, among those the caller may count; none when they are not shown.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "shown": {
-            "$ref": "#/components/schemas/ActivityChoiceShown",
-            "description": "Whether they are here, or why not."
-          },
-          "tell_names": {
-            "description": "Whether whoever sees the results also sees who chose what, now or when they are shown.",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "shown",
-          "named",
-          "people",
-          "tell_names"
-        ],
-        "type": "object"
-      },
-      "ActivityChoiceShown": {
-        "description": "What the results of a choice are for whoever reads it.",
-        "oneOf": [
-          {
-            "const": "shown",
-            "description": "They are here.",
-            "type": "string"
-          },
-          {
-            "const": "never",
-            "description": "Learners never see them.",
-            "type": "string"
-          },
-          {
-            "const": "after_answering",
-            "description": "They come once the person has chosen.",
-            "type": "string"
-          },
-          {
-            "const": "after_closing",
-            "description": "They come once it closes.",
-            "type": "string"
-          },
-          {
-            "const": "too_few",
-            "description": "Too few people chose to show them without telling what each one did.",
-            "type": "string"
-          }
-        ]
-      },
-      "ActivityChoiceWindow": {
-        "description": "Where a moment falls between the dates that apply to a person.",
-        "oneOf": [
-          {
-            "const": "early",
-            "description": "Before it opens.",
-            "type": "string"
-          },
-          {
-            "const": "open",
-            "description": "Open.",
-            "type": "string"
-          },
-          {
-            "const": "late",
-            "description": "Past the due date, and still accepted.",
-            "type": "string"
-          },
-          {
-            "const": "closed",
-            "description": "Closed, or past the last moment a late one is accepted.",
-            "type": "string"
-          }
-        ]
       },
       "ActivityFolderArchive": {
         "description": "Whether a folder is sent whole in one file.",
@@ -18111,9 +18539,9 @@
         ]
       }
     },
-    "/activity_choice/choices/{id}": {
+    "/activity_assignment/assignments/{id}": {
       "get": {
-        "operationId": "get_activity_choice_choices_id",
+        "operationId": "get_activity_assignment_assignments_id",
         "parameters": [
           {
             "in": "path",
@@ -18129,7 +18557,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActivityChoiceChoice"
+                  "$ref": "#/components/schemas/ActivityAssignmentAssignment"
                 }
               }
             },
@@ -18154,19 +18582,133 @@
             "token": []
           }
         ],
-        "summary": "A choice as the caller finds it, by its course module: its options, what they chose and the results they may see",
+        "summary": "An assignment as the caller finds it, by its course module: what it asks for, their work and, for whoever looks at the work of others, how everybody stands",
         "tags": [
-          "activity_choice"
+          "activity_assignment"
         ]
       }
     },
-    "/activity_choice/choices/{id}/answer": {
-      "put": {
-        "operationId": "put_activity_choice_choices_id_answer",
+    "/activity_assignment/assignments/{id}/submissions": {
+      "get": {
+        "operationId": "get_activity_assignment_assignments_id_submissions",
         "parameters": [
           {
             "in": "path",
             "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentWorkers"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The people of an assignment with where the work of each stands, by name (query `search`, `group`, `standing`, `limit`, `after`)",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/{work}": {
+      "get": {
+        "operationId": "get_activity_assignment_assignments_id_submissions_work",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentReviewing"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The work of a person with its grade and what happened to it; a draft they may still change is not shown",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/{work}/grade": {
+      "put": {
+        "operationId": "put_activity_assignment_assignments_id_submissions_work_grade",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work",
             "required": true,
             "schema": {
               "type": "string"
@@ -18187,271 +18729,44 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "description": "What somebody chooses.",
+                "description": "What somebody says of a piece of work.",
                 "properties": {
-                  "options": {
-                    "description": "The options; none takes back what was chosen.",
+                  "feedback": {
+                    "default": null,
+                    "description": "What is said with it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "The files given back, in their order: those there were, and those just sent to `activity_assignment.feedback`.\nThe ones left out are deleted.",
                     "items": {
                       "format": "uuid",
                       "type": "string"
                     },
-                    "maxItems": 100,
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "options"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityChoiceChoice"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem (RFC 9457)"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "token": []
-          }
-        ],
-        "summary": "Choose: the options given take the place of those chosen before, and none takes them back",
-        "tags": [
-          "activity_choice"
-        ]
-      }
-    },
-    "/activity_choice/choices/{id}/export": {
-      "get": {
-        "operationId": "get_activity_choice_choices_id_export",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/csv": {
-                "schema": {
-                  "contentMediaType": "text/csv",
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem (RFC 9457)"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "token": []
-          }
-        ],
-        "summary": "Who chose what, in a CSV file",
-        "tags": [
-          "activity_choice"
-        ]
-      }
-    },
-    "/activity_choice/choices/{id}/options/{option}/people": {
-      "get": {
-        "operationId": "get_activity_choice_choices_id_options_option_people",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "option",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityChoiceChoosers"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem (RFC 9457)"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "token": []
-          }
-        ],
-        "summary": "Those who chose an option, by name, for whoever may read who they are (query `search`, `limit`, `after`)",
-        "tags": [
-          "activity_choice"
-        ]
-      }
-    },
-    "/activity_choice/choices/{id}/people": {
-      "get": {
-        "operationId": "get_activity_choice_choices_id_people",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityChoiceAnswerers"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "A problem (RFC 9457)"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "token": []
-          }
-        ],
-        "summary": "The people of a choice with what each chose, by name (query `search`, `group`, `answered`, `option`, `limit`, `after`)",
-        "tags": [
-          "activity_choice"
-        ]
-      }
-    },
-    "/activity_choice/choices/{id}/people/answers": {
-      "put": {
-        "operationId": "put_activity_choice_choices_id_people_answers",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Any value; a request that changes something with a session cookie must carry it.",
-            "in": "header",
-            "name": "x-kampus",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "description": "What somebody chooses for others.",
-                "properties": {
-                  "accounts": {
-                    "description": "The people.",
-                    "items": {
-                      "format": "uuid",
-                      "type": "string"
-                    },
-                    "maxItems": 200,
-                    "minItems": 1,
+                    "maxItems": 20,
                     "type": "array"
                   },
-                  "options": {
-                    "description": "The options; none takes away what they chose.",
-                    "items": {
-                      "format": "uuid",
-                      "type": "string"
-                    },
-                    "maxItems": 100,
-                    "type": "array"
+                  "value": {
+                    "default": null,
+                    "description": "The grade; none to say something without one.",
+                    "pattern": "^-?\\d+(\\.\\d+)?([eE]\\d+)?$",
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "work_version": {
+                    "description": "The version of the work that was looked at, as reading it gives it; 0 when nothing was there to read.",
+                    "format": "int32",
+                    "type": "integer"
                   }
                 },
                 "required": [
-                  "accounts",
-                  "options"
+                  "work_version"
                 ],
                 "type": "object"
               }
@@ -18460,8 +18775,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "Done, with nothing to answer"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentReviewing"
+                }
+              }
+            },
+            "description": "Success"
           },
           "default": {
             "content": {
@@ -18482,9 +18804,263 @@
             "token": []
           }
         ],
-        "summary": "Choose for up to 200 people, or take away what they chose with no options",
+        "summary": "Grade the work of a person and say something of it, or take the grade away with nothing (`If-Match` with the version of the grade, 0 for the first)",
         "tags": [
-          "activity_choice"
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/submissions/{work}/return": {
+      "post": {
+        "operationId": "post_activity_assignment_assignments_id_submissions_work_return",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What is said when work is given back.",
+                "properties": {
+                  "note": {
+                    "default": null,
+                    "description": "What is left to do.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "work_version": {
+                    "description": "The version of the work that was looked at, as reading it gives it.",
+                    "format": "int32",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "work_version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentReviewing"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Give work back to its author, who may go on with it and hand it in again",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/work": {
+      "put": {
+        "operationId": "put_activity_assignment_assignments_id_work",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What a person saves.",
+                "properties": {
+                  "declared": {
+                    "default": false,
+                    "description": "Whether they declare that it is their own.",
+                    "type": "boolean"
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "The files, in their order: those there were, and those just sent to `activity_assignment.work`. The ones left\nout are deleted.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "hand_in": {
+                    "default": false,
+                    "description": "Whether they hand it in; an assignment without drafts takes all that is saved as handed in.",
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "default": null,
+                    "description": "The text.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentAssignment"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Save the work of the caller and, when they say so or the assignment has no drafts, hand it in (`If-Match` with the version of their work, 0 for the first)",
+        "tags": [
+          "activity_assignment"
+        ]
+      }
+    },
+    "/activity_assignment/assignments/{id}/work/take-back": {
+      "post": {
+        "operationId": "post_activity_assignment_assignments_id_work_take_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAssignmentAssignment"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Take back what the caller handed in, while it is open and nobody graded it",
+        "tags": [
+          "activity_assignment"
         ]
       }
     },
@@ -47582,8 +48158,8 @@
       "name": "plugins"
     },
     {
-      "description": "A question with options to choose from",
-      "name": "activity_choice"
+      "description": "Work people hand in, to be read and graded",
+      "name": "activity_assignment"
     },
     {
       "description": "Files kept together in folders",

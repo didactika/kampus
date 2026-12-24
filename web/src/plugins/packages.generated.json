@@ -10,7 +10,7 @@
   "@kampus/widget-upcoming",
   "@kampus/widget-welcome",
   "@kampus/outline-sections",
-  "@kampus/activity-choice",
+  "@kampus/activity-assignment",
   "@kampus/activity-folder",
   "@kampus/activity-label",
   "@kampus/activity-link"

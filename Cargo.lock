@@ -2342,24 +2342,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kampus-activity-checklist"
-version = "1.0.0"
-dependencies = [
- "kampus-access",
- "kampus-activities",
- "kampus-activity",
- "kampus-common",
- "kampus-courses",
- "kampus-db",
- "kampus-identity",
- "kampus-module",
- "serde_json",
- "sqlx",
- "uuid",
-]
-
-[[package]]
-name = "kampus-activity-choice"
+name = "kampus-activity-assignment"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -2375,8 +2358,11 @@ dependencies = [
  "kampus-identity",
  "kampus-module",
  "kampus-progress",
+ "kampus-records",
  "kampus-server",
+ "kampus-settings",
  "kampus-users",
+ "rust_decimal",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -2385,6 +2371,23 @@ dependencies = [
  "time",
  "tokio",
  "tower",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-activity-checklist"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-identity",
+ "kampus-module",
+ "serde_json",
+ "sqlx",
  "uuid",
 ]
 
@@ -3183,7 +3186,7 @@ dependencies = [
  "kampus-access",
  "kampus-activities",
  "kampus-activity",
- "kampus-activity-choice",
+ "kampus-activity-assignment",
  "kampus-activity-folder",
  "kampus-activity-label",
  "kampus-activity-link",

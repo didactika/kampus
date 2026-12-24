@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 68 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-25. Scope: the 70 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **60 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **60 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 8 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -67,6 +67,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-065 allowEmbeddedSites](../01-requirements/use-cases/allowEmbeddedSites/README.md) | [link](../../crates/activity/plugins/link/tests/integration/links.rs): `a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus` | The setting is changed as any other of the campus, which UC-041 does in a browser; that a site is shown is a test of the server, as the browser tests open no other site |
 | [UC-067 answerChoice](../01-requirements/use-cases/answerChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a learner answers, changes the answer and sees who chose what, and a place is given once<br>[choice](../../crates/activity/plugins/choice/tests/integration/places.rs): `people_who_choose_at_once_never_take_more_places_than_there_are` |  |
 | [UC-068 reviewChoice](../01-requirements/use-cases/reviewChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a teacher sees who is missing, answers for them and takes the list away<br>[choice](../../crates/activity/plugins/choice/tests/integration/others.rs): `a_teacher_chooses_for_others_at_any_time_and_takes_it_away` |  |
+| [UC-080 handInAssignment](../01-requirements/use-cases/handInAssignment/README.md) | [handing](../../crates/activity/plugins/assignment/tests/integration/handing.rs): `a_learner_keeps_a_draft_hands_it_in_and_takes_it_back`, `what_an_assignment_does_not_take_is_refused`<br>[dates](../../crates/activity/plugins/assignment/tests/integration/dates.rs): `work_past_the_due_date_is_late_unless_its_author_has_more_time`<br>[files](../../crates/activity/plugins/assignment/tests/integration/files.rs): `a_file_is_read_by_its_author_and_whoever_looks_at_their_work_and_by_nobody_else` | The page where it is handed in comes next |
+| [UC-081 gradeAssignment](../01-requirements/use-cases/gradeAssignment/README.md) | [grading](../../crates/activity/plugins/assignment/tests/integration/grading.rs): `a_grade_reaches_the_gradebook_and_its_author_and_every_change_is_remembered`, `a_hidden_grade_is_not_told_here_either_and_a_locked_one_does_not_change`<br>[people](../../crates/activity/plugins/assignment/tests/integration/people.rs): `the_people_of_an_assignment_are_found_by_where_their_work_stands` | The page where it is graded comes next |
 
 ### Records and progress
 
