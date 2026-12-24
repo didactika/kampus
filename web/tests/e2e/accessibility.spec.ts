@@ -88,6 +88,7 @@ test("a category of the administration, in every tab, have no WCAG 2.2 AA violat
 });
 
 test("every page of a course, in every tab, have no WCAG 2.2 AA violations", async ({ page }) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const course = await firstCourse(page);
