@@ -49,8 +49,8 @@ import { ProgressView } from "../../../../../features/course/progress/ProgressVi
 import { type Abilities, type CriteriaView, type ModuleView, type PrerequisitesView, type ProgressPage, PROGRESS_TABS } from "../../../../../features/course/progress/types";
 import { iconsOf, type Mark, modulesOf, typesOf } from "../../../../../features/course/course-data";
 import { openCourse } from "../../../../../features/course/frame/open-course";
-import { askedOf, FOLLOWED, progressAddress } from "../../../../../features/course/reports";
-import { TABLE_SIZE } from "../../../../../features/lists/pages";
+import { FOLLOWED, progressAddress } from "../../../../../features/course/reports";
+import { askedOf, TABLE_SIZE } from "../../../../../features/lists/pages";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 

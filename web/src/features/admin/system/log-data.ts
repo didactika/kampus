@@ -37,7 +37,7 @@
 import { optional } from "../../../api/server";
 import type { AuditedType, AuditPage } from "../../../api/types";
 import { requestI18n } from "../../../i18n/server";
-import { TABLE_SIZE } from "../../lists/pages";
+import { askedOf, TABLE_SIZE } from "../../lists/pages";
 import { EVERYTHING, logAddress, type LogAsked, type LogPage, withNames } from "./log";
 
 /** The parameters of the address of a page. */
@@ -48,11 +48,6 @@ export interface LogData {
   readonly types: readonly AuditedType[];
   readonly address: string;
   readonly first: LogPage;
-}
-
-/** `askedOf(EVERY_TASK, params)`: what the address of a page asks of a list, and what is asked usually where it says nothing. */
-export function askedOf<K extends string>(usual: Readonly<Record<K, string>>, asked: Asked): Record<K, string> {
-  return Object.fromEntries((Object.keys(usual) as K[]).map((name) => [name, typeof asked[name] === "string" ? asked[name] : usual[name]])) as Record<K, string>;
 }
 
 /** `await logData(campus, course, params)`: the log of a scope, or nothing for whoever may not read it. */

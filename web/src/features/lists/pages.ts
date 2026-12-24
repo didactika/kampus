@@ -62,6 +62,11 @@ export function lengthOf(page: ListPage, before: number): Length {
   return "total" in page ? { total: page.total, more: false } : { total: before + page.items.length, more: Boolean(page.next) };
 }
 
+/** `askedOf(USUAL, await searchParams)`: what the address of a page asks of its list, the usual where it says nothing. */
+export function askedOf<K extends string>(usual: Readonly<Record<K, string>>, params: Readonly<Record<string, string | readonly string[] | undefined>>): Readonly<Record<K, string>> {
+  return Object.fromEntries(Object.entries<string>(usual).map(([name, value]) => [name, typeof params[name] === "string" ? params[name] : value])) as Record<K, string>;
+}
+
 /** Where a page of a list is read, by how many rows it holds and the cursor it follows. */
 export type PageAddress = (limit: number, after?: string) => string;
 
