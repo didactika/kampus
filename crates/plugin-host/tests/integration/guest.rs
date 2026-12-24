@@ -196,11 +196,14 @@ pub(crate) fn local_manifest(more: &str) -> Manifest {
 pub(crate) fn call() -> Call {
     Call {
         account: None,
+        viewing: None,
+        campus: None,
         scope: Some(Uuid::now_v7()),
         language: "es".to_owned(),
         time_zone: "Atlantic/Canary".to_owned(),
         now: OffsetDateTime::now_utc(),
         request_id: "a-request".to_owned(),
+        cause: None,
     }
 }
 
