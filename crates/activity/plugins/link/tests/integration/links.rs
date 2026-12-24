@@ -158,6 +158,24 @@ async fn a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus() {
             StatusCode::NOT_FOUND
         );
     }
+
+    site.setting(
+        &site.admin,
+        "activity_link.embed_sites",
+        json!("kampus.test\n*.kampus.test"),
+    )
+    .await
+    .ok();
+    let settings = json!({ "address": "https://kampus.test/api/v1/files/1", "opens": "inside" });
+    let own = site.add(&course, TYPE, "Campus", settings).await.ok().id();
+    let read = site
+        .get(&site.admin, &format!("/activity_link/links/{own}"))
+        .await
+        .ok();
+    assert_eq!(
+        (&read.body["opens"], &read.body["refused"]),
+        (&json!("new_tab"), &json!(true))
+    );
     assert_eq!(
         site.get(&site.admin, "/activity_link/links/none").await.status,
         StatusCode::NOT_FOUND

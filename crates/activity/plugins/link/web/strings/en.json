@@ -6,7 +6,7 @@
   "activity_link.name": "Link",
   "activity_link.open": "Open the link",
   "activity_link.open.apart": "Open in a new tab",
-  "activity_link.refused": "The campus does not show {site} inside its pages, so the link opens in a new tab. Whoever administers the campus may allow the site.",
+  "activity_link.refused": "The campus does not show {site} inside its pages, so the link opens in a new tab. The administration of the campus chooses which other sites are shown.",
   "activity_link.setting.about": "Description",
   "activity_link.setting.address": "Address",
   "activity_link.setting.address.hint": "The address of a site, of mail (mailto:) or of a telephone (tel:).",

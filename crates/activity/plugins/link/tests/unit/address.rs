@@ -90,7 +90,7 @@ fn an_address_does_not_carry_a_name_nor_a_password() {
 #[test]
 fn a_site_is_seen_inside_when_its_campus_names_it() {
     let allowed = "video.example.org\n\n  *.Example.com \n";
-    let seen = |address: &str| shows(allowed, &safe(address).unwrap());
+    let seen = |address: &str| shows(allowed, &[], &safe(address).unwrap());
     assert!(seen("https://video.example.org/embed/1"));
     assert!(seen("https://maps.example.com/"));
     assert!(seen("https://a.b.example.com/"));
@@ -101,6 +101,23 @@ fn a_site_is_seen_inside_when_its_campus_names_it() {
         "https://video.example.org.evil.test/",
         "https://example.org/",
         "mailto:a@video.example.org",
+    ] {
+        assert!(!seen(refused), "{refused}");
+    }
+}
+
+#[test]
+fn the_campus_is_never_seen_inside_itself() {
+    let own = ["campus.example.org", "api.example.org"].map(str::to_owned);
+    let allowed = "*.example.org\ncampus.example.org\napi.example.org";
+    let seen = |address: &str| shows(allowed, &own, &safe(address).unwrap());
+    assert!(seen("https://video.example.org/"));
+    for refused in [
+        "https://campus.example.org/courses",
+        "https://CAMPUS.example.org/",
+        "https://campus.example.org./",
+        "https://campus.example.org:8443/",
+        "https://api.example.org/api/v1/files",
     ] {
         assert!(!seen(refused), "{refused}");
     }

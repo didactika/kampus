@@ -37,11 +37,14 @@
 use url::Url;
 
 /// Whether an address may be seen inside the page: that of a site served safely, which the campus names, one per line,
-/// or whose parent it names after `*.`.
+/// or whose parent it names after `*.`. The hosts of the campus itself are never shown, even if it names them: a page
+/// of the same site gets out of its frame and acts as whoever looks at it.
 #[must_use]
-pub fn shows(allowed: &str, url: &Url) -> bool {
+pub fn shows(allowed: &str, own: &[String], url: &Url) -> bool {
     let Some(host) = url.host_str() else { return false };
+    let host = host.trim_end_matches('.');
     url.scheme() == "https"
+        && !own.iter().any(|campus| campus == host)
         && allowed
             .lines()
             .map(|line| line.trim().to_ascii_lowercase())
@@ -52,4 +55,10 @@ pub fn shows(allowed: &str, url: &Url) -> bool {
                     .is_some_and(|before| before.len() > 1 && before.ends_with('.')),
                 None => site == host,
             })
+}
+
+/// The host of a public address of the campus.
+pub(crate) fn host(address: &str) -> Option<String> {
+    let url = Url::parse(address).ok()?;
+    url.host_str().map(|host| host.trim_end_matches('.').to_owned())
 }

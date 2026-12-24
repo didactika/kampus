@@ -37,10 +37,13 @@
 pub(crate) mod address;
 pub(crate) mod sites;
 
+use std::sync::Arc;
+
 use kampus_access::{Access, Actor};
 use kampus_activities::permissions::MODULE_MANAGE;
 use kampus_activities::{Activities, Module, ModuleId};
 use kampus_common::{Error, Result};
+use kampus_identity::http::HttpSettings;
 use kampus_module::ServiceContext;
 use kampus_settings::Settings;
 
@@ -58,6 +61,8 @@ pub struct Links {
     access: Access,
     /// Settings, which has the sites a campus allows.
     settings: Settings,
+    /// The hosts of the campus itself, which no link shows inside.
+    own: Arc<[String]>,
 }
 
 /// Registers the service of this plugin.
@@ -66,10 +71,17 @@ pub struct Links {
 ///
 /// `internal` when a service it needs is missing.
 pub fn register(context: ServiceContext) -> Result<ServiceContext> {
+    let addresses: HttpSettings = context.service()?;
+    let own = [Some(addresses.site_url), addresses.client_url];
     let links = Links {
         activities: context.service()?,
         access: context.service()?,
         settings: context.service()?,
+        own: own
+            .iter()
+            .flatten()
+            .filter_map(|address| sites::host(address))
+            .collect(),
     };
     Ok(context.with(links))
 }
@@ -102,7 +114,7 @@ impl Links {
             && !match &address {
                 Some(url) => {
                     let allowed = self.settings.resolve(EMBED_SITES, module.scope).await?.value;
-                    sites::shows(allowed.as_str().unwrap_or_default(), url)
+                    sites::shows(allowed.as_str().unwrap_or_default(), &self.own, url)
                 }
                 None => false,
             };
