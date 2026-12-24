@@ -68,6 +68,33 @@ pub struct NamedPage {
     pub total: i64,
 }
 
+/// Who comes before and after somebody in a list of people in the order of their names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Beside {
+    /// The line before.
+    pub previous: Option<NamedLine>,
+    /// The line after.
+    pub next: Option<NamedLine>,
+    /// Which one they are, from 1; none when they are not in the list, such as once they no longer are what it finds.
+    pub place: Option<i64>,
+    /// How many lines the search finds in all.
+    pub total: i64,
+}
+
+/// The lines of a list with what their names are read from.
+struct Listed {
+    /// What the list knows each line by.
+    keys: Vec<uuid::Uuid>,
+    /// The account of each line.
+    accounts: Vec<uuid::Uuid>,
+    /// The accounts whose profile has no name.
+    spare: Vec<uuid::Uuid>,
+    /// The usernames they show instead.
+    spare_names: Vec<String>,
+    /// The same, folded.
+    spare_folded: Vec<String>,
+}
+
 /// The place of a line in the list: the name of its person, folded, and what the list knows it by.
 type Place = (String, uuid::Uuid);
 
@@ -103,44 +130,10 @@ impl Users {
         page: &PageRequest,
     ) -> Result<NamedPage> {
         let after = place(page)?;
-        let listed: Vec<AccountId> = lines.iter().map(|(_, account)| *account).collect();
-        let deleted = self.identity.deleted_among(&listed).await?;
-        let lines: Vec<Line> = lines
-            .iter()
-            .copied()
-            .filter(|(_, account)| !deleted.contains(account))
-            .collect();
-        let keys: Vec<uuid::Uuid> = lines.iter().map(|(key, _)| *key).collect();
-        let accounts: Vec<uuid::Uuid> = lines.iter().map(|(_, account)| account.as_uuid()).collect();
-        let nameless: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
-            "select unnest($1::uuid[]) except select account_id from {} where account_id = any($1) and search_name <> ''",
-            self.table("profile")
-        )))
-        .bind(&accounts)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let nameless: Vec<AccountId> = nameless.into_iter().map(AccountId::from_uuid).collect();
-        let usernames = self.identity.usernames(&nameless).await?;
-        let (spare, spare_names): (Vec<uuid::Uuid>, Vec<&str>) = usernames
-            .iter()
-            .map(|(account, name)| (account.as_uuid(), name.as_str()))
-            .unzip();
-        let spare_folded: Vec<String> = spare_names.iter().map(|name| fold(name)).collect();
-        let patterns: Vec<String> = words(search.unwrap_or_default())
-            .iter()
-            .map(|word| pattern(word))
-            .collect();
+        let listed = self.listed(lines).await?;
         let rows = sqlx::query(sql(format!(
-            "with found as materialized (
-                 select l.key, coalesce(nullif(p.search_name, ''), s.folded, '') collate \"C\" as folded,
-                        case when p.search_name <> '' then {SHOWN} else coalesce(s.name, '') end as name
-                 from unnest($1::uuid[], $2::uuid[]) as l (key, account_id)
-                 left join {} p on p.account_id = l.account_id
-                 left join unnest($3::uuid[], $4::text[], $5::text[]) as s (account_id, name, folded)
-                     on s.account_id = l.account_id
-                 where coalesce(nullif(p.search_name, ''), s.folded, '') like all ($6::text[])
-             )
+            "with {named},
+             found as materialized (select * from named where folded like all ($6::text[]))
              select t.total, f.key, f.folded, f.name
              from (select count(*) as total from found) t
              left join lateral (
@@ -148,14 +141,14 @@ impl Users {
                  order by folded, key limit $9
              ) f on true
              order by f.folded, f.key",
-            self.table("profile")
+            named = self.named()
         )))
-        .bind(&keys)
-        .bind(&accounts)
-        .bind(&spare)
-        .bind(&spare_names)
-        .bind(&spare_folded)
-        .bind(&patterns)
+        .bind(&listed.keys)
+        .bind(&listed.accounts)
+        .bind(&listed.spare)
+        .bind(&listed.spare_names)
+        .bind(&listed.spare_folded)
+        .bind(patterns(search))
         .bind(after.as_ref().map(|(name, _)| name.as_str()))
         .bind(after.as_ref().map(|(_, key)| *key))
         .bind(i64::from(page.limit()) + 1)
@@ -188,6 +181,121 @@ impl Users {
             total,
         })
     }
+
+    /// Who comes before and after somebody in a list as that of [`Users::page_by_name`], who may no longer be in it: a
+    /// person goes on through a list from where they were, also once what they did took the one they were at out of it.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn beside_by_name(&self, lines: &[Line], search: Option<&str>, who: Line) -> Result<Beside> {
+        let listed: Vec<uuid::Uuid> = lines.iter().map(|(key, _)| *key).collect();
+        let mut lines = lines.to_vec();
+        if !listed.contains(&who.0) {
+            lines.push(who);
+        }
+        let named = self.listed(&lines).await?;
+        let row = sqlx::query(sql(format!(
+            "with {all},
+             found as materialized (select * from named where folded like all ($6::text[]) and key = any($7)),
+             here as (select folded, key from named where key = $8)
+             select t.total, t.earlier, t.listed, p.key as previous, p.name as previous_name, n.key as next, n.name as next_name
+             from (
+                 select count(*) as total, count(*) filter (where (f.folded, f.key) < (h.folded, h.key)) as earlier,
+                        coalesce(bool_or(f.key = h.key), false) as listed
+                 from found f left join here h on true
+             ) t
+             left join lateral (
+                 select f.key, f.name from found f join here h on (f.folded, f.key) < (h.folded, h.key)
+                 order by f.folded desc, f.key desc limit 1
+             ) p on true
+             left join lateral (
+                 select f.key, f.name from found f join here h on (f.folded, f.key) > (h.folded, h.key)
+                 order by f.folded, f.key limit 1
+             ) n on true",
+            all = self.named()
+        )))
+        .bind(&named.keys)
+        .bind(&named.accounts)
+        .bind(&named.spare)
+        .bind(&named.spare_names)
+        .bind(&named.spare_folded)
+        .bind(patterns(search))
+        .bind(&listed)
+        .bind(who.0)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let line = |key: &str, name: &str| {
+            row.get::<Option<uuid::Uuid>, _>(key).map(|key| NamedLine {
+                key,
+                name: row.get(name),
+            })
+        };
+        Ok(Beside {
+            previous: line("previous", "previous_name"),
+            next: line("next", "next_name"),
+            place: row.get::<bool, _>("listed").then(|| row.get::<i64, _>("earlier") + 1),
+            total: row.get("total"),
+        })
+    }
+
+    /// Some lines with what their names are read from, without those of deleted accounts.
+    async fn listed(&self, lines: &[Line]) -> Result<Listed> {
+        let accounts: Vec<AccountId> = lines.iter().map(|(_, account)| *account).collect();
+        let deleted = self.identity.deleted_among(&accounts).await?;
+        let (keys, accounts): (Vec<uuid::Uuid>, Vec<uuid::Uuid>) = lines
+            .iter()
+            .filter(|(_, account)| !deleted.contains(account))
+            .map(|(key, account)| (*key, account.as_uuid()))
+            .unzip();
+        let nameless: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select unnest($1::uuid[]) except select account_id from {} where account_id = any($1) and search_name <> ''",
+            self.table("profile")
+        )))
+        .bind(&accounts)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let nameless: Vec<AccountId> = nameless.into_iter().map(AccountId::from_uuid).collect();
+        let usernames = self.identity.usernames(&nameless).await?;
+        let (spare, spare_names): (Vec<uuid::Uuid>, Vec<String>) = usernames
+            .into_iter()
+            .map(|(account, name)| (account.as_uuid(), name))
+            .unzip();
+        let spare_folded = spare_names.iter().map(|name| fold(name)).collect();
+        Ok(Listed {
+            keys,
+            accounts,
+            spare,
+            spare_names,
+            spare_folded,
+        })
+    }
+
+    /// The query, named `named`, of the lines of a list with the names they show and are ordered by; its first five values
+    /// are those of [`Listed`].
+    fn named(&self) -> String {
+        format!(
+            "named as (
+                 select l.key, coalesce(nullif(p.search_name, ''), s.folded, '') collate \"C\" as folded,
+                        case when p.search_name <> '' then {SHOWN} else coalesce(s.name, '') end as name
+                 from unnest($1::uuid[], $2::uuid[]) as l (key, account_id)
+                 left join {} p on p.account_id = l.account_id
+                 left join unnest($3::uuid[], $4::text[], $5::text[]) as s (account_id, name, folded)
+                     on s.account_id = l.account_id
+             )",
+            self.table("profile")
+        )
+    }
+}
+
+/// What the name of somebody has to match for each word of a search.
+fn patterns(search: Option<&str>) -> Vec<String> {
+    words(search.unwrap_or_default())
+        .iter()
+        .map(|word| pattern(word))
+        .collect()
 }
 
 /// The name a profile shows: the one its person chose, or their given and family names.

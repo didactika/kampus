@@ -283,6 +283,28 @@ pub struct Workers {
     pub counts: Counts,
 }
 
+/// Another piece of work of the same list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Neighbour {
+    /// What it is asked for by.
+    pub key: Uuid,
+    /// The name of its author.
+    pub name: String,
+}
+
+/// What comes before and after a piece of work in a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Around {
+    /// The one before.
+    pub previous: Option<Neighbour>,
+    /// The one after.
+    pub next: Option<Neighbour>,
+    /// Which one it is, from 1; none once it is no longer in the list, such as one graded among those that wait.
+    pub place: Option<i64>,
+    /// How many there are in the list.
+    pub total: i64,
+}
+
 /// Somebody, by the name they show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Person {

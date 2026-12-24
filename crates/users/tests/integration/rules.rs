@@ -44,7 +44,7 @@ use kampus_identity::{
     SecretKey,
 };
 use kampus_module::{PreferenceDeclaration, ValueKind};
-use kampus_users::{GroupKind, GroupRule, Member, Origin, ProfileFields, RuleField, Users};
+use kampus_users::{GroupKind, GroupRule, Member, NamedLine, Origin, ProfileFields, RuleField, Users};
 use serde_json::json;
 
 /// The preferences the tests declare, as a notification module would.
@@ -694,6 +694,31 @@ async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
         let found: Vec<&str> = page.lines.iter().map(|line| line.name.as_str()).collect();
         assert_eq!(found, expected, "{search}");
         assert_eq!(page.total, i64::try_from(expected.len()).unwrap());
+    }
+    let named = |line: &Option<NamedLine>| line.as_ref().map(|line| line.name.clone()).unwrap_or_default();
+    for (search, from, who, expected) in [
+        (None, 0, 4, ("", "ana Pérez", Some(1), 5)),
+        (None, 0, 2, ("Ana Pérez", "Óscar Núñez", Some(4), 5)),
+        (None, 0, 0, ("d3@example.org", "", Some(5), 5)),
+        (Some("a perez"), 0, 1, ("", "Ana Pérez", Some(1), 2)),
+        (Some("a perez"), 0, 2, ("Ana Pérez", "", None, 2)),
+        (None, 1, 0, ("d3@example.org", "", None, 4)),
+    ] {
+        let beside = w
+            .users
+            .beside_by_name(&lines[from..], search, lines[who])
+            .await
+            .unwrap();
+        assert_eq!(
+            (
+                named(&beside.previous).as_str(),
+                named(&beside.next).as_str(),
+                beside.place,
+                beside.total
+            ),
+            expected,
+            "{search:?} {who}"
+        );
     }
     let empty = w
         .users

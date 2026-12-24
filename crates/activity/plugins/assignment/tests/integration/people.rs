@@ -139,6 +139,26 @@ async fn the_people_of_an_assignment_are_found_by_where_their_work_stands() {
         blue["counts"],
         json!({ "expected": 2, "handed_in": 1, "to_grade": 1 })
     );
+    for (query, at_work, expected) in [
+        ("", 1, ("ana", "cris", json!(2), 5)),
+        ("?standing=missing", 3, ("cris", "eli", json!(2), 3)),
+        ("?standing=to_grade", 0, ("", "", json!(1), 1)),
+        ("?standing=to_grade", 1, ("ana", "", json!(null), 1)),
+        ("?standing=missing", 1, ("", "cris", json!(null), 3)),
+    ] {
+        let path = format!("/submissions/{}/around{query}", people[at_work].id);
+        let around = site.get(&site.admin, &at(&module, &path)).await.ok().body;
+        assert_eq!(
+            (
+                around["previous"]["name"].as_str().unwrap_or_default(),
+                around["next"]["name"].as_str().unwrap_or_default(),
+                around["place"].clone(),
+                around["total"].as_i64().unwrap()
+            ),
+            expected,
+            "{query}, from {at_work}"
+        );
+    }
     let refused = site.get(&people[0].session, &at(&module, "/submissions")).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN);
     assert_eq!(read(&site, &module, &site.admin).await["counts"]["to_grade"], 1);
