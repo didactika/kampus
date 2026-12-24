@@ -57,6 +57,8 @@ import { textIn, translated, withText } from "./translated";
 export interface EditInPlaceValue {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly declared: readonly DeclaredSetting[];
+  /** The name of a setting as people read it, in the language of the page. */
+  readonly nameOf: (key: string) => string;
   readonly set: (key: string, value: unknown) => void;
 }
 
@@ -85,7 +87,7 @@ function useEditable(setting: string, given: unknown) {
   const value = edit ? (edit.settings[setting] ?? given) : given;
   const translatable = Boolean(declared?.translatable) && languages.length > 1;
   const write = (text: string) => edit?.set(setting, translatable ? withText(value, writing, text, FALLBACK) : text);
-  return { edit, value, writing, setWriting, translatable, required: Boolean(declared?.required), write, shown: translated(value, language) };
+  return { edit, value, writing, setWriting, translatable, required: Boolean(declared?.required), name: edit?.nameOf(setting) ?? setting, write, shown: translated(value, language) };
 }
 
 /** The language a text is written in, floating over it while it is edited. */
@@ -135,7 +137,7 @@ export interface EditableTextProps {
 /** `<EditableText setting="heading" value={settings.heading} fallback={t("home.greeting")} variant="h1" />` */
 export function EditableText({ setting, value: given, fallback = "", placeholder, variant, component = "p", id, sx }: EditableTextProps) {
   const { t } = useI18n();
-  const { edit, value, writing, setWriting, translatable, required, write, shown } = useEditable(setting, given);
+  const { edit, value, writing, setWriting, translatable, required, name, write, shown } = useEditable(setting, given);
   const [wrong, setWrong] = useState(false);
   if (!edit) {
     if (!shown && !fallback) return null;
@@ -155,7 +157,7 @@ export function EditableText({ setting, value: given, fallback = "", placeholder
         multiline
         value={current}
         placeholder={placeholder ?? fallback}
-        inputProps={{ "aria-label": t("editor.text", { setting }), "aria-invalid": wrong }}
+        inputProps={{ "aria-label": t("editor.text", { setting: name }), "aria-invalid": wrong }}
         onChange={(event) => {
           const text = event.target.value.replace(/\n/g, " ");
           // A text that may not be empty keeps its last value until something is written.
@@ -184,7 +186,7 @@ export interface EditableRichTextProps {
 /** `<EditableRichText setting="text" value={settings.text} />` */
 export function EditableRichText({ setting, value: given, placeholder = "" }: EditableRichTextProps) {
   const { t } = useI18n();
-  const { edit, value, writing, setWriting, translatable, required, write, shown } = useEditable(setting, given);
+  const { edit, value, writing, setWriting, translatable, required, name, write, shown } = useEditable(setting, given);
   const [wrong, setWrong] = useState(false);
   if (!edit) return shown ? <RichText html={shown} /> : null;
   // A language with no text of its own starts from the text it reads now; it keeps its own once it is written.
@@ -194,7 +196,7 @@ export function EditableRichText({ setting, value: given, placeholder = "" }: Ed
       {translatable ? <Languages value={value} writing={writing} onWrite={setWriting} /> : null}
       <RichTextEditor
         bare
-        label={t("editor.text", { setting })}
+        label={t("editor.text", { setting: name })}
         value={current}
         placeholder={placeholder || t("editor.write")}
         onChange={(html) => {
