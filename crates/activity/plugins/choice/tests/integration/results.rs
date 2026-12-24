@@ -118,9 +118,7 @@ async fn in_separate_groups_a_learner_counts_only_their_own() {
     let people = learners(&site, &course, &["ana", "bea", "cris"]).await;
     site.group(&course, "Red", &[&people[0], &people[1]]).await;
     site.group(&course, "Blue", &[&people[2]]).await;
-    site.setting(&site.admin, "courses.group_mode", json!("separate"))
-        .await
-        .ok();
+    site.work_apart(&course).await;
     let module = choice(&site, &course, 0, json!({ "results": "always", "named": true })).await;
     for person in &people {
         choose(&site, &module, &person.session, &[MONDAY]).await.ok();
