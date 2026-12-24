@@ -35,6 +35,7 @@
 //! The functions of a plugin: what is written, what is not and why.
 
 use moodle2kampus::model::{LogicState, Model, Piece};
+use moodle2kampus::write;
 
 use super::support::{model, tables};
 
@@ -275,4 +276,32 @@ fn a_statement_written_by_hand_waits_and_says_over_what() {
         logic.left[0],
         "Asks the database with a statement over `box_value`"
     );
+}
+
+#[test]
+fn a_parameter_named_as_a_word_of_the_language_has_another_name() {
+    let model = plugin(
+        "function local_sample_is_wide(string $type, int $match): bool {
+            return $type === 'wide' && $match > 1;
+        }",
+    );
+    let logic = &piece(&model, "is_wide").logic;
+    assert_eq!(logic.state, LogicState::Written, "{}", logic.why);
+    let names: Vec<&str> = logic.takes.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["type_value", "match_value"]);
+    assert!(write::write(&model, &write::Options::default()).is_ok());
+}
+
+#[test]
+fn a_function_that_is_declared_and_is_not_there_waits_with_its_signature() {
+    let model = model(&[(
+        "db/services.php",
+        "<?php $functions = ['local_sample_find' => ['classname' => 'local_sample\\external',
+            'methodname' => 'find', 'description' => 'Finds.', 'type' => 'read']];",
+    )]);
+    let logic = &piece(&model, "find").logic;
+    assert_eq!(logic.state, LogicState::Waiting);
+    assert_eq!(logic.why, "the plugin names it and has no such function");
+    assert!(logic.receiver && logic.actor && logic.fails && !logic.answers.is_empty());
+    assert!(write::write(&model, &write::Options::default()).is_ok());
 }
