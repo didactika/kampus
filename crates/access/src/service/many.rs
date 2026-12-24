@@ -114,6 +114,38 @@ impl Access {
         permission: &str,
         scopes: &[ScopeId],
     ) -> Result<BTreeSet<ScopeId>> {
+        self.allowed_each_in(conn, actor, permission, scopes, false).await
+    }
+
+    /// The scopes, among those given, where an actor holds a permission, checked as if none were frozen: for reading
+    /// what only who changes a scope sees, as [`Access::require_while_frozen`] for one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::allowed_among`].
+    pub async fn allowed_among_while_frozen(
+        &self,
+        actor: &Actor,
+        permission: &str,
+        scopes: &[ScopeId],
+    ) -> Result<BTreeSet<ScopeId>> {
+        if scopes.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.allowed_each_in(&mut conn, actor, permission, scopes, true)
+            .await
+    }
+
+    /// The scopes, among those given, where an actor holds a permission, as if none were frozen when asked.
+    async fn allowed_each_in(
+        &self,
+        conn: &mut PgConnection,
+        actor: &Actor,
+        permission: &str,
+        scopes: &[ScopeId],
+        ignore_frozen: bool,
+    ) -> Result<BTreeSet<ScopeId>> {
         if scopes.is_empty() {
             return Ok(BTreeSet::new());
         }
@@ -123,7 +155,7 @@ impl Access {
         let mut found = BTreeSet::new();
         for scopes in scopes.chunks(CHUNK) {
             found.extend(
-                self.allowed_in_each(&mut *conn, actor, permission, &declared, scopes)
+                self.allowed_in_each(&mut *conn, actor, permission, &declared, scopes, ignore_frozen)
                     .await?
                     .into_iter()
                     .filter_map(|(scope, allowed)| allowed.then_some(scope)),

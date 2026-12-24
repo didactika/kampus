@@ -143,7 +143,7 @@ impl Access {
         let mut allowed = Vec::new();
         for scopes in below.chunks(CHUNK) {
             allowed.extend(
-                self.allowed_in_each(&mut conn, actor, permission, &declared, scopes)
+                self.allowed_in_each(&mut conn, actor, permission, &declared, scopes, false)
                     .await?
                     .into_iter()
                     .filter_map(|(scope, allowed)| allowed.then_some(scope)),
@@ -192,7 +192,7 @@ impl Access {
             return Ok(granting);
         };
         let allowed_within = self
-            .allowed_in_each(conn, actor, permission, &declared, &[within])
+            .allowed_in_each(conn, actor, permission, &declared, &[within], false)
             .await?
             .first()
             .map(|(_, allowed)| *allowed)
@@ -252,7 +252,7 @@ impl Access {
         let scopes: Vec<ScopeId> = scopes.into_iter().map(|(scope, _)| scope).collect();
         for scopes in scopes.chunks(CHUNK) {
             for (scope, allowed) in self
-                .allowed_in_each(conn, actor, permission, declared, scopes)
+                .allowed_in_each(conn, actor, permission, declared, scopes, false)
                 .await?
             {
                 if allowed {

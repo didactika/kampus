@@ -10,6 +10,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 - `GET /api/v1/courses/categories/{category}/courses` and `GET /api/v1/progress/courses/{course}/course-progress` answer a page (`{ items, next }`, with `limit` up to 200 and `after`) where they answered a list without end.
 - Whoever writes a message finds people whatever the accents, the case and the order of the words, and the first by name when there are many.
 - Events of one object keep their order when the clock of the database is set back.
+- The calendar of an archived course shows the entries of every group to whoever manages it, as before it was archived.
 - For developers of modules: `Access::campuses_of_in`, `Access::allowed_among_while_frozen` and `Courses::names_of`; `Courses::courses` and `Progress::course_report` take a page.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
