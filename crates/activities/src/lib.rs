@@ -122,13 +122,16 @@ impl Activities {
 
     /// The module of the build that declares a type, and the type.
     #[must_use]
-    pub fn type_provider(&self, code: &str) -> Option<(&'static Declared, &'static ActivityTypeDeclaration)> {
+    pub fn type_provider(
+        &self,
+        code: &str,
+    ) -> Option<(&'static kampus_module::Module, &'static ActivityTypeDeclaration)> {
         self.modules.iter().find_map(|module| {
             module
                 .activity_types
                 .iter()
                 .find(|t| t.code == code)
-                .map(|declared| (*module, declared))
+                .map(|declared| (module, declared))
         })
     }
 
