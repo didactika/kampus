@@ -71,6 +71,22 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 | `local_loans\external\lend::execute` (`classes/external/lend.php:48`) | `lend` in `src/service/operations.rs` | to write |
 | `local_loans\task\send_reminders::execute` (`classes/task/send_reminders.php:34`) | `send_reminders` in `src/service/jobs.rs` | to write |
 | `local_loans\observer::enrolment_deleted` (`classes/observer.php:27`) | `enrolment_deleted` in `src/service/listeners.rs` | to write |
+| `local_loans\manager::get_item` (`classes/manager.php:37`) | `get_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::get_items` (`classes/manager.php:48`) | `manager_get_items` in `src/service/manager.rs` | to write |
+| `local_loans\manager::add_item` (`classes/manager.php:62`) | `add_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::has_loan` (`classes/manager.php:84`) | `has_loan` in `src/service/manager.rs` | to write |
+| `local_loans\manager::count_loans` (`classes/manager.php:95`) | `count_loans` in `src/service/manager.rs` | to write |
+| `local_loans\manager::take_back` (`classes/manager.php:105`) | `take_back` in `src/service/manager.rs` | to write |
+| `local_loans\manager::delete_item` (`classes/manager.php:115`) | `delete_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::can_manage` (`classes/manager.php:127`) | `can_manage` in `src/service/manager.rs` | to write |
+| `local_loans\manager::states` (`classes/manager.php:136`) | `states` in `src/service/manager.rs` | to write |
+| `local_loans\manager::state` (`classes/manager.php:148`) | `state` in `src/service/manager.rs` | to write |
+| `local_loans\manager::overdue` (`classes/manager.php:161`) | `overdue` in `src/service/manager.rs` | to write |
+| `local_loans\observer::course_viewed` (`classes/observer.php:43`) | `course_viewed` in `src/service/observer.rs` | to write |
+| `local_loans\period::get_days` (`classes/period.php:44`) | `get_days` in `src/service/period.rs` | to write |
+| `local_loans\period::get_name` (`classes/period.php:53`) | `get_name` in `src/service/period.rs` | to write |
+| `local_loans\period::is_long` (`classes/period.php:62`) | `is_long` in `src/service/period.rs` | to write |
+| `local_loans_days` (`lib.php:35`) | `days` in `src/service/library.rs` | to write |
 
 ## Files
 
@@ -79,12 +95,12 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 | `amd/src/items.js` | To write |  | A script of the browser: a component does it, with its own state. |
 | `classes/external/get_items.php` | To write | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What an operation does: its types are written and its functions wait. |
 | `classes/external/lend.php` | To write | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What an operation does: its types are written and its functions wait. |
-| `classes/manager.php` | To write |  | The logic of the plugin. |
-| `classes/observer.php` | To write | `src/service/listeners.rs` | The logic of the plugin. |
-| `classes/period.php` | To write |  | The logic of the plugin. |
+| `classes/manager.php` | To write | `src/service/manager.rs` | The logic of the plugin. |
+| `classes/observer.php` | To write | `src/service/listeners.rs`, `src/service/observer.rs` | The logic of the plugin. |
+| `classes/period.php` | To write | `src/service/period.rs` | The logic of the plugin. |
 | `classes/task/send_reminders.php` | To write | `src/jobs/mod.rs`, `src/service/jobs.rs` | What a job does: its functions are declared and wait to be written. |
 | `index.php` | To write |  | A page: a view of the client takes its place, with the data of an operation. |
-| `lib.php` | To write |  | The logic of the plugin. |
+| `lib.php` | To write | `src/service/library.rs` | The logic of the plugin. |
 | `pix/icon.svg` | To write |  | A picture or a resource: use an icon of the design system, or bring it. |
 | `tests/manager_test.php` | To write |  | A test: write what it proves against the converted plugin. |
 | `db/upgrade.php` | Partly converted | `src/db/steps.rs` | The changes of its tables, inside the first upgrade step or after it. Something is left to do. |

@@ -15,17 +15,44 @@
 //! What the jobs do.
 
 use kampus_common::Result;
+use serde_json::json;
+use uuid::Uuid;
 
-use crate::Loans;
-use crate::support::waiting;
+use crate::db::rows::LoanRow;
+
+use crate::{Loans, sql};
 
 impl Loans {
     /// Remind whoever has something past its time.
     ///
     /// # Errors
     ///
-    /// `unavailable` (`local_loans.not_written`) until somebody writes it.
+    /// `unavailable` when the database fails.
     pub async fn send_reminders(&self) -> Result<()> {
-        waiting("local_loans\\task\\send_reminders::execute").await
+        if !self
+            .setting_on(crate::settings::campus::REMIND, self.platform().await?)
+            .await?
+        {
+            return Ok(());
+        }
+        let rows = sqlx::query_as::<_, LoanRow>(sql(format!(
+            "select {} from {} where returned_at is null and due_at < $1 order by id",
+            LoanRow::COLUMNS,
+            self.table("loan")
+        )))
+        .bind(self.now().as_offset_date_time())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        for loan in &rows {
+            self.tell(
+                crate::settings::notifications::OVERDUE,
+                loan.account_id,
+                json!({}),
+                &Uuid::now_v7().to_string(),
+            )
+            .await?;
+        }
+        Ok(())
     }
 }

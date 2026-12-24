@@ -81,6 +81,22 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 | `local_loans\external\lend::execute` (`classes/external/lend.php:48`) | `lend` in `src/service/operations.rs` | to write |
 | `local_loans\task\send_reminders::execute` (`classes/task/send_reminders.php:34`) | `send_reminders` in `src/service/jobs.rs` | to write |
 | `local_loans\observer::enrolment_deleted` (`classes/observer.php:27`) | `enrolment_deleted` in `src/service/listeners.rs` | to write |
+| `local_loans\manager::get_item` (`classes/manager.php:37`) | `get_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::get_items` (`classes/manager.php:48`) | `manager_get_items` in `src/service/manager.rs` | to write |
+| `local_loans\manager::add_item` (`classes/manager.php:62`) | `add_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::has_loan` (`classes/manager.php:84`) | `has_loan` in `src/service/manager.rs` | to write |
+| `local_loans\manager::count_loans` (`classes/manager.php:95`) | `count_loans` in `src/service/manager.rs` | to write |
+| `local_loans\manager::take_back` (`classes/manager.php:105`) | `take_back` in `src/service/manager.rs` | to write |
+| `local_loans\manager::delete_item` (`classes/manager.php:115`) | `delete_item` in `src/service/manager.rs` | to write |
+| `local_loans\manager::can_manage` (`classes/manager.php:127`) | `can_manage` in `src/service/manager.rs` | to write |
+| `local_loans\manager::states` (`classes/manager.php:136`) | `states` in `src/service/manager.rs` | to write |
+| `local_loans\manager::state` (`classes/manager.php:148`) | `state` in `src/service/manager.rs` | to write |
+| `local_loans\manager::overdue` (`classes/manager.php:161`) | `overdue` in `src/service/manager.rs` | to write |
+| `local_loans\observer::course_viewed` (`classes/observer.php:43`) | `course_viewed` in `src/service/observer.rs` | to write |
+| `local_loans\period::get_days` (`classes/period.php:44`) | `get_days` in `src/service/period.rs` | to write |
+| `local_loans\period::get_name` (`classes/period.php:53`) | `get_name` in `src/service/period.rs` | to write |
+| `local_loans\period::is_long` (`classes/period.php:62`) | `is_long` in `src/service/period.rs` | to write |
+| `local_loans_days` (`lib.php:35`) | `days` in `src/service/library.rs` | to write |
 
 ## Files
 
