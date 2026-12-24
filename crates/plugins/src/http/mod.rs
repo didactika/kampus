@@ -215,7 +215,7 @@ async fn grant(
 ) -> ApiResult<Response> {
     let installed = shared
         .plugins()?
-        .grant(&caller.actor, &component, &body.digest, &body.capabilities)
+        .grant(&caller.as_acting(), &component, &body.digest, &body.capabilities)
         .await?;
     Ok(Json(installed).into_response())
 }
@@ -257,7 +257,7 @@ async fn remove(
 ) -> ApiResult<Response> {
     shared
         .plugins()?
-        .remove(&caller.actor, &component, &query.confirm)
+        .remove(&caller.as_acting(), &component, &query.confirm)
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -291,7 +291,7 @@ async fn trust(
     Extension(caller): Extension<Caller>,
     Sent(new): Sent<NewPublisher>,
 ) -> ApiResult<Response> {
-    let added = shared.plugins()?.trust(&caller.actor, new).await?;
+    let added = shared.plugins()?.trust(&caller.as_acting(), new).await?;
     Ok((StatusCode::CREATED, Json(added)).into_response())
 }
 

@@ -37,7 +37,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use kampus_access::Actor;
+use kampus_access::{Acting, Actor};
 use kampus_common::{Error, FieldError, Result, Timestamp};
 use serde_json::json;
 use sqlx::Row;
@@ -88,10 +88,10 @@ impl Plugins {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `plugins.manage`, `validation` (`plugins.publisher_invalid`) for a name or a key that
+    /// `permission_denied` without `plugins.manage` or a recent sign-in, `validation` (`plugins.publisher_invalid`) for a name or a key that
     /// is not one, `conflict` (`plugins.key_known`) for a key that is there.
-    pub async fn trust(&self, actor: &Actor, new: NewPublisher) -> Result<Publisher> {
-        self.require_manager(actor).await?;
+    pub async fn trust(&self, acting: &Acting, new: NewPublisher) -> Result<Publisher> {
+        self.require_deciding(acting).await?;
         let key: Option<[u8; 32]> = STANDARD
             .decode(new.key.trim())
             .ok()
@@ -121,7 +121,7 @@ impl Plugins {
         .ok_or_else(|| Error::conflict("plugins.key_known"))?;
         let added = publisher(&row);
         let payload = json!({ "publisher": added.id, "name": added.name });
-        self.tell_in(&mut tx, PUBLISHER_ADDED, Some(actor), payload)
+        self.tell_in(&mut tx, PUBLISHER_ADDED, Some(&acting.actor), payload)
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         Ok(added)

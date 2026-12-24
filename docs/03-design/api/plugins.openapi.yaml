@@ -14,10 +14,10 @@ paths:
   /api/v1/plugins/installations/{component}:
     parameters: [{ $ref: '#/components/parameters/Component' }]
     get: { summary: 'A plugin with what it was granted, what it keeps and the version that waits', responses: { '200': { description: Plugin }, '404': { description: No such plugin } } }
-    delete: { summary: 'Remove it with everything it keeps (RN-210)', parameters: [{ name: confirm, in: query, required: true, description: Its name in the campus again, schema: { type: string } }], responses: { '204': { description: Removed }, '409': { description: Never installed }, '422': { description: Not confirmed } } }
+    delete: { summary: 'Remove it with everything it keeps (RN-210)', parameters: [{ name: confirm, in: query, required: true, description: Its name in the campus again, schema: { type: string } }], responses: { '204': { description: Removed }, '403': { description: 'Without the permission in every campus, or without a recent sign-in (access.step_up_required)' }, '409': { description: Never installed }, '422': { description: Not confirmed } } }
   /api/v1/plugins/installations/{component}/grant:
     parameters: [{ $ref: '#/components/parameters/Component' }]
-    put: { summary: 'Grant what the version that waits asks for, which installs or upgrades it (RN-205, RN-207)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [digest, capabilities], properties: { digest: { type: string }, capabilities: { type: array, items: { type: string } } } } } } }, responses: { '200': { description: It runs }, '404': { description: Nothing waits }, '409': { description: 'Another package than the one read, another change at the same time, or tables that could not be made' } } }
+    put: { summary: 'Grant what the version that waits asks for, which installs or upgrades it (RN-205, RN-207)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [digest, capabilities], properties: { digest: { type: string }, capabilities: { type: array, items: { type: string } } } } } } }, responses: { '200': { description: It runs }, '403': { description: 'Without the permission in every campus, or without a recent sign-in (access.step_up_required)' }, '404': { description: Nothing waits }, '409': { description: 'Another package than the one read, another change at the same time, or tables that could not be made' } } }
   /api/v1/plugins/installations/{component}/waiting:
     parameters: [{ $ref: '#/components/parameters/Component' }]
     delete: { summary: Turn down the version that waits, responses: { '204': { description: Turned down }, '404': { description: Nothing waits } } }
@@ -30,7 +30,7 @@ paths:
     get: { summary: 'How it failed in the last days, the last time first (RN-208)', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
   /api/v1/plugins/publishers:
     get: { summary: The publishers that are trusted, responses: { '200': { description: Publishers } } }
-    post: { summary: Trust a publisher, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name, key], properties: { name: { type: string }, key: { type: string, description: The ed25519 public key in base 64 } } } } } }, responses: { '201': { description: Trusted }, '409': { description: The key is there }, '422': { description: Not a name or not a key } } }
+    post: { summary: Trust a publisher, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name, key], properties: { name: { type: string }, key: { type: string, description: The ed25519 public key in base 64 } } } } } }, responses: { '201': { description: Trusted }, '403': { description: 'Without the permission in every campus, or without a recent sign-in (access.step_up_required)' }, '409': { description: The key is there }, '422': { description: Not a name or not a key } } }
   /api/v1/plugins/publishers/{publisher}:
     parameters: [{ name: publisher, in: path, required: true, schema: { type: string, format: uuid } }]
     delete: { summary: Trust a publisher no more; its plugins go on, responses: { '204': { description: Not trusted }, '404': { description: No such publisher } } }

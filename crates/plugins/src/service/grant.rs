@@ -37,7 +37,7 @@
 
 use std::collections::BTreeSet;
 
-use kampus_access::Actor;
+use kampus_access::{Acting, Actor};
 use kampus_common::{Error, Result};
 use kampus_plugin_host::Manifest;
 use serde_json::json;
@@ -67,18 +67,18 @@ impl Plugins {
     ///
     /// # Errors
     ///
-    /// `permission_denied` without `plugins.manage`; `not_found` when nothing waits; `conflict`
+    /// `permission_denied` without `plugins.manage` or a recent sign-in; `not_found` when nothing waits; `conflict`
     /// (`plugins.package_changed`) for another package or other capabilities than those that wait, (`plugins.busy`)
     /// while another plugin changes, (`plugins.name_taken`) for the name of something built with the campus, and (`plugins.migration_failed`) when its tables could not be made, which leaves
     /// everything as it was; `validation` when its publisher is not trusted any more.
     pub async fn grant(
         &self,
-        actor: &Actor,
+        acting: &Acting,
         component: &str,
         digest: &str,
         capabilities: &BTreeSet<String>,
     ) -> Result<PluginDetail> {
-        self.require_manager(actor).await?;
+        self.require_deciding(acting).await?;
         self.require_own_name(component)?;
         let waiting = self.waiting(component, digest).await?;
         let asked: BTreeSet<String> = waiting.manifest.capabilities.keys().cloned().collect();
@@ -94,12 +94,12 @@ impl Plugins {
             .await?;
         let mut tx = self.0.db.begin().await?;
         self.turn_in(&mut tx).await?;
-        self.put_in_place_in(&mut tx, actor, waiting.id, &waiting.manifest)
+        self.put_in_place_in(&mut tx, &acting.actor, waiting.id, &waiting.manifest)
             .await?;
         tx.commit().await.map_err(kampus_db::classify)?;
         self.settle().await?;
         self.greet(component).await?;
-        self.plugin(actor, component).await
+        self.plugin(&acting.actor, component).await
     }
 
     /// The version of a plugin that waits, when it is the one with a digest.
