@@ -65,6 +65,7 @@ const FOR_GOOD: &[&str] = &[
 const UNTIL_PURGED: &[&str] = &[
     "access.grant.principal_id",
     "activities.exception.account_id",
+    "activity_assignment.submission.account_id",
     "enrol.enrolment.account_id",
     "files.principal_quota.principal_id",
     "records.entry.account_id",
