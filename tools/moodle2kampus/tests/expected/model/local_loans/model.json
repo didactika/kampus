@@ -1073,8 +1073,8 @@
         "errors": [
           "`unavailable` (`local_loans.not_written`) until somebody writes it"
         ],
-        "line": 168,
-        "why": "it asks the database with a statement of its own",
+        "line": 163,
+        "why": "it puts together a statement of the database",
         "left": [
           "Asks the database with a statement of its own",
           "Answers what that gives"
