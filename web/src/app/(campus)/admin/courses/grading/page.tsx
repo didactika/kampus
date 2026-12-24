@@ -32,21 +32,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The scales and letters every course of the campus may use, and how grades are shown where a course says nothing else. */
+/**
+ * The scales and letters every course may use, and how grades are shown where a course says nothing else, at the level
+ * asked with `?level=`: the campus by default, or the platform for whoever may set them there.
+ */
 
 import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { LetterSet, Scale, ScopeSetting } from "../../../../../api/types";
+import type { LetterSet, Scale } from "../../../../../api/types";
 import { openAdmin } from "../../../../../features/admin/open-admin";
+import { LevelChoice } from "../../../../../features/admin/settings/LevelChoice";
+import { leveled } from "../../../../../features/admin/settings/levels";
 import { GradingPanel } from "../../../../../features/course/grades/GradingPanel";
 import { showsGrades } from "../../../../../features/course/grades/show";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
 import { requestI18n } from "../../../../../i18n/server";
 import INSTALLED from "../../../../../plugins/installed.generated.json";
+
+/** The props of the page. */
+interface GradingProps {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -55,19 +65,20 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The page. */
-export default async function Page() {
+export default async function Page({ searchParams }: GradingProps) {
   await openAdmin("/admin/courses/grading");
   const [{ t }, { campus }] = await Promise.all([requestI18n(), signedInAccount()]);
-  const [scales, letters, settings] = await Promise.all([
-    optional<Scale[] | null>(`/records/scopes/${campus}/scales`, null),
-    optional<LetterSet | null>(`/records/scopes/${campus}/letters`, null),
-    optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []),
+  const found = await leveled(campus, "records", (await searchParams)["level"]);
+  const scope = found?.level.scope ?? campus;
+  const [scales, letters] = await Promise.all([
+    optional<Scale[] | null>(`/records/scopes/${scope}/scales`, null),
+    optional<LetterSet | null>(`/records/scopes/${scope}/letters`, null),
   ]);
   if (!scales) notFound();
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("admin.page.grading")} lead={t("admin.page.grading.lead")} />
-      <GradingPanel scope={campus} name={t("admin.page.grading")} scales={scales} letters={letters} settings={settings.filter(showsGrades)} installed={INSTALLED} />
+      <PageHeader title={t("admin.page.grading")} lead={t(found?.level.kind === "platform" ? "admin.level.platform.lead" : "admin.page.grading.lead")} actions={found ? <LevelChoice level={found.level.kind} levels={found.levels} /> : null} />
+      <GradingPanel key={scope} scope={scope} name={t("admin.page.grading")} scales={scales} letters={letters} settings={(found?.settings ?? []).filter(showsGrades)} installed={INSTALLED} />
     </Stack>
   );
 }
