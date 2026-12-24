@@ -1,0 +1,22 @@
+@startsalt
+{+
+  {* Kampus | assignment | Search | Help | Account }
+  ==
+  Home > assignment > Submissions of the assignment
+  --
+  <b>Grade an assignment
+  Read what each person handed in, grade it and tell them how to improve
+  --
+  {
+    1. Opens the submissions | [ Open ]
+    2. Opens the work of somebody | [ Open ]
+    3. Writes the grade and what they say of it | [ Write ]
+  }
+  --
+  <&warning> Somebody else graded it meanwhile: Refuses it and shows the grade there is
+  <&warning> The gradebook is locked: Refuses it; neither place changes
+  <&warning> The work is not finished: The teacher gives it back with a note, and it is…
+  --
+  [ Save ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt
