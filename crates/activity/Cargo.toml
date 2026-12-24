@@ -49,6 +49,9 @@ kind = "type"
 kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
@@ -59,12 +62,9 @@ kampus-courses = { path = "../courses" }
 kampus-events = { path = "../events" }
 kampus-identity = { path = "../identity" }
 kampus-server = { path = "../server" }
-serde_json.workspace = true
-sqlx.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 tower.workspace = true
-uuid.workspace = true
 
 [lints]
 workspace = true
