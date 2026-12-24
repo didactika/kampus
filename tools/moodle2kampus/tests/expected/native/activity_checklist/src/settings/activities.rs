@@ -15,7 +15,8 @@
 //! The type of activity this plugin offers, with what each of its course modules keeps.
 
 use kampus_module::{
-    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, ValueKind, feature,
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, ValueKind,
+    feature,
 };
 
 use crate::db::kept::KEPT;

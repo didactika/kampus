@@ -2720,6 +2720,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-local-keys"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-common",
+ "kampus-db",
+ "kampus-local",
+ "kampus-module",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-local-loans"
 version = "1.2.0"
 dependencies = [

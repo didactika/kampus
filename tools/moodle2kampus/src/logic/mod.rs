@@ -78,6 +78,11 @@ pub(crate) fn write(parsed: &Parsed, analysis: &Analysis, equivalences: &Equival
             let piece = program.owns[own].piece;
             written.push((piece, program.finished(own).logic.clone()));
         }
+        for (position, piece) in program.model.pieces.iter().enumerate() {
+            if !program.owns.iter().any(|own| own.piece == position) {
+                written.push((position, program.absent(piece)));
+            }
+        }
     }
     for (piece, logic) in written {
         if let Some(piece) = model.pieces.get_mut(piece) {
@@ -302,6 +307,31 @@ impl<'m> Program<'m> {
         None
     }
 
+    /// Whether a class that extends another one has a member of its own in place of that of the other.
+    fn replaced(&self, class: Option<&ClassDecl>, has: impl Fn(&ClassDecl) -> bool) -> bool {
+        let Some(base) = class else { return false };
+        self.classes.values().any(|other| {
+            let mut above = *other;
+            for _ in 0..8 {
+                let Some(next) = above.extends.as_ref().and_then(|name| self.class(name)) else {
+                    return false;
+                };
+                if next.full_name == base.full_name {
+                    return has(other);
+                }
+                above = next;
+            }
+            false
+        })
+    }
+
+    /// Whether which method runs depends on the object it is asked of.
+    fn depends(&self, class: Option<&ClassDecl>, method: &str) -> bool {
+        self.replaced(class, |other| {
+            other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
+        })
+    }
+
     /// The class a name means inside another one.
     fn meant(&self, inside: Option<&'m ClassDecl>, class: &str) -> Option<&'m ClassDecl> {
         match class.to_ascii_lowercase().as_str() {
@@ -347,6 +377,11 @@ impl<'m> Program<'m> {
                 self.constants.get(short).cloned()
             }
             ExprKind::ClassConst(of, name) => {
+                if of.eq_ignore_ascii_case("static")
+                    && self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name))
+                {
+                    return None;
+                }
                 let mut class = self.meant(class, of)?;
                 for _ in 0..8 {
                     if let Some(found) = class.constants.iter().find(|c| c.name == *name) {
@@ -575,10 +610,7 @@ impl<'m> Program<'m> {
             Caller::Job { .. } => self.declared(own, piece, Vec::new(), Vec::new()),
             Caller::Listener => {
                 let carried = self.carried(&piece.source);
-                let takes = vec![Taken {
-                    name: "event".to_owned(),
-                    ty: "&Event".to_owned(),
-                }];
+                let takes = vec![Self::heard()];
                 let given = self.owns[own]
                     .function
                     .parameters
@@ -588,6 +620,70 @@ impl<'m> Program<'m> {
             }
             Caller::Plugin => self.plugin(own, piece),
         }
+    }
+
+    /// The function of a piece the plugin names and does not have: its declaration says how it is called.
+    fn absent(&self, piece: &Piece) -> Logic {
+        let mut logic = Logic {
+            receiver: true,
+            awaits: true,
+            fails: true,
+            answers: Ty::Nothing.name(),
+            errors: vec![self.not_written("it")],
+            code: format!("waiting({:?}).await\n", piece.source),
+            why: "the plugin names it and has no such function".to_owned(),
+            ..Logic::default()
+        };
+        let operation = match &piece.caller {
+            Caller::Operation { name } => self.model.operations.iter().find(|o| o.name == *name),
+            _ => None,
+        };
+        if let Some(operation) = operation {
+            logic.actor = true;
+            logic.answers = Ty::of(&operation.answers).name();
+            logic.takes = Self::asked(operation);
+        } else if piece.caller == Caller::Listener {
+            logic.takes = vec![Self::heard()];
+        }
+        let names: Vec<&str> = logic
+            .actor
+            .then_some("actor")
+            .into_iter()
+            .chain(logic.takes.iter().map(|t| t.name.as_str()))
+            .collect();
+        logic.code = match names.as_slice() {
+            [] => logic.code,
+            [only] => format!("let _ = {only};\n{}", logic.code),
+            several => format!("let _ = ({});\n{}", several.join(", "), logic.code),
+        };
+        logic
+    }
+
+    /// What the function of an operation takes.
+    fn asked(operation: &Operation) -> Vec<Taken> {
+        if operation.takes == Shape::Nothing {
+            return Vec::new();
+        }
+        vec![Taken {
+            name: "asked".to_owned(),
+            ty: format!("&{}", Ty::of(&operation.takes).name()),
+        }]
+    }
+
+    /// What the function of a listener takes.
+    fn heard() -> Taken {
+        Taken {
+            name: "event".to_owned(),
+            ty: "&Event".to_owned(),
+        }
+    }
+
+    /// What a function that waits fails with.
+    fn not_written(&self, what: &str) -> String {
+        format!(
+            "`unavailable` (`{}.not_written`) until somebody writes {what}",
+            self.component()
+        )
     }
 
     /// The properties every event a listener hears has, with the field of the payload that says each now.
@@ -637,14 +733,7 @@ impl<'m> Program<'m> {
                 given.push((parameter.name.clone(), Held::Value(held)));
             }
         }
-        let takes = if operation.takes == Shape::Nothing {
-            Vec::new()
-        } else {
-            vec![Taken {
-                name: "asked".to_owned(),
-                ty: format!("&{}", Ty::of(&operation.takes).name()),
-            }]
-        };
+        let takes = Self::asked(operation);
         let frame = Frame {
             given,
             wanted: Some(Ty::of(&operation.answers)),
@@ -884,11 +973,7 @@ impl<'m> Program<'m> {
             code.push_str(&format!("let _ = ({});\n", unused.join(", ")));
         }
         code.push_str(&format!("waiting({:?}).await\n", piece.source));
-        errors.push(format!(
-            "`unavailable` (`{}.not_written`) until somebody writes {}",
-            self.component(),
-            if begun { "the rest" } else { "it" }
-        ));
+        errors.push(self.not_written(if begun { "the rest" } else { "it" }));
         let function = self.owns[own].function;
         let rest = function
             .body

@@ -288,3 +288,43 @@ async fn old_notifications_go_as_the_campus_says_and_a_page_goes_on_after_one_th
     assert_eq!(deliveries, 1, "each took its deliveries with it");
     w.drop().await;
 }
+
+#[tokio::test]
+async fn many_people_are_told_the_same_thing_once_each_and_only_where_they_want_it() {
+    let w = world().await;
+    let (lea, max) = (who(&w.lea), who(&w.max));
+    w.notify
+        .set_preference(&w.lea, "progress.state_decided", "inbox", false)
+        .await
+        .unwrap();
+    let payload = json!({ "about": "A survey" });
+    let tell = |people: Vec<kampus_access::PrincipalId>| {
+        let (notify, payload, campus) = (w.notify.clone(), payload.clone(), w.campus);
+        async move {
+            notify
+                .notify_people(
+                    "progress.state_decided",
+                    (campus, &people),
+                    &payload,
+                    "reminder-1",
+                )
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(tell(vec![max]).await, 1);
+    assert_eq!(tell(vec![max]).await, 0, "the same cause notifies once");
+    assert_eq!(tell(vec![]).await, 0);
+    tell(vec![lea, max]).await;
+    let of = async |person| {
+        w.notify
+            .inbox(person, false, 10, None)
+            .await
+            .unwrap()
+            .notifications
+    };
+    assert_eq!(of(&w.max).await.len(), 1);
+    assert_eq!(of(&w.max).await[0].payload, payload);
+    assert!(of(&w.lea).await.is_empty(), "turned off in their inbox");
+    w.drop().await;
+}

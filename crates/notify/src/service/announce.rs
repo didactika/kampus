@@ -99,6 +99,25 @@ impl Notify {
             .await
     }
 
+    /// Notifies many people of a campus of the same thing, each on the channels they receive that type through, in a few
+    /// statements however many they are. `dedupe` names what caused it, as in [`Notify::notify`], so a job that runs again
+    /// tells only those who were left. Returns how many it notified; a type nobody declares notifies nobody.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn notify_people(
+        &self,
+        type_code: &str,
+        (campus, people): (ScopeId, &[PrincipalId]),
+        payload: &Value,
+        dedupe: &str,
+    ) -> Result<u64> {
+        let people: Vec<uuid::Uuid> = people.iter().map(PrincipalId::as_uuid).collect();
+        let reached = self.reached(type_code, campus, &people).await?;
+        self.notify_all(type_code, &reached, payload, dedupe).await
+    }
+
     /// The people of a campus a type reaches on some channel, with the channels; those it does not are left out.
     async fn reached(&self, type_code: &str, campus: ScopeId, people: &[uuid::Uuid]) -> Result<Vec<Reached>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
