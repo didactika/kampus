@@ -67,7 +67,10 @@ fn attributes(mut text: &str) -> Option<Vec<(&str, &str)>> {
 
 /// The value of an attribute.
 fn attribute<'t>(attributes: &[(&str, &'t str)], name: &str) -> Option<&'t str> {
-    attributes.iter().find(|(n, _)| *n == name).map(|(_, value)| *value)
+    attributes
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, value)| *value)
 }
 
 /// Whether a text is four finite numbers, the last two above zero.

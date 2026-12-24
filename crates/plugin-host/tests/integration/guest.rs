@@ -129,7 +129,7 @@ impl Guest<'_> {
     /// The component of its world.
     pub(crate) fn component(&self, world: &str) -> Vec<u8> {
         let mut resolve = Resolve::default();
-        let wit = Path::new(env!("CARGO_MANIFEST_DIR")).join("wit");
+        let wit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugin-host/wit");
         let (package, _) = resolve.push_dir(wit).expect("the interfaces are read");
         let world = resolve
             .select_world(&[package], Some(world))

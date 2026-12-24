@@ -146,7 +146,10 @@ fn files(archive: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut room = MAX_EXPANDED;
     for at in 0..zip.len() {
         let mut file = zip.by_index(at).map_err(|_| invalid("package", "format"))?;
-        let name = file.name().map_err(|_| invalid("package", "format"))?.into_owned();
+        let name = file
+            .name()
+            .map_err(|_| invalid("package", "format"))?
+            .into_owned();
         if matches!(name.as_str(), "strings/" | "icons/") {
             continue;
         }
@@ -198,7 +201,11 @@ fn texts(name: &str, content: &[u8], component: &str) -> Result<BTreeMap<String,
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
                 && text.chars().count() <= MAX_TEXT
         });
-    if sound { Ok(texts) } else { Err(invalid(name, "texts")) }
+    if sound {
+        Ok(texts)
+    } else {
+        Err(invalid(name, "texts"))
+    }
 }
 
 impl Package {
@@ -227,7 +234,10 @@ impl Package {
         let own = manifest.component();
         let (mut languages, mut icons) = (Texts::new(), BTreeMap::new());
         for (name, content) in &files {
-            if let Some(language) = name.strip_prefix("strings/").and_then(|n| n.strip_suffix(".json")) {
+            if let Some(language) = name
+                .strip_prefix("strings/")
+                .and_then(|n| n.strip_suffix(".json"))
+            {
                 languages.insert(language.to_owned(), texts(name, content, &own)?);
             } else if let Some(icon) = name.strip_prefix("icons/").and_then(|n| n.strip_suffix(".svg")) {
                 let read = std::str::from_utf8(content).ok().and_then(Icon::parse);

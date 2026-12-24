@@ -177,7 +177,10 @@ fn an_archive_of_too_many_files_or_of_none_is_refused() {
     let error = Package::read(b"not an archive").unwrap_err();
     assert_eq!(wrong(&error), "plugins.package_invalid package:format");
     let error = Package::read(&archive(&[("component.wasm", b"")])).unwrap_err();
-    assert_eq!(wrong(&error), "plugins.package_invalid kampus-plugin.toml:required");
+    assert_eq!(
+        wrong(&error),
+        "plugins.package_invalid kampus-plugin.toml:required"
+    );
 }
 
 #[test]
@@ -207,7 +210,11 @@ fn an_icon_is_a_shape_and_nothing_else() {
         "",
     ] {
         let error = Package::read(&with("icons/plugin.svg", document.as_bytes())).unwrap_err();
-        assert_eq!(wrong(&error), "plugins.package_invalid icons/plugin.svg:icon", "{document}");
+        assert_eq!(
+            wrong(&error),
+            "plugins.package_invalid icons/plugin.svg:icon",
+            "{document}"
+        );
     }
 }
 
@@ -217,5 +224,8 @@ fn a_key_is_shown_nowhere_and_another_text_is_not_one() {
     let key = PublisherKey::read(&written).unwrap();
     assert!(!format!("{key:?}").contains(&written));
     assert_ne!(key.public(), written);
-    assert_eq!(PublisherKey::read("c2hvcnQ=").unwrap_err().code(), "plugins.key_invalid");
+    assert_eq!(
+        PublisherKey::read("c2hvcnQ=").unwrap_err().code(),
+        "plugins.key_invalid"
+    );
 }
