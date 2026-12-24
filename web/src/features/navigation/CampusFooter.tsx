@@ -53,7 +53,9 @@ import { Icon } from "@kampus/ui";
 import { version } from "../../../package.json";
 import type { MenuItem } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import { UNDER_WIDE_PAGE } from "./edge";
 import { labelOf } from "./label";
+import { USUAL_PLACES } from "./places";
 
 /** A link of the foot. */
 interface FootLink {
@@ -120,50 +122,52 @@ export function CampusFooter({ items, administers = false, help = null, name, ma
   return (
     <Box component="footer" sx={{ mt: 8, borderTop: 1, borderColor: "divider", bgcolor: "background.paper" }}>
       <Container maxWidth="lg" sx={{ pt: { xs: 4, md: 5 }, pb: 3 }}>
-        <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
-          <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
-              <Box component="img" src={mark} alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
-              <Typography variant="h4" component="p" sx={{ fontWeight: 700 }}>
-                {name}
+        <Box sx={UNDER_WIDE_PAGE}>
+          <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1.4fr) repeat(4, minmax(0, 1fr))" } }}>
+            <Box sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
+                <Box component="img" src={mark} alt="" sx={{ inlineSize: 32, blockSize: 32 }} />
+                <Typography variant="h4" component="p" sx={{ fontWeight: 700 }}>
+                  {name}
+                </Typography>
+              </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ maxInlineSize: "34ch" }}>
+                {t("footer.about")}
               </Typography>
-            </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ maxInlineSize: "34ch" }}>
-              {t("footer.about")}
-            </Typography>
-          </Box>
-          <Column
-            title={t("footer.campus")}
-            links={[
-              { href: "/", label: t("nav.home") },
-              { href: "/courses", label: t("nav.courses") },
-              { href: "/calendar", label: t("nav.calendar") },
-              { href: "/messages", label: t("nav.messages") },
-              { href: "/notifications", label: t("nav.notifications") },
-            ]}
-          />
-          <Column
-            title={t("footer.you")}
-            links={[
-              { href: "/account", label: t("account.title") },
-              { href: "/notifications/preferences", label: t("nav.preferences") },
-              ...(administers ? [{ href: "/admin", label: t("nav.admin") }] : []),
-            ]}
-          />
-          <Column title={t("footer.links")} links={items.map((item) => ({ href: item.target, label: labelOf(item, language) }))} />
-          <Column title={t("footer.help")} links={help ? [{ href: help, label: t("footer.handbook") }] : []} />
-        </Box>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={{ xs: 0.75, sm: 2 }}
-          sx={{ mt: { xs: 3, md: 4 }, pt: 2.5, borderTop: 1, borderColor: "divider", color: "text.secondary", typography: "caption", alignItems: { sm: "center" } }}
-        >
-          {bottom.map((part, index) => (
-            <Box component="span" key={index}>
-              {part}
             </Box>
-          ))}
-        </Stack>
+            <Column
+              title={t("footer.campus")}
+              links={[
+                ...USUAL_PLACES.map(({ href, name: place }) => ({ href, label: t(place) })),
+                { href: "/messages", label: t("nav.messages") },
+                { href: "/notifications", label: t("nav.notifications") },
+              ]}
+            />
+            <Column
+              title={t("footer.you")}
+              links={[
+                { href: "/account", label: t("account.title") },
+                { href: "/my-grades", label: t("nav.mygrades") },
+                { href: "/calendar", label: t("nav.calendar") },
+                { href: "/notifications/preferences", label: t("nav.preferences") },
+                ...(administers ? [{ href: "/admin", label: t("nav.admin") }] : []),
+              ]}
+            />
+            <Column title={t("footer.links")} links={items.map((item) => ({ href: item.target, label: labelOf(item, language) }))} />
+            <Column title={t("footer.help")} links={help ? [{ href: help, label: t("footer.handbook") }] : []} />
+          </Box>
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={{ xs: 0.75, sm: 2 }}
+            sx={{ mt: { xs: 3, md: 4 }, pt: 2.5, borderTop: 1, borderColor: "divider", color: "text.secondary", typography: "caption", alignItems: { sm: "center" } }}
+          >
+            {bottom.map((part, index) => (
+              <Box component="span" key={index}>
+                {part}
+              </Box>
+            ))}
+          </Stack>
+        </Box>
       </Container>
     </Box>
   );
