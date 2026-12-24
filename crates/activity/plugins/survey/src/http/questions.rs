@@ -86,7 +86,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
 /// Questions to be kept.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct NewTemplate {
+pub(super) struct NewTemplate {
     /// Its name.
     #[schemars(length(min = 1, max = 200))]
     pub name: String,

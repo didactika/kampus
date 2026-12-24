@@ -119,8 +119,12 @@ pub(crate) const KEPT: KeptRows = KeptRows {
 /// Follows the settings, but whether it is anonymous once somebody answered: what was promised to them stays.
 pub(crate) fn updated(change: ModuleChange<'_>) -> ActivityFuture<'_, ()> {
     Box::pin(async move {
-        let ModuleChange { module, settings, .. } = &change;
-        let asked = settings.get(ANONYMOUS).and_then(Value::as_bool).unwrap_or(true);
+        let module = change.module;
+        let asked = change
+            .settings
+            .get(ANONYMOUS)
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
         let (survey, participation) = tables(&change.services.service::<Database>()?);
         let now: Option<bool> = sqlx::query_scalar(sql(format!(
             "select anonymous from {survey} where course_module_id = $1 for update"

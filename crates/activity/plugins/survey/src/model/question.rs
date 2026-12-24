@@ -73,10 +73,16 @@ impl Kind {
     /// The kind of a stored code; a text when it is none.
     #[must_use]
     pub fn of_code(code: &str) -> Self {
-        [Self::Section, Self::Note, Self::Choice, Self::Rating, Self::Number]
-            .into_iter()
-            .find(|kind| kind.code() == code)
-            .unwrap_or(Self::Text)
+        [
+            Self::Section,
+            Self::Note,
+            Self::Choice,
+            Self::Rating,
+            Self::Number,
+        ]
+        .into_iter()
+        .find(|kind| kind.code() == code)
+        .unwrap_or(Self::Text)
     }
 
     /// Whether somebody answers it.
@@ -187,6 +193,8 @@ impl Answer {
     /// Whether nothing was answered.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.options.is_empty() && self.number.is_none() && self.text.as_deref().is_none_or(|t| t.trim().is_empty())
+        self.options.is_empty()
+            && self.number.is_none()
+            && self.text.as_deref().is_none_or(|t| t.trim().is_empty())
     }
 }

@@ -37,7 +37,10 @@
 use serde_json::json;
 
 use super::support::site::site;
-use super::world::{CAME, CHANGE, HOURS, LIKED, ask, learners, option, problems, questions, read, refused, respond, stayed, survey};
+use super::world::{
+    CAME, CHANGE, HOURS, LIKED, ask, learners, option, problems, questions, read, refused, respond, stayed,
+    survey,
+};
 
 #[tokio::test]
 async fn questions_that_make_no_sense_are_refused_each_with_its_problem() {
@@ -82,7 +85,12 @@ async fn two_who_change_them_at_once_do_not_undo_each_other() {
     assert_eq!(refused(&late), (412, "activity_survey.questions_changed"));
     let learner = ask(&site, &module, &people[0].session, 3, &asked).await;
     assert_eq!(refused(&learner), (403, "access.denied"));
-    let taken = site.get(&people[0].session, &format!("/activity_survey/surveys/{module}/questions")).await;
+    let taken = site
+        .get(
+            &people[0].session,
+            &format!("/activity_survey/surveys/{module}/questions"),
+        )
+        .await;
     assert_eq!(refused(&taken), (403, "access.denied"));
     let found = read(&site, &module, &site.admin, "").await;
     assert_eq!(found["questions"].as_array().unwrap().len(), 1);

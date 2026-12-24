@@ -99,6 +99,9 @@ fn a_text_goes_elsewhere_without_its_files() {
     let taken = without_files(&text);
     assert!(files(&taken).is_empty(), "{taken}");
     assert!(!taken.contains("<img"), "{taken}");
-    assert!(taken.contains("<h2>Read</h2>") && taken.contains("Notes"), "{taken}");
+    assert!(
+        taken.contains("<h2>Read</h2>") && taken.contains("Notes"),
+        "{taken}"
+    );
     assert!(taken.contains("https://example.org/"), "{taken}");
 }

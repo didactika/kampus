@@ -73,7 +73,12 @@ fn remind(run: JobRun<'_>) -> JobFuture<'_> {
             .map_err(|_| Error::validation("activity_survey.reminder_invalid", Vec::new()))?;
         run.services
             .service::<Surveys>()?
-            .tell_missing(&Actor::Principal(asked.by), asked.module, asked.reminder, run.services)
+            .tell_missing(
+                &Actor::Principal(asked.by),
+                asked.module,
+                asked.reminder,
+                run.services,
+            )
             .await
             .map(drop)
     })

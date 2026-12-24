@@ -49,8 +49,16 @@ async fn questions_are_kept_in_a_course_or_above_it_and_found_by_the_surveys_the
     let module = survey(&site, &course, json!({})).await;
     let path = format!("/activity_survey/surveys/{module}/templates");
     let kept = read(&site, &module, &site.admin, "/templates").await;
-    let kinds: Vec<_> = kept["places"].as_array().unwrap().iter().map(|p| p["kind"].clone()).collect();
-    assert_eq!((kinds.first(), kinds.last()), (Some(&json!("course")), Some(&json!("campus"))));
+    let kinds: Vec<_> = kept["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["kind"].clone())
+        .collect();
+    assert_eq!(
+        (kinds.first(), kinds.last()),
+        (Some(&json!("course")), Some(&json!("campus")))
+    );
     let place = |at: usize| kept["places"][at]["scope"].clone();
 
     let new = json!({ "name": " End of term ", "scope": place(0) });
@@ -59,7 +67,10 @@ async fn questions_are_kept_in_a_course_or_above_it_and_found_by_the_surveys_the
     assert_eq!(refused(&twice), (409, "activity_survey.template_exists"));
     let campus = json!({ "name": "Of everybody", "scope": place(kinds.len() - 1) });
     site.post(&site.admin, &path, campus).await.ok();
-    for wrong in [json!({ "name": " ", "scope": place(0) }), json!({ "name": "x", "scope": elsewhere.scope })] {
+    for wrong in [
+        json!({ "name": " ", "scope": place(0) }),
+        json!({ "name": "x", "scope": elsewhere.scope }),
+    ] {
         let answer = site.post(&site.admin, &path, wrong).await;
         assert_eq!(refused(&answer), (422, "activity_survey.template_invalid"));
     }
@@ -68,19 +79,34 @@ async fn questions_are_kept_in_a_course_or_above_it_and_found_by_the_surveys_the
 
     let other = site.add(&elsewhere, TYPE, "Another", json!({})).await.ok().id();
     let there = read(&site, &other, &site.admin, "/templates").await;
-    let names: Vec<_> = there["items"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect();
+    let names: Vec<_> = there["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].clone())
+        .collect();
     assert_eq!(names, ["Of everybody"], "what a course keeps is its own");
     let here = read(&site, &module, &site.admin, "/templates").await;
-    let own = here["items"].as_array().unwrap().iter().find(|t| t["name"] == "End of term").unwrap();
+    let own = here["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "End of term")
+        .unwrap();
     assert_eq!((&own["questions"], &own["may_delete"]), (&json!(5), &json!(true)));
     let own = own["id"].as_str().unwrap();
     let hidden = site
-        .get(&site.admin, &format!("/activity_survey/surveys/{other}/templates/{own}"))
+        .get(
+            &site.admin,
+            &format!("/activity_survey/surveys/{other}/templates/{own}"),
+        )
         .await;
     assert_eq!(refused(&hidden), (404, "activity_survey.template_not_found"));
     let used = read(&site, &module, &site.admin, &format!("/templates/{own}")).await;
     assert_eq!(used["questions"].as_array().unwrap().len(), questions().len());
-    site.call(Method::DELETE, &format!("{path}/{own}"), Some(&site.admin), None).await.ok();
+    site.call(Method::DELETE, &format!("{path}/{own}"), Some(&site.admin), None)
+        .await
+        .ok();
     let gone = site.get(&site.admin, &format!("{path}/{own}")).await;
     assert_eq!(refused(&gone), (404, "activity_survey.template_not_found"));
     site.drop().await;

@@ -51,10 +51,12 @@ use uuid::Uuid;
 
 use super::read::Rules;
 use super::responses::Picked;
-use super::{Held, denied, person, sql};
+use super::{denied, person, sql};
 use crate::module::NAME;
 use crate::permissions::{ANSWER, RESPONSES_VIEW};
-use crate::{Kind, OptionTaken, Question, QuestionResults, Range, Results, Shown, Surveys, Writings, Written};
+use crate::{
+    Kind, OptionTaken, Question, QuestionResults, Range, Results, Shown, Surveys, Writings, Written,
+};
 
 /// The most ranges the numbers of a question are spread in.
 const RANGES: i64 = 10;
@@ -135,7 +137,11 @@ impl Surveys {
             .filter(|question| question.kind.asks())
             .map(|question| {
                 let found = added_up(question, (&taken, &numbers, &ranges));
-                if counting.reviews { found } else { without_extremes(found) }
+                if counting.reviews {
+                    found
+                } else {
+                    without_extremes(found)
+                }
             })
             .collect();
         Ok(Results {
@@ -192,10 +198,12 @@ impl Surveys {
                 text: row.get("text"),
             })
             .collect();
-        let next = items
-            .last()
-            .filter(|_| rows.len() > here)
-            .map(|last| Cursor::at_instant(Timestamp::from_offset_date_time(time::OffsetDateTime::UNIX_EPOCH), last.id));
+        let next = items.last().filter(|_| rows.len() > here).map(|last| {
+            Cursor::at_instant(
+                Timestamp::from_offset_date_time(time::OffsetDateTime::UNIX_EPOCH),
+                last.id,
+            )
+        });
         Ok(Writings { items, next, total })
     }
 
@@ -388,7 +396,11 @@ fn step(least: Decimal, most: Decimal) -> Decimal {
             step * Decimal::from(2)
         };
     }
-    if wide.is_zero() { Decimal::ONE } else { step.normalize() }
+    if wide.is_zero() {
+        Decimal::ONE
+    } else {
+        step.normalize()
+    }
 }
 
 /// The ranges between the first and the last that have numbers, with the empty ones among them.
@@ -425,7 +437,11 @@ fn added_up(question: &Question, (taken, numbers, ranges): Counted<'_>) -> Quest
         .collect();
     let numbers = if question.kind == Kind::Rating {
         let values = question.options.iter().zip(&options);
-        rated(values.filter_map(|(option, taken)| Some((option.value?, taken.answers))).collect())
+        rated(
+            values
+                .filter_map(|(option, taken)| Some((option.value?, taken.answers)))
+                .collect(),
+        )
     } else {
         numbers.get(&question.id).copied()
     };

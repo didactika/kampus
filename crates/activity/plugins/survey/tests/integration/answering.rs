@@ -40,7 +40,8 @@ use sqlx::Row;
 
 use super::support::site::{Site, site};
 use super::world::{
-    CAME, CHANGE, HOURS, LIKED, RATED, came, learners, option, problems, read, refused, respond, stayed, survey,
+    CAME, CHANGE, HOURS, LIKED, RATED, came, learners, option, problems, read, refused, respond, stayed,
+    survey,
 };
 
 /// The rows of a table of the survey, as they are.
@@ -90,7 +91,11 @@ async fn what_was_not_asked_is_not_kept_and_what_was_has_to_be_an_answer() {
     let liked = json!({ "question": LIKED, "options": [option(LIKED, 1)] });
     answers.as_array_mut().unwrap().push(liked);
     let found = respond(&site, &module, lea, answers).await.ok().body;
-    assert_eq!(found["mine"].as_array().unwrap().len(), 1, "only what they were asked: {found}");
+    assert_eq!(
+        found["mine"].as_array().unwrap().len(),
+        1,
+        "only what they were asked: {found}"
+    );
     assert_eq!((&found["times"], &found["may_answer"]), (&json!(1), &json!(true)));
 
     let found = respond(&site, &module, lea, came(&[1, 2], 2, "1.5", " A map "))
@@ -120,19 +125,39 @@ async fn an_anonymous_response_has_no_person_and_no_moment_and_cannot_be_changed
     assert_eq!(found["mine"][0]["text"], "The door");
     assert!(found["draft_at"].is_string());
 
-    respond(&site, &module, lea, came(&[1], 3, "2", "The door")).await.ok();
+    respond(&site, &module, lea, came(&[1], 3, "2", "The door"))
+        .await
+        .ok();
     let kept = rows(&site, "response").await;
-    assert_eq!((&kept[0]["account_id"], &kept[0]["submitted_at"]), (&json!(null), &json!(null)));
-    assert_eq!(kept[0]["id"].as_str().unwrap().as_bytes()[14], b'4', "an identifier without a moment");
-    assert!(rows(&site, "draft").await.is_empty(), "what was written goes when it is sent");
+    assert_eq!(
+        (&kept[0]["account_id"], &kept[0]["submitted_at"]),
+        (&json!(null), &json!(null))
+    );
+    assert_eq!(
+        kept[0]["id"].as_str().unwrap().as_bytes()[14],
+        b'4',
+        "an identifier without a moment"
+    );
+    assert!(
+        rows(&site, "draft").await.is_empty(),
+        "what was written goes when it is sent"
+    );
     let part = &rows(&site, "participation").await[0];
-    assert_eq!((&part["account_id"], &part["times"]), (&json!(people[0].id), &json!(1)));
+    assert_eq!(
+        (&part["account_id"], &part["times"]),
+        (&json!(people[0].id), &json!(1))
+    );
 
     let found = read(&site, &module, lea, "").await;
-    assert_eq!((&found["mine"], &found["may_answer"], &found["times"]), (&json!([]), &json!(false), &json!(1)));
+    assert_eq!(
+        (&found["mine"], &found["may_answer"], &found["times"]),
+        (&json!([]), &json!(false), &json!(1))
+    );
     let again = respond(&site, &module, lea, stayed()).await;
     assert_eq!(refused(&again), (409, "activity_survey.answered"));
-    let named = site.change(&module, json!({ "settings": { "anonymous": false } })).await;
+    let named = site
+        .change(&module, json!({ "settings": { "anonymous": false } }))
+        .await;
     assert_eq!(refused(&named), (409, "activity_survey.anonymity_fixed"));
     site.drop().await;
 }
@@ -146,7 +171,11 @@ async fn several_responses_of_a_person_are_all_kept_where_they_may_give_them() {
     let lea = &people[0].session;
     respond(&site, &module, lea, stayed()).await.ok();
     let found = respond(&site, &module, lea, stayed()).await.ok().body;
-    assert_eq!((&found["times"], &found["mine"]), (&json!(2), &json!([])), "each starts empty");
+    assert_eq!(
+        (&found["times"], &found["mine"]),
+        (&json!(2), &json!([])),
+        "each starts empty"
+    );
     assert_eq!(rows(&site, "response").await.len(), 2);
     site.drop().await;
 }
@@ -161,14 +190,31 @@ async fn it_is_answered_between_its_dates_by_those_who_learn() {
     let lea = &people[0].session;
     let settings = |key: &str, at: &str| json!({ "settings": { key: at } });
 
-    site.change(&module, settings("opens_at", "2999-01-01T00:00:00Z")).await.ok();
+    site.change(&module, settings("opens_at", "2999-01-01T00:00:00Z"))
+        .await
+        .ok();
     let found = read(&site, &module, lea, "").await;
-    assert_eq!((&found["window"], &found["questions"]), (&json!("early"), &json!([])));
-    assert_eq!(refused(&respond(&site, &module, lea, stayed()).await), (409, "activity_survey.not_open"));
-    site.change(&module, settings("opens_at", "2020-01-01T00:00:00Z")).await.ok();
-    site.change(&module, settings("closes_at", "2020-02-01T00:00:00Z")).await.ok();
-    assert_eq!(refused(&respond(&site, &module, lea, stayed()).await), (409, "activity_survey.closed"));
-    site.change(&module, json!({ "settings": { "closes_at": null } })).await.ok();
+    assert_eq!(
+        (&found["window"], &found["questions"]),
+        (&json!("early"), &json!([]))
+    );
+    assert_eq!(
+        refused(&respond(&site, &module, lea, stayed()).await),
+        (409, "activity_survey.not_open")
+    );
+    site.change(&module, settings("opens_at", "2020-01-01T00:00:00Z"))
+        .await
+        .ok();
+    site.change(&module, settings("closes_at", "2020-02-01T00:00:00Z"))
+        .await
+        .ok();
+    assert_eq!(
+        refused(&respond(&site, &module, lea, stayed()).await),
+        (409, "activity_survey.closed")
+    );
+    site.change(&module, settings("closes_at", "2090-02-01T00:00:00Z"))
+        .await
+        .ok();
     let teacher = respond(&site, &module, &site.admin, stayed()).await;
     assert_eq!(refused(&teacher), (403, "access.denied"));
     let stranger = respond(&site, &module, &otto.session, stayed()).await;

@@ -34,11 +34,11 @@
 
 //! A survey keeps what every activity promises, with names and without them.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::support::kit::{Subject, keeps_the_contract};
 use super::support::site::{Answer, Site};
-use super::world::{TYPE, ask, came, questions, respond};
+use super::world::{TYPE, ask, of_module, questions, read, respond};
 
 /// A survey, with names or without.
 fn subject(anonymous: bool) -> Subject {
@@ -62,12 +62,24 @@ async fn prepare(site: &Site, module: &str, session: &str) -> Answer {
         0,
         json!({ "id": "018f0000-0000-7000-8000-000000000060", "kind": "note", "content": "<p>It takes a minute.</p>" }),
     );
-    ask(site, module, session, 1, &questions).await
+    let questions = of_module(module, &questions.into());
+    ask(site, module, session, 1, questions.as_array().unwrap()).await
 }
 
-/// Answers it.
+/// Answers it, with the last option of each question that has them: a copy has questions of its own.
 async fn answer(site: &Site, module: &str, session: &str) -> Answer {
-    respond(site, module, session, came(&[1], 3, "2", "Nothing")).await
+    let asked = read(site, module, session, "").await;
+    let answers: Value = asked["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|question| question["depends"].is_null())
+        .filter_map(|question| {
+            let last = question["options"].as_array()?.last()?["id"].clone();
+            Some(json!({ "question": question["id"], "options": [last] }))
+        })
+        .collect();
+    respond(site, module, session, answers).await
 }
 
 #[tokio::test]

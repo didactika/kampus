@@ -153,14 +153,18 @@ fn line(response: &Response, questions: &[Question], named: bool) -> String {
     let mut fields = vec![response.number.to_string()];
     if named {
         fields.push(response.name.clone().unwrap_or_default());
-        fields.push(response.submitted_at.map(|at| at.to_string()).unwrap_or_default());
+        fields.push(
+            response
+                .submitted_at
+                .map_or_else(String::new, |at| at.to_string()),
+        );
     }
     let answers: BTreeMap<Uuid, &Answer> = response.answers.iter().map(|a| (a.question, a)).collect();
-    fields.extend(
-        questions
-            .iter()
-            .map(|question| answers.get(&question.id).map_or_else(String::new, |a| told(question, a))),
-    );
+    fields.extend(questions.iter().map(|question| {
+        answers
+            .get(&question.id)
+            .map_or_else(String::new, |a| told(question, a))
+    }));
     csv::line(fields.iter().map(String::as_str))
 }
 

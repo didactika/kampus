@@ -66,7 +66,13 @@ impl Surveys {
         let opened = self.activities.opened(actor, id, NAME, services).await?;
         let (did, kept) = self.took_part(id).await?;
         let found = ROSTER
-            .page(actor, (&opened, &did), &Asked::default(), &PageRequest::first(1), services)
+            .page(
+                actor,
+                (&opened, &did),
+                &Asked::default(),
+                &PageRequest::first(1),
+                services,
+            )
             .await?;
         let now = SystemClock.now();
         let open = matches!(opened.values.window(now), Window::Open | Window::Late);
@@ -154,6 +160,8 @@ impl Surveys {
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        Ok(row.map_or_else(Default::default, |row| (row.get("people"), row.get("reminded_at"))))
+        Ok(row.map_or_else(Default::default, |row| {
+            (row.get("people"), row.get("reminded_at"))
+        }))
     }
 }

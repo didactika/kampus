@@ -50,7 +50,10 @@ async fn those_who_did_not_answer_are_told_once_for_each_reminder() {
     let module = survey(&site, &course, json!({})).await;
     respond(&site, &module, &people[0].session, stayed()).await.ok();
     let part = read(&site, &module, &site.admin, "/participation").await;
-    assert_eq!((&part["expected"], &part["answered"], &part["may_remind"]), (&json!(3), &json!(1), &json!(true)));
+    assert_eq!(
+        (&part["expected"], &part["answered"], &part["may_remind"]),
+        (&json!(3), &json!(1), &json!(true))
+    );
 
     let path = format!("/activity_survey/surveys/{module}/reminders");
     let learner = site.post(&people[1].session, &path, json!(null)).await;
@@ -59,22 +62,35 @@ async fn those_who_did_not_answer_are_told_once_for_each_reminder() {
     let again = site.post(&site.admin, &path, json!(null)).await;
     assert_eq!(refused(&again), (409, "activity_survey.reminded_already"));
     let part = read(&site, &module, &site.admin, "/participation").await;
-    assert!(part["reminded_at"].is_string() && part["may_remind"] == false, "{part}");
+    assert!(
+        part["reminded_at"].is_string() && part["may_remind"] == false,
+        "{part}"
+    );
 
     let surveys = site.context.service::<Surveys>().unwrap();
     let reminder = Uuid::now_v7();
     let tell = async |who: &Actor| {
         let id = module.parse().unwrap();
-        surveys.tell_missing(who, id, reminder, &site.context).await.unwrap()
+        surveys
+            .tell_missing(who, id, reminder, &site.context)
+            .await
+            .unwrap()
     };
     assert_eq!(tell(&site.administrator).await, 2);
-    assert_eq!(tell(&site.administrator).await, 0, "the same reminder tells nobody twice");
+    assert_eq!(
+        tell(&site.administrator).await,
+        0,
+        "the same reminder tells nobody twice"
+    );
     let ana = Actor::Principal(PrincipalId::from_uuid(people[0].id));
     assert_eq!(tell(&ana).await, 0, "who does not run the course tells nobody");
     let inbox = site.get(&people[1].session, "/notify/inbox").await.ok().body;
     let told = &inbox["notifications"][0];
     assert_eq!(told["type"], "activity_survey.reminder", "{inbox}");
-    assert_eq!((&told["payload"]["about"], &told["payload"]["module"]), (&json!("The visit"), &json!(module)));
+    assert_eq!(
+        (&told["payload"]["about"], &told["payload"]["module"]),
+        (&json!("The visit"), &json!(module))
+    );
     site.drop().await;
 }
 

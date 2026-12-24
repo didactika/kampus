@@ -48,7 +48,11 @@ use kampus_module::{Operation, ServiceContext};
 use crate::Surveys;
 
 /// The operations of this plugin, in the order the contract lists them.
-pub const OPERATIONS: &[&[Operation]] = &[answering::OPERATIONS, responses::OPERATIONS, questions::OPERATIONS];
+pub const OPERATIONS: &[&[Operation]] = &[
+    answering::OPERATIONS,
+    responses::OPERATIONS,
+    questions::OPERATIONS,
+];
 
 /// What the routes share.
 struct Shared {

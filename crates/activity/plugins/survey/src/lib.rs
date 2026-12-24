@@ -48,8 +48,9 @@ pub mod service;
 pub mod settings;
 
 pub use model::{
-    Answer, Depends, Kind, OptionTaken, Participation, Place, Question, QuestionResults, QuestionSet, Range, Respondent,
-    Respondents, Response, Responses, Results, Shown, Survey, Template, Templates, Written, WrittenOption, Writings,
+    Answer, Depends, Kind, OptionTaken, Participation, Place, Question, QuestionResults, QuestionSet, Range,
+    Respondent, Respondents, Response, Responses, Results, Shown, Survey, Template, Templates, Writings,
+    Written, WrittenOption,
 };
 pub use module::MODULE;
 pub use service::Surveys;

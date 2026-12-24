@@ -39,8 +39,8 @@ mod results;
 
 pub use question::{Answer, Depends, Kind, Question, QuestionSet, WrittenOption};
 pub use results::{
-    OptionTaken, Participation, QuestionResults, Range, Respondent, Respondents, Response, Responses, Results, Shown,
-    Writings, Written,
+    OptionTaken, Participation, QuestionResults, Range, Respondent, Respondents, Response, Responses,
+    Results, Shown, Writings, Written,
 };
 
 use kampus_access::{ScopeId, ScopeKind};

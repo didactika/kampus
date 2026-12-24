@@ -56,7 +56,9 @@ fn only_a_cell_that_is_wholly_a_number_keeps_its_sign_bare() {
         assert_eq!(field(number), number);
     }
     assert_eq!(field("-3,5"), "\"-3,5\"");
-    for other in ["-1+cmd", "-A1", "-3+4", "-1.2.3", "-1.", "-.5", "-", "--1", "+1 ", "-1e5", "-١"] {
+    for other in [
+        "-1+cmd", "-A1", "-3+4", "-1.2.3", "-1.", "-.5", "-", "--1", "+1 ", "-1e5", "-١",
+    ] {
         assert_eq!(field(other), format!("'{other}"));
     }
 }

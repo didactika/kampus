@@ -72,7 +72,7 @@ pub(super) const OPERATIONS: &[Operation] = &[
 /// What somebody answers.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct Given {
+pub(super) struct Given {
     /// An answer for each question that has one.
     #[schemars(length(max = 200))]
     pub answers: Vec<Answer>,

@@ -95,10 +95,24 @@ pub(crate) async fn survey(site: &Site, course: &Course, settings: Value) -> Str
 }
 
 /// Changes the questions with a session, from a version.
-pub(crate) async fn ask(site: &Site, module: &str, session: &str, version: i64, questions: &[Value]) -> Answer {
+pub(crate) async fn ask(
+    site: &Site,
+    module: &str,
+    session: &str,
+    version: i64,
+    questions: &[Value],
+) -> Answer {
     let path = format!("/activity_survey/surveys/{module}/questions");
     site.put_version(session, &path, &json!(version), json!({ "questions": questions }))
         .await
+}
+
+/// The same questions or answers with identifiers of a course module, for a second survey of a site.
+pub(crate) fn of_module(module: &str, written: &Value) -> Value {
+    let own = written
+        .to_string()
+        .replace("018f0000-0000-7000-8000-", &module[..24]);
+    serde_json::from_str(&own).unwrap()
 }
 
 /// People of a course who learn in it.

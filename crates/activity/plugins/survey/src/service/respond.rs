@@ -78,7 +78,12 @@ impl Surveys {
         self.wait_for_in(&mut tx, id, me).await?;
         let kept = self.kept_in(&mut tx, id, Held::Shared).await?;
         self.may_answer_in(&mut tx, (&opened, me), kept.anonymous).await?;
-        let known: Vec<Uuid> = self.questions_in(&mut tx, id).await?.iter().map(|q| q.id).collect();
+        let known: Vec<Uuid> = self
+            .questions_in(&mut tx, id)
+            .await?
+            .iter()
+            .map(|q| q.id)
+            .collect();
         let answers: Vec<&Answer> = answers
             .iter()
             .filter(|answer| known.contains(&answer.question) && !answer.is_empty())

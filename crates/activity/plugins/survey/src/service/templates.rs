@@ -68,7 +68,12 @@ impl Surveys {
     /// # Errors
     ///
     /// Those of opening it, and `permission_denied`.
-    pub async fn questions(&self, actor: &Actor, id: ModuleId, services: &ServiceContext) -> Result<QuestionSet> {
+    pub async fn questions(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<QuestionSet> {
         self.preparing(actor, id, services).await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.kept_in(&mut conn, id, Held::Not).await?;
@@ -84,11 +89,19 @@ impl Surveys {
     /// # Errors
     ///
     /// Those of opening it, and `permission_denied`.
-    pub async fn templates(&self, actor: &Actor, id: ModuleId, services: &ServiceContext) -> Result<Templates> {
+    pub async fn templates(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<Templates> {
         let opened = self.preparing(actor, id, services).await?;
         let above = self.places(&opened).await?;
         let scopes: Vec<ScopeId> = above.iter().map(|(scope, _)| *scope).collect();
-        let kept = self.access.allowed_among(actor, TEMPLATES_MANAGE, &scopes).await?;
+        let kept = self
+            .access
+            .allowed_among(actor, TEMPLATES_MANAGE, &scopes)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select id, scope_id, name, coalesce(jsonb_array_length(questions), 0)::bigint as questions
              from {} where scope_id = any($1) order by lower(name), id",
@@ -145,7 +158,12 @@ impl Surveys {
         if name.chars().count() > LONGEST {
             problems.push(FieldError::new("name", "max_length"));
         }
-        if !self.places(&opened).await?.iter().any(|(above, _)| *above == scope) {
+        if !self
+            .places(&opened)
+            .await?
+            .iter()
+            .any(|(above, _)| *above == scope)
+        {
             problems.push(FieldError::new("scope", "one_of"));
         }
         if !problems.is_empty() {
@@ -157,13 +175,14 @@ impl Surveys {
             return Err(Error::conflict("activity_survey.no_questions"));
         }
         let table = self.table("template");
-        let full: bool =
-            sqlx::query_scalar(sql(format!("select count(*) >= $2 from {table} where scope_id = $1")))
-                .bind(scope.as_uuid())
-                .bind(MOST)
-                .fetch_one(self.db.pool())
-                .await
-                .map_err(kampus_db::classify)?;
+        let full: bool = sqlx::query_scalar(sql(format!(
+            "select count(*) >= $2 from {table} where scope_id = $1"
+        )))
+        .bind(scope.as_uuid())
+        .bind(MOST)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
         if full {
             return Err(Error::conflict("activity_survey.templates_full"));
         }
@@ -202,7 +221,12 @@ impl Surveys {
             self.table("template")
         )))
         .bind(template)
-        .bind(places.iter().map(|(scope, _)| scope.as_uuid()).collect::<Vec<_>>())
+        .bind(
+            places
+                .iter()
+                .map(|(scope, _)| scope.as_uuid())
+                .collect::<Vec<_>>(),
+        )
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?
@@ -260,7 +284,12 @@ impl Surveys {
         let above = self.access.path_of(opened.module.scope).await?;
         Ok(above
             .into_iter()
-            .filter(|scope| matches!(scope.kind, ScopeKind::Course | ScopeKind::Category | ScopeKind::Campus))
+            .filter(|scope| {
+                matches!(
+                    scope.kind,
+                    ScopeKind::Course | ScopeKind::Category | ScopeKind::Campus
+                )
+            })
             .map(|scope| (scope.id, scope.kind))
             .collect())
     }

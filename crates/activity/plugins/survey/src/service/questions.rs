@@ -91,7 +91,9 @@ fn question(row: &PgRow) -> Question {
         min: settings.min,
         max: settings.max,
         long: settings.long,
-        depends: on.zip(option).map(|(question, option)| Depends { question, option }),
+        depends: on
+            .zip(option)
+            .map(|(question, option)| Depends { question, option }),
     }
 }
 
@@ -157,14 +159,25 @@ impl Surveys {
     }
 
     /// Refuses to take away what somebody answered to: a question, its kind or an option of it.
-    async fn refuse_answered(&self, conn: &mut PgConnection, had: &[Question], now: &[Question]) -> Result<()> {
+    async fn refuse_answered(
+        &self,
+        conn: &mut PgConnection,
+        had: &[Question],
+        now: &[Question],
+    ) -> Result<()> {
         let now: BTreeMap<Uuid, &Question> = now.iter().map(|q| (q.id, q)).collect();
         let (mut whole, mut options) = (Vec::new(), Vec::new());
         for question in had.iter().filter(|q| q.kind.asks()) {
             match now.get(&question.id) {
                 Some(kept) if kept.kind == question.kind => {
                     let stay: BTreeSet<Uuid> = kept.options.iter().map(|o| o.id).collect();
-                    options.extend(question.options.iter().map(|o| o.id).filter(|o| !stay.contains(o)));
+                    options.extend(
+                        question
+                            .options
+                            .iter()
+                            .map(|o| o.id)
+                            .filter(|o| !stay.contains(o)),
+                    );
                 }
                 _ => whole.push(question.id),
             }
@@ -185,9 +198,8 @@ impl Surveys {
         .await
         .map_err(kampus_db::classify)?;
         match had.iter().find(|q| answered.contains(&q.id)) {
-            Some(question) => {
-                Err(Error::conflict("activity_survey.question_answered").with_param("question", question.text.clone()))
-            }
+            Some(question) => Err(Error::conflict("activity_survey.question_answered")
+                .with_param("question", question.text.clone())),
             None => Ok(()),
         }
     }
@@ -201,7 +213,11 @@ impl Surveys {
         now: &mut [Question],
         services: &ServiceContext,
     ) -> Result<()> {
-        let stay: BTreeSet<Uuid> = now.iter().filter(|q| q.kind == Kind::Note).map(|q| q.id).collect();
+        let stay: BTreeSet<Uuid> = now
+            .iter()
+            .filter(|q| q.kind == Kind::Note)
+            .map(|q| q.id)
+            .collect();
         let same: BTreeMap<Uuid, &str> = had.iter().map(|q| (q.id, q.content.as_str())).collect();
         for note in now.iter_mut().filter(|q| q.kind == Kind::Note) {
             if same.get(&note.id) == Some(&note.content.as_str()) {
@@ -217,7 +233,10 @@ impl Surveys {
                 .keep_content_in(&mut *conn, at, &note.content, actor, services)
                 .await?;
         }
-        for gone in had.iter().filter(|q| q.kind == Kind::Note && !stay.contains(&q.id)) {
+        for gone in had
+            .iter()
+            .filter(|q| q.kind == Kind::Note && !stay.contains(&q.id))
+        {
             let place = format!("{NOTE}:{}", gone.id);
             let at = ContentPlace {
                 module: id,
@@ -231,7 +250,12 @@ impl Surveys {
     }
 
     /// Leaves the questions as they are given, and no other.
-    async fn write_questions(&self, conn: &mut PgConnection, id: ModuleId, questions: &[Question]) -> Result<()> {
+    async fn write_questions(
+        &self,
+        conn: &mut PgConnection,
+        id: ModuleId,
+        questions: &[Question],
+    ) -> Result<()> {
         let ids: Vec<Uuid> = questions.iter().map(|q| q.id).collect();
         sqlx::query(sql(format!(
             "delete from {} where course_module_id = $1 and id <> all($2)",

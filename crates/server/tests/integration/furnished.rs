@@ -112,10 +112,7 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
 
 /// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, a choice
 /// whose only option somebody chose, and a survey somebody answered.
-async fn plugins(
-    site: &Site,
-    (admin, section, answerer): (&str, &str, &str),
-) -> Vec<(&'static str, String)> {
+async fn plugins(site: &Site, (admin, section, answerer): (&str, &str, &str)) -> Vec<(&'static str, String)> {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
@@ -169,11 +166,7 @@ async fn plugins(
 }
 
 /// A survey with names and a question, which somebody answered and whose questions are kept to be used again.
-async fn survey(
-    site: &Site,
-    admin: &str,
-    (place, answerer): (&str, &str),
-) -> [(&'static str, String); 4] {
+async fn survey(site: &Site, admin: &str, (place, answerer): (&str, &str)) -> [(&'static str, String); 4] {
     let question = "018f0000-0000-7000-8000-000000000002";
     let survey = json!({
         "type": "activity_survey",
@@ -182,8 +175,16 @@ async fn survey(
     });
     let survey = made(site, admin, place, survey).await;
     let path = format!("/activity_survey/surveys/{survey}");
-    let asked = json!({ "questions": [{ "id": question, "kind": "text", "text": "What would you change?" }] });
-    done(site, admin, Method::PUT, &format!("{path}/questions"), Some(asked)).await;
+    let asked =
+        json!({ "questions": [{ "id": question, "kind": "text", "text": "What would you change?" }] });
+    done(
+        site,
+        admin,
+        Method::PUT,
+        &format!("{path}/questions"),
+        Some(asked),
+    )
+    .await;
     let templates = format!("{path}/templates");
     let read = done(site, admin, Method::GET, &templates, None).await;
     let kept = json!({ "name": "End of term", "scope": read["places"][0]["scope"] });

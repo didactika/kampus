@@ -186,7 +186,7 @@ impl Surveys {
     pub(super) async fn enough(&self, id: ModuleId, people: Option<&[Uuid]>) -> Result<bool> {
         sqlx::query_scalar(sql(format!(
             "select count(*) >= $2 from (select 1 from {} where course_module_id = $1
-                and ($3::uuid[] is null or account_id = any($3)) limit $2) as some",
+                and ($3::uuid[] is null or account_id = any($3)) limit $2) as enough",
             self.table("response")
         )))
         .bind(id.as_uuid())
@@ -198,11 +198,7 @@ impl Surveys {
     }
 
     /// Some responses from a place on, with their answers and the names of their people.
-    pub(super) async fn page_of(
-        &self,
-        reading: &Reading,
-        from: (Option<&Cursor>, i64),
-    ) -> Result<Page> {
+    pub(super) async fn page_of(&self, reading: &Reading, from: (Option<&Cursor>, i64)) -> Result<Page> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let (mut items, next, total) = self.rows_in(&mut conn, reading, from).await?;
         let ids: Vec<Uuid> = items.iter().map(|r| r.id).collect();
@@ -249,7 +245,9 @@ impl Surveys {
         .await
         .map_err(kampus_db::classify)?;
         let here = usize::try_from(limit).unwrap_or(usize::MAX);
-        let next = (rows.len() > here).then(|| rows.get(here.saturating_sub(1))).flatten();
+        let next = (rows.len() > here)
+            .then(|| rows.get(here.saturating_sub(1)))
+            .flatten();
         let next = next.map(|row| {
             let at = Timestamp::from_offset_date_time(row.get("at"));
             Cursor::at_instant(at, row.get("id"))
@@ -258,7 +256,9 @@ impl Surveys {
         let items = rows.iter().take(here).map(|row| Response {
             id: row.get("id"),
             number: row.get("number"),
-            account: row.get::<Option<Uuid>, _>("account_id").map(PrincipalId::from_uuid),
+            account: row
+                .get::<Option<Uuid>, _>("account_id")
+                .map(PrincipalId::from_uuid),
             name: None,
             submitted_at: row
                 .get::<Option<time::OffsetDateTime>, _>("submitted_at")

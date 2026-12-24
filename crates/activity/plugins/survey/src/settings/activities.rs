@@ -35,8 +35,8 @@
 //! The survey as a type of activity.
 
 use kampus_activity::{
-    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, SummaryDeclaration,
-    ValueKind, feature,
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks,
+    SummaryDeclaration, ValueKind, feature,
 };
 
 use crate::permissions::RESPONSES_VIEW;

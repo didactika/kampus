@@ -99,7 +99,12 @@ impl Surveys {
         let rules = Rules::of(&opened.module);
         let window = opened.values.window(SystemClock.now());
         let me = person(actor);
-        let may = async |permission: &str| self.access.check(actor, permission, scope).await.map(|d| d.allowed);
+        let may = async |permission: &str| {
+            self.access
+                .check(actor, permission, scope)
+                .await
+                .map(|d| d.allowed)
+        };
         let anonymous = self.anonymous(id).await?;
         let counting = self.counting(actor, opened, (anonymous, None)).await?;
         let results = self.shown(actor, opened, (&counting, anonymous)).await?;

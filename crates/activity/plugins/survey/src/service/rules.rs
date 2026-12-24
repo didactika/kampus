@@ -99,10 +99,11 @@ pub(crate) fn prepared(questions: Vec<Question>) -> Result<Vec<Question>> {
             wrong("id", "repeated");
         }
         check(&question, &mut wrong);
-        if question
-            .depends
-            .is_some_and(|d| !before.get(&d.question).is_some_and(|options| options.contains(&d.option)))
-        {
+        if question.depends.is_some_and(|d| {
+            !before
+                .get(&d.question)
+                .is_some_and(|options| options.contains(&d.option))
+        }) {
             wrong("depends", "one_of");
         }
         if question.kind.has_options() {
@@ -124,18 +125,30 @@ fn plain(question: Question) -> Question {
     Question {
         id: question.id,
         kind,
-        text: if of(Kind::Note) { String::new() } else { clean(&question.text) },
-        content: if of(Kind::Note) { question.content } else { String::new() },
+        text: if of(Kind::Note) {
+            String::new()
+        } else {
+            clean(&question.text)
+        },
+        content: if of(Kind::Note) {
+            question.content
+        } else {
+            String::new()
+        },
         required: question.required && kind.asks(),
         several: question.several && of(Kind::Choice),
-        options: if kind.has_options() { question.options } else { Vec::new() }
-            .into_iter()
-            .map(|option| crate::WrittenOption {
-                id: option.id,
-                text: clean(&option.text),
-                value: option.value.filter(|_| of(Kind::Rating)),
-            })
-            .collect(),
+        options: if kind.has_options() {
+            question.options
+        } else {
+            Vec::new()
+        }
+        .into_iter()
+        .map(|option| crate::WrittenOption {
+            id: option.id,
+            text: clean(&option.text),
+            value: option.value.filter(|_| of(Kind::Rating)),
+        })
+        .collect(),
         min: question.min.filter(|_| of(Kind::Number)),
         max: question.max.filter(|_| of(Kind::Number)),
         long: question.long && of(Kind::Text),
@@ -146,7 +159,9 @@ fn plain(question: Question) -> Question {
 /// Tells what is wrong with a question by itself.
 fn check(question: &Question, wrong: &mut impl FnMut(&str, &str)) {
     match question.kind {
-        Kind::Note if kampus_common::text::content::is_empty(&question.content) => wrong("content", "required"),
+        Kind::Note if kampus_common::text::content::is_empty(&question.content) => {
+            wrong("content", "required");
+        }
         Kind::Note if question.content.len() > LONGEST_NOTE => wrong("content", "max_length"),
         Kind::Note | Kind::Section => {}
         _ if question.text.is_empty() => wrong("text", "required"),
@@ -261,10 +276,15 @@ fn read(question: &Question, answer: &Answer) -> std::result::Result<Answer, &'s
         Kind::Section | Kind::Note => Err("one_of"),
         Kind::Choice | Kind::Rating => {
             let chosen: BTreeSet<Uuid> = answer.options.iter().copied().collect();
-            let options: Vec<Uuid> = question.options.iter().map(|o| o.id).filter(|o| chosen.contains(o)).collect();
+            let options: Vec<Uuid> = question
+                .options
+                .iter()
+                .map(|o| o.id)
+                .filter(|o| chosen.contains(o))
+                .collect();
             match options.len() {
-                0 => Err("required"),
                 n if n < chosen.len() => Err("one_of"),
+                0 => Err("required"),
                 2.. if !question.several => Err("one_of"),
                 _ => Ok(Answer { options, ..blank }),
             }

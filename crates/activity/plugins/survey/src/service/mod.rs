@@ -221,7 +221,9 @@ impl Surveys {
         (anonymous, group): (bool, Option<kampus_courses::GroupId>),
     ) -> Result<Option<Vec<uuid::Uuid>>> {
         if anonymous {
-            self.access.require(actor, permission, opened.module.scope).await?;
+            self.access
+                .require(actor, permission, opened.module.scope)
+                .await?;
             return Ok(None);
         }
         self.activities

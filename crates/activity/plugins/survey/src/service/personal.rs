@@ -87,11 +87,14 @@ impl Surveys {
         let mut tx = self.db.begin().await?;
         let mut erased = 0;
         for (name, counts) in [("draft", false), ("participation", false), ("response", true)] {
-            let done = sqlx::query(sql(format!("delete from {} where account_id = $1", self.table(name))))
-                .bind(account)
-                .execute(&mut *tx)
-                .await
-                .map_err(kampus_db::classify)?;
+            let done = sqlx::query(sql(format!(
+                "delete from {} where account_id = $1",
+                self.table(name)
+            )))
+            .bind(account)
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
             if counts {
                 erased += done.rows_affected();
             }
