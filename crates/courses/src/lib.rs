@@ -61,6 +61,9 @@ pub use model::catalogue::{
 pub use model::catalogue_config::{
     CatalogueConfig, CatalogueConfigFields, CatalogueEntry, ConfiguredEntry, ConfiguredList,
 };
+pub use model::my_courses::{
+    CourseMark, MyCourse, MyCourses, MyCoursesCounts, MyCoursesQuery, MyCoursesSort, MyCoursesView, Stage,
+};
 pub use model::named::{Named, NamedPlace, Whereabouts};
 pub use model::saved_search::{SavedSearch, SavedSearchFields, SavedSearchId};
 pub use model::{

@@ -32,13 +32,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
+/** The dates ahead: of the course on its page, and of everything the person follows on their home. */
 
-/** The dates ahead of the course of the page. */
+import { CalendarCard, DAYS_AHEAD, datesAhead, number, type WidgetProps } from "@kampus/web/host";
 
-import { CalendarCard, DAYS_AHEAD, number, type WidgetProps } from "@kampus/web/host";
-
-/** The dates of the course in the days ahead. */
-export function CalendarWidget({ settings, context }: WidgetProps) {
+/** The dates in the days ahead, with a way to the whole calendar. */
+export async function CalendarWidget({ settings, context }: WidgetProps) {
+  const days = Math.min(DAYS_AHEAD, number(settings, "days", 30));
   const course = context.course;
-  return course ? <CalendarCard items={course.items} days={Math.min(DAYS_AHEAD, number(settings, "days", 30))} href={`/courses/${course.course.id}/calendar`} /> : null;
+  return course ? <CalendarCard items={course.items} days={days} href={`/courses/${course.course.id}/calendar`} /> : <CalendarCard {...await datesAhead(days)} days={days} href="/calendar" />;
 }

@@ -48,6 +48,8 @@ paths:
       summary: 'A page of the grader report, by name: everyone who takes part, graded or not, and those who left and keep their grades, each with the grades the caller may see'
       parameters: [{ name: search, in: query, schema: { type: string } }, { name: active, in: query, description: 'true, only who takes part; false, only who left', schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
       responses: { '200': { description: 'rows, each with account, name, active and grades; next, the cursor of the next page; total, how many people the search finds' } }
+  /api/v1/records/my-courses:
+    get: { summary: 'The total of the caller in some courses, with what is needed to show it; a course without one, or that the caller is not in, is left out, and a total they may not see yet comes without its grade', parameters: [{ name: course, in: query, description: 'A course; up to 100', schema: { type: array, items: { type: string, format: uuid } } }], responses: { '200': { description: 'course, record, grade, letters and display of each' }, '403': { description: With an API token }, '422': { description: 'None, more than 100, or something that is no course (courses.asked_invalid)' } } }
   /api/v1/records/courses/{course_id}/my-grades:
     get: { summary: 'The caller''s grades as they may see them', responses: { '200': { description: Grades } } }
   /api/v1/records/courses/{course_id}/grades/{account_id}:

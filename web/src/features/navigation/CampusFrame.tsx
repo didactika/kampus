@@ -36,8 +36,8 @@
 
 /**
  * The frame of every page of a campus: a link that skips to the content, the bar of the brand with the main
- * navigation, the appearance and the account, under it what is seen as another role, and the content. On a narrow window the navigation folds into
- * a drawer.
+ * navigation, what waits for the person, the appearance and the account, under it what is seen as another role, and the
+ * content. On a narrow window the navigation folds into a drawer.
  */
 
 import AppBar from "@mui/material/AppBar";
@@ -73,7 +73,8 @@ import { SchemeMenu } from "../../theme/SchemeMenu";
 import { CampusFooter } from "./CampusFooter";
 import { LanguageMenu } from "./LanguageMenu";
 import { labelOf } from "./label";
-import { UnreadProvider, useUnread } from "../notifications/Unread";
+import { iconOf, placeOf, USUAL_PLACES } from "./places";
+import { UnreadProvider, useUnread, type Waiting } from "../notifications/Unread";
 import { EditModeProvider, EditModeSwitch } from "../shell/EditMode";
 import { NavigationProgress } from "../shell/NavigationProgress";
 import type { Viewed } from "../view-as/place";
@@ -92,39 +93,48 @@ interface Place {
 /** The widths at which the bar shows the places but has no room for their icons in every language. */
 const NO_ROOM_FOR_ICONS = "@media (max-width: 1439px)";
 
-/** The icon of a place by where it leads. */
-function iconOf(target: string): string {
-  if (/^https?:\/\//.test(target)) return "open_in_new";
-  if (target === "/") return "home";
-  if (target.startsWith("/courses")) return "school";
-  if (target.startsWith("/calendar")) return "calendar_month";
-  if (target.startsWith("/messages")) return "forum";
-  if (target.startsWith("/notifications")) return "notifications";
-  return "arrow_forward";
-}
+/** What belongs to the person, in the menu of their account. */
+const OWN_PLACES = [
+  { href: "/account", icon: "person", name: "account.title" },
+  { href: "/my-grades", icon: "grading", name: "nav.mygrades" },
+  { href: "/calendar", icon: "calendar_month", name: "nav.calendar" },
+] as const;
 
 /** The places of a menu of the campus. */
 function placesOf(items: readonly MenuEntry[], language: string): Place[] {
   return items.map((item) => ({ href: item.target, label: labelOf(item, language), icon: iconOf(item.target), children: placesOf(item.children, language) }));
 }
 
-/** Whether a place holds the page shown. */
-function holds(href: string, path: string): boolean {
-  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
-}
-
-/** The bell of the bar, with how many notifications are not read. */
-function Bell() {
-  const { t } = useI18n();
-  const { unread } = useUnread();
+/** An icon of the bar that leads to what waits for the person, with how much of it they have not read. */
+function Door({ href, icon, name, told, count }: { readonly href: string; readonly icon: string; readonly name: string; readonly told: string; readonly count: number }) {
+  const here = usePathname() === href;
   return (
-    <Tooltip title={t("nav.notifications")}>
-      <IconButton color="inherit" component={Link} href="/notifications" aria-label={unread ? t("nav.notifications.unread", { n: unread }) : t("nav.notifications")}>
-        <Badge badgeContent={unread} max={99} color="error" overlap="circular">
-          <Icon name="notifications" />
+    <Tooltip title={name}>
+      <IconButton
+        color="inherit"
+        component={Link}
+        href={href}
+        aria-current={here ? "page" : undefined}
+        aria-label={count ? told : name}
+        sx={here ? { bgcolor: "color-mix(in srgb, currentColor 18%, transparent)" } : undefined}
+      >
+        <Badge badgeContent={count} max={99} color="error" overlap="circular">
+          <Icon name={icon} />
         </Badge>
       </IconButton>
     </Tooltip>
+  );
+}
+
+/** What waits for the person: their messages and their notifications. */
+function Doors() {
+  const { t } = useI18n();
+  const { unread, conversations } = useUnread();
+  return (
+    <>
+      <Door href="/messages" icon="forum" name={t("nav.messages")} told={t("nav.messages.unread", { n: conversations })} count={conversations} />
+      <Door href="/notifications" icon="notifications" name={t("nav.notifications")} told={t("nav.notifications.unread", { n: unread })} count={unread} />
+    </>
   );
 }
 
@@ -138,8 +148,8 @@ export interface CampusFrameProps {
   readonly menu: readonly MenuEntry[];
   /** The footer menu the campus set. */
   readonly footer?: readonly MenuEntry[];
-  /** How many notifications the person has not read; null for whoever has no inbox. */
-  readonly unread: number | null;
+  /** How many notifications and conversations the person has not read; null for whoever has no inbox. */
+  readonly waiting: Waiting | null;
   /** Whether the person administers anything of the campus. */
   readonly administers?: boolean;
   /** The address of the handbook, for the help of each screen; no help link without it. */
@@ -153,20 +163,18 @@ export interface CampusFrameProps {
 }
 
 /** The frame of the pages of a campus. */
-export function CampusFrame({ account, profile, menu, footer = [], unread, administers = false, help, viewed = null, children, brand }: CampusFrameProps) {
+export function CampusFrame({ account, profile, menu, footer = [], waiting, administers = false, help, viewed = null, children, brand }: CampusFrameProps) {
   const { t, language } = useI18n();
   const places: Place[] = menu.length
     ? placesOf(menu, language)
-    : [
-        { href: "/", label: t("nav.home"), icon: "home", children: [] },
-        { href: "/courses", label: t("nav.courses"), icon: "school", children: [] },
-        { href: "/calendar", label: t("nav.calendar"), icon: "calendar_month", children: [] },
-        { href: "/messages", label: t("nav.messages"), icon: "forum", children: [] },
-        { href: "/notifications", label: t("nav.notifications"), icon: "notifications", children: [] },
-      ];
-  const shown: Place[] = administers ? [...places, { href: "/admin", label: t("nav.admin"), icon: "settings", children: [] }] : places;
+    : USUAL_PLACES.map(({ href, name }) => ({ href, label: t(name), icon: iconOf(href), children: [] }));
+  const shown: Place[] = administers ? [...places, { href: "/admin", label: t("nav.admin"), icon: iconOf("/admin"), children: [] }] : places;
   const [submenu, setSubmenu] = useState<{ anchor: HTMLElement; place: Place } | null>(null);
   const path = usePathname();
+  const current = placeOf(
+    path,
+    shown.flatMap((place) => [place, ...place.children]).map((place) => place.href),
+  );
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
@@ -198,7 +206,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
   );
 
   return (
-    <UnreadProvider initial={unread}>
+    <UnreadProvider initial={waiting}>
       <EditModeProvider>
         {/* The frame speaks to the person whatever language the page inside it is in. */}
         <Box lang={language} sx={{ display: "flex", flexDirection: "column", minBlockSize: "100dvh" }}>
@@ -245,7 +253,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               </Box>
               <Box component="nav" aria-label={t("nav.primary")} sx={{ display: { xs: "none", lg: "flex" }, gap: 0.5 }}>
                 {shown.map((place) => {
-                  const here = holds(place.href, path) || place.children.some((c) => holds(c.href, path));
+                  const here = place.href === current || place.children.some((child) => child.href === current);
                   const look = {
                     color: "inherit",
                     borderRadius: "var(--k-shape-full)",
@@ -287,7 +295,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                 })}
                 <Menu lang={language} anchorEl={submenu?.anchor} open={Boolean(submenu)} onClose={() => setSubmenu(null)}>
                   {submenu?.place.children.map((child) => (
-                    <MenuItem key={child.href + child.label} component={Link} href={child.href} onClick={() => setSubmenu(null)} selected={holds(child.href, path)}>
+                    <MenuItem key={child.href + child.label} component={Link} href={child.href} onClick={() => setSubmenu(null)} selected={child.href === current}>
                       <ListItemIcon>
                         <Icon name={child.icon} size="small" />
                       </ListItemIcon>
@@ -298,7 +306,7 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
               </Box>
               <Box sx={{ flex: 1 }} />
               <EditModeSwitch />
-              <Bell />
+              <Doors />
               <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 1 }}>
                 {tools}
               </Box>
@@ -338,19 +346,22 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                   </Box>
                 </Stack>
                 <Divider sx={{ my: 0.5 }} />
-                <MenuItem component={Link} href="/account" onClick={() => setAccountMenu(null)}>
-                  <ListItemIcon>
-                    <Icon name="person" size="small" />
-                  </ListItemIcon>
-                  {t("account.title")}
-                </MenuItem>
-                <LanguageMenu profile={profile} onDone={() => setAccountMenu(null)} />
-                <MenuItem component={Link} href="/notifications/preferences" onClick={() => setAccountMenu(null)}>
+                {OWN_PLACES.map(({ href, icon, name }) => (
+                  <MenuItem key={href} component={Link} href={href} selected={path === href} onClick={() => setAccountMenu(null)}>
+                    <ListItemIcon>
+                      <Icon name={icon} size="small" />
+                    </ListItemIcon>
+                    {t(name)}
+                  </MenuItem>
+                ))}
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem component={Link} href="/notifications/preferences" selected={path === "/notifications/preferences"} onClick={() => setAccountMenu(null)}>
                   <ListItemIcon>
                     <Icon name="tune" size="small" />
                   </ListItemIcon>
                   {t("nav.preferences")}
                 </MenuItem>
+                <LanguageMenu profile={profile} onDone={() => setAccountMenu(null)} />
                 <Divider sx={{ my: 0.5 }} />
                 <MenuItem onClick={() => void signOut()}>
                   <ListItemIcon>
@@ -371,8 +382,8 @@ export function CampusFrame({ account, profile, menu, footer = [], unread, admin
                     <ListItemButton
                       component={Link}
                       href={place.href}
-                      selected={holds(place.href, path)}
-                      aria-current={holds(place.href, path) ? "page" : undefined}
+                      selected={place.href === current}
+                      aria-current={place.href === current ? "page" : undefined}
                       onClick={() => setDrawer(false)}
                       sx={{ mx: 1, borderRadius: "var(--k-shape-full)" }}
                     >

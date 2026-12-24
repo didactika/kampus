@@ -36,25 +36,39 @@
 
 use kampus_widget::{Cells, Resize, ValueKind, WidgetDeclaration, WidgetSetting, WidgetSize};
 
+/// The home, which customise declares.
+const DASHBOARD: &str = "customise.dashboard";
+
 /// The page of a course, which courses declares.
 const COURSE_PAGE: &str = "courses.course";
 
 /// The widget of this plugin.
 pub const WIDGETS: &[WidgetDeclaration] = &[WidgetDeclaration {
     code: crate::module::NAME,
-    summary: "The dates of the course ahead",
+    summary: "The dates ahead: of the person on their home, of the course on its page",
     icon: "calendar_month",
     single: false,
     required: false,
-    sizes: &[WidgetSize {
-        page_kind: COURSE_PAGE,
-        min: Cells::new(3, 3),
-        default: Cells::new(4, 4),
-        max: Cells::new(6, 8),
-        resize: Resize::Both,
-        bands: &[],
-        grows: false,
-    }],
+    sizes: &[
+        WidgetSize {
+            page_kind: COURSE_PAGE,
+            min: Cells::new(3, 3),
+            default: Cells::new(4, 4),
+            max: Cells::new(6, 8),
+            resize: Resize::Both,
+            bands: &[],
+            grows: false,
+        },
+        WidgetSize {
+            page_kind: DASHBOARD,
+            min: Cells::new(3, 4),
+            default: Cells::new(4, 5),
+            max: Cells::new(6, 12),
+            resize: Resize::Both,
+            bands: &[],
+            grows: false,
+        },
+    ],
     settings: &[WidgetSetting {
         key: "days",
         kind: ValueKind::Integer {

@@ -35,7 +35,7 @@
 //! Scales and letter sets: lists of items and bands of percentages defined in a scope and available there
 //! and below. A new version is a new row; a record keeps the version it was set up with.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use kampus_access::{Actor, ScopeId};
 use kampus_common::text::fold::fold;
@@ -470,6 +470,53 @@ impl Records {
                 })
                 .collect(),
         }))
+    }
+
+    /// The letter set that applies in each of some scopes, as [`Records::applicable_letters`] answers for one, in two
+    /// queries; a scope without one is left out.
+    pub(crate) async fn letters_among(
+        &self,
+        conn: &mut PgConnection,
+        scopes: &[ScopeId],
+    ) -> Result<HashMap<ScopeId, LetterSet>> {
+        let paths = self.access.paths_in(&mut *conn, scopes).await?;
+        let above: BTreeSet<uuid::Uuid> = paths.values().flatten().map(|s| s.id.as_uuid()).collect();
+        let rows = sqlx::query(sql(format!(
+            "select s.id, s.scope_id, s.version, b.min_percent, b.letter
+             from (select distinct on (scope_id) id, scope_id, version from {} where scope_id = any($1)
+                   order by scope_id, version desc) s
+             join {} b on b.letter_set_id = s.id order by b.min_percent desc",
+            self.table("letter_set"),
+            self.table("letter_band")
+        )))
+        .bind(above.into_iter().collect::<Vec<_>>())
+        .fetch_all(conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        let mut sets: HashMap<ScopeId, LetterSet> = HashMap::new();
+        for row in &rows {
+            let scope = ScopeId::from_uuid(row.get("scope_id"));
+            sets.entry(scope)
+                .or_insert_with(|| LetterSet {
+                    id: LetterSetId::from_uuid(row.get("id")),
+                    scope,
+                    version: row.get("version"),
+                    bands: Vec::new(),
+                })
+                .bands
+                .push(Band {
+                    min_percent: row.get::<Decimal, _>("min_percent").normalize(),
+                    letter: row.get("letter"),
+                });
+        }
+        Ok(paths
+            .into_iter()
+            .filter_map(|(scope, path)| {
+                path.iter()
+                    .find_map(|above| sets.get(&above.id))
+                    .map(|set| (scope, set.clone()))
+            })
+            .collect())
     }
 
     /// The letter set that applies in a scope: the latest version of the nearest scope that has one.

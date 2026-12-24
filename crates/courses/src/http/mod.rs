@@ -40,6 +40,7 @@ mod categories;
 mod courses;
 mod fields;
 mod groups;
+mod my_courses;
 mod references;
 mod saved_searches;
 mod sections;
@@ -62,6 +63,7 @@ pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
     fields::OPERATIONS,
     sections::OPERATIONS,
     groups::OPERATIONS,
+    my_courses::OPERATIONS,
     references::OPERATIONS,
     saved_searches::OPERATIONS,
     whereabouts::OPERATIONS,
@@ -81,6 +83,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .merge(fields::routes())
         .merge(sections::routes())
         .merge(groups::routes())
+        .merge(my_courses::routes())
         .merge(references::routes())
         .merge(saved_searches::routes())
         .merge(whereabouts::routes())
