@@ -81,7 +81,7 @@ export function BrandName({ scope }: { readonly scope: string }) {
         void save();
       }}
     >
-      <TextField label={t("customise.name")} width="long" value={name} inputProps={{ maxLength: 80 }} error={problems["value"]} onChange={(event) => (forget(), setDraft(event.target.value))} />
+      <TextField label={t("customise.setting.name")} width="long" value={name} inputProps={{ maxLength: 80 }} error={problems["value"]} onChange={(event) => (forget(), setDraft(event.target.value))} />
       <Button type="submit" variant="outlined" icon="save" busy={busy} disabled={name.trim() === kept || !name.trim()} sx={{ flexShrink: 0, alignSelf: { xs: "flex-start", sm: "auto" } }}>
         {t("admin.brand.name.save")}
       </Button>

@@ -107,7 +107,7 @@ export function EditModeSwitch() {
       sx={{
         mr: 1,
         color: "inherit",
-        "& .MuiFormControlLabel-label": { fontSize: "0.875rem", fontWeight: 600, display: { xs: "none", sm: "block" } },
+        "& .MuiFormControlLabel-label": { fontSize: "0.875rem", fontWeight: 600, whiteSpace: "nowrap", display: { xs: "none", sm: "block" } },
         "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { backgroundColor: "#fff", opacity: 0.6 },
       }}
     />

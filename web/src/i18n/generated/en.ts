@@ -2296,7 +2296,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "privacy.until": "Until {day}",
   "profile.conflict": "The profile was changed elsewhere. Reload the page and try again.",
   "profile.display": "Display name",
-  "profile.display.hint": "How your name is shown to other users. If empty, your given and family names are used.",
+  "profile.display.hint": "The name other users see. If empty, the given and family names are used.",
   "profile.email": "Email",
   "profile.family": "Family name",
   "profile.given": "Given name",
