@@ -71,7 +71,7 @@ const DEFAULT_COURSE: readonly Placement[] = [
   { widget: CONTENT_WIDGET, x: 0, y: 0, w: 8, h: 10, settings: { collapsed: false }, pinned: false, locked: false, held: false, grows: false, permission: null },
   { widget: "widget_course_progress", x: 8, y: 0, w: 4, h: 3, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
   { widget: "widget_course_grades", x: 8, y: 3, w: 4, h: 4, settings: { heading: "" }, pinned: false, locked: false, held: false, grows: false, permission: null },
-  { widget: "widget_upcoming", x: 0, y: 10, w: 4, h: 4, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
+  { widget: "widget_upcoming", x: 8, y: 7, w: 4, h: 4, settings: { days: 30 }, pinned: false, locked: false, held: false, grows: false, permission: null },
 ];
 
 /** The props of a page of a course. */
