@@ -39,7 +39,7 @@
  */
 
 import { BUNDLES } from "./generated/bundles";
-import { translatorOf, type Translate, type Words } from "./translator";
+import { translatorOf, type Texts, type Translate, type Words } from "./translator";
 
 /**
  * The languages the client has texts for: every language with a file in a strings folder. A site speaks only those of
@@ -100,12 +100,12 @@ export function gendersOf(language: string): readonly string[] {
 
 const translators = new Map<string, Translate>();
 
-/** The messages of a language, with the words of a campus where it has its own; those of English for a language the client has no texts for. */
-export function translator(language: string, words: Words = {}): Translate {
-  const own = Object.keys(words).length > 0;
+/** The messages of a language, with the words of a campus where it has its own and the texts of its plugins; those of English for a language the client has no texts for. */
+export function translator(language: string, words: Words = {}, more: Texts = {}): Translate {
+  const own = Object.keys(words).length > 0 || Object.keys(more).length > 0;
   const known = own ? undefined : translators.get(language);
   if (known) return known;
-  const made = translatorOf(language, (BUNDLES[language] ?? BUNDLES["en"])?.texts ?? {}, words);
+  const made = translatorOf(language, (BUNDLES[language] ?? BUNDLES["en"])?.texts ?? {}, words, more);
   if (!own) translators.set(language, made);
   return made;
 }

@@ -79,6 +79,14 @@ pub async fn declared(db: &Database, built: &[&Module]) -> Result<Vec<&'static M
                 continue;
             }
         };
+        let component = manifest.component();
+        if built.iter().any(|m| m.name == component) {
+            tracing::error!(
+                plugin = component,
+                "a plugin is left out: this release brings one with its name"
+            );
+            continue;
+        }
         let projected = projected(row.get("id"), &manifest, built);
         modules.push(if row.get::<String, _>("state") == "enabled" {
             projected.enabled

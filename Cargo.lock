@@ -2772,6 +2772,7 @@ dependencies = [
  "kampus-common",
  "kampus-db",
  "kampus-module",
+ "kampus-view",
  "reqwest 0.13.5",
  "rust_decimal",
  "schemars 1.2.3",
@@ -2817,6 +2818,7 @@ dependencies = [
  "kampus-settings",
  "kampus-tasks",
  "kampus-users",
+ "kampus-view",
  "kampus-widget",
  "schemars 1.2.3",
  "semver",
@@ -3143,6 +3145,15 @@ dependencies = [
  "time",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "kampus-view"
+version = "0.1.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -65,6 +65,7 @@ mod mail;
 mod messaging;
 mod operations;
 mod people;
+mod plugin_views;
 mod plugins;
 mod privacy;
 mod progress;

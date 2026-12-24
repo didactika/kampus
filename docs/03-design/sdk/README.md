@@ -100,7 +100,47 @@ One read answers 500 rows and 4 MiB at most; one list holds 500 changes; a reque
 
 ## Views
 
-A plugin answers a view: a document that says what to show, which the campus checks and draws with its own components. A plugin sends no HTML, no styles and no scripts to the browser.
+A plugin answers a view: a document that says what to show, which the campus checks and draws with its own components ([DEC-098](../../05-quality/decisions/DEC-098-views-of-installable-plugins.md)). A plugin sends no HTML, no styles and no scripts to the browser. The types, with what each field means, are the crate `kampus-view`; in JSON:
+
+```json
+{
+  "version": 1,
+  "title": "Register",
+  "body": [
+    { "kind": "facts", "items": [{ "label": "Group", "value": { "kind": "text", "text": "A" } }] },
+    { "kind": "button", "text": "Close it", "press": { "action": "close", "input": { "day": "2027-01-31" } } }
+  ]
+}
+```
+
+| Elements | What they are |
+| --- | --- |
+| `heading`, `text`, `notice` | A title, a text whose line breaks are kept, something to notice with its tone |
+| `number`, `day`, `moment` | Written as the person writes them; a moment in their time zone, or how long ago |
+| `badge`, `progress` | A state with its tone; how much is done of what there is |
+| `link`, `button` | To a path of the campus or a site by `https`; an action, with its weight and what is asked before |
+| `row` | Several of those on one line |
+| `image` | A file of the plugin in the scope of the call, with what it shows |
+| `list`, `facts`, `table` | Things with where they lead and what goes at their end; names with values; rows and columns. A list and a table say how to reach their other pages |
+| `form` | Fields of one kind each: `line`, `lines`, `number`, `day`, `moment`, `switch`, `one`, `several` |
+| `section`, `columns` | Elements that belong together; elements side by side |
+
+An action receives the `input` its button says; that of a form receives `{ "values": …, "input": … }`, with a value for each field. It answers another view, which takes the place of the one shown, a message, a page of the campus to go to, or several of them. To say what is wrong with a field it refuses with a problem of kind `invalid` whose `fields` name it: what the person wrote stays, with the reason under the field.
+
+| Limit of a view | |
+| --- | --- |
+| Elements, and levels of one inside another | 5 000, and 6 |
+| A text; a name, such as a label or a title | 10 000 characters; 300 |
+| Columns of a table; options of a field | 20; 500 |
+| What a button or a form says its action receives | 4 KiB |
+| What a person sends with an action | 256 KiB |
+
+Rendering changes nothing: `apply`, `publish`, `enqueue`, writing and removing files, and any request but a `GET` are refused while a plugin renders, and answered in an action. A view with neither title nor elements shows nothing, and a widget then leaves no room on its page.
+
+| Where | The plugin receives |
+| --- | --- |
+| Widget, at its place on a page | The kind of page, its size in cells and the settings of that place, a translatable one in the language of the person |
+| Page of a local plugin, at `/local/<name>/<page>/…` | The page, what follows it in the address, and the query. Without a page it is `index`; one with a permission opens only for who holds it, and a visitor is asked to sign in |
 
 ## Compatibility and tooling
 
