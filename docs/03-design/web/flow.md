@@ -80,7 +80,7 @@ An activity keeps the head and the tabs of its course, and adds its own under th
 | More: Exceptions | `/exceptions` | `activities.exception.manage`, when its type has dates or limits |
 | More: Grades given | `/history` | `records.view_all`, when it is graded |
 
-The settings of an activity hold who may open it and what completes it, as well as what its type sets. Whoever only has the first tab sees no tabs.
+The settings of an activity hold who may open it and what completes it, as well as what its type sets, and are saved together. The same fields open in a dialog from the menu of the activity in the edit mode of the course. Whoever only has the first tab sees no tabs.
 
 ## My courses and the catalogue
 

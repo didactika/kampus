@@ -52,12 +52,13 @@ import type { Names } from "./requirements";
 export interface ActivityData {
   readonly course: CourseWithOwners;
   readonly module: CourseModule;
+  readonly type: ModuleType | undefined;
   readonly modules: readonly (readonly CourseModule[])[];
   readonly state: ActivityState["state"] | null;
   /** What the person must meet, when they may not open it yet. */
   readonly requirements: readonly Requirement[];
   /** What the frame of the page shows. */
-  readonly frame: Omit<ActivityFrameProps, "children">;
+  readonly frame: Omit<ActivityFrameProps, "children" | "places" | "page">;
 }
 
 /**
@@ -91,6 +92,7 @@ export async function activityData(course: string, id: string, account: string, 
   return {
     course: found,
     module,
+    type,
     modules,
     state,
     requirements: module.available ? [] : await optional<Requirement[]>(`/activities/course-modules/${id}/requirements`, []),

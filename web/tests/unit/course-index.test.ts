@@ -40,26 +40,26 @@ import type { ActivityState, CourseModule, Section } from "../../src/api/types";
 import { indexOf } from "../../src/features/course/frame/index-data";
 
 const section = (id: string, parent: string | null = null) => ({ id, title: id, parent }) as unknown as Section;
-const module = (id: string, extra: object = {}) => ({ id, title: id, available: true, on_course_page: true, visibility: { mode: "shown" }, ...extra }) as unknown as CourseModule;
+const module = (id: string, extra: object = {}) => ({ id, title: id, type: "activities.page", available: true, on_course_page: true, visibility: { mode: "shown" }, ...extra }) as unknown as CourseModule;
 
 describe("the index of a course", () => {
   it("has each section as deep as it is, with its own activities", () => {
-    const index = indexOf([section("one"), section("inner", "one"), section("two")], [[module("a")], [module("b")], []], [], []);
+    const index = indexOf([section("one"), section("inner", "one"), section("two")], [[module("a")], [module("b")], []], [], [], []);
     expect(index.map(({ id, depth, activities }) => [id, depth, activities.map((one) => one.id)])).toEqual([["one", 0, ["a"]], ["inner", 1, ["b"]], ["two", 0, []]]);
   });
 
   it("leaves out the activities that are not on the page of the course", () => {
-    expect(indexOf([section("one")], [[module("a", { on_course_page: false }), module("b")]], [], [])[0]!.activities.map((one) => one.id)).toEqual(["b"]);
+    expect(indexOf([section("one")], [[module("a", { on_course_page: false }), module("b")]], [], [], [])[0]!.activities.map((one) => one.id)).toEqual(["b"]);
   });
 
   it("tells the state of what the person has to complete, and nothing of the rest", () => {
     const progress = [{ course_module: "a", state: "completed" }] as unknown as ActivityState[];
-    const activities = indexOf([section("one")], [[module("a"), module("b"), module("c")]], progress, ["a", "b"])[0]!.activities;
+    const activities = indexOf([section("one")], [[module("a"), module("b"), module("c")]], progress, ["a", "b"], [])[0]!.activities;
     expect(activities.map((one) => one.state)).toEqual(["completed", "not_started", null]);
   });
 
   it("marks what is hidden and what cannot be opened yet", () => {
-    const activities = indexOf([section("one")], [[module("a", { visibility: { mode: "hidden" } }), module("b", { available: false })]], [], [])[0]!.activities;
+    const activities = indexOf([section("one")], [[module("a", { visibility: { mode: "hidden" } }), module("b", { available: false })]], [], [], [])[0]!.activities;
     expect(activities.map(({ hidden, available }) => [hidden, available])).toEqual([[true, true], [false, false]]);
   });
 });
