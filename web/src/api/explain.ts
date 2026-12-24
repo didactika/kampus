@@ -52,6 +52,9 @@ export class Cancelled extends Error {
   }
 }
 
+/** The failures told the same everywhere, by their code. */
+const COMMON_CODES: Readonly<Record<string, string>> = { "customise.feature_off": "error.feature_off" };
+
 /** The failures told the same everywhere, by status. */
 const COMMON: Readonly<Record<number, string>> = {
   0: "error.unreachable",
@@ -65,7 +68,7 @@ const COMMON: Readonly<Record<number, string>> = {
 
 /**
  * `explain(t, failure, { "409": t("…") }, t("…"))`: the message of a failure: the words of the place for its code or
- * its status, then the one its status has everywhere, then `otherwise`, or the general one. Nothing for a change given
+ * its status, then the one they have everywhere, then `otherwise`, or the general one. Nothing for a change given
  * up.
  */
 export function explain(t: Translate, failure: unknown, words: Words = {}, otherwise?: string): string | null {
@@ -73,7 +76,7 @@ export function explain(t: Translate, failure: unknown, words: Words = {}, other
   if (failure instanceof ApiError) {
     const own = words[failure.code] ?? words[String(failure.status)];
     if (own) return own;
-    const common = COMMON[failure.status];
+    const common = COMMON_CODES[failure.code] ?? COMMON[failure.status];
     if (common) return t(common);
   }
   return otherwise ?? t("error.generic");
