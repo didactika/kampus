@@ -707,6 +707,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "involved": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "description": "What else the event names, by the field of its type: the role that was given, the course, the record.",
+            "type": "object"
+          },
           "object": {
             "description": "What it was about.",
             "format": "uuid",
@@ -717,6 +725,14 @@
           },
           "scope": {
             "description": "The scope it happened in.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "description": "The person it was about, when there is one.",
             "format": "uuid",
             "type": [
               "string",
@@ -735,6 +751,8 @@
           "scope",
           "actor",
           "object",
+          "subject",
+          "involved",
           "summary",
           "at"
         ],
@@ -28171,7 +28189,7 @@
             "token": []
           }
         ],
-        "summary": "What happened in a scope and below it, newest first, a page at a time (query `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
+        "summary": "What happened in a scope and below it, newest first, a page at a time (query `person` who did it or whom it is about, `actor`, `object`, `code`, `from`, `until`, `limit`, `after`)",
         "tags": [
           "events"
         ]

@@ -68,7 +68,7 @@ impl Events {
         sqlx::query_scalar(sql(format!(
             "select coalesce(jsonb_agg(jsonb_build_object(
                  'what', e.summary, 'at', e.at, 'own', e.actor is not distinct from $1) order by e.at), '[]'::jsonb)
-             from {entry} e where e.actor = $1 or e.object = $1",
+             from {entry} e where e.actor = $1 or e.object = $1 or e.subject = $1",
             entry = self.table("audit_entry"),
         )))
         .bind(account)
