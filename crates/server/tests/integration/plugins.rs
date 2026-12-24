@@ -667,7 +667,11 @@ async fn every_process_learns_of_a_change_without_a_restart() {
             .await;
     }
     let changed = site.plugins(Some(&admin), Method::GET, REGISTER, None).await;
-    assert_eq!(changed.body["problem"], "plugins.package_changed", "{}", changed.body);
+    assert_eq!(
+        changed.body["problem"], "plugins.package_changed",
+        "{}",
+        changed.body
+    );
     assert!(theirs.refresh().await.unwrap());
     assert!(!theirs.loaded("local_register").unwrap().runs());
     let removed = site

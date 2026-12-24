@@ -50,6 +50,7 @@ kampus_common::define_id! {
 /// How a plugin came to the campus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "PluginKind")]
 pub enum Kind {
     /// It is built with the campus, and comes and goes with its releases.
     Native,
@@ -60,6 +61,7 @@ pub enum Kind {
 /// Where a plugin is in its life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "PluginState")]
 pub enum State {
     /// It waits for an administrator to grant what it asks for, and has never run.
     Waiting,
@@ -84,6 +86,7 @@ impl State {
 /// Why a plugin does not run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "PluginReason")]
 pub enum Reason {
     /// Somebody disabled it.
     Administrator,

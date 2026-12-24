@@ -3775,6 +3775,162 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/plugins/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The plugins of the campus, those it was built with and those installed, by name, a page at a time (query `limit`, `after`) */
+        get: operations["get_plugins_installations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installations/{component}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A plugin with what it was granted, what it keeps and the version that waits */
+        get: operations["get_plugins_installations_component"];
+        put?: never;
+        post?: never;
+        /** Remove a plugin with everything it keeps; the query `confirm` repeats its name */
+        delete: operations["delete_plugins_installations_component"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installations/{component}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Have a plugin run again */
+        put: operations["put_plugins_installations_component_enabled"];
+        post?: never;
+        /** Stop a plugin; its data stays */
+        delete: operations["delete_plugins_installations_component_enabled"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installations/{component}/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The failures of a plugin of the last days, the last one first, a page at a time (query `limit`, `after`) */
+        get: operations["get_plugins_installations_component_failures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installations/{component}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Grant what the version that waits asks for, which installs it or upgrades the plugin */
+        put: operations["put_plugins_installations_component_grant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/installations/{component}/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Turn down the version that waits */
+        delete: operations["delete_plugins_installations_component_waiting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a package: it is checked, and waits until what it asks for is granted */
+        post: operations["post_plugins_packages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/publishers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The publishers whose signature is trusted */
+        get: operations["get_plugins_publishers"];
+        put?: never;
+        /** Trust a publisher */
+        post: operations["post_plugins_publishers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/publishers/{publisher}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Trust a publisher no more; its plugins go on */
+        delete: operations["delete_plugins_publishers_publisher"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/privacy/accounts/{id}/holds": {
         parameters: {
             query?: never;
@@ -5509,6 +5665,17 @@ export type components = {
              */
             job: string;
         };
+        /** @description Something a plugin asks for. */
+        Asked: {
+            /** @description Why it says it needs it, in its own words. */
+            because: string;
+            /** @description The capability, such as `read:courses` or `http:api.example.org`. */
+            capability: string;
+            /** @description Whether the version that runs has it already. */
+            granted: boolean;
+            /** @description How much to think before granting it. */
+            risk: string;
+        };
         /** @description One execution of a job. */
         Attempt: {
             /**
@@ -7025,6 +7192,13 @@ export type components = {
              */
             until: string | null;
         };
+        /** @description The shape of an icon, drawn in one colour that the campus chooses. */
+        Icon: {
+            /** @description Its paths, one after another. */
+            path: string;
+            /** @description The box it is drawn in: four numbers. */
+            view_box: string;
+        };
         /** @description The answer that names what an operation created or found by its identifier: `{ "id": ... }`. */
         IdentifiedGrantId: {
             /**
@@ -7733,6 +7907,24 @@ export type components = {
             /** @description The secret to give to the integration. */
             token: string;
         };
+        /** @description A version that waits for an administrator. */
+        NewVersion: {
+            /** @description Everything it asks for, the riskiest first. */
+            asks: components["schemas"]["Asked"][];
+            /** @description The digest of its package, which whoever grants it repeats: it is that one they looked at. */
+            digest: string;
+            /** @description Whether its publisher signed it. */
+            signed: boolean;
+            /** @description The tables it adds or changes. */
+            tables: string[];
+            /**
+             * Format: date-time
+             * @description When it was uploaded.
+             */
+            uploaded_at: string;
+            /** @description Its version. */
+            version: string;
+        };
         /**
          * @description A part of a package that is left out of an import, since it needs something the installation does not have, such as
          *     a widget or an event of a module that is not installed.
@@ -8120,6 +8312,20 @@ export type components = {
             next: string | null;
         };
         /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfPluginInfo: {
+            /** @description The items of the page. */
+            items: components["schemas"]["PluginInfo"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
+        PageOfRecorded: {
+            /** @description The items of the page. */
+            items: components["schemas"]["Recorded"][];
+            /** @description The cursor of the next page, absent on the last page. */
+            next: string | null;
+        };
+        /** @description One page of a list, with the cursor of the next page when there is one. */
         PageOfRoleMember: {
             /** @description The items of the page. */
             items: components["schemas"]["RoleMember"][];
@@ -8303,6 +8509,112 @@ export type components = {
              */
             y: number;
         };
+        /** @description A plugin of the campus with everything there is to know of it. */
+        PluginDetail: {
+            /** @description What it does by language, as its name. */
+            about: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description How much its tables take, in bytes.
+             */
+            bytes: number;
+            /** @description Its name in the campus, `<type>_<name>`. */
+            component: string;
+            /**
+             * Format: int64
+             * @description How many times it failed in the days its failures are kept.
+             */
+            failures: number;
+            /**
+             * Format: int64
+             * @description How many files it keeps.
+             */
+            files: number;
+            /** @description What the version that runs was granted, the riskiest first. */
+            granted: components["schemas"]["Asked"][];
+            /** @description Where to read about it. */
+            homepage: string | null;
+            /** @description Its icon. */
+            icon: components["schemas"]["Icon"] | null;
+            /** @description Its identifier, the same in every version; none for one built with the campus. */
+            id: string | null;
+            /**
+             * Format: date-time
+             * @description When it was installed.
+             */
+            installed_at: string | null;
+            /** @description How it came. */
+            kind: components["schemas"]["PluginKind"];
+            /** @description Its licence. */
+            license: string;
+            /** @description Its name by language; empty for one built with the campus, whose texts the client has. */
+            name: {
+                [key: string]: string;
+            };
+            /** @description The version that waits. */
+            next: components["schemas"]["NewVersion"] | null;
+            /** @description What this process found wrong when it loaded it, when it could not. */
+            problem: string | null;
+            /** @description Who publishes it; none for one built with the campus. */
+            publisher: string | null;
+            /** @description Why it does not run. */
+            reason: components["schemas"]["PluginReason"] | null;
+            /** @description Whether it has settings of the campus. */
+            settings: boolean;
+            /** @description Whether its publisher signed it; one built with the campus needs no signature. */
+            signed: boolean;
+            /** @description Where it is in its life; one built with the campus is always enabled. */
+            state: components["schemas"]["PluginState"];
+            /** @description Its tables. */
+            tables: string[];
+            /** @description Its type, such as `widget`. */
+            type: string;
+            /** @description Its version; that of the one that waits when none ran yet. */
+            version: string;
+            /** @description The version that waits to take its place. */
+            waiting: string | null;
+        };
+        /** @description A plugin of the campus, as it is listed. */
+        PluginInfo: {
+            /** @description What it does by language, as its name. */
+            about: {
+                [key: string]: string;
+            };
+            /** @description Its name in the campus, `<type>_<name>`. */
+            component: string;
+            /** @description Its icon. */
+            icon: components["schemas"]["Icon"] | null;
+            /** @description How it came. */
+            kind: components["schemas"]["PluginKind"];
+            /** @description Its name by language; empty for one built with the campus, whose texts the client has. */
+            name: {
+                [key: string]: string;
+            };
+            /** @description What this process found wrong when it loaded it, when it could not. */
+            problem: string | null;
+            /** @description Who publishes it; none for one built with the campus. */
+            publisher: string | null;
+            /** @description Why it does not run. */
+            reason: components["schemas"]["PluginReason"] | null;
+            /** @description Whether its publisher signed it; one built with the campus needs no signature. */
+            signed: boolean;
+            /** @description Where it is in its life; one built with the campus is always enabled. */
+            state: components["schemas"]["PluginState"];
+            /** @description Its type, such as `widget`. */
+            type: string;
+            /** @description Its version; that of the one that waits when none ran yet. */
+            version: string;
+            /** @description The version that waits to take its place. */
+            waiting: string | null;
+        };
+        /** @description How a plugin came to the campus. */
+        PluginKind: "native" | "installed";
+        /** @description Why a plugin does not run. */
+        PluginReason: "administrator" | "failures";
+        /** @description Where a plugin is in its life. */
+        PluginState: "waiting" | "disabled" | "enabled";
         /** @description A policy of a campus, as of its latest version. */
         Policy: {
             /**
@@ -8562,6 +8874,23 @@ export type components = {
             /** @description The name people know it by. */
             name: string;
         };
+        /** @description A publisher the campus trusts. */
+        Publisher: {
+            /**
+             * Format: date-time
+             * @description When it was added.
+             */
+            added_at: string;
+            /**
+             * Format: uuid
+             * @description The publisher.
+             */
+            id: string;
+            /** @description Its public key, in base 64. */
+            key: string;
+            /** @description The name its plugins give. */
+            name: string;
+        };
         /** @description The public key of web push. */
         PushKey: {
             /** @description The key, in base64url. */
@@ -8731,6 +9060,27 @@ export type components = {
              * @description The version, for `If-Match`.
              */
             version: number;
+        };
+        /** @description A time a plugin failed. */
+        Recorded: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: string;
+            /** @description What is known of it, for whoever makes the plugin. */
+            detail: string;
+            /** @description What it was doing, such as `widget.render`. */
+            during: string;
+            /**
+             * Format: uuid
+             * @description The failure.
+             */
+            id: string;
+            /** @description Why: `broken`, `computation`, `memory`, `time`, `calls` or `answer`. */
+            kind: string;
+            /** @description Its version then. */
+            version: string;
         };
         /** @description An immutable change to the grade of a person. */
         RecordEntry: {
@@ -22843,6 +23193,410 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Person"][];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_installations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfPluginInfo"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_installations_component: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_plugins_installations_component: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_plugins_installations_component_enabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_plugins_installations_component_enabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_installations_component_failures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfRecorded"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_plugins_installations_component_grant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Everything it asks for. */
+                    capabilities: string[];
+                    /** @description The digest of the package that was looked at. */
+                    digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_plugins_installations_component_waiting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_plugins_packages: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetail"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_plugins_publishers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Publisher"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_plugins_publishers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its public key, in base 64. */
+                    key: string;
+                    /** @description The name its plugins give, such as `org.example`. */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Publisher"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_plugins_publishers_publisher: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                publisher: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
