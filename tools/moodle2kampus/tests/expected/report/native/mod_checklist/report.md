@@ -4,12 +4,13 @@ Checklist.
 
 Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of the type activity. Licence: GPL-3.0-or-later.
 
-**The plugin cannot be used yet. About 60 % of the work is done, and a developer needs between 2 and 3 hours for the rest.**
+**The plugin cannot be used yet. About 62 % of the work is done, and a developer needs between 2 and 3 hours for the rest.**
 
 ### What is ready
 
 - 3 places for its data, joined to the people and the courses they are about
 - 1 permission, with the roles that hold it
+- 1 setting
 - 1 language with its texts
 - The personal data it keeps is given to its owner, and erased, when they ask
 
@@ -20,14 +21,14 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of th
 ### What a developer has to do
 
 - 4 pieces of what the plugin does, to write
-- 9 things to check, listed below
+- 6 things to check, listed below
 
 ## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |
 | Functions to write | 4 | 1 |
-| Things to check | 9 | ½ |
+| Things to check | 6 | ½ |
 
 | Files | How many |
 | --- | ---: |
@@ -51,14 +52,18 @@ Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of th
 
 - [ ] `db/access.php`: Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them.
 - [ ] `db/install.xml`: Each row of checklist names its course module now, and goes with it: before, the course module named the row. Whoever brings data gives each row the course module whose instance it was.
-- [ ] `db/install.xml`: tick names people in account_id and the plugin did not say it: it is exported and erased with the rest.
-- [ ] `db/install.xml:7`: checklist.course has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null.
-- [ ] `db/install.xml:10`: checklist.introformat is left out: checklist.intro is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
-- [ ] `db/install.xml:20`: checklist_entry.checklist has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null.
-- [ ] `db/install.xml:32`: checklist_tick.entryid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_tick} t left join {checklist_entry} r on r.id = t.entryid where r.id is null.
-- [ ] `db/install.xml:33`: checklist_tick.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {checklist_tick} t left join {user} r on r.id = t.userid where r.id is null.
+- [ ] `db/install.xml`: These name people and the plugin did not say it: they are exported and erased with the rest.
+  - tick: account_id
+- [ ] `db/install.xml`: These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.
+  - line 7: checklist.course: select t.id from {checklist} t left join {course} r on r.id = t.course where r.id is null
+  - line 20: checklist_entry.checklist: select t.id from {checklist_entry} t left join {checklist} r on r.id = t.checklist where r.id is null
+  - line 32: checklist_tick.entryid: select t.id from {checklist_tick} t left join {checklist_entry} r on r.id = t.entryid where r.id is null
+  - line 33: checklist_tick.userid: select t.id from {checklist_tick} t left join {user} r on r.id = t.userid where r.id is null
+- [ ] `db/install.xml`: These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
+  - line 10: checklist.introformat
 - [ ] `db/install.xml`: The rows of tick are taken as what people did: they stay out of a copy and go away when the course module starts again. Those of checklist, entry are taken as what teachers prepared, and go with every copy. If one is the other, change it in `src/db/kept.rs`.
 
 ## Left out
 
-- `db/access.php:11`: mod/checklist:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+- `db/access.php`: These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+  - line 11: mod/checklist:addinstance

@@ -650,6 +650,24 @@
       "caller": {
         "called_by": "operation",
         "name": "get_items"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": true,
+        "takes": [
+          {
+            "name": "asked",
+            "ty": "&messages::GetItems"
+          }
+        ],
+        "answers": "Vec<messages::GetItemsAnswerEntry>",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`not_found` for an unknown course",
+          "`permission_denied` without the permission `view`"
+        ]
       }
     },
     {
@@ -662,6 +680,27 @@
       "caller": {
         "called_by": "operation",
         "name": "lend"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": true,
+        "takes": [
+          {
+            "name": "asked",
+            "ty": "&messages::Lend"
+          }
+        ],
+        "answers": "messages::LendAnswer",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`conflict` (`local_loans.notenrolled`) when the plugin refuses it",
+          "`not_found` (`local_loans.item_missing`) when it is not there",
+          "`not_found` for an unknown course",
+          "`permission_denied` without the permission `manage`",
+          "`unauthenticated` for somebody who is not signed in"
+        ]
       }
     },
     {
@@ -674,6 +713,16 @@
       "caller": {
         "called_by": "job",
         "name": "send_reminders"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "()",
+        "awaits": true,
+        "fails": true,
+        "errors": []
       }
     },
     {
@@ -685,6 +734,490 @@
       "summary": "Whoever leaves a course gives back what they borrowed there",
       "caller": {
         "called_by": "listener"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "event",
+            "ty": "&Event"
+          }
+        ],
+        "answers": "()",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`internal` for an event without what it should carry"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\manager::get_item",
+      "file": "classes/manager.php",
+      "line": 37,
+      "module": "manager",
+      "name": "get_item",
+      "summary": "Something a course lends",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "item_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "ItemRow",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`not_found` (`local_loans.item_missing`) when it is not there"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\manager::get_items",
+      "file": "classes/manager.php",
+      "line": 48,
+      "module": "manager",
+      "name": "manager_get_items",
+      "summary": "The things a course lends, by name",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "course_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "Vec<ItemRow>",
+        "awaits": true,
+        "fails": true,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::add_item",
+      "file": "classes/manager.php",
+      "line": 62,
+      "module": "manager",
+      "name": "add_item",
+      "summary": "Adds something a course lends",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": true,
+        "takes": [
+          {
+            "name": "course_id",
+            "ty": "Uuid"
+          },
+          {
+            "name": "code",
+            "ty": "&str"
+          },
+          {
+            "name": "name",
+            "ty": "&str"
+          },
+          {
+            "name": "quantity",
+            "ty": "i64"
+          }
+        ],
+        "answers": "Uuid",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`not_found` for an unknown course",
+          "`permission_denied` without the permission `manage`",
+          "`unauthenticated` for somebody who is not signed in"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\manager::has_loan",
+      "file": "classes/manager.php",
+      "line": 84,
+      "module": "manager",
+      "name": "has_loan",
+      "summary": "Whether somebody still has something",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "item_id",
+            "ty": "Uuid"
+          },
+          {
+            "name": "account_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "bool",
+        "awaits": true,
+        "fails": true,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::count_loans",
+      "file": "classes/manager.php",
+      "line": 95,
+      "module": "manager",
+      "name": "count_loans",
+      "summary": "How many loans something has had",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "item_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "i64",
+        "awaits": true,
+        "fails": true,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::take_back",
+      "file": "classes/manager.php",
+      "line": 105,
+      "module": "manager",
+      "name": "take_back",
+      "summary": "Notes that something came back",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "loan_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "()",
+        "awaits": true,
+        "fails": true,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::delete_item",
+      "file": "classes/manager.php",
+      "line": 115,
+      "module": "manager",
+      "name": "delete_item",
+      "summary": "Stops lending something, and forgets its loans",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "item_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "()",
+        "awaits": true,
+        "fails": true,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::can_manage",
+      "file": "classes/manager.php",
+      "line": 127,
+      "module": "manager",
+      "name": "can_manage",
+      "summary": "Whether whoever asks may lend the things of a course",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": true,
+        "takes": [
+          {
+            "name": "course_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "bool",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`not_found` for an unknown course"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\manager::states",
+      "file": "classes/manager.php",
+      "line": 136,
+      "module": "manager",
+      "name": "states",
+      "summary": "The names of the states of a loan",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "Value",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 137,
+        "why": "it gives a record that has no type",
+        "left": [
+          "Answers a record with `lent`, `overdue`, `returned`"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\manager::state",
+      "file": "classes/manager.php",
+      "line": 148,
+      "module": "manager",
+      "name": "state",
+      "summary": "The state of a loan at a moment",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": false,
+        "actor": false,
+        "takes": [
+          {
+            "name": "returned_at",
+            "ty": "Option<Timestamp>"
+          },
+          {
+            "name": "due_at",
+            "ty": "Timestamp"
+          },
+          {
+            "name": "now",
+            "ty": "Timestamp"
+          }
+        ],
+        "answers": "String",
+        "awaits": false,
+        "fails": false,
+        "errors": []
+      }
+    },
+    {
+      "source": "local_loans\\manager::overdue",
+      "file": "classes/manager.php",
+      "line": 161,
+      "module": "manager",
+      "name": "overdue",
+      "summary": "What a person has borrowed too long, with the name of each thing",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "account_id",
+            "ty": "Uuid"
+          }
+        ],
+        "answers": "Value",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 168,
+        "why": "it asks the database with a statement of its own",
+        "left": [
+          "Asks the database with a statement of its own",
+          "Answers what that gives"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\observer::course_viewed",
+      "file": "classes/observer.php",
+      "line": 43,
+      "module": "observer",
+      "name": "course_viewed",
+      "summary": "Counts who looks",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [
+          {
+            "name": "event_given",
+            "ty": "&Value"
+          }
+        ],
+        "answers": "()",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 44,
+        "why": "what `event` holds is not known here",
+        "left": [
+          "Uses `cache::make`, which is the cache of the process in Kampus",
+          "Uses `delete` of what it got"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\period::get_days",
+      "file": "classes/period.php",
+      "line": 44,
+      "module": "period",
+      "name": "get_days",
+      "summary": "The days it lasts",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "Value",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 45,
+        "why": "it uses `days`, which its object keeps",
+        "left": [
+          "Answers `days` of what it has"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\period::get_name",
+      "file": "classes/period.php",
+      "line": 53,
+      "module": "period",
+      "name": "get_name",
+      "summary": "What it is called",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "String",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 54,
+        "why": "it uses `name`, which its object keeps",
+        "left": [
+          "Answers `name` of what it has"
+        ]
+      }
+    },
+    {
+      "source": "local_loans\\period::is_long",
+      "file": "classes/period.php",
+      "line": 62,
+      "module": "period",
+      "name": "is_long",
+      "summary": "Whether it is longer than a week",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "waiting",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "bool",
+        "awaits": true,
+        "fails": true,
+        "errors": [
+          "`unavailable` (`local_loans.not_written`) until somebody writes it"
+        ],
+        "line": 63,
+        "why": "it uses `days`, which its object keeps",
+        "left": [
+          "Answers whether a condition holds"
+        ]
+      }
+    },
+    {
+      "source": "local_loans_days",
+      "file": "lib.php",
+      "line": 35,
+      "module": "library",
+      "name": "days",
+      "summary": "How many days something is lent for",
+      "caller": {
+        "called_by": "plugin"
+      },
+      "logic": {
+        "state": "written",
+        "receiver": true,
+        "actor": false,
+        "takes": [],
+        "answers": "i64",
+        "awaits": true,
+        "fails": true,
+        "errors": []
       }
     }
   ],
@@ -943,67 +1476,109 @@
       "state": "left",
       "file": "db/events.php",
       "line": 23,
-      "text": "Nothing publishes core\\event\\course_viewed. Looking is not an event; progress knows who opened an activity."
+      "text": "Nothing publishes these.",
+      "list": [
+        {
+          "line": 23,
+          "text": "core\\event\\course_viewed: Looking is not an event; progress knows who opened an activity."
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 0,
-      "text": "item names people in modified_by and the plugin did not say it: it is exported and erased with the rest."
+      "text": "These name people and the plugin did not say it: they are exported and erased with the rest.",
+      "list": [
+        {
+          "line": 0,
+          "text": "item: modified_by"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
-      "line": 7,
-      "text": "local_loans_loan.itemid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 8,
-      "text": "local_loans_loan.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null."
+      "line": 0,
+      "text": "These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.",
+      "list": [
+        {
+          "line": 7,
+          "text": "local_loans_loan.itemid: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null"
+        },
+        {
+          "line": 8,
+          "text": "local_loans_loan.userid: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null"
+        },
+        {
+          "line": 27,
+          "text": "local_loans_item.courseid: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null"
+        },
+        {
+          "line": 35,
+          "text": "local_loans_item.usermodified: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 12,
-      "text": "local_loans_loan.timedue was 0 when it had no value, and is empty now: compare it as such."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 27,
-      "text": "local_loans_item.courseid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null."
+      "text": "These were 0 when there was no instant, and are empty now: compare them as such.",
+      "list": [
+        {
+          "line": 12,
+          "text": "local_loans_loan.timedue"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 31,
-      "text": "local_loans_item.descriptionformat is left out: local_loans_item.description is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought."
+      "text": "These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.",
+      "list": [
+        {
+          "line": 31,
+          "text": "local_loans_item.descriptionformat"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 34,
-      "text": "local_loans_item.visible is yes or no now; if it took more values than 0 and 1, make it a number again."
+      "text": "These are yes or no now; make a number again any that took more values than 0 and 1.",
+      "list": [
+        {
+          "line": 34,
+          "text": "local_loans_item.visible"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/install.xml",
       "line": 35,
-      "text": "local_loans_item.usermodified was 0 when it named nothing, and is empty now."
-    },
-    {
-      "state": "check",
-      "file": "db/install.xml",
-      "line": 35,
-      "text": "local_loans_item.usermodified has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0."
+      "text": "These had a number when they named nothing, and are empty now.",
+      "list": [
+        {
+          "line": 35,
+          "text": "local_loans_item.usermodified (0)"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/messages.php",
       "line": 19,
-      "text": "overdue was offered to whoever holds local/loans:view; a notification goes to whom the plugin sends it."
+      "text": "These were offered to whoever holds a permission; a notification goes to whom the plugin sends it.",
+      "list": [
+        {
+          "line": 19,
+          "text": "overdue: local/loans:view"
+        }
+      ]
     },
     {
       "state": "check",
@@ -1015,13 +1590,25 @@
       "state": "check",
       "file": "db/tasks.php",
       "line": 19,
-      "text": "local_loans\\task\\send_reminders ran at a time chosen at random; it runs by 28 7 * * 1-5."
+      "text": "These ran at a time chosen at random, and have one now.",
+      "list": [
+        {
+          "line": 19,
+          "text": "local_loans\\task\\send_reminders: 28 7 * * 1-5"
+        }
+      ]
     },
     {
       "state": "check",
       "file": "db/tasks.php",
       "line": 19,
-      "text": "local_loans\\task\\send_reminders runs by 28 7 * * 1-5 in UTC, and not in the time zone of the server."
+      "text": "These run in UTC, and not in the time zone of the server.",
+      "list": [
+        {
+          "line": 19,
+          "text": "local_loans\\task\\send_reminders: 28 7 * * 1-5"
+        }
+      ]
     },
     {
       "state": "check",
@@ -1063,7 +1650,13 @@
       "state": "check",
       "file": "templates/actions.mustache",
       "line": 0,
-      "text": "help was written as HTML: it has to be rich text the server cleaned, or a view of its own."
+      "text": "These were written as HTML: they have to be rich text the server cleaned, or a view of their own.",
+      "list": [
+        {
+          "line": 0,
+          "text": "help"
+        }
+      ]
     },
     {
       "state": "do",

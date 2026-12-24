@@ -74,7 +74,7 @@ pub(super) fn write(model: &Model, options: &Options) -> Written {
     manifest.widget();
     manifest.migrations();
     manifest.left_out();
-    written.notes = manifest.notes;
+    written.notes = Note::gathered(manifest.notes);
     written
         .plugin
         .add("kampus-plugin.toml", manifest.text.trim_end().to_owned() + "\n");
@@ -126,6 +126,12 @@ impl Manifest<'_> {
     /// Says something about the manifest.
     fn tell(&mut self, text: impl Into<String>) {
         self.notes.push(Note::to_do("kampus-plugin.toml", 0, text.into()));
+    }
+
+    /// Says of something what is true of others as well.
+    fn tell_of(&mut self, text: &str, thing: impl Into<String>) {
+        self.notes
+            .push(Note::to_do("kampus-plugin.toml", 0, text).of(thing));
     }
 
     /// Who the plugin is.
@@ -221,11 +227,11 @@ impl Manifest<'_> {
             );
             self.line(&text);
             if permission.roles.iter().any(|(_, value)| *value != "Allow") {
-                self.tell(format!(
-                    "The permission {} was denied to a role: an installed plugin only says who holds it, so whoever \
-                     manages the campus denies it.",
-                    permission.name
-                ));
+                self.tell_of(
+                    "These permissions were denied to a role: an installed plugin only says who holds them, so whoever manages the \
+                     campus denies them.",
+                    permission.name.clone(),
+                );
             }
         }
     }
@@ -295,7 +301,7 @@ impl Manifest<'_> {
         for field in &shown.fields {
             let text = matches!(
                 field.kind,
-                SettingKind::Text { .. } | SettingKind::RichText { .. }
+                SettingKind::Text { .. } | SettingKind::RichText { .. } | SettingKind::Content { .. }
             );
             self.line(&format!(
                 "[[widget.settings]]\n{}translatable = {text}\n",
@@ -411,26 +417,28 @@ impl Manifest<'_> {
                 (Some("activities"), "course_module") => "course_module",
                 (Some("access"), "scope") => "scope",
                 (Some(module), table) => {
-                    self.tell(format!(
-                        "{whole} refers to {module}.{table}, which an installed plugin cannot refer to: it keeps the \
-                         identifier alone, and has to forget it when what it names goes."
-                    ));
+                    self.tell_of(
+                        "These refer to what an installed plugin cannot refer to: they keep the identifier alone, and have to \
+                         forget it when what it names goes.",
+                        format!("{whole}: {module}.{table}"),
+                    );
                     "uuid"
                 }
                 (None, table) => {
                     if self.made.iter().any(|made| made == table) {
                         own = Some(table.to_owned());
                     } else {
-                        self.tell(format!(
-                            "{whole} refers to {table}, which is not there before it, and an installed plugin only refers to a table \
-                             that is already there: the component checks what it names."
-                        ));
+                        self.tell_of(
+                            "These refer to a table that is not there before them, and an installed plugin only refers to one \
+                             that is: the component checks what they name.",
+                            format!("{whole}: {table}"),
+                        );
                     }
                     if !reference.cascade {
-                        self.tell(format!(
-                            "The rows of {table} take with them those of {whole}: the plugin only forgot them, and an \
-                             installed one cannot say so."
-                        ));
+                        self.tell_of(
+                            "These rows go with what they name: the plugin only forgot it, and an installed one cannot say so.",
+                            format!("{whole}: {table}"),
+                        );
                     }
                     "uuid"
                 }
@@ -440,18 +448,20 @@ impl Manifest<'_> {
             (None, ColumnKind::Integer { .. }) => "integer",
             (None, ColumnKind::Decimal { scale, .. }) => {
                 if *scale > 4 {
-                    self.tell(format!(
-                        "{whole} had {scale} decimals, and an installed plugin keeps four."
-                    ));
+                    self.tell_of(
+                        "These had more decimals than the four an installed plugin keeps.",
+                        format!("{whole}: {scale}"),
+                    );
                 }
                 "decimal"
             }
             (None, ColumnKind::Boolean) => "boolean",
             (None, ColumnKind::Timestamp) => "timestamp",
             (None, ColumnKind::Bytes) => {
-                self.tell(format!(
-                    "{whole} keeps bytes, which an installed plugin keeps as a file: it is left out."
-                ));
+                self.tell_of(
+                    "These keep bytes, which an installed plugin keeps as a file: they are left out.",
+                    whole,
+                );
                 return None;
             }
         };
@@ -464,6 +474,15 @@ impl Manifest<'_> {
         if column.nullable {
             parts.push("optional = true".to_owned());
         }
+        parts.extend(self.default_of(column, &whole));
+        if let Some(own) = own {
+            parts.push(format!("references = {}", quoted(&own)));
+        }
+        Some(format!("{{ {} }}", parts.join(", ")))
+    }
+
+    /// The default of a column, when a manifest has a way to say it.
+    fn default_of(&mut self, column: &Column, whole: &str) -> Option<String> {
         let fits = match &column.kind {
             ColumnKind::Boolean => matches!(column.default, Some(ColumnDefault::Bool(_))),
             ColumnKind::Integer { .. } => matches!(column.default, Some(ColumnDefault::Int(_))),
@@ -473,24 +492,26 @@ impl Manifest<'_> {
             _ => matches!(column.default, Some(ColumnDefault::Now)),
         };
         match &column.default {
-            None => {}
+            None => None,
             Some(ColumnDefault::Bool(_) | ColumnDefault::Int(_) | ColumnDefault::Text(_)) if !fits => {
-                self.tell(format!(
-                    "{whole} had a value by itself, which an installed plugin only gives to texts, whole numbers and what \
-                     is yes or no: the component gives it when it writes a row."
-                ));
+                self.tell_of(
+                    "These had a value by themselves, which an installed plugin only gives to texts, whole numbers and what is \
+                     yes or no: the component gives it when it writes a row.",
+                    whole.to_owned(),
+                );
+                None
             }
-            Some(ColumnDefault::Bool(value)) => parts.push(format!("default = {value}")),
-            Some(ColumnDefault::Int(value)) => parts.push(format!("default = {value}")),
-            Some(ColumnDefault::Text(value)) => parts.push(format!("default = {}", quoted(value))),
-            Some(ColumnDefault::Now) => self.tell(format!(
-                "{whole} took the present instant by itself: the component gives it when it writes a row."
-            )),
+            Some(ColumnDefault::Bool(value)) => Some(format!("default = {value}")),
+            Some(ColumnDefault::Int(value)) => Some(format!("default = {value}")),
+            Some(ColumnDefault::Text(value)) => Some(format!("default = {}", quoted(value))),
+            Some(ColumnDefault::Now) => {
+                self.tell_of(
+                "These took the present instant by themselves: the component gives it when it writes a row.",
+                whole.to_owned(),
+                );
+                None
+            }
         }
-        if let Some(own) = own {
-            parts.push(format!("references = {}", quoted(&own)));
-        }
-        Some(format!("{{ {} }}", parts.join(", ")))
     }
 
     /// What an installed plugin cannot declare.
@@ -558,7 +579,7 @@ fn setting_lines(setting: &Setting) -> String {
             list(options),
             quoted(default)
         ),
-        SettingKind::Integer { min, max, default } => {
+        SettingKind::Integer { min, max, default } | SettingKind::Decimal { min, max, default } => {
             format!("type = \"integer\"\nmin = {min}\nmax = {max}\ndefault = {default}\n")
         }
         SettingKind::Text { max, default } => {
@@ -568,7 +589,10 @@ fn setting_lines(setting: &Setting) -> String {
                 quoted(default)
             )
         }
-        SettingKind::RichText { max } => format!("type = \"rich_text\"\nmax = {}\n", max.min(&100_000)),
+        SettingKind::Instant => "type = \"text\"\nmax = 40\ndefault = \"\"\n".to_owned(),
+        SettingKind::RichText { max } | SettingKind::Content { max } => {
+            format!("type = \"rich_text\"\nmax = {}\n", max.min(&100_000))
+        }
     };
     format!("name = {}\n{kind}", quoted(&setting.name))
 }

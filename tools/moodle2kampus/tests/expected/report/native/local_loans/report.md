@@ -4,7 +4,7 @@ Lends the things of a course and takes them back.
 
 Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin of the type local. Licence: GPL-3.0-or-later.
 
-**The plugin cannot be used yet. About 31 % of the work is done, and a developer needs between 9 and 18 hours for the rest.**
+**The plugin cannot be used yet. About 59 % of the work is done, and a developer needs between 5 and 10 hours for the rest.**
 
 ### What is ready
 
@@ -24,28 +24,29 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 
 ### What a developer has to do
 
-- 27 pieces of what the plugin does, to write
+- 8 pieces of what the plugin does, to write
 - 2 pages and scripts, to make again as screens of Kampus
 - 1 file of tests, to write again
 - 4 things to do, listed below
-- 20 things to check, listed below
+- 17 things to check, listed below
 
 ## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |
-| Functions to write | 27 | 7½ |
+| Functions to write | 8 | 1½ |
+| Things to check | 17 | 1½ |
 | Things to do | 4 | 1½ |
-| Things to check | 20 | 1½ |
 | Pages and scripts | 2 | 1 |
 | Decisions about what the platform did | 2 | ½ |
+| Written functions to read | 14 | ½ |
 | Tests to write again | 1 | ½ |
 
 | Files | How many |
 | --- | ---: |
-| To write | 11 |
-| Partly converted | 4 |
-| To check | 9 |
+| To write | 5 |
+| Partly converted | 7 |
+| To check | 12 |
 | Converted | 3 |
 | Not needed | 3 |
 
@@ -67,31 +68,47 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 
 | It was | It is | State |
 | --- | --- | --- |
-| `local_loans\external\get_items::execute` (`classes/external/get_items.php:46`) | `get_items` in `src/service/operations.rs` | to write |
-| `local_loans\external\lend::execute` (`classes/external/lend.php:48`) | `lend` in `src/service/operations.rs` | to write |
-| `local_loans\task\send_reminders::execute` (`classes/task/send_reminders.php:34`) | `send_reminders` in `src/service/jobs.rs` | to write |
-| `local_loans\observer::enrolment_deleted` (`classes/observer.php:27`) | `enrolment_deleted` in `src/service/listeners.rs` | to write |
+| `local_loans\external\get_items::execute` (`classes/external/get_items.php:46`) | `get_items` in `src/service/operations.rs` | written |
+| `local_loans\external\lend::execute` (`classes/external/lend.php:48`) | `lend` in `src/service/operations.rs` | written |
+| `local_loans\task\send_reminders::execute` (`classes/task/send_reminders.php:34`) | `send_reminders` in `src/service/jobs.rs` | written |
+| `local_loans\observer::enrolment_deleted` (`classes/observer.php:27`) | `enrolment_deleted` in `src/service/listeners.rs` | written |
+| `local_loans\manager::get_item` (`classes/manager.php:37`) | `get_item` in `src/service/manager.rs` | written |
+| `local_loans\manager::get_items` (`classes/manager.php:48`) | `manager_get_items` in `src/service/manager.rs` | written |
+| `local_loans\manager::add_item` (`classes/manager.php:62`) | `add_item` in `src/service/manager.rs` | written |
+| `local_loans\manager::has_loan` (`classes/manager.php:84`) | `has_loan` in `src/service/manager.rs` | written |
+| `local_loans\manager::count_loans` (`classes/manager.php:95`) | `count_loans` in `src/service/manager.rs` | written |
+| `local_loans\manager::take_back` (`classes/manager.php:105`) | `take_back` in `src/service/manager.rs` | written |
+| `local_loans\manager::delete_item` (`classes/manager.php:115`) | `delete_item` in `src/service/manager.rs` | written |
+| `local_loans\manager::can_manage` (`classes/manager.php:127`) | `can_manage` in `src/service/manager.rs` | written |
+| `local_loans\manager::states` (`classes/manager.php:136`) | `states` in `src/service/manager.rs` | to write: it gives a record that has no type |
+| `local_loans\manager::state` (`classes/manager.php:148`) | `state` in `src/service/manager.rs` | written |
+| `local_loans\manager::overdue` (`classes/manager.php:161`) | `overdue` in `src/service/manager.rs` | to write: it asks the database with a statement of its own |
+| `local_loans\observer::course_viewed` (`classes/observer.php:43`) | `course_viewed` in `src/service/observer.rs` | to write: what `event` holds is not known here |
+| `local_loans\period::get_days` (`classes/period.php:44`) | `get_days` in `src/service/period.rs` | to write: it uses `days`, which its object keeps |
+| `local_loans\period::get_name` (`classes/period.php:53`) | `get_name` in `src/service/period.rs` | to write: it uses `name`, which its object keeps |
+| `local_loans\period::is_long` (`classes/period.php:62`) | `is_long` in `src/service/period.rs` | to write: it uses `days`, which its object keeps |
+| `local_loans_days` (`lib.php:35`) | `days` in `src/service/library.rs` | written |
 
 ## Files
 
 | File | State | Now in | What to know |
 | --- | --- | --- | --- |
 | `amd/src/items.js` | To write |  | A script of the browser: a component does it, with its own state. |
-| `classes/external/get_items.php` | To write | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What an operation does: its types are written and its functions wait. |
-| `classes/external/lend.php` | To write | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What an operation does: its types are written and its functions wait. |
-| `classes/manager.php` | To write |  | The logic of the plugin. |
-| `classes/observer.php` | To write | `src/service/listeners.rs` | The logic of the plugin. |
-| `classes/period.php` | To write |  | The logic of the plugin. |
-| `classes/task/send_reminders.php` | To write | `src/jobs/mod.rs`, `src/service/jobs.rs` | What a job does: its functions are declared and wait to be written. |
+| `classes/period.php` | To write | `src/service/period.rs` | The logic of the plugin. |
 | `index.php` | To write |  | A page: a view of the client takes its place, with the data of an operation. |
-| `lib.php` | To write |  | The logic of the plugin. |
 | `pix/icon.svg` | To write |  | A picture or a resource: use an icon of the design system, or bring it. |
 | `tests/manager_test.php` | To write |  | A test: write what it proves against the converted plugin. |
+| `classes/manager.php` | Partly converted | `src/service/manager.rs` | 9 of its 11 functions are written. |
+| `classes/observer.php` | Partly converted | `src/service/listeners.rs`, `src/service/observer.rs` | 1 of its 2 functions are written. |
 | `db/upgrade.php` | Partly converted | `src/db/steps.rs` | The changes of its tables, inside the first upgrade step or after it. Something is left to do. |
 | `lang/es/local_loans.php` | Partly converted | `web/strings/es.json` | Its texts. Something is left to do. |
+| `lib.php` | Partly converted | `src/service/library.rs` | 1 of its 2 functions are written. |
 | `settings.php` | Partly converted | `src/settings/campus.rs` | Its settings. Something is left to do. |
 | `templates/items.mustache` | Partly converted | `views/Items.tsx` | A view. Something is left to do. |
+| `classes/external/get_items.php` | To check | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What it did is written: read it before anybody uses it. |
+| `classes/external/lend.php` | To check | `src/http/mod.rs`, `src/model/messages.rs`, `src/service/operations.rs` | What it did is written: read it before anybody uses it. |
 | `classes/privacy/provider.php` | To check | `src/privacy/mod.rs` | What is exported and erased of each person. Something is to be checked. |
+| `classes/task/send_reminders.php` | To check | `src/jobs/mod.rs`, `src/service/jobs.rs` | What it did is written: read it before anybody uses it. |
 | `db/access.php` | To check | `src/permissions/mod.rs`, `src/permissions/templates.rs` | Its permissions, with the roles that hold them. Something is to be checked. |
 | `db/events.php` | To check | `src/observers/mod.rs` | Its listeners. Something is to be checked. |
 | `db/install.xml` | To check | `src/db/steps.rs` | Its tables, with their foreign keys. Something is to be checked. |
@@ -112,24 +129,35 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 - [ ] `classes/privacy/provider.php:34`: People are exported and erased by the tables that name them. If the plugin exported or erased anything else, such as files, add it to `src/privacy`.
 - [ ] `db/access.php`: Whoever administers the platform or a campus holds every permission by its role, and not because nothing is asked of them.
 - [ ] `db/events.php`: Listeners run after the change is kept, in the background and perhaps more than once: what they do twice has to be the same as once.
-- [ ] `db/install.xml`: item names people in modified_by and the plugin did not say it: it is exported and erased with the rest.
-- [ ] `db/install.xml:7`: local_loans_loan.itemid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null.
-- [ ] `db/install.xml:8`: local_loans_loan.userid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null.
-- [ ] `db/install.xml:12`: local_loans_loan.timedue was 0 when it had no value, and is empty now: compare it as such.
-- [ ] `db/install.xml:27`: local_loans_item.courseid has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null.
-- [ ] `db/install.xml:31`: local_loans_item.descriptionformat is left out: local_loans_item.description is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
-- [ ] `db/install.xml:34`: local_loans_item.visible is yes or no now; if it took more values than 0 and 1, make it a number again.
-- [ ] `db/install.xml:35`: local_loans_item.usermodified was 0 when it named nothing, and is empty now.
-- [ ] `db/install.xml:35`: local_loans_item.usermodified has a foreign key now, and no row may name what is not there. Before bringing data, this lists those that do: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0.
-- [ ] `db/messages.php:19`: overdue was offered to whoever holds local/loans:view; a notification goes to whom the plugin sends it.
+- [ ] `db/install.xml`: These name people and the plugin did not say it: they are exported and erased with the rest.
+  - item: modified_by
+- [ ] `db/install.xml`: These have a foreign key now, and no row may name what is not there. Before bringing data, each query lists the rows that do.
+  - line 7: local_loans_loan.itemid: select t.id from {local_loans_loan} t left join {local_loans_item} r on r.id = t.itemid where r.id is null
+  - line 8: local_loans_loan.userid: select t.id from {local_loans_loan} t left join {user} r on r.id = t.userid where r.id is null
+  - line 27: local_loans_item.courseid: select t.id from {local_loans_item} t left join {course} r on r.id = t.courseid where r.id is null
+  - line 35: local_loans_item.usermodified: select t.id from {local_loans_item} t left join {user} r on r.id = t.usermodified where r.id is null and t.usermodified <> 0
+- [ ] `db/install.xml`: These were 0 when there was no instant, and are empty now: compare them as such.
+  - line 12: local_loans_loan.timedue
+- [ ] `db/install.xml`: These said the format of a text and are left out: a text is kept as HTML, the one format of rich text, and what was written in another one is turned into it when it is brought.
+  - line 31: local_loans_item.descriptionformat
+- [ ] `db/install.xml`: These are yes or no now; make a number again any that took more values than 0 and 1.
+  - line 34: local_loans_item.visible
+- [ ] `db/install.xml`: These had a number when they named nothing, and are empty now.
+  - line 35: local_loans_item.usermodified (0)
+- [ ] `db/messages.php`: These were offered to whoever holds a permission; a notification goes to whom the plugin sends it.
+  - line 19: overdue: local/loans:view
 - [ ] `db/services.php:36`: The service "Register of loans" was a list of functions with its own tokens: an account of a service has a token with the permissions it needs.
-- [ ] `db/tasks.php:19`: local_loans\task\send_reminders ran at a time chosen at random; it runs by 28 7 * * 1-5.
-- [ ] `db/tasks.php:19`: local_loans\task\send_reminders runs by 28 7 * * 1-5 in UTC, and not in the time zone of the server.
+- [ ] `db/tasks.php`: These ran at a time chosen at random, and have one now.
+  - line 19: local_loans\task\send_reminders: 28 7 * * 1-5
+- [ ] `db/tasks.php`: These run in UTC, and not in the time zone of the server.
+  - line 19: local_loans\task\send_reminders: 28 7 * * 1-5
 - [ ] `db/upgrade.php:27`: The first upgrade step has the tables as they are now, with what these versions changed: 2026030200, 2026050100.
 - [ ] `lang/en/local_loans.php`: These texts had HTML, which is taken out: overduebody.
 - [ ] `settings.php`: The settings are set for the platform and for each campus; add a level to a setting when a category or a course may have its own value.
-- [ ] `templates/actions.mustache`: help was written as HTML: it has to be rich text the server cleaned, or a view of its own.
+- [ ] `templates/actions.mustache`: These were written as HTML: they have to be rich text the server cleaned, or a view of their own.
+  - help
 
 ## Left out
 
-- `db/events.php:23`: Nothing publishes core\event\course_viewed. Looking is not an event; progress knows who opened an activity.
+- `db/events.php`: Nothing publishes these.
+  - line 23: core\event\course_viewed: Looking is not an event; progress knows who opened an activity.

@@ -37,7 +37,7 @@
 use serde::Serialize;
 
 use crate::analysis::{Analysis, FileReport, Role};
-use crate::model::{Model, NoteState, name};
+use crate::model::{LogicState, Model, NoteState, name};
 use crate::write::{Form, Written};
 
 /// How far a file is.
@@ -150,7 +150,28 @@ fn state(file: &FileReport, analysis: &Analysis, model: &Model, written: &Writte
             .filter(|c| c.file == file.path)
             .map(|c| c.methods.len())
             .sum::<usize>();
+    let pieces = |state: Option<LogicState>| {
+        model
+            .pieces
+            .iter()
+            .filter(|p| {
+                form == Form::Native && p.file == file.path && state.is_none_or(|s| p.logic.state == s)
+            })
+            .count()
+    };
+    let declared = matches!(file.role, Role::External | Role::Task)
+        .then(|| functions.saturating_sub(pieces(None)))
+        .unwrap_or_default();
+    let written = pieces(Some(LogicState::Written));
     let (state, about) = match base {
+        Progress::Left if written > 0 && written + declared >= functions => (
+            Progress::ToCheck,
+            "What it did is written: read it before anybody uses it.".to_owned(),
+        ),
+        Progress::Left if written > 0 || pieces(Some(LogicState::Partly)) > 0 => (
+            Progress::Partly,
+            format!("{written} of its {} functions are written.", functions - declared),
+        ),
         Progress::Left if functions == 0 && holds_code(file.role) && file.role != Role::Page => (
             Progress::NotNeeded,
             "It has no function: what it declares went with the rest.".to_owned(),

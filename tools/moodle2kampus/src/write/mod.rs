@@ -44,7 +44,7 @@
 mod installable;
 mod native;
 mod notice;
-mod text;
+pub(crate) mod text;
 mod web;
 
 use std::collections::BTreeMap;

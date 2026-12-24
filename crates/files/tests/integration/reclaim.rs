@@ -223,6 +223,7 @@ async fn many_files_are_attached_and_copied_together_or_not_at_all() {
     let mut tx = w.db.begin().await.unwrap();
     let none = w.files.attach_among_in(&mut tx, &[], "testing.docs", None).await;
     assert!(none.unwrap().is_empty());
+    tx.rollback().await.unwrap();
     w.drop().await;
 }
 

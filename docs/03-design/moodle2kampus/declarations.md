@@ -24,7 +24,8 @@ What a plugin declares is translated whole by [moodle2kampus](./README.md), with
 | `db/messages.php` | Types of notification, with the channels that were on | |
 | `db/caches.php` | Places in the cache of the process | One that was of a person or of a request asks for its keys |
 | The provider of privacy | What is exported and erased of each person | Every table that names a person is, said or not |
-| The form of a block, an activity or a format | The settings of the widget, the activity or the outline | |
+| The form of a block, an activity or a format | The settings of the widget, the activity or the outline | In an activity, a date is an instant, an editor and its introduction are content with files, and its dates and limits have the names the core reads (`opens_at`, `due_at`, `cutoff_at`, `closes_at`, `time_limit_seconds`, `attempts`). What has one of those names and another kind of value is called `<name>_value` |
+| What an activity says it supports | The features of its type, and its grade in `grades` | The highest grade is the setting `grade` and the one that passes `grade_pass`. It has exceptions when a date or a limit can be moved |
 | `templates/*` | Views | [Views](#views) |
 
 ## Tables

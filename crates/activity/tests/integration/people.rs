@@ -35,11 +35,14 @@
 //! The paged list of the people of an activity: those who are to take part and those who did, for whoever may look at
 //! them.
 
+use std::collections::BTreeMap;
+
 use kampus_access::{Actor, PrincipalId};
-use kampus_activities::{Activities, Opened};
+use kampus_activities::{Activities, ModuleFields, Opened};
 use kampus_activity::people::{Asked, Participants, Roster};
 use kampus_activity::{ActivityKind, ActivityTypeDeclaration, feature};
 use kampus_common::PageRequest;
+use kampus_courses::{Place, Visibility};
 use kampus_module::Module;
 use serde_json::json;
 use uuid::Uuid;
@@ -108,10 +111,25 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
     s.enrol(&course, "non_editing_teacher", &[&tess]).await;
     let red = s.group(&course, "Red", &[&ana, &tess]).await;
     let blue = s.group(&course, "Blue", &[&bea]).await;
-    let module = s.add(&course, NAME, "Roll", json!({})).await.ok().id();
     let activities = s.context.service::<Activities>().unwrap();
+    let module = activities
+        .create_module(
+            &s.administrator,
+            course.section.parse().unwrap(),
+            NAME,
+            ModuleFields {
+                title: "Roll".to_owned(),
+                on_course_page: true,
+                visibility: Visibility::Shown,
+                settings: BTreeMap::new(),
+            },
+            Place::Last,
+            &s.context,
+        )
+        .await
+        .unwrap();
     let opened = activities
-        .opened(&s.administrator, module.parse().unwrap(), NAME, &s.context)
+        .opened(&s.administrator, module.id, NAME, &s.context)
         .await
         .unwrap();
     let admin = (&s.administrator, &opened);
