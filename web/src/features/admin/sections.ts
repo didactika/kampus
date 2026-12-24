@@ -39,12 +39,17 @@
 
 import { iconOf } from "@kampus/ui";
 
+import { settingsName } from "../../i18n/names";
+import type { Translate } from "../../i18n/translator";
+
 /** A page of the administration. */
 export interface AdminPage {
   readonly href: string;
   /** The key of its name. */
   readonly label: string;
   readonly icon: string;
+  /** The module it sets, for a page of settings. */
+  readonly module?: string;
   /** The permissions that open it, any of which is enough; whoever holds none does not see it in the map. */
   readonly needs?: readonly string[];
 }
@@ -65,15 +70,20 @@ export interface AdminTab {
   readonly groups: readonly AdminGroup[];
 }
 
+/** `pageName(t, page)`: the name of a page, that of its settings for a page of settings. */
+export function pageName(t: Translate, page: AdminPage): string {
+  return page.module === undefined ? t(page.label) : settingsName(t, page.module);
+}
+
 /** The icons of the settings of the modules of the core. */
 const MODULE_ICONS: Readonly<Record<string, string>> = {
   identity: "shield_person",
+  plugins: "tune",
   courses: "school",
   notify: "forum",
   progress: "trending_up",
   files: "attach_file",
   privacy: "verified",
-  plugins: "extension",
 };
 
 /** The icon of the settings of a module: for a plugin, the one it brings as `icon`; otherwise, the one of settings. */
@@ -95,7 +105,7 @@ export function ownPageOf(group: string): string | null {
 }
 
 /** What the address of the settings of a module starts with. */
-export const SETTINGS = "/admin/settings/";
+const SETTINGS = "/admin/settings/";
 
 /** The page of the settings of a module. */
 export function settingsHref(module: string): string {
@@ -152,7 +162,7 @@ export function tabHref(tab: string): string {
  */
 export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminTab[] {
   const opens = ({ needs }: AdminPage) => !needs || needs.some((permission) => can.includes(permission));
-  const settings = modules.map((module) => ({ module, at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) } }));
+  const settings = modules.map((module) => ({ module, at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `admin.settings.${module}`, icon: moduleIcon(module), module } }));
   return TABS.map((tab) => ({
     id: tab.id,
     label: `admin.tab.${tab.id}`,
@@ -237,7 +247,18 @@ const TABS: readonly { readonly id: string; readonly groups: readonly Omit<Admin
     ],
   },
   { id: "grades", groups: [{ id: "grades", pages: [{ href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading", needs: ["records.manage"] }] }] },
-  { id: "plugins", groups: [{ id: "plugins", pages: [] }] },
+  {
+    id: "plugins",
+    groups: [
+      {
+        id: "plugins",
+        pages: [
+          { href: "/admin/plugins", label: "admin.page.plugins", icon: "extension", needs: ["plugins.manage"] },
+          { href: "/admin/plugins/publishers", label: "admin.page.publishers", icon: "verified", needs: ["plugins.manage"] },
+        ],
+      },
+    ],
+  },
   {
     id: "appearance",
     groups: [

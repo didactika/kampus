@@ -47,7 +47,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Icon, TextField } from "@kampus/ui";
 
@@ -76,13 +76,14 @@ export function NewConversation({ open, onOpened, onClose }: NewConversationProp
   const asked = useSettled(words.trim());
   const { data: found, reading } = useRead<Person[]>(open ? `/notify/recipients?limit=20&q=${encodeURIComponent(asked)}` : null);
 
-  // Each time it opens it starts empty.
-  useEffect(() => {
-    if (!open) return;
+  // Each time it opens it starts empty, before anything can be written in it.
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
     setWords("");
     setChosen([]);
     setTitle("");
-  }, [open]);
+  }
 
   const create = () =>
     run(

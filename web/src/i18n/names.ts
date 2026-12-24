@@ -56,6 +56,11 @@ export function componentName(t: Translate, code: string): string {
   return text(t, `${code}.name`) ?? code;
 }
 
+/** `settingsName(t, "notify")`: the name of the page of the settings of a module or a plugin, told apart from the page of the thing itself. */
+export function settingsName(t: Translate, code: string): string {
+  return text(t, `admin.settings.${code}`) ?? t("admin.settings.of", { name: componentName(t, code) });
+}
+
 /** `componentAbout(t, "courses")`: what a module or a plugin says of itself, when it does. */
 export function componentAbout(t: Translate, code: string): string | undefined {
   return text(t, `${code}.about`);

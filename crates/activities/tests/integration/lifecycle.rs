@@ -41,7 +41,8 @@ use kampus_common::Error;
 use kampus_courses::{Place, Visibility};
 use kampus_module::{
     ActivityFuture, ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Module,
-    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, ValueKind, feature,
+    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, PeopleExport, PeopleHooks, PeoplePart,
+    ValueKind, feature,
 };
 use serde_json::{Value, json};
 
@@ -84,6 +85,10 @@ pub(crate) static NOTEBOOK_MODULE: Module = Module {
             format: 2,
             export: Some(export),
             import: Some(import),
+            people: Some(PeopleHooks {
+                export: export_people,
+                import: import_people,
+            }),
         },
         ..ActivityTypeDeclaration::EMPTY
     }],
@@ -142,8 +147,27 @@ fn reset(
 }
 
 /// Gives what it keeps.
-fn export(ModuleExport { people, .. }: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
-    Box::pin(async move { Ok(json!({ "people": people })) })
+fn export(_: ModuleExport<'_>) -> ActivityFuture<'_, Value> {
+    Box::pin(async move { Ok(json!({ "pages": 3 })) })
+}
+
+/// Gives what people wrote, in two parts.
+fn export_people(PeopleExport { after, .. }: PeopleExport<'_>) -> ActivityFuture<'_, PeoplePart> {
+    let part = after.map_or(1, |_| 2);
+    Box::pin(async move {
+        Ok(PeoplePart {
+            data: json!({ "part": part }),
+            next: (part == 1).then(|| json!("the second")),
+        })
+    })
+}
+
+/// Writes down a part of what people wrote.
+fn import_people(ModuleImport { into, data, .. }: ModuleImport<'_>) -> ActivityFuture<'_, ()> {
+    Box::pin(async move {
+        let diary = into.services.service::<Diary>()?;
+        diary.write("imported", &format!("people {data}"))
+    })
 }
 
 /// Writes down what came.

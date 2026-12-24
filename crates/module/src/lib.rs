@@ -49,8 +49,8 @@ pub use context::ServiceContext;
 pub use descriptor::ROW_ID;
 pub use descriptor::{
     ACTIVITY_CONTRACT, ActivityFuture, ActivitySummary, CourseModuleHooks, GradeItemDeclaration, Identities,
-    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, Reviewed, SummaryAsk,
-    SummaryDeclaration, feature,
+    ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, OwnWork, PeopleExport, PeopleHooks,
+    PeoplePart, Reviewed, SummaryAsk, SummaryDeclaration, feature,
 };
 pub use descriptor::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, ConditionCheck, ConditionFuture,

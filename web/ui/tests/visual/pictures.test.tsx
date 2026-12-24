@@ -58,6 +58,7 @@ import {
   ChangesBar,
   ConfirmDialog,
   CoverArt,
+  FactList,
   FilterGroup,
   Icon,
   IconTile,
@@ -77,6 +78,7 @@ import {
   SelectField,
   SelectionBar,
   StatusBadge,
+  Tally,
   TextField,
   ToastProvider,
   ViewToggle,
@@ -265,6 +267,17 @@ const PICTURES: readonly Picture[] = [
     ),
   },
   {
+    name: "tallies",
+    shows: ["Tally"],
+    node: (
+      <Stack spacing={1} sx={{ maxInlineSize: 480 }}>
+        <Tally value={0} total={30} label="Monday" text="0 · 0%" />
+        <Tally value={12} total={30} label="Tuesday" text="12 · 40%" />
+        <Tally value={30} total={30} label="Friday" text="30 · 100%" />
+      </Stack>
+    ),
+  },
+  {
     name: "confirm-dialog",
     shows: ["ConfirmDialog"],
     node: (
@@ -360,6 +373,7 @@ const PICTURES: readonly Picture[] = [
           <Row key={title} icon="folder" title={title} meta={`${index + 2} activities`} marked={index === 1} actions={<OrderButtons index={index} count={3} onMove={nothing} labels={{ up: `Move ${title} up`, down: `Move ${title} down` }} />} />
         ))}
         <Row icon="error" tone="error" title="Solutions" meta="Could not be read" />
+        <Row icon="folder" title="Mixtures of more than two substances" status={<StatusBadge label="Draft" tone="neutral" />} meta="No activities" />
       </RowList>
     ),
   },
@@ -377,6 +391,15 @@ const PICTURES: readonly Picture[] = [
           </ScrollRegion>
         </SectionCard>
       </>
+    ),
+  },
+  {
+    name: "fact-list",
+    shows: ["FactList"],
+    node: (
+      <SectionCard title="About the course">
+        <FactList facts={[{ label: "Teacher", value: "Lea Ferrer" }, { label: "Language", value: "English" }, false, { label: "State", value: <StatusBadge tone="success" label="Open" /> }]} />
+      </SectionCard>
     ),
   },
   {

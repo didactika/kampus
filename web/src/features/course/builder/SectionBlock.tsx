@@ -62,7 +62,7 @@ export interface SectionBlockProps {
   readonly name: string;
   /** Its number in the course, as whoever reads it sees. */
   readonly number: number;
-  /** How many activities it holds. */
+  /** How many activities whoever reads it finds in it. */
   readonly count: number;
   /** How deep it is, from the top of the course. */
   readonly depth: number;

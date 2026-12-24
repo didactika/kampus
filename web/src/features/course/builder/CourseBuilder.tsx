@@ -53,6 +53,7 @@ import type { CourseModule, Section } from "../../../api/types";
 import { activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useAction } from "../../shell/useAction";
+import { countOf, isInline } from "../inline";
 import { addModule, changeModule, copyModule, deleteModule, deleteSection, moveModule, moveSection, resetModule, restoreSection, saveSection } from "./builder-api";
 import { ModuleDialog, type ModuleTab } from "./ModuleDialog";
 import { ModuleRow } from "./ModuleRow";
@@ -192,7 +193,7 @@ export function CourseBuilder({ course, sections, modules, types, groups, record
             section={section}
             name={nameOf(section)}
             number={index + 1}
-            count={own.length}
+            count={countOf(own, (module) => isInline(typeOf(module.type)))}
             depth={depthOf(section, sections)}
             busy={busy}
             editable={arranges}

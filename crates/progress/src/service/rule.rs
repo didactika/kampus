@@ -200,6 +200,44 @@ impl Progress {
         self.take_back_in(conn, module, account, Signal::Submit).await
     }
 
+    /// Says of many people at once that they submitted something to a course module, or that what they submitted was
+    /// taken away, in the transaction of whoever does it for them. It takes a few statements however many they are, and
+    /// a job evaluates their states.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn set_submitted_in(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        module: ModuleId,
+        accounts: &[PrincipalId],
+        submitted: bool,
+    ) -> Result<()> {
+        if accounts.is_empty() {
+            return Ok(());
+        }
+        let mut accounts: Vec<uuid::Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
+        accounts.sort_unstable();
+        let table = self.table("signal");
+        let statement = if submitted {
+            format!(
+                "insert into {table} (course_module_id, account_id, kind) select $1, unnest($2::uuid[]), $3
+                 on conflict do nothing"
+            )
+        } else {
+            format!("delete from {table} where course_module_id = $1 and account_id = any($2) and kind = $3")
+        };
+        sqlx::query(sql(statement))
+            .bind(module.as_uuid())
+            .bind(&accounts)
+            .bind(Signal::Submit.code())
+            .execute(&mut *conn)
+            .await
+            .map_err(kampus_db::classify)?;
+        self.queue_in(conn, module).await
+    }
+
     /// Takes back something a person did on a course module and evaluates their state.
     async fn take_back_in(
         &self,

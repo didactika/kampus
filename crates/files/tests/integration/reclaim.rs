@@ -166,6 +166,68 @@ async fn a_copy_is_made_on_the_connection_of_the_change_that_asks_for_it() {
 }
 
 #[tokio::test]
+async fn many_files_are_attached_and_copied_together_or_not_at_all() {
+    let w = world().await;
+    let mut ids = Vec::new();
+    for (name, content) in [("a.txt", b"one"), ("b.txt", b"two"), ("c.txt", b"six")] {
+        ids.push(w.upload(name, content).await.id);
+    }
+    let unknown = kampus_files::FileId::generate();
+    let used = w.files.quota(&w.ana, w.campus).await.unwrap().used_bytes;
+    let mut tx = w.db.begin().await.unwrap();
+    let some = [ids[0], unknown];
+    let refused = w
+        .files
+        .attach_among_in(&mut tx, &some, "testing.docs", None)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "files.file_not_found");
+    let refused = w
+        .files
+        .copy_attached_among_in(&mut tx, &ids, w.campus)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "files.file_not_found", "nobody attached them");
+    let twice = [ids[0], ids[1], ids[2], ids[0]];
+    let attached = w
+        .files
+        .attach_among_in(&mut tx, &twice, "testing.docs", None)
+        .await
+        .unwrap();
+    assert_eq!(attached.len(), 3);
+    let copies = w
+        .files
+        .copy_attached_among_in(&mut tx, &twice, w.campus)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(copies.len(), 3);
+    for (source, copy) in &copies {
+        let source = &attached[source];
+        assert_ne!(copy.id, source.id);
+        assert_eq!(
+            (&copy.name, copy.size, copy.attached),
+            (&source.name, source.size, true)
+        );
+    }
+    assert_eq!(
+        w.files.quota(&w.ana, w.campus).await.unwrap().used_bytes - used,
+        18,
+        "each counts"
+    );
+    assert_eq!(
+        w.count("select count(*) from {s}.blob").await,
+        3,
+        "the content is kept once"
+    );
+    let mut tx = w.db.begin().await.unwrap();
+    let none = w.files.attach_among_in(&mut tx, &[], "testing.docs", None).await;
+    assert!(none.unwrap().is_empty());
+    tx.rollback().await.unwrap();
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn the_files_of_a_component_go_once_it_is_uninstalled_and_not_before() {
     let w = world().await;
     let schema = w.db.prefix().schema("testing");

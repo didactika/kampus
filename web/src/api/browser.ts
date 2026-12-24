@@ -39,18 +39,19 @@
 
 import { asking } from "./problem";
 
-/** Asks the API from the browser. */
+/** Asks the API from the browser; a body that is a file goes as it is. */
 export function browserApi<T>(path: string, init: { method?: string; body?: unknown; headers?: Readonly<Record<string, string>> } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json", ...init.headers };
   if (method !== "GET") headers["X-Kampus"] = "1";
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  const file = init.body instanceof Blob ? init.body : undefined;
+  if (init.body !== undefined) headers["Content-Type"] = file ? "application/octet-stream" : "application/json";
   return asking<T>(() =>
     fetch(`/api/v1${path}`, {
       method,
       headers,
       credentials: "same-origin",
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: file ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     }),
   );
 }

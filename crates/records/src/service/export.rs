@@ -38,6 +38,7 @@
 use std::collections::HashMap;
 
 use kampus_access::{Actor, PrincipalId};
+use kampus_common::text::csv::field as csv_field;
 use kampus_common::{Error, PageRequest, Result, Timestamp};
 use kampus_courses::CourseId;
 use kampus_module::ServiceContext;
@@ -79,21 +80,6 @@ fn export(row: &PgRow) -> Export {
         created_at: Timestamp::from_offset_date_time(row.get("created_at")),
         completed_at: stamp("completed_at"),
         expires_at: stamp("expires_at"),
-    }
-}
-
-/// A field of a CSV line: quoted when it has to be, and never read as a formula by a spreadsheet.
-#[must_use]
-pub fn csv_field(text: &str) -> String {
-    let text = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{text}")
-    } else {
-        text.to_owned()
-    };
-    if text.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", text.replace('"', "\"\""))
-    } else {
-        text
     }
 }
 

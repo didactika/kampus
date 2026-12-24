@@ -9065,13 +9065,13 @@ export type components = {
             granted: components["schemas"]["Asked"][];
             /** @description Where to read about it. */
             homepage: string | null;
-            /** @description Its icon. */
+            /** @description The drawing of its icon, when it was installed and brings one. */
             icon: components["schemas"]["Icon"] | null;
             /** @description Its identifier, the same in every version; none for one built with the campus. */
             id: string | null;
             /**
              * Format: date-time
-             * @description When it was installed.
+             * @description When it was installed; nothing while it waits to be.
              */
             installed_at: string | null;
             /** @description How it came. */
@@ -9102,6 +9102,8 @@ export type components = {
             signed: boolean;
             /** @description Where it is in its life; one built with the campus is always enabled. */
             state: components["schemas"]["PluginState"];
+            /** @description The name of its icon in the set of the client, or among those its code brings; none for one that was installed. */
+            symbol: string | null;
             /** @description Its tables. */
             tables: string[];
             /** @description Its type, such as `widget`. */
@@ -9119,7 +9121,7 @@ export type components = {
             };
             /** @description Its name in the campus, `<type>_<name>`. */
             component: string;
-            /** @description Its icon. */
+            /** @description The drawing of its icon, when it was installed and brings one. */
             icon: components["schemas"]["Icon"] | null;
             /** @description How it came. */
             kind: components["schemas"]["PluginKind"];
@@ -9141,6 +9143,8 @@ export type components = {
             signed: boolean;
             /** @description Where it is in its life; one built with the campus is always enabled. */
             state: components["schemas"]["PluginState"];
+            /** @description The name of its icon in the set of the client, or among those its code brings; none for one that was installed. */
+            symbol: string | null;
             /** @description Its type, such as `widget`. */
             type: string;
             /** @description Its version; that of the one that waits when none ran yet. */

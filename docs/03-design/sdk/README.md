@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Plugin SDK
 
-The contract between Kampus and installable plugins (DEC-003, DEC-067 to DEC-069, DEC-096). A plugin is a **WebAssembly component** that exports the world of its type and imports only the interfaces of the campus, which are in [kampus.wit](../../../crates/plugin-host/wit/kampus.wit) and nowhere else. The SDK crate (`kampus-sdk`) wraps them for Rust. What a plugin may do and what is done against one that is hostile is in the [threat model](./threat-model.md); the rules of its life are in the [plugins domain model](../../00-domain-model/plugins.md).
+The contract between Kampus and installable plugins (DEC-003, DEC-067 to DEC-069, DEC-096). A plugin is a **WebAssembly component** that exports the world of its type and imports only the interfaces of the campus, which are in [kampus.wit](../../../crates/plugin-host/wit/kampus.wit) and nowhere else. The crate `kampus-sdk` gives them to Rust, and the tool `kampus` starts, tests and packs a plugin ([below](#writing-a-plugin)). What a plugin may do and what is done against one that is hostile is in the [threat model](./threat-model.md); the rules of its life are in the [plugins domain model](../../00-domain-model/plugins.md).
 
 ![Plugin lifecycle](./lifecycle.svg)
 
@@ -142,8 +142,50 @@ Rendering changes nothing: `apply`, `publish`, `enqueue`, writing and removing f
 | Widget, at its place on a page | The kind of page, its size in cells and the settings of that place, a translatable one in the language of the person |
 | Page of a local plugin, at `/local/<name>/<page>/…` | The page, what follows it in the address, and the query. Without a page it is `index`; one with a permission opens only for who holds it, and a visitor is asked to sign in |
 
+## Writing a plugin
+
+A plugin is a crate that implements the trait of its type ([DEC-120](../../05-quality/decisions/DEC-120-writing-installable-plugins.md)):
+
+```rust
+use kampus_sdk::prelude::*;
+
+struct Greeting;
+
+impl Plugin for Greeting {}
+
+impl Widget for Greeting {
+    fn render(_: &Place) -> Result<View> {
+        Ok(View::new().with(Text::new(text("hello"))))
+    }
+}
+
+kampus_sdk::widget!(Greeting);
+```
+
+| Piece | What it is |
+| --- | --- |
+| `Plugin` | What every plugin answers: `installed`, `upgraded`, `happened` (its events) and `run` (its jobs). All of it is answered already |
+| `Widget`, `Pages` | What a type shows (`render`) and what its actions do (`act`) |
+| `caller`, `signed_in`, `may`, `setting`, `text`, `term`, `new_id`, `log` | The interfaces that are always there |
+| `storage`, `files`, `courses`, `people`, `http` | Those a capability opens. A row is read into a structure and written from one |
+| `Problem` | Why it does not do it, with its code and what is wrong with each field |
+| `widget!`, `pages!` | Make a type the plugin |
+
+| Command | What it does |
+| --- | --- |
+| `kampus plugin new <type> <name>` | Writes a plugin that works: the sample of the type under another name |
+| `kampus plugin test [folder] [-- <name>]` | Runs its tests, or those with a name |
+| `kampus plugin pack [folder] [--key <file>]` | Builds the component and makes the package, signed with a key |
+| `kampus plugin key <file>` | Makes the key of a publisher and says the public one |
+| `kampus plugin show <package>` | Says what a package is and what it asks for |
+
+The tool is compiled from the repository with `cargo install`, or comes in an image that is built with one command from [`tools/kampus/Dockerfile`](../../../tools/kampus/Dockerfile): it carries the compiler, the SDK of that release and everything a new plugin is built with, so whoever has Docker needs nothing else, and the tests take seconds from the first time, without a network.
+
+The tests run the package itself, built and read back as a campus does, in its engine and within its limits, on a campus in memory (`kampus_sdk_tools::Campus`): a test makes people, courses, permissions and settings, looks and acts as one of them, tells the plugin of events, runs its jobs, and reads its tables. What the harness does not imitate is the database, whose order of texts differs, and the rest of the campus.
+
+The [samples](../../../samples/plugins) are a widget with the reminders of each person and a local plugin with a form, a list and a permission. They are what a new plugin starts from, and the tests of the server install and use them.
+
 ## Compatibility and tooling
 
 - The SDK follows semantic versioning; interfaces only grow within a major version (RN-211), so a plugin built for 1.x runs on every later 1.y.
-- The harness (`kampus_plugin_host::harness`) is a campus in memory: the tests of a plugin run its real component in the real engine, with the real limits.
 - The migration tool (`moodle2kampus`, DEC-006) targets these worlds.

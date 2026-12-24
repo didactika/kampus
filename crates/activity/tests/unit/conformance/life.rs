@@ -38,7 +38,7 @@ use std::collections::HashMap;
 
 use kampus_activity::conformance::problems;
 use kampus_activity::{
-    ACTIVITY_CONTRACT, ActivityTypeDeclaration, CourseModuleHooks, SummaryDeclaration, feature,
+    ACTIVITY_CONTRACT, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, SummaryDeclaration, feature,
 };
 use kampus_db::Step;
 use kampus_db::schema::{Change, Column, ForeignKey, OnDelete, Table, Type};
@@ -130,6 +130,10 @@ const HOOKS: CourseModuleHooks = CourseModuleHooks {
     reset: Some(|_| Box::pin(async { Ok(()) })),
     export: Some(|_| Box::pin(async { Ok(Value::Null) })),
     import: Some(|_| Box::pin(async { Ok(()) })),
+    people: Some(PeopleHooks {
+        export: |_| Box::pin(async { Err(kampus_common::Error::internal("never")) }),
+        import: |_| Box::pin(async { Ok(()) }),
+    }),
     ..CourseModuleHooks::NONE
 };
 
@@ -193,9 +197,17 @@ fn what_people_did_starts_again_and_has_a_privacy_handler() {
     assert_eq!(problems(&whole), Vec::<String>::new());
     let careless = Module {
         steps: ANSWERS,
-        ..plugin(const { &[keeping(CourseModuleHooks { reset: None, ..HOOKS })] })
+        ..plugin(
+            const {
+                &[keeping(CourseModuleHooks {
+                    reset: None,
+                    people: None,
+                    ..HOOKS
+                })]
+            },
+        )
     };
-    assert_eq!(problems(&careless).len(), 2, "{:?}", problems(&careless));
+    assert_eq!(problems(&careless).len(), 3, "{:?}", problems(&careless));
 }
 
 #[test]

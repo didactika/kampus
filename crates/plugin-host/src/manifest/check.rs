@@ -38,10 +38,11 @@
 use std::collections::BTreeSet;
 
 use kampus_common::FieldError;
+use kampus_module::Grid;
 use semver::{Version, VersionReq};
 
 use super::capability::Capability;
-use super::contribution::{SettingSpec, SizeSpec, WidgetSpec};
+use super::contribution::{KindSpec, SettingSpec, WidgetSpec};
 use super::{Manifest, PluginType};
 use crate::schema::Schema;
 
@@ -50,6 +51,9 @@ const MANY: usize = 100;
 
 /// The longest name of a plugin: with its type and the prefix of the installation it names a schema of the database.
 const LONGEST_NAME: usize = 32;
+
+/// The tallest widget, in rows.
+const TALLEST: u8 = 24;
 
 /// The longest text for people.
 const LONGEST_TEXT: usize = 500;
@@ -313,7 +317,8 @@ fn widget_problems(widget: &WidgetSpec, found: &mut Found) {
         is_path,
     );
     for (at, size) in widget.sizes.iter().enumerate() {
-        found.expect(size_holds(size), format!("widget.sizes[{at}]"), "size");
+        let holds = size.max[1] <= TALLEST && size.on("").problem(Grid::STANDARD).is_none();
+        found.expect(holds, format!("widget.sizes[{at}]"), "size");
     }
     found.names(
         "widget.settings",
@@ -326,12 +331,11 @@ fn widget_problems(widget: &WidgetSpec, found: &mut Found) {
             format!("widget.settings[{at}].default"),
             "kind",
         );
+        let written = matches!(setting.kind, KindSpec::Text { .. } | KindSpec::RichText { .. });
+        found.expect(
+            written || !(setting.required || setting.translatable),
+            format!("widget.settings[{at}]"),
+            "text",
+        );
     }
-}
-
-/// Whether the sizes of a widget grow from the smallest to the largest, on the grid of a page.
-fn size_holds(size: &SizeSpec) -> bool {
-    let grows =
-        |at: usize| size.min[at] >= 1 && size.min[at] <= size.default[at] && size.default[at] <= size.max[at];
-    grows(0) && grows(1) && size.max[0] <= 12 && size.max[1] <= 24
 }

@@ -52,7 +52,7 @@ import { Button, IconTile, SectionCard } from "@kampus/ui";
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { same } from "./settings/format";
-import { ownPageOf, SETTINGS, tabOf, type AdminPage } from "./sections";
+import { ownPageOf, pageName, tabOf, type AdminPage } from "./sections";
 import { useAdminMap } from "./useAdminMap";
 
 /** Something that waits for whoever administers the campus, with the way to where it is seen to. */
@@ -81,18 +81,19 @@ export interface AdminOverviewProps {
   readonly can: readonly string[];
   /** Whether something the platform does by itself failed and waits for somebody. */
   readonly failed: { readonly reactions: boolean; readonly tasks: boolean };
+  /** Whether a plugin waits for a decision or does not run as it should. */
+  readonly plugins: boolean;
 }
 
-/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} />` */
-export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps) {
+/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} plugins={false} />` */
+export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOverviewProps) {
   const { t } = useI18n();
   const map = useAdminMap(settings, can);
   const shown = tabOf(map, tab);
 
   /** The line about a page: what it is for, or for the settings of a module how many there are. */
-  const about = ({ href, label }: AdminPage) => {
-    if (!href.startsWith(SETTINGS)) return t(`${label}.short`);
-    const module = decodeURIComponent(href.slice(SETTINGS.length));
+  const about = ({ module, label }: AdminPage) => {
+    if (module === undefined) return t(`${label}.short`);
     const own = settings.filter((s) => s.module === module && ownPageOf(s.group) === null);
     const changed = own.filter((s) => !same(s.value, s.default_value)).length;
     return [t("admin.count.short", { n: own.length }), ...(changed ? [t("admin.count.edited", { n: changed })] : [])].join(" · ");
@@ -101,6 +102,7 @@ export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps
     <Stack spacing={3}>
       {shown === map[0] && failed.reactions ? <Attention message={t("admin.attention.reactions")} href="/admin/system/failures" /> : null}
       {shown === map[0] && failed.tasks ? <Attention message={t("admin.attention.tasks")} href="/admin/system/tasks?state=failed" /> : null}
+      {shown === map[0] && plugins ? <Attention message={t("admin.attention.plugins")} href="/admin/plugins" /> : null}
       {shown?.groups.map((group) => (
         <Box key={group.id} id={group.id} sx={{ scrollMarginBlockStart: 88 }}>
           <SectionCard title={t(group.label)} lead={t(`${group.label}.lead`)}>
@@ -125,7 +127,7 @@ export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps
                     <IconTile name={page.icon} />
                     <Box sx={{ flex: 1, minInlineSize: 0 }}>
                       <Typography variant="subtitle2" component="span" sx={{ display: "block", fontWeight: 700 }}>
-                        {t(page.label)}
+                        {pageName(t, page)}
                       </Typography>
                       <Typography variant="body2" component="span" color="text.secondary" sx={{ display: "block" }}>
                         {about(page)}

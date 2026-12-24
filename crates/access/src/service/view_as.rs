@@ -149,10 +149,8 @@ impl Access {
         if matches!(acting.actor, Actor::ViewAs(..)) {
             return Err(Error::conflict("access.view_as_open"));
         }
+        self.require_recent_sign_in(acting)?;
         let now = self.now();
-        if browser.proven_until < now {
-            return Err(Error::permission_denied("access.step_up_required"));
-        }
         let mut tx = self.db.begin().await?;
         self.require_with_allowance(
             &mut tx,

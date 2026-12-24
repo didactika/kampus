@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
-use kampus_access::{Access, Actor};
+use kampus_access::{Access, Acting, Actor};
 use kampus_common::PageRequest;
 use kampus_files::Files;
 use kampus_identity::{MemoryCourier, SecretKey};
@@ -167,13 +167,17 @@ pub(crate) fn packed(manifest: &str, guest: &Guest<'_>, key: Option<&PublisherKe
         ("component.wasm".to_owned(), component),
         (
             "strings/en.json".to_owned(),
-            json!({ format!("{own}.name"): "Register", format!("{own}.hello"): "Hello, {name}" })
-                .to_string()
-                .into_bytes(),
+            json!({
+                format!("{own}.name"): "Register",
+                format!("{own}.hello"): "Hello, {name}",
+                format!("{own}.choice.mode.short"): "Short",
+            })
+            .to_string()
+            .into_bytes(),
         ),
         (
             "strings/es.json".to_owned(),
-            json!({ format!("{own}.name"): "Registro" })
+            json!({ format!("{own}.name"): "Registro", format!("{own}.choice.mode.short"): "Breve" })
                 .to_string()
                 .into_bytes(),
         ),
@@ -404,6 +408,41 @@ async fn only_whoever_manages_plugins_reaches_them() {
 }
 
 #[tokio::test]
+async fn what_brings_code_or_takes_data_away_needs_a_recent_sign_in() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let key = site.trusted_key(&admin).await;
+    let taken = site.send_package(&admin, package(MANIFEST, "", Some(&key))).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "update {}.session set strong_auth_at = now() - interval '1 day'",
+        site.db.prefix().schema_name("identity")
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
+
+    let publishers = format!("{PLUGINS}/publishers");
+    let other = json!({ "name": "org.example", "key": PublisherKey::read(&generate_key().unwrap()).unwrap().public() });
+    let trusting = site
+        .plugins(Some(&admin), Method::POST, &publishers, Some(other))
+        .await;
+    let granting = site.granted(&admin, &taken).await;
+    let path = format!("{REGISTER}?confirm=local_register");
+    let removing = site.plugins(Some(&admin), Method::DELETE, &path, None).await;
+    for refused in [trusting, granting, removing] {
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+        assert_eq!(refused.code(), "access.step_up_required");
+    }
+    let read = site.plugins(Some(&admin), Method::GET, REGISTER, None).await;
+    assert_eq!(read.body["state"], "waiting", "what it reads needs none");
+
+    let again = site.session("admin").await;
+    let installed = site.granted(&again, &taken).await;
+    assert_eq!(installed.status, StatusCode::OK, "{}", installed.body);
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn native_and_installed_plugins_are_one_list() {
     let site = site().await;
     let admin = site.session("admin").await;
@@ -425,6 +464,19 @@ async fn native_and_installed_plugins_are_one_list() {
     sorted.sort_unstable();
     sorted.dedup();
     assert_eq!(names, sorted);
+    let symbol = |name: &str| &found.iter().find(|p| p["component"] == name).unwrap()["symbol"];
+    for (name, icon) in [
+        ("activity_folder", "folder"),
+        ("widget_welcome", "home"),
+        ("outline_sections", "view_agenda"),
+    ] {
+        assert_eq!(symbol(name), icon);
+    }
+    assert_eq!(
+        symbol("local_register"),
+        &Value::Null,
+        "it brings its own drawing"
+    );
     let kind = |name: &str| {
         let at = names.iter().position(|n| *n == name).unwrap();
         (&found[at]["kind"], &found[at]["type"], &found[at]["state"])
@@ -669,7 +721,7 @@ async fn a_release_with_the_name_of_an_installed_plugin_takes_its_place_and_the_
     assert_eq!(refused.code(), "plugins.name_taken");
 
     later
-        .remove(&boss, "local_register", "local_register")
+        .remove(&Acting::new(boss), "local_register", "local_register")
         .await
         .unwrap();
     assert!(!site.has_table("entry").await);
@@ -770,6 +822,7 @@ async fn a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back
 
     let waiting = site.send_package(&admin, package(MANIFEST, "", Some(&key))).await;
     assert_eq!(waiting.body["state"], "waiting", "{}", waiting.body);
+    assert_eq!(waiting.body["installed_at"], Value::Null);
     let early = site
         .plugins(Some(&admin), Method::PUT, &format!("{REGISTER}/enabled"), None)
         .await;
@@ -975,14 +1028,8 @@ async fn the_campus_answers_a_plugin_as_whoever_it_works_for_would_be_answered()
 
     assert_eq!(campus.setting(&as_lea, "days").await.unwrap(), json!(7));
     let values = BTreeMap::from([("name".to_owned(), "Lea".to_owned())]);
-    assert_eq!(
-        campus.text(&as_lea, "local_register.hello", &values).await,
-        "Hello, Lea"
-    );
-    assert_eq!(
-        campus.text(&as_lea, "local_register.name", &values).await,
-        "Registro"
-    );
+    assert_eq!(campus.text(&as_lea, "hello", &values).await, "Hello, Lea");
+    assert_eq!(campus.text(&as_lea, "name", &values).await, "Registro");
 
     let file = campus
         .write_file(&inside(lea), "list.html", b"<html>".to_vec())

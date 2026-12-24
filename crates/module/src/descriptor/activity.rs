@@ -156,14 +156,13 @@ pub struct ModuleReset<'c> {
     pub services: &'c ServiceContext,
 }
 
-/// A course module whose data is taken out in a form of its own, for a copy of a course that another campus reads.
+/// A course module whose data is taken out in a form of its own, for a copy of a course that another campus reads: what
+/// teachers prepared. What people did goes apart, by [`PeopleHooks`].
 pub struct ModuleExport<'c> {
     /// The course module.
     pub module: Uuid,
     /// Its type.
     pub type_code: &'c str,
-    /// Whether what people did is taken too, or only what teachers prepared.
-    pub people: bool,
     /// The files its data names, which go with it: whoever exports adds each.
     pub files: &'c mut Vec<Uuid>,
     /// The transaction, which only reads.
@@ -172,7 +171,43 @@ pub struct ModuleExport<'c> {
     pub services: &'c ServiceContext,
 }
 
-/// Data taken out of a course module that is brought into one just added, in the transaction that adds it.
+/// What people did in a course module, taken out a part at a time: with twenty thousand people in a course it is never
+/// whole in memory.
+pub struct PeopleExport<'c> {
+    /// The course module.
+    pub module: Uuid,
+    /// Its type.
+    pub type_code: &'c str,
+    /// Where the part before ended, as it said; none for the first one.
+    pub after: Option<&'c Value>,
+    /// The files its data names, which go with it: whoever exports adds each.
+    pub files: &'c mut Vec<Uuid>,
+    /// The transaction, which only reads.
+    pub conn: &'c mut PgConnection,
+    /// The services of the process.
+    pub services: &'c ServiceContext,
+}
+
+/// A part of what people did in a course module.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeoplePart {
+    /// The data.
+    pub data: Value,
+    /// Where it ended, when there may be more.
+    pub next: Option<Value>,
+}
+
+/// How what people did in a course module is taken out and brought in, a part at a time and in the same order.
+#[derive(Clone, Copy)]
+pub struct PeopleHooks {
+    /// To take a part out.
+    pub export: for<'c> fn(PeopleExport<'c>) -> ActivityFuture<'c, PeoplePart>,
+    /// To bring a part in, once what teachers prepared is there.
+    pub import: for<'c> fn(ModuleImport<'c>) -> ActivityFuture<'c, ()>,
+}
+
+/// Data taken out of a course module that is brought into another: what teachers prepared, in the transaction that adds
+/// it, or a part of what people did, in one of its own.
 pub struct ModuleImport<'c> {
     /// The course module it is brought into, with its course, its title and its settings.
     pub into: ModuleChange<'c>,
@@ -197,7 +232,7 @@ macro_rules! debug_of_change {
     )*};
 }
 
-debug_of_change!(ModuleChange: module, ModuleCopy: source, ModuleReset: module, ModuleExport: module, ModuleImport: into);
+debug_of_change!(ModuleChange: module, ModuleCopy: source, ModuleReset: module, ModuleExport: module, PeopleExport: module, ModuleImport: into);
 
 /// What the identifiers of an export are in the place it is brought to, by kind of thing.
 #[derive(Debug, Clone, Default)]
@@ -212,6 +247,8 @@ impl Identities {
     pub const FILE: &'static str = "file";
     /// Course modules.
     pub const MODULE: &'static str = "module";
+    /// Rows a module keeps of its own, for those of a later part that name them.
+    pub const ROW: &'static str = "row";
 
     /// Notes what something of the export is here.
     pub fn insert(&mut self, kind: &'static str, exported: Uuid, here: Uuid) {
@@ -245,10 +282,12 @@ pub struct CourseModuleHooks {
     pub deleted: Option<for<'c> fn(ModuleChange<'c>) -> ActivityFuture<'c, ()>>,
     /// The version of the form its data is taken out in; it grows when an older build could not read it.
     pub format: u32,
-    /// To take its data out.
+    /// To take out what teachers prepared.
     pub export: Option<for<'c> fn(ModuleExport<'c>) -> ActivityFuture<'c, Value>>,
     /// To bring data into one just added; `created` ran before.
     pub import: Option<for<'c> fn(ModuleImport<'c>) -> ActivityFuture<'c, ()>>,
+    /// To take out and bring in what people did, for a module that keeps it.
+    pub people: Option<PeopleHooks>,
 }
 
 impl CourseModuleHooks {
@@ -262,6 +301,7 @@ impl CourseModuleHooks {
         format: 1,
         export: None,
         import: None,
+        people: None,
     };
 }
 
@@ -276,7 +316,14 @@ impl fmt::Debug for CourseModuleHooks {
             .field("format", &self.format)
             .field("export", &self.export.is_some())
             .field("import", &self.import.is_some())
+            .field("people", &self.people.is_some())
             .finish()
+    }
+}
+
+impl fmt::Debug for PeopleHooks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PeopleHooks").finish_non_exhaustive()
     }
 }
 
