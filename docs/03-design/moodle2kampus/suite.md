@@ -32,7 +32,7 @@ The plugins are the packages of the folder and the folders whose version file na
 | Rules | The conformance of its type finds nothing |
 | Install | A campus creates its tables, registers its declarations and its service, and after taking the plugin out nothing of it is left |
 
-The functions are counted in three: written whole, begun and to write. A function that is written whole may still be a small one, so a high share is not a plugin that is nearly done; [the report](./report.md) of each one tells how much is left.
+The functions are counted in three: written whole, begun and to write. A function that is written whole may still be a small one, or only give a constant, so a high share is not a plugin that is nearly done. That it builds does not say that it does what it did either: that is known by [reading it](./logic.md#how-it-is-known-to-be-right); [the report](./report.md) of each one tells how much is left.
 
 The suite needs the database of the tests, as the tests of Kampus do.
 
@@ -44,4 +44,4 @@ At the end it writes a table with the counts by type of plugin, without naming a
 
 ## In the repository
 
-The plugins of others are not kept in the repository, neither before nor after they are converted. Those of the tests are invented: a register of loans, a notice, a checklist and a cabinet of keys. The four are crates of the build, and `tests/converted` installs them with the same code the suite uses (`tests/converted/tests/support/installs.rs`), so that each change of Kampus is tried on them.
+The plugins of others are not kept in the repository, neither before nor after they are converted. Those of the tests are invented: a register of loans, a notice, a checklist and a cabinet of keys. The four, and [the set of traps](./logic.md#how-it-is-known-to-be-right), are crates of the build, and `tests/converted` installs them with the same code the suite uses (`tests/converted/tests/support/installs.rs`), so that each change of Kampus is tried on them.
