@@ -39,6 +39,7 @@
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
+import Typography from "@mui/material/Typography";
 import { useEffect, useId, useState } from "react";
 
 import type { CourseModule } from "../../../api/types";
@@ -46,7 +47,7 @@ import { useI18n } from "../../../i18n/I18nProvider";
 import { FormDialog } from "../../shell/FormDialog";
 import type { Referable } from "./ConditionsEditor";
 import { CompletionFields, GeneralFields, ModuleAccessFields } from "./ModuleFields";
-import type { ModuleType } from "./types";
+import { type ModuleType, typeName } from "./types";
 import { useModuleForm } from "./useModuleForm";
 
 /** The tabs of the dialog. */
@@ -85,7 +86,14 @@ export function ModuleDialog({ module, type, refer, start = "general", onClose, 
         ))}
       </Tabs>
       <Stack role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} spacing={tab === "general" ? 2.5 : 1.5}>
-        {tab === "general" ? <GeneralFields form={form} /> : tab === "access" ? <ModuleAccessFields form={form} refer={refer} /> : <CompletionFields form={form} />}
+        {tab === "general" ? (
+          <>
+            <Typography variant="body2" color="text.secondary">
+              {typeName(t, type)}
+            </Typography>
+            <GeneralFields form={form} />
+          </>
+        ) : tab === "access" ? <ModuleAccessFields form={form} refer={refer} /> : <CompletionFields form={form} />}
       </Stack>
     </FormDialog>
   );

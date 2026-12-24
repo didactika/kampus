@@ -55,7 +55,6 @@ import { UploadField } from "../../files/UploadField";
 import { useRead } from "../../shell/useRead";
 import { AccessFields, Unread } from "./AccessFields";
 import type { Referable } from "./ConditionsEditor";
-import { typeName } from "./types";
 import type { ModuleForm } from "./useModuleForm";
 
 /** What a course module may require of a person, in order. */
@@ -109,9 +108,6 @@ export function GeneralFields({ form }: { readonly form: ModuleForm }) {
   const hint = (key: string) => settingHint(t, `${module?.type}.${key}`);
   return (
     <>
-      <Typography variant="body2" color="text.secondary">
-        {typeName(t, type)}
-      </Typography>
       <TextField label={t("builder.module.title")} required width="long" value={draft.title} error={form.problems["title"]} onChange={(event) => change({ title: event.target.value })} />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <FormControlLabel control={<Switch checked={draft.shown} onChange={(event) => change({ shown: event.target.checked })} />} label={t("builder.module.shown")} />
