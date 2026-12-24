@@ -42,8 +42,13 @@
 
 mod analysis;
 mod cli;
+mod declared;
 mod equivalence;
 mod php;
+mod schema;
 mod source;
+mod strings;
 mod support;
+mod upgrades;
 mod values;
+mod views;
