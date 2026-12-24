@@ -56,6 +56,10 @@ const ANSWERED: &[(&str, &str)] = &[
         "GET /files/files/{id}",
         "a material is for whoever signs in and sees its course module",
     ),
+    (
+        "POST /files/links",
+        "it links only the files whoever signs in may read, as each would be read",
+    ),
 ];
 
 /// Where the paths start of the operations for whoever holds what they ask for, signed in or not.
@@ -125,6 +129,7 @@ pub(crate) fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Valu
         "POST /files/uploads" => json!({
             "area": "activities.material", "scope": ids["scope"], "name": "syllabus.txt", "size": 8,
         }),
+        "POST /files/links" => json!({ "files": [ids["files"]] }),
         "POST /calendar/entries" => json!({
             "title": "Mine", "starts_at": "2027-01-10T10:00:00Z", "ends_at": "2027-01-10T11:00:00Z",
         }),

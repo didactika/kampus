@@ -95,6 +95,22 @@ pub struct Upload {
     pub expires_at: Timestamp,
 }
 
+/// A file with a link that reads it for a few minutes, as whoever shows several at once needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct LinkedFile {
+    /// The file.
+    pub file: FileId,
+    /// Its name.
+    pub name: String,
+    /// Its media type.
+    pub media_type: String,
+    /// Its size in bytes.
+    pub size: i64,
+    /// The link to it.
+    #[serde(flatten)]
+    pub link: SignedUrl,
+}
+
 /// A link that reads one file for a few minutes, without signing in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SignedUrl {

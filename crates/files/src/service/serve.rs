@@ -43,13 +43,16 @@ use std::ops::Range;
 use bytes::Bytes;
 use futures_util::stream::{self, BoxStream, StreamExt};
 use kampus_access::Actor;
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, FieldError, Result, Timestamp};
 use kampus_module::ServiceContext;
 use kampus_storage::{ReadHeaders, StorageKey};
 use sqlx::Row;
 
 use crate::support::{headers, sign, sniff};
-use crate::{File, FileId, Files, LINK_LIFETIME, SignedUrl, sql};
+use crate::{File, FileId, Files, LINK_LIFETIME, LinkedFile, SignedUrl, sql};
+
+/// How many files are linked at once.
+pub const MAX_LINKS: usize = 100;
 
 /// How much of some content is read from the store at a time, in bytes: what a reader keeps in memory.
 const CHUNK: u64 = 2 * 1024 * 1024;
@@ -100,6 +103,42 @@ impl Files {
     ) -> Result<SignedUrl> {
         let found = self.file(actor, id, services).await?;
         self.link(&found, Part::Original).await
+    }
+
+    /// Links to several files at once, such as the pictures of a text, each as [`Files::signed_url`] gives it. Those
+    /// the actor may not read, or that are not there, are left out: a text goes on without them.
+    ///
+    /// # Errors
+    ///
+    /// `validation` (`files.too_many`) for more than [`MAX_LINKS`], `unavailable` when storage fails.
+    pub async fn signed_urls(
+        &self,
+        actor: &Actor,
+        ids: &[FileId],
+        services: &ServiceContext,
+    ) -> Result<Vec<LinkedFile>> {
+        if ids.len() > MAX_LINKS {
+            let fields = vec![FieldError::new("files", "max")];
+            return Err(Error::validation("files.too_many", fields).with_param("max", MAX_LINKS.to_string()));
+        }
+        let ids: Vec<uuid::Uuid> = ids.iter().map(|id| id.as_uuid()).collect();
+        let found = {
+            let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+            self.stored_among_in(&mut conn, &ids).await?
+        };
+        let mut links = Vec::with_capacity(found.len());
+        for file in found {
+            if self.readable(actor, &file, services).await? {
+                links.push(LinkedFile {
+                    link: self.link(&file, Part::Original).await?,
+                    file: file.id,
+                    name: file.name,
+                    media_type: file.media_type,
+                    size: file.size,
+                });
+            }
+        }
+        Ok(links)
     }
 
     /// A link to a part of a file, signed for a few minutes: by the store when it signs links and the
