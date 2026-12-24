@@ -67,7 +67,8 @@ pub(crate) fn widget_manifest(more: &str) -> Manifest {
         page = "customise.dashboard"
         min = [2, 1]
         default = [4, 2]
-        max = [12, 6]"#
+        max = [12, 6]
+        resize = "both""#
     ))
     .expect("the manifest is well written")
 }

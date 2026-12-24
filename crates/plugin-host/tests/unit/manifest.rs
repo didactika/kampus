@@ -293,7 +293,7 @@ fn what_is_not_known_or_not_of_the_type_is_refused() {
         file("format")
     );
     let widget =
-        "[widget]\nsizes = [{ page = \"dashboard\", min = [1, 1], default = [2, 2], max = [4, 4] }]\n";
+        "[widget]\nsizes = [{ page = \"dashboard\", min = [1, 1], default = [1, 1], max = [1, 1] }]\n";
     let found = problems(("[capabilities]", &format!("{widget}[capabilities]")));
     assert_eq!(found, [("widget".to_owned(), "plugin_type".to_owned())]);
     let found = problems((r#"type = "local""#, r#"type = "widget""#));
