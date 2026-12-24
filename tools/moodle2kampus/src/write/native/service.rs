@@ -276,11 +276,15 @@ fn used(code: &str, name: &str) -> bool {
     })
 }
 
-/// What is left of a function, for its documentation.
+/// What is left of a function, for its documentation: to read it, when it is written.
 fn left(piece: &Piece) -> String {
     let logic = &piece.logic;
     if logic.state == LogicState::Written {
-        return String::new();
+        let draft = format!(
+            "A draft of `{}` (line {} of `{}`): read one against the other before it is used.",
+            piece.source, piece.line, piece.file
+        );
+        return format!("    ///\n{}", doc(&draft, 4));
     }
     let mut text = "    ///\n".to_owned();
     if !logic.left.is_empty() {
