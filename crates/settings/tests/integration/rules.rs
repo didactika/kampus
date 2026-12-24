@@ -35,6 +35,7 @@
 //! One test per behaviour of settings, against PostgreSQL: resolution through the scope tree, locks,
 //! levels, kinds, permissions, and the record and event of every change.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kampus_access::{Access, Actor, PermissionDeclaration, PermissionKind, PrincipalId, ScopeId, ScopeKind};
@@ -246,6 +247,30 @@ async fn a_locked_value_holds_for_every_scope_below() {
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "settings.locked_above");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn what_a_scope_sets_goes_to_a_new_one_except_what_nobody_declares_or_takes() {
+    let w = world().await;
+    let s = &w.settings;
+    s.set(&w.admin, "testing.limit", w.course, json!(50), false, None)
+        .await
+        .unwrap();
+    let mut tx = w.db.begin().await.unwrap();
+    let own = s.set_in(&mut tx, w.course).await.unwrap();
+    assert_eq!(own, BTreeMap::from([("testing.limit".to_owned(), json!(50))]));
+    s.carry_in(&mut tx, w.category, &own).await.unwrap();
+    let others = BTreeMap::from([
+        ("testing.gone".to_owned(), json!(true)),
+        ("testing.limit".to_owned(), json!("many")),
+    ]);
+    s.carry_in(&mut tx, w.campus, &others).await.unwrap();
+    tx.commit().await.unwrap();
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    assert_eq!(s.set_in(&mut conn, w.category).await.unwrap(), own);
+    assert_eq!(s.set_in(&mut conn, w.campus).await.unwrap(), BTreeMap::new());
+    drop(conn);
     w.drop().await;
 }
 
