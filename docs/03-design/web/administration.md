@@ -11,17 +11,17 @@ How Kampus is administered from the client: where the administration is, how it 
 
 ## Where it is
 
-The administration lives at `/admin`. The main bar of the campus shows **Administration** to whoever may administer anything in it: change a setting of the campus, or read its accounts. It is never in the menu of the account, which holds what belongs to the person (their account, their language, their preferences).
+The administration lives at `/admin`. The main bar of the campus shows **Administration** to whoever may administer anything in it: change a setting of the campus, or open any of the pages of the map. It is never in the menu of the account, which holds what belongs to the person (their account, their language, their preferences).
 
 ## How it is organised
 
 A side panel holds a search and the map of the administration; the page open is beside it. On a narrow screen the panel opens from a button above the page.
 
-The map is a list of **areas**, each with its **pages**. An area shows only the pages the person may open, and an area without any is not shown.
+The map is a list of **areas**, each with its **pages**. An area shows only the pages the person may open, and an area without any is not shown: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`).
 
 | Area | Pages |
 | --- | --- |
-| Overview | The areas, each with its pages and what needs attention |
+| Overview | What needs attention (a task or a reaction that failed), and the areas, each with its pages |
 | People | Accounts (list, creation with a password or invitation, account page), access methods, system groups, service accounts |
 | Courses | Categories and courses (the tree, a course page), course requests |
 | Permissions | Roles (the matrix of every role and permission, and a page per role with the people who hold it and its permissions by module), check access |
@@ -30,6 +30,7 @@ The map is a list of **areas**, each with its **pages**. An area shows only the 
 | Communication | Notification channels and templates |
 | Privacy | Policies, retention, requests |
 | Automation | Rules, packages |
+| System | Activity log, background tasks, scheduled tasks, what could not be done |
 
 The search finds pages by their name and settings by their name, their help and their key, and leads to the setting itself on its page.
 
@@ -73,6 +74,13 @@ A request is spoken in the language of the profile of the person when it is inst
 ## Administrators
 
 A role made from an administrator template never loses a permission its template allows: the server refuses it (`access.permission_protected`) and the client shows those permissions locked. Nobody can leave a campus without a person able to give roles in it.
+
+## System
+
+What happened in the campus and what the platform does by itself, in the words of people: every event and every task has its own, from the module that declares it, and what a program said when it failed is shown apart, marked as a technical detail.
+
+- The **activity log** tells what happened, who did it, to whom, where and when, the newest first, kept by person, by what happened and by days. A category and a course have the same log in a tab of their page, with what happened in them.
+
 
 ## How a module adds pages
 

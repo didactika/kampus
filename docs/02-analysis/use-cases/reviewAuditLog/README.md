@@ -19,7 +19,7 @@ Requirements: [README](../../../01-requirements/use-cases/reviewAuditLog/README.
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Audit screen, `GET /audit` | boundary | Collect the request |
+| Audit screen, `GET /events/scopes/{scope}/audit` | boundary | Collect the request |
 | Audit query service | control | Apply RN-143 to RN-146 |
 | Audit entry | entity | Persisted state |
 

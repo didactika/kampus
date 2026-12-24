@@ -151,3 +151,26 @@ export type TotpSetup = Schema<"TotpSetup">;
 export type Decision = Schema<"Decision">;
 /** The brand that applies in a scope: its name, its logo and its mark. */
 export type Brand = Schema<"Brand">;
+
+/** What the audit log keeps of something that happened. */
+export type AuditEntry = Schema<"AuditEntry">;
+/** A page of the audit log. */
+export type AuditPage = Answer<"/events/scopes/{scope}/audit">;
+/** A type of event the audit log keeps. */
+export type AuditedType = Schema<"AuditedType">;
+/** The course or the category a scope is in. */
+export type Whereabouts = Schema<"Whereabouts">;
+/** The reaction of a module to an event. */
+export type Delivery = Schema<"Delivery">;
+/** A page of the reactions of the modules. */
+export type DeliveryPage = Answer<"/events/deliveries">;
+/** A task done behind the campus. */
+export type Job = Schema<"Job">;
+/** A page of the tasks. */
+export type JobPage = Answer<"/tasks/jobs">;
+/** A task with each time it was tried. */
+export type JobDetail = Schema<"JobDetail">;
+/** A type of task. */
+export type JobType = Schema<"JobType">;
+/** When a task that repeats is done. */
+export type Schedule = Schema<"Schedule">;

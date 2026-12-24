@@ -179,6 +179,13 @@ function everyPage(modules: readonly string[]): readonly AdminCategory[] {
       ],
     },
     {
+      id: "system",
+      label: "admin.category.system",
+      pages: [
+        { href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] },
+      ],
+    },
+    {
       id: "settings",
       label: "admin.category.settings",
       pages: modules.map((module) => ({ href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) })),

@@ -44,6 +44,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { pageSizes } from "@kampus/ui";
 
+import { browserApi } from "../../api/browser";
 import { useRead } from "../shell/useRead";
 import { ListPager } from "./ListPager";
 import { AT_ONCE, lengthOf, type ListPage, type PageAddress, TABLE_SIZE, TABLE_SIZES } from "./pages";
@@ -68,8 +69,11 @@ export interface PagedRead<P extends ListPage> {
   readonly pager: ReactNode;
 }
 
-/** `const { page, pager } = usePagedRead(listAddress(path, { search }), { address, page })` */
-export function usePagedRead<P extends ListPage>(address: PageAddress, served: Served<P>): PagedRead<P> {
+/**
+ * `const { page, pager } = usePagedRead(listAddress(path, { search }), { address, page })`; a page made of several
+ * requests, such as with the names of those its rows tell, is read with `load`, as in `useRead`.
+ */
+export function usePagedRead<P extends ListPage>(address: PageAddress, served: Served<P>, load: (address: string) => Promise<P> = browserApi<P>): PagedRead<P> {
   const [asked, setAsked] = useState<number>(TABLE_SIZE);
   /** The cursors of the pages gone through, of the list they belong to. */
   const [walk, setWalk] = useState<{ readonly of: string; readonly cursors: readonly string[] }>({ of: "", cursors: [] });
@@ -78,7 +82,7 @@ export function usePagedRead<P extends ListPage>(address: PageAddress, served: S
   const cursors = walk.of === first ? walk.cursors : [];
   const wanted = address(limit, cursors.at(-1));
   const here = wanted === served.address;
-  const { data, reading, failure, again } = useRead<P>(here ? null : wanted);
+  const { data, reading, failure, again } = useRead<P>(here ? null : wanted, load);
   const last = useRef(served.page);
   const answer = here ? served.page : data;
   if (answer) last.current = answer;

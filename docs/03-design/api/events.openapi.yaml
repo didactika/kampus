@@ -4,24 +4,35 @@ info:
   version: 0.1.0
   description: >-
     Declared event types, the audit log (RN-143, RN-144), deliveries and the dead-letter list (RN-139).
+    The deliveries belong to the installation: `events.delivery.manage` is asked in every campus.
     Conventions of DEC-025 and DEC-026.
 paths:
   /api/v1/events/event-types:
     get: { summary: Declared event types with version and schema, responses: { '200': { description: Types } } }
-  /api/v1/events/audit:
-    get: { summary: 'Audit entries filtered by scope, actor, object and dates, as the caller may see them (RN-144)', parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page of entries } } }
-  /api/v1/events/audit/export:
-    post: { summary: Queue an export of a filtered audit range, parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '202': { description: Job } } }
-  /api/v1/events/deliveries/dead:
-    get: { summary: Deliveries that exhausted their retries, parameters: [{ $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
+  /api/v1/events/scopes/{scope_id}/audit:
+    get: { summary: 'Audit entries of a scope and below it, newest first, as the caller may see them (RN-144)', parameters: [{ $ref: '#/components/parameters/Actor' }, { $ref: '#/components/parameters/Object' }, { $ref: '#/components/parameters/Code' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/Until' }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page of entries } } }
+  /api/v1/events/scopes/{scope_id}/audited-types:
+    get: { summary: The types of events the audit log keeps, responses: { '200': { description: Types } } }
+  /api/v1/events/scopes/{scope_id}/audit/export:
+    post: { summary: 'Queue an export of a filtered audit range (with the reports, phase D)', parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }], responses: { '202': { description: Job } } }
+  /api/v1/events/deliveries:
+    get: { summary: 'Deliveries in a state, those that exhausted their retries when none is given', parameters: [{ $ref: '#/components/parameters/State' }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }], responses: { '200': { description: A page } } }
   /api/v1/events/deliveries/{listener_id}/{event_id}/retry:
-    post: { summary: Retry a dead delivery, responses: { '202': { description: Queued } } }
+    post: { summary: Retry a dead delivery, responses: { '202': { description: Queued }, '409': { description: 'It is not dead (events.delivery_not_dead)' } } }
+  /api/v1/events/deliveries/retry:
+    post: { summary: Retry every dead delivery, responses: { '202': { description: 'Queued, with how many there were' } } }
   /api/v1/events/retention-policies:
     get: { summary: Retention policies of the campus, responses: { '200': { description: Policies } } }
     put: { summary: Replace the policies, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: Replaced } } }
 components:
   parameters:
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    Actor: { name: actor, in: query, schema: { type: string, format: uuid } }
+    Object: { name: object, in: query, schema: { type: string, format: uuid } }
+    Code: { name: code, in: query, schema: { type: string } }
+    From: { name: from, in: query, schema: { type: string, format: date-time } }
+    Until: { name: until, in: query, schema: { type: string, format: date-time } }
+    State: { name: state, in: query, schema: { type: string, enum: [pending, done, dead], default: dead } }
     After: { name: after, in: query, schema: { type: string } }
     IfMatch: { name: If-Match, in: header, required: true, schema: { type: string } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string } }

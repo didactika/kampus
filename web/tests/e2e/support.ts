@@ -198,6 +198,7 @@ export const PAGES: readonly string[] = [
   "/admin/appearance/languages",
   "/admin/automation/rules",
   "/admin/automation/packages",
+  "/admin/system/activity",
 ];
 
 /** The pages of a course that whoever teaches it opens, in every tab. */
