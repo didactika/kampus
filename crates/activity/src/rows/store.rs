@@ -103,7 +103,8 @@ impl KeptRows {
                 format!(" || jsonb_build_object({})", exact.join(", "))
             };
             let rows: Vec<Value> = sqlx::query_scalar(sql(format!(
-                "select to_jsonb(t){exact} from {schema}.\"{}\" t where {} order by t.\"id\"",
+                "select to_jsonb(t){exact} from (select {} from {schema}.\"{}\" where {}) t order by t.\"id\"",
+                quoted(std::iter::once("id").chain(table.columns.iter().map(|c| c.name))),
                 table.name,
                 self.tied(schema, table)
             )))

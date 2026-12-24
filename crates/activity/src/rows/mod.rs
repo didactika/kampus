@@ -77,7 +77,7 @@ pub struct KeptTable {
     pub by: &'static str,
     /// Whether its rows are what people did, and not what teachers prepared.
     pub people: bool,
-    /// Its columns, but `id`.
+    /// Its columns, but `id`. One that is not here goes nowhere: a new row has what the database gives it.
     pub columns: &'static [KeptColumn],
 }
 
