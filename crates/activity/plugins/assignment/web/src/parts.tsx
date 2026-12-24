@@ -36,17 +36,17 @@
 
 /** The parts of an assignment that run in the browser, each loaded when it is shown: the page of another type loads none. */
 
-import { lazy } from "react";
+import { later } from "@kampus/web/host/client";
 
 /** See `GivenGrade.tsx`. */
-export const GivenGrade = lazy(() => import("./GivenGrade").then((part) => ({ default: part.GivenGrade })));
+export const GivenGrade = later(() => import("./GivenGrade").then((part) => part.GivenGrade));
 /** See `HowTheyStand.tsx`. */
-export const HowTheyStand = lazy(() => import("./HowTheyStand").then((part) => ({ default: part.HowTheyStand })));
+export const HowTheyStand = later(() => import("./HowTheyStand").then((part) => part.HowTheyStand));
 /** See `MyWork.tsx`. */
-export const MyWork = lazy(() => import("./MyWork").then((part) => ({ default: part.MyWork })));
+export const MyWork = later(() => import("./MyWork").then((part) => part.MyWork));
 /** See `Review.tsx`. */
-export const Review = lazy(() => import("./Review").then((part) => ({ default: part.Review })));
+export const Review = later(() => import("./Review").then((part) => part.Review));
 /** See `Submissions.tsx`. */
-export const Submissions = lazy(() => import("./Submissions").then((part) => ({ default: part.Submissions })));
+export const Submissions = later(() => import("./Submissions").then((part) => part.Submissions));
 /** See `WhereYouStand.tsx`. */
-export const WhereYouStand = lazy(() => import("./WhereYouStand").then((part) => ({ default: part.WhereYouStand })));
+export const WhereYouStand = later(() => import("./WhereYouStand").then((part) => part.WhereYouStand));

@@ -51,10 +51,12 @@
  *   minutes and `downloadUrl` one that saves it.
  * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
  * - The words of the campus for what its modules name: `useTerms`.
+ * - Its weight: `later` gives a component whose code comes when it is shown, so it weighs on no other page.
  * - The address of an activity and of the pages of its own: `activityHref`.
  */
 
 export { activityHref } from "./activity";
+export { later } from "./later";
 export { useI18n } from "../i18n/I18nProvider";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { RichText } from "../features/editor/RichText";

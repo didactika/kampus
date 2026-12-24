@@ -187,7 +187,7 @@ A notification of a type carries `about` (the title of the activity), `course_na
 
 The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`, where the parts of the client that a type may use are too: the fields, the menu of a row (`ItemMenu`), the way to send files. It draws no title of its own: the page has it. A list of people is shown a page at a time with `usePagedRead`: the server component reads the first page at the address `listAddress` gives, and the client component the others at the same one, with what is searched kept in the address of the page by `useAddress`.
 
-The pages of every activity share what the build knows of all its types, so a client component imported as it is weighs on them all. A type exports its client components from one file, `web/src/parts.tsx`, each with `lazy(() => import(…))`, and its server components take them from there: each is still drawn on the server, and its code comes when it is shown.
+The pages of every activity share what the build knows of all its types, so a client component imported as it is weighs on them all. A type exports its client components from one file, `web/src/parts.tsx`, each with `later(() => import(…).then((part) => part.Name))` of `@kampus/web/host/client`, and its server components take them from there: each is still drawn on the server, and its code comes when it is shown.
 
 ## Pages of its own
 
