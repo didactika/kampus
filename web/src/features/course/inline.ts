@@ -63,6 +63,14 @@ export function inlineTexts(types: readonly Declared[], modules: readonly (reado
   }));
 }
 
+/**
+ * `countOf(modules, (one) => one.id in inline)`: how many activities somebody finds in a part of a course, the one figure
+ * told of it everywhere: neither what is shown in its content nor what is kept out of its page counts.
+ */
+export function countOf(modules: readonly CourseModule[], shown: (module: CourseModule) => boolean): number {
+  return modules.filter((module) => module.on_course_page && !shown(module)).length;
+}
+
 /** `withPage(types, modules)`: the course modules that have a page, section by section. */
 export function withPage(types: readonly Pick<ModuleType, "code" | "features">[], modules: readonly (readonly CourseModule[])[]): CourseModule[][] {
   const inline = new Set(types.filter(isInline).map((type) => type.code));
