@@ -19,9 +19,9 @@ Requirements: [README](../../../01-requirements/use-cases/managePlugin/README.md
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Plugins admin, `/plugins/{id}` | boundary | Collect the request |
+| Plugins of the administration, `/plugins/installations/{component}` | boundary | Collect the request |
 | Plugin lifecycle service | control | Apply RN-205 to RN-211 |
-| Installation, Plugin version, Plugin failure | entity | Persisted state |
+| Plugin, Plugin version, Plugin failure | entity | Persisted state |
 
 ## Collaboration
 

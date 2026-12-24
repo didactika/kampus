@@ -19,11 +19,18 @@ Design: [README](../../../03-design/use-cases/managePlugin/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| Plugin lifecycle service | service | `crates/plugin-host/src/lifecycle.rs` | no (to build) |
-| `/api/v1/plugins/plugins/plugins/{plugin_id}` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` | no (to build) |
+| Enabling, disabling, turning down | service | `crates/plugins/src/service/state.rs` | yes |
+| Removing | service | `crates/plugins/src/service/remove.rs` | yes |
+| Failures | service | `crates/plugins/src/service/failure.rs` | yes |
+| `/api/v1/plugins/installations/{component}` | API endpoints | `crates/plugins/src/http/mod.rs` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
-| Unit and integration tests of the module | RN-205 to RN-211 | `crates/plugin-host/tests/` | planned |
+| a_new_version_takes_its_place_with_its_tables_and_anything_else_is_refused | RN-205, RN-207 | `crates/server/tests/integration/plugins.rs` | pass |
+| every_process_learns_of_a_change_without_a_restart | RN-209 | `crates/server/tests/integration/plugins.rs` | pass |
+| a_plugin_that_keeps_failing_is_disabled_and_whoever_manages_plugins_is_told | RN-208 | `crates/server/tests/integration/plugins.rs` | pass |
+| a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back_empty | RN-210 | `crates/server/tests/integration/plugins.rs` | pass |
+| the_accounts_of_its_tables_are_exported_and_erased_without_the_plugin | RN-209, RN-210 | `crates/server/tests/integration/plugins.rs` | pass |
+| a_component_that_uses_what_it_was_not_granted_is_not_loaded | RN-205 | `crates/plugin-host/tests/integration/isolation.rs` | pass |

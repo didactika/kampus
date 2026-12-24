@@ -50,7 +50,7 @@ pub mod settings;
 
 use kampus_access::Access;
 use kampus_db::Database;
-use kampus_module::Module as Declared;
+use kampus_module::Modules;
 
 pub use model::{Hold, HoldId, Item, Policy, PolicyId, Request, RequestId, Retention};
 pub use module::MODULE;
@@ -71,8 +71,8 @@ pub struct Privacy {
     db: Database,
     /// Access, for who may handle the requests of others.
     access: Access,
-    /// The modules of the build, whose handlers answer.
-    modules: &'static [&'static Declared],
+    /// The modules of the campus, whose handlers answer.
+    modules: Modules,
     /// Files, where the packages of exports are kept.
     files: Option<kampus_files::Files>,
     /// Users, for the names of the people requests and holds are about.
@@ -90,11 +90,11 @@ impl std::fmt::Debug for Privacy {
 impl Privacy {
     /// The privacy requests of an installation, which know no handlers until they know the modules.
     #[must_use]
-    pub const fn new(db: Database, access: Access) -> Self {
+    pub fn new(db: Database, access: Access) -> Self {
         Self {
             db,
             access,
-            modules: &[],
+            modules: Modules::default(),
             files: None,
             users: None,
         }
@@ -120,8 +120,11 @@ impl Privacy {
 
     /// The same with the modules of the build, whose handlers answer.
     #[must_use]
-    pub fn with_modules(self, modules: &'static [&'static Declared]) -> Self {
-        Self { modules, ..self }
+    pub fn with_modules(self, modules: impl Into<Modules>) -> Self {
+        Self {
+            modules: modules.into(),
+            ..self
+        }
     }
 
     /// The quoted name of the principals of access, to find the campus of an account.

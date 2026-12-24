@@ -40,6 +40,7 @@
 pub mod context;
 pub mod descriptor;
 pub mod http;
+pub mod modules;
 pub mod permission;
 pub mod run;
 pub mod strings;
@@ -63,6 +64,7 @@ pub use descriptor::{
 pub use descriptor::{Content, Method, Operation, SchemaOf, schema_of};
 pub use descriptor::{FileAreaDeclaration, FileOwner, FileRead, ReadFuture};
 pub use descriptor::{RuleActionDeclaration, RuleActionRun, RuleParameter};
+pub use modules::Modules;
 pub use permission::{
     PermissionDeclaration, PermissionKind, Risk, RoleTemplateDeclaration, ScopeKind, Value,
 };

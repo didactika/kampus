@@ -19,9 +19,9 @@ Requirements: [README](../../../01-requirements/use-cases/installPlugin/README.m
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Plugins admin, `POST /plugins` | boundary | Collect the request |
+| Plugins of the administration, `/plugins/packages` | boundary | Collect the request |
 | Plugin installer | control | Apply RN-203 to RN-207 |
-| Plugin, Plugin version, Capability grant, Installation | entity | Persisted state |
+| Plugin, Plugin version, Capability grant, Publisher | entity | Persisted state |
 
 ## Collaboration
 

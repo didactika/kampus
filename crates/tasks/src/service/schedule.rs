@@ -67,6 +67,18 @@ fn next_run(cron: &str, time_zone: &str, after: Timestamp) -> Result<Timestamp> 
     from_jiff(Rule::parse(cron, time_zone)?.next_after(to_jiff(after)?)?)
 }
 
+/// Whether a rule says when something is done, and there is a time when it is: what [`Tasks::sync_declarations`] asks of
+/// a declared schedule.
+#[must_use]
+pub fn is_rule(cron: &str, time_zone: &str) -> bool {
+    next_run(
+        cron,
+        time_zone,
+        kampus_common::Clock::now(&kampus_common::SystemClock),
+    )
+    .is_ok()
+}
+
 /// A schedule from its row.
 fn schedule(row: &PgRow) -> Schedule {
     Schedule {

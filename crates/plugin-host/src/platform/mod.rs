@@ -132,7 +132,7 @@ pub trait Platform: Send + Sync {
     /// or a job.
     async fn apply(&self, origin: &Origin, changes: &[Change<'_>]) -> Result<Vec<u64>>;
 
-    /// The files of the plugin in the scope of the call, by name, after one of them.
+    /// The files of the plugin in the scope of the call, oldest first: at most 200, after one of them.
     async fn files(&self, origin: &Origin, after: Option<Uuid>) -> Result<Vec<File>>;
 
     /// The content of a file of the plugin, of at most `limit` bytes.

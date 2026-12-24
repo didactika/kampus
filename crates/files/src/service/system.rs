@@ -46,7 +46,8 @@ use crate::{File, FileId, Files, sql};
 
 impl Files {
     /// Stores content a module produced, with the media type the module knows it has, as a file of an area,
-    /// attached at once and owned by a person, who is counted for it in the quotas.
+    /// attached at once and owned by a person, who is counted for it in the quotas, or by nobody when it is made in the
+    /// background.
     ///
     /// # Errors
     ///
@@ -56,10 +57,11 @@ impl Files {
         &self,
         area: &str,
         scope: ScopeId,
-        owner: PrincipalId,
+        owner: impl Into<Option<PrincipalId>> + Send,
         name: &str,
         (content, media_type): (Bytes, &str),
     ) -> Result<File> {
+        let owner = owner.into().map(|o| o.as_uuid());
         let row = sqlx::query(sql(format!(
             "select max_size, allowed_types from {} where code = $1 and retired_at is null",
             self.table("area")
@@ -94,7 +96,7 @@ impl Files {
         .bind(area)
         .bind(scope.as_uuid())
         .bind(name)
-        .bind(owner.as_uuid())
+        .bind(owner)
         .bind(media_type)
         .execute(&mut *tx)
         .await
@@ -107,7 +109,7 @@ impl Files {
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
-        let attached = self.attach_in(&mut tx, id, area, Some(owner.as_uuid())).await?;
+        let attached = self.attach_in(&mut tx, id, area, owner).await?;
         let payload = json!({
             "file": attached.id, "area": attached.area, "size": attached.size, "media_type": attached.media_type,
         });
