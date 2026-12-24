@@ -121,7 +121,7 @@ impl Files {
             let fields = vec![FieldError::new("files", "max")];
             return Err(Error::validation("files.too_many", fields).with_param("max", MAX_LINKS.to_string()));
         }
-        let ids: Vec<uuid::Uuid> = ids.iter().map(|id| id.as_uuid()).collect();
+        let ids: Vec<uuid::Uuid> = ids.iter().map(FileId::as_uuid).collect();
         let found = {
             let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
             self.stored_among_in(&mut conn, &ids).await?

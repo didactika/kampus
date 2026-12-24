@@ -291,14 +291,13 @@ impl Site {
             .headers
             .get_all(header::SET_COOKIE)
             .iter()
-            .filter_map(|v| {
+            .find_map(|v| {
                 v.to_str()
                     .ok()?
                     .strip_prefix("kampus_session=")?
                     .split(';')
                     .next()
             })
-            .next()
             .expect("a session")
             .to_owned()
     }
