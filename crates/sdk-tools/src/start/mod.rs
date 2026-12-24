@@ -177,6 +177,7 @@ impl New {
             }
         }
         files.push(("Cargo.toml".to_owned(), self.cargo()));
+        files.push(("rustfmt.toml".to_owned(), "max_width = 110\n".to_owned()));
         files.push((".gitignore".to_owned(), "/target\n*.key\n*.kplugin\n".to_owned()));
         files.push(("README.md".to_owned(), self.readme()));
         Ok(files)

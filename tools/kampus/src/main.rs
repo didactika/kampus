@@ -208,9 +208,9 @@ fn test(folder: &Path) -> Said {
         .status()
         .map_err(|error| format!("cargo: {error}"))?;
     if status.success() {
-        Ok("The plugin does what its tests say.".to_owned())
+        Ok("The tests pass.".to_owned())
     } else {
-        Err("The plugin does not do what its tests say.".to_owned())
+        Err("The tests did not pass: cargo says why above.".to_owned())
     }
 }
 

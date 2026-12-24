@@ -119,8 +119,7 @@ fn compiled(folder: &Path) -> Result<PathBuf, Unbuilt> {
         .map_err(|error| Unbuilt::Compiler(error.to_string()))?;
     if !made.status.success() {
         return Err(Unbuilt::Compiler(format!(
-            "cargo ended with {}; `rustup target add {TARGET}` gives it the target it needs",
-            made.status
+            "cargo says why above; if it does not find `core`, run `rustup target add {TARGET}`"
         )));
     }
     artifact(&made.stdout, &manifest)
