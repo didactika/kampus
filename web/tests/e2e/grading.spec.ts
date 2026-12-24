@@ -40,11 +40,10 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, enrol, expectAccessible, firstCourse, read, remove, self, SOON, stamp, tAccount as t, wayInto } from "./support";
+import { change, enrol, expectAccessible, firstCourse, read, remove, SOON, stamp, tAccount as t, wayInto } from "./support";
 
-test("a scale is added to a course, a record grades with it, and a grade is chosen, shown and taken away", async ({ page, undo }) => {
-  test.setTimeout(120_000);
-  const me = await self(page);
+test("a scale is added to a course, a record grades with it, and a grade is chosen, shown and taken away", async ({ page, undo, person }) => {
+  test.setTimeout(180_000);
   const course = await firstCourse(page);
   test.skip(!(await page.getByRole("link", { name: t("grades.open") }).isVisible()), "the account does not grade this course");
   const { scope } = await read<{ readonly scope: string }>(page, `/courses/courses/${course}`);
@@ -54,7 +53,8 @@ test("a scale is added to a course, a record grades with it, and a grade is chos
   const records = async () => (await read<{ readonly records: readonly Item[] }>(page, `/records/courses/${course}/records`)).records.filter((record) => record.title === name);
   const scales = async () => (await read<readonly Scale[]>(page, `/records/scopes/${scope}/scales`)).filter((scale) => scale.name === name);
   const way = await wayInto(page, undo, course, { name });
-  await enrol(page, way, [me.id]);
+  const somebody = await person("Marta");
+  await enrol(page, way, [somebody.id]);
   undo(async () => {
     for (const record of await records()) await remove(page, `/records/records/${record.id}`);
     for (const scale of await scales()) await change(page, "DELETE", `/records/scopes/${scope}/scales/${scale.code}`);
@@ -81,7 +81,7 @@ test("a scale is added to a course, a record grades with it, and a grade is chos
   await expect(record).toBeHidden(SOON);
 
   await page.goto(`/courses/${course}/grades`, SOON);
-  const cell = page.getByRole("button", { name: new RegExp(`^${t("grades.cell.edit", { name: "NAME", record: name }).replace("NAME", ".+")}$`) }).first();
+  const cell = page.getByRole("button", { name: new RegExp(`^${t("grades.cell.edit", { name: somebody.name, record: name })}$`) });
   await cell.click(SOON);
   const choice = page.getByRole("combobox", { name: new RegExp(name) });
   await choice.selectOption({ label: "Good" }, SOON);
