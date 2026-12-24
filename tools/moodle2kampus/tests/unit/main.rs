@@ -56,6 +56,7 @@ mod source;
 mod strings;
 mod suite;
 mod support;
+mod traps;
 mod upgrades;
 mod values;
 mod views;
