@@ -39,6 +39,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { GrantView, Me, PermissionInfo, Profile, RoleView, SecondFactor, SessionSummary } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { AccountView, type Reference } from "../../../../../features/admin/people/AccountView";
 import type { TokenView } from "../../../../../features/admin/people/TokensOf";
 import type { Quota } from "../../../../../features/files/QuotaOf";
@@ -61,6 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** An account of the campus. */
 export default async function AccountPage({ params, searchParams }: AccountProps) {
+  await openAdmin("/admin/people");
   const { id } = await params;
   const asked = (await searchParams)["tab"];
   const tab = ACCOUNT_TABS.find((name) => name === asked) ?? "profile";

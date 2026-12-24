@@ -33,12 +33,12 @@
 // ------------------------------------------------------------------------------
 
 
-/** The tabs of the page of a category or a course in the administration. */
+/** The tabs of the page of a category in the administration. */
 
 /** The tabs, in order. */
 export const SCOPE_TABS = ["details", "roles", "permissions", "settings", "activity"] as const;
 
-/** A tab of the page of a category or a course. */
+/** A tab of the page of a category. */
 export type ScopeTab = (typeof SCOPE_TABS)[number];
 
 /** The tab an address asks for, the details otherwise. */

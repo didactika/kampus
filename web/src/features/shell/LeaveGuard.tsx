@@ -46,6 +46,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@kampus/ui";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import { leadsTo } from "./leads-to";
 
 /** `{useLeaveGuard(dirty)}` inside the page: the dialog that asks before leaving. */
 export function useLeaveGuard(dirty: boolean) {
@@ -59,14 +60,11 @@ export function useLeaveGuard(dirty: boolean) {
       event.preventDefault();
     };
     const click = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = (event.target as Element | null)?.closest?.("a[href]");
-      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
-      const url = new URL(link.href, window.location.href);
-      if (url.origin !== window.location.origin || (url.pathname === window.location.pathname && url.search === window.location.search)) return;
+      const to = event.defaultPrevented ? null : leadsTo(event, window.location);
+      if (!to) return;
       event.preventDefault();
       event.stopPropagation();
-      setTarget(url.pathname + url.search + url.hash);
+      setTarget(to);
     };
     window.addEventListener("beforeunload", unload);
     document.addEventListener("click", click, true);

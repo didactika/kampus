@@ -38,6 +38,8 @@
  * primary colour; the module that declares a new type adds its look here with its texts.
  */
 
+import { courseHref } from "../course/frame/tabs";
+
 /** The look of a type. */
 export interface Look {
   readonly icon: string;
@@ -71,11 +73,11 @@ export function aboutOf(payload: Payload): string {
   return [text(payload, "about"), text(payload, "course_name")].filter(Boolean).join(" · ");
 }
 
-/** Where a notification leads: the activity it names or its course; none when it names none. */
+/** Where a notification leads: the activity it names; the grades of its course, when it is of a record; or its course. None when it names none. */
 export function placeOf(payload: Payload): string | null {
   const course = text(payload, "course");
   if (!course) return null;
   const module = text(payload, "module");
   if (module) return `/courses/${course}/activities/${module}`;
-  return `/courses/${course}`;
+  return courseHref(course, text(payload, "record") ? "grades" : "");
 }

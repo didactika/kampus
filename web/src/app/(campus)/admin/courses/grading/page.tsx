@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
 import type { LetterSet, Scale, ScopeSetting } from "../../../../../api/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { GradingPanel } from "../../../../../features/course/grades/GradingPanel";
 import { showsGrades } from "../../../../../features/course/grades/show";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -55,6 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The page. */
 export default async function Page() {
+  await openAdmin("/admin/courses/grading");
   const [{ t }, { campus }] = await Promise.all([requestI18n(), signedInAccount()]);
   const [scales, letters, settings] = await Promise.all([
     optional<Scale[] | null>(`/records/scopes/${campus}/scales`, null),

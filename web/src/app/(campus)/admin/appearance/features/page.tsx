@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { FeaturesEditor, type FlagView } from "../../../../../features/admin/appearance/FeaturesEditor";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -49,6 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The features of the campus. */
 export default async function FeaturesPage() {
+  await openAdmin("/admin/appearance/features");
   const campus = (await signedInAccount()).campus;
   return <FeaturesEditor scope={campus} flags={await optional<FlagView[]>(`/customise/scopes/${campus}/flags`, [])} />;
 }

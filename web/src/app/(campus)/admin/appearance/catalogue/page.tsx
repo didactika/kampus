@@ -42,6 +42,7 @@ import { optional } from "../../../../../api/server";
 import { CatalogueSettings } from "../../../../../features/admin/catalogue/CatalogueSettings";
 import { SavedSearches } from "../../../../../features/admin/catalogue/SavedSearches";
 import type { CatalogueConfigView, PublicField, SavedSearchView } from "../../../../../features/admin/catalogue/types";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { categoriesOf } from "../../../../../features/courses/catalogue";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
@@ -60,6 +61,7 @@ interface FieldRow extends PublicField {
 
 /** The catalogue of the campus, for whoever manages its categories. */
 export default async function CataloguePage() {
+  await openAdmin("/admin/appearance/catalogue");
   const [{ campus }, { t }] = await Promise.all([signedInAccount(), requestI18n()]);
   const [config, searches, fields, categories] = await Promise.all([
     optional<CatalogueConfigView | null>(`/courses/campuses/${campus}/catalogue/config`, null),

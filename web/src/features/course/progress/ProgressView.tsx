@@ -38,14 +38,13 @@
 /** The progress of a course in tabs: the report of its people, and what completes it. */
 
 import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Link from "next/link";
 
-import { Icon, type SelectOption } from "@kampus/ui";
+import type { SelectOption } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
+import { PageTabs } from "../../shell/PageTabs";
+import { courseHref } from "../frame/tabs";
 import { CriteriaEditor } from "./CriteriaEditor";
 import { ProgressReport, type ProgressReportProps } from "./ProgressReport";
 import { type Abilities, type CriteriaView, type ModuleView, type Names, type PrerequisitesView, PROGRESS_TABS, type ProgressTab } from "./types";
@@ -76,15 +75,10 @@ export interface ProgressViewProps {
 /** `<ProgressView course={course} tab="report" … />` */
 export function ProgressView({ campus, course, tab, report, modules, names, criteria, prerequisites, records, roles, courses, abilities }: ProgressViewProps) {
   const { t } = useI18n();
-  const base = `/courses/${course.id}/progress`;
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("tracking.title")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("tracking.title")}>
-        {PROGRESS_TABS.filter((value) => value !== "report" || abilities.view_all).map((value) => (
-          <Tab key={value} value={value} component={Link} href={value === "report" ? base : `${base}?tab=${value}`} label={t(`tracking.tab.${value}`)} icon={<Icon name={ICONS[value]} size="small" />} iconPosition="start" />
-        ))}
-      </Tabs>
+      <PageHeader title={t("tracking.title")} />
+      {abilities.view_all ? <PageTabs base={courseHref(course.id, "progress")} tab={tab} label={t("tracking.title")} tabs={PROGRESS_TABS.map((id) => ({ id, label: t(`tracking.tab.${id}`), icon: ICONS[id] }))} /> : null}
       {report ? <ProgressReport course={course.id} {...report} modules={modules} names={names} decides={abilities.decide} approves={abilities.approves} /> : null}
       {tab === "criteria" ? <CriteriaEditor campus={campus} course={course.id} criteria={criteria} prerequisites={prerequisites} modules={modules} records={records} roles={roles} courses={courses} names={names} editable={abilities.manage} /> : null}
     </Stack>

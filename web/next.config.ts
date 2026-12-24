@@ -34,8 +34,8 @@
 
 
 /**
- * The Next.js configuration of the web client: a standalone server, the design system compiled from the workspace,
- * and the security headers of every page.
+ * The Next.js configuration of the web client: a standalone server, the design system compiled from the workspace, the
+ * addresses that changed, and the security headers of every page.
  */
 
 import path from "node:path";
@@ -44,6 +44,16 @@ import type { NextConfig } from "next";
 
 import PACKAGES from "./src/plugins/packages.generated.json" with { type: "json" };
 
+/** The address of a course in the administration, told apart from its other pages by the shape of an identifier. */
+const ADMIN_COURSE = "/admin/courses/:course([0-9a-f]{8}-[0-9a-f-]{27})";
+
+/** The addresses that changed, with the tab they asked for and where each leads now; the first that matches wins. */
+const MOVED: readonly { readonly from: string; readonly tab?: string; readonly to: string }[] = [
+  { from: ADMIN_COURSE, tab: "roles", to: "/courses/:course/permissions" },
+  { from: ADMIN_COURSE, tab: "permissions", to: "/courses/:course/permissions" },
+  { from: ADMIN_COURSE, tab: "activity", to: "/courses/:course/log" },
+  { from: ADMIN_COURSE, to: "/courses/:course/settings" },
+];
 
 const config: NextConfig = {
   output: "standalone",
@@ -52,6 +62,9 @@ const config: NextConfig = {
   transpilePackages: ["@kampus/ui", "@kampus/sdk", ...PACKAGES],
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return MOVED.map(({ from, tab, to }) => ({ source: from, has: tab ? [{ type: "query" as const, key: "tab", value: tab }] : undefined, destination: to, permanent: false }));
+  },
   async headers() {
     return [
       {

@@ -133,7 +133,7 @@ describe("the words of a campus", () => {
     const [t, renamed] = [translator("es"), translator("es", subject)];
     expect([t("admin.courses.course.made"), renamed("admin.courses.course.made")]).toEqual(["Curso creado.", "Asignatura creada."]);
     expect([t("catalogue.all"), renamed("catalogue.all")]).toEqual(["Todos los cursos", "Todas las asignaturas"]);
-    expect([t("builder.back"), renamed("builder.back")]).toEqual(["Volver al curso", "Volver a la asignatura"]);
+    expect([t("calendar.open.course"), renamed("calendar.open.course")]).toEqual(["Ir al curso", "Ir a la asignatura"]);
     expect(renamed("catalogue.found", { n: 2 })).toBe("2 asignaturas");
     expect(translator("es")("catalogue.all"), "nobody else reads them").toBe("Todos los cursos");
   });
@@ -142,7 +142,7 @@ describe("the words of a campus", () => {
     const calls = (singular: string) => translator("en", { "courses.course": { singular, plural: `${singular}s` } })("admin.people.where.course");
     expect(["course", "assignment", "unit"].map(calls)).toEqual(["In a course", "In an assignment", "In a unit"]);
     const room = { "courses.course": { singular: "aula", plural: "aulas", gender: "feminine" } };
-    expect(translator("es", room)("builder.back")).toBe("Volver al aula");
+    expect(translator("es", room)("calendar.open.course")).toBe("Ir al aula");
     expect(translator("es", room)("catalogue.all")).toBe("Todas las aulas");
   });
 

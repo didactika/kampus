@@ -38,7 +38,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, enrol, expectAccessible, firstCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
+import { change, courseTab, enrol, expectAccessible, firstCourse, moreOfCourse, read, SOON, stamp, t as english, tAccount as t, wayInto } from "./support";
 
 test("the home greets the person and offers the edit mode to whoever may arrange it", async ({ page }) => {
   await page.goto("/");
@@ -255,7 +255,7 @@ test("the courses of the campus are browsed by category and a course opens with 
   const course = page.locator("tbody a").first();
   const name = (await course.textContent())!.trim();
   await course.click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible(SOON);
   await expect(page.getByLabel(t("admin.courses.field.full_name"))).toHaveValue(name);
 });
 
@@ -519,11 +519,13 @@ test("a section and a page are added to a course, edited, copied, put in the bin
   await remove.click();
   await expect.poll(async () => (await modules()).length).toBe(1);
   await expect(list.getByText("E2E page")).toHaveCount(1);
-  const bin = page.getByRole("region", { name: t("builder.bin") });
+  await (await moreOfCourse(page)).getByRole("menuitem", { name: t("course.page.bin") }).click();
+  const bin = page.getByRole("list", { name: t("course.page.bin") });
   const restore = bin.getByRole("listitem").filter({ hasText: "E2E page" }).first().getByRole("button", { name: t("builder.restore") });
   await expect(restore).toBeEnabled();
   await restore.click();
   await expect.poll(async () => (await modules()).length).toBe(2);
+  await page.goto(`/courses/${course}/content`);
   await expect(list.getByText("E2E page")).toHaveCount(2);
 });
 
@@ -531,7 +533,7 @@ test("a way in by hand is added, a person enrolled, changed and put in a group, 
   test.setTimeout(180_000);
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  const link = page.getByRole("link", { name: t("participants.open") });
+  const link = courseTab(page, "participants");
   test.skip(!(await link.isVisible()), "the account does not manage the participants of this course");
   const stamp = Date.now().toString(36);
   type Instance = { readonly id: string; readonly name: string; readonly expiry_action: string; readonly version: number };
@@ -596,7 +598,7 @@ test("a grade record is added by hand, a grade written in the report, and the re
   const me = (await (await page.request.get("/api/v1/identity/me")).json()) as { readonly id: string; readonly campus: string };
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  const link = page.getByRole("link", { name: t("grades.open") });
+  const link = courseTab(page, "grades");
   test.skip(!(await link.isVisible()), "the account does not grade this course");
   const title = `E2E record ${Date.now().toString(36)}`;
   type Tree = { readonly records: readonly { readonly id: string; readonly title: string; readonly version: number }[] };
@@ -642,7 +644,7 @@ test("a grade record is added by hand, a grade written in the report, and the re
 test("a criterion is added to what completes a course and saved, and the course is left as it was", async ({ page, undo }) => {
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  test.skip(!(await courseTab(page, "progress").isVisible()), "the account does not follow this course");
   const url = `/api/v1/progress/courses/${course}/criteria`;
   type Criteria = { readonly aggregation: string; readonly final: boolean; readonly criteria: readonly { readonly kind: string; readonly on_or_after?: string }[] };
   const read = async () => (await (await page.request.get(url)).json()) as Criteria;
@@ -674,7 +676,7 @@ test("a teacher decides the state of a person in an activity and removes the dec
   test.setTimeout(180_000);
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  test.skip(!(await courseTab(page, "progress").isVisible()), "the account does not follow this course");
   const [section] = await read<readonly { readonly id: string }[]>(page, `/courses/courses/${course}/sections`);
   test.skip(!section, "the course has no section");
   const somebody = await person("Irene");

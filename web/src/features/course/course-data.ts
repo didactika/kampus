@@ -83,6 +83,11 @@ export async function modulesOf(course: string, sections: readonly Section[]): P
   return [...bySection.values()];
 }
 
+/** The icon of each type of activity, by its code. */
+export async function iconsOf(): Promise<Readonly<Record<string, string>>> {
+  return Object.fromEntries((await optional<ModuleType[]>("/activities/types", [])).map((type) => [type.code, typeIcon(type)]));
+}
+
 /** What the page of a course lists of its activities: one kept out of the page is opened by its address. */
 export function listed(modules: readonly (readonly CourseModule[])[]): CourseModule[][] {
   return modules.map((list) => list.filter((m) => m.on_course_page));
@@ -99,7 +104,7 @@ export async function courseData(id: string): Promise<CourseData> {
   const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 3600 * 1000);
   const window = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
   const listing = serverApi<Section[]>(`/courses/courses/${id}/sections`);
-  const [sections, category, modules, tree, grades, progress, items, marks, rules, types] = await Promise.all([
+  const [sections, category, modules, tree, grades, progress, items, marks, rules, icons] = await Promise.all([
     listing,
     optional<Category | null>(`/courses/categories/${course.category}`, null),
     listing.then((all) => modulesOf(id, all)),
@@ -109,7 +114,7 @@ export async function courseData(id: string): Promise<CourseData> {
     optional<CalendarItem[]>(`/calendar/courses/${id}/calendar?${window}`, []),
     optional<Mark[]>(`/progress/courses/${id}/my-marks`, []),
     optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
-    optional<ModuleType[]>("/activities/types", []),
+    iconsOf(),
   ]);
   return {
     course,
@@ -119,7 +124,7 @@ export async function courseData(id: string): Promise<CourseData> {
     progress,
     tracked: rules.map((r) => r.course_module),
     marks,
-    icons: Object.fromEntries(types.map((type) => [type.code, typeIcon(type)])),
+    icons,
     grades,
     records: tree,
     items,

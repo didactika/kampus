@@ -34,7 +34,7 @@
 
 "use client";
 
-/** The head of a page: an optional way back, its title, a line that says what it is for, and its actions. */
+/** The head of a page: an optional way back, its title, a line that says what it is for, and its actions; smaller inside the frame of a place. */
 
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -44,6 +44,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icon } from "@kampus/ui";
+
+import { useWithinFrame } from "./WithinFrame";
 
 /** The props of `PageHeader`. */
 export interface PageHeaderProps {
@@ -63,8 +65,9 @@ export interface PageHeaderProps {
 
 /** `<PageHeader title="Courses" lead="…" />` */
 export function PageHeader({ title, lead, back, actions, leading, meta }: PageHeaderProps) {
+  const framed = useWithinFrame();
   return (
-    <Box component="header" sx={{ mb: 4 }}>
+    <Box component="header" sx={{ mb: framed ? 2 : 4 }}>
       {back ? (
         <Button component={Link} href={back.href} variant="text" startIcon={<Icon name="arrow_back" size="small" />} sx={{ mb: 1, ml: -1.5 }}>
           {back.label}
@@ -75,7 +78,9 @@ export function PageHeader({ title, lead, back, actions, leading, meta }: PageHe
           {leading}
           <Box sx={{ minInlineSize: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "baseline", flexWrap: "wrap" }}>
-            <Typography variant="h1">{title}</Typography>
+            <Typography variant={framed ? "h2" : "h1"} component="h1">
+              {title}
+            </Typography>
             {meta ? (
               <Typography variant="body2" color="text.secondary" component={typeof meta === "string" ? "p" : "div"}>
                 {meta}
@@ -83,7 +88,7 @@ export function PageHeader({ title, lead, back, actions, leading, meta }: PageHe
             ) : null}
           </Stack>
           {lead ? (
-            <Typography variant="body1" color="text.secondary" sx={{ mt: 1, maxInlineSize: "70ch" }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mt: framed ? 0.5 : 1, maxInlineSize: "70ch" }}>
               {lead}
             </Typography>
           ) : null}

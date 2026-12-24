@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: every page of a course keeps its name, where it is in the catalogue and its tabs, each shown to whoever may use it: the course, its settings, the participants, the grades, the activities and the progress, and under More the calendar, the roles and permissions, the activity log, the recycle bin and seeing it as another role. The settings of a course left the administration for its tabs, so whoever teaches it changes them there, and the old addresses lead to the new ones. A learner has a page of their own grades and one of their own progress, and a page lists every activity by type.
+- Web client: a course, an activity, a tab or a page of the administration that does not exist, or that the person may not see, answers with the status `404`; it answered `200` with the page that says so. While the next page is read, a thin line shows under the bar.
 - A notification says what it is about, the graded item or the activity and its course, in the campus, by mail and on the phone, and opens the activity when it names one. For developers of modules: the payload of a notification names it in `about` and `course_name`, and `module` when it is of an activity.
 - A group of the campus is deleted from its page (`DELETE /api/v1/users/system-groups/{id}`, `users.system_group_deleted` in the audit log), unless a course or a page template takes its people from it, which answers `409` `users.group_in_use` (upgrade steps `users/6` and `enrol/3`).
 - The preview of a mail shows an example where each notification has its own words (`examples` of `POST /api/v1/notify/campuses/{id}/templates/preview`).
