@@ -71,6 +71,18 @@ pub struct Note {
     pub line: usize,
     /// What there is to know, in one or two sentences.
     pub text: String,
+    /// What it is about when the same is true of several things.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub list: Vec<Item>,
+}
+
+/// One of the things a note is about.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Item {
+    /// Its line; 0 when it has none.
+    pub line: usize,
+    /// What it is.
+    pub text: String,
 }
 
 impl Note {
@@ -99,6 +111,45 @@ impl Note {
             file: file.to_owned(),
             line,
             text: text.into(),
+            list: Vec::new(),
         }
+    }
+
+    /// The same note about one thing, to gather with those that say the same of others.
+    #[must_use]
+    pub fn of(mut self, thing: impl Into<String>) -> Self {
+        self.list.push(Item {
+            line: self.line,
+            text: thing.into(),
+        });
+        self
+    }
+
+    /// Some notes in the order of the plugin, with one in place of those that say the same of several things.
+    #[must_use]
+    pub fn gathered(mut notes: Vec<Self>) -> Vec<Self> {
+        notes.sort_by(|a, b| (&a.file, a.line, a.state).cmp(&(&b.file, b.line, b.state)));
+        let mut found: Vec<Self> = Vec::with_capacity(notes.len());
+        for note in notes {
+            let same = found.iter_mut().find(|n| {
+                n.state == note.state
+                    && n.file == note.file
+                    && n.text == note.text
+                    && n.list.is_empty() == note.list.is_empty()
+            });
+            match same {
+                Some(first) => {
+                    for item in note.list {
+                        if !first.list.contains(&item) {
+                            first.line = 0;
+                            first.list.push(item);
+                        }
+                    }
+                }
+                None => found.push(note),
+            }
+        }
+        found.sort_by(|a, b| (&a.file, a.line, a.state).cmp(&(&b.file, b.line, b.state)));
+        found
     }
 }

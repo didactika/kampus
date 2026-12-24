@@ -46,9 +46,9 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-pub use note::{Note, NoteState};
+pub use note::{Item, Note, NoteState};
 pub use operation::{Field, Operation, Shape, Verb};
-pub use piece::{Caller, Piece};
+pub use piece::{Caller, Logic, LogicState, Piece, Taken};
 pub use schema::{Column, ColumnDefault, ColumnKind, Origin, Reference, Step, Table};
 pub use view::{Element, View};
 
@@ -140,6 +140,22 @@ pub enum SettingKind {
     },
     /// A text with format.
     RichText {
+        /// The longest, in characters of HTML.
+        max: usize,
+    },
+    /// An instant, or none.
+    Instant,
+    /// A number with two decimals.
+    Decimal {
+        /// The smallest.
+        min: i64,
+        /// The largest.
+        max: i64,
+        /// The value when none was chosen.
+        default: i64,
+    },
+    /// A text with format, pictures and files.
+    Content {
         /// The longest, in characters of HTML.
         max: usize,
     },
@@ -264,6 +280,18 @@ pub struct Shown {
     pub features: Vec<&'static str>,
     /// What whoever places it sets.
     pub fields: Vec<Setting>,
+    /// The grade each course module of an activity gives.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grade: Option<Grade>,
+}
+
+/// The grade each course module of an activity gives, by the settings that hold its numbers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Grade {
+    /// The setting with the highest one.
+    pub max: String,
+    /// The setting with the one that passes.
+    pub pass: String,
 }
 
 /// A converted plugin.

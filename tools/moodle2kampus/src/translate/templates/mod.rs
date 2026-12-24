@@ -132,10 +132,12 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Vec<View> {
             notes.push(Note::to_do(
                 &file.path,
                 0,
-                "A section opens a tag that another one closes, which a tree cannot say: check the order of this view.",
+                "A section opens a tag that another one closes, which a tree cannot say: check the \
+                     order of this view.",
             ));
             root.push(Element::Pending {
-                what: "Check the order of these pieces: the template opened tags in one section and closed them in another."
+                what: "Check the order of these pieces: the template opened tags in one section and closed \
+                     them in another."
                     .to_owned(),
             });
         }
@@ -265,11 +267,7 @@ impl Turner<'_, '_> {
                     return Vec::new();
                 }
                 if *html {
-                    self.notes.push(Note::check(
-                        self.file,
-                        0,
-                        format!("{path} was written as HTML: it has to be rich text the server cleaned, or a view of its own."),
-                    ));
+                    self.notes.push(Note::check(self.file, 0, "These were written as HTML: they have to be rich text the server cleaned, or a view of their own.").of(path.clone()));
                 }
                 vec![Element::Value {
                     path: path_of(path),
@@ -313,11 +311,14 @@ impl Turner<'_, '_> {
 
     /// Something a person has to do.
     fn pending(&mut self, what: String) -> Vec<Element> {
-        self.notes.push(Note::to_do(
-            self.file,
-            0,
-            format!("The view leaves a place for {what}: put what does the same in Kampus."),
-        ));
+        self.notes.push(
+            Note::to_do(
+                self.file,
+                0,
+                "The view leaves a place for these: put what does the same in Kampus.",
+            )
+            .of(what.clone()),
+        );
         vec![Element::Pending { what }]
     }
 
@@ -351,7 +352,8 @@ impl Turner<'_, '_> {
                     self.file,
                     0,
                     format!(
-                        "It starts a script ({}): what answers to a click is a component of the browser, with its own state.",
+                        "It starts a script ({}): what answers to a click is a component of the \
+                             browser, with its own state.",
                         if modules.is_empty() {
                             "written in place".to_owned()
                         } else {
@@ -366,7 +368,8 @@ impl Turner<'_, '_> {
                 self.notes.push(Note::check(
                     self.file,
                     0,
-                    "It writes a date with a format of its own: dates are written as the language of the reader writes them.",
+                    "It writes a date with a format of its own: dates are written as the language of \
+                         the reader writes them.",
                 ));
                 value.map_or_default(|path| vec![Element::Value { path, html: false }])
             }
@@ -421,11 +424,7 @@ impl Turner<'_, '_> {
         } else {
             let word = format!("word.{}", name::snake(key));
             self.texts.make(&word, &name::sentence(&key.replace('_', " ")));
-            self.notes.push(Note::check(
-                self.file,
-                0,
-                format!("The text {key} was of the platform: its words are written again in the texts of the plugin."),
-            ));
+            self.notes.push(Note::check(self.file, 0, "These texts were of the platform: their words are written again in the texts of the plugin.").of(key));
             format!("{NAMED}{word}")
         };
         vec![Element::Message { key, values }]

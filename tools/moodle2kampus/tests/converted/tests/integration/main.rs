@@ -45,3 +45,4 @@
 mod support;
 
 mod checklist;
+mod loans;

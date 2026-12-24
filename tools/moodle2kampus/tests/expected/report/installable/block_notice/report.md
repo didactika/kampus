@@ -52,4 +52,5 @@ Nothing that is known.
 
 ## Left out
 
-- `db/access.php:11`: block/notice:addinstance is not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+- `db/access.php`: These are not needed: whoever arranges a page or a course adds what it holds, with the permissions of the core.
+  - line 11: block/notice:addinstance

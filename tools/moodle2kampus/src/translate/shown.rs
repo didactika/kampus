@@ -37,7 +37,7 @@
 
 use super::settings::{choice, label};
 use super::{Context, texts::Texts};
-use crate::model::{Note, Setting, SettingKind, Shown, name};
+use crate::model::{ColumnKind, Grade, Note, Setting, SettingKind, Shown, Table, name};
 use crate::php::{Argument, ExprKind, Function, Resolver, StmtKind, Value, expressions};
 
 /// The home, among the kinds of page.
@@ -70,12 +70,21 @@ const OF_THE_CORE: &[&str] = &[
     "sr",
 ];
 
+/// The settings that are the dates of a course module, by the name the core reads them.
+const DATES: &[&str] = &["opens_at", "due_at", "cutoff_at", "closes_at"];
+
+/// The settings that are its limits, whole numbers of which 0 is none.
+const LIMITS: &[&str] = &["time_limit_seconds", "attempts"];
+
+/// The highest grade a course module may ask for.
+const HIGHEST: i64 = 1_000;
+
 /// Reads what the type of the plugin shows.
-pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Option<Shown> {
+pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts, tables: &[Table]) -> Option<Shown> {
     let plugin = &context.analysis.plugin;
     match plugin.kind.target.kind {
         "widget" => Some(widget(context, texts)),
-        "activity" => Some(activity(context, texts)),
+        "activity" => Some(activity(context, texts, tables)),
         "outline" => {
             context.notes.push(Note::to_do(
                 "lib.php",
@@ -89,6 +98,7 @@ pub(super) fn read(context: &mut Context<'_>, texts: &mut Texts) -> Option<Shown
                 does: false,
                 features: Vec::new(),
                 fields: Vec::new(),
+                grade: None,
             })
         }
         _ => None,
@@ -146,11 +156,12 @@ fn widget(context: &mut Context<'_>, texts: &mut Texts) -> Shown {
         does: false,
         features: Vec::new(),
         fields,
+        grade: None,
     }
 }
 
 /// What an activity supports and what each course module of it keeps.
-fn activity(context: &mut Context<'_>, texts: &mut Texts) -> Shown {
+fn activity(context: &mut Context<'_>, texts: &mut Texts, tables: &[Table]) -> Shown {
     let plugin = &context.analysis.plugin;
     let supported = context
         .parsed
@@ -166,13 +177,24 @@ fn activity(context: &mut Context<'_>, texts: &mut Texts) -> Shown {
         .iter()
         .any(|(feature, value)| feature == "FEATURE_MOD_ARCHETYPE" && value.contains("RESOURCE"));
     let has = |feature: &str| supported.iter().any(|(f, v)| f == feature && v == "true");
-    let mut features = vec!["copy"];
-    if has("FEATURE_GRADE_HAS_GRADE") {
-        features.push("grading");
+    let graded = has("FEATURE_GRADE_HAS_GRADE");
+    let mut features = vec!["COPY"];
+    for (feature, name) in [
+        ("FEATURE_GRADE_HAS_GRADE", "GRADING"),
+        ("FEATURE_GROUPS", "GROUPS"),
+        ("FEATURE_NO_VIEW_LINK", "INLINE"),
+    ] {
+        if has(feature) {
+            features.push(name);
+        }
     }
-    if does && has("FEATURE_GROUPS") {
-        features.push("exceptions");
-    }
+    let row = tables.iter().find(|t| t.source == plugin.name);
+    let introduced = row.is_some_and(|t| t.columns.iter().any(|c| c.source == "intro"));
+    let whole = row.is_some_and(|t| {
+        t.columns
+            .iter()
+            .any(|c| c.source == "grade" && matches!(c.kind, ColumnKind::Integer { .. }))
+    });
     if has("FEATURE_COMPLETION_HAS_RULES") {
         context.notes.push(Note::to_do(
             "lib.php",
@@ -182,15 +204,100 @@ fn activity(context: &mut Context<'_>, texts: &mut Texts) -> Shown {
         ));
     }
     let class = format!("{}_mod_form", plugin.component);
-    let fields = context
+    let mut fields = context
         .method(&class, "definition")
         .map_or_default(|(path, form)| fields(context, texts, path, form, None));
+    fields.iter_mut().for_each(of_the_contract);
+    if introduced {
+        let kind = SettingKind::Content { max: 100_000 };
+        fields.insert(0, added(texts, "intro", "introduction", "Introduction", kind));
+    }
+    let limited = |f: &Setting| DATES.contains(&f.name.as_str()) || LIMITS.contains(&f.name.as_str());
+    if does && fields.iter().any(limited) {
+        features.push("EXCEPTIONS");
+    }
     Shown {
         pages: Vec::new(),
         single: false,
         does,
         features,
+        grade: graded.then(|| grade(texts, &mut fields, whole)),
         fields,
+    }
+}
+
+/// A setting its form has without saying it.
+fn added(texts: &mut Texts, source: &str, name: &str, summary: &str, kind: SettingKind) -> Setting {
+    texts.make(&format!("setting.{name}"), summary);
+    Setting {
+        source: source.to_owned(),
+        name: name.to_owned(),
+        group: String::new(),
+        summary: summary.to_owned(),
+        kind,
+    }
+}
+
+/// Gives the dates and the limits of a course module the names and the kinds the core reads them by, and another name to
+/// what is called as one of them and is not.
+fn of_the_contract(field: &mut Setting) {
+    if field.name == "max_attempts" && limit(&field.kind).is_some() {
+        "attempts".clone_into(&mut field.name);
+    }
+    let name = field.name.as_str();
+    if LIMITS.contains(&name) {
+        match limit(&field.kind) {
+            Some(kind) => field.kind = kind,
+            None => field.name.push_str("_value"),
+        }
+    } else if DATES.contains(&name) && field.kind != SettingKind::Instant {
+        field.name.push_str("_value");
+    }
+}
+
+/// A limit as a whole number from 0; none for what is not one.
+fn limit(kind: &SettingKind) -> Option<SettingKind> {
+    match kind {
+        SettingKind::Integer { min: 0, .. } => Some(kind.clone()),
+        SettingKind::Choice { options, default } => {
+            let numbers: Option<Vec<i64>> = options.iter().map(|o| o.parse().ok()).collect();
+            Some(SettingKind::Integer {
+                min: 0,
+                max: numbers?.into_iter().max()?,
+                default: default.parse().ok()?,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The grade of an activity, with its two settings: those the form has, or new ones.
+fn grade(texts: &mut Texts, fields: &mut Vec<Setting>, whole: bool) -> Grade {
+    let mut named = |source: &str, name: &str, summary: &str, whole: bool, default: i64| {
+        let is_number = |kind: &SettingKind| {
+            matches!(
+                kind,
+                SettingKind::Integer { min: 0, .. } | SettingKind::Decimal { min: 0, .. }
+            )
+        };
+        if fields.iter().any(|f| f.name == name && is_number(&f.kind)) {
+            return name.to_owned();
+        }
+        for field in fields.iter_mut().filter(|f| f.name == name) {
+            field.name.push_str("_value");
+        }
+        let (min, max) = (0, HIGHEST);
+        let kind = if whole {
+            SettingKind::Integer { min, max, default }
+        } else {
+            SettingKind::Decimal { min, max, default }
+        };
+        fields.push(added(texts, source, name, summary, kind));
+        name.to_owned()
+    };
+    Grade {
+        max: named("grade", "grade", "Highest grade", whole, 100),
+        pass: named("gradepass", "grade_pass", "Grade to pass", false, 0),
     }
 }
 
@@ -238,6 +345,8 @@ struct Form<'f> {
     added: Vec<(&'f [Argument], usize)>,
     /// The elements that take a whole number.
     whole: Vec<String>,
+    /// The elements that take a number with decimals.
+    decimal: Vec<String>,
     /// The values each element starts with.
     defaults: Vec<(String, Value)>,
 }
@@ -257,6 +366,9 @@ impl<'f> Form<'f> {
                 "addElement" => form.added.push((arguments, e.span.line)),
                 "setType" if text(1).is_some_and(|t| t.show() == "PARAM_INT") => {
                     form.whole.extend(text(0).map(|t| t.show()));
+                }
+                "setType" if text(1).is_some_and(|t| t.show() == "PARAM_FLOAT") => {
+                    form.decimal.extend(text(0).map(|t| t.show()));
                 }
                 "setDefault" => {
                     if let (Some(name), Some(value)) = (text(0), text(1)) {
@@ -282,6 +394,7 @@ fn fields(
     let Form {
         added,
         whole,
+        decimal,
         defaults,
     } = Form::read(form);
     let mut found: Vec<Setting> = Vec::new();
@@ -294,7 +407,7 @@ fn fields(
         };
         if matches!(
             element.as_str(),
-            "header" | "static" | "html" | "hidden" | "submit" | "button"
+            "header" | "static" | "html" | "hidden" | "submit" | "button" | "modgrade"
         ) {
             continue;
         }
@@ -320,6 +433,18 @@ fn fields(
                 max: 1_000_000,
                 default: default.int().unwrap_or(0),
             }),
+            "text" | "float" if element == "float" || decimal.contains(&source) => {
+                Some(SettingKind::Decimal {
+                    min: 0,
+                    max: 1_000_000,
+                    default: default.int().unwrap_or(0),
+                })
+            }
+            "duration" => Some(SettingKind::Integer {
+                min: 0,
+                max: 31_536_000,
+                default: default.int().unwrap_or(0),
+            }),
             "text" | "url" => Some(SettingKind::Text {
                 max: 500,
                 default: default.text().unwrap_or("").to_owned(),
@@ -328,11 +453,9 @@ fn fields(
                 max: 10_000,
                 default: default.text().unwrap_or("").to_owned(),
             }),
+            "editor" if prefix.is_none() => Some(SettingKind::Content { max: 100_000 }),
             "editor" => Some(SettingKind::RichText { max: 50_000 }),
-            "date_time_selector" | "date_selector" => Some(SettingKind::Text {
-                max: 40,
-                default: String::new(),
-            }),
+            "date_time_selector" | "date_selector" => Some(SettingKind::Instant),
             "select" => choice(
                 context,
                 texts,

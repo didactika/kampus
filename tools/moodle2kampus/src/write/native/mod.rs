@@ -38,6 +38,7 @@ mod api;
 mod declarations;
 mod kept;
 mod root;
+mod rows;
 mod schema;
 mod service;
 mod work;
@@ -56,14 +57,15 @@ pub(super) fn write(model: &Model, options: &Options) -> Written {
         notes: Vec::new(),
     };
     crate_files.hooks = kept::write(&mut crate_files);
-    root::write(&mut crate_files, options);
     schema::write(&mut crate_files);
     declarations::write(&mut crate_files);
     if model.has_service() {
         work::write(&mut crate_files);
         api::write(&mut crate_files);
         service::write(&mut crate_files);
+        rows::write(&mut crate_files);
     }
+    root::write(&mut crate_files, options);
     let mut written = Written {
         plugin: crate_files.files,
         notes: crate_files.notes,
@@ -93,4 +95,24 @@ impl Crate<'_> {
         let about = doc(about, 0).replace("///", "//!");
         self.files.add(path, format!("{}{about}\n{body}", self.head));
     }
+
+    /// Whether the code written so far uses something, by what follows its name.
+    fn uses(&self, what: &str) -> bool {
+        self.files.iter().any(|(_, text)| {
+            text.lines()
+                .any(|line| !line.trim_start().starts_with("//") && names(line, what))
+        })
+    }
+}
+
+/// Whether some code has a name, whole.
+fn names(code: &str, name: &str) -> bool {
+    let inside = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    code.match_indices(name).any(|(at, _)| {
+        let before = code[..at].chars().next_back();
+        let after = code[at + name.len()..].chars().next();
+        let opens = name.starts_with(inside);
+        let closes = name.ends_with(inside);
+        !(opens && before.is_some_and(inside) || closes && after.is_some_and(inside))
+    })
 }

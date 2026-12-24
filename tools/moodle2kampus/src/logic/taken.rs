@@ -1,0 +1,233 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
+//! What a function of the plugin takes and what it says it answers, from the types it declares, its documentation and the
+//! names of its parameters.
+
+use super::body::Held;
+use super::value::{Code, Ty};
+use super::{Program, parameter_name};
+use crate::model::name;
+use crate::php::{Expr, ExprKind, Function, expressions};
+
+/// Something a function takes.
+#[derive(Debug, Clone)]
+pub(super) struct Parameter {
+    /// Its name in Rust.
+    pub(super) name: String,
+    /// Its type.
+    pub(super) ty: Ty,
+    /// Its value when nobody gives it.
+    pub(super) default: Option<Expr>,
+    /// Whether it was a whole record and only its identifier is taken now.
+    pub(super) thing: bool,
+    /// Its place among those the function had.
+    pub(super) position: usize,
+}
+
+/// The names of the records of the platform of which a function may take only the identifier.
+const THINGS: &[&str] = &["user", "course", "cm", "group", "cohort"];
+
+/// The names the code of every function may use.
+const TAKEN: &[&str] = &["actor", "asked", "event", "tx", "kept", "row", "self"];
+
+/// Why a function cannot be written with what it takes.
+pub(super) fn refused(function: &Function) -> Option<&'static str> {
+    if function.parameters.iter().any(|p| p.by_reference) {
+        Some("it changes a variable of whoever calls it")
+    } else if function.parameters.iter().any(|p| p.variadic) {
+        Some("it takes as many values as it is given")
+    } else {
+        None
+    }
+}
+
+/// The type a function says it answers, when it says it.
+pub(super) fn answers(function: &Function) -> Option<Ty> {
+    let said = function.returns.clone().filter(|r| !r.is_empty()).or_else(|| {
+        function
+            .doc
+            .as_ref()
+            .and_then(|d| d.returns.as_ref())
+            .map(|(ty, _)| ty.clone())
+    })?;
+    match said.trim_start_matches('\\').to_ascii_lowercase().as_str() {
+        "void" => Some(Ty::Nothing),
+        "bool" | "boolean" if function.returns.is_some() => Some(Ty::Bool),
+        "string" => Some(Ty::Text),
+        "int" | "integer" => Some(Ty::Int),
+        _ => None,
+    }
+}
+
+/// Whether a function only reads the identifier of a variable, whatever it does with it.
+fn only_named(function: &Function, variable: &str) -> bool {
+    let Some(body) = &function.body else { return false };
+    let is_it = |e: &Expr| matches!(&e.kind, ExprKind::Var(name) if name == variable);
+    let (mut all, mut named) = (0, 0);
+    expressions(body, &mut |e| {
+        all += usize::from(is_it(e));
+        if let ExprKind::Property(object, field) = &e.kind {
+            named += usize::from(is_it(object) && field == "id");
+        }
+    });
+    all > 0 && all == named
+}
+
+impl Program<'_> {
+    /// What a function takes, with what its body holds of it.
+    pub(super) fn taken(&self, function: &Function) -> (Vec<Parameter>, Vec<(String, Held)>) {
+        let mut parameters: Vec<Parameter> = Vec::new();
+        let mut given = Vec::new();
+        for (position, parameter) in function.parameters.iter().enumerate() {
+            let told = function.doc.as_ref().and_then(|doc| {
+                let of = doc.parameters.iter().find(|(name, ..)| *name == parameter.name);
+                of.map(|(_, ty, _)| ty.clone())
+            });
+            let said = match (parameter.ty.clone().filter(|t| !t.is_empty()), told) {
+                (Some(ty), Some(told)) if ty == "array" && told.ends_with("[]") => told,
+                (ty, told) => ty.or(told).unwrap_or_default(),
+            };
+            let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
+            let mut named = parameter_name(&parameter.name, &ty);
+            while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {
+                named.push_str("_given");
+            }
+            if ty != Ty::Json {
+                let code = if ty.is_copy() {
+                    Code::held(named.clone(), ty.clone())
+                } else {
+                    Code::lent(named.clone(), ty.clone())
+                };
+                let held = if thing {
+                    Held::Thing(code)
+                } else {
+                    Held::Value(code)
+                };
+                given.push((parameter.name.clone(), held));
+            }
+            parameters.push(Parameter {
+                name: named,
+                ty,
+                default: parameter.default.clone(),
+                thing,
+                position,
+            });
+        }
+        (parameters, given)
+    }
+
+    /// The type of a parameter and whether only the identifier of its record is taken; any JSON when nothing says it.
+    fn kind_of(&self, function: &Function, named: &str, said: &str, default: Option<&Expr>) -> (Ty, bool) {
+        let mut optional = said.starts_with('?');
+        let mut types: Vec<String> = said
+            .trim_start_matches('?')
+            .split('|')
+            .map(|t| t.trim().trim_start_matches('\\').to_ascii_lowercase())
+            .filter(|t| !t.is_empty())
+            .collect();
+        types.retain(|t| {
+            optional |= t == "null";
+            t != "null"
+        });
+        types.dedup();
+        let is_id = name::is_reference(named) || named == "id";
+        let whole = || {
+            if is_id {
+                Ty::Uuid
+            } else if name::is_instant(named) {
+                Ty::Instant
+            } else {
+                Ty::Int
+            }
+        };
+        let one = named.strip_suffix('s').unwrap_or(named);
+        let ty = match types.as_slice() {
+            [only] => match only.as_str() {
+                "int" | "integer" if named == "now" => Ty::Instant,
+                "int" | "integer" => whole(),
+                "string" if !is_id => Ty::Text,
+                "bool" | "boolean" => Ty::Bool,
+                "float" | "double" => Ty::Decimal,
+                "int[]" if name::is_reference(one) => Ty::List(Box::new(Ty::Uuid)),
+                "string[]" => Ty::List(Box::new(Ty::Text)),
+                "array" if name::is_reference(one) && one != named => Ty::List(Box::new(Ty::Uuid)),
+                "context" => Ty::Scope,
+                of if of.starts_with("context_") || of.starts_with("core\\context\\") => Ty::Scope,
+                "stdclass" | "object" | "mixed" => return self.record(function, named, optional),
+                _ => Ty::Json,
+            },
+            [] => match default.and_then(|d| self.fixed(None, d)) {
+                _ if named == "context" => Ty::Scope,
+                _ if THINGS.contains(&named) => return self.record(function, named, optional),
+                Some(super::Fixed::Bool(_)) => Ty::Bool,
+                Some(super::Fixed::Text(_)) => Ty::Text,
+                Some(super::Fixed::Int(_)) => whole(),
+                _ if is_id => Ty::Uuid,
+                _ if name::is_instant(named) => Ty::Instant,
+                _ => Ty::Json,
+            },
+            _ => Ty::Json,
+        };
+        let fixed = default.and_then(|d| self.fixed(None, d));
+        optional |= fixed == Some(super::Fixed::Null)
+            || matches!(ty, Ty::Uuid | Ty::Instant) && fixed == Some(super::Fixed::Int(0));
+        if optional && ty != Ty::Json {
+            (Ty::Opt(Box::new(ty)), false)
+        } else {
+            (ty, false)
+        }
+    }
+
+    /// The type of a record: only its identifier, a row of the table it has the name of, or a course.
+    fn record(&self, function: &Function, named: &str, optional: bool) -> (Ty, bool) {
+        if optional {
+            return (Ty::Json, false);
+        }
+        let short = name::snake(named);
+        let row = self.tables.iter().find(|t| {
+            t.name == short || t.source == named || t.name.strip_suffix('s') == Some(short.as_str())
+        });
+        if let Some(table) = row {
+            return (Ty::Row(table.name.clone()), false);
+        }
+        if THINGS.contains(&named) && only_named(function, named) {
+            return (Ty::Uuid, true);
+        }
+        if named == "course" && self.model.needs_courses() {
+            return (Ty::Course, false);
+        }
+        (Ty::Json, false)
+    }
+}

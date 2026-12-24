@@ -250,17 +250,18 @@ impl Translator<'_> {
         let mut columns: Vec<Column> = Vec::new();
         let mut dropped = Vec::new();
         for field in &source.fields {
-            if let Some(text) = format_of(field, source) {
+            if is_format(field, source) {
                 dropped.push(field.name.clone());
-                self.notes.push(Note::check(
-                    FILE,
-                    field.line,
-                    format!(
-                        "{}.{} is left out: {text} is kept as HTML, the one format of rich text, and what was written in \
-                         another one is turned into it when it is brought.",
-                        source.name, field.name
-                    ),
-                ));
+                self.notes.push(
+                    Note::check(
+                        FILE,
+                        field.line,
+                        "These said the format of a text and are left out: a text is kept as HTML, the one \
+                     format of rich text, and what was written in another one is turned into it when it \
+                     is brought.",
+                    )
+                    .of(format!("{}.{}", source.name, field.name)),
+                );
                 continue;
             }
             let mut column = self.column(source, field);
@@ -392,28 +393,14 @@ impl Translator<'_> {
                     column.default = Some(ColumnDefault::Now);
                 } else if whole == Some(0) {
                     column.nullable = true;
-                    self.notes.push(Note::check(
-                        FILE,
-                        field.line,
-                        format!(
-                            "{}.{} was 0 when it had no value, and is empty now: compare it as such.",
-                            source.name, field.name
-                        ),
-                    ));
+                    self.notes.push(Note::check(FILE, field.line, "These were 0 when there was no instant, and are empty now: compare them as such.").of(format!("{}.{}", source.name, field.name)));
                 }
             }
             "int" | "integer" if length == 1 => {
                 column.kind = ColumnKind::Boolean;
                 column.origin = Origin::Flag;
                 column.default = whole.map(|d| ColumnDefault::Bool(d != 0));
-                self.notes.push(Note::check(
-                    FILE,
-                    field.line,
-                    format!(
-                        "{}.{} is yes or no now; if it took more values than 0 and 1, make it a number again.",
-                        source.name, field.name
-                    ),
-                ));
+                self.notes.push(Note::check(FILE, field.line, "These are yes or no now; make a number again any that took more values than 0 and 1.").of(format!("{}.{}", source.name, field.name)));
             }
             "int" | "integer" => {
                 column.kind = ColumnKind::Integer { big: length >= 10 };
@@ -428,14 +415,14 @@ impl Translator<'_> {
             }
             "number" | "float" => {
                 let (precision, scale) = if field.kind == "float" {
-                    self.notes.push(Note::check(
-                        FILE,
-                        field.line,
-                        format!(
-                            "{}.{} was an inexact number and is an exact one, with six decimals.",
-                            source.name, field.name
-                        ),
-                    ));
+                    self.notes.push(
+                        Note::check(
+                            FILE,
+                            field.line,
+                            "These were inexact numbers and are exact ones, with six decimals.",
+                        )
+                        .of(format!("{}.{}", source.name, field.name)),
+                    );
                     (20, 6)
                 } else {
                     (length.clamp(1, 38), decimals)
@@ -445,16 +432,7 @@ impl Translator<'_> {
                 column.kind = ColumnKind::Decimal { precision, scale };
                 match (whole, field.default.is_some()) {
                     (Some(value), _) => column.default = Some(ColumnDefault::Int(value)),
-                    (None, true) => self.notes.push(Note::to_do(
-                        FILE,
-                        field.line,
-                        format!(
-                            "{}.{} had the default {}, which the schema does not take: give it where the row is made.",
-                            source.name,
-                            field.name,
-                            field.default.as_deref().unwrap_or("")
-                        ),
-                    )),
+                    (None, true) => self.notes.push(Note::to_do(FILE, field.line, "These had a default that the schema does not take: give it where the row is made.").of(format!("{}.{}: {}", source.name, field.name, field.default.as_deref().unwrap_or("")))),
                     _ => {}
                 }
                 plain(&mut column.name);
@@ -520,27 +498,23 @@ impl Translator<'_> {
                 return None;
             }
             column.name = unbound(&column.name);
-            self.notes.push(Note::to_do(
-                FILE,
-                field.line,
-                format!(
-                    "{}.{} names a row and does not say of which table: give it a foreign key, or keep it as it is.",
-                    source.name, field.name
-                ),
-            ));
+            self.notes.push(Note::to_do(FILE, field.line, "These name a row and do not say of which table: give them a foreign key, or keep them as they are.").of(format!("{}.{}", source.name, field.name)));
             return Some(column);
         };
         if whole.is_some() && field.required {
-            self.notes.push(Note::check(
-                FILE,
-                field.line,
-                format!(
-                    "{}.{} was {} when it named nothing, and is empty now.",
+            self.notes.push(
+                Note::check(
+                    FILE,
+                    field.line,
+                    "These had a number when they named nothing, and are empty now.",
+                )
+                .of(format!(
+                    "{}.{} ({})",
                     source.name,
                     field.name,
                     field.default.as_deref().unwrap_or("0")
-                ),
-            ));
+                )),
+            );
         }
         let cascade = !column.nullable;
         if let Some((_, module, table)) = CORE.iter().find(|(s, _, _)| *s == target) {
@@ -557,32 +531,19 @@ impl Translator<'_> {
             });
         } else {
             column.name = unbound(&column.name);
-            self.notes.push(Note::to_do(
-                FILE,
-                field.line,
-                format!(
-                    "{}.{} refers to {target}, which is not of this plugin nor of the core: a plugin refers to neither, so it \
-                     is kept without a foreign key.",
-                    source.name, field.name
-                ),
-            ));
+            self.notes.push(
+                Note::to_do(
+                    FILE,
+                    field.line,
+                    "These refer to a table that is not of this plugin nor of the core: a plugin refers to \
+                 neither, so they are kept without a foreign key.",
+                )
+                .of(format!("{}.{}: {target}", source.name, field.name)),
+            );
             return Some(column);
         }
-        self.notes.push(Note::check(
-            FILE,
-            field.line,
-            format!(
-                "{0}.{1} has a foreign key now, and no row may name what is not there. Before bringing data, this lists those \
-                 that do: select t.id from {{{0}}} t left join {{{target}}} r on r.id = t.{1} where r.id is null{2}.",
-                source.name,
-                field.name,
-                if column.nullable {
-                    format!(" and t.{} <> 0", field.name)
-                } else {
-                    String::new()
-                }
-            ),
-        ));
+        self.notes.push(Note::check(FILE, field.line, "These have a foreign key now, and no row may name what is not there. Before bringing data, \
+             each query lists the rows that do.").of(format!("{0}.{1}: select t.id from {{{0}}} t left join {{{target}}} r on r.id = t.{1} where r.id is null{2}", source.name, field.name, if column.nullable { format!(" and t.{} <> 0", field.name) } else { String::new() })));
         Some(column)
     }
 }
@@ -634,14 +595,12 @@ fn plain(name: &mut String) {
     }
 }
 
-/// The text a field gives the format of.
-fn format_of(field: &Field, source: &Source) -> Option<String> {
-    let text = field.name.strip_suffix("format")?.trim_end_matches('_');
-    source
-        .fields
-        .iter()
-        .find(|f| f.name == text && f.kind == "text")
-        .map(|f| format!("{}.{}", source.name, f.name))
+/// Whether a field says the format of a text of its table.
+fn is_format(field: &Field, source: &Source) -> bool {
+    field.name.strip_suffix("format").is_some_and(|text| {
+        let text = text.trim_end_matches('_');
+        source.fields.iter().any(|f| f.name == text && f.kind == "text")
+    })
 }
 
 /// The names now of some fields; none when one is not there.
