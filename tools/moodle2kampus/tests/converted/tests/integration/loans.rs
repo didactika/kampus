@@ -35,7 +35,7 @@
 //! The converted register of loans: the functions the converter wrote do what those of the plugin did.
 
 use kampus_access::{Access, Actor, PrincipalId};
-use kampus_common::Timestamp;
+use kampus_common::{Clock, SystemClock};
 use kampus_events::Events;
 use kampus_local_loans::{Loans, MODULE, model::messages};
 use kampus_module::{Event, Module};
@@ -115,12 +115,17 @@ impl Stage {
             .unwrap()
     }
 
-    /// Lends the thing to somebody.
+    /// Lends the thing to somebody for a week.
     async fn lend(&self, actor: &Actor, account: Uuid) -> kampus_common::Result<Uuid> {
+        self.lend_for(actor, account, 7).await
+    }
+
+    /// Lends the thing to somebody for some days.
+    async fn lend_for(&self, actor: &Actor, account: Uuid, days: i64) -> kampus_common::Result<Uuid> {
         let asked = messages::Lend {
             item_id: self.item,
             account_id: account,
-            days: 7,
+            days,
         };
         self.loans.lend(actor, &asked).await.map(|answer| answer.id)
     }
@@ -157,6 +162,22 @@ async fn what_is_lent_has_its_term_and_its_event() {
 }
 
 #[tokio::test]
+async fn a_term_nobody_lives_to_see_stops_at_the_last_date() {
+    let s = stage().await;
+    let of = "date_part('year', due_at at time zone 'utc')::int";
+    let due = format!("select to_jsonb({of}) from {{}}.loan where returned_at is null");
+    for (days, year) in [(i64::MAX, 9_999), (i64::MIN, 1)] {
+        let loan = s
+            .lend_for(&s.site.administrator, s.learner.id, days)
+            .await
+            .unwrap();
+        assert_eq!(s.asked(&due).await, json!(year));
+        s.loans.take_back(loan).await.unwrap();
+    }
+    s.site.drop().await;
+}
+
+#[tokio::test]
 async fn what_the_plugin_refused_is_refused_and_leaves_nothing() {
     let s = stage().await;
     let course = s.course.id.parse().unwrap();
@@ -187,7 +208,7 @@ async fn who_leaves_a_course_gives_back_what_they_had() {
         actor: None,
         object: None,
         payload,
-        occurred_at: Timestamp::now(),
+        occurred_at: SystemClock.now(),
         depth: 0,
     };
     let refused = s.loans.enrolment_deleted(&event(json!({}))).await.unwrap_err();

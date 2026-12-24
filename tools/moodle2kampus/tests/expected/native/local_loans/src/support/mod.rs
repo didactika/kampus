@@ -38,10 +38,13 @@ pub(crate) fn carried(event: &Event, field: &str) -> Result<Uuid> {
         .ok_or_else(|| Error::internal("local_loans.event_incomplete").with_param("field", field))
 }
 
-/// An instant some seconds after another one, or before it when they are negative.
+/// An instant some seconds after another one, or before it when they are negative, among those a date holds.
 pub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {
-    let span = time::Duration::seconds(seconds);
-    Timestamp::from_offset_date_time(instant.as_offset_date_time().saturating_add(span))
+    let first = time::OffsetDateTime::UNIX_EPOCH - time::Duration::days(719_162);
+    let moved = instant
+        .as_offset_date_time()
+        .saturating_add(time::Duration::seconds(seconds));
+    Timestamp::from_offset_date_time(moved.max(first))
 }
 
 /// The account of whoever asks.

@@ -211,9 +211,11 @@ const SUPPORT: [(&str, &str); 6] = [
     ),
     (
         "later",
-        "/// An instant some seconds after another one, or before it when they are negative.\npub(crate) fn later(instant: \
-         Timestamp, seconds: i64) -> Timestamp {\n    let span = time::Duration::seconds(seconds);\n    \
-         Timestamp::from_offset_date_time(instant.as_offset_date_time().saturating_add(span))\n}\n\n",
+        "/// An instant some seconds after another one, or before it when they are negative, among those \
+         a date holds.\npub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {\n    let first = \
+         time::OffsetDateTime::UNIX_EPOCH - time::Duration::days(719_162);\n    let moved = \
+         instant.as_offset_date_time().saturating_add(time::Duration::seconds(seconds));\n    \
+         Timestamp::from_offset_date_time(moved.max(first))\n}\n\n",
     ),
     (
         "person",

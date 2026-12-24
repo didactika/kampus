@@ -59,6 +59,7 @@ A statement of SQL written by hand, a table of the platform, something of the pl
 | An identifier is a number | A `Uuid` | `empty($id)` is whether it is there |
 | An instant is a number of seconds, and 0 is none | A `Timestamp`, or none when its column may be without it | A comparison with 0 is whether it is there |
 | A number with decimals is a floating one | `Decimal` | It is exact |
+| A whole number that grows too much becomes one with decimals | It stays at the end of its range (`saturating_add`, `saturating_sub`, `saturating_mul`), and an instant at the last one a date holds | What a person sends never overflows nor stops the process |
 | A row that is not there is `false` | `None` | |
 | A row that has to be there throws | `not_found`, `<component>.<table>_missing` | |
 

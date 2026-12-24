@@ -359,8 +359,15 @@ impl Body<'_, '_> {
                 "!" => self.truth_value(e),
                 "-" => {
                     let value = self.value(inner)?;
-                    match value.ty {
-                        Ty::Int | Ty::Decimal => Ok(Code::operation(format!("-{}", value.piece()), value.ty)),
+                    match (&value.ty, &value.fixed) {
+                        (Ty::Int, Some(Fixed::Int(number))) => {
+                            Ok(Code::fixed(Fixed::Int(number.saturating_neg())))
+                        }
+                        (Ty::Int, _) => {
+                            let opposite = format!("{}.saturating_neg()", value.piece());
+                            Ok(Code::free(opposite, Ty::Int))
+                        }
+                        (Ty::Decimal, _) => Ok(Code::operation(format!("-{}", value.piece()), Ty::Decimal)),
                         _ => stop(e, "it takes the opposite of something that is not a number"),
                     }
                 }
@@ -693,7 +700,8 @@ impl Body<'_, '_> {
         }
     }
 
-    /// An operation of two numbers, or of an instant and some seconds.
+    /// An operation of two numbers, or of an instant and some seconds. What is worked out may come from outside: it stays
+    /// at the end of its range in place of leaving it.
     fn arithmetic(&mut self, e: &Expr, operator: &str, left: &Expr, right: &Expr) -> Done<Code> {
         let (a, b) = (self.value(left)?, self.value(right)?);
         let divides = matches!(operator, "/" | "%");
@@ -702,41 +710,23 @@ impl Body<'_, '_> {
             if operator == "/" || a.ty != Ty::Int || !safe {
                 return stop(e, "it divides, which gives a number with decimals");
             }
+            return Ok(Code::operation(format!("{} % {}", a.piece(), b.text), Ty::Int));
         }
-        let text = |a: &Code, b: &Code| {
-            let left = if a.whole
-                || operator == "+" && a.text.contains(" * ") && !a.text.contains(['+', '-', '<', '{'])
-            {
-                a.text.clone()
-            } else {
-                format!("({})", a.text)
-            };
-            let right = if b.whole
-                || operator == "+" && b.text.contains(" * ") && !b.text.contains(['+', '-', '<', '{'])
-            {
-                b.text.clone()
-            } else {
-                format!("({})", b.text)
-            };
-            format!("{left} {operator} {right}")
-        };
         match (&a.ty, &b.ty) {
-            (Ty::Int, Ty::Int) | (Ty::Decimal, Ty::Decimal) => {
-                Ok(Code::operation(text(&a, &b), a.ty.clone()))
-            }
+            (Ty::Int, Ty::Int) | (Ty::Decimal, Ty::Decimal) => Ok(worked_out(operator, &a, &b)),
             (Ty::Int, Ty::Decimal) => {
                 let a = self.fitted(left, &a, &Ty::Decimal)?;
-                Ok(Code::operation(text(&a, &b), Ty::Decimal))
+                Ok(worked_out(operator, &a, &b))
             }
             (Ty::Decimal, Ty::Int) => {
                 let b = self.fitted(right, &b, &Ty::Decimal)?;
-                Ok(Code::operation(text(&a, &b), Ty::Decimal))
+                Ok(worked_out(operator, &a, &b))
             }
             (Ty::Instant, Ty::Int) if matches!(operator, "+" | "-") => {
-                let seconds = if operator == "-" {
-                    format!("-{}", b.piece())
-                } else {
-                    b.text.clone()
+                let seconds = match (operator, &b.fixed) {
+                    ("+", _) => b.text.clone(),
+                    (_, Some(_)) => format!("-{}", b.piece()),
+                    _ => format!("{}.saturating_neg()", b.piece()),
                 };
                 Ok(Code::free(format!("later({}, {seconds})", a.text), Ty::Instant))
             }
@@ -773,6 +763,37 @@ impl Body<'_, '_> {
             _ => stop(e, format!("it makes `{to}` of {}", value.ty.words())),
         }
     }
+}
+
+/// An addition, a subtraction or a multiplication of two numbers of the same type. The one of two fixed numbers is worked
+/// out here.
+fn worked_out(operator: &str, a: &Code, b: &Code) -> Code {
+    if let (Some(Fixed::Int(first)), Some(Fixed::Int(second))) = (&a.fixed, &b.fixed) {
+        return Code::fixed(Fixed::Int(match operator {
+            "+" => first.saturating_add(*second),
+            "-" => first.saturating_sub(*second),
+            _ => first.saturating_mul(*second),
+        }));
+    }
+    let name = match operator {
+        "+" => "add",
+        "-" => "sub",
+        _ => "mul",
+    };
+    let (first, second) = if a.fixed.is_some() && operator != "-" {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    let first_text = if first.ty == Ty::Int && first.fixed.is_some() {
+        Code::free(format!("{}_i64", first.text), Ty::Int).piece()
+    } else {
+        first.piece()
+    };
+    Code::free(
+        format!("{first_text}.saturating_{name}({})", second.text),
+        a.ty.clone(),
+    )
 }
 
 /// The type that holds two values, a `false` beside something else being its absence.

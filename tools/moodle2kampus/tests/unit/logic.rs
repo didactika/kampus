@@ -136,6 +136,34 @@ fn changes_that_go_together_go_in_one_transaction() {
 }
 
 #[test]
+fn what_is_worked_out_stays_in_its_range() {
+    let model = plugin(
+        "/** Works out. @param int $many How many. @return int */
+        function local_sample_work(int $many): int {
+            return 2 * $many + 3 * 4 - (10 - $many);
+        }
+        /** Works out. @param int $many How many. @return int */
+        function local_sample_opposite(int $many): int {
+            return -$many;
+        }
+        /** The term. @param int $from From when. @param int $days How many days. @return int */
+        function local_sample_term(int $timefrom, int $days): int {
+            return $timefrom - $days * DAYSECS;
+        }",
+    );
+    assert_eq!(
+        code(piece(&model, "work")),
+        "many.saturating_mul(2).saturating_add(12).saturating_sub(10_i64.saturating_sub(many))"
+    );
+    assert_eq!(code(piece(&model, "opposite")), "many.saturating_neg()");
+    let term = code(piece(&model, "term"));
+    assert!(term.contains("days.saturating_mul(86_400)"), "{term}");
+    for operator in [" * ", " + ", " - "] {
+        assert!(!term.contains(operator), "{term}");
+    }
+}
+
+#[test]
 fn what_may_not_be_there_has_to_be_looked_at() {
     let model = plugin(
         "function local_sample_name(int $boxid): string {

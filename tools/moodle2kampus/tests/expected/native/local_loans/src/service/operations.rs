@@ -85,7 +85,7 @@ impl Loans {
         .bind(item.id)
         .bind(asked.account_id)
         .bind(self.now().as_offset_date_time())
-        .bind(Some(later(self.now(), asked.days * 86_400)).map(|at| at.as_offset_date_time()))
+        .bind(Some(later(self.now(), asked.days.saturating_mul(86_400))).map(|at| at.as_offset_date_time()))
         .execute(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
