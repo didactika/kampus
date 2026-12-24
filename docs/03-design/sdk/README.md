@@ -144,7 +144,7 @@ Rendering changes nothing: `apply`, `publish`, `enqueue`, writing and removing f
 
 ## Writing a plugin
 
-A plugin is a crate that implements the trait of its type ([DEC-099](../../05-quality/decisions/DEC-099-writing-installable-plugins.md)):
+A plugin is a crate that implements the trait of its type ([DEC-120](../../05-quality/decisions/DEC-120-writing-installable-plugins.md)):
 
 ```rust
 use kampus_sdk::prelude::*;

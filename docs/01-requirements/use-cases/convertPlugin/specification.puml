@@ -1,0 +1,33 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Convert a plugin of another platform" as uc {
+  state "Tells what the plugin holds and what each thing is in Kampus" as S1
+  state "Writes the plugin, its report and the work that waits" as S2
+  state "Shows what is ready, what is lost and what is left" as S3
+  state "Tries the answer on a copy and keeps what passes" as S4
+  [*] --> S1 : Asks what the plugin is
+  S1 --> S2 : Asks to convert it
+  S2 --> S3 : Reads the report
+  S3 --> S4 : Finishes a function
+  S4 --> S4 : Another function waits
+  S4 --> [*] : Nothing waits
+  S3 --> [*] : Goes on later
+  state "Says in one sentence why it does nothing" as A1
+  S1 --> A1 : It is not a plugin, or is not safe to read
+  S2 --> A1 : The folder already has a conversion
+  A1 --> [*]
+  state "Leaves out the plugins it carries and notes them" as A2
+  S1 --> A2 : It carries other plugins
+  A2 --> S2
+  state "Writes a package and tells what it may not have" as A4
+  S2 --> A4 : A campus is to install it
+  A4 --> S3
+  state "Keeps the function waiting, with what was wrong" as A5
+  S4 --> A5 : The answer does not pass
+  A5 --> S4
+}
+
+@enduml

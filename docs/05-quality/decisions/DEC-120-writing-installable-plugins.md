@@ -1,9 +1,9 @@
 ---
-id: DEC-099
+id: DEC-120
 status: accepted
 ---
 
-# DEC-099 An installable plugin is a small crate, tested in the engine of the campus
+# DEC-120 An installable plugin is a small crate, tested in the engine of the campus
 
 - Date: 2026-12-24
 - Context: a component that follows `kampus.wit` can be made with any language that compiles to WebAssembly, but doing it by hand needs the interfaces turned into code, a world exported whole, an encoder, a manifest, a package and a signature. Whoever writes a widget wants to write a widget.

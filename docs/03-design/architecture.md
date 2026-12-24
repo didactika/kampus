@@ -34,8 +34,8 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 0 Foundation | `kampus-local` | The local type: jobs, listeners, routes and rule actions with no place of their own on a page; its plugins live in `crates/local/plugins` | common, module |
 | 0 Foundation | `kampus-view` | The views installable plugins answer: what a page or a widget shows, as a document that is checked before it is drawn; the SDK of plugins makes them with the same crate (DEC-098) | — |
 | 0 Foundation | `kampus-plugin-host` | The engine of installable plugins: their manifest, their component within its limits, and the interfaces it reaches the campus through; it has neither tables nor routes (DEC-096) | common, db, module, view |
-| 0 Foundation | `kampus-sdk` | What an installable plugin is written with in Rust: the interfaces of the campus as functions and the traits it implements; it is compiled into the plugin (DEC-099) | view |
-| 0 Foundation | `kampus-sdk-tools` | Starting, building, testing and packing an installable plugin; the tool `kampus` and the tests of plugins use it, and nothing of a campus does (DEC-099) | common, plugin-host, view |
+| 0 Foundation | `kampus-sdk` | What an installable plugin is written with in Rust: the interfaces of the campus as functions and the traits it implements; it is compiled into the plugin (DEC-120) | view |
+| 0 Foundation | `kampus-sdk-tools` | Starting, building, testing and packing an installable plugin; the tool `kampus` and the tests of plugins use it, and nothing of a campus does (DEC-120) | common, plugin-host, view |
 | 0 Foundation | `kampus-storage` | File storage port: local and S3-compatible first (DEC-009) | common |
 | 0 Foundation | `kampus-cache` | Cache port: in-process in front of Redis or Valkey, invalidation by event | common |
 | 0 Foundation | `kampus-scan` | Malware scanning port: content is scanned before it is kept, with a clamd adapter (RN-129) | common |
