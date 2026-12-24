@@ -39,7 +39,7 @@ use super::body::Held;
 use super::value::{Absent, Code, Seen, Ty};
 use super::{Program, parameter_name};
 use crate::model::name;
-use crate::php::{Expr, ExprKind, Function, expressions};
+use crate::php::{Expr, ExprKind, Function, expressions, truths};
 
 /// Something a function takes.
 #[derive(Debug, Clone)]
@@ -101,12 +101,42 @@ pub(super) fn answers(function: &Function) -> Option<Ty> {
     }
 }
 
+/// Whether a function looks at whether one of its parameters is there: with `null` or `false`, and also with anything that
+/// counts as false when it is one that has no such value now, as an identifier.
+fn asks(function: &Function, variable: &str) -> (bool, bool) {
+    let Some(body) = &function.body else {
+        return (false, false);
+    };
+    let is_it = |e: &Expr| matches!(&e.kind, ExprKind::Var(name) if name == variable);
+    let is_nothing = |e: &Expr| matches!(e.kind, ExprKind::Null | ExprKind::Bool(false));
+    let is_zero = |e: &Expr| match &e.kind {
+        ExprKind::Int(0) => true,
+        ExprKind::Text(text) => text.is_empty() || text == "0",
+        _ => false,
+    };
+    let (mut nothing, mut any) = (false, false);
+    truths(body, &mut |e| any |= is_it(e));
+    expressions(body, &mut |e| match &e.kind {
+        ExprKind::Binary(operator, left, right) if is_it(left) || is_it(right) => {
+            let compares = matches!(operator.as_str(), "==" | "===" | "!=" | "!==" | "<>");
+            nothing |= operator == "??" || compares && (is_nothing(left) || is_nothing(right));
+            any |= compares && (is_zero(left) || is_zero(right));
+        }
+        ExprKind::Call(name, arguments) if matches!(name.as_str(), "is_null" | "isset") => {
+            nothing |= arguments.iter().any(|a| is_it(&a.value));
+        }
+        _ => {}
+    });
+    (nothing, any || nothing)
+}
+
 /// What a parameter has when it is given nothing, from the type it says and its default.
 fn absent(said: &str, default: Option<&super::Fixed>) -> Absent {
     let nothing = said.starts_with('?') || said.split('|').any(|t| t.trim().eq_ignore_ascii_case("null"));
     let given = match default {
         Some(super::Fixed::Null) => Absent::Null,
         Some(super::Fixed::Int(0)) => Absent::Zero,
+        Some(super::Fixed::Bool(false)) => Absent::False,
         _ => Absent::Never,
     };
     if nothing { given.or(Absent::Null) } else { given }
@@ -142,9 +172,15 @@ impl Program<'_> {
             };
             let declared = parameter.ty.as_deref().unwrap_or_default();
             let default = parameter.default.as_ref().and_then(|d| self.fixed(None, d));
+            let exact = is_simple(declared.trim_start_matches('?'));
+            let absent = match absent(&said, default.as_ref()) {
+                Absent::Never if exact => Absent::Zero,
+                Absent::Never => Absent::Several,
+                known => known,
+            };
             let seen = Seen {
-                absent: absent(&said, default.as_ref()),
-                exact: is_simple(declared.trim_start_matches('?')),
+                absent,
+                exact,
                 ..Seen::default()
             };
             let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
@@ -187,7 +223,13 @@ impl Program<'_> {
 
     /// The type of a parameter and whether only the identifier of its record is taken; any JSON when nothing says it.
     fn kind_of(&self, function: &Function, named: &str, said: &str, default: Option<&Expr>) -> (Ty, bool) {
-        let mut optional = said.starts_with('?');
+        let strict = function
+            .parameters
+            .iter()
+            .any(|p| p.name == named && p.ty.as_deref().is_some_and(is_simple));
+        let (nothing, any) = asks(function, named);
+        let given = default.and_then(|d| self.fixed(None, d));
+        let mut optional = said.starts_with('?') || nothing && !strict;
         let mut types: Vec<String> = said
             .trim_start_matches('?')
             .split('|')
@@ -199,6 +241,7 @@ impl Program<'_> {
             t != "null"
         });
         types.dedup();
+        optional |= given == Some(super::Fixed::Bool(false)) && !types.iter().any(|t| t.starts_with("bool"));
         let is_id = name::is_reference(named) || named == "id";
         let whole = || {
             if is_id {
@@ -222,13 +265,17 @@ impl Program<'_> {
                 "array" if name::is_reference(one) && one != named => Ty::List(Box::new(Ty::Uuid)),
                 "context" => Ty::Scope,
                 of if of.starts_with("context_") || of.starts_with("core\\context\\") => Ty::Scope,
-                "stdclass" | "object" | "mixed" => return self.record(function, named, optional),
+                "stdclass" | "object" | "mixed" => return self.record(function, named, optional || any),
                 _ => Ty::Json,
             },
             [] => match default.and_then(|d| self.fixed(None, d)) {
                 _ if named == "context" => Ty::Scope,
-                _ if THINGS.contains(&named) => return self.record(function, named, optional),
-                Some(super::Fixed::Bool(_)) => Ty::Bool,
+                _ if THINGS.contains(&named) => return self.record(function, named, optional || any),
+                Some(super::Fixed::Bool(false)) if is_id || name::is_instant(named) => whole(),
+                Some(super::Fixed::Bool(_)) => {
+                    optional = false;
+                    Ty::Bool
+                }
                 Some(super::Fixed::Text(_)) => Ty::Text,
                 Some(super::Fixed::Int(_)) => whole(),
                 _ if is_id => Ty::Uuid,
@@ -237,9 +284,8 @@ impl Program<'_> {
             },
             _ => Ty::Json,
         };
-        let fixed = default.and_then(|d| self.fixed(None, d));
-        optional |= fixed == Some(super::Fixed::Null)
-            || matches!(ty, Ty::Uuid | Ty::Instant) && fixed == Some(super::Fixed::Int(0));
+        optional |= given == Some(super::Fixed::Null)
+            || matches!(ty, Ty::Uuid | Ty::Instant) && (any || given == Some(super::Fixed::Int(0)));
         if optional && ty != Ty::Json {
             (Ty::Opt(Box::new(ty)), false)
         } else {

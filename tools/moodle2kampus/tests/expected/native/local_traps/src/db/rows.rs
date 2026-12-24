@@ -35,6 +35,8 @@ pub struct StepRow {
     pub weight: i64,
     /// Its `done`.
     pub done: bool,
+    /// One of several ways.
+    pub mode: i64,
     /// When it was closed, or zero.
     pub closed_at: Option<Timestamp>,
     /// When somebody saw it, or nothing.
@@ -43,7 +45,7 @@ pub struct StepRow {
 
 impl StepRow {
     /// Its columns, as a statement asks for them.
-    pub const COLUMNS: &'static str = "id, board_id, next_id, label, weight, done, closed_at, seen_at";
+    pub const COLUMNS: &'static str = "id, board_id, next_id, label, weight, done, mode, closed_at, seen_at";
 }
 
 impl<'r> FromRow<'r, PgRow> for StepRow {
@@ -55,6 +57,7 @@ impl<'r> FromRow<'r, PgRow> for StepRow {
             label: row.try_get("label")?,
             weight: row.try_get("weight")?,
             done: row.try_get("done")?,
+            mode: i64::from(row.try_get::<i32, _>("mode")?),
             closed_at: row
                 .try_get::<Option<OffsetDateTime>, _>("closed_at")?
                 .map(Timestamp::from_offset_date_time),

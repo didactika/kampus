@@ -188,4 +188,43 @@ impl Traps {
             "large".to_owned()
         }
     }
+
+    /// A label, ready for a page.
+    #[must_use]
+    pub fn shown(label: &str) -> String {
+        label.to_owned()
+    }
+
+    /// A label with marks around it.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers a text it puts together.
+    ///
+    /// It stops here because it does something else than show a text that is ready for a page (line 219 of
+    /// `classes/texts.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn marked(&self, label: &str) -> Result<String> {
+        let _ = label;
+        waiting("local_traps\\texts::marked").await
+    }
+
+    /// A part of a statement.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers a text it puts together.
+    ///
+    /// It stops here because it puts together a statement of the database (line 226 of `classes/texts.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn in_order(&self, alias: &str) -> Result<String> {
+        let _ = alias;
+        waiting("local_traps\\texts::in_order").await
+    }
 }

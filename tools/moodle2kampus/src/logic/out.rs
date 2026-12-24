@@ -253,6 +253,32 @@ pub(super) fn answers(block: &[Out], found: &mut Vec<Option<Code>>) {
     }
 }
 
+/// Gives another form to every value a block leaves the function with, and says whether each one has it.
+pub(super) fn answer_as(block: &mut [Out], form: &dyn Fn(&Code) -> Option<Code>) -> bool {
+    block.iter_mut().all(|out| match out {
+        Out::Return(Some(value)) => match form(value) {
+            Some(formed) => {
+                *value = formed;
+                true
+            }
+            None => false,
+        },
+        Out::If { branches, otherwise } => {
+            branches.iter_mut().all(|(_, inside)| answer_as(inside, form))
+                && answer_as(otherwise.as_deref_mut().unwrap_or_default(), form)
+        }
+        Out::LetIf {
+            branches, otherwise, ..
+        } => {
+            branches.iter_mut().all(|(_, inside, _)| answer_as(inside, form))
+                && answer_as(&mut otherwise.0, form)
+        }
+        Out::Guard { otherwise, .. } => answer_as(otherwise, form),
+        Out::For { body, .. } => answer_as(body, form),
+        _ => true,
+    })
+}
+
 /// Some code without what is between its quotes.
 pub(crate) fn outside(code: &str) -> String {
     let mut text = String::with_capacity(code.len());

@@ -845,6 +845,9 @@ impl<'b, 'm> Body<'b, 'm> {
             .program
             .shaped(value, &ty)
             .or_else(|why| stop(at, format!("`{column}` of `{table}`: {why}")))?;
+        if code.seen().shown {
+            return stop(at, super::calls::FOR_A_PAGE);
+        }
         let had = self.program.emptied(table, field);
         let given = code.seen().absent;
         if !matches!(ty, Ty::Opt(_)) || had.takes(given) || (had, given) == (Absent::Zero, Absent::False) {

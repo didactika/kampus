@@ -264,4 +264,92 @@ impl Traps {
         let _ = board_id;
         waiting("local_traps\\nothing::next_is_nothing").await
     }
+
+    /// How many steps a board has, or all of them for no board.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn count_for(&self, board_id: Option<Uuid>) -> Result<i64> {
+        let Some(board_id) = board_id else {
+            return sqlx::query_scalar::<_, i64>(sql(format!("select count(*) from {}", self.table("step"))))
+                .fetch_one(self.db.pool())
+                .await
+                .map_err(kampus_db::classify);
+        };
+        sqlx::query_scalar::<_, i64>(sql(format!(
+            "select count(*) from {} where board_id = $1",
+            self.table("step")
+        )))
+        .bind(board_id)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+    }
+
+    /// The same, where no board is something else.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn count_unless(&self, board_id: Option<Uuid>) -> Result<i64> {
+        let Some(board_id) = board_id else {
+            return Ok(-1);
+        };
+        sqlx::query_scalar::<_, i64>(sql(format!(
+            "select count(*) from {} where board_id = $1",
+            self.table("step")
+        )))
+        .bind(board_id)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+    }
+
+    /// Asks for no board.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn count_none(&self) -> Result<i64> {
+        self.count_unless(None).await
+    }
+
+    /// How a step is done, which is one of several ways.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`local_traps.step_missing`) when it is not there.
+    pub async fn mode_of(&self, step_id: Uuid) -> Result<i64> {
+        let step = sqlx::query_as::<_, StepRow>(sql(format!(
+            "select {} from {} where id = $1",
+            StepRow::COLUMNS,
+            self.table("step")
+        )))
+        .bind(step_id)
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("local_traps.step_missing"))?;
+        Ok(step.mode)
+    }
+
+    /// Whether a step is done the last way.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`local_traps.step_missing`) when it is not there.
+    pub async fn is_last_mode(&self, step_id: Uuid) -> Result<bool> {
+        let step = sqlx::query_as::<_, StepRow>(sql(format!(
+            "select {} from {} where id = $1",
+            StepRow::COLUMNS,
+            self.table("step")
+        )))
+        .bind(step_id)
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("local_traps.step_missing"))?;
+        Ok(step.mode == 2)
+    }
 }

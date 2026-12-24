@@ -38,9 +38,10 @@
 use super::body::{Body, Done, Fields, Held, stop};
 use super::expr::short;
 use super::out::{ASKS, CHANGES, Out, PUBLISHES};
+use super::taken::Parameter;
 use super::value::{Absent, Code, Fixed, How, Seen, Ty};
 use crate::model::{SettingKind, name};
-use crate::php::{Argument, Expr, ExprKind, expressions_of};
+use crate::php::{Argument, ClassDecl, Expr, ExprKind, expressions_of};
 use crate::translate::events::field as payload_field;
 use crate::write::text::constant;
 
@@ -57,6 +58,9 @@ const NOTHING: &[&str] = &[
 
 /// Why a call is not read.
 const ARGUMENTS: &str = "it gives the arguments of a call in a way the converter does not read";
+
+/// Why a text that is ready for a page is only given to whoever shows it.
+pub(super) const FOR_A_PAGE: &str = "it does something else than show a text that is ready for a page";
 
 /// Why the values of an expression are not worked out one after the other.
 pub(super) const MEANWHILE: &str = "it does something in the middle of an expression";
@@ -130,11 +134,46 @@ impl Body<'_, '_> {
                 }
                 name => Ok(NOTHING.contains(&name) && only_values(arguments)),
             },
-            ExprKind::StaticCall(class, method, arguments) => Ok(method == "validate_context"
-                || short(class) == "core_php_time_limit" && only_values(arguments)),
+            ExprKind::StaticCall(_, method, arguments) if method == "validate_context" => {
+                self.enter(e, arguments)?;
+                Ok(true)
+            }
+            ExprKind::StaticCall(class, _, arguments) => {
+                Ok(short(class) == "core_php_time_limit" && only_values(arguments))
+            }
             ExprKind::MethodCall(object, method, arguments) => self.done_by(e, object, method, arguments),
             _ => Ok(false),
         }
+    }
+
+    /// Asks whether whoever asks is let into the course of a scope; everybody is into the campus.
+    fn enter(&mut self, e: &Expr, arguments: &[Argument]) -> Done<()> {
+        let [context] = arguments else {
+            return stop(e, ARGUMENTS);
+        };
+        let scope = self.value(&context.value)?;
+        if scope.ty != Ty::Scope {
+            return stop(e, "it asks whether somebody enters something that is not a scope");
+        }
+        if !self.actor {
+            return stop(
+                e,
+                "it asks whether whoever asks enters somewhere, and nobody asks here",
+            );
+        }
+        if !self.program.model.needs_courses() {
+            return if scope.text.contains("self.platform()") {
+                Ok(())
+            } else {
+                stop(e, "it uses courses, and nothing the plugin declares is of one")
+            };
+        }
+        self.errors
+            .insert("`permission_denied` for who is not let into the course".to_owned());
+        self.push(
+            e,
+            Out::Do(format!("{ASKS}self.enter(actor, {}).await?", scope.text)),
+        )
     }
 
     /// Does what a method does.
@@ -380,9 +419,16 @@ impl Body<'_, '_> {
             return self.hold(&given.value, None).map(Some);
         }
         if short(class) == "cache" && method == "make" {
-            let Some(area) = self.fixed_text(arguments, 1) else {
+            let (Some(of), Some(area)) = (self.fixed_text(arguments, 0), self.fixed_text(arguments, 1))
+            else {
                 return stop(e, "the cache is worked out while the code runs");
             };
+            if arguments.len() > 2 || !self.program.is_own(&of) {
+                return stop(
+                    e,
+                    format!("it uses the cache `{area}` of `{of}`, or a part of it"),
+                );
+            }
             let cache = self.program.model.caches.iter().find(|c| c.source == area);
             return match cache {
                 Some(cache) => Ok(Some(Held::Cache(format!(
@@ -504,6 +550,58 @@ impl Body<'_, '_> {
         stop(e, format!("it uses `{method}` of an object of the platform"))
     }
 
+    /// What a function of the plugin is given for one of its parameters.
+    fn argument(
+        &mut self,
+        e: &Expr,
+        called: &str,
+        parameter: &Parameter,
+        argument: Option<&Expr>,
+        of: Option<&ClassDecl>,
+    ) -> Done<Code> {
+        let (at, value) = match (argument, &parameter.default) {
+            (Some(argument), _) => {
+                let held = self.hold(argument, Some(&parameter.ty))?;
+                let value = if parameter.thing {
+                    Self::identified(argument, &held)?
+                } else {
+                    self.settle(argument, &held, Some(&parameter.ty))?
+                };
+                let is_yes_or_no = parameter.ty == Ty::Bool && parameter.seen.exact;
+                let value = if is_yes_or_no && value.ty == Ty::Int {
+                    self.truth_value(argument)?
+                } else {
+                    value
+                };
+                (argument, value)
+            }
+            (None, Some(default)) => match (self.program.fixed(of, default), &default.kind) {
+                (Some(fixed), _) => (e, Code::fixed(fixed)),
+                (None, ExprKind::Array(items)) if items.is_empty() => {
+                    let empty = if parameter.ty == Ty::Json {
+                        "&Value::Array(Vec::new())"
+                    } else {
+                        "&[]"
+                    };
+                    (e, Code::lent(empty, parameter.ty.clone()))
+                }
+                _ => return stop(e, "the default of a parameter is worked out"),
+            },
+            (None, None) => return stop(e, "a call gives fewer values than the function takes"),
+        };
+        let value = self.fitted(at, &value, &parameter.ty)?;
+        if matches!(parameter.ty, Ty::Opt(_)) && !parameter.seen.absent.takes(value.seen().absent) {
+            return stop(
+                at,
+                format!("`{called}` tells nothing, no and zero apart, and it is given another one"),
+            );
+        }
+        if value.seen().shown {
+            return stop(at, FOR_A_PAGE);
+        }
+        Ok(value)
+    }
+
     /// A call of a function of the plugin.
     fn own(&mut self, e: &Expr, own: usize, arguments: &[Argument]) -> Done<Code> {
         let signature = match self.program.signature(own) {
@@ -539,41 +637,7 @@ impl Body<'_, '_> {
         }
         for parameter in &signature.parameters {
             let argument = arguments.get(parameter.position).map(|a| &a.value);
-            let (at, value) = match (argument, &parameter.default) {
-                (Some(argument), _) => {
-                    let held = self.hold(argument, Some(&parameter.ty))?;
-                    let value = if parameter.thing {
-                        Self::identified(argument, &held)?
-                    } else {
-                        self.settle(argument, &held, Some(&parameter.ty))?
-                    };
-                    let is_yes_or_no = parameter.ty == Ty::Bool && parameter.seen.exact;
-                    let value = if is_yes_or_no && value.ty == Ty::Int {
-                        self.truth_value(argument)?
-                    } else {
-                        value
-                    };
-                    (argument, value)
-                }
-                (None, Some(default)) => match (self.program.fixed(of, default), &default.kind) {
-                    (Some(fixed), _) => (e, Code::fixed(fixed)),
-                    (None, ExprKind::Array(items)) if items.is_empty() => {
-                        (e, Code::lent("&[]", parameter.ty.clone()))
-                    }
-                    _ => return stop(e, "the default of a parameter is worked out"),
-                },
-                (None, None) => return stop(e, "a call gives fewer values than the function takes"),
-            };
-            let value = self.fitted(at, &value, &parameter.ty)?;
-            if matches!(parameter.ty, Ty::Opt(_)) && !parameter.seen.absent.takes(value.seen().absent) {
-                return stop(
-                    at,
-                    format!(
-                        "`{}` tells nothing, no and zero apart, and it is given another one",
-                        signature.name
-                    ),
-                );
-            }
+            let value = self.argument(e, &signature.name, parameter, argument, of)?;
             given.push(value.lend());
         }
         if self.so_far() != before {
@@ -639,7 +703,11 @@ impl Body<'_, '_> {
             "format_string" | "s" if arguments.len() == 1 => {
                 let value = self.value(&arguments[0].value)?;
                 if value.ty == Ty::Text {
-                    Ok(value)
+                    let seen = Seen {
+                        shown: true,
+                        ..value.seen()
+                    };
+                    Ok(value.with(seen))
                 } else {
                     stop(e, format!("it shows {} as a text", value.ty.words()))
                 }
@@ -651,8 +719,14 @@ impl Body<'_, '_> {
 
     /// Whether somebody takes part in the course of a scope.
     fn takes_part(&mut self, e: &Expr, arguments: &[Argument]) -> Done<Code> {
-        let (Some(context), true) = (arguments.first(), arguments.len() < 3) else {
-            return stop(e, "it looks for who takes part and may do something");
+        let is_now = arguments.len() == 4
+            && self.fixed_text(arguments, 2).is_some_and(|may| may.is_empty())
+            && self.program.fixed(self.class, &arguments[3].value) == Some(Fixed::Bool(true));
+        let (Some(context), true) = (arguments.first(), is_now) else {
+            return stop(
+                e,
+                "it counts those whose enrolment is suspended, or asks also what they may do",
+            );
         };
         let scope = self.value(&context.value)?;
         let Some(course) = scope.course else {
@@ -660,6 +734,7 @@ impl Body<'_, '_> {
         };
         let who = match arguments.get(1) {
             None => self.person(e)?,
+            Some(who) if who.value.kind == ExprKind::Null => self.person(e)?,
             Some(who) => {
                 let held = self.hold(&who.value, None)?;
                 Self::identified(&who.value, &held)?
@@ -748,6 +823,9 @@ impl Body<'_, '_> {
         }
         if self.so_far() != before && values.len() > 1 {
             return stop(e, MEANWHILE);
+        }
+        if values.iter().any(|v| v.seen().shown) {
+            return stop(e, FOR_A_PAGE);
         }
         let types: Vec<Ty> = values.iter().map(|v| v.ty.clone()).collect();
         let text = |code: String| Ok(Code::free(code, Ty::Text).exact());

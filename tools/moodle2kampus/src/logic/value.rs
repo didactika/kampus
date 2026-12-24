@@ -287,6 +287,10 @@ impl Absent {
 }
 
 /// What is known of a value besides its type.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each one is known, or not, whatever the others are"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) struct Seen {
     /// What it was when it was not there.
@@ -297,6 +301,8 @@ pub(super) struct Seen {
     pub(super) keyed: bool,
     /// Whether nobody else holds the row, or those of the list.
     pub(super) lone: bool,
+    /// Whether the plugin had it ready for a page, with its marks written so that they are shown.
+    pub(super) shown: bool,
 }
 
 impl Seen {
@@ -306,6 +312,7 @@ impl Seen {
         exact: true,
         keyed: false,
         lone: false,
+        shown: false,
     };
 
     /// What is known of a place that holds one value or another one.
@@ -315,6 +322,7 @@ impl Seen {
             exact: self.exact && other.exact,
             keyed: self.keyed && other.keyed,
             lone: self.lone && other.lone,
+            shown: self.shown || other.shown,
         }
     }
 }
@@ -483,7 +491,7 @@ impl Code {
 
     /// It, lent to somebody else.
     pub(super) fn lend(&self) -> String {
-        if self.ty.is_copy() || self.how == How::Lent {
+        if self.ty.is_copy() || self.how == How::Lent || self.text == "None" {
             return self.text.clone();
         }
         match &self.ty {
@@ -491,9 +499,27 @@ impl Code {
                 format!("{}.as_deref()", self.piece())
             }
             Ty::Opt(_) => format!("{}.as_ref()", self.piece()),
+            Ty::List(_) if self.how == How::Free && self.text.starts_with("vec![") => {
+                format!("&{}", &self.text["vec!".len()..])
+            }
             _ => format!("&{}", self.piece()),
         }
     }
+}
+
+/// A value whose type nobody knows, from one that has it; nothing when it is not a simple one or a list of them.
+pub(super) fn of_any_type(value: &Code) -> Option<Code> {
+    let is_simple = |ty: &Ty| simple(ty).is_some();
+    let text = match &value.ty {
+        Ty::Json => return Some(value.clone()),
+        Ty::Null => "Value::Null".to_owned(),
+        Ty::Opt(inner) if is_simple(inner) => format!("json!({})", value.text),
+        Ty::List(of) if of.is_open() => "Value::Array(Vec::new())".to_owned(),
+        Ty::List(of) if is_simple(of) => format!("json!({})", value.text),
+        ty if is_simple(ty) => format!("json!({})", value.text),
+        _ => return None,
+    };
+    Some(Code::free(text, Ty::Json))
 }
 
 /// The type of a value in the plugin, where an identifier and an instant were numbers; none when it was not a simple one.

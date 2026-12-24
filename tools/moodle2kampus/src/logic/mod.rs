@@ -1026,7 +1026,11 @@ impl<'m> Program<'m> {
             .map_or(position, |first| first.min(position));
         out.truncate(marks.get(from).copied().unwrap_or(out.len()));
         out::tidy_beginning(&mut out);
-        let begun = out.iter().any(|o| !matches!(o, Out::Let { .. }));
+        let is_answered = out::answer_as(&mut out, &|value| match answers {
+            Ty::Json => value::of_any_type(value),
+            _ => fit(value, answers).ok(),
+        });
+        let begun = is_answered && out.iter().any(|o| !matches!(o, Out::Let { .. }));
         if !begun {
             out.clear();
             errors.clear();

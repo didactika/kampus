@@ -56,6 +56,7 @@ const STOPS: &[(&str, &str)] = &[
     ("half", "it divides, which gives a number with decimals"),
     ("half_down", "it uses `intdiv` of the language"),
     ("halves", "a loop repeats while a condition holds"),
+    ("in_order", "it puts together a statement of the database"),
     (
         "in_the_middle",
         "it does something in the middle of an expression",
@@ -69,7 +70,15 @@ const STOPS: &[(&str, &str)] = &[
         "it compares texts that may be numbers without looking at their types",
     ),
     ("keys_of_a_filled_list", "what `key` holds is not known here"),
+    (
+        "labels_apart",
+        "it gives `count_records_select` something the converter does not read",
+    ),
     ("left_two_levels", "the converter does not read this statement"),
+    (
+        "marked",
+        "it does something else than show a text that is ready for a page",
+    ),
     (
         "next_is_nothing",
         "it looks for `next_id` empty in a way it never is",

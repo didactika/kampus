@@ -454,13 +454,18 @@ fn support(files: &mut Crate<'_>) {
         uses.push("use kampus_courses::CourseId;\n");
         uses.push("use kampus_access::PrincipalId;\n");
         uses.push("use uuid::Uuid;\n");
-        body.push_str(
+        body.push_str(&
             "\n    /// The scope of a course.\n    ///\n    /// # Errors\n    ///\n    /// `not_found` for an unknown course.\n    \
              pub async fn course_scope(&self, course: Uuid) -> Result<ScopeId> {\n        \
              Ok(self.courses.course(CourseId::from_uuid(course)).await?.scope)\n    }\n\n    /// Whether somebody takes part in a \
              course.\n    ///\n    /// # Errors\n    ///\n    /// `unavailable` when the database fails.\n    pub async fn \
              takes_part(&self, course: Uuid, account: Uuid) -> Result<bool> {\n        \
-             self.courses.takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account)).await\n    }\n",
+             self.courses.takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account)).await\n    }\n\n    /// Fails unless \
+             somebody is let into the course of a scope.\n    ///\n    /// # Errors\n    ///\n    /// `permission_denied` for who is \
+             not.\n    pub async fn enter(&self, actor: &Actor, scope: ScopeId) -> Result<()> {\n        if \
+             self.courses.enters(actor, scope).await? {\n            Ok(())\n        } else {\n            \
+             Err(Error::permission_denied(\"COMPONENT.not_let_in\"))\n        }\n    }\n"
+                .replace("COMPONENT", component),
         );
     }
     ask_settings(model, &mut uses, &mut body);

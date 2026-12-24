@@ -449,6 +449,9 @@ impl Body<'_, '_> {
                 }
                 Part::Value(value) => (value, self.value(value)?),
             };
+            if code.seen().shown {
+                return stop(at, super::calls::FOR_A_PAGE);
+            }
             match (&code.fixed, &code.ty) {
                 (Some(Fixed::Text(text)), _) => pattern.push_str(&escaped(text)),
                 (Some(Fixed::Int(number)), _) => pattern.push_str(&number.to_string()),
@@ -704,7 +707,8 @@ impl Body<'_, '_> {
             if code.whole { text } else { format!("({text})") }
         };
         let is_lent = |one: &Code, other: &Code| {
-            one.ty == Ty::Text && one.how == How::Lent && other.how != How::Lent && other.fixed.is_none()
+            let is_text = one.ty == Ty::Text && one.fixed.is_none() && other.fixed.is_none();
+            is_text && one.how == How::Lent && other.how != How::Lent
         };
         let empty = |code: &Code| matches!(&code.fixed, Some(Fixed::Text(text)) if text.is_empty());
         for (value, other) in [(&a, &b), (&b, &a)] {
@@ -1042,6 +1046,16 @@ fn joined(e: &Expr) -> Vec<Expr> {
             pieces.extend(joined(right));
             pieces
         }
+        ExprKind::Template(parts) => parts
+            .iter()
+            .map(|part| match part {
+                Part::Text(text) => Expr {
+                    kind: ExprKind::Text(text.clone()),
+                    span: e.span,
+                },
+                Part::Value(value) => value.clone(),
+            })
+            .collect(),
         _ => vec![e.clone()],
     }
 }
@@ -1068,7 +1082,7 @@ const STATEMENT: &str = "it puts together a statement of the database";
 
 /// Whether a text is part of a statement of the database.
 fn is_statement(text: &str) -> bool {
-    const STARTS: [&str; 10] = [
+    const STARTS: [&str; 13] = [
         "SELECT ",
         "INSERT INTO ",
         "UPDATE {",
@@ -1079,8 +1093,12 @@ fn is_statement(text: &str) -> bool {
         "LEFT JOIN ",
         "ORDER BY ",
         "GROUP BY ",
+        "CASE WHEN ",
+        "UNION ",
+        "WHERE ",
     ];
     let words = text.split_whitespace().collect::<Vec<_>>().join(" ") + " ";
+    let words = words.trim_start_matches(|c: char| !c.is_alphanumeric());
     STARTS.iter().any(|start| words.starts_with(start))
         || ["FROM {", "JOIN {", "INTO {", "UPDATE {"]
             .iter()

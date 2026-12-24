@@ -304,4 +304,22 @@ impl Traps {
         let _ = board_id;
         waiting("local_traps\\rows::after_failing").await
     }
+
+    /// How many different labels a board has.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Counts the rows of `step`.
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives `count_records_select` something the converter does not read (line 218 of
+    /// `classes/rows.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn labels_apart(&self, board_id: Uuid) -> Result<Value> {
+        let _ = board_id;
+        waiting("local_traps\\rows::labels_apart").await
+    }
 }

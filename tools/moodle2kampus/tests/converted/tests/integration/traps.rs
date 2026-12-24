@@ -248,6 +248,33 @@ async fn zero_and_nothing_are_told_apart() {
 }
 
 #[tokio::test]
+async fn what_the_function_asks_of_what_it_is_given_is_still_asked() {
+    let (s, steps) = stage(&plain(&[("a", 1), ("b", 2)])).await;
+    s.board(&plain(&[("c", 3)])).await;
+    assert_eq!(s.traps.count_for(Some(s.board)).await.unwrap(), 2);
+    assert_eq!(s.traps.count_for(None).await.unwrap(), 3);
+    assert_eq!(s.traps.count_unless(Some(s.board)).await.unwrap(), 2);
+    assert_eq!(s.traps.count_unless(None).await.unwrap(), -1);
+    assert_eq!(s.traps.count_none().await.unwrap(), -1);
+    sqlx::query(s.text("update {}.step set mode = 2 where id = $1"))
+        .bind(steps[0])
+        .execute(s.site.db.pool())
+        .await
+        .unwrap();
+    let (last, first) = (steps[0], steps[1]);
+    assert_eq!(
+        [
+            s.traps.mode_of(last).await.unwrap(),
+            s.traps.mode_of(first).await.unwrap()
+        ],
+        [2, 0]
+    );
+    assert!(s.traps.is_last_mode(last).await.unwrap());
+    assert!(!s.traps.is_last_mode(first).await.unwrap());
+    s.site.drop().await;
+}
+
+#[tokio::test]
 async fn rows_come_in_the_order_the_plugin_had() {
     let (s, _) = stage(&[
         ("a", 9, false, Some(20), None),
@@ -311,6 +338,7 @@ fn texts_and_numbers_are_worked_out_as_they_were() {
         [" \t a b \n", "\u{a0}a", "\0a\u{b}"].map(Traps::clean),
         ["a b", "\u{a0}a", "a"]
     );
+    assert_eq!(Traps::shown("a < b"), "a < b");
     assert_eq!(Traps::small("\u{c1}BC"), "\u{c1}bc");
     assert_eq!(["", "a", "a,,b"].map(Traps::parts), [1, 1, 3]);
     assert_eq!(

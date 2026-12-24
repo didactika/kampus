@@ -197,4 +197,51 @@ class nothing {
         global $DB;
         return $DB->count_records('local_traps_step', ['boardid' => $boardid, 'nextid' => null]);
     }
+
+    /**
+     * How many steps a board has, or all of them for no board.
+     */
+    public static function count_for(int $boardid): int {
+        global $DB;
+        if (empty($boardid)) {
+            return $DB->count_records('local_traps_step');
+        }
+        return $DB->count_records('local_traps_step', ['boardid' => $boardid]);
+    }
+
+    /**
+     * The same, where no board is something else.
+     */
+    public static function count_unless($boardid = false): int {
+        global $DB;
+        if ($boardid === false) {
+            return -1;
+        }
+        return $DB->count_records('local_traps_step', ['boardid' => $boardid]);
+    }
+
+    /**
+     * Asks for no board.
+     */
+    public static function count_none(): int {
+        return self::count_unless();
+    }
+
+    /**
+     * How a step is done, which is one of several ways.
+     */
+    public static function mode_of(int $stepid): int {
+        global $DB;
+        $step = $DB->get_record('local_traps_step', ['id' => $stepid], '*', MUST_EXIST);
+        return $step->mode;
+    }
+
+    /**
+     * Whether a step is done the last way.
+     */
+    public static function is_last_mode(int $stepid): bool {
+        global $DB;
+        $step = $DB->get_record('local_traps_step', ['id' => $stepid], '*', MUST_EXIST);
+        return $step->mode == 2;
+    }
 }

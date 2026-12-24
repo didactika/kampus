@@ -209,4 +209,12 @@ class rows {
         }
         return 1;
     }
+
+    /**
+     * How many different labels a board has.
+     */
+    public static function labels_apart(int $boardid): int {
+        global $DB;
+        return $DB->count_records_select('local_traps_step', 'boardid = ?', [$boardid], 'COUNT(DISTINCT label)');
+    }
 }

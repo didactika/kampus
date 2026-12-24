@@ -203,4 +203,26 @@ class texts {
         }
         return $name;
     }
+
+    /**
+     * A label, ready for a page.
+     */
+    public static function shown(string $label): string {
+        return s($label);
+    }
+
+    /**
+     * A label with marks around it.
+     */
+    public static function marked(string $label): string {
+        $shown = s($label);
+        return '<b>' . $shown . '</b>';
+    }
+
+    /**
+     * A part of a statement.
+     */
+    public static function in_order(string $alias): string {
+        return ", CASE WHEN {$alias}.done = 1 THEN 0 ELSE 1 END DESC";
+    }
 }

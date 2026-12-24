@@ -56,6 +56,7 @@ const STEP: Table = Table {
         Column::new("label", Type::Varchar(100)),
         Column::new("weight", Type::BigInt).default(ColumnDefault::Int(0)),
         Column::new("done", Type::Boolean).default(ColumnDefault::Bool(false)),
+        Column::new("mode", Type::Integer).default(ColumnDefault::Int(0)),
         Column::new("closed_at", Type::Timestamptz).nullable(),
         Column::new("seen_at", Type::Timestamptz).nullable(),
     ],

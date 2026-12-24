@@ -48,6 +48,24 @@ struct Change<'c> {
     filter: &'c Filter,
 }
 
+/// How many arguments a call of the database has that are read; what goes after them changes what it does.
+fn most(method: &str) -> usize {
+    match method {
+        "count_records" | "record_exists" | "delete_records" => 2,
+        "count_records_select"
+        | "record_exists_select"
+        | "delete_records_select"
+        | "delete_records_list"
+        | "get_fieldset"
+        | "insert_record"
+        | "update_record" => 3,
+        "get_record" | "get_field" | "get_fieldset_select" | "set_field" => 4,
+        "get_record_select" | "get_field_select" | "set_field_select" => 5,
+        "get_records" | "get_recordset" => 6,
+        _ => 7,
+    }
+}
+
 impl Body<'_, '_> {
     /// A call of the database; nothing when what it answers is not a value.
     pub(super) fn database(&mut self, e: &Expr, method: &str, arguments: &[Argument]) -> Done<Code> {
@@ -63,6 +81,12 @@ impl Body<'_, '_> {
         };
         if method.ends_with("_sql") || method == "execute" {
             return stop(e, "it asks the database with a statement of its own");
+        }
+        if arguments.len() > most(method) {
+            return stop(
+                e,
+                format!("it gives `{method}` something the converter does not read"),
+            );
         }
         let table = match self.program.table(self.class, first) {
             Ok(table) => table.name.clone(),
@@ -160,10 +184,11 @@ impl Body<'_, '_> {
         };
         match method {
             "insert_record" => {
-                let answers = !matches!(
-                    at(2).map(|a| self.program.fixed(self.class, a)),
-                    Some(Some(Fixed::Bool(false)))
-                );
+                let answers = match at(2).map(|a| self.program.fixed(self.class, a)) {
+                    None | Some(Some(Fixed::Bool(true))) => true,
+                    Some(Some(Fixed::Bool(false))) => false,
+                    _ => return stop(e, "what adding a row answers is worked out while the code runs"),
+                };
                 self.insert(e, table, given, answers)
             }
             "update_record" => self.update(e, table, given),

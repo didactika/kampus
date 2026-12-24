@@ -77,4 +77,17 @@ impl Checklist {
             .takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account))
             .await
     }
+
+    /// Fails unless somebody is let into the course of a scope.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` for who is not.
+    pub async fn enter(&self, actor: &Actor, scope: ScopeId) -> Result<()> {
+        if self.courses.enters(actor, scope).await? {
+            Ok(())
+        } else {
+            Err(Error::permission_denied("activity_checklist.not_let_in"))
+        }
+    }
 }
