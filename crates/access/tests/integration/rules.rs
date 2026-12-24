@@ -1694,11 +1694,13 @@ async fn the_abilities_of_an_actor_are_what_every_check_there_would_allow() {
     w.drop().await;
 }
 
-/// The events told since the one with this many before it, as their code, who made them and what they say.
+/// The events told since the one with this many before it, as their code, who made them and what they say: in the order
+/// they were written, whatever the clock of the database says of different objects.
 async fn told(w: &World, after: i64) -> Vec<(String, Option<uuid::Uuid>, serde_json::Value)> {
     let events = w.db.prefix().schema("events");
     sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select type_code, actor, payload from {events}.\"event\" order by occurred_at, id offset $1"
+        "select type_code, actor, payload from {events}.\"event\"
+         order by xmin::text::bigint, cmin::text::bigint, id offset $1"
     )))
     .bind(after)
     .fetch_all(w.db.pool())
