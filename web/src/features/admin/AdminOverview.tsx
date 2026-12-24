@@ -113,6 +113,7 @@ export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps
                     sx={{
                       inlineSize: "100%",
                       justifyContent: "flex-start",
+                      alignItems: "flex-start",
                       gap: 2,
                       p: 1.5,
                       borderRadius: "var(--k-shape-large)",

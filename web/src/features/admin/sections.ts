@@ -73,7 +73,7 @@ const MODULE_ICONS: Readonly<Record<string, string>> = {
   progress: "trending_up",
   files: "attach_file",
   privacy: "verified",
-  customise: "dashboard_customize",
+  plugins: "extension",
 };
 
 /** The icon of the settings of a module: for a plugin, the one it brings as `icon`; otherwise, the one of settings. */
