@@ -35,8 +35,9 @@
 //! database is asked as many times for a class as for a few.
 
 use kampus_access::{Actor, PrincipalId};
+use kampus_common::Timestamp;
 use kampus_courses::{CourseFields, CourseState, Place, Visibility};
-use kampus_enrol::{InstanceFields, InstanceId, Method, Period, Status, Synced};
+use kampus_enrol::{Expired, ExpiryAction, InstanceFields, InstanceId, Method, Period, Status, Synced};
 use kampus_users::GroupKind;
 use sqlx::Row;
 
@@ -64,6 +65,43 @@ impl World {
             .await
             .unwrap()
             .id
+    }
+
+    /// Adds a manual way into the course with an expiry rule, with people whose period ended.
+    async fn ended(&self, name: &str, action: ExpiryAction, people: &[PrincipalId]) -> InstanceId {
+        let fields = InstanceFields {
+            expiry_action: action,
+            ..self.fields(name, "learner")
+        };
+        let instance = self
+            .enrol
+            .create_instance(&self.admin, self.course.id, Method::Manual, fields, None, None)
+            .await
+            .unwrap()
+            .id;
+        let past = Period {
+            starts_at: Some(Timestamp::parse_rfc3339("2025-09-01T00:00:00Z").unwrap()),
+            ends_at: Some(Timestamp::parse_rfc3339("2026-06-30T00:00:00Z").unwrap()),
+        };
+        let report = self
+            .enrol
+            .enrol(&self.admin, instance, people, past)
+            .await
+            .unwrap();
+        assert!(report.iter().all(|(_, answer)| answer.is_ok()));
+        instance
+    }
+
+    /// The actions kept with the expiries of an instance.
+    async fn outcomes(&self, instance: InstanceId) -> Vec<String> {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "select action from {}.\"expiry_outcome\" where instance_id = $1",
+            self.db.prefix().schema("enrol")
+        )))
+        .bind(instance.as_uuid())
+        .fetch_all(self.db.pool())
+        .await
+        .unwrap()
     }
 
     /// How many events of a type were published, each with how many of them the audit log keeps.
@@ -345,6 +383,99 @@ async fn someone_the_database_refuses_does_not_keep_the_others_out() {
         w.told("enrol.enrolment_created").await,
         (6, 0),
         "once the others entered"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_class_ends_with_the_queries_of_a_few_whatever_its_rule() {
+    let w = world().await;
+    let few = w.several("few", 2).await;
+    let class = w.several("class", 30).await;
+    let mut told = 0;
+    for (action, code) in [
+        (ExpiryAction::Suspend, "enrol.enrolment_updated"),
+        (ExpiryAction::KeepWithoutRole, "enrol.enrolment_updated"),
+        (ExpiryAction::Remove, "enrol.enrolment_removed"),
+    ] {
+        let mut asked = Vec::new();
+        for people in [&few, &class] {
+            let name = format!("{} of {}", action.as_str(), people.len());
+            let instance = w.ended(&name, action, people).await;
+            let (expired, queries) = counted(w.enrol.run_expiry()).await;
+            let many = people.len();
+            let expected = match action {
+                ExpiryAction::Suspend => Expired {
+                    suspended: many,
+                    ..Expired::default()
+                },
+                ExpiryAction::KeepWithoutRole => Expired {
+                    kept_without_role: many,
+                    ..Expired::default()
+                },
+                ExpiryAction::Remove => Expired {
+                    removed: many,
+                    ..Expired::default()
+                },
+            };
+            assert_eq!(expired.unwrap(), expected);
+            assert_eq!(
+                w.outcomes(instance).await,
+                vec![action.as_str().to_owned(); many],
+                "each one with its outcome"
+            );
+            assert_eq!(w.enrol.run_expiry().await.unwrap(), Expired::default(), "once");
+            asked.push(queries);
+        }
+        assert_eq!(asked[0], asked[1], "the same queries for 2 people and for 30");
+        told += 32;
+        let each = if action == ExpiryAction::Remove { 32 } else { told };
+        assert_eq!(w.told(code).await.0, each, "each one is told");
+    }
+    let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select count(*) from {}.\"grant\" where origin_module = 'enrol'",
+        w.db.prefix().schema("access")
+    )))
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(left, 0, "nobody keeps the role");
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn an_enrolment_that_cannot_end_does_not_keep_the_others_from_ending() {
+    let w = world().await;
+    let people = w.several("ana", 4).await;
+    w.ended("Suspended", ExpiryAction::Suspend, &people).await;
+    w.ended("Removed", ExpiryAction::Remove, &people[..1]).await;
+    let enrol = w.db.prefix().schema("enrol");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "create function {enrol}.refuse() returns trigger language plpgsql as $$ begin
+             if new.account_id = '{}' then raise exception 'refused'; end if; return new; end $$;
+         create trigger refuse before insert on {enrol}.expiry_outcome for each row
+             execute function {enrol}.refuse()",
+        people[1]
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert!(
+        w.enrol.run_expiry().await.is_err(),
+        "it says that one could not end"
+    );
+    assert_eq!(w.told("enrol.enrolment_updated").await.0, 3);
+    assert_eq!(w.told("enrol.enrolment_removed").await.0, 1);
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "drop trigger refuse on {enrol}.expiry_outcome"
+    )))
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        w.enrol.run_expiry().await.unwrap().suspended,
+        1,
+        "the next run takes the one left"
     );
     w.drop().await;
 }
