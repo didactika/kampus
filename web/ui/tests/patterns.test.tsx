@@ -46,7 +46,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SectionCard, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SectionCard, SelectionBar, Tally, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -67,6 +67,21 @@ describe("the list in the chrome of a list", () => {
       </KampusThemeProvider>,
     );
     await expect.element(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Any state");
+  });
+});
+
+describe("the tally", () => {
+  it("draws the share of the whole and reads its number, and nothing is a share of nobody", async () => {
+    const screen = await render(
+      <KampusThemeProvider>
+        <Tally value={12} total={30} label="Monday" text="12 · 40 %" />
+        <Tally value={0} total={0} label="Tuesday" text="0" />
+      </KampusThemeProvider>,
+    );
+    const monday = screen.getByRole("progressbar", { name: "Monday" });
+    await expect.element(monday).toHaveAttribute("aria-valuenow", "40");
+    await expect.element(monday).toHaveAttribute("aria-valuetext", "12 · 40 %");
+    await expect.element(screen.getByRole("progressbar", { name: "Tuesday" })).toHaveAttribute("aria-valuenow", "0");
   });
 });
 
@@ -323,6 +338,7 @@ describe("accessibility of the patterns", () => {
             <FilterGroup title="State" values={[{ value: "draft", label: "Draft", count: 3 }]} selected={["draft"]} onChange={() => {}} />
             <CoverArt seed="physics" icon="science" />
             <ProgressRing value={40} label="Course progress" />
+            <Tally value={12} total={30} label="Monday" text="12 · 40 %" />
             <NavTabs label="Physics" tabs={PAGES} moreLabel="More" current="course" />
             <Tabs value="ways" aria-label="Participants">
               <Tab value="people" label="People" />
