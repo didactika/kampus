@@ -34,17 +34,18 @@
 
 //! The hooks of a course module over the rows a plugin keeps, each in the transaction of the change.
 
+use kampus_access::ScopeId;
 use kampus_common::Result;
 use kampus_db::Database;
+use kampus_files::{FileId, Files};
 use kampus_module::{
-    ActivityFuture, Identities, ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset,
-    ServiceContext,
+    ActivityFuture, ModuleChange, ModuleCopy, ModuleExport, ModuleImport, ModuleReset, ServiceContext,
 };
 use serde_json::{Map, Value};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::renew::{Origin, Place, Rows, renew};
+use super::renew::{Origin, Place, Rows, identifier, renew};
 use super::{Follows, Holds, Instance, KeptRows, KeptTable};
 
 /// Wraps SQL built here as audited: only the quoted names of a declaration are in it, and every value is bound.
@@ -102,7 +103,8 @@ impl KeptRows {
                 format!(" || jsonb_build_object({})", exact.join(", "))
             };
             let rows: Vec<Value> = sqlx::query_scalar(sql(format!(
-                "select to_jsonb(t){exact} from {schema}.\"{}\" t where {} order by t.\"id\"",
+                "select to_jsonb(t){exact} from (select {} from {schema}.\"{}\" where {}) t order by t.\"id\"",
+                quoted(std::iter::once("id").chain(table.columns.iter().map(|c| c.name))),
                 table.name,
                 self.tied(schema, table)
             )))
@@ -308,7 +310,7 @@ impl KeptRows {
                 .await?;
             for table in self.tables {
                 for column in table.columns {
-                    if column.holds != Holds::Known(Identities::FILE) {
+                    if !matches!(column.holds, Holds::File(_)) {
                         continue;
                     }
                     let named = rows.get(table.name).into_iter().flatten();
@@ -353,7 +355,8 @@ impl KeptRows {
             actor: into.actor,
             from,
         };
-        let rows = renew(self, rows, &place);
+        let mut rows = renew(self, rows, &place);
+        self.own_files(&mut into, &mut rows, &place).await?;
         let schema = self.schema(into.services)?;
         let made = self.instance.map(|i| i.table);
         if made.is_some_and(|made| rows.get(made).is_some_and(|rows| !rows.is_empty())) {
@@ -361,6 +364,34 @@ impl KeptRows {
         }
         self.write(&mut *into.conn, &schema, rows).await?;
         self.follow(&mut into, &schema, false).await
+    }
+
+    /// Gives each row the files it names as files of its own: copied from those of another course module, or attached
+    /// when they came with an export.
+    async fn own_files(&self, into: &mut ModuleChange<'_>, rows: &mut Rows, place: &Place<'_>) -> Result<()> {
+        for table in self.tables {
+            for column in table.columns {
+                let Holds::File(area) = column.holds else {
+                    continue;
+                };
+                let files = into.services.service::<Files>()?;
+                for row in rows.get_mut(table.name).into_iter().flatten() {
+                    let Some(named) = identifier(row, column.name) else {
+                        continue;
+                    };
+                    let named = FileId::from_uuid(named);
+                    let own = match place.from {
+                        Origin::Here(..) => {
+                            let scope = ScopeId::from_uuid(into.scope);
+                            files.copy_attached_in(&mut *into.conn, named, scope).await?
+                        }
+                        Origin::Export(_) => files.attach_in(&mut *into.conn, named, area, None).await?,
+                    };
+                    row.insert(column.name.to_owned(), own.id.to_string().into());
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The table with a row for each course module.

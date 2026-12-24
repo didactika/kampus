@@ -1,0 +1,20 @@
+@startsalt
+{+
+  {* Kampus | materials | Search | Help | Account }
+  ==
+  Home > materials > Page of the link
+  --
+  <b>Open a link of a course
+  Reach what the course recommends elsewhere
+  --
+  {
+    1. Opens the activity | [ Open ]
+    2. Presses the link | [ Pres ]
+  }
+  --
+  <&warning> The campus does not allow the sit…: Offers it in a new tab, and tells whoev…
+  <&warning> The site refuses to be shown in o…: The button to open it apart is always t…
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

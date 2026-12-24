@@ -202,7 +202,7 @@ impl Loans {
     /// - Asks the database with a statement of its own.
     /// - Answers what that gives.
     ///
-    /// It stops here because it asks the database with a statement of its own (line 168 of `classes/manager.php`).
+    /// It stops here because it puts together a statement of the database (line 163 of `classes/manager.php`).
     ///
     /// # Errors
     ///

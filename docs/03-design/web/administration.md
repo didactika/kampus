@@ -17,7 +17,7 @@ The administration lives at `/admin`. The main bar of the campus shows **Adminis
 
 Above every page are the name of the administration, a search and its **tabs**. A tab is a page of links (`/admin?tab=<tab>`) in **groups**, with a line that says what each page is for. A page inside a tab keeps it open and says over its title the tab and the group it is in. On a narrow screen the tabs that do not fit go into the menu at their end.
 
-A tab shows only the pages the person may open: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`). A group without any page is not shown, and neither is a tab without any group. The settings of each module go to the group of what they are about; those of a module the client does not know, which is a plugin, go to *Plugins*.
+A tab shows only the pages the person may open: each page names the permissions that open it, any of which is enough (`needs`, in `web/src/features/admin/sections.ts`). A group without any page is not shown, and neither is a tab without any group. The settings of each module go to the group of what they are about; those of a module the client does not know, which is a plugin, go to *Plugins*. When a page already shows every setting of a module, as the page of grading does with those of the grades, that page is the only entry, and the page of settings is offered only to whoever may not open it (`SHOWN_IN`).
 
 | Tab | Groups and pages |
 | --- | --- |

@@ -2326,6 +2326,7 @@ dependencies = [
  "kampus-courses",
  "kampus-db",
  "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-module",
  "kampus-server",
@@ -2351,6 +2352,92 @@ dependencies = [
  "kampus-module",
  "serde_json",
  "sqlx",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-activity-folder"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-server",
+ "kampus-settings",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "time",
+ "tokio",
+ "tower",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "kampus-activity-label"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-server",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
+name = "kampus-activity-link"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-files",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-server",
+ "kampus-settings",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "url",
  "uuid",
 ]
 
@@ -2637,6 +2724,19 @@ dependencies = [
  "kampus-common",
  "kampus-db",
  "kampus-module",
+]
+
+[[package]]
+name = "kampus-local-keys"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-common",
+ "kampus-db",
+ "kampus-local",
+ "kampus-module",
+ "sqlx",
+ "uuid",
 ]
 
 [[package]]
@@ -3050,6 +3150,9 @@ dependencies = [
  "kampus-access",
  "kampus-activities",
  "kampus-activity",
+ "kampus-activity-folder",
+ "kampus-activity-label",
+ "kampus-activity-link",
  "kampus-cache",
  "kampus-cache-moka",
  "kampus-cache-redis",
@@ -3656,6 +3759,7 @@ dependencies = [
  "kampus-courses",
  "kampus-db",
  "kampus-events",
+ "kampus-files",
  "kampus-identity",
  "kampus-local-loans",
  "kampus-module",

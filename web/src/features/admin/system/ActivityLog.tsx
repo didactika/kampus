@@ -145,7 +145,7 @@ export function ActivityLog({ campus, scope, types, address, first, accounts = t
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ flexWrap: "wrap", alignItems: { sm: "flex-end" } }}>
           <SelectField
             label={t("admin.log.type")}
-            width="long"
+            width="medium"
             value={asked.type}
             onChange={(type) => change({ type })}
             options={[{ value: "", label: t("admin.log.type.any") }, ...byModule(t, language, types, (type) => eventName(t, type.code, type.summary))]}

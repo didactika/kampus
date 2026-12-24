@@ -112,7 +112,7 @@
   "plugins.group.packages": "Packages",
   "plugins.installed.event": "A plugin was installed",
   "plugins.manage.permission": "Install and manage plugins",
-  "plugins.name": "Plugins",
+  "plugins.name": "Installation of plugins",
   "plugins.origin.installed": "Installed from a package",
   "plugins.origin.native": "Included in the campus",
   "plugins.publisher_added.event": "A publisher was trusted",

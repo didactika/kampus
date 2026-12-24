@@ -74,7 +74,7 @@ export function AdminFound({ map, settings, query, onChosen }: AdminFoundProps) 
   const set = settings
     .filter((s) => holds(settingName(t, s.key, s.summary), settingHint(t, s.key) ?? "", s.key))
     .slice(0, SHOWN)
-    .map((s) => ({ href: settingHref(s), icon: "tune", name: settingName(t, s.key, s.summary), place: componentName(t, s.module) }));
+    .map((s) => ({ href: settingHref(map, s), icon: "tune", name: settingName(t, s.key, s.summary), place: componentName(t, s.module) }));
   const found = [...pages, ...set];
   return (
     <Paper elevation={8} sx={{ position: "absolute", insetInline: 0, insetBlockStart: "calc(100% + 6px)", zIndex: "modal", p: 1, borderRadius: "var(--k-shape-large)", maxBlockSize: "min(60vh, 460px)", overflowY: "auto" }}>

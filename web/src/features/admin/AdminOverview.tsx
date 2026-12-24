@@ -96,7 +96,8 @@ export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOver
     if (!href.startsWith(SETTINGS)) return t(`${label}.short`);
     const module = decodeURIComponent(href.slice(SETTINGS.length));
     const own = settings.filter((s) => s.module === module && ownPageOf(s.group) === null);
-    return t("admin.count.short", { n: own.length, changed: own.filter((s) => !same(s.value, s.default_value)).length });
+    const changed = own.filter((s) => !same(s.value, s.default_value)).length;
+    return [t("admin.count.short", { n: own.length }), ...(changed ? [t("admin.count.edited", { n: changed })] : [])].join(" · ");
   };
   return (
     <Stack spacing={3}>
@@ -106,7 +107,7 @@ export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOver
       {shown?.groups.map((group) => (
         <Box key={group.id} id={group.id} sx={{ scrollMarginBlockStart: 88 }}>
           <SectionCard title={t(group.label)} lead={t(`${group.label}.lead`)}>
-            <Box component="ul" sx={{ m: 0, mx: -1.5, mb: -1.5, p: 0, listStyle: "none", display: "grid", columnGap: 2, rowGap: 0.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
+            <Box component="ul" sx={{ m: 0, mx: -1.5, mb: -1.5, p: 0, listStyle: "none", display: "grid", columnGap: 2, rowGap: 0.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
               {group.pages.map((page) => (
                 <Box component="li" key={page.href}>
                   <ButtonBase
@@ -115,6 +116,7 @@ export function AdminOverview({ tab, settings, can, failed, plugins }: AdminOver
                     sx={{
                       inlineSize: "100%",
                       justifyContent: "flex-start",
+                      alignItems: "flex-start",
                       gap: 2,
                       p: 1.5,
                       borderRadius: "var(--k-shape-large)",

@@ -116,6 +116,12 @@ rectangle "Kampus" {
     usecase "Open help for the current screen" as UC_openHelp
     usecase "Take a guided tour or follow the onboarding checklist" as UC_takeGuidedTour
   }
+  package "materials" {
+    usecase "Keep the files of a folder" as UC_manageFolder
+    usecase "Read a folder, or take it whole" as UC_readFolder
+    usecase "Open a link of a course" as UC_openLink
+    usecase "Choose the sites links may show inside a page" as UC_allowEmbeddedSites
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -196,5 +202,9 @@ A_Campus_administrator --> UC_shareCustomisation
 A_Authenticated_user --> UC_openHelp
 A_Authenticated_user --> UC_takeGuidedTour
 A_Teacher --> UC_resetActivity
+A_Teacher --> UC_manageFolder
+A_Student --> UC_readFolder
+A_Student --> UC_openLink
+A_Campus_administrator --> UC_allowEmbeddedSites
 
 @enduml

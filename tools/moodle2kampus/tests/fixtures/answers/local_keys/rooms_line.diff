@@ -1,0 +1,69 @@
+--- a/src/service/cabinet.rs
++++ b/src/service/cabinet.rs
+@@ -8,4 +8,23 @@
+ use crate::{Keys, sql};
+ 
++/// What a name is ordered by: its parts without capitals, where a number goes by its value.
++fn natural(name: &str) -> Vec<(bool, u64, String)> {
++    let mut parts: Vec<(bool, u64, String)> = Vec::new();
++    for c in name.to_lowercase().chars() {
++        let digit = c.to_digit(10).map(u64::from);
++        match (parts.last_mut(), digit) {
++            (Some((false, number, _)), Some(digit)) => {
++                *number = number.saturating_mul(10).saturating_add(digit);
++            }
++            (Some((true, _, text)), None) => text.push(c),
++            (_, Some(digit)) => parts.push((false, digit, String::new())),
++            (_, None) => parts.push((true, 0, c.to_string())),
++        }
++    }
++    parts
++}
++
+ impl Keys {
+     /// Hangs a key.
+@@ -90,16 +109,15 @@
+     /// Some rooms in one line, each one once and in order.
+-    ///
+-    /// What is left, as the plugin did it:
+-    ///
+-    /// - Answers what that gives.
+-    ///
+-    /// It stops here because it uses `array_map` of the language (line 69 of `classes/cabinet.php`).
+-    ///
+-    /// # Errors
+-    ///
+-    /// `unavailable` (`local_keys.not_written`) until somebody writes it.
+-    pub async fn rooms_line(&self, rooms: &[String]) -> Result<String> {
+-        let _ = rooms;
+-        waiting("local_keys\\cabinet::rooms_line").await
++    #[must_use]
++    pub fn rooms_line(rooms: &[String]) -> String {
++        let mut once: Vec<&str> = Vec::new();
++        for room in rooms.iter().map(|room| room.trim()) {
++            if !matches!(room, "" | "0") && !once.contains(&room) {
++                once.push(room);
++            }
++        }
++        once.sort_by_cached_key(|room| natural(room));
++        once.join(", ")
+     }
+ }
+--- a/tests/unit/cabinet.rs
++++ b/tests/unit/cabinet.rs
+@@ -23,2 +23,14 @@
+     assert_eq!(Keys::next_code("K-7-old"), "K-008");
+ }
++
++/// The line of some rooms.
++fn line(rooms: &[&str]) -> String {
++    let rooms: Vec<String> = rooms.iter().map(|&room| room.to_owned()).collect();
++    Keys::rooms_line(&rooms)
++}
++
++#[test]
++fn the_rooms_go_once_and_in_the_order_people_expect() {
++    assert_eq!(line(&[" taller", "Aula 1", "", "taller"]), "Aula 1, taller");
++    assert_eq!(line(&["Lab 10", "lab 9", "Atrium"]), "Atrium, lab 9, Lab 10");
++    assert_eq!(line(&[]), "");
++}

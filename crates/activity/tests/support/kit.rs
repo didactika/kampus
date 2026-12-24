@@ -25,7 +25,7 @@
 //
 // @package   kampus-activity
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
@@ -44,6 +44,7 @@ use std::pin::Pin;
 use axum::http::{Method, StatusCode};
 use kampus_activities::{Activities, Exported, ModuleId};
 use kampus_courses::Place;
+use kampus_files::{FileId, Files};
 use kampus_module::{Identities, Module, PrivacyRun, feature};
 use kampus_server::wiring::registry::MODULES;
 use serde_json::{Value, json};
@@ -335,6 +336,7 @@ impl Stage<'_> {
             if people {
                 identities.insert(Identities::ACCOUNT, self.learner.id, self.learner.id);
             }
+            self.bring_files(&exported, &away, &mut identities).await;
             let brought = activities
                 .import_module(
                     &self.site.administrator,
@@ -350,6 +352,19 @@ impl Stage<'_> {
                 self.content(&module, people).await,
                 "taken out and brought in, with people: {people}"
             );
+        }
+    }
+
+    /// Stores the files of what was taken out in another course, as whoever brings a course in does first.
+    async fn bring_files(&self, exported: &Exported, to: &Course, identities: &mut Identities) {
+        let files = self.site.context.service::<Files>().unwrap();
+        let mut conn = self.site.db.pool().acquire().await.unwrap();
+        for file in &exported.files {
+            let brought = files
+                .duplicate_in(&mut conn, FileId::from_uuid(file.id), to.scope.parse().unwrap())
+                .await
+                .unwrap();
+            identities.insert(Identities::FILE, file.id, brought.id.as_uuid());
         }
     }
 

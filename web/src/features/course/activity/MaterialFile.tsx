@@ -46,30 +46,49 @@ import { Button, Loading } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import { FileThumbnail } from "../../files/FileThumbnail";
-import { signedUrl } from "../../files/signed-url";
+import { downloadUrl, signedUrl } from "../../files/signed-url";
 import { type FileView, sizeText } from "../../files/upload";
 import { useAction } from "../../shell/useAction";
 import { useRead } from "../../shell/useRead";
 
-/** What a browser shows in place, by the first part of the media type. */
-const IN_PLACE = ["image", "video", "audio"] as const;
+/** What a browser shows in place. */
+type Shown = "image" | "video" | "audio" | "document";
+
+/** How a file is shown in place, by its media type; nothing for one a browser only saves. */
+function shownAs(type: string): Shown | undefined {
+  if (type === "application/pdf") return "document";
+  if (type === "image/svg+xml") return undefined;
+  return (["image", "video", "audio"] as const).find((kind) => type.startsWith(`${kind}/`));
+}
+
+/** Whether a link is of the store of files and not of the campus, which never shows a document inside a page. */
+const ofStore = (url: string) => new URL(url, window.location.href).origin !== window.location.origin;
 
 /** A file in place, once the link that reads it is made. */
-function InPlace({ file, as }: { readonly file: FileView; readonly as: (typeof IN_PLACE)[number] }) {
+function InPlace({ file, as }: { readonly file: FileView; readonly as: Shown }) {
   const { t } = useI18n();
   const { data: url, failure } = useRead(file.id, signedUrl);
   if (failure) return null;
   if (!url) return <Loading label={t("loading")} />;
   if (as === "image") return <Box component="img" src={url} alt={file.name} sx={{ display: "block", maxInlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
+  if (as === "document") return ofStore(url) ? <Box component="iframe" src={url} title={file.name} sx={{ display: "block", border: 0, inlineSize: "100%", blockSize: { xs: "60vh", md: "75vh" }, borderRadius: "var(--k-shape-borderRadius)" }} /> : null;
   return <Box component={as} controls preload="metadata" src={url} aria-label={file.name} sx={{ display: "block", inlineSize: "100%", maxBlockSize: "70vh", borderRadius: "var(--k-shape-borderRadius)" }} />;
 }
 
+/** The props of `MaterialFile`. */
+export interface MaterialFileProps {
+  readonly file: FileView;
+  /** Whether it is shown in the page when a browser can, or only offered to download. */
+  readonly shown?: boolean;
+}
+
 /** `<MaterialFile file={file} />` */
-export function MaterialFile({ file }: { readonly file: FileView }) {
+export function MaterialFile({ file, shown = true }: MaterialFileProps) {
   const { t, language } = useI18n();
   const { busy, run } = useAction();
-  const as = IN_PLACE.find((kind) => file.media_type.startsWith(`${kind}/`) && file.media_type !== "image/svg+xml");
+  const as = shown ? shownAs(file.media_type) : undefined;
   const open = () => run(async () => void window.open(await signedUrl(file.id), "_blank", "noopener"));
+  const save = () => run(async () => window.location.assign(await downloadUrl(file.id)));
   return (
     <Card>
       <CardContent>
@@ -87,9 +106,20 @@ export function MaterialFile({ file }: { readonly file: FileView }) {
                 </Typography>
               </Box>
             </Stack>
-            <Button variant="filled" icon="open_in_new" busy={busy} onClick={() => void open()}>
-              {t("activity.file.open")}
-            </Button>
+            {shown ? (
+              <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                <Button variant="outlined" icon="download" busy={busy} onClick={() => void save()}>
+                  {t("activity.file.download")}
+                </Button>
+                <Button variant="filled" icon="open_in_new" busy={busy} onClick={() => void open()}>
+                  {t("activity.file.open")}
+                </Button>
+              </Stack>
+            ) : (
+              <Button variant="filled" icon="download" busy={busy} onClick={() => void save()}>
+                {t("activity.file.download")}
+              </Button>
+            )}
           </Stack>
         </Stack>
       </CardContent>

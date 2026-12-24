@@ -377,6 +377,9 @@ impl Body<'_, '_> {
         method: &str,
         arguments: &[Argument],
     ) -> Done<Code> {
+        if class.eq_ignore_ascii_case("static") && self.program.depends(self.class, method) {
+            return stop(e, depends(method));
+        }
         if let Some(own) = self.program.own_static(self.class, class, method) {
             return self.own(e, own, arguments);
         }
@@ -425,6 +428,11 @@ impl Body<'_, '_> {
     ) -> Done<Code> {
         if is_database(object) {
             return self.database(e, method, arguments);
+        }
+        if matches!(&object.kind, ExprKind::Var(name) if name == "this")
+            && self.program.depends(self.class, method)
+        {
+            return stop(e, depends(method));
         }
         if let Some(own) = self.program.own_method(self.class, object, method) {
             return self.own(e, own, arguments);
@@ -719,4 +727,9 @@ impl Body<'_, '_> {
             _ => stop(e, format!("it uses `{function}` of the language")),
         }
     }
+}
+
+/// Why a call of a method that other classes have too is not certain.
+fn depends(method: &str) -> String {
+    format!("which `{method}` runs depends on the class of the object")
 }

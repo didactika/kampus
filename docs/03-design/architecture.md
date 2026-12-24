@@ -31,7 +31,6 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 0 Foundation | `kampus-module` | The module contract (DEC-015, DEC-087): the descriptor every module exposes and the vocabulary of its declarations | common, db |
 | 0 Foundation | `kampus-widget` | The widget type: what a widget plugin declares and the rules it keeps; its plugins live in `crates/widget/plugins` (DEC-091) | common, module |
 | 0 Foundation | `kampus-outline` | The outline type: how the content of a course is presented; its plugins live in `crates/outline/plugins` (DEC-092) | common, module |
-| 0 Foundation | `kampus-activity` | The activity type: what a course holds; its plugins live in `crates/activity/plugins` | common, module |
 | 0 Foundation | `kampus-local` | The local type: jobs, listeners, routes and rule actions with no place of their own on a page; its plugins live in `crates/local/plugins` | common, module |
 | 0 Foundation | `kampus-view` | The views installable plugins answer: what a page or a widget shows, as a document that is checked before it is drawn; the SDK of plugins makes them with the same crate (DEC-098) | — |
 | 0 Foundation | `kampus-plugin-host` | The engine of installable plugins: their manifest, their component within its limits, and the interfaces it reaches the campus through; it has neither tables nor routes (DEC-096) | common, db, module, view |
@@ -54,6 +53,7 @@ Modules call **down** the ranking through service APIs, and learn about things *
 | 3 Learning | `kampus-courses` | Categories, courses, sections (nested), course layouts, groups and group sets | access, users, files, customise |
 | 4 Learning | `kampus-enrol` | Enrolment methods and enrolments | courses, users, access, tasks |
 | 4 Learning | `kampus-activities` | Activity registry, course modules, availability, exceptions (RF-054) | courses, access, files, identity, events |
+| 4 Learning | `kampus-activity` | The activity type: what a course holds, and what the tables of a type hold as its course modules are copied, started again and taken elsewhere; its plugins live in `crates/activity/plugins` | common, db, module, access, files |
 | 5 Learning | `kampus-records` | Academic records: grade records, categories, aggregation | activities, users, enrol |
 | 5 Learning | `kampus-progress` | Activity and course progress | activities, records, users, enrol |
 | 6 Services | `kampus-notify` | Notifications and messaging through channels | users, settings, courses, enrol, customise, tasks, mail, push |

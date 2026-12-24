@@ -126,7 +126,7 @@ function About({ plugin }: { readonly plugin: PluginDetail }) {
                 </MuiLink>
               ),
             },
-            plugin.installed_at !== null && { label: t("plugins.admin.fact.installed"), value: date(plugin.installed_at) },
+            plugin.installed_at !== null && { label: t("plugins.admin.fact.installed"), value: <span suppressHydrationWarning>{date(plugin.installed_at)}</span> },
             { label: t("plugins.admin.fact.code"), value: plugin.component },
           ]}
         />
@@ -244,7 +244,7 @@ function Plugin({ plugin, tab, failures }: PluginPageProps) {
           <About plugin={plugin} />
         </>
       )}
-      <InstallDialog open={installing} onClose={() => setInstalling(false)} />
+      <InstallDialog open={installing} onClose={() => setInstalling(false)} upgrade />
       <RemoveDialog open={removing} plugin={plugin} name={name} onClose={() => setRemoving(false)} />
     </Stack>
   );
