@@ -38,6 +38,7 @@
 use std::collections::BTreeSet;
 
 use kampus_access::{Actor, PrincipalId};
+use kampus_common::text::fold::fold;
 use kampus_common::{Error, Result};
 use kampus_identity::{AccountId, Identity};
 use kampus_users::Users;
@@ -94,12 +95,7 @@ impl Notify {
                 Some(Person { account: *p, name })
             })
             .collect();
-        named.sort_by(|a, b| {
-            a.name
-                .to_lowercase()
-                .cmp(&b.name.to_lowercase())
-                .then(a.account.cmp(&b.account))
-        });
+        named.sort_by_cached_key(|person| (fold(&person.name), person.account));
         Ok(named)
     }
 
@@ -140,11 +136,12 @@ impl Notify {
         Ok(rows.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
-    /// The people the actor may write to whose name holds some words, by name: anyone of their campus who may
-    /// sign in when the campus lets everyone write to everyone or the actor holds `notify.message.anyone`, only
-    /// once something is typed; those who share a course with them when the campus keeps messages to courses, some
-    /// of them when nothing is typed; and nobody when the campus turns messages off. They are found by their name or
-    /// their username, in the database, however many they are. Never themselves, nor someone a block stands between.
+    /// The people the actor may write to whose name has some words, ignoring case and accents, by name: anyone of
+    /// their campus who may sign in when the campus lets everyone write to everyone or the actor holds
+    /// `notify.message.anyone`, only once something is typed; those who share a course with them when the campus
+    /// keeps messages to courses, some of them when nothing is typed; and nobody when the campus turns messages
+    /// off. They are found by their name or their username, in the database, however many they are. Never
+    /// themselves, nor someone a block stands between.
     ///
     /// # Errors
     ///
