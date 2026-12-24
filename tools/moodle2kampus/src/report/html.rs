@@ -39,7 +39,7 @@ use std::fmt::Write as _;
 
 use super::markdown::hours;
 use super::{Brief, Progress, Report};
-use crate::model::Note;
+use crate::model::{LogicState, Note};
 
 /// The styles of the page.
 const STYLE: &str = include_str!("page.css");
@@ -296,10 +296,10 @@ fn functions(out: &mut String, report: &Report) -> std::fmt::Result {
                         safe(&function.name),
                         safe(&function.file)
                     ),
-                    if function.written {
-                        label("converted", "Written")
-                    } else {
-                        label("left", "To write")
+                    match function.state {
+                        LogicState::Written => label("converted", "Written"),
+                        LogicState::Partly => label("partly", "Begun") + ": " + &safe(&function.why),
+                        LogicState::Waiting => label("left", "To write") + ": " + &safe(&function.why),
                     },
                 ],
                 None,

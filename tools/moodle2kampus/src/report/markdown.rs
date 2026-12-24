@@ -37,7 +37,7 @@
 use std::fmt::Write as _;
 
 use super::{Progress, Report};
-use crate::model::Note;
+use crate::model::{LogicState, Note};
 
 /// How many places of each thing the text says.
 const PLACES: usize = 3;
@@ -213,7 +213,11 @@ fn functions(out: &mut String, report: &Report) -> std::fmt::Result {
             function.place,
             function.name,
             function.file,
-            if function.written { "written" } else { "to write" }
+            match function.state {
+                LogicState::Written => "written".to_owned(),
+                LogicState::Partly => format!("begun: {}", function.why),
+                LogicState::Waiting => format!("to write: {}", function.why),
+            }
         )?;
     }
     writeln!(out)

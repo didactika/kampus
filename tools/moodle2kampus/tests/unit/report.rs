@@ -91,7 +91,7 @@ fn the_estimate_counts_what_is_left() {
     assert!(estimate.hours_from <= estimate.hours_to);
     let minutes: Vec<usize> = estimate.left.iter().map(|p| p.minutes).collect();
     assert!(minutes.is_sorted_by(|a, b| a >= b));
-    assert_eq!(estimate.functions_written, 0);
+    assert!(estimate.functions_written > 0 && estimate.functions_written < estimate.functions);
 }
 
 #[test]

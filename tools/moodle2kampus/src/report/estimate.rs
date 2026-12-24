@@ -40,16 +40,19 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::files::{FileState, Progress};
-use crate::analysis::{Analysis, Role};
+use crate::analysis::{Analysis, FunctionSymbol, Role};
 use crate::equivalence::State;
-use crate::model::{Element, Model, NoteState};
-use crate::write::Written;
+use crate::model::{Element, LogicState, Model, NoteState};
+use crate::write::{Form, Written};
 
 /// The name of the pages and the scripts.
 pub(super) const PAGES: &str = "Pages and scripts";
 
 /// The name of the tests.
 pub(super) const TESTS: &str = "Tests to write again";
+
+/// The name of the functions.
+pub(super) const FUNCTIONS: &str = "Functions to write";
 
 /// The minutes of each thing that a person would write by hand.
 mod minutes {
@@ -73,6 +76,8 @@ mod minutes {
     pub(super) const ITEM: usize = 1;
     /// A function, whatever its length.
     pub(super) const FUNCTION: usize = 8;
+    /// A function the converter wrote, to read it.
+    pub(super) const WRITTEN: usize = 2;
     /// Ten lines of a function.
     pub(super) const TEN_LINES: usize = 12;
     /// Something of the platform that a person decides, the first time.
@@ -118,6 +123,7 @@ pub(super) fn estimate(
     analysis: &Analysis,
     model: &Model,
     written: &Written,
+    form: Form,
     files: &[FileState],
 ) -> Estimate {
     let mut left = Vec::new();
@@ -127,19 +133,17 @@ pub(super) fn estimate(
         }
     };
     let role_of = |path: &str| analysis.files.iter().find(|f| f.path == path).map(|f| f.role);
-    let functions: Vec<usize> = analysis
+    let functions: Vec<(usize, bool)> = analysis
         .functions
         .iter()
         .chain(analysis.classes.iter().flat_map(|c| &c.methods))
-        .filter(|f| role_of(&f.file).is_some_and(super::files::holds_code))
-        .map(|f| f.lines)
+        .filter(|f| role_of(&f.file).is_some_and(|role| super::files::holds_code(role) && !declares(role, f)))
+        .map(|f| (f.lines, form == Form::Native && is_written(model, f)))
         .collect();
-    let lines: usize = functions.iter().sum();
-    add(
-        "Functions to write",
-        functions.len(),
-        functions.len() * minutes::FUNCTION + lines * minutes::TEN_LINES / 10,
-    );
+    let (done, waiting): (Vec<_>, Vec<_>) = functions.iter().partition(|(_, written)| *written);
+    let lines_of = |list: &[(usize, bool)]| list.iter().map(|(lines, _)| lines).sum::<usize>();
+    add(FUNCTIONS, waiting.len(), by_hand(waiting.len(), lines_of(&waiting)));
+    add("Written functions to read", done.len(), done.len() * minutes::WRITTEN);
     let decisions = analysis
         .uses
         .iter()
@@ -195,10 +199,10 @@ pub(super) fn estimate(
     );
     left.sort_by_key(|part| std::cmp::Reverse(part.minutes));
     let remaining: usize = left.iter().map(|p| p.minutes).sum();
-    let ready = ready(model);
-    let done = ready * 100 / (ready + remaining).max(1);
+    let ready = ready(model) + by_hand(done.len(), lines_of(&done));
+    let share = ready * 100 / (ready + remaining).max(1);
     Estimate {
-        done: u8::try_from(done).unwrap_or(100),
+        done: u8::try_from(share).unwrap_or(100),
         hours_from: rough((remaining * 7 / 10).div_ceil(60)),
         hours_to: rough((remaining * 15 / 10).div_ceil(60)),
         left,
@@ -207,8 +211,30 @@ pub(super) fn estimate(
             .map(|state| (state.code(), files.iter().filter(|f| f.state == *state).count()))
             .collect(),
         functions: functions.len(),
-        functions_written: 0,
+        functions_written: done.len(),
     }
+}
+
+/// Whether a function only declares something, which is converted with the rest of what the plugin declares.
+fn declares(role: Role, function: &FunctionSymbol) -> bool {
+    let name = function.name.as_str();
+    match role {
+        Role::External => name.ends_with("_parameters") || name.ends_with("_returns"),
+        Role::Task => name == "get_name",
+        _ => false,
+    }
+}
+
+/// Whether the converter wrote a function.
+fn is_written(model: &Model, function: &FunctionSymbol) -> bool {
+    model.pieces.iter().any(|p| {
+        p.logic.state == LogicState::Written && p.file == function.file && p.line == function.line
+    })
+}
+
+/// The minutes a person takes to write some functions.
+const fn by_hand(functions: usize, lines: usize) -> usize {
+    functions * minutes::FUNCTION + lines * minutes::TEN_LINES / 10
 }
 
 /// Some hours, by tens when they are many: nobody knows them better than that.
