@@ -538,7 +538,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "admin.log.lead": "Lo más reciente primero. No se muestra lo que usted no puede ver.",
   "admin.log.none": "Todavía no se ha registrado nada.",
   "admin.log.none.asked": "Nada de lo registrado coincide con los filtros.",
-  "admin.log.person": "Actividad de una persona (busque por nombre de usuario o correo)",
+  "admin.log.person": "Actividad de una persona (busque por nombre, usuario o correo)",
   "admin.log.someone": "una persona cuyos datos usted no puede ver",
   "admin.log.system": "la plataforma",
   "admin.log.title": "Actividad",

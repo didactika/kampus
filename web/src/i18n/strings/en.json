@@ -425,7 +425,7 @@
   "admin.log.lead": "The most recent first. What you may not see is not listed.",
   "admin.log.none": "Nothing has been recorded yet.",
   "admin.log.none.asked": "Nothing recorded matches the filters.",
-  "admin.log.person": "Activity of a person (search by username or email)",
+  "admin.log.person": "Activity of a person (search by name, username or email)",
   "admin.log.someone": "a person whose data you may not see",
   "admin.log.system": "the platform",
   "admin.log.title": "Activity",
