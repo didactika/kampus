@@ -58,7 +58,7 @@ import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import { Button, ConfirmDialog, Icon, Row, RowList, ScrollRegion, SectionCard, StatusBadge, VisuallyHidden, type StatusTone } from "@kampus/ui";
+import { Button, ConfirmDialog, FactList, Icon, Row, RowList, ScrollRegion, SectionCard, StatusBadge, VisuallyHidden, type StatusTone } from "@kampus/ui";
 
 import { useI18n } from "../../../i18n/I18nProvider";
 import { EmptyState } from "../../shell/EmptyState";
@@ -169,18 +169,7 @@ function drawn(element: ViewElement, level: Level, carded = false): ReactNode {
       return <Things element={element} />;
     case "facts":
       return (
-        <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(8rem, max-content) minmax(0, 1fr)" }, columnGap: 3, rowGap: { xs: 0.25, sm: 1 } }}>
-          {element.items.map((fact, at) => (
-            <Fragment key={at}>
-              <Typography component="dt" variant="body2" color="text.secondary">
-                {fact.label}
-              </Typography>
-              <Box component="dd" sx={{ m: 0, mb: { xs: 1, sm: 0 }, minInlineSize: 0, overflowWrap: "anywhere" }}>
-                <Inline element={fact.value} />
-              </Box>
-            </Fragment>
-          ))}
-        </Box>
+        <FactList facts={element.items.map((fact) => ({ label: fact.label, value: <Inline element={fact.value} /> }))} />
       );
     case "table":
       return <Cells element={element} />;

@@ -69,6 +69,7 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 | 34 | gets the browser to fill in what it keeps, or passes for the campus | no field for a password, and no field has a name in the page; its name is under everything it shows; its texts never take the place of those of the campus | client |
 | 35 | makes every page slow | its limits of time; a page waits less than a second for the widgets of plugins, which then arrive later | client |
 | 36 | is reached with an API token that was given for something else | what a plugin shows is for the person who looks at it, and no API token reaches it | `tokens` |
+| 37 | is installed by somebody who took the session of an administrator, or found it open | granting a version, trusting a publisher and removing a plugin need a recent sign-in, so a session alone is not enough | module `plugins` |
 
 ## What is left
 

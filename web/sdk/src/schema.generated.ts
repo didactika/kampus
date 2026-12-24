@@ -9311,7 +9311,7 @@ export type components = {
             id: string | null;
             /**
              * Format: date-time
-             * @description When it was installed.
+             * @description When it was installed; nothing while it waits to be.
              */
             installed_at: string | null;
             /** @description How it came. */

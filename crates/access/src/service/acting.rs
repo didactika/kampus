@@ -105,6 +105,22 @@ pub(super) fn limited(principal: PrincipalId) -> bool {
 }
 
 impl Access {
+    /// Refuses a sensitive operation to a browser whose last sign-in is too old, so a session somebody left open or
+    /// took does not do it. An API token has no sign-in to repeat: it acts within what it carries.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` (`access.step_up_required`) when the last sign-in is too old.
+    pub fn require_recent_sign_in(&self, acting: &Acting) -> Result<()> {
+        if acting
+            .session
+            .is_some_and(|browser| browser.proven_until < self.now())
+        {
+            return Err(Error::permission_denied("access.step_up_required"));
+        }
+        Ok(())
+    }
+
     /// Whether what a request acts with lets it use a permission in a scope: always without a token; with
     /// one, when the token carries the permission in the scope or a scope above it.
     ///

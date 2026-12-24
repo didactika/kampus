@@ -52,6 +52,7 @@ export * from "./components/Toasts/index";
 export * from "./components/VisuallyHidden/index";
 export * from "./patterns/ChangesBar";
 export * from "./patterns/CoverArt";
+export * from "./patterns/FactList";
 export * from "./patterns/FilterGroup";
 export * from "./patterns/ListToolbar";
 export * from "./patterns/NavTabs";

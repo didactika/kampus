@@ -46,13 +46,14 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { Button, Icon } from "@kampus/ui";
+import { Icon } from "@kampus/ui";
 
 import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useViewing } from "../view-as/Viewing";
+import { DropZone } from "./DropZone";
 import { type Destination, type FileView, sizeText, uploadFile, uploadWords } from "./upload";
 
 /** A file being added. */
@@ -82,10 +83,7 @@ let counter = 0;
 export function UploadField({ area, scope, label, hint, accept, multiple = false, onUploaded }: UploadFieldProps) {
   const { t, language } = useI18n();
   const viewing = useViewing();
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<readonly Item[]>([]);
-  const [over, setOver] = useState(false);
   const patch = (key: number, change: Partial<Item>) => setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
 
   const problemOf = (failure: unknown): string => explain(t, failure, uploadWords(t, language, failure), t("files.failed")) ?? t("files.failed");
@@ -116,40 +114,13 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
     );
   }
 
-  const add = (files: FileList | null) => {
-    if (viewing) return;
-    for (const file of Array.from(files ?? []).slice(0, multiple ? undefined : 1)) start(file);
+  const add = (files: readonly File[]) => {
+    for (const file of files) start(file);
   };
 
   return (
     <Stack spacing={1}>
-      <Box
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(!viewing);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setOver(false);
-          add(event.dataTransfer.files);
-        }}
-        sx={{ border: 2, borderStyle: "dashed", borderColor: over ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", p: 2.5, textAlign: "center", bgcolor: over ? "color-mix(in srgb, var(--k-palette-primary-main) 6%, transparent)" : "transparent", transition: "background-color 120ms, border-color 120ms" }}
-      >
-        <Stack spacing={1} sx={{ alignItems: "center" }}>
-          <Icon name="cloud_upload" />
-          <Typography variant="body2" id={`${id}-label`} sx={{ fontWeight: 600 }}>
-            {label}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {viewing ? t("error.viewing") : hint ?? (multiple ? t("files.drop.many") : t("files.drop.one"))}
-          </Typography>
-          <Button variant="outlined" icon="folder_open" disabled={viewing} onClick={() => input.current?.click()} aria-describedby={`${id}-label`}>
-            {multiple ? t("files.choose.many") : t("files.choose.one")}
-          </Button>
-          <input ref={input} hidden type="file" accept={accept} multiple={multiple} onChange={(event) => { add(event.target.files); event.target.value = ""; }} />
-        </Stack>
-      </Box>
+      <DropZone label={label} hint={hint} accept={accept} multiple={multiple} disabled={viewing} onFiles={add} />
       {items.length ? (
         <Box component="ul" aria-label={t("files.list")} sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
           {items.map((item) => (
