@@ -106,6 +106,22 @@ interface Choice {
 /** The formats of user content: no headings, rules or images, which the server would remove. */
 const FORMATS: readonly AnyExtension[] = [StarterKit.configure({ heading: false, horizontalRule: false, link: { openOnClick: false, autolink: true } })];
 
+/**
+ * What the editor needs to write in place, which its library would add in a style of its own that the policy of the
+ * page refuses: spaces kept as they are typed, and the cursor drawn where no text can take it.
+ */
+const WRITING_LOOK = {
+  position: "relative",
+  overflowWrap: "break-word",
+  whiteSpace: "break-spaces",
+  fontVariantLigatures: "none",
+  "& [contenteditable=false]": { whiteSpace: "normal" },
+  "& img.ProseMirror-separator": { display: "inline", border: 0, m: 0, inlineSize: 0, blockSize: 0 },
+  "& .ProseMirror-gapcursor": { display: "none", pointerEvents: "none", position: "absolute", m: 0 },
+  "& .ProseMirror-gapcursor::after": { content: '""', display: "block", inlineSize: 20, borderBlockStart: 1, borderColor: "text.primary" },
+  "&.ProseMirror-focused .ProseMirror-gapcursor": { display: "block" },
+} as const;
+
 /** `<RichTextEditor value={html} onChange={setHtml} label="Text" />` */
 export function RichTextEditor({ value, onChange, placeholder, label, bare = false, kit, children }: RichTextEditorProps) {
   const { t } = useI18n();
@@ -122,6 +138,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
   };
   const editor = useEditor({
     immediatelyRender: false,
+    injectCSS: false,
     extensions: [...(kit?.extensions ?? FORMATS), ...extensions.flatMap((e) => e.extensions ?? [])],
     content: value,
     editorProps: {
@@ -167,7 +184,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
         borderColor: "divider",
         bgcolor: bare ? "transparent" : "background.paper",
         "&:focus-within": bare ? {} : { borderColor: "primary.main" },
-        "& .tiptap": { outline: "none", minBlockSize: bare ? 24 : 120, px: bare ? 0 : 1.5, py: bare ? 0 : 1, ...RICH_TEXT_LOOK, ...kit?.look },
+        "& .tiptap": { outline: "none", minBlockSize: bare ? 24 : 120, px: bare ? 0 : 1.5, py: bare ? 0 : 1, ...WRITING_LOOK, ...RICH_TEXT_LOOK, ...kit?.look },
         // What it says while empty is drawn over its first line, which the text then takes.
         "&[data-empty=true] .tiptap > p:only-child::before": {
           content: JSON.stringify(placeholder ?? ""),
@@ -191,7 +208,7 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
           p: 0.5,
           ...(bare
             ? { position: "absolute", insetBlockEnd: "100%", insetInlineStart: 0, mb: 0.5, zIndex: 3, borderRadius: "var(--k-shape-full)", bgcolor: "background.paper", border: 1, borderColor: "divider", boxShadow: 3 }
-            : { borderBottom: 1, borderColor: "divider" }),
+            : { position: "sticky", insetBlockStart: 0, zIndex: 2, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper", borderStartStartRadius: "inherit", borderStartEndRadius: "inherit" }),
         }}
       >
         {buttons.map((button) => (
