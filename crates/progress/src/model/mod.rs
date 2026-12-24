@@ -38,6 +38,7 @@
 use kampus_access::PrincipalId;
 use kampus_activities::ModuleId;
 use kampus_common::{Cursor, Timestamp};
+use kampus_courses::CourseId;
 use serde::{Deserialize, Serialize};
 
 /// What a course module can require of a person.
@@ -302,6 +303,19 @@ pub struct Abilities {
     pub mark: bool,
     /// The criteria of the course that ask for an approval the person may give, by the role they hold there.
     pub approves: Vec<uuid::Uuid>,
+}
+
+/// How far a person has gone through a course.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct CourseAdvance {
+    /// The course.
+    pub course: CourseId,
+    /// How many of the course modules that count they have done.
+    pub done: u32,
+    /// How many course modules count: those they see that ask for something.
+    pub total: u32,
+    /// Whether they completed the course.
+    pub completed: bool,
 }
 
 /// A course module a person marks done themselves, and whether they marked it.

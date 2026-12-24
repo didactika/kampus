@@ -37,6 +37,12 @@ entity course_owner {
   * course_id : uuid <<PK, FK>>
   * account_id : uuid <<PK, FK>>
 }
+entity course_mark {
+  * course_id : uuid <<PK, FK>>
+  * account_id : uuid <<PK, FK>>
+  starred : boolean
+  put_away : boolean
+}
 entity section {
   * id : uuid <<PK>>
   scope_id : uuid <<FK, UNIQUE>>
@@ -146,6 +152,7 @@ category }o--o| category : parent
 course }o--|| category
 course_layout_setting }o--|| course
 course_owner }o--|| course
+course_mark }o--|| course
 section }o--|| course
 section }o--o| section : parent
 group }o--|| course

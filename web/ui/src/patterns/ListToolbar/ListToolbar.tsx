@@ -162,7 +162,7 @@ export function ListToolbar(props: ListToolbarProps) {
         ) : null}
       </Stack>
       {view || actions ? (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", rowGap: 1 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: { xs: "space-between", md: "flex-end" }, flexWrap: "wrap", rowGap: 1 }}>
           {view}
           {actions}
         </Stack>

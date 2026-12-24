@@ -43,6 +43,8 @@ describe("help of each screen", () => {
   it("leads every page to its guide", () => {
     expect(helpTopic("/")).toBe("learners/");
     expect(helpTopic("/courses")).toBe("learners/joining-a-course/");
+    expect(helpTopic("/my-courses")).toBe("learners/home-and-courses/");
+    expect(helpTopic("/my-grades")).toBe("learners/grades-and-progress/");
     expect(helpTopic("/courses/0193")).toBe("learners/joining-a-course/");
     expect(helpTopic("/notifications/preferences")).toBe("learners/notifications/");
     expect(helpTopic("/calendar")).toBe("learners/calendar/");

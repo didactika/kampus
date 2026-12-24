@@ -661,6 +661,18 @@ impl Body<'_, '_> {
             };
             if code.whole { text } else { format!("({text})") }
         };
+        let empty = |code: &Code| matches!(&code.fixed, Some(Fixed::Text(text)) if text.is_empty());
+        for (value, other) in [(&a, &b), (&b, &a)] {
+            if empty(other) && value.ty == Ty::Text {
+                let value = value.piece();
+                let (is, is_not) = (format!("{value}.is_empty()"), format!("!{value}.is_empty()"));
+                return Ok(if operator == "==" {
+                    Code::condition(is, is_not)
+                } else {
+                    Code::condition(is_not, is)
+                });
+            }
+        }
         Ok(Code::condition(
             format!("{} {operator} {}", side(&a), side(&b)),
             format!("{} {contrary} {}", side(&a), side(&b)),

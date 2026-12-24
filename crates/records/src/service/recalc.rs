@@ -64,6 +64,7 @@ pub struct Recalculated {
 }
 
 /// The categories and records of a course.
+#[derive(Default)]
 pub(crate) struct Layout {
     /// The categories.
     pub(crate) categories: Vec<Category>,
@@ -156,26 +157,44 @@ fn children_of(records: &[Record], category: CategoryId) -> impl Iterator<Item =
 impl Records {
     /// The categories and records of a course, whoever asks.
     pub(crate) async fn layout_in(&self, conn: &mut PgConnection, course: CourseId) -> Result<Layout> {
+        Ok(self
+            .layouts_in(conn, &[course])
+            .await?
+            .remove(&course)
+            .unwrap_or_default())
+    }
+
+    /// The categories and records of each of some courses, in two queries; a course without any is left out.
+    pub(crate) async fn layouts_in(
+        &self,
+        conn: &mut PgConnection,
+        courses: &[CourseId],
+    ) -> Result<HashMap<CourseId, Layout>> {
+        let courses: Vec<uuid::Uuid> = courses.iter().map(CourseId::as_uuid).collect();
         let categories = sqlx::query(sql(format!(
-            "select {CATEGORY_COLUMNS} from {} where course_id = $1",
+            "select {CATEGORY_COLUMNS} from {} where course_id = any($1)",
             self.table("category")
         )))
-        .bind(course.as_uuid())
+        .bind(&courses)
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         let records = sqlx::query(sql(format!(
-            "select {RECORD_COLUMNS} from {} where course_id = $1",
+            "select {RECORD_COLUMNS} from {} where course_id = any($1)",
             self.table("record")
         )))
-        .bind(course.as_uuid())
+        .bind(&courses)
         .fetch_all(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
-        Ok(Layout {
-            categories: categories.iter().map(category).collect(),
-            records: records.iter().map(record).collect(),
-        })
+        let mut layouts: HashMap<CourseId, Layout> = HashMap::new();
+        for found in categories.iter().map(category) {
+            layouts.entry(found.course).or_default().categories.push(found);
+        }
+        for found in records.iter().map(record) {
+            layouts.entry(found.course).or_default().records.push(found);
+        }
+        Ok(layouts)
     }
 
     /// Gives the total of each natural category the range its children add up to, from the deepest up.

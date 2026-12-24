@@ -111,20 +111,14 @@ impl Program<'_> {
         let mut parameters: Vec<Parameter> = Vec::new();
         let mut given = Vec::new();
         for (position, parameter) in function.parameters.iter().enumerate() {
-            let said = parameter
-                .ty
-                .clone()
-                .filter(|t| !t.is_empty())
-                .or_else(|| {
-                    function
-                        .doc
-                        .as_ref()?
-                        .parameters
-                        .iter()
-                        .find(|(name, ..)| *name == parameter.name)
-                        .map(|(_, ty, _)| ty.clone())
-                })
-                .unwrap_or_default();
+            let told = function.doc.as_ref().and_then(|doc| {
+                let of = doc.parameters.iter().find(|(name, ..)| *name == parameter.name);
+                of.map(|(_, ty, _)| ty.clone())
+            });
+            let said = match (parameter.ty.clone().filter(|t| !t.is_empty()), told) {
+                (Some(ty), Some(told)) if ty == "array" && told.ends_with("[]") => told,
+                (ty, told) => ty.or(told).unwrap_or_default(),
+            };
             let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
             let mut named = parameter_name(&parameter.name, &ty);
             while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {

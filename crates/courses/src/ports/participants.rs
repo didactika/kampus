@@ -70,6 +70,16 @@ pub trait Participants: Send + Sync {
         Ok(BTreeSet::new())
     }
 
+    /// The courses the account takes part in now, read on a connection the caller holds; none for a port that does not
+    /// know who is enrolled.
+    async fn courses_of_in(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        _account: PrincipalId,
+    ) -> Result<Vec<CourseId>> {
+        Ok(Vec::new())
+    }
+
     /// Whether anyone takes part in the course.
     async fn any(&self, course: CourseId) -> Result<bool>;
 

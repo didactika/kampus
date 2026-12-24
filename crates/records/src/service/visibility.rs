@@ -35,15 +35,16 @@
 //! The one rule of who sees which grade, which every reading goes through: their own when it is shown, everyone's with
 //! `records.view_all`, and what is hidden, or computed from something hidden, only with `records.view_hidden`.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use kampus_access::{Actor, PrincipalId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Result, Timestamp};
 use kampus_courses::{Course, CourseId};
 
 use super::formula::{derived_order, reads};
 use super::principal;
 use super::recalc::Layout;
+use crate::formula::Expr;
 use crate::permissions::{VIEW_ALL, VIEW_HIDDEN, VIEW_OWN};
 use crate::{Grade, Record, RecordId, Records};
 
@@ -66,6 +67,11 @@ fn hidden_at(until: Option<Timestamp>, now: Timestamp) -> bool {
 }
 
 impl Viewer {
+    /// Whether the viewer sees any grade of theirs.
+    pub(super) const fn sees_own(&self) -> bool {
+        self.own || self.all
+    }
+
     /// Whether the viewer sees the grade of a person on a record.
     fn sees(&self, record: &Record, grade: &Grade, now: Timestamp) -> bool {
         if !self.hidden && (hidden_at(record.hidden_until, now) || hidden_at(grade.hidden_until, now)) {
@@ -97,31 +103,68 @@ impl Records {
     ) -> Result<Vec<Grade>> {
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let layout = self.layout_in(&mut conn, course).await?;
-        let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
-        let revealing = if viewer.hidden {
-            HashSet::new()
+        let formulas = if viewer.hidden {
+            BTreeMap::new()
         } else {
-            let formulas = self.formulas_in(&mut conn, course).await?;
-            let mut read: HashMap<RecordId, BTreeSet<RecordId>> = HashMap::new();
-            for id in derived_order(&layout.records, &formulas) {
-                let mut from = reads(&layout.records, &formulas, id);
-                for direct in from.clone() {
-                    from.extend(read.get(&direct).into_iter().flatten().copied());
-                }
-                read.insert(id, from);
-            }
-            revealing(&layout, &read, &all, now)
+            self.formulas_in(&mut conn, course).await?
         };
         drop(conn);
-        let records: HashMap<RecordId, &Record> = layout.records.iter().map(|r| (r.id, r)).collect();
-        Ok(all
-            .into_iter()
-            .filter(|g| {
-                records.get(&g.record).is_some_and(|r| viewer.sees(r, g, now))
-                    && !revealing.contains(&(g.account, g.record))
+        Ok(visible(viewer, &layout, &formulas, all))
+    }
+
+    /// What the actor may see in each of some courses, by the scope of each.
+    pub(super) async fn viewers(
+        &self,
+        actor: &Actor,
+        scopes: &[ScopeId],
+    ) -> Result<HashMap<ScopeId, Viewer>> {
+        let own = self.access.allowed_among(actor, VIEW_OWN, scopes).await?;
+        let all = self.access.allowed_among(actor, VIEW_ALL, scopes).await?;
+        let hidden = self.access.allowed_among(actor, VIEW_HIDDEN, scopes).await?;
+        Ok(scopes
+            .iter()
+            .map(|scope| {
+                let viewer = Viewer {
+                    me: principal(actor),
+                    own: own.contains(scope),
+                    all: all.contains(scope),
+                    hidden: hidden.contains(scope),
+                };
+                (*scope, viewer)
             })
             .collect())
     }
+}
+
+/// The grades a viewer may see out of those of some people in a course, as [`Records::visible_grades`] tells, with its
+/// layout and its formulas, which only who does not see what is hidden needs.
+pub(super) fn visible(
+    viewer: &Viewer,
+    layout: &Layout,
+    formulas: &BTreeMap<RecordId, Expr>,
+    all: Vec<Grade>,
+) -> Vec<Grade> {
+    let now = Timestamp::from_offset_date_time(time::OffsetDateTime::now_utc());
+    let revealing = if viewer.hidden {
+        HashSet::new()
+    } else {
+        let mut read: HashMap<RecordId, BTreeSet<RecordId>> = HashMap::new();
+        for id in derived_order(&layout.records, formulas) {
+            let mut from = reads(&layout.records, formulas, id);
+            for direct in from.clone() {
+                from.extend(read.get(&direct).into_iter().flatten().copied());
+            }
+            read.insert(id, from);
+        }
+        revealing(layout, &read, &all, now)
+    };
+    let records: HashMap<RecordId, &Record> = layout.records.iter().map(|r| (r.id, r)).collect();
+    all.into_iter()
+        .filter(|g| {
+            records.get(&g.record).is_some_and(|r| viewer.sees(r, g, now))
+                && !revealing.contains(&(g.account, g.record))
+        })
+        .collect()
 }
 
 /// The derived grades each person may not see because they are computed, directly or through others, from a record or a

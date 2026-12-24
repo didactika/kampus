@@ -166,6 +166,12 @@ const GRADES: &[Operation] = &[
     .body::<NewExport>()
     .answers::<crate::Export>(202),
     Operation::get("/exports/{id}", "An export of grades").returns::<crate::Export>(),
+    Operation::get(
+        "/my-courses",
+        "The total of the caller in each of some courses: query `course`, once for each, up to a hundred; one without a \
+         total, or whose grades the caller may not see, is left out",
+    )
+    .returns::<Vec<crate::CourseTotal>>(),
     Operation::get("/courses/{id}/my-grades", "The grades of the caller in a course")
         .returns::<Vec<crate::Grade>>(),
     Operation::get(
@@ -210,7 +216,11 @@ pub fn routes(context: &ServiceContext) -> Router {
         records: context.service::<Records>().ok(),
         identity: context.service::<Identity>().ok(),
     };
+    let personal = Router::new()
+        .route("/my-courses", get(my_totals))
+        .route_layer(axum::middleware::from_fn(kampus_access::http::person_only));
     Router::new()
+        .merge(personal)
         .route("/courses/{id}/records", get(tree))
         .route(
             "/courses/{id}/records/categories",
@@ -1018,4 +1028,15 @@ async fn read_export(
             .await?,
     )
     .into_response())
+}
+
+/// The totals of the caller in some courses.
+async fn my_totals(
+    State(shared): State<Shared>,
+    Extension(caller): Extension<Caller>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let courses = kampus_courses::support::asked::asked_courses(&pairs)?;
+    let found = shared.records()?.my_totals(&caller.actor, &courses).await?;
+    Ok(Json(found).into_response())
 }
