@@ -102,9 +102,13 @@ export function settingsHref(module: string): string {
   return `${SETTINGS}${encodeURIComponent(module)}`;
 }
 
-/** The page a setting lives on: the one of its access method, or the settings of its module. */
-export function settingHref(setting: { readonly module: string; readonly group: string; readonly key: string }): string {
-  const page = ownPageOf(setting.group) ?? settingsHref(setting.module);
+/** The pages that show every setting of a module among what else they are for; its page of settings is for whoever may not open them. */
+const SHOWN_IN: Readonly<Record<string, string>> = { records: "/admin/courses/grading" };
+
+/** The page a setting lives on in a map: the one of its group, the one that shows those of its module, or the settings of its module. */
+export function settingHref(map: readonly AdminTab[], setting: { readonly module: string; readonly group: string; readonly key: string }): string {
+  const shown = pagesOf(map).find((page) => page.href === SHOWN_IN[setting.module]);
+  const page = ownPageOf(setting.group) ?? shown?.href ?? settingsHref(setting.module);
   return `${page}#${setting.key}`;
 }
 
@@ -143,20 +147,25 @@ export function tabHref(tab: string): string {
 
 /**
  * `adminMap(["identity", "notify"], can)`: the tabs with the pages whoever holds some permissions may open, and a page
- * of settings for each module given; a group without any page is left out, and so is a tab without any group.
+ * of settings for each module given, unless a page of the group shows them already; a group without any page is left out,
+ * and so is a tab without any group.
  */
 export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminTab[] {
   const opens = ({ needs }: AdminPage) => !needs || needs.some((permission) => can.includes(permission));
-  const settings = modules.map((module) => ({ at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) } }));
+  const settings = modules.map((module) => ({ module, at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) } }));
   return TABS.map((tab) => ({
     id: tab.id,
     label: `admin.tab.${tab.id}`,
     groups: tab.groups
-      .map((group) => ({
-        id: group.id,
-        label: `admin.area.${group.id}`,
-        pages: [...group.pages.filter(opens), ...settings.filter(({ at }) => at[0] === tab.id && at[1] === group.id).map(({ page }) => page)],
-      }))
+      .map((group) => {
+        const pages = group.pages.filter(opens);
+        const shown = (module: string) => pages.some((page) => page.href === SHOWN_IN[module]);
+        return {
+          id: group.id,
+          label: `admin.area.${group.id}`,
+          pages: [...pages, ...settings.filter(({ module, at }) => at[0] === tab.id && at[1] === group.id && !shown(module)).map(({ page }) => page)],
+        };
+      })
       .filter((group) => group.pages.length > 0),
   })).filter((tab) => tab.groups.length > 0);
 }
