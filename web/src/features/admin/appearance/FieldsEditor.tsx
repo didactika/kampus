@@ -122,12 +122,14 @@ export function FieldsEditor({ scope, kinds, kind, fields }: { readonly scope: s
             {t("admin.fields.add")}
           </Button>
         }
+        tabs={
+          <Tabs value={kind} variant="scrollable" allowScrollButtonsMobile aria-label={t("admin.fields.kinds")}>
+            {kinds.map((k) => (
+              <Tab key={k.code} value={k.code} component={Link} href={`?kind=${k.code}`} label={kindName(k)} />
+            ))}
+          </Tabs>
+        }
       />
-      <Tabs value={kind} variant="scrollable" allowScrollButtonsMobile aria-label={t("admin.fields.kinds")}>
-        {kinds.map((k) => (
-          <Tab key={k.code} value={k.code} component={Link} href={`?kind=${k.code}`} label={kindName(k)} />
-        ))}
-      </Tabs>
       <SectionCard title={t("admin.fields.list")}>
         {fields.length ? (
           <RowList label={t("admin.fields.list")}>

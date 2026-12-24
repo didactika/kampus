@@ -213,12 +213,24 @@ export const PAGES: readonly string[] = [
 
 /** The pages of a course that whoever teaches it opens, in every tab. */
 export function coursePages(course: string): readonly string[] {
-  return ["/settings", "/settings?tab=settings", "/activities", "/calendar", "/permissions", "/permissions?tab=permissions", "/log", "/bin", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+  return ["/settings", "/settings?tab=settings", "/activities", "/calendar", "/permissions", "/permissions?tab=permissions", "/log", "/bin", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
 }
 
 /** `courseTab(page, "grades")`: a page of a course in its tabs, by its part of the address; the menu of the tabs holds those not in sight. */
 export function courseTab(page: Page, place: string): Locator {
   return page.getByRole("navigation", { name: tAccount("course.pages") }).getByRole("link", { name: tAccount(`course.page.${place}`), exact: true });
+}
+
+/** The switch of the edit mode in the bar, for whoever may edit the page. */
+export function editMode(page: Page): Locator {
+  return page.getByRole("switch", { name: tAccount("editmode.label") });
+}
+
+/** Opens the menu of what may be done with an item, by its name, and chooses one: `act(row, "Unit 1", "builder.delete")`. */
+export async function act(within: Page | Locator, name: string, action: string): Promise<void> {
+  const page = "page" in within ? within.page() : within;
+  await within.getByRole("button", { name: tAccount("builder.actions.of", { name }), exact: true }).last().click();
+  await page.getByRole("menuitem", { name: tAccount(action), exact: true }).click();
 }
 
 /** Opens the menu of the tabs of the course shown, and answers it. */

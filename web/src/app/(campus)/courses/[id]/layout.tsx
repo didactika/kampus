@@ -37,10 +37,13 @@
  * and the tabs of the course. A course that does not exist, or that the person does not see, is not found.
  */
 
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { CourseFrame } from "../../../../features/course/frame/CourseFrame";
+import { INDEX_COOKIE } from "../../../../features/course/frame/index-cookie";
+import { IndexProvider } from "../../../../features/course/frame/IndexState";
 import { openCourse } from "../../../../features/course/frame/open-course";
 import { coursePlaces } from "../../../../features/course/frame/tabs";
 import { SpokenIn } from "../../../../features/course/SpokenIn";
@@ -55,14 +58,16 @@ interface CourseLayoutProps {
 
 /** A page of a course in its frame and its language. */
 export default async function CourseLayout({ params, children }: CourseLayoutProps) {
-  const [open, { language, languages, direction, timeZone, words }] = await Promise.all([openCourse((await params).id), requestI18n()]);
+  const [open, { language, languages, direction, timeZone, words }, jar] = await Promise.all([openCourse((await params).id), requestI18n(), cookies()]);
   if (!open) notFound();
   return (
     <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words}>
       <SpokenIn language={language} direction={direction}>
-        <CourseFrame course={open.course} trail={open.trail} places={coursePlaces(open.can)} viewsAs={open.can.has("access.view_as")}>
-          {children}
-        </CourseFrame>
+        <IndexProvider open={jar.get(INDEX_COOKIE)?.value !== "closed"}>
+          <CourseFrame course={open.course} trail={open.trail} places={coursePlaces(open.can)} viewsAs={open.can.has("access.view_as")}>
+            {children}
+          </CourseFrame>
+        </IndexProvider>
       </SpokenIn>
     </I18nProvider>
   );

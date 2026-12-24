@@ -207,12 +207,14 @@ export function MenusEditor({ scope, kind, items, own }: MenusEditorProps) {
             </Button>
           ) : undefined
         }
+        tabs={
+          <Tabs value={kind} aria-label={t("admin.page.menus")}>
+            {MENU_KINDS.map((k) => (
+              <Tab key={k} value={k} component={Link} href={`?kind=${k}`} label={t(`admin.menus.kind.${k}`)} />
+            ))}
+          </Tabs>
+        }
       />
-      <Tabs value={kind} aria-label={t("admin.page.menus")}>
-        {MENU_KINDS.map((k) => (
-          <Tab key={k} value={k} component={Link} href={`?kind=${k}`} label={t(`admin.menus.kind.${k}`)} />
-        ))}
-      </Tabs>
       <SectionCard title={t(`admin.menus.kind.${kind}`)} lead={t(`admin.menus.kind.${kind}.lead`)}>
         <Stack spacing={1.5}>
           {drafts.length ? (

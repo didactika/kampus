@@ -69,7 +69,7 @@ export function MyGrades({ course, grades, records, showing }: MyGradesProps) {
   const { t, number } = useI18n();
   const own = new Map(grades.map((grade) => [grade.record, grade]));
   return (
-    <Stack>
+    <Stack spacing={2.5}>
       <PageHeader title={t("grades.mine")} />
       {records.length ? (
         <ScrollRegion framed label={t("grades.mine")}>

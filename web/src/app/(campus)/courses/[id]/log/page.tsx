@@ -34,6 +34,7 @@
 
 /** What happened in a course, for whoever may read it. */
 
+import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -67,9 +68,9 @@ export default async function LogPage({ params, searchParams }: LogProps) {
   const [log, names] = await Promise.all([logData(course.campus, course.scope, asked), accounts ? {} : knownNames(id)]);
   if (!log) notFound();
   return (
-    <>
+    <Stack spacing={2.5}>
       <PageHeader title={t("course.page.log")} />
       <ActivityLog campus={course.campus} scope={course.scope} accounts={accounts} names={names} {...log} />
-    </>
+    </Stack>
   );
 }
