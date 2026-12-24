@@ -43,7 +43,7 @@ use axum::http::StatusCode;
 use axum::http::header::{ALLOW, CONTENT_TYPE};
 use axum::middleware::Next;
 use axum::response::Response;
-use kampus_common::Error;
+use kampus_common::{Error, ErrorKind};
 use kampus_module::http::{problem, problem_as};
 
 /// The content type of problem details.
@@ -67,7 +67,7 @@ pub async fn uniform(request: Request, next: Next) -> Response {
     let reason = to_bytes(body, REASON).await.unwrap_or_default();
     let error = match status {
         StatusCode::METHOD_NOT_ALLOWED => Error::not_found("server.method_not_allowed"),
-        StatusCode::PAYLOAD_TOO_LARGE => Error::validation("server.body_too_large", vec![]),
+        StatusCode::PAYLOAD_TOO_LARGE => Error::new(ErrorKind::TooLarge, "server.body_too_large"),
         status if status.is_server_error() => Error::internal("server.failed")
             .with_param("status", status.as_u16().to_string())
             .with_param("reason", String::from_utf8_lossy(&reason)),

@@ -79,7 +79,7 @@ impl Activities {
                         self.table("bin_item")
                     )))
                     .bind(id)
-                    .bind(error.code())
+                    .bind(kampus_module::http::told(error.code()))
                     .execute(self.db.pool())
                     .await
                     .map_err(kampus_db::classify)?;

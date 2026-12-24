@@ -340,6 +340,8 @@ impl Activities {
             Target::Group(g) => (None, Some(g.as_uuid())),
         };
         let mut tx = self.db.begin().await?;
+        // Of two people who set the same exception at once, the second waits here and replaces the first.
+        self.stored_in(&mut tx, module, true).await?;
         let key = if person.is_some() {
             "account_id"
         } else {
@@ -374,7 +376,17 @@ impl Activities {
         .bind(principal(actor))
         .fetch_one(&mut *tx)
         .await
-        .map_err(kampus_db::classify)?;
+        .map_err(kampus_db::classify)
+        .map_err(|error| {
+            if error.code() == "db.foreign_key_violation" {
+                Error::validation(
+                    "activities.exception_invalid",
+                    vec![FieldError::new("account", "exists")],
+                )
+            } else {
+                error
+            }
+        })?;
         self.publish_in(
             &mut tx,
             crate::events::EXCEPTION_CHANGED,

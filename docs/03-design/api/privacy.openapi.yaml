@@ -12,7 +12,7 @@ paths:
   /api/v1/privacy/requests/{request_id}:
     get: { summary: A request with its parts per data category, responses: { '200': { description: Request } } }
   /api/v1/privacy/requests/{request_id}/package:
-    get: { summary: 'The exported data for the person who asked, for 7 days (RN-183)', responses: { '200': { description: The data }, '409': { description: Not ready or expired } } }
+    get: { summary: 'The exported data for the person who asked, for 7 days (RN-183)', responses: { '200': { description: The data }, '409': { description: 'Not ready yet (privacy.package_not_ready)' }, '410': { description: 'Its time ended (privacy.package_expired); ask for another' } } }
   /api/v1/privacy/requests/awaiting:
     get: { summary: The deletions waiting for a decision in the campus of the caller (privacy.request.approve), responses: { '200': { description: Requests } } }
   /api/v1/privacy/requests/{request_id}/decision:

@@ -20,7 +20,7 @@ paths:
     delete: { summary: 'Take back the change of one occurrence', responses: { '204': { description: Restored } } }
   /api/v1/calendar/scopes/{scope_id}/subscriptions:
     get: { summary: 'The calendars a scope subscribes to (calendar.manage)', responses: { '200': { description: Subscriptions } } }
-    post: { summary: 'Subscribe a scope to a calendar of another system, over http or https at a public address (RN-159)', responses: { '201': { description: Subscribed }, '422': { description: 'An address, a title or a refresh that does not fit' } } }
+    post: { summary: 'Subscribe a scope to a calendar of another system, over http or https at a public address (RN-159)', responses: { '201': { description: Subscribed }, '409': { description: 'The scope subscribes to that address already (calendar.subscription_exists)' }, '422': { description: 'An address, a title or a refresh that does not fit' } } }
   /api/v1/calendar/subscriptions/{subscription_id}:
     delete: { summary: 'Remove a subscription with its events', responses: { '204': { description: Removed } } }
   /api/v1/calendar/subscriptions/{subscription_id}/refresh:

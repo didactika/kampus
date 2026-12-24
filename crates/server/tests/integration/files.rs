@@ -155,7 +155,7 @@ async fn content_is_taken_only_from_the_person_who_opened_the_upload() {
     assert!(nobody.status.is_client_error(), "{}", nobody.status);
     let longer: &'static [u8] = Box::leak([PNG, PNG].concat().into_boxed_slice());
     let beyond = site.send_bytes(Method::PUT, &path, &admin, longer).await;
-    assert_eq!(beyond.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", beyond.body);
+    assert_eq!(beyond.status, StatusCode::PAYLOAD_TOO_LARGE, "{}", beyond.body);
     assert_eq!(beyond.body["code"], "files.too_large", "{}", beyond.body);
     let received = site.send_bytes(Method::PUT, &path, &admin, PNG).await;
     assert_eq!(received.status, StatusCode::OK, "{}", received.body);

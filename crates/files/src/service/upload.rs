@@ -40,7 +40,7 @@
 
 use bytes::Bytes;
 use kampus_access::{Actor, ScopeId};
-use kampus_common::{Error, FieldError, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_storage::StorageKey;
 use serde_json::{Value, json};
 use sqlx::Row;
@@ -84,8 +84,12 @@ fn file_name(name: &str) -> Option<&str> {
 
 /// The error of content above the size its upload takes.
 pub(crate) fn too_large(max_size: i64) -> Error {
-    Error::validation("files.too_large", vec![FieldError::new("content", "max")])
-        .with_param("max_size", max_size.to_string())
+    Error::new(ErrorKind::TooLarge, "files.too_large").with_param("max_size", max_size.to_string())
+}
+
+/// The error of content of a type its area does not take.
+pub(crate) fn not_taken(media_type: &str) -> Error {
+    Error::new(ErrorKind::UnsupportedType, "files.type_not_allowed").with_param("media_type", media_type)
 }
 
 impl Files {
@@ -94,9 +98,10 @@ impl Files {
     /// # Errors
     ///
     /// `not_found` (`files.area_unknown`) for an area no module declares, `permission_denied` without the
-    /// permission or for a visitor, `validation` (`files.upload_invalid`) for a name that is not one or a
-    /// size above what the area accepts, `conflict` (`files.quota_exceeded`) when it would not fit a quota, or
-    /// (`files.too_many_pending`) when the person has too much sent that nothing uses yet.
+    /// permission or for a visitor, `validation` (`files.upload_invalid`) for a name that is not one or no
+    /// size, `too_large` for a size above what the area accepts (`files.too_large`) or what a quota has left
+    /// (`files.quota_exceeded`), and `conflict` (`files.too_many_pending`) when the person has too much sent
+    /// that nothing uses yet.
     pub async fn open_upload(
         &self,
         actor: &Actor,
@@ -123,13 +128,16 @@ impl Files {
         if name.is_none() {
             problems.push(FieldError::new("name", "file_name"));
         }
-        if size <= 0 || size > max_size {
-            problems.push(FieldError::new("size", "max"));
+        if size <= 0 {
+            problems.push(FieldError::new("size", "min"));
         }
         let Some(name) = name.filter(|_| problems.is_empty()) else {
             return Err(Error::validation("files.upload_invalid", problems)
                 .with_param("max_size", max_size.to_string()));
         };
+        if size > max_size {
+            return Err(too_large(max_size));
+        }
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         self.require_room(&mut conn, scope, Some(uploader), size).await?;
         drop(conn);
@@ -205,8 +213,8 @@ impl Files {
     /// # Errors
     ///
     /// `not_found` for an upload that is not the actor's, `conflict` (`files.upload_expired`,
-    /// `files.upload_completed`, `files.too_many_pending`), `validation` (`files.too_large`,
-    /// `files.type_not_allowed`), and `unavailable` when storage fails.
+    /// `files.upload_completed`, `files.too_many_pending`), `too_large` (`files.too_large`),
+    /// `unsupported_type` (`files.type_not_allowed`), and `unavailable` when storage fails.
     pub async fn send_upload(&self, actor: &Actor, id: UploadId, content: Bytes) -> Result<Upload> {
         let row = self.own_upload(actor, id).await?;
         let max_size: i64 = row.get("max_size");
@@ -226,11 +234,7 @@ impl Files {
         .map_err(kampus_db::classify)?;
         let allowed: Vec<String> = serde_json::from_value(allowed).unwrap_or_default();
         if !sniff::allowed(&allowed, &media_type) {
-            return Err(Error::validation(
-                "files.type_not_allowed",
-                vec![FieldError::new("content", "type")],
-            )
-            .with_param("media_type", media_type));
+            return Err(not_taken(&media_type));
         }
         let status = self.scan(&content).await?;
         self.count_pending(id, row.get("uploader"), size).await?;

@@ -445,6 +445,8 @@ impl Enrol {
             None => None,
         };
         let mut tx = self.db.begin().await?;
+        // Of two people who set the same key at once, the second waits and replaces the first.
+        self.read_instance_in(&mut tx, id, true).await?;
         sqlx::query(sql(format!(
             "delete from {} where instance_id = $1 and group_id is not distinct from $2",
             self.table("self_key")

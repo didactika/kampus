@@ -217,6 +217,12 @@ impl Activities {
         }
         let (column, id) = Self::root_of(target);
         let mut tx = self.db.begin().await?;
+        // Of two people who set the conditions of the same thing at once, the second waits and replaces the first.
+        sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("conditions:{id}"))
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
         sqlx::query(sql(format!(
             "delete from {} where {column} = $1",
             self.table("condition")

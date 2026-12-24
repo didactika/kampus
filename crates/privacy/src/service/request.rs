@@ -36,7 +36,7 @@
 //! person's; the person who asked reads the package until it expires.
 
 use kampus_access::{Actor, PrincipalId};
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, ErrorKind, Result, Timestamp};
 use serde_json::{Value, json};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
@@ -288,7 +288,7 @@ impl Privacy {
     /// # Errors
     ///
     /// `not_found` for a request that is not theirs, `conflict` (`privacy.package_not_ready`) while parts
-    /// are pending or failed, (`privacy.package_expired`) after its time.
+    /// are pending or failed, `gone` (`privacy.package_expired`) after its time.
     pub async fn package(&self, actor: &Actor, id: RequestId) -> Result<Value> {
         let me = person(actor)?;
         let found = self.request(actor, id).await?;
@@ -308,7 +308,7 @@ impl Privacy {
         }
         match found.state.as_str() {
             "completed" => {}
-            "expired" => return Err(Error::conflict("privacy.package_expired")),
+            "expired" => return Err(Error::new(ErrorKind::Gone, "privacy.package_expired")),
             _ => return Err(Error::conflict("privacy.package_not_ready")),
         }
         let file: Option<uuid::Uuid> = sqlx::query_scalar(sql(format!(

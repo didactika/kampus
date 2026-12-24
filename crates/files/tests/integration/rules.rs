@@ -57,7 +57,10 @@ async fn an_upload_keeps_to_its_area_and_the_content_decides_the_type() {
         .open_upload(&w.ana, ("testing.docs", w.campus), "a.txt", 4097, None)
         .await
         .unwrap_err();
-    assert_eq!(large.code(), "files.upload_invalid");
+    assert_eq!(
+        (large.kind(), large.code()),
+        (ErrorKind::TooLarge, "files.too_large")
+    );
     let unknown = f
         .open_upload(&w.ana, ("testing.none", w.campus), "a", 1, None)
         .await
@@ -86,7 +89,10 @@ async fn an_upload_keeps_to_its_area_and_the_content_decides_the_type() {
         )
         .await
         .unwrap_err();
-    assert_eq!(pdf.code(), "files.type_not_allowed");
+    assert_eq!(
+        (pdf.kind(), pdf.code()),
+        (ErrorKind::UnsupportedType, "files.type_not_allowed")
+    );
     let other = f
         .send_upload(&w.bea, upload.id, Bytes::from_static(b"hello"))
         .await
@@ -239,12 +245,30 @@ async fn quotas_refuse_what_does_not_fit_and_count_only_attached_files() {
         .open_upload(&w.ana, ("testing.docs", w.campus), "big.txt", 11, None)
         .await
         .unwrap_err();
-    assert_eq!(too_big.code(), "files.quota_exceeded");
+    assert_eq!(
+        (too_big.kind(), too_big.code()),
+        (ErrorKind::TooLarge, "files.quota_exceeded")
+    );
+    let told = |name: &str| {
+        too_big
+            .params()
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.clone())
+    };
+    assert_eq!(told("limit_bytes").as_deref(), Some("20"));
+    assert_eq!(told("used_bytes").as_deref(), Some("10"));
     let second = w.upload("two.txt", b"eight b!").await;
     let third = w.upload("three.txt", b"eight c!").await;
     w.attach(&second).await.unwrap();
     let refused = w.attach(&third).await.unwrap_err();
     assert_eq!(refused.code(), "files.quota_exceeded");
+    let used = refused.params().iter().find(|(n, _)| n == "used_bytes");
+    assert_eq!(
+        used.map(|(_, v)| v.as_str()),
+        Some("18"),
+        "without the one refused"
+    );
     assert_eq!(f.quota(&w.ana, w.campus).await.unwrap().used_bytes, 18);
     let ana = PrincipalId::from_uuid(who(&w.ana).unwrap());
     let personal = f.person_quota(&w.ana, ana).await.unwrap();

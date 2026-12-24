@@ -83,7 +83,7 @@ impl Files {
     ///
     /// `not_found` for an upload that is not the actor's; `conflict` when it expired or was completed, when a range
     /// does not start where the upload is (`files.upload_offset`, with `received_bytes`) and when the sender stops
-    /// before the end (`files.upload_interrupted`), whose content stays; `validation` (`files.too_large`) for more
+    /// before the end (`files.upload_interrupted`), whose content stays; `too_large` (`files.too_large`) for more
     /// content than it was opened for; and those of [`Files::send_upload`] once the content is whole.
     pub async fn receive_upload<S>(
         &self,
@@ -224,7 +224,9 @@ impl Files {
         let taken = Box::pin(self.send_upload(actor, id, content.freeze())).await;
         match &taken {
             Ok(_) => self.remove_parts(id).await?,
-            Err(error) if error.kind() == ErrorKind::Validation => self.forget_parts(id).await?,
+            Err(error) if matches!(error.kind(), ErrorKind::TooLarge | ErrorKind::UnsupportedType) => {
+                self.forget_parts(id).await?;
+            }
             Err(_) => {}
         }
         taken

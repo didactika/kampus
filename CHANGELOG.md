@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Errors say what they are by their status: content larger than what is accepted, or than the space left, answers `413` (`files.too_large`, `files.quota_exceeded`, with the limit), a type an area does not take `415` (`files.type_not_allowed`) and an export that expired `410` (`privacy.package_expired`); they answered `422` and `404`. For developers of modules: `ErrorKind` gains `Gone`, `TooLarge` and `UnsupportedType`.
+- No answer carries a code of the database: what a module did not tell in its own words reads as `module.already_exists`, `module.in_use`, `module.value_invalid` or `module.unavailable`, and the cause goes to the log. Subscribing twice to the same calendar answers `calendar.subscription_exists`, and an exception for an unknown person says which field is wrong.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.

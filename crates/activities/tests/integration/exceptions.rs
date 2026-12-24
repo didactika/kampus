@@ -285,6 +285,34 @@ async fn exceptions_are_replaced_validated_and_limited_to_types_that_support_the
     let listed = w.activities.exceptions(&w.admin, module.id).await.unwrap();
     assert_eq!(listed.len(), 1, "one per person");
     assert_eq!(listed[0].values.attempts, Some(5));
+    let nobody = w
+        .activities
+        .set_exception(
+            &w.admin,
+            module.id,
+            Target::Person(PrincipalId::generate()),
+            attempts(3),
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(nobody.code(), "activities.exception_invalid");
+    assert_eq!(nobody.fields()[0].field, "account");
+    let (one, other) = tokio::join!(
+        w.activities
+            .set_exception(&w.admin, module.id, Target::Person(learner), attempts(6), None),
+        w.activities
+            .set_exception(&w.admin, module.id, Target::Person(learner), attempts(7), None),
+    );
+    assert!(one.is_ok() && other.is_ok(), "two at once: the last one stays");
+    assert_eq!(
+        w.activities.exceptions(&w.admin, module.id).await.unwrap().len(),
+        1
+    );
+    w.activities
+        .set_exception(&w.admin, module.id, Target::Person(learner), attempts(5), None)
+        .await
+        .unwrap();
 
     let empty = w
         .activities

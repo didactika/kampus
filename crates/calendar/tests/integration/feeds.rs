@@ -177,6 +177,15 @@ async fn a_subscription_shows_the_events_of_another_calendar_and_follows_its_cha
         .subscribe(&w.admin, scope, &url, "School", None)
         .await
         .unwrap();
+    let again = w
+        .calendar
+        .subscribe(&w.admin, scope, &url, "The same", None)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (again.kind(), again.code()),
+        (ErrorKind::Conflict, "calendar.subscription_exists")
+    );
     let first = w.calendar.refresh_now(&w.admin, subscription.id).await.unwrap();
     assert_eq!((first.added, first.changed, first.removed), (2, 0, 0));
     let (from, to) = (at("2029-12-01T00:00:00Z"), at("2030-02-01T00:00:00Z"));

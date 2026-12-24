@@ -170,9 +170,10 @@ async fn an_exported_package_is_forgotten_when_its_time_ends() {
     .await
     .unwrap();
     assert_eq!(w.privacy.expire().await.unwrap(), 1);
+    let expired = w.privacy.package(&w.lea, request.id).await.unwrap_err();
     assert_eq!(
-        w.privacy.package(&w.lea, request.id).await.unwrap_err().code(),
-        "privacy.package_expired"
+        (expired.kind(), expired.code()),
+        (kampus_common::ErrorKind::Gone, "privacy.package_expired")
     );
     w.drop().await;
 }
