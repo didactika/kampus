@@ -103,6 +103,7 @@ test("a learner has the tabs of what is theirs, with a page of their own grades 
     await expect(own.getByRole("heading", { level: 1, name: english(title) })).toBeVisible(SOON);
     for (const colorScheme of ["light", "dark"] as const) {
       await own.emulateMedia({ colorScheme });
+      await own.reload();
       await expectAccessible(own);
     }
     await own.setViewportSize({ width: 320, height: 800 });

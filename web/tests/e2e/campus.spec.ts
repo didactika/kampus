@@ -255,7 +255,7 @@ test("the courses of the campus are browsed by category and a course opens with 
   const course = page.locator("tbody a").first();
   const name = (await course.textContent())!.trim();
   await course.click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible(SOON);
   await expect(page.getByLabel(t("admin.courses.field.full_name"))).toHaveValue(name);
 });
 
@@ -644,7 +644,7 @@ test("a grade record is added by hand, a grade written in the report, and the re
 test("a criterion is added to what completes a course and saved, and the course is left as it was", async ({ page, undo }) => {
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  test.skip(!(await courseTab(page, "progress").isVisible()), "the account does not follow this course");
   const url = `/api/v1/progress/courses/${course}/criteria`;
   type Criteria = { readonly aggregation: string; readonly final: boolean; readonly criteria: readonly { readonly kind: string; readonly on_or_after?: string }[] };
   const read = async () => (await (await page.request.get(url)).json()) as Criteria;
@@ -676,7 +676,7 @@ test("a teacher decides the state of a person in an activity and removes the dec
   test.setTimeout(180_000);
   const course = await firstCourse(page);
   await page.waitForLoadState("networkidle");
-  test.skip(!(await page.getByRole("link", { name: t("tracking.open.page") }).isVisible()), "the account does not follow this course");
+  test.skip(!(await courseTab(page, "progress").isVisible()), "the account does not follow this course");
   const [section] = await read<readonly { readonly id: string }[]>(page, `/courses/courses/${course}/sections`);
   test.skip(!section, "the course has no section");
   const somebody = await person("Irene");
