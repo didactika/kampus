@@ -228,7 +228,13 @@ impl Texts {
             context.notes.push(Note::to_do(
                 &context.analysis.plugin.strings_path(&language.replace('-', "_").to_ascii_lowercase()),
                 0,
-                format!("{count} texts are not in {language}: they are read in English until somebody writes them."),
+                if count == 1 {
+                    format!("1 text is not in {language}: it is read in English until somebody writes it.")
+                } else {
+                    format!(
+                        "{count} texts are not in {language}: they are read in English until somebody writes them."
+                    )
+                },
             ));
         }
         (strings, keys)

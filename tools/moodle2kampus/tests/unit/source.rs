@@ -87,11 +87,41 @@ fn the_plugin_is_the_folder_of_the_first_version_file() {
         &[
             ("README.md", "outside"),
             ("sample/version.php", VERSION),
-            ("sample/part/version.php", VERSION),
+            ("sample/part/version.php", "<?php"),
         ],
     );
     let source = Source::read(&zip, Limits::default()).unwrap();
     assert_eq!(paths(&source), ["part/version.php", "version.php"]);
+}
+
+#[test]
+fn a_plugin_inside_another_one_is_not_part_of_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let other = "<?php $plugin->component = 'samplepart_red';";
+    let zip = zipped(
+        folder.path(),
+        &[
+            ("sample/version.php", VERSION),
+            ("sample/lib.php", "<?php"),
+            ("sample/part/red/version.php", other),
+            ("sample/part/red/lib.php", "<?php"),
+            ("sample/part/redder.php", "<?php"),
+            ("sample/tests/fixtures/blue/version.php", other),
+        ],
+    );
+    let source = Source::read(&zip, Limits::default()).unwrap();
+    assert_eq!(
+        paths(&source),
+        [
+            "lib.php",
+            "part/redder.php",
+            "tests/fixtures/blue/version.php",
+            "version.php"
+        ]
+    );
+    assert_eq!(source.carried.len(), 1);
+    assert_eq!(source.carried[0].folder, "part/red");
+    assert_eq!(source.carried[0].component, "samplepart_red");
 }
 
 #[test]
