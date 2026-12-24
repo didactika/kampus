@@ -66,6 +66,10 @@ fn any_name_becomes_one_that_may_be_kept() {
     assert_eq!(name_of("  notes. "), "notes");
     assert_eq!(name_of(".."), "_");
     assert!(is_name(&name_of(&"ñ".repeat(300))));
+    for end in [" ", ".", ". . ", "\u{2003}"] {
+        let long = format!("{}{end}{}", "a".repeat(254), "b".repeat(20));
+        assert_eq!(name_of(&long), "a".repeat(254), "{end:?}");
+    }
 }
 
 #[test]

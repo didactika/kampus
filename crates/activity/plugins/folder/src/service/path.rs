@@ -68,11 +68,10 @@ pub fn name_of(name: &str) -> String {
             }
         })
         .collect();
-    let mut safe = safe.trim().trim_end_matches(['.', ' ']).to_owned();
-    while safe.len() > MAX_NAME {
-        safe.pop();
-    }
-    if is_name(&safe) { safe } else { "_".to_owned() }
+    let safe = safe.trim();
+    let cut = &safe[..safe.floor_char_boundary(MAX_NAME)];
+    let name = cut.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    if is_name(name) { name } else { "_" }.to_owned()
 }
 
 /// A path written by a person, checked name by name.
