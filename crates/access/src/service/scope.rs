@@ -498,13 +498,27 @@ impl Access {
         &self,
         principals: &[PrincipalId],
     ) -> Result<std::collections::HashMap<PrincipalId, ScopeId>> {
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        self.campuses_of_in(&mut conn, principals).await
+    }
+
+    /// As [`Access::campuses_of`], on a connection the caller holds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Access::campuses_of`].
+    pub async fn campuses_of_in(
+        &self,
+        conn: &mut PgConnection,
+        principals: &[PrincipalId],
+    ) -> Result<std::collections::HashMap<PrincipalId, ScopeId>> {
         let ids: Vec<uuid::Uuid> = principals.iter().map(PrincipalId::as_uuid).collect();
         Ok(sqlx::query(sql(format!(
             "select id, campus_id from {} where id = any($1)",
             self.table("principal")
         )))
         .bind(&ids)
-        .fetch_all(self.db.pool())
+        .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?
         .iter()

@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 //! System group instances derive their enrolments from the group: a sync adds the members who are not
-//! enrolled and removes the enrolments of those who left, and touches nothing else.
+//! enrolled and removes the enrolments of those who left, a batch at a time, and touches nothing else.
 
 use std::collections::BTreeSet;
 
@@ -41,6 +41,7 @@ use kampus_access::{Actor, PrincipalId};
 use kampus_common::{Error, ErrorKind, Result};
 use sqlx::{PgConnection, Row};
 
+use super::bulk::BATCH;
 use crate::permissions::INSTANCE_MANAGE;
 use crate::{Enrol, Instance, InstanceId, Method, Period, Synced, sql};
 
@@ -132,7 +133,8 @@ impl Enrol {
         failed.map_or(Ok(total), Err)
     }
 
-    /// Syncs one instance.
+    /// Syncs one instance: who left goes out first, which makes room, and one member who cannot be enrolled does not keep
+    /// the others out.
     async fn sync(&self, id: InstanceId) -> Result<Synced> {
         let instance = self.instance(id).await?;
         let Some(source) = instance.source.filter(|_| instance.method == Method::SystemGroup) else {
@@ -150,34 +152,42 @@ impl Enrol {
         .fetch_all(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let mut synced = Synced::default();
-        let mut enrolled = BTreeSet::new();
-        for row in &rows {
-            let account = PrincipalId::from_uuid(row.get("account_id"));
-            enrolled.insert(account);
-            if !members.contains(&account) {
-                let mut tx = self.db.begin().await?;
-                let left = crate::EnrolmentId::from_uuid(row.get("id"));
-                let enrolment = self.read_enrolment_in(&mut tx, left, true).await?;
-                let course = self.courses.course_in(&mut tx, enrolment.course).await?;
-                self.delete_enrolment_in(&mut tx, &course, &enrolment).await?;
-                tx.commit().await.map_err(kampus_db::classify)?;
-                synced.removed += 1;
-            }
-        }
-        for account in members.difference(&enrolled) {
-            match self
-                .create_enrolment(&instance, *account, Period::default(), None)
+        let (enrolled, left): (Vec<_>, Vec<_>) = rows
+            .iter()
+            .map(|row| {
+                let enrolment = crate::EnrolmentId::from_uuid(row.get("id"));
+                (PrincipalId::from_uuid(row.get("account_id")), enrolment)
+            })
+            .partition(|(account, _)| members.contains(account));
+        let left: Vec<crate::EnrolmentId> = left.into_iter().map(|(_, enrolment)| enrolment).collect();
+        let mut synced = Synced {
+            removed: self.delete_enrolments(&instance, &left).await?,
+            ..Synced::default()
+        };
+        let enrolled: BTreeSet<PrincipalId> = enrolled.into_iter().map(|(account, _)| account).collect();
+        let missing: Vec<PrincipalId> = members.difference(&enrolled).copied().collect();
+        let mut failed: Option<Error> = None;
+        'entering: for batch in missing.chunks(BATCH) {
+            let before = synced;
+            for answer in self
+                .create_enrolments(instance.id, batch, Period::default(), None)
                 .await
             {
-                Ok(_) => synced.added += 1,
-                Err(e) if e.code() == "enrol.account_invalid" || e.code() == "enrol.already_enrolled" => {
-                    synced.skipped += 1;
+                match answer {
+                    Ok(_) => synced.added += 1,
+                    Err(e) if matches!(e.code(), "enrol.account_invalid" | "enrol.already_enrolled") => {
+                        synced.skipped += 1;
+                    }
+                    Err(e) if matches!(e.code(), "enrol.instance_full" | "enrol.instance_closed") => {
+                        break 'entering;
+                    }
+                    Err(e) => failed = Some(e),
                 }
-                Err(e) if e.code() == "enrol.instance_full" || e.code() == "enrol.instance_closed" => break,
-                Err(e) => return Err(e),
+            }
+            if synced == before {
+                break;
             }
         }
-        Ok(synced)
+        failed.map_or(Ok(synced), Err)
     }
 }
