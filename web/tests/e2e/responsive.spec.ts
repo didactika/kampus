@@ -34,8 +34,9 @@
 
 /** Every page is read and used in a narrow window: nothing is wider than it, except what scrolls inside its own region. */
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
+import { test } from "./fixtures";
 import { coursePages, PAGES } from "./support";
 
 /** The narrowest window a page is used in, and the one of a tablet. */

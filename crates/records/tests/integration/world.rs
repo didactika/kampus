@@ -34,16 +34,21 @@
 
 //! The installation the tests of records run in: a campus with a course, a teacher and two learners.
 
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 
-use kampus_access::{Access, Actor, ScopeKind};
+use async_trait::async_trait;
+use kampus_access::{Access, Actor, PrincipalId, ScopeKind};
 use kampus_activities::{Activities, Module, ModuleFields};
-use kampus_common::{AdapterSettings, SystemClock};
-use kampus_courses::{CampusMembers, CategoryFields, Course, CourseFields, Courses, Place, Visibility};
+use kampus_common::{AdapterSettings, Result, SystemClock, Timestamp};
+use kampus_courses::{
+    CategoryFields, Course, CourseFields, CourseId, CourseState, Courses, Participants, Place, Visibility,
+};
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_files::Files;
 use kampus_identity::{FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
 use kampus_records::{Records, ScaleFields};
+use kampus_users::Users;
 use serde_json::json;
 
 /// The password of every account of these tests.
@@ -51,6 +56,37 @@ const PASSWORD: &str = "a-long-and-quiet-river";
 
 /// The modules whose types these tests use.
 static MODULES: &[&kampus_module::Module] = &[&kampus_activities::MODULE];
+
+/// The people of the course, as the tests set them; everyone may be in it.
+#[derive(Debug, Default)]
+pub(crate) struct Roster(pub(crate) Mutex<BTreeSet<PrincipalId>>);
+
+#[async_trait]
+impl Participants for Roster {
+    async fn takes_part(&self, _course: CourseId, _account: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+
+    async fn any(&self, _course: CourseId) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn accounts(&self, _course: CourseId) -> Result<Vec<PrincipalId>> {
+        Ok(self.0.lock().unwrap().iter().copied().collect())
+    }
+
+    async fn since_among(
+        &self,
+        _course: CourseId,
+        accounts: &[PrincipalId],
+    ) -> Result<BTreeMap<PrincipalId, Option<Timestamp>>> {
+        Ok(accounts.iter().map(|account| (*account, None)).collect())
+    }
+
+    async fn together(&self, _one: PrincipalId, _other: PrincipalId) -> Result<bool> {
+        Ok(true)
+    }
+}
 
 /// A campus with a course, its administrator and two learners.
 pub(crate) struct World {
@@ -60,6 +96,8 @@ pub(crate) struct World {
     pub(crate) courses: Courses,
     /// Activities, to place the activities that give grades.
     pub(crate) activities: Activities,
+    /// The people who take part in the course.
+    pub(crate) roster: Arc<Roster>,
     /// The database.
     pub(crate) db: Database,
     /// The course.
@@ -83,7 +121,7 @@ pub(crate) fn who(actor: &Actor) -> kampus_access::PrincipalId {
 }
 
 /// The modules of the installation, in the order they are upgraded.
-pub(crate) const INSTALLED: [&kampus_module::Module; 10] = [
+pub(crate) const INSTALLED: [&kampus_module::Module; 11] = [
     &kampus_events::MODULE,
     &kampus_tasks::MODULE,
     &kampus_access::MODULE,
@@ -91,6 +129,7 @@ pub(crate) const INSTALLED: [&kampus_module::Module; 10] = [
     &kampus_settings::MODULE,
     &kampus_files::MODULE,
     &kampus_customise::MODULE,
+    &kampus_users::MODULE,
     &kampus_courses::MODULE,
     &kampus_activities::MODULE,
     &kampus_records::MODULE,
@@ -164,14 +203,11 @@ pub(crate) async fn world() -> World {
     )
     .with_modules(MODULES);
     files.sync_declarations(&modules).await.unwrap();
-    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), Arc::new(CampusMembers));
+    let roster = Arc::new(Roster::default());
+    let courses = Courses::new(db.clone(), access.clone(), clock.clone(), roster.clone());
     let activities =
         Activities::new(db.clone(), access.clone(), courses.clone(), files).with_modules(MODULES);
     activities.sync_declarations(&modules).await.unwrap();
-    let records = Records::new(db.clone(), access.clone(), courses.clone(), activities.clone());
-    let platform = access.create_platform().await.unwrap();
-    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
-    access.install_campus_roles(campus).await.unwrap();
     let courier = Arc::new(MemoryCourier::default());
     let identity = Identity::new(
         db.clone(),
@@ -186,6 +222,17 @@ pub(crate) async fn world() -> World {
         iterations: 1,
         parallelism: 1,
     });
+    let users = Users::new(db.clone(), access.clone(), identity.clone(), Vec::new());
+    let records = Records::new(
+        db.clone(),
+        access.clone(),
+        courses.clone(),
+        activities.clone(),
+        users.clone(),
+    );
+    let platform = access.create_platform().await.unwrap();
+    let campus = access.create_scope(platform, ScopeKind::Campus).await.unwrap();
+    access.install_campus_roles(campus).await.unwrap();
     let admin = Actor::Principal(
         identity
             .install_administrator(campus, "admin@example.org", "admin", PASSWORD)
@@ -235,6 +282,10 @@ pub(crate) async fn world() -> World {
         )
         .await
         .unwrap();
+    let course = courses
+        .transition_course(&admin, course.id, CourseState::Published, None)
+        .await
+        .unwrap();
     let max = learners.pop().unwrap();
     let lea = learners.pop().unwrap();
     let learner_role = {
@@ -246,11 +297,13 @@ pub(crate) async fn world() -> World {
             .grant_for_module("enrol", learner_role, course.scope, who(learner), None)
             .await
             .unwrap();
+        roster.0.lock().unwrap().insert(who(learner));
     }
     World {
         records,
         courses,
         activities,
+        roster,
         db,
         course,
         admin,

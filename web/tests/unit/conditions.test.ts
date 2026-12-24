@@ -37,7 +37,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { accessOf, blank, listOf, treeOf } from "../../src/features/course/builder/conditions";
+import { accessOf, blank, conditionsOf, listOf, treeOf } from "../../src/features/course/builder/conditions";
 
 describe("the conditions of a course module", () => {
   it("read a level of leaves, turned around or not, and write the same tree back", () => {
@@ -66,5 +66,12 @@ describe("the conditions of a course module", () => {
   it("are none, and the activity open, where the API has none", () => {
     expect(accessOf(null)).toEqual({ listed: { combine: "all", conditions: [] }, shown: true });
     expect(accessOf({ show_when_unmet: false, tree: { operator: "any", children: [] } })).toEqual({ listed: { combine: "any", conditions: [] }, shown: false });
+  });
+
+  it("are taken away when the last one goes, and left alone when nobody changed them or they cannot be shown", () => {
+    expect(conditionsOf({ listed: { combine: "all", conditions: [] }, shown: true })).toBeNull();
+    expect(conditionsOf(null)).toBeUndefined();
+    expect(conditionsOf({ listed: null, shown: true })).toBeUndefined();
+    expect(conditionsOf({ listed: { combine: "all", conditions: [blank("activities.date")] }, shown: false })).toMatchObject({ show_when_unmet: false, tree: { operator: "all" } });
   });
 });

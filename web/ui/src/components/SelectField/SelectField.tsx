@@ -41,6 +41,7 @@
  * value, so it takes part in the form around it.
  */
 
+import Box from "@mui/material/Box";
 import Autocomplete from "@mui/material/Autocomplete";
 import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
@@ -229,7 +230,12 @@ export function SelectField(props: SelectFieldProps) {
           IconComponent={Arrow}
           inputProps={{ id: field, "aria-describedby": described, "aria-invalid": error ? true : undefined }}
           labelId={`${field}-label`}
-          renderValue={(chosen) => options.find((o) => o.value === chosen)?.label ?? ""}
+          renderValue={(chosen) => (
+            // A long one ends in dots before the arrow, never under it.
+            <Box component="span" sx={{ minInlineSize: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {options.find((o) => o.value === chosen)?.label ?? ""}
+            </Box>
+          )}
           MenuProps={{ anchorOrigin: { vertical: "bottom", horizontal: "left" }, transformOrigin: { vertical: "top", horizontal: "left" }, slotProps: { paper: { sx: { mt: 0.5 } } } }}
         >
           {withGroups(options).map((option) =>

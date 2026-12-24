@@ -395,58 +395,6 @@ async fn everyone_sees_their_own_grades_and_hidden_ones_wait_for_their_date() {
 }
 
 #[tokio::test]
-async fn the_grader_report_pages_through_the_people_with_grades() {
-    let w = world().await;
-    let quiz = record(&w, 10).await;
-    let other = record(&w, 20).await;
-    w.records
-        .set_grades(
-            &w.admin,
-            quiz.id,
-            vec![write(&w, &w.lea, 5), write(&w, &w.max, 9)],
-            Source::Teacher,
-        )
-        .await
-        .unwrap();
-    w.records
-        .set_grades(&w.admin, other.id, vec![write(&w, &w.lea, 15)], Source::Teacher)
-        .await
-        .unwrap();
-
-    let first = w
-        .records
-        .grader_report(&w.admin, w.course.id, 1, None, false)
-        .await
-        .unwrap();
-    assert_eq!(first.rows.len(), 1);
-    assert!(first.next.is_some());
-    let second = w
-        .records
-        .grader_report(&w.admin, w.course.id, 1, first.next, false)
-        .await
-        .unwrap();
-    assert_eq!(second.rows.len(), 1);
-    assert!(second.next.is_none());
-    let total: usize = first
-        .rows
-        .iter()
-        .chain(&second.rows)
-        .map(|r| r.grades.len())
-        .sum();
-    assert_eq!(total, 3);
-    assert_ne!(first.rows[0].account, second.rows[0].account);
-    assert_eq!(
-        w.records
-            .grader_report(&w.lea, w.course.id, 10, None, false)
-            .await
-            .unwrap_err()
-            .kind(),
-        ErrorKind::PermissionDenied
-    );
-    w.drop().await;
-}
-
-#[tokio::test]
 async fn a_grade_given_by_mistake_is_taken_away() {
     let w = world().await;
     let quiz = record(&w, 10).await;

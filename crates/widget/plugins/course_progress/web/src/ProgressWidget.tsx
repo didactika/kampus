@@ -35,13 +35,11 @@
 
 /** How far the person has gone in the course of the page. */
 
-import { ProgressCard, isDone, type WidgetProps } from "@kampus/web/host";
+import { ProgressCard, advanceOf, type WidgetProps } from "@kampus/web/host";
 
 /** The progress of the reader in the course. */
 export function ProgressWidget({ settings, context }: WidgetProps) {
   const course = context.course;
   if (!course) return null;
-  const states = new Map(course.progress.map((p) => [p.course_module, p.state as string]));
-  const all = course.modules.flat();
-  return <ProgressCard heading={settings["heading"]} done={all.filter((m) => isDone(states.get(m.id))).length} total={all.length} />;
+  return <ProgressCard heading={settings["heading"]} {...advanceOf(course.modules.flat(), course.progress, course.tracked)} />;
 }

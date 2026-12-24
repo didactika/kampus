@@ -339,6 +339,32 @@ describe("toasts", () => {
     await expect.poll(() => document.body.textContent?.includes("Saved")).toBe(false);
   });
 
+  it("told together are closed one by one", async () => {
+    function Page() {
+      const toast = useToast();
+      return (
+        <Button
+          onClick={() => {
+            toast("The course was copied", "success");
+            toast("The connection is slow", "warning");
+          }}
+        >
+          Copy
+        </Button>
+      );
+    }
+    const screen = await themed(
+      <ToastProvider closeLabel="Dismiss">
+        <Page />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+    const copied = screen.getByRole("status").filter({ hasText: "The course was copied" });
+    await userEvent.click(copied.getByRole("button", { name: "Dismiss" }));
+    await expect.poll(() => document.body.textContent?.includes("The course was copied")).toBe(false);
+    expect(document.body.textContent).toContain("The connection is slow");
+  });
+
   it("stack at the right, an error read at once, and leave by themselves", async () => {
     function Page() {
       const toast = useToast();

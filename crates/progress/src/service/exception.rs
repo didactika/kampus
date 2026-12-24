@@ -150,7 +150,7 @@ impl Progress {
     pub async fn exceptions(&self, actor: &Actor, module: ModuleId) -> Result<Vec<Exception>> {
         let scope = self.activities.scope_of(module).await?;
         if !self.access.check(actor, VIEW_ALL, scope).await?.allowed {
-            self.access.require(actor, EXCEPTION, scope).await?;
+            self.access.require_while_frozen(actor, EXCEPTION, scope).await?;
         }
         let rows = sqlx::query(sql(format!(
             "select course_module_id, account_id, state, reason, author, at from {}

@@ -35,6 +35,8 @@
 //! Background work through the server: the jobs every module declares run with the services the server
 //! composed, and their schedules are in place.
 
+use std::time::{Duration, Instant};
+
 use kampus_server::wiring::registry::MODULES;
 use kampus_tasks::{JobState, Tasks, Worker};
 use serde_json::json;
@@ -56,10 +58,26 @@ async fn the_jobs_of_every_module_run_with_the_services_of_the_server() {
         .flat_map(|m| m.jobs.iter().map(|j| j.code))
         .filter(|code| *code != kampus_identity::jobs::DELIVER_NOTICE)
         .collect();
+    let mut waiting = Vec::new();
     for code in &declared {
-        tasks.enqueue(code, &json!({}), None).await.unwrap();
+        waiting.push(tasks.enqueue(code, &json!({}), None).await.unwrap());
     }
-    while worker.run_once().await.unwrap() {}
+    // A clock set back meanwhile leaves the jobs due a moment later, so an empty turn is not the end.
+    let limit = Instant::now() + Duration::from_secs(30);
+    while !waiting.is_empty() && Instant::now() < limit {
+        while worker.run_once().await.unwrap() {}
+        let mut queued = Vec::new();
+        for id in waiting {
+            if tasks.job(id).await.unwrap().0.state == JobState::Queued {
+                queued.push(id);
+            }
+        }
+        waiting = queued;
+        if !waiting.is_empty() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+    assert_eq!(waiting, [], "every job runs");
     let failed = tasks.jobs(None, Some(JobState::Failed), 50).await.unwrap();
     assert!(failed.is_empty(), "{failed:?}");
     let done = tasks.jobs(None, Some(JobState::Succeeded), 50).await.unwrap();

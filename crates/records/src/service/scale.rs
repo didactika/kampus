@@ -38,8 +38,8 @@
 use std::collections::HashSet;
 
 use kampus_access::{Actor, ScopeId};
+use kampus_common::text::fold::fold;
 use kampus_common::{Error, Result};
-use kampus_courses::support::fold::fold;
 use kampus_courses::{Course, CourseId};
 use rust_decimal::Decimal;
 use sqlx::{PgConnection, Row};
@@ -121,8 +121,11 @@ impl Records {
     }
 
     /// Fails unless the actor may look at what is defined in a scope: whoever sees records there or
-    /// configures them.
+    /// configures them; in a course, only who enters it.
     async fn require_definitions(&self, actor: &Actor, scope: ScopeId) -> Result<()> {
+        if !self.courses.enters(actor, scope).await? {
+            return Err(Error::not_found("access.scope_not_found"));
+        }
         if self.access.check(actor, VIEW_OWN, scope).await?.allowed {
             return Ok(());
         }

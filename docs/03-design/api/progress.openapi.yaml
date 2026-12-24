@@ -36,6 +36,11 @@ paths:
     put: { summary: 'Set prerequisites; a cycle is refused (RN-122)', responses: { '200': { description: Set }, '409': { description: Would create a cycle } } }
   /api/v1/progress/courses/{course_id}/course-progress:
     get: { summary: 'The course progress of everyone the course follows, with each criterion (progress.view_all)', responses: { '200': { description: Progress } } }
+  /api/v1/progress/courses/{course_id}/progress-report:
+    get:
+      summary: 'A page of the progress report, by name: everyone progress follows in the course and those who left and keep their progress (progress.view_all)'
+      parameters: [{ name: search, in: query, schema: { type: string } }, { name: active, in: query, description: 'true, only who takes part; false, only who left', schema: { type: boolean } }, { name: completed, in: query, description: 'true, only who completed the course; false, only who did not', schema: { type: boolean } }, { $ref: '#/components/parameters/Limit' }, { $ref: '#/components/parameters/After' }]
+      responses: { '200': { description: 'rows, each with the progress of a person in the course, name, active and states; next, the cursor of the next page; total, how many people the search finds' } }
   /api/v1/progress/courses/{course_id}/course-progress/{account_id}:
     get: { summary: 'The course progress of a person, with each criterion', responses: { '200': { description: Progress } } }
   /api/v1/progress/courses/{course_id}/my-course-progress:

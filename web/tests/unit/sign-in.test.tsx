@@ -32,98 +32,133 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** Signing in with an account that must give a second factor: setting one up, and a code that is wrong. */
+/** The sign-in with a second factor: every answer of the API leaves the person something to do. */
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRoot } from "react-dom/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@kampus/ui";
 
+import { ApiError } from "../../src/api/problem";
 import { SignInForm } from "../../src/features/session/SignInForm";
 import "./support/render";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const api = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("../../src/i18n/I18nProvider", () => ({ useI18n: () => ({ t: (key: string) => key, or: (_: string, other: string) => other }) }));
+vi.mock("../../src/api/browser", () => ({ browserApi: api }));
+vi.mock("qrcode", () => ({ toDataURL: () => Promise.resolve("data:image/png;base64,") }));
 
-/** What the API answers to each address, and what it was sent. */
-const answers = new Map<string, () => Response>();
-const sent: { readonly path: string; readonly body: unknown }[] = [];
-let place: HTMLElement;
-let root: Root;
+const text = () => document.body.textContent ?? "";
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+/** What the API gives for an authenticator app. */
+const setup = { secret: "ABCDEFGH", uri: "otpauth://totp/x?secret=ABCDEFGH" };
 
-beforeEach(async () => {
-  answers.clear();
-  sent.length = 0;
-  router.replace.mockClear();
-  vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
-    const path = address.replace("/api/v1", "");
-    sent.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null });
-    return answers.get(path)?.() ?? Response.json({ code: "not_expected" }, { status: 500 });
-  });
-  place = document.body.appendChild(document.createElement("div"));
-  root = createRoot(place);
+/** The page of the sign-in. */
+async function open() {
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
     root.render(
-      <ToastProvider closeLabel="close">
+      <ToastProvider closeLabel="Close">
         <SignInForm options={{ self_sign_up: false, providers: [] }} />
       </ToastProvider>,
     ),
   );
-});
+}
 
-afterEach(async () => {
-  await act(async () => root.unmount());
-  place.remove();
-  vi.unstubAllGlobals();
-});
-
-/** Fills in the form that shows and sends it. */
+/** Fills the fields of the form that shows and sends it. */
 async function send(values: Readonly<Record<string, string>>) {
-  const form = place.querySelector("form")!;
-  for (const [name, value] of Object.entries(values)) {
-    const field = form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
-    await act(async () => field.dispatchEvent(new Event("input", { bubbles: true })));
-  }
-  await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  await act(async () => new Promise((done) => setTimeout(done, 20)));
+  for (const [name, value] of Object.entries(values)) field(name).value = value;
+  await act(async () => document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 }
 
-/** Passes the first step, which asks for a second factor of these kinds. */
-async function asked(methods: readonly string[]) {
-  answers.set("/identity/auth/sign-in", () => Response.json({ status: "second_factor_required", challenge: "c1", methods }));
-  await send({ name: "ada", password: "a-long-sentence" });
-}
+const waiting = (methods: readonly string[]) => ({ status: "second_factor_required", challenge: "one-time", methods });
+const credentials = { name: "ana.lopez", password: "a long password" };
 
-describe("a sign-in that asks for a second factor", () => {
-  it("lets an account without one add an app, keeps the page after a wrong code and shows the recovery codes", async () => {
-    answers.set("/identity/auth/second-factor/setup", () => Response.json({ secret: "ABCDEFGH", uri: "otpauth://totp/x?secret=ABCDEFGH" }));
-    await asked([]);
-    expect(sent.at(-1)).toEqual({ path: "/identity/auth/second-factor/setup", body: { challenge: "c1" } });
-    expect(place.textContent).toContain("ABCD EFGH");
+beforeEach(() => {
+  document.body.replaceChildren();
+  window.history.replaceState(null, "", "/sign-in");
+  for (const mock of [router.replace, router.refresh, api]) mock.mockReset();
+});
 
-    answers.set("/identity/auth/second-factor", () => Response.json({ code: "identity.totp_code_wrong" }, { status: 422 }));
-    await send({ code: "000000" });
-    expect(place.textContent).toContain("totp.failed");
-
-    answers.set("/identity/auth/second-factor", () => Response.json({ status: "signed_in", recovery_codes: ["one-two"] }));
+describe("an account that must have a second factor and has none", () => {
+  it("sets up its app, reads its recovery codes and goes in", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting([]));
+    api.mockResolvedValueOnce(setup);
+    await send(credentials);
+    expect(api).toHaveBeenLastCalledWith("/identity/auth/second-factor/setup", { method: "POST", body: { challenge: "one-time" } });
+    expect(text()).toContain("ABCD EFGH");
+    api.mockResolvedValueOnce({ status: "signed_in", recovery_codes: ["first-code", "second-code"] });
     await send({ code: "123 456" });
-    expect(sent.at(-1)?.body).toEqual({ challenge: "c1", proof: { kind: "enrol_totp", label: "factor.method.totp", secret: "ABCDEFGH", code: "123456" } });
-    expect(document.body.textContent).toContain("one-two");
+    expect(api).toHaveBeenLastCalledWith("/identity/auth/second-factor", { method: "POST", body: { challenge: "one-time", proof: { kind: "enrol_totp", label: "factor.method.totp", secret: "ABCDEFGH", code: "123456" } } });
+    expect(text()).toContain("second-code");
     expect(router.replace).not.toHaveBeenCalled();
-    const kept = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("codes.done"))!;
-    await act(async () => kept.click());
+    const saved = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("codes.done"))!;
+    await act(async () => saved.click());
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 
-  it("starts again after a wrong code, which ends the sign-in", async () => {
-    await asked(["totp"]);
-    answers.set("/identity/auth/second-factor", () => Response.json({ code: "identity.second_factor_failed" }, { status: 401 }));
+  it("tries another code of the app after a wrong one, as the sign-in waits for it", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting([]));
+    api.mockResolvedValueOnce(setup);
+    await send(credentials);
+    api.mockRejectedValueOnce(new ApiError(422, "identity.totp_code_wrong"));
     await send({ code: "000000" });
-    expect(place.querySelector('input[name="password"]')).not.toBeNull();
-    expect(place.textContent).toContain("factor.again");
+    expect(text()).toContain("totp.failed");
+    expect(text()).toContain("ABCD EFGH");
+  });
+
+  it("sets it up too when it comes back from a provider", async () => {
+    window.history.replaceState(null, "", "/sign-in#challenge=one-time&methods=");
+    api.mockResolvedValueOnce(setup);
+    await open();
+    expect(text()).toContain("ABCD EFGH");
+  });
+});
+
+describe("an account with a second factor", () => {
+  it("goes in at once with its code", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting(["totp"]));
+    await send(credentials);
+    api.mockResolvedValueOnce({ status: "signed_in", recovery_codes: null });
+    await send({ code: "123456" });
+    expect(router.replace).toHaveBeenCalledWith("/");
+  });
+
+  it("starts again after a wrong code, which ends the sign-in, with its name written", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting(["totp"]));
+    await send(credentials);
+    api.mockRejectedValueOnce(new ApiError(401, "identity.second_factor_failed"));
+    await send({ code: "000000" });
+    expect(text()).toContain("factor.again");
+    expect(field("name").value).toBe("ana.lopez");
+    expect(field("password").value).toBe("");
+  });
+
+  it("starts again when the sign-in waited too long", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting(["totp"]));
+    await send(credentials);
+    api.mockRejectedValueOnce(new ApiError(422, "identity.token_invalid"));
+    await send({ code: "123456" });
+    expect(text()).toContain("factor.expired");
+    expect(field("password")).not.toBeNull();
+  });
+
+  it("stays when the campus asks to wait, as the sign-in still counts", async () => {
+    await open();
+    api.mockResolvedValueOnce(waiting(["totp"]));
+    await send(credentials);
+    api.mockRejectedValueOnce(new ApiError(429, "identity.sign_in_throttled"));
+    await send({ code: "123456" });
+    expect(text()).toContain("error.throttled");
+    expect(field("code")).not.toBeNull();
   });
 });

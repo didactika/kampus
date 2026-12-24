@@ -393,7 +393,9 @@ impl Activities {
     /// `not_found`, `permission_denied`.
     pub async fn exceptions(&self, actor: &Actor, module: ModuleId) -> Result<Vec<Exception>> {
         let stored = self.stored(module).await?;
-        self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
+        self.access
+            .require_while_frozen(actor, EXCEPTION_MANAGE, stored.scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where course_module_id = $1 order by created_at, id",
             self.table("exception")
@@ -541,7 +543,9 @@ impl Activities {
     ) -> Result<Values> {
         let stored = self.module(actor, module).await?;
         if principal(actor) != Some(account.as_uuid()) {
-            self.access.require(actor, EXCEPTION_MANAGE, stored.scope).await?;
+            self.access
+                .require_while_frozen(actor, EXCEPTION_MANAGE, stored.scope)
+                .await?;
         }
         self.effective_values(module, account).await
     }

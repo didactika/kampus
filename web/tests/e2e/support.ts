@@ -57,6 +57,78 @@ export const tAccount: typeof t = (key, values) => {
   return translator(language || "en")(key, values);
 };
 
+/** What every change says to the API. */
+export const CHANGE = { "X-Kampus": "1" };
+
+/** How long the tests wait for something the server does, well under the time of a test. */
+export const SOON = { timeout: 15_000 };
+
+/** A word no other test uses, for the names of what a test makes. */
+export function stamp(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+/** Reads something of the API as the person signed in. */
+export async function read<T>(page: Page, path: string): Promise<T> {
+  const answer = await page.request.get(`/api/v1${path}`);
+  expect(answer.ok(), `${path} answers ${answer.status()}`).toBe(true);
+  return (await answer.json()) as T;
+}
+
+/** Changes something through the API as the person signed in, failing with what the server says. */
+export async function change<T = unknown>(page: Page, method: "POST" | "PUT" | "DELETE", path: string, data?: unknown, headers: Readonly<Record<string, string>> = {}): Promise<T> {
+  const answer = await page.request.fetch(`/api/v1${path}`, { method, headers: { ...CHANGE, ...headers }, ...(data === undefined ? {} : { data }) });
+  const body = await answer.text();
+  expect(answer.ok(), `${method} ${path} answers ${answer.status()}: ${body}`).toBe(true);
+  return (body ? JSON.parse(body) : undefined) as T;
+}
+
+/** Deletes something at the version it is at now; what is no longer there is left so. */
+export async function remove(page: Page, path: string): Promise<void> {
+  const now = await page.request.get(`/api/v1${path}`);
+  if (now.status() === 404) return;
+  const { version } = (await now.json()) as { readonly version: number };
+  await change(page, "DELETE", path, undefined, { "If-Match": `"${version}"` });
+}
+
+/**
+ * The link of a file at the address the tests use: the links the campus answers itself are signed for its public
+ * address, which the network the tests run in may not reach; those of its store are left as they are.
+ */
+export function reachable(page: Page, link: string): string {
+  const { pathname, search } = new URL(link);
+  return pathname.startsWith("/api/") ? new URL(`${pathname}${search}`, page.url()).href : link;
+}
+
+/** The account signed in, with its campus and its own scope. */
+export function self(page: Page): Promise<{ readonly id: string; readonly campus: string; readonly scope: string }> {
+  return read(page, "/identity/me");
+}
+
+/** Opens the first course of the catalogue; its id. */
+export async function firstCourse(page: Page): Promise<string> {
+  await page.goto("/courses");
+  await page.locator('a[href^="/courses/"]').first().click();
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
+  return page.url().split("/courses/")[1]!;
+}
+
+/**
+ * A way into a course for the learners of a test; its id. It goes with the people who came in by it when the test ends.
+ */
+export async function wayInto(page: Page, undo: (what: () => Promise<unknown>) => void, course: string, way: Readonly<Record<string, unknown>>): Promise<string> {
+  const { scope } = await read<{ readonly scope: string }>(page, `/courses/courses/${course}`);
+  const learner = (await read<readonly { readonly id: string; readonly template: string }[]>(page, `/access/scopes/${scope}/roles`)).find((role) => role.template === "learner");
+  const { id } = await change<{ readonly id: string }>(page, "POST", `/enrol/courses/${course}/enrolment-instances`, { method: "manual", role: learner!.id, ...way });
+  undo(() => remove(page, `/enrol/enrolment-instances/${id}`));
+  return id;
+}
+
+/** Enrols people by a way into a course, as whoever manages its participants. */
+export async function enrol(page: Page, way: string, accounts: readonly string[]): Promise<void> {
+  await change(page, "POST", `/enrol/enrolment-instances/${way}/enrolments`, { accounts });
+}
+
 /** The account the tests sign in with. */
 export function account(): { readonly user: string; readonly password: string } {
   const user = process.env["KAMPUS_E2E_USER"];
@@ -65,8 +137,12 @@ export function account(): { readonly user: string; readonly password: string } 
   return { user, password };
 }
 
-/** Checks that the page has no WCAG 2.2 AA violations. */
+/** Checks that the page has no WCAG 2.2 AA violations, once what is appearing has its final colours. */
 export async function expectAccessible(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(ending.map((animation) => animation.finished));
+  });
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
@@ -117,4 +193,21 @@ export const PAGES: readonly string[] = [
 /** The pages of a course that whoever teaches it opens, in every tab. */
 export function coursePages(course: string): readonly string[] {
   return ["/calendar", "/participants", "/participants?tab=methods", "/participants?tab=requests", "/participants?tab=groups", "/content", "/grades", "/grades?tab=setup", "/grades?tab=scales", "/grades?tab=exports", "/progress", "/progress?tab=criteria"].map((page) => `/courses/${course}${page}`);
+}
+
+/**
+ * The same page, whose `goto` and `reload` end once it holds one copy of its content. The server sends the content of
+ * a page after its frame, in a hidden element, and for an instant it may be there beside the one the browser drew, so
+ * whatever is looked for would be found twice.
+ */
+export function settling(page: Page): Page {
+  const goto = page.goto.bind(page);
+  const reload = page.reload.bind(page);
+  const settled = async <T>(answer: T): Promise<T> => {
+    await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
+    return answer;
+  };
+  page.goto = async (...asked) => settled(await goto(...asked));
+  page.reload = async (...asked) => settled(await reload(...asked));
+  return page;
 }

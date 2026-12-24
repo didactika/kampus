@@ -387,6 +387,16 @@ pub struct Section {
     pub version: i32,
 }
 
+/// How someone is inside a course.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Entrance {
+    /// They take part in it or run it.
+    Member,
+    /// It is open to guests: they read its sections, activities and files, and do nothing in it.
+    Guest,
+}
+
 /// The fields of a section its teachers edit.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 pub struct SectionFields {
@@ -453,6 +463,16 @@ pub struct Member {
     pub account: PrincipalId,
     /// Where the membership comes from.
     pub origin: MemberOrigin,
+}
+
+/// A member of a group with the name they show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct NamedMember {
+    /// The member.
+    #[serde(flatten)]
+    pub member: Member,
+    /// The name the person shows.
+    pub name: String,
 }
 
 /// A group set of a course.

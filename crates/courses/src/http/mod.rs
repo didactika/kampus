@@ -51,6 +51,7 @@ use kampus_common::{Error, Result};
 use kampus_identity::Identity;
 use kampus_identity::http::Caller;
 use kampus_module::ServiceContext;
+use kampus_users::Users;
 
 /// The operations of the routes, one list per file of routes.
 pub const OPERATIONS: &[&[kampus_module::Operation]] = &[
@@ -69,6 +70,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     let shared = Shared {
         courses: context.service::<Courses>().ok(),
         identity: context.service::<Identity>().ok(),
+        users: context.service::<Users>().ok(),
     };
     Router::new()
         .merge(catalogue::routes())
@@ -89,6 +91,8 @@ struct Shared {
     courses: Option<Courses>,
     /// Identity, for the permissions API tokens carry.
     identity: Option<Identity>,
+    /// Users, for the names of people.
+    users: Option<Users>,
 }
 
 impl Shared {
@@ -97,6 +101,13 @@ impl Shared {
         self.courses
             .as_ref()
             .ok_or_else(|| Error::internal("courses.service_missing"))
+    }
+
+    /// Users.
+    fn users(&self) -> Result<&Users> {
+        self.users
+            .as_ref()
+            .ok_or_else(|| Error::internal("courses.users_missing"))
     }
 
     /// The actor of an operation that needs a permission in a scope; an API token acts only within what

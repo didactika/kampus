@@ -36,7 +36,7 @@
 
 /**
  * The rules of the campus: what triggers each, whether it runs, and its last runs; a rule written in a dialog from the
- * events and the actions the modules offer; a rule turned on or off, or removed.
+ * events and the actions the modules offer, with what the action needs; a rule turned on or off, or removed.
  */
 
 import Dialog from "@mui/material/Dialog";
@@ -48,7 +48,7 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button, ConfirmDialog, Icon, Loading, RowList, Row, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
@@ -59,6 +59,7 @@ import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { useRead } from "../../shell/useRead";
+import { complete, type Parameter, type Parameters, RuleParameters } from "./RuleParameters";
 
 /** A rule as the server answers it. */
 export interface RuleView {
@@ -74,7 +75,7 @@ export interface RuleView {
 /** What rules are written with. */
 export interface Vocabulary {
   readonly triggers: readonly { readonly code: string; readonly summary: string; readonly fields: readonly string[] }[];
-  readonly actions: readonly { readonly code: string; readonly summary: string; readonly params: readonly { readonly key: string; readonly required: boolean }[] }[];
+  readonly actions: readonly { readonly code: string; readonly summary: string; readonly params: readonly Parameter[]; readonly needs: readonly string[] }[];
 }
 
 /** A run of a rule. */
@@ -87,14 +88,29 @@ interface RunView {
 
 /** `<RulesEditor scope={campus} rules={rules} vocabulary={vocabulary} />` */
 export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: string; readonly rules: readonly RuleView[]; readonly vocabulary: Vocabulary }) {
-  const { t, date } = useI18n();
+  const { t, or, date } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true });
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<RuleView | null>(null);
   const [asked, setAsked] = useState<RuleView | null>(null);
   const runs = useRead<readonly RunView[]>(asked && `/customise/rules/${asked.id}/runs`);
-  const [draft, setDraft] = useState({ name: "", trigger: vocabulary.triggers[0]?.code ?? "", action: vocabulary.actions[0]?.code ?? "" });
-  const summary = (code: string) => vocabulary.triggers.find((tr) => tr.code === code)?.summary ?? code;
+  // An action acts on what the event tells, so only the events that tell what some action needs are offered.
+  const { triggers, actionsOf } = useMemo(() => {
+    const actionsOf = (trigger: string) => {
+      const told = vocabulary.triggers.find((one) => one.code === trigger)?.fields ?? [];
+      return vocabulary.actions.filter((action) => action.needs.every((field) => told.includes(field)));
+    };
+    return { triggers: vocabulary.triggers.filter((one) => actionsOf(one.code).length > 0), actionsOf };
+  }, [vocabulary]);
+  const start = { name: "", trigger: triggers[0]?.code ?? "", action: actionsOf(triggers[0]?.code ?? "")[0]?.code ?? "", params: {} as Parameters };
+  const [draft, setDraft] = useState(start);
+  const chosen = vocabulary.actions.find((action) => action.code === draft.action);
+  const summary = (code: string) => or(`${code}.event`, vocabulary.triggers.find((tr) => tr.code === code)?.summary ?? code);
+  const chooseTrigger = (trigger: string) => {
+    const possible = actionsOf(trigger);
+    const kept = possible.some((action) => action.code === draft.action);
+    setDraft({ ...draft, trigger, ...(kept ? {} : { action: possible[0]?.code ?? "", params: {} }) });
+  };
 
   const toggle = (rule: RuleView, enabled: boolean) =>
     run(
@@ -110,11 +126,11 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
   const add = () =>
     run(
       async () => {
-        await browserApi(`/customise/scopes/${scope}/rules`, { method: "POST", body: { name: draft.name.trim(), trigger: draft.trigger, actions: [{ action: draft.action, params: {} }], enabled: true } });
+        await browserApi(`/customise/scopes/${scope}/rules`, { method: "POST", body: { name: draft.name.trim(), trigger: draft.trigger, actions: [{ action: draft.action, params: draft.params }], enabled: true } });
         setOpen(false);
-        setDraft({ ...draft, name: "" });
+        setDraft(start);
       },
-      { done: t("admin.rules.added") },
+      { done: t("admin.rules.added"), otherwise: t("admin.rules.failed") },
     );
 
   return (
@@ -123,12 +139,12 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
         title={t("admin.page.rules")}
         lead={t("admin.page.rules.lead")}
         actions={
-          <Button variant="filled" icon="add" disabled={!vocabulary.actions.length} onClick={() => setOpen(true)}>
+          <Button variant="filled" icon="add" disabled={!triggers.length} onClick={() => setOpen(true)}>
             {t("admin.rules.add")}
           </Button>
         }
       />
-      {!vocabulary.actions.length ? (
+      {!triggers.length ? (
         <Typography color="text.secondary" sx={{ p: 2, border: 1, borderStyle: "dashed", borderColor: "divider", borderRadius: "var(--k-shape-large)" }}>
           {t("admin.rules.no.actions")}
         </Typography>
@@ -164,10 +180,11 @@ export function RulesEditor({ scope, rules, vocabulary }: { readonly scope: stri
           <Typography color="text.secondary">{t("admin.rules.none")}</Typography>
         )}
       </SectionCard>
-      <FormDialog open={open} title={t("admin.rules.add")} submit={t("admin.rules.add")} icon="add" busy={busy} ready={Boolean(draft.name.trim() && draft.trigger && draft.action)} onSubmit={() => void add()} onClose={() => setOpen(false)}>
+      <FormDialog open={open} title={t("admin.rules.add")} submit={t("admin.rules.add")} icon="add" busy={busy} ready={Boolean(draft.name.trim() && draft.trigger && chosen && complete(chosen.params, draft.params))} onSubmit={() => void add()} onClose={() => setOpen(false)}>
         <TextField label={t("admin.rules.name")} required autoFocus value={draft.name} error={problems["name"]} onChange={(event) => (forget("name"), setDraft({ ...draft, name: event.target.value }))} />
-        <SelectField label={t("admin.rules.trigger")} value={draft.trigger} onChange={(trigger) => setDraft({ ...draft, trigger })} options={vocabulary.triggers.map((tr) => ({ value: tr.code, label: tr.summary }))} />
-        <SelectField label={t("admin.rules.action")} value={draft.action} onChange={(action) => setDraft({ ...draft, action })} options={vocabulary.actions.map((a) => ({ value: a.code, label: a.summary }))} />
+        <SelectField label={t("admin.rules.trigger")} value={draft.trigger} error={problems["trigger"]} searchPlaceholder={t("select.search")} noMatch={t("select.nomatch")} onChange={chooseTrigger} options={triggers.map((tr) => ({ value: tr.code, label: summary(tr.code) }))} />
+        <SelectField label={t("admin.rules.action")} value={draft.action} onChange={(action) => setDraft({ ...draft, action, params: {} })} options={actionsOf(draft.trigger).map((a) => ({ value: a.code, label: or(`${a.code}.action`, a.summary) }))} />
+        {chosen ? <RuleParameters key={chosen.code} campus={scope} action={chosen.code} declared={chosen.params} values={draft.params} problem={(key) => problems[`actions[0].params.${key}`]} onChange={(params) => (forget(), setDraft({ ...draft, params }))} /> : null}
       </FormDialog>
       <Dialog open={asked !== null} onClose={() => setAsked(null)} fullWidth maxWidth="sm">
         <DialogTitle>{t("admin.rules.runs.of", { name: asked?.name ?? "" })}</DialogTitle>

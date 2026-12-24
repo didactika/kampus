@@ -48,10 +48,13 @@ pub mod service;
 pub mod settings;
 pub mod support;
 
+use std::sync::Arc;
+
 use kampus_access::Access;
 use kampus_activities::Activities;
 use kampus_courses::Courses;
 use kampus_db::Database;
+use kampus_users::Users;
 
 pub use model::{
     Band, Category, CategoryFields, CategoryId, Display, DisplayKind, Entry, EntryId, Export, ExportId,
@@ -76,6 +79,8 @@ pub struct Records {
     courses: Courses,
     /// Activities, for the course of a course module.
     activities: Activities,
+    /// Users, for the names of the people in a report.
+    users: Arc<Users>,
 }
 
 impl std::fmt::Debug for Records {
@@ -89,12 +94,13 @@ impl std::fmt::Debug for Records {
 impl Records {
     /// The records of an installation.
     #[must_use]
-    pub const fn new(db: Database, access: Access, courses: Courses, activities: Activities) -> Self {
+    pub fn new(db: Database, access: Access, courses: Courses, activities: Activities, users: Users) -> Self {
         Self {
             db,
             access,
             courses,
             activities,
+            users: Arc::new(users),
         }
     }
 

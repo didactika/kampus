@@ -15,7 +15,7 @@ PostgreSQL schema `enrol`, owned by `kampus-enrol`, following DEC-014, DEC-021, 
 
 | Table | Columns | Constraints and indexes |
 | --- | --- | --- |
-| `instance` | `id`, `course_id` FK → `courses.course` (`CASCADE`), `method_code` (`manual`, `self`, `system_group` or a plugin's code), `name`, `role_id` FK → `access.role` (`RESTRICT`), `enabled`, `open_from`, `open_until`, `default_days`, `capacity`, `requires_approval`, `expiry_action`, `version` | `UNIQUE` (`course_id`, lower(`name`)); `CHECK` `open_until` > `open_from`; `CHECK` `capacity` and `default_days` > 0; `CHECK` `expiry_action` in (`suspend`, `remove`, `keep_without_role`); `method_code` a lower-case code. An instance limited to a section (`section_id`) arrives with access conditions (T-C.08) |
+| `instance` | `id`, `course_id` FK → `courses.course` (`CASCADE`), `method_code` (`manual`, `self`, `system_group`, `guest` or a plugin's code), `name`, `role_id` FK → `access.role` (`RESTRICT`), `enabled`, `open_from`, `open_until`, `default_days`, `capacity`, `requires_approval`, `expiry_action`, `version` | `UNIQUE` (`course_id`, lower(`name`)); `CHECK` `open_until` > `open_from`; `CHECK` `capacity` and `default_days` > 0; `CHECK` `expiry_action` in (`suspend`, `remove`, `keep_without_role`); `method_code` a lower-case code. An instance limited to a section (`section_id`) arrives with access conditions (T-C.08) |
 | `instance_setting` | `instance_id` PK FK (`CASCADE`), `values` jsonb validated by the method's declared schema | Only for settings a method declares; arrives with the first method plugin that declares settings |
 | `self_key` | `id`, `instance_id` FK (`CASCADE`), `group_id` FK → `courses.group` (`CASCADE`, nullable), `hash` (Argon2id, as passwords) | `UNIQUE` (`instance_id`, `group_id`) `NULLS NOT DISTINCT` (RN-064) |
 | `linked_group` | `instance_id` PK FK (`CASCADE`), `system_group_id` FK → `users.system_group` (`CASCADE`) | One source per instance (RN-067) |
@@ -34,7 +34,7 @@ One query answers "is this person an active participant of this course": an `EXI
 
 ## One transaction per enrolment
 
-An enrolment, the grant of its role, the groups it gives and its event are written in one transaction, under the lock of its instance. Expiry and the synchronisation of a system group take one person at a time in a transaction of their own, check again under the lock and go on past one that fails. Disabling an instance takes back the roles of its enrolments and enabling it gives them again, without changing the enrolments.
+An enrolment, the grant of its role, the groups it gives and its event are written in one transaction, under the lock of its instance. Expiry and the synchronisation of a system group take one person at a time in a transaction of their own, check again under the lock and go on past one that fails. An instance that follows a group is brought in step by a job queued in the transaction that adds it or changes it while enabled, by the event of a change in the group, and by a run every fifteen minutes for what those missed. Disabling an instance takes back the roles of its enrolments and enabling it gives them again, without changing the enrolments.
 
 The enrolments of a course are listed a page at a time, ordered by the names their people show and found by words of those names, ignoring case and accents.
 

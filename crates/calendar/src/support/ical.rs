@@ -276,6 +276,21 @@ impl Reading {
     }
 }
 
+/// Whether a text is a whole calendar, from its first line to its last: not a page that says something else, nor one cut
+/// halfway.
+#[must_use]
+pub fn is_calendar(text: &str) -> bool {
+    let mut written = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    let first = written.next();
+    let last = written.next_back();
+    first.is_some_and(|line| line.eq_ignore_ascii_case("BEGIN:VCALENDAR"))
+        && last.is_some_and(|line| line.eq_ignore_ascii_case("END:VCALENDAR"))
+}
+
 /// Reads the events of a calendar, at most [`MAX_EVENTS`].
 #[must_use]
 pub fn read(text: &str) -> Vec<Event> {

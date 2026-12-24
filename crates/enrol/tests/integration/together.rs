@@ -254,7 +254,11 @@ async fn enrolments_that_ended_are_removed_with_their_outcome_and_the_rest_stay(
         .unwrap();
     assert_eq!(w.enrol.run_expiry().await.unwrap().removed, 2);
     assert_eq!(w.enrol.run_expiry().await.unwrap().removed, 0);
-    let left = w.enrol.participants(&w.admin, w.course.id, false).await.unwrap();
+    let left = w
+        .enrol
+        .participants(&w.admin, w.course.id, false, 500, None)
+        .await
+        .unwrap();
     assert_eq!(left.len(), 1);
     let outcomes: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "select count(*) from {}.\"expiry_outcome\" where action = 'remove'",
@@ -355,7 +359,7 @@ async fn the_people_of_a_course_are_read_by_name_a_page_at_a_time() {
     let read = async |search: Option<&str>, after: Option<String>| {
         let page = PageRequest::new(Some(2), after.as_deref()).unwrap();
         w.enrol
-            .participants_page(&w.admin, w.course.id, true, search, &page)
+            .participants_page(&w.admin, w.course.id, None, search, &page)
             .await
             .unwrap()
     };
@@ -377,7 +381,7 @@ async fn the_people_of_a_course_are_read_by_name_a_page_at_a_time() {
     let page = PageRequest::default();
     let denied = w
         .enrol
-        .participants_page(&people[0], w.course.id, true, None, &page)
+        .participants_page(&people[0], w.course.id, None, None, &page)
         .await
         .unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::PermissionDenied);

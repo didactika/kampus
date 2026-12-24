@@ -41,8 +41,8 @@ use std::sync::Arc;
 use kampus_access::{Access, Actor, RoleId, ScopeId, ScopeKind};
 use kampus_common::{ErrorKind, Result, SystemClock, Timestamp};
 use kampus_courses::{
-    CampusMembers, CategoryFields, CourseFields, CourseState, Courses, GroupFields, GroupMode,
-    GroupVisibility, MemberOrigin, Place, SectionFields, Visibility,
+    CampusMembers, CategoryFields, CourseFields, CourseId, CourseState, Courses, Entrance, GroupFields,
+    GroupMode, GroupVisibility, MemberOrigin, Place, SectionFields, Visibility,
 };
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_identity::{AccountId, FixedPolicies, Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
@@ -199,6 +199,14 @@ impl World {
         };
         self.identity.accept_invitation(&token, PASSWORD).await.unwrap();
         Actor::Principal(id)
+    }
+
+    /// Publishes a course.
+    async fn open(&self, course: CourseId) {
+        self.courses
+            .transition_course(&self.admin, course, CourseState::Published, None)
+            .await
+            .unwrap();
     }
 
     /// Gives a person a role of the campus in a scope.
@@ -533,6 +541,8 @@ async fn hiding_a_category_hides_what_is_in_it_and_showing_it_restores_everythin
         )
         .await
         .unwrap();
+    w.open(physics.id).await;
+    w.open(hidden_course.id).await;
     let learner = w.person("lea@example.org").await;
     let seen: Vec<_> = c
         .courses(&learner, science.id)
@@ -733,6 +743,10 @@ async fn groups_have_unique_names_and_each_origin_removes_only_its_memberships()
     let Actor::Principal(bea_id) = bea else {
         unreachable!()
     };
+    w.open(physics.id).await;
+    for learner in [&ana, &bea] {
+        w.grant("learner", physics.scope, learner).await;
+    }
     c.add_member(&w.admin, secret.id, ana_id).await.unwrap();
     c.add_member(&w.admin, secret.id, bea_id).await.unwrap();
     let seen = c.members(&ana, secret.id).await.unwrap();
@@ -835,6 +849,8 @@ async fn a_hidden_section_hides_the_sections_inside_it() {
         .unwrap();
     assert_eq!(hidden.version, unit.version + 1);
     let learner = w.person("lea@example.org").await;
+    w.open(physics.id).await;
+    w.grant("learner", physics.scope, &learner).await;
     assert_eq!(
         c.sections(&learner, physics.id).await.unwrap().len(),
         1,
@@ -1196,5 +1212,231 @@ async fn the_groups_of_a_hidden_course_are_told_only_to_who_sees_it() {
     assert_eq!(error(c.groups(&visitor, physics.id).await).0, ErrorKind::NotFound);
     assert_eq!(error(c.members(&visitor, red.id).await).0, ErrorKind::NotFound);
     assert_eq!(c.groups(&w.admin, physics.id).await.unwrap().len(), 1);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn seeing_a_course_is_not_entering_it_and_a_role_in_a_section_enters_only_there() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let first = c.sections(&w.admin, physics.id).await.unwrap().remove(0);
+    let second = c
+        .add_section(&w.admin, physics.id, None, section("Unit 2"), Place::Last)
+        .await
+        .unwrap();
+    let ana = w.person("ana@example.org").await;
+    let bea = w.person("bea@example.org").await;
+    let leo = w.person("leo@example.org").await;
+    w.grant("learner", physics.scope, &bea).await;
+    w.grant("section_leader", second.scope, &leo).await;
+    for person in [&ana, &bea, &leo] {
+        assert!(
+            !c.sees(person, physics.scope).await.unwrap(),
+            "a draft is not seen"
+        );
+        assert_eq!(c.entrance(person, physics.scope).await.unwrap(), None);
+    }
+
+    w.open(physics.id).await;
+    assert!(
+        c.sees(&ana, physics.scope).await.unwrap(),
+        "its card is for everyone"
+    );
+    assert_eq!(c.entrance(&ana, physics.scope).await.unwrap(), None);
+    assert_eq!(
+        error(c.sections(&ana, physics.id).await).1,
+        "courses.course_not_found"
+    );
+    assert_eq!(
+        c.entrance(&ana, science.scope).await.unwrap(),
+        Some(Entrance::Member),
+        "a category is no course: whoever sees it is in"
+    );
+    let every = [physics.scope, first.scope, second.scope];
+    assert_eq!(c.entered_among(&bea, &every).await.unwrap().len(), 3);
+    assert_eq!(
+        c.entered_among(&leo, &every).await.unwrap(),
+        [physics.scope, second.scope].into(),
+        "the leader of a section enters the course and that section"
+    );
+    let theirs = c.sections(&leo, physics.id).await.unwrap();
+    assert_eq!(theirs.iter().map(|s| s.id).collect::<Vec<_>>(), [second.id]);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn of_two_people_who_reorder_at_once_the_second_is_asked_to_look_again() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    c.create_category(&w.admin, w.campus, None, category("Arts"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let unit = c
+        .add_section(&w.admin, physics.id, None, section("Unit"), Place::Last)
+        .await
+        .unwrap();
+    let read = Some(unit.version);
+    c.move_section(&w.admin, unit.id, None, Place::First, read)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(c.move_section(&w.admin, unit.id, None, Place::Last, read).await),
+        (
+            ErrorKind::PreconditionFailed,
+            "courses.section_changed".to_owned()
+        )
+    );
+    assert_eq!(
+        c.sections(&w.admin, physics.id).await.unwrap()[0].id,
+        unit.id,
+        "the order of the first stays"
+    );
+    let read = Some(science.version);
+    c.move_category(&w.admin, science.id, None, Place::Last, read)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(
+            c.move_category(&w.admin, science.id, None, Place::First, read)
+                .await
+        ),
+        (
+            ErrorKind::PreconditionFailed,
+            "courses.category_changed".to_owned()
+        )
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn sections_and_groups_stay_within_their_course() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let optics = c
+        .create_course(&w.admin, science.id, course("OPT101"), Place::Last)
+        .await
+        .unwrap();
+    let elsewhere = c.sections(&w.admin, optics.id).await.unwrap().remove(0);
+    let here = c.sections(&w.admin, physics.id).await.unwrap().remove(0);
+    assert_eq!(
+        error(
+            c.move_section(&w.admin, here.id, Some(elsewhere.id), Place::Last, None)
+                .await
+        )
+        .1,
+        "courses.section_parent_invalid"
+    );
+    let of_another = GroupFields {
+        section: Some(elsewhere.id),
+        ..group("Lab", GroupVisibility::Everyone)
+    };
+    assert_eq!(
+        error(c.create_group(&w.admin, physics.id, of_another).await).1,
+        "courses.group_section_invalid"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn only_a_group_its_members_see_each_other_in_separates_the_people_of_a_course() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    for (name, visibility, allowed) in [
+        ("Open", GroupVisibility::Everyone, true),
+        ("Members", GroupVisibility::Members, true),
+        ("Own", GroupVisibility::OwnOnly, false),
+        ("Hidden", GroupVisibility::Nobody, false),
+    ] {
+        let created = c
+            .create_group(&w.admin, physics.id, group(name, visibility))
+            .await
+            .unwrap();
+        let checked = Courses::check_group_mode_group(&created);
+        assert_eq!(checked.is_ok(), allowed, "{name}");
+        if let Err(refused) = checked {
+            assert_eq!(refused.code(), "courses.group_mode_group_invalid");
+        }
+    }
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_takes_the_presentation_set_nearest_to_it_and_the_standard_one_without_any() {
+    let w = world().await;
+    let c = &w.courses;
+    let science = c
+        .create_category(&w.admin, w.campus, None, category("Science"), Place::Last)
+        .await
+        .unwrap();
+    let physics = c
+        .create_course(&w.admin, science.id, course("PHY101"), Place::Last)
+        .await
+        .unwrap();
+    let standard = c.outline(physics.scope).await.unwrap();
+    let settings = kampus_settings::Settings::new(w.db.clone(), w.access.clone());
+    let sections = c.sections(&w.admin, physics.id).await.unwrap();
+    for (scope, value) in [
+        (w.campus, "outline_tabs"),
+        (science.scope, "outline_cards"),
+        (physics.scope, "outline_weeks"),
+    ] {
+        settings
+            .set(
+                &w.admin,
+                "courses.outline",
+                scope,
+                serde_json::json!(value),
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(c.outline(physics.scope).await.unwrap(), value);
+    }
+    for (scope, value) in [
+        (physics.scope, "outline_cards".to_owned()),
+        (science.scope, "outline_tabs".to_owned()),
+        (w.campus, standard),
+    ] {
+        settings.unset(&w.admin, "courses.outline", scope).await.unwrap();
+        assert_eq!(c.outline(physics.scope).await.unwrap(), value);
+    }
+    assert_eq!(
+        c.sections(&w.admin, physics.id).await.unwrap(),
+        sections,
+        "the content is the same however it is presented"
+    );
     w.drop().await;
 }

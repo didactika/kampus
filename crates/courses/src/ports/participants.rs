@@ -35,7 +35,7 @@
 //! Who takes part in a course, which enrolment knows: only participants may be members of its groups, and
 //! a published course with participants cannot go back to draft.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use kampus_access::PrincipalId;
@@ -58,6 +58,16 @@ pub trait Participants: Send + Sync {
         account: PrincipalId,
     ) -> Result<bool> {
         self.takes_part(course, account).await
+    }
+
+    /// The courses, among those given, open to guests now, read on a connection the caller holds; none for a port that
+    /// knows no guests.
+    async fn open_to_guests_in(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        _courses: &[CourseId],
+    ) -> Result<BTreeSet<CourseId>> {
+        Ok(BTreeSet::new())
     }
 
     /// Whether anyone takes part in the course.

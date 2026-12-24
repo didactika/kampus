@@ -323,7 +323,9 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Option<Conditions>> {
         let (scope, _) = self.restricted(target).await?;
-        self.access.require(actor, CONDITIONS_MANAGE, scope).await?;
+        self.access
+            .require_while_frozen(actor, CONDITIONS_MANAGE, scope)
+            .await?;
         self.stored_conditions(target, services).await
     }
 
@@ -571,8 +573,24 @@ impl Activities {
         self.as_available(actor, modules, services).await
     }
 
+    /// The course modules of a course the actor sees, section by section in the order of the course, each as
+    /// [`Activities::available_modules`] gives it, in a number of queries that does not grow with its sections.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for a course the actor does not enter.
+    pub async fn available_course_modules(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        services: &ServiceContext,
+    ) -> Result<Vec<Module>> {
+        let modules = self.course_modules(actor, course).await?;
+        self.as_available(actor, modules, services).await
+    }
+
     /// A course module the actor sees with whether they may open it: without its settings when they may not,
-    /// and not found when its conditions hide it.
+    /// and not found when its conditions hide it. Its rich text is sanitised again as it is given.
     ///
     /// # Errors
     ///
@@ -584,10 +602,20 @@ impl Activities {
         services: &ServiceContext,
     ) -> Result<Module> {
         let module = self.module(actor, id).await?;
-        self.as_available(actor, vec![module], services)
+        let mut module = self
+            .as_available(actor, vec![module], services)
             .await?
             .pop()
-            .ok_or_else(|| Error::not_found("activities.module_not_found"))
+            .ok_or_else(|| Error::not_found("activities.module_not_found"))?;
+        let declared = self
+            .modules
+            .iter()
+            .flat_map(|m| m.activity_types.iter())
+            .find(|t| t.code == module.type_code);
+        if let Some(declared) = declared {
+            super::module::sanitise(declared, &mut module.settings);
+        }
+        Ok(module)
     }
 
     /// Course modules as the actor may have them.

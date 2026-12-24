@@ -97,7 +97,7 @@ async fn listed(site: &Site, who: &str, section: &str) -> Vec<(String, bool)> {
 /// A course with an enrolled learner and its first section: the course, the learner id, the learner session
 /// and the section.
 async fn course_with_learner(site: &Site, admin: &str) -> (String, String, String, String) {
-    let (_, course) = site.course(admin).await;
+    let (_, course) = site.open_course(admin).await;
     let (lea_id, lea) = site.learner(admin, "lea@example.org").await;
     let instance = site
         .call(

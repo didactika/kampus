@@ -126,7 +126,7 @@ impl Progress {
         account: PrincipalId,
     ) -> Result<Vec<ActivityState>> {
         let found = self.courses.course(course).await?;
-        if !self.courses.sees(actor, found.scope).await? {
+        if !self.courses.enters(actor, found.scope).await? {
             return Err(Error::not_found("courses.course_not_found"));
         }
         self.require_viewing(actor, found.scope, account).await?;

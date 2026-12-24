@@ -37,19 +37,16 @@
 //! the role a criterion names approves.
 
 use axum::http::{Method, StatusCode};
-use kampus_events::{Dispatcher, Events};
 use kampus_progress::Progress;
-use kampus_server::wiring::registry::MODULES;
 use serde_json::{Value, json};
 
 use crate::site::{Site, site};
 
 /// Delivers the events to their listeners, then runs the queue of course progress until both are empty.
-async fn run_queue(site: &Site) {
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
+pub(crate) async fn run_queue(site: &Site) {
     let progress = site.context.service::<Progress>().unwrap();
     loop {
-        while dispatcher.run_once().await.unwrap() {}
+        site.deliver_events().await;
         if progress.recalculate_courses().await.unwrap() == 0 {
             break;
         }
@@ -76,7 +73,7 @@ async fn mine(site: &Site, who: &str, course: &str) -> Value {
 async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stops_holding() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (lea_id, lea) = site.learner(&admin, "lea@example.org").await;
     let instance = site
         .call(
@@ -228,8 +225,7 @@ async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stop
     let done = mine(&site, &lea, &course).await;
     assert_eq!(done["state"], "completed", "{done}");
     assert!(done["completed_at"].is_string());
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
-    while dispatcher.run_once().await.unwrap() {}
+    site.deliver_events().await;
     let inbox = site
         .call(Method::GET, "/api/v1/notify/inbox", Some(&lea), &[], None)
         .await;
@@ -482,7 +478,7 @@ async fn self_instance(site: &Site, admin: &str, course: &str) -> String {
 async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (category, first) = site.course(&admin).await;
+    let (category, first) = site.open_course(&admin).await;
     let second = site
         .call(
             Method::POST,
@@ -493,6 +489,7 @@ async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires(
         )
         .await;
     let second = second.body["id"].as_str().unwrap().to_owned();
+    site.publish(&admin, &second).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
 
     let set = site
@@ -580,7 +577,7 @@ async fn a_learner_enrols_in_a_course_only_after_completing_the_one_it_requires(
 async fn a_course_can_keep_its_people_from_being_told_about_their_progress() {
     let site = site().await;
     let admin = site.session("admin").await;
-    let (_, course) = site.course(&admin).await;
+    let (_, course) = site.open_course(&admin).await;
     let (_, lea) = site.learner(&admin, "lea@example.org").await;
     let join = format!(
         "/api/v1/enrol/enrolment-instances/{}/self",
@@ -625,8 +622,7 @@ async fn a_course_can_keep_its_people_from_being_told_about_their_progress() {
         .unwrap();
     run_queue(&site).await;
     assert_eq!(mine(&site, &lea, &course).await["state"], "completed");
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
-    while dispatcher.run_once().await.unwrap() {}
+    site.deliver_events().await;
     let inbox = site
         .call(Method::GET, "/api/v1/notify/inbox", Some(&lea), &[], None)
         .await;

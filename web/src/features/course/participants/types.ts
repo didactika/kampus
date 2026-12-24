@@ -35,6 +35,10 @@
 
 /** The participants of a course as their pages read them: enrolments with names, instances, requests, groups and sets. */
 
+import type { Schema } from "@kampus/sdk";
+
+import { listAddress, type PageAddress } from "../../lists/pages";
+
 /** An enrolment with the name its person shows. */
 export interface ParticipantView {
   readonly id: string;
@@ -47,11 +51,17 @@ export interface ParticipantView {
   readonly version: number;
 }
 
+/** What may happen to an enrolment when its time ends, in the order it is offered. */
+export const EXPIRY_ACTIONS = ["suspend", "keep_without_role", "remove"] as const;
+
+/** What happens to an enrolment when its time ends. */
+export type ExpiryAction = (typeof EXPIRY_ACTIONS)[number];
+
 /** A way into the course. */
 export interface InstanceView {
   readonly id: string;
   readonly name: string;
-  readonly method: "manual" | "self" | "system_group";
+  readonly method: "manual" | "self" | "system_group" | "guest";
   readonly role: string;
   readonly enabled: boolean;
   readonly capacity: number | null;
@@ -60,9 +70,34 @@ export interface InstanceView {
   readonly open_from: string | null;
   readonly open_until: string | null;
   readonly default_days: number | null;
-  readonly expiry_action: string;
+  readonly expiry_action: ExpiryAction;
   readonly source: string | null;
+  /** How many enrolments came in by it. */
+  readonly enrolments: number;
   readonly version: number;
+}
+
+/** A page of the participants of a course. */
+export interface PeoplePage {
+  readonly items: readonly ParticipantView[];
+  readonly next: string | null;
+  /** How many enrolments the search finds. */
+  readonly total: number;
+  /** How many people the course has, whatever is searched. */
+  readonly people: number;
+}
+
+/** What the list of participants shows when nobody asks anything. */
+export const EVERYONE = { q: "", status: "all" } as const;
+
+/** Where the pages of the participants of a course are read. */
+export function peopleAddress(course: string, { q, status }: Readonly<Record<keyof typeof EVERYONE, string>>): PageAddress {
+  return listAddress(`/enrol/courses/${course}/people`, { search: q, status: status === EVERYONE.status ? undefined : status });
+}
+
+/** Each person once, however many enrolments they have. */
+export function once(items: readonly ParticipantView[]): ParticipantView[] {
+  return [...new Map(items.map((item) => [item.account, item])).values()];
 }
 
 /** A request to join the course. */
@@ -81,7 +116,7 @@ export interface GroupView {
   readonly id: string;
   readonly name: string;
   readonly code: string | null;
-  readonly members: readonly { readonly account: string; readonly origin: string }[];
+  readonly members: readonly { readonly account: string; readonly name: string; readonly origin: Schema<"MemberOrigin"> }[];
 }
 
 /** A set of groups of the course. */

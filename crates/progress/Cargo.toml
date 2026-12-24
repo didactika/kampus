@@ -60,6 +60,7 @@ kampus-enrol = { path = "../enrol" }
 async-trait.workspace = true
 kampus-settings = { path = "../settings" }
 kampus-tasks = { path = "../tasks" }
+kampus-users = { path = "../users" }
 axum.workspace = true
 rust_decimal.workspace = true
 schemars.workspace = true
@@ -70,7 +71,6 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kampus-users = { path = "../users" }
 kampus-customise = { path = "../customise" }
 kampus-files = { path = "../files" }
 kampus-storage.workspace = true

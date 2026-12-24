@@ -55,6 +55,7 @@ pub use model::{
     SystemGroup,
 };
 pub use module::MODULE;
+pub use service::listing::{Line, NamedLine, NamedPage};
 pub use service::role::RoleMember;
 
 /// The users service.

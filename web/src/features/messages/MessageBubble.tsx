@@ -47,6 +47,7 @@ import { Button, Icon } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { useI18n } from "../../i18n/I18nProvider";
+import { signedUrl } from "../files/signed-url";
 import { RichText } from "../editor/RichText";
 import { useAction } from "../shell/useAction";
 import { useRead } from "../shell/useRead";
@@ -82,8 +83,7 @@ function Attached({ file }: { readonly file: string }) {
   const { data: name } = useRead(file, nameOfFile);
   const open = () =>
     run(async () => {
-      const signed = await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" });
-      window.open(signed.url, "_blank", "noopener");
+      window.open(await signedUrl(file), "_blank", "noopener");
     });
   return (
     <Button variant="outlined" size="small" icon="download" busy={busy} onClick={() => void open()} sx={{ maxInlineSize: "100%", bgcolor: "background.paper" }}>

@@ -43,7 +43,7 @@ use kampus_common::{Error, ErrorKind, FieldError, Result, Timestamp};
 use kampus_courses::support::sort_key;
 use kampus_courses::{CourseId, Place, Section, SectionId};
 use kampus_db::references::ExternalReference;
-use kampus_module::ActivityTypeDeclaration;
+use kampus_module::{ActivityTypeDeclaration, ValueKind};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
@@ -64,7 +64,7 @@ fn checked_title(title: &str, problems: &mut Vec<FieldError>) -> String {
 }
 
 /// The settings of a course module: only the ones its type declares, each of its kind, with the defaults
-/// of those left out.
+/// of those left out and its rich text sanitised.
 fn checked_settings(
     declared: &ActivityTypeDeclaration,
     given: BTreeMap<String, Value>,
@@ -86,7 +86,19 @@ fn checked_settings(
             .entry(setting.key.to_owned())
             .or_insert_with(|| setting.kind.default_value());
     }
+    sanitise(declared, &mut settings);
     settings
+}
+
+/// Sanitises the rich text among the settings of a type.
+pub(super) fn sanitise(declared: &ActivityTypeDeclaration, settings: &mut BTreeMap<String, Value>) {
+    for setting in declared.settings {
+        if let (ValueKind::RichText { .. }, Some(Value::String(html))) =
+            (setting.kind, settings.get_mut(setting.key))
+        {
+            *html = kampus_common::text::sanitise_rich(html);
+        }
+    }
 }
 
 /// The error of a change made on another version than the stored one.
@@ -118,7 +130,7 @@ impl Activities {
     /// `not_found` for an unknown section or one the actor does not see.
     pub async fn modules(&self, actor: &Actor, section: SectionId) -> Result<Vec<Module>> {
         let section = self.courses.section(section).await?;
-        if !self.courses.sees(actor, section.scope).await? {
+        if !self.courses.enters(actor, section.scope).await? {
             return Err(Error::not_found("courses.section_not_found"));
         }
         self.modules_among(actor, &[section], false).await
@@ -563,7 +575,9 @@ impl Activities {
     /// `not_found` for an unknown course, `permission_denied` without the permission.
     pub async fn bin(&self, actor: &Actor, course: CourseId) -> Result<Vec<BinItem>> {
         let course = self.courses.course(course).await?;
-        self.access.require(actor, MODULE_MANAGE, course.scope).await?;
+        self.access
+            .require_while_frozen(actor, MODULE_MANAGE, course.scope)
+            .await?;
         let rows = sqlx::query(sql(format!(
             "select m.id, m.title, m.type_code, b.deleted_at, b.expires_at, b.error from {} b
              join {} m on m.id = b.course_module_id where b.course_id = $1 order by b.deleted_at desc",

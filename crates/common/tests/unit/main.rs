@@ -44,6 +44,7 @@ mod adapter;
 mod clock;
 mod component;
 mod error;
+mod fold;
 mod id;
 mod net;
 mod page;

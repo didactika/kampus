@@ -49,6 +49,9 @@ export type GradeView = Schema<"Grade">;
 /** A row of the grader report. */
 export type ReportRow = Schema<"ReportRow">;
 
+/** A page of the grader report. */
+export type ReportPage = Schema<"Report">;
+
 /** An export of the grades of a course. */
 export type ExportView = Schema<"Export">;
 
@@ -63,7 +66,8 @@ export const METHODS = ["mean", "weighted_mean", "simple_weighted_mean", "natura
 
 /** The records in the order of the tree: each category's records, then its total, then the course total last. */
 export function ordered(records: readonly RecordView[], categories: readonly CategoryView[]): RecordView[] {
-  const byKey = (a: { readonly sort_key: string }, b: { readonly sort_key: string }) => a.sort_key.localeCompare(b.sort_key);
+  // Keys sort by the code of their characters, capitals first, and not as words of a language.
+  const byKey = (a: { readonly sort_key: string }, b: { readonly sort_key: string }) => (a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0);
   const out: RecordView[] = [];
   const walk = (category: string | null) => {
     for (const record of records.filter((r) => r.category === category && r.kind !== "category_total" && r.kind !== "course_total").sort(byKey)) out.push(record);

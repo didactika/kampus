@@ -44,6 +44,10 @@ pub use templates::TEMPLATES;
 pub const CATEGORY_MANAGE: &str = "courses.category.manage";
 /// Create courses in a category.
 pub const COURSE_CREATE: &str = "courses.course.create";
+/// Enter a course: read its sections, activities, files, groups and calendar.
+pub const COURSE_VIEW: &str = "courses.course.view";
+/// Enter as a guest, only to read, the courses that are open to guests.
+pub const GUEST_VIEW: &str = "courses.guest.view";
 /// Edit a course, publish it and take it back to draft.
 pub const COURSE_UPDATE: &str = "courses.course.update";
 /// Archive a course and bring it back.
@@ -72,6 +76,18 @@ pub const PERMISSIONS: &[PermissionDeclaration] = &[
         kind: PermissionKind::Write,
         risks: &[],
         lowest_kind: ScopeKind::Category,
+    },
+    PermissionDeclaration {
+        code: COURSE_VIEW,
+        kind: PermissionKind::Read,
+        risks: &[],
+        lowest_kind: ScopeKind::Section,
+    },
+    PermissionDeclaration {
+        code: GUEST_VIEW,
+        kind: PermissionKind::Read,
+        risks: &[],
+        lowest_kind: ScopeKind::Course,
     },
     PermissionDeclaration {
         code: COURSE_UPDATE,

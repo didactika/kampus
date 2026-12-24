@@ -161,7 +161,7 @@ impl Calendar {
     ///
     /// `permission_denied`.
     pub async fn subscriptions(&self, actor: &Actor, scope: ScopeId) -> Result<Vec<Subscription>> {
-        self.access.require(actor, MANAGE, scope).await?;
+        self.access.require_while_frozen(actor, MANAGE, scope).await?;
         let rows = sqlx::query(sql(format!(
             "select {COLUMNS} from {} where scope_id = $1 order by title, id",
             self.table("subscription")
@@ -258,7 +258,8 @@ impl Calendar {
         outcome
     }
 
-    /// Reads a calendar from its address: public addresses only, no redirects, at most a limit of bytes.
+    /// Reads a calendar from its address: public addresses only, no redirects, at most a limit of bytes. What is not a
+    /// whole calendar is not read as one without events, which would take away those there are.
     async fn fetch(&self, url: &str) -> Result<String> {
         let failed = |code: &str| Error::unavailable(format!("calendar.{code}"));
         let parsed = reqwest::Url::parse(url).map_err(|_| failed("subscription_unreadable"))?;
@@ -306,7 +307,10 @@ impl Calendar {
                 return Err(failed("subscription_too_large"));
             }
         }
-        String::from_utf8(body).map_err(|_| failed("subscription_unreadable"))
+        String::from_utf8(body)
+            .ok()
+            .filter(|text| ical::is_calendar(text))
+            .ok_or_else(|| failed("subscription_unreadable"))
     }
 
     /// Applies the events read to the stored ones, matched by UID, and publishes what changed.

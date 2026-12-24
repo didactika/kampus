@@ -48,6 +48,7 @@ import { Button, RowList, Row, SectionCard, StatusBadge } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { signedUrl } from "../../files/signed-url";
 import { useAction } from "../../shell/useAction";
 import { usePolling } from "../../shell/usePolling";
 import type { ExportView } from "./types";
@@ -70,8 +71,7 @@ export function ExportsPanel({ course, exports }: { readonly course: string; rea
 
   const download = (file: string) =>
     run(async () => {
-      const signed = await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" });
-      window.location.assign(signed.url);
+      window.location.assign(await signedUrl(file));
     });
 
   return (

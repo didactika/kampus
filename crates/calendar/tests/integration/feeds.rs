@@ -38,8 +38,9 @@
 use std::fmt::Write;
 use std::sync::{Arc, Mutex};
 
-use kampus_calendar::{EntryFields, ItemKind};
-use kampus_common::{ErrorKind, Timestamp};
+use kampus_access::Access;
+use kampus_calendar::{Calendar, EntryFields, ItemKind};
+use kampus_common::{ErrorKind, SystemClock, Timestamp};
 
 use crate::world::world;
 
@@ -217,6 +218,94 @@ async fn a_subscription_shows_the_events_of_another_calendar_and_follows_its_cha
             .unwrap()
             .len(),
         0
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_calendar_that_does_not_answer_says_why_and_its_events_stay() {
+    let w = world().await;
+    let scope = w.course.scope;
+    let (url, text) = serve().await;
+    *text.lock().unwrap() = calendar(&[("a", "Holiday", "20300102T090000Z")]);
+    let subscription = w
+        .calendar
+        .subscribe(&w.admin, scope, &url, "School", None)
+        .await
+        .unwrap();
+    w.calendar.refresh_now(&w.admin, subscription.id).await.unwrap();
+    let state = async || {
+        let kept = w.calendar.subscriptions(&w.admin, scope).await.unwrap().remove(0);
+        let seen = w
+            .calendar
+            .entries_for(
+                &w.lea,
+                Some(scope),
+                at("2029-12-01T00:00:00Z"),
+                at("2030-02-01T00:00:00Z"),
+            )
+            .await
+            .unwrap();
+        (kept.last_error, seen.len())
+    };
+    assert_eq!(state().await, (None, 1));
+
+    *text.lock().unwrap() = "<html><body>Back in five minutes</body></html>".to_owned();
+    let refused = w
+        .calendar
+        .refresh_now(&w.admin, subscription.id)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "calendar.subscription_unreadable");
+    assert_eq!(
+        state().await,
+        (Some("calendar.subscription_unreadable".to_owned()), 1),
+        "a page that is not a calendar takes nothing away"
+    );
+
+    *text.lock().unwrap() = calendar(&[]);
+    w.calendar.refresh_now(&w.admin, subscription.id).await.unwrap();
+    assert_eq!(state().await, (None, 0), "a calendar left empty is empty here");
+
+    let gone = w
+        .calendar
+        .subscribe(&w.admin, scope, "http://127.0.0.1:1/x.ics", "Gone", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.calendar
+            .refresh_now(&w.admin, gone.id)
+            .await
+            .unwrap_err()
+            .code(),
+        "calendar.subscription_unreachable"
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_calendar_of_the_network_of_the_server_is_not_read() {
+    let w = world().await;
+    let (url, text) = serve().await;
+    *text.lock().unwrap() = calendar(&[("a", "Inside", "20300102T090000Z")]);
+    let subscription = w
+        .calendar
+        .subscribe(&w.admin, w.course.scope, &url, "Inside", None)
+        .await
+        .unwrap();
+    let strict = Calendar::new(
+        w.db.clone(),
+        Access::new(w.db.clone(), Arc::new(SystemClock)),
+        w.courses.clone(),
+        w.activities.clone(),
+    );
+    let refused = strict.refresh_now(&w.admin, subscription.id).await.unwrap_err();
+    assert_eq!(refused.code(), "calendar.subscription_address_refused");
+    assert_eq!(
+        strict.subscriptions(&w.admin, w.course.scope).await.unwrap()[0]
+            .last_error
+            .as_deref(),
+        Some("calendar.subscription_address_refused")
     );
     w.drop().await;
 }

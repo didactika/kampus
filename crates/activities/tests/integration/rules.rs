@@ -46,8 +46,8 @@ use kampus_activities::{
 };
 use kampus_common::{AdapterSettings, ErrorKind, SystemClock};
 use kampus_courses::{
-    CampusMembers, CategoryFields, Course, CourseFields, Courses, GroupFields, GroupVisibility, Place,
-    Section, Visibility,
+    CampusMembers, CategoryFields, Course, CourseFields, CourseState, Courses, GroupFields, GroupVisibility,
+    Place, Section, Visibility,
 };
 use kampus_db::references::ExternalReference;
 use kampus_db::{Database, Prefix, Upgrader};
@@ -228,6 +228,10 @@ pub(crate) async fn world() -> World {
         )
         .await
         .unwrap();
+    let course = courses
+        .transition_course(&admin, course.id, CourseState::Published, None)
+        .await
+        .unwrap();
     let first = courses.sections(&admin, course.id).await.unwrap().remove(0);
     let second = courses
         .add_section(
@@ -241,6 +245,14 @@ pub(crate) async fn world() -> World {
             },
             Place::Last,
         )
+        .await
+        .unwrap();
+    let learner_role = {
+        let mut conn = db.pool().acquire().await.unwrap();
+        access.campus_role_in(&mut conn, campus, "learner").await.unwrap()
+    };
+    access
+        .grant_for_module("enrol", learner_role, course.scope, invited, None)
         .await
         .unwrap();
     let services = ServiceContext::default().with(activities.clone());
@@ -342,6 +354,7 @@ fn who(actor: &Actor) -> Option<uuid::Uuid> {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario told from start to end")]
 async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() {
     let w = world().await;
     let a = w.add_page(&w.first, "A").await;
@@ -389,6 +402,25 @@ async fn course_modules_are_added_in_order_with_the_settings_their_type_keeps() 
         empty.settings["content"],
         json!(""),
         "defaults fill what is left out"
+    );
+    let unsafe_page = w
+        .activities
+        .create_module(
+            &w.admin,
+            w.second.id,
+            "activities.page",
+            page(
+                "Unsafe",
+                "<p onclick=\"x()\">Read <strong>this</strong></p><script>x()</script>",
+            ),
+            Place::Last,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        unsafe_page.settings["content"],
+        json!("<p>Read <strong>this</strong></p>"),
+        "rich text is sanitised as it is stored"
     );
     let mut wrong = page("Wrong", "x");
     wrong.settings.insert("content".to_owned(), json!(5));
@@ -879,6 +911,55 @@ async fn a_section_is_listed_with_the_same_queries_however_many_course_modules_i
 }
 
 #[tokio::test]
+async fn the_course_modules_of_a_course_are_read_at_once_in_its_order() {
+    let w = world().await;
+    let list = async || {
+        let listed = w
+            .activities
+            .available_course_modules(&w.learner, w.course.id, &w.services);
+        let (listed, queries) = counted(listed).await;
+        (listed.unwrap(), queries)
+    };
+    let closed = json!({ "opens_at": "2090-01-01T00:00:00Z" });
+    let page = w.add_page(&w.first, "Closed").await;
+    w.activities
+        .set_conditions(
+            &w.admin,
+            Restricted::Module(page.id),
+            Some(when("activities.date", closed)),
+            &w.services,
+        )
+        .await
+        .unwrap();
+    let (_, few) = list().await;
+    let mut expected = vec!["Closed".to_owned()];
+    for n in 0..3 {
+        let fields = kampus_courses::SectionFields {
+            title: Some(format!("Week {n}")),
+            summary: None,
+            visibility: Visibility::Shown,
+        };
+        let section = w
+            .courses
+            .add_section(&w.admin, w.course.id, None, fields, Place::Last)
+            .await
+            .unwrap();
+        for name in ["Reading", "Exercise"] {
+            let title = format!("{name} {n}");
+            w.add_page(&section, &title).await;
+            expected.push(title);
+        }
+    }
+    let (listed, many) = list().await;
+    let titles: Vec<&str> = listed.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, expected);
+    assert!(!listed[0].available && listed[0].settings.is_empty());
+    assert!(listed[1].available && !listed[1].settings.is_empty());
+    assert_eq!(few, many, "more sections ask nothing more");
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_condition_that_lost_its_group_opens_nothing_even_where_it_is_denied() {
     let w = world().await;
     let page = w.add_page(&w.first, "For the others").await;
@@ -941,5 +1022,54 @@ async fn course_modules_added_at_the_same_moment_get_a_place_each() {
         added.await.unwrap().unwrap();
     }
     assert_eq!(w.titles(&w.admin, &w.first).await.len(), 5);
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn a_course_module_that_could_not_be_removed_says_why_and_is_tried_again() {
+    let w = world().await;
+    let page = w.add_page(&w.first, "Kept").await;
+    let other = w.add_page(&w.first, "Free").await;
+    for module in [page.id, other.id] {
+        w.activities.delete_module(&w.admin, module).await.unwrap();
+    }
+    let schema = w.db.prefix().schema("activities");
+    let run = async |statements: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statements))
+            .execute(w.db.pool())
+            .await
+            .unwrap();
+    };
+    run(format!(
+        "create table {schema}.holder (module uuid references {schema}.course_module (id));
+         insert into {schema}.holder values ('{}');
+         update {schema}.bin_item set expires_at = now() - interval '1 hour'",
+        page.id
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!(
+        (purged.removed, purged.failed),
+        (1, 1),
+        "the one that fails does not hold the other"
+    );
+    let bin = w.activities.bin(&w.admin, w.course.id).await.unwrap();
+    assert_eq!(bin.len(), 1);
+    assert_eq!(bin[0].module, page.id);
+    assert_eq!(bin[0].error.as_deref(), Some("db.foreign_key_violation"));
+    let restored = w.activities.restore_module(&w.admin, page.id).await.unwrap();
+    assert_eq!(w.titles(&w.admin, &w.first).await, ["Kept"]);
+    w.activities.delete_module(&w.admin, restored.id).await.unwrap();
+    assert_eq!(
+        w.activities.bin(&w.admin, w.course.id).await.unwrap()[0].error,
+        None,
+        "deleted again, it starts anew"
+    );
+    run(format!(
+        "drop table {schema}.holder; update {schema}.bin_item set expires_at = now() - interval '1 hour'"
+    ))
+    .await;
+    let purged = w.activities.purge().await.unwrap();
+    assert_eq!((purged.removed, purged.failed), (1, 0));
     w.drop().await;
 }

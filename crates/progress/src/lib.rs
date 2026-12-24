@@ -49,15 +49,18 @@ pub mod service;
 pub mod settings;
 pub mod support;
 
+use std::sync::Arc;
+
 use kampus_access::Access;
 use kampus_activities::Activities;
 use kampus_courses::Courses;
 use kampus_db::Database;
 use kampus_records::Records;
+use kampus_users::Users;
 
 pub use model::{
     Abilities, ActivityState, CourseCriteria, CourseProgress, Criterion, CriterionState, Exception,
-    ModuleRules, OwnMark, ProgressReport, ProgressRow, RuleKind, Source, State,
+    ModuleRules, OwnMark, ProgressReport, ProgressRow, ReportFilter, RuleKind, Source, State,
 };
 pub use module::MODULE;
 pub use service::prerequisite::{PrerequisiteGate, Prerequisites};
@@ -76,6 +79,8 @@ pub struct Progress {
     activities: Activities,
     /// Records, for the grades that some rules depend on.
     records: Records,
+    /// Users, for the names of the people in a report.
+    users: Arc<Users>,
     /// The modules of the build, whose activity types may declare rules of their own.
     modules: &'static [&'static kampus_module::Module],
 }
@@ -91,12 +96,13 @@ impl std::fmt::Debug for Progress {
 impl Progress {
     /// The progress of an installation.
     #[must_use]
-    pub const fn new(
+    pub fn new(
         db: Database,
         access: Access,
         courses: Courses,
         activities: Activities,
         records: Records,
+        users: Users,
     ) -> Self {
         Self {
             db,
@@ -104,6 +110,7 @@ impl Progress {
             courses,
             activities,
             records,
+            users: Arc::new(users),
             modules: &[],
         }
     }
