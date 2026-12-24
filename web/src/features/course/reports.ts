@@ -32,8 +32,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-"use client";
-
 /** What the reports of the people of a course are asked, in their addresses and to the API. */
 
 import { listAddress, type PageAddress } from "../lists/pages";

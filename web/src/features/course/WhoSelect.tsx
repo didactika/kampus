@@ -34,8 +34,6 @@
 
 "use client";
 
-"use client";
-
 /** Who a report of a course shows: those who take part, those who left, or everyone. */
 
 import { PillSelect } from "@kampus/ui";

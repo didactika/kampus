@@ -34,8 +34,6 @@
 
 "use client";
 
-"use client";
-
 /** Puts participants of a course in one of its groups: they are found by name, chosen one by one and added together. */
 
 import Checkbox from "@mui/material/Checkbox";
