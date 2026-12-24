@@ -382,7 +382,8 @@ fn shown(files: &mut Crate<'_>) {
                 &format!(
                     "use kampus_module::{more};\n\n/// The type of this plugin.\npub const ACTIVITY_TYPES: \
                      &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {{ code: crate::module::NAME, kind: \
-                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{}], settings: &[{fields}] }}];\n",
+                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{}], settings: &[{fields}], \
+                     ..ActivityTypeDeclaration::EMPTY }}];\n",
                     if shown.does { "Activity" } else { "Material" },
                     quoted(if shown.does { "assignment" } else { "article" }),
                     list(&shown.features)

@@ -24,4 +24,5 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     icon: "assignment",
     features: &["copy"],
     settings: &[],
+    ..ActivityTypeDeclaration::EMPTY
 }];
