@@ -283,7 +283,7 @@ test("the content of a course is edited where it is read: named in place, hidden
   await expect.poll(() => inside(two.id), SOON).toEqual(["Second", "Welcome"]);
 
   // The blocks around the content are arranged in the same mode, and the course is read again without it.
-  await expect(page.getByRole("toolbar", { name: t("editmode.label") })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: t("dashboard.tools") })).toBeVisible();
   await editMode(page).uncheck();
   await expect(list("Two")).toHaveCount(0);
 });
