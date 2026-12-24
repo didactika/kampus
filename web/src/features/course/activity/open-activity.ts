@@ -34,12 +34,17 @@
 
 /** What every page of an activity reads first, on the server: the activity as the person has it, and the pages of its own it offers them. */
 
+import { optional } from "../../../api/server";
+import type { Tree } from "../../../api/types";
 import { ACTIVITIES } from "../../../plugins/activities.generated";
 import type { ActivityPage, ActivityPlugin, ActivityProps } from "../../../host/activity";
 import { requestI18n } from "../../../i18n/server";
+import { abilitiesIn } from "../../session/abilities";
 import { signedInAccount } from "../../session/current-account";
+import { NO_RECORDS } from "../course-data";
 import { activityData, type ActivityData } from "./activity-data";
 import { MATERIALS } from "./materials";
+import { activityPlaces, type ActivityPlaces } from "./places";
 import { pagesOf } from "./render-activity";
 
 /** Every type of activity of the build, those of the core and those of its plugins. */
@@ -52,6 +57,8 @@ export interface OpenActivity {
   readonly props: ActivityProps;
   /** The pages of its own it offers the person; none until they may open it. */
   readonly pages: readonly ActivityPage[];
+  /** What the frame shows, with the tabs the person is offered. */
+  readonly frame: ActivityData["frame"] & { readonly places: ActivityPlaces };
 }
 
 /** `await openActivity(course, module)`: none when the person does not see it, or it is of another course. */
@@ -60,5 +67,16 @@ export async function openActivity(course: string, module: string): Promise<Open
   const data = await activityData(course, module, account.id, t);
   if (!data) return null;
   const props = { course: data.course, module: data.module, settings: data.module.settings, state: data.state, language };
-  return { data, props, pages: data.module.available ? await pagesOf(TYPES, props) : [] };
+  const [pages, can] = await Promise.all([data.module.available ? pagesOf(TYPES, props) : [], abilitiesIn(data.module.scope)]);
+  // Whether it is graded is asked only for whoever would read its grades.
+  const { records } = can.has("records.view_all") ? await optional<Tree>(`/records/courses/${course}/records`, NO_RECORDS) : NO_RECORDS;
+  const places = activityPlaces({
+    features: data.type?.features ?? [],
+    settings: data.module.settings as Readonly<Record<string, unknown>>,
+    can,
+    graded: records.some((record) => record.course_module === module),
+    pages: pages.map(({ code, label, icon }) => ({ code, label, icon })),
+    icon: data.frame.type.icon,
+  });
+  return { data, props, pages, frame: { ...data.frame, places } };
 }

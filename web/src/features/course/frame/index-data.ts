@@ -35,11 +35,14 @@
 /** What the index of a course tells: its sections and their activities, as the person has them. */
 
 import type { ActivityState, CourseModule, Section } from "../../../api/types";
+import { type ModuleType, typeIcon } from "../builder/types";
 
 /** An activity in the index. */
 export interface IndexedActivity {
   readonly id: string;
   readonly title: string;
+  /** The icon of its type. */
+  readonly icon: string;
   /** Whether the person may open it. */
   readonly available: boolean;
   /** Whether it is hidden from the participants. */
@@ -57,10 +60,11 @@ export interface IndexedSection {
   readonly activities: readonly IndexedActivity[];
 }
 
-/** `indexOf(sections, modules, progress, tracked)`: `modules` in the order of the sections, those out of the page of the course left out. */
-export function indexOf(sections: readonly Section[], modules: readonly (readonly CourseModule[])[], progress: readonly ActivityState[], tracked: readonly string[]): readonly IndexedSection[] {
+/** `indexOf(sections, modules, progress, tracked, types)`: `modules` in the order of the sections, those out of the page of the course left out. */
+export function indexOf(sections: readonly Section[], modules: readonly (readonly CourseModule[])[], progress: readonly ActivityState[], tracked: readonly string[], types: readonly ModuleType[]): readonly IndexedSection[] {
   const counts = new Set(tracked);
   const states = new Map(progress.map((one) => [one.course_module, one.state]));
+  const icons = new Map(types.map((type) => [type.code, typeIcon(type)]));
   const depths = new Map<string, number>();
   return sections.map((section, at) => {
     const depth = section.parent ? (depths.get(section.parent) ?? 0) + 1 : 0;
@@ -71,7 +75,7 @@ export function indexOf(sections: readonly Section[], modules: readonly (readonl
       depth,
       activities: (modules[at] ?? [])
         .filter((module) => module.on_course_page)
-        .map(({ id, title, available, visibility }) => ({ id, title, available, hidden: visibility.mode === "hidden", state: counts.has(id) ? (states.get(id) ?? "not_started") : null })),
+        .map(({ id, title, type, available, visibility }) => ({ id, title, icon: icons.get(type) ?? typeIcon(undefined), available, hidden: visibility.mode === "hidden", state: counts.has(id) ? (states.get(id) ?? "not_started") : null })),
     };
   });
 }
