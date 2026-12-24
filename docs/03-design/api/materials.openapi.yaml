@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Kampus materials API (design fragment)
+  version: 0.1.0
+  description: >-
+    The files of the folders of a course and how its links open (RN-245 to RN-250). A material is asked by its course
+    module; whoever does not see it, signed in or not, reads that it is not there, and whoever may not open it yet
+    is refused. Conventions of DEC-025 and DEC-026.
+paths:
+  /api/v1/activity_folder/folders/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'A folder as the caller finds it: its files and folders by path, whether it is offered whole and whether they may change it', responses: { '200': { description: Folder }, '403': { description: Not open to them yet }, '404': { description: No such folder } } }
+  /api/v1/activity_folder/folders/{id}/archive:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The whole folder in a ZIP file, written as it is sent (RN-248)', responses: { '200': { description: 'The file', content: { application/zip: {} } }, '404': { description: No such folder }, '409': { description: 'Not offered whole (activity_folder.archive_off), or larger than the campus sends at once (activity_folder.archive_too_large)' } } }
+  /api/v1/activity_folder/folders/{id}/entries:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: 'Add a file sent to `activity_folder.files`, numbered when its name is taken, or a folder', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { folder: { type: string, description: 'Where it goes; made when it is not there' }, name: { type: string }, file: { type: string, format: uuid } } } } } }, responses: { '201': { description: Entry }, '403': { description: Not allowed }, '404': { description: No such folder or file }, '409': { description: 'The folder is there (name_taken), it would go inside a file (not_a_folder) or there are 2,000 already (too_many)' }, '422': { description: 'A name no system keeps (path_invalid)' } } }
+  /api/v1/activity_folder/folders/{id}/entries/{entry}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: entry, in: path, required: true, schema: { type: string, format: uuid } }]
+    put: { summary: 'Give a file or a folder another path, with everything inside', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [path], properties: { path: { type: string } } } } } }, responses: { '204': { description: Moved }, '404': { description: No such entry }, '409': { description: The path is taken }, '422': { description: 'Not a path, or a folder inside itself (inside_itself)' } } }
+    delete: { summary: 'Delete a file, or a folder with everything inside', responses: { '204': { description: Deleted }, '404': { description: No such entry } } }
+  /api/v1/activity_link/links/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'A link as the caller finds it: its address, its site, how it opens and, for whoever builds the course, that its site is not allowed inside', responses: { '200': { description: Link }, '403': { description: Not open to them yet }, '404': { description: No such link } } }
+  /api/v1/activity_link/links/{id}/frame:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The page that shows the site inside that of the activity: its policy lets in that site alone, and only the campus may frame it (RN-250)', responses: { '200': { description: The page, content: { text/html: {} } }, '404': { description: 'No such link, or not shown inside (activity_link.not_inside)' } } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, description: The course module, schema: { type: string, format: uuid } }

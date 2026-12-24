@@ -70,7 +70,7 @@ async fn get_items(
     Extension(caller): Extension<Caller>,
     Query(asked): Query<messages::GetItems>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.service()?.get_items(&caller.actor, asked).await?).into_response())
+    Ok(Json(shared.service()?.get_items(&caller.actor, &asked).await?).into_response())
 }
 
 /// Lends something to a person.
@@ -79,5 +79,5 @@ async fn lend(
     Extension(caller): Extension<Caller>,
     Body(asked): Body<messages::Lend>,
 ) -> ApiResult<Response> {
-    Ok(Json(shared.service()?.lend(&caller.actor, asked).await?).into_response())
+    Ok(Json(shared.service()?.lend(&caller.actor, &asked).await?).into_response())
 }

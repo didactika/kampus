@@ -59,6 +59,7 @@ import type { ActivityState, CourseModule, Section } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { advanceOf } from "./advance";
 import { STATE_TONES, isDone } from "./activity-look";
+import { Content } from "../editor/Content";
 import { MarkDone } from "./MarkDone";
 
 /** The props of `CourseOutline`. */
@@ -72,6 +73,8 @@ export interface CourseOutlineProps {
   readonly marks?: readonly { readonly course_module: string; readonly marked: boolean }[];
   /** The icon of each type of activity, by its code. */
   readonly icons?: Readonly<Record<string, string>>;
+  /** The text of each activity that is shown here instead of having a page, by its identifier. */
+  readonly inline?: Readonly<Record<string, string>>;
   /** Whether every section starts folded. */
   readonly collapsed?: boolean;
 }
@@ -91,7 +94,7 @@ function Activity({ state, mark, module }: { readonly state: string | undefined;
 }
 
 /** `<CourseOutline sections={…} modules={…} progress={…} />` */
-export function CourseOutline({ sections, modules, progress, tracked, marks = [], icons = {}, collapsed = false }: CourseOutlineProps) {
+export function CourseOutline({ sections, modules, progress, tracked, marks = [], icons = {}, inline = {}, collapsed = false }: CourseOutlineProps) {
   const { t } = useI18n();
   const counts = new Set(tracked);
   const stateOf = new Map(progress.filter((p) => counts.has(p.course_module)).map((p) => [p.course_module, p.state as string]));
@@ -110,7 +113,7 @@ export function CourseOutline({ sections, modules, progress, tracked, marks = []
                     {section.title ?? t("course.untitled", { n: at + 1 })}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {t("course.section.count", { n: list.length })}
+                    {t("course.section.count", { n: list.filter((module) => inline[module.id] === undefined).length })}
                   </Typography>
                 </Box>
                 {total > 0 ? (
@@ -129,6 +132,20 @@ export function CourseOutline({ sections, modules, progress, tracked, marks = []
                 <List disablePadding>
                   {list.map((module) => {
                     const state = stateOf.get(module.id);
+                    const mark = marks.find((m) => m.course_module === module.id);
+                    const text = module.available ? inline[module.id] : undefined;
+                    if (text !== undefined) {
+                      return (
+                        <ListItem key={module.id} id={`activity-${module.id}`} disableGutters sx={{ display: "block", py: 1.5, borderTop: 1, borderColor: "divider" }}>
+                          {text ? <Content html={text} sx={{ maxInlineSize: "75ch", overflowWrap: "anywhere" }} /> : <Typography color="text.secondary">{module.title}</Typography>}
+                          {state || mark ? (
+                            <Box sx={{ display: "flex", mt: 1 }}>
+                              <Activity state={state} mark={mark} module={module} />
+                            </Box>
+                          ) : null}
+                        </ListItem>
+                      );
+                    }
                     return (
                       <ListItem key={module.id} disableGutters sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
                         <ListItemIcon sx={{ minInlineSize: 48 }}>
@@ -146,7 +163,7 @@ export function CourseOutline({ sections, modules, progress, tracked, marks = []
                             slotProps={{ primary: { variant: "subtitle1" } }}
                             sx={{ flex: "1 1 12rem", minInlineSize: 0, my: 0 }}
                           />
-                          <Activity state={state} mark={marks.find((m) => m.course_module === module.id)} module={module} />
+                          <Activity state={state} mark={mark} module={module} />
                         </Box>
                       </ListItem>
                     );

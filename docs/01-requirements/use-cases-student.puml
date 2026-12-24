@@ -9,8 +9,14 @@ rectangle "Kampus" {
   package "records" {
     usecase "See grades" as UC_viewGrades
   }
+  package "materials" {
+    usecase "Read a folder, or take it whole" as UC_readFolder
+    usecase "Open a link of a course" as UC_openLink
+  }
 }
 
 A_Student --> UC_viewGrades
+A_Student --> UC_readFolder
+A_Student --> UC_openLink
 
 @enduml

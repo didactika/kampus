@@ -1,0 +1,64 @@
+The code is cut at its first dash and its number grows by one, with three figures at least.
+
+--- a/src/service/cabinet.rs
++++ b/src/service/cabinet.rs
+@@ -72,20 +72,14 @@
+     /// The code of the key that goes after another one: K-009 after K-008.
+-    ///
+-    /// What is left, as the plugin did it:
+-    ///
+-    /// - Answers a text it puts together.
+-    ///
+-    /// It stops here because it gives values to several things at once (line 58 of `classes/cabinet.php`).
+-    ///
+-    /// # Errors
+-    ///
+-    /// `unavailable` (`local_keys.not_written`) until somebody writes the rest.
+-    pub async fn next_code(&self, code: &str) -> Result<String> {
++    #[must_use]
++    pub fn next_code(code: &str) -> String {
+         if code.is_empty() {
+-            return Ok("K-001".to_owned());
++            return "K-001".to_owned();
+         }
+-        waiting("local_keys\\cabinet::next_code").await
++        let (prefix, number) = code.split_once('-').unwrap_or((code, ""));
++        let digits: String = number.chars().take_while(char::is_ascii_digit).collect();
++        let number: i64 = digits.parse().unwrap_or(0);
++        format!("{prefix}-{:03}", number.saturating_add(1))
+     }
+--- a/tests/unit/main.rs
++++ b/tests/unit/main.rs
+@@ -16,3 +16,4 @@
+ 
++mod cabinet;
+ mod conformance;
+--- /dev/null
++++ b/tests/unit/cabinet.rs
+@@ -0,0 +1,30 @@
++// This file is part of local_keys, a plugin of Kampus.
++//
++// Converted from local_keys 1.0.0 (2026060100) with moodle2kampus on 2026-12-24, which changed it.
++//
++// Copyright 2026 Example Workshop <workshop@example.org>
++//
++// This program is free software: you can redistribute it and/or modify it under the terms of the
++// GNU General Public License as published by the Free Software Foundation, version 3 of
++// the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY; without even the implied
++// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the licence for more details:
++// <https://www.gnu.org/licenses/>.
++//
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++//! The cabinet of keys, without its database.
++
++use kampus_local_keys::Keys;
++
++#[test]
++fn the_code_after_another_one_counts_one_more() {
++    assert_eq!(Keys::next_code(""), "K-001");
++    assert_eq!(Keys::next_code("K-008"), "K-009");
++    assert_eq!(Keys::next_code("LAB-999"), "LAB-1000");
++    assert_eq!(Keys::next_code("K"), "K-001");
++    assert_eq!(Keys::next_code("K-7-old"), "K-008");
++}

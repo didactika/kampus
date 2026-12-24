@@ -59,6 +59,7 @@ use kampus_storage::Storage;
 pub use model::{File, FileId, LinkedFile, SignedUrl, Upload, UploadId};
 pub use module::MODULE;
 pub use service::quota::Quota;
+pub use service::serve::Content;
 
 /// How long an upload accepts content.
 pub const UPLOAD_LIFETIME: time::Duration = time::Duration::hours(1);

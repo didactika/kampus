@@ -147,16 +147,8 @@ fn what_names_a_row_has_a_foreign_key_and_says_what_would_break_it() {
         NoteState::Check,
         "where r.id is null and t.userid <> 0"
     ));
-    assert!(says(
-        &model,
-        NoteState::Do,
-        "local_sample_child.otherid names a row and does not say of which table"
-    ));
-    assert!(says(
-        &model,
-        NoteState::Do,
-        "refers to board, which is not of this plugin nor of the core"
-    ));
+    assert!(says(&model, NoteState::Do, "local_sample_child.otherid"));
+    assert!(says(&model, NoteState::Do, "local_sample_child.boardid: board"));
 }
 
 #[test]

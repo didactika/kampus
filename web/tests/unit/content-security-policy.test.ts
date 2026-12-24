@@ -56,6 +56,7 @@ describe("content security policy", () => {
   it("allows images and media from the public address of the store of files, and nothing else for a wrong one", () => {
     const policy = contentSecurityPolicy("abc", false, "http://localhost:18333/kampus");
     expect(policy).toMatch(/img-src [^;]*http:\/\/localhost:18333(;|$| )/);
+    expect(policy).toMatch(/frame-src [^;]*http:\/\/localhost:18333(;|$| )/);
     expect(policy).toMatch(/media-src [^;]*http:\/\/localhost:18333(;|$| )/);
     expect(policy).not.toContain("/kampus");
     expect(contentSecurityPolicy("abc", false, "not an address")).not.toContain("not an address");

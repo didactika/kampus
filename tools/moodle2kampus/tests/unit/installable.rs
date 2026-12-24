@@ -89,11 +89,14 @@ fn what_an_installed_plugin_may_not_refer_to_is_told() {
     let columns = columns.as_array().unwrap();
     assert_eq!(columns.len(), 2);
     assert_eq!(columns[1]["type"].as_str(), Some("uuid"));
-    let said = |text: &str| written.notes.iter().any(|n| n.text.contains(text));
-    assert!(said(
-        "note.group_id refers to courses.group, which an installed plugin cannot refer to"
-    ));
-    assert!(said("note.picture keeps bytes"));
+    let said = |text: &str| {
+        written
+            .notes
+            .iter()
+            .any(|n| n.text.contains(text) || n.list.iter().any(|i| i.text.contains(text)))
+    };
+    assert!(said("note.group_id: courses.group"));
+    assert!(said("These keep bytes"));
 }
 
 #[test]
@@ -140,8 +143,13 @@ fn what_a_host_would_refuse_is_written_another_way_and_told() {
         .map(|j| j["schedule"].as_str().unwrap())
         .collect();
     assert_eq!(schedules, ["*/5 * * * *", "*/5 4 * * *"]);
-    let said = |text: &str| written.notes.iter().any(|n| n.text.contains(text));
-    assert!(said("which is not there before it"));
-    assert!(said("note.points had a value by itself"));
+    let said = |text: &str| {
+        written
+            .notes
+            .iter()
+            .any(|n| n.text.contains(text) || n.list.iter().any(|i| i.text.contains(text)))
+    };
+    assert!(said("note.parent_id: note"));
+    assert!(said("note.points"));
     assert!(said("looked up by a, b, c, d, e, f at once"));
 }

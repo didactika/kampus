@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema activity_folder (PostgreSQL)
+
+entity entry {
+  id <<PK>>
+  course_module_id <<FK>>
+  path
+  file_id <<FK>>
+  created_at
+}
+entity "activities.course_module" as course_module
+entity "files.file" as file
+
+entry }o--|| course_module
+entry |o--o| file
+@enduml

@@ -358,7 +358,7 @@ fn handler(operation: &Operation, piece: &str) -> String {
     };
     let call = format!(
         "shared.service()?.{piece}(&caller.actor{}).await?",
-        if asks { ", asked" } else { "" }
+        if asks { ", &asked" } else { "" }
     );
     let answer = if operation.answers == Shape::Nothing {
         format!("{call};\n    Ok(StatusCode::NO_CONTENT.into_response())")

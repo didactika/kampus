@@ -71,6 +71,12 @@ async fn content_that_cannot_run_is_read_from_the_store_signed_with_the_headers_
     assert_eq!(response.status(), 200);
     assert_eq!(header(&response, "content-type").as_deref(), Some("image/png"));
     assert_eq!(&response.bytes().await.unwrap()[..], &picture[..]);
+    let saved = f.download_url(&w.ana, file.id, &w.services).await.unwrap();
+    assert!(
+        saved.url.contains("response-content-disposition=attachment"),
+        "{} saves the file",
+        saved.url
+    );
     f.conversion(&w.ana, file.id, "thumbnail", &w.services)
         .await
         .unwrap();
@@ -106,5 +112,11 @@ async fn active_content_and_stores_that_sign_no_links_are_read_through_the_api()
     let file = w.upload_owned("picture.png", png(4, 4)).await;
     let link = w.files.signed_url(&w.ana, file.id, &w.services).await.unwrap();
     assert!(link.url.starts_with(api), "{} is served by the API", link.url);
+    let saved = w.files.download_url(&w.ana, file.id, &w.services).await.unwrap();
+    assert!(
+        saved.url.ends_with("&download=true"),
+        "{} saves the file",
+        saved.url
+    );
     w.drop().await;
 }
