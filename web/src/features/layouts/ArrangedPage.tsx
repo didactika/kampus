@@ -43,7 +43,6 @@
 
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
@@ -263,18 +262,17 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
   return (
     <>
       {editing ? (
-        <Stack direction="row" role="toolbar" aria-label={t("editmode.label")} sx={{ justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}>
-          <Button variant="filled" icon="add_circle" onClick={() => setAdding(true)} disabled={offered.length === 0}>
+        <Stack direction="row" role="toolbar" aria-label={t("dashboard.tools")} sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.5, mb: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ marginInlineEnd: "auto", inlineSize: { xs: "100%", sm: "auto" } }}>
+            {t("dashboard.tools")}
+          </Typography>
+          <Button variant="text" size="small" icon="add" onClick={() => setAdding(true)} disabled={offered.length === 0}>
             {t("dashboard.add")}
           </Button>
           {resettable ? (
-            <Tooltip title={t("dashboard.reset.hint")}>
-              <span>
-                <Button variant="tonal" icon="restart_alt" onClick={() => setResetting(true)} disabled={busy}>
-                  {t("dashboard.reset")}
-                </Button>
-              </span>
-            </Tooltip>
+            <Button variant="text" size="small" icon="restart_alt" onClick={() => setResetting(true)} disabled={busy}>
+              {t("dashboard.reset")}
+            </Button>
           ) : null}
         </Stack>
       ) : null}

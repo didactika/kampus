@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: the page of settings of a module says that it is of settings, in the tabs, the overview and the search, which finds it by either name. The tools of the widgets say on what each button acts: what put the page back as it was now says that it restores the original widgets, and asks first.
 - Web client: plugins are managed from the administration (Administration → Plugins). Every plugin is in one list, those the campus was built with and those installed; a `.kplugin` file is dropped to install or update one, and what it asks to do is told in plain words with its risk before it is accepted. The page of a plugin says what it is, what it may do, how much it keeps and how it failed, and disables or removes it; the publishers whose packages are accepted have a page of their own.
 - Accepting a version of a plugin, trusting a publisher and removing a plugin need a recent sign-in (`403` `access.step_up_required` with an older one). For developers of modules: `Access::require_recent_sign_in` asks for it.
 - For developers of the client: `FactList`, in `@kampus/ui`, is what there is to know of something as names and values.
@@ -240,6 +241,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
 - Web client: the content of a course with many activities was cut at the height of its widget, with a second bar to scroll.
 - A grade and a state a teacher decides are announced only to whoever takes part in the course as a learner at that moment. Whoever ran the course and had a grade in it, such as one given to try an activity, was told of it.

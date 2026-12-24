@@ -283,7 +283,37 @@ test("the content of a course is edited where it is read: named in place, hidden
   await expect.poll(() => inside(two.id), SOON).toEqual(["Second", "Welcome"]);
 
   // The blocks around the content are arranged in the same mode, and the course is read again without it.
-  await expect(page.getByRole("toolbar", { name: t("editmode.label") })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: t("dashboard.tools") })).toBeVisible();
   await editMode(page).uncheck();
   await expect(list("Two")).toHaveCount(0);
+});
+
+test("the activities of a course are counted alike at its head, in its content and while it is edited, without what is shown in the content", async ({ page, undo }) => {
+  const course = await ownCourse(page, undo);
+  const { id } = await section(page, course, "One");
+  await addPage(page, id, "First");
+  const { id: second } = await addPage(page, id, "Second");
+  await change(page, "POST", `/activities/sections/${id}/course-modules`, { type: "activity_label", title: "Reminder", settings: { content: "<p>Bring the map.</p>" } });
+  await page.goto(`/courses/${course}`);
+  const count = page.getByRole("main").getByText(t("course.section.count", { n: 2 }), { exact: true });
+  await expect(count, "at the head and in the section").toHaveCount(2);
+  await editMode(page).check(SOON);
+  await expect(page.getByRole("list", { name: t("builder.modules.of", { name: "One" }) }).getByRole("listitem")).toHaveCount(3);
+  await expect(count, "also while it is edited").toHaveCount(2);
+
+  // What arranges the widgets says what it does, and asks before it does it.
+  await page.getByRole("toolbar", { name: t("dashboard.tools") }).getByRole("button", { name: t("dashboard.reset") }).click();
+  await page.getByRole("dialog", { name: t("dashboard.reset.title") }).getByRole("button", { name: t("dashboard.cancel") }).click();
+  await editMode(page).uncheck();
+
+  // On a narrow screen each way to the activities around has its side.
+  await addPage(page, id, "Third, with a name that does not fit in half of a narrow screen");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/courses/${course}/activities/${second}`);
+  const around = page.getByRole("navigation", { name: t("activity.around") }).getByRole("link");
+  await expect(around).toHaveCount(2);
+  const [before, after] = await Promise.all([around.first().boundingBox(), around.last().boundingBox()]);
+  expect(after!.y, "side by side").toBe(before!.y);
+  expect(before!.width).toBeLessThan(after!.width + 1);
+  expect(after!.x).toBeGreaterThan(before!.x + before!.width);
 });
