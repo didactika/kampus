@@ -117,7 +117,7 @@ export function self(page: Page): Promise<{ readonly id: string; readonly campus
 
 /**
  * Opens the first course of the catalogue that is not given in a language of its own, or the first one when all are, and
- * answers its id. The pages of a course given in a language speak it, whatever the one of who reads them.
+ * answers its id once it is whole. The pages of a course given in a language speak it, whatever the one of who reads them.
  */
 export async function firstCourse(page: Page): Promise<string> {
   const { campus } = await self(page);
@@ -125,6 +125,8 @@ export async function firstCourse(page: Page): Promise<string> {
   const course = items.find((one) => !one.language_code) ?? items[0];
   expect(course, "the campus has a course").toBeDefined();
   await page.goto(`/courses/${course!.id}`);
+  // Whole, so whatever looks at once for what the person may do there does not take what is still to come for missing.
+  await page.waitForLoadState("networkidle");
   return course!.id;
 }
 
