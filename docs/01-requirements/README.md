@@ -81,6 +81,8 @@ sourceOfTruth: model
 | UC-063 | [Read a folder, or take it whole](./use-cases/readFolder/README.md) | Student | materials | RF-052 | [card](../02-analysis/use-cases/readFolder/README.md) | [card](../03-design/use-cases/readFolder/README.md) | [card](../04-implementation/use-cases/readFolder/README.md) | accepted |
 | UC-064 | [Open a link of a course](./use-cases/openLink/README.md) | Student | materials | RF-052 | [card](../02-analysis/use-cases/openLink/README.md) | [card](../03-design/use-cases/openLink/README.md) | [card](../04-implementation/use-cases/openLink/README.md) | accepted |
 | UC-065 | [Choose the sites links may show inside a page](./use-cases/allowEmbeddedSites/README.md) | Campus administrator | materials | RF-052 | [card](../02-analysis/use-cases/allowEmbeddedSites/README.md) | [card](../03-design/use-cases/allowEmbeddedSites/README.md) | [card](../04-implementation/use-cases/allowEmbeddedSites/README.md) | accepted |
+| UC-066 | [Answer a choice](./use-cases/answerChoice/README.md) | Student | choice | RF-052 | [card](../02-analysis/use-cases/answerChoice/README.md) | [card](../03-design/use-cases/answerChoice/README.md) | [card](../04-implementation/use-cases/answerChoice/README.md) | accepted |
+| UC-067 | [See who chose what](./use-cases/reviewChoice/README.md) | Teacher | choice | RF-052 | [card](../02-analysis/use-cases/reviewChoice/README.md) | [card](../03-design/use-cases/reviewChoice/README.md) | [card](../04-implementation/use-cases/reviewChoice/README.md) | accepted |
 
 ### Use-case diagram
 

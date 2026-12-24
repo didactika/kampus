@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 65 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-24. Scope: the 67 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **55 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 8 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **58 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 7 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -57,7 +57,7 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | --- | --- | --- |
 | [UC-021 addActivity](../01-requirements/use-cases/addActivity/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was<br>[activities](../../web/tests/e2e/activities.spec.ts): a page and a file of a course are opened from its content, and being seen completes the one that asks for it |  |
 | [UC-022 restrictAccess](../01-requirements/use-cases/restrictAccess/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was |  |
-| [UC-023 grantException](../01-requirements/use-cases/grantException/README.md) | [activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_resolve_person_then_groups_then_the_course_module`<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_are_replaced_validated_and_limited_to_types_that_support_them` | The types of this version, which are materials, have no dates, time limit or attempts, so there is nothing to make an exception of: the screen comes with the first type that has them |
+| [UC-023 grantException](../01-requirements/use-cases/grantException/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a person who was given more time answers a choice that closed, and the rest do not<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_resolve_person_then_groups_then_the_course_module`<br>[activities](../../crates/activities/tests/integration/exceptions.rs): `exceptions_are_replaced_validated_and_limited_to_types_that_support_them` |  |
 | [UC-024 copyActivity](../01-requirements/use-cases/copyActivity/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was |  |
 | [UC-025 deleteActivity](../01-requirements/use-cases/deleteActivity/README.md) | [campus](../../web/tests/e2e/campus.spec.ts): a section and a page are added to a course, edited, copied, put in the bin and restored, and the course is left as it was |  |
 | [UC-061 resetActivity](../01-requirements/use-cases/resetActivity/README.md) | [resources](../../web/tests/e2e/resources.spec.ts): an activity starts again from its menu, after saying what is lost<br>[activities](../../crates/activities/tests/integration/lifecycle.rs): `a_type_hears_of_each_moment_of_the_life_of_its_course_modules`<br>[records](../../crates/records/tests/integration/lifecycle.rs): `a_copy_has_the_records_without_grades_and_a_reset_leaves_them_so`<br>[progress](../../crates/progress/tests/integration/lifecycle.rs): `a_copy_asks_for_the_same_and_a_reset_leaves_nobody_done` |  |
@@ -65,6 +65,8 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-063 readFolder](../01-requirements/use-cases/readFolder/README.md) | [resources](../../web/tests/e2e/resources.spec.ts): a teacher fills a folder where everybody reads it, and it is downloaded whole<br>[folder](../../crates/activity/plugins/folder/tests/integration/archive.rs): `a_folder_is_not_offered_whole_when_its_teacher_or_the_campus_do_not` |  |
 | [UC-064 openLink](../01-requirements/use-cases/openLink/README.md) | [resources](../../web/tests/e2e/resources.spec.ts): a link opens as its teacher chose, and what is not an address is not kept<br>[link](../../crates/activity/plugins/link/tests/integration/links.rs): `an_address_that_could_run_something_is_refused_when_it_is_written` |  |
 | [UC-065 allowEmbeddedSites](../01-requirements/use-cases/allowEmbeddedSites/README.md) | [link](../../crates/activity/plugins/link/tests/integration/links.rs): `a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus` | The setting is changed as any other of the campus, which UC-041 does in a browser; that a site is shown is a test of the server, as the browser tests open no other site |
+| [UC-066 answerChoice](../01-requirements/use-cases/answerChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a learner answers, changes the answer and sees who chose what, and a place is given once<br>[choice](../../crates/activity/plugins/choice/tests/integration/places.rs): `people_who_choose_at_once_never_take_more_places_than_there_are` |  |
+| [UC-067 reviewChoice](../01-requirements/use-cases/reviewChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a teacher sees who is missing, answers for them and takes the list away<br>[choice](../../crates/activity/plugins/choice/tests/integration/others.rs): `a_teacher_chooses_for_others_at_any_time_and_takes_it_away` |  |
 
 ### Records and progress
 
@@ -227,7 +229,6 @@ What happens when a step goes another way, or a rule refuses it, is tested in th
 | UC-015 A1 | The client shows the standard presentation when the one chosen is not installed; the teacher is not told |
 | UC-017 A2 | No payment: it comes with the plugins of the way in, in the phase after this one |
 | UC-019 | A course does not take the people of another: the ways in by hand, by a system group and by the person cover this version |
-| UC-023 | No screen: no type of this version has dates, a time limit or attempts, and the API refuses the exception that would change nothing |
 | UC-036 | The log is read and filtered; it is not taken away in a file |
 | UC-047 A1, A2, A3 | No limit by token, no refresh tokens and no notice of routes to be retired: they come with the applications that act for a person |
 | UC-053 A1 | The type of a field is never changed: another field is created |

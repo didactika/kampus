@@ -322,6 +322,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Added
 
+- Choices: a question with options, of which each person of a course picks one or several, with as many places as each option has. Answers may change until it closes, or not; learners see the results after answering, once it closes, always or never, with or without who chose what; and whoever has `activity_choice.answers.view` finds people by what they chose, and by whether they did, and takes the list to a file, and with `activity_choice.answers.manage` answers for up to 200 at once. It is the first type with dates, so exceptions for a person or a group have something to change.
 - Folders: files kept together in folders of any depth, added, renamed, moved and deleted where they are read by whoever has `activity_folder.files.manage`, and downloaded whole in a ZIP that keeps the folders, unless the teacher does not offer it or it weighs more than the campus sends at once (`activity_folder.archive_max_mb`).
 - Links: an address of another site, of mail or of a telephone, that opens in a new tab, in the same one or inside the page, for the sites the campus names (`activity_link.embed_sites`, with the permission `activity_link.sites.manage`; none from the start).
 - Labels: a text with pictures and media among the activities of a course, read in its content without a page of its own. For developers of plugins: any type is shown so with the feature `inline`.

@@ -116,3 +116,29 @@ test("a teacher sees who is missing, answers for them and takes the list away", 
   await expect(row.getByText(tAccount("activity_choice.nothing"))).toBeVisible();
   await change(page, "PUT", `/activity_choice/choices/${module.id}/people/answers`, { accounts: [lea.id], options: [monday!.id] });
 });
+
+test("a person who was given more time answers a choice that closed, and the rest do not", async ({ page, browser, undo }) => {
+  const { course, name, add, address } = await furnished(page, undo);
+  const [lea, max] = await Promise.all(["Lea", "Max"].map((who) => created(page, browser, `${who}${stamp()}`)));
+  undo(() => takeAway(page, lea!.email));
+  undo(() => takeAway(page, max!.email));
+  await enrol(page, await wayInto(page, undo, course, { name }), [lea!.id, max!.id]);
+  const module = await add("activity_choice", `Topic ${name}`, { options: options(["Bridges", 0], ["Dams", 0]), closes_at: "2001-01-01T10:00:00Z" });
+
+  await page.goto(`${address(module)}/exceptions`);
+  await page.getByRole("button", { name: tAccount("exceptions.add") }).click();
+  const dialog = page.getByRole("dialog", { name: tAccount("exceptions.add") });
+  await dialog.getByRole("searchbox", { name: tAccount("exceptions.person.search") }).fill(lea!.name);
+  await dialog.getByRole("radio", { name: lea!.name }).check();
+  await dialog.getByLabel(tAccount("exceptions.value.closes_at")).fill("2090-01-01T10:00");
+  await dialog.getByRole("textbox", { name: tAccount("exceptions.reason") }).fill("Agreed with the teacher");
+  await dialog.getByRole("button", { name: tAccount("exceptions.save") }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: lea!.name })).toContainText("Agreed with the teacher");
+
+  await max!.page.goto(address(module));
+  await expect(max!.page.getByRole("radio", { name: "Dams" })).toBeDisabled();
+  await lea!.page.goto(address(module));
+  await lea!.page.getByRole("radio", { name: "Dams" }).check();
+  await lea!.page.getByRole("button", { name: t("activity_choice.send") }).click();
+  await expect(lea!.page.getByText(t("activity_choice.mine"))).toBeVisible();
+});
