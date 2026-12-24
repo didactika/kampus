@@ -111,8 +111,8 @@ async fn referenced(site: &Site, admin: &str, objects: &[(&str, &str)]) {
 }
 
 /// A course module of each plugin with routes of its own: a link shown inside its page, a folder with a folder in it, and a choice
-/// with an option.
-async fn plugins(site: &Site, admin: &str, section: &str) -> [(&'static str, String); 5] {
+/// whose only option somebody chose.
+async fn plugins(site: &Site, (admin, section, answerer): (&str, &str, &str)) -> [(&'static str, String); 5] {
     let sites = format!(
         "/api/v1/settings/scopes/{}/activity_link.embed_sites",
         site.campus
@@ -145,6 +145,14 @@ async fn plugins(site: &Site, admin: &str, section: &str) -> [(&'static str, Str
         "settings": { "options": [{ "id": option, "text": "Monday", "places": 0 }] },
     });
     let choice = made(site, admin, &place, choice).await;
+    let schema = site.db.prefix().schema("activity_choice");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {schema}.\"answer\" (id, course_module_id, option_id, account_id)
+         values (gen_random_uuid(), '{choice}', '{option}', '{answerer}')"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     [
         ("links", link),
         ("folders", folder),
@@ -185,7 +193,7 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
         json!({ "type": "activities.file", "title": "Syllabus" }),
     )
     .await;
-    let plugins = plugins(site, admin, &section).await;
+    let plugins = plugins(site, (admin, &section, &account)).await;
     let (file, upload) = uploaded(site, admin, "activities.material", b"syllabus").await;
     done(
         site,
