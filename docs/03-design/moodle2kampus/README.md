@@ -12,6 +12,7 @@ The converter of plugins (RF-101, DEC-006, DEC-095): a program of the command li
 ```sh
 cargo run -p moodle2kampus -- analyse <folder or zip>                 # for people
 cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
+cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin of Kampus and its report
 ```
 
 ## Parts
@@ -25,6 +26,8 @@ cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for prog
 | Model | `src/model` | What the plugin is in Kampus, in the terms of Kampus and without the form of either kind of plugin: who it is, its tables, permissions, settings, events, listeners, jobs, notifications, operations, caches, personal data, texts and views, with a note for each thing a person has to know |
 | Translators | `src/translate` | One for each kind of declaration, from the plugin to the model: [declarations](./declarations.md) |
 | Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
+| Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
+| Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |
 
 ## The table of equivalences
 
@@ -50,7 +53,7 @@ A row is what the plugin uses, what it is in Kampus, how much work it leaves and
 | `direct` | Nothing: the same thing with another name |
 | `adapted` | To check: the same purpose, done another way |
 | `manual` | A person decides |
-| `none` | Nothing takes its place: Kampus does not have it or does not need it, and the note says why |
+| `none` | Nothing takes its place: Kampus does not have it or does not need it, and the note says why. When people lose something with it, `lost` says what in words for them |
 
 What the table does not know is told as *unknown* and counts as `manual`. The functions and classes that PHP itself brings are told apart (`data/`), and are not uses of the platform.
 
