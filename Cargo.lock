@@ -2774,6 +2774,7 @@ version = "1.0.0"
 dependencies = [
  "kampus-access",
  "kampus-common",
+ "kampus-courses",
  "kampus-db",
  "kampus-local",
  "kampus-module",
