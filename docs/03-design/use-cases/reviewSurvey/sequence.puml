@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Survey service" as svc
+database "survey schema + outbox" as db
+
+a -> api : Opens the results
+api -> svc : request
+svc -> db : Shows how many answered and, for each question, how many chose each option, or its mean and how the numbers spread, or the texts (RN-266)
+a -> api : Chooses a group, in a survey with names
+api -> svc : request
+svc -> db : Shows the results of its people
+a -> api : Opens the responses
+api -> svc : request
+svc -> db : Shows them one by one, and in a survey with names the people with whether each answered
+a -> api : Sends a reminder
+api -> svc : request
+svc -> db : Notifies those who have not answered (RN-269)
+a -> api : Exports the responses
+api -> svc : request
+svc -> db : Gives a CSV with a response in each line
+svc --> a : result
+@enduml

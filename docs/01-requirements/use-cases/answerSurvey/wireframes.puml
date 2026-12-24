@@ -1,0 +1,22 @@
+@startsalt
+{+
+  {* Kampus | survey | Search | Help | Account }
+  ==
+  Home > survey > Page of the survey
+  --
+  <b>Answer a survey
+  Say what they think, knowing who will read it
+  --
+  {
+    1. Opens the survey | [ Open ]
+    2. Answers and goes on | [ Answer ]
+    3. Sends the answers | [ Send ]
+  }
+  --
+  <&warning> An answer is missing or is not ri…: Shows its step and says what is wrong b…
+  <&warning> It is not open yet, or it closed: Says so
+  <&warning> The person answered before: Says when, and offers to change the ans…
+  --
+  [ Send ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

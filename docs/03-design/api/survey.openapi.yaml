@@ -1,0 +1,57 @@
+openapi: 3.1.0
+info:
+  title: Kampus survey API (design fragment)
+  version: 0.1.0
+  description: >-
+    What a person finds in a survey and answers, what the answers add up to and how its questions are written (RN-259 to
+    RN-270). A survey is asked by its course module; whoever does not see it, signed in or not, reads that it is not
+    there, and whoever may not open it yet is refused. Conventions of DEC-025 and DEC-026.
+paths:
+  /api/v1/activity_survey/surveys/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'A survey as the caller finds it: its questions, the draft or the answers of theirs, and what they may do', responses: { '200': { description: Survey }, '403': { description: Not open to them yet }, '404': { description: No such survey } } }
+  /api/v1/activity_survey/surveys/{id}/draft:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Keep what is written so far, without sending it (RN-264)', requestBody: { $ref: '#/components/requestBodies/Answers' }, responses: { '204': { description: Kept }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'Out of its dates (not_open, closed), or already answered (answered)' }, '422': { description: More than a draft may hold (draft_invalid) } } }
+  /api/v1/activity_survey/surveys/{id}/responses:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The responses, each with its answers, in pages (query `group`, `account`, `limit`, `after`)', responses: { '200': { description: 'Responses with a cursor; without names, in an anonymous survey' }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'Without names and with fewer than three responses (too_few), or asked by person or group (anonymous)' } } }
+    post: { summary: 'Send the answers; where they may be changed, they take the place of those sent before (RN-260, RN-263)', requestBody: { $ref: '#/components/requestBodies/Answers' }, responses: { '200': { description: The survey as it is now }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'Out of its dates (not_open, closed), already answered (answered) or without questions (no_questions)' }, '422': { description: 'The answers that are not right, each by its question and the rule it breaks (answers_invalid)' } } }
+  /api/v1/activity_survey/surveys/{id}/responses/{response}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: response, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { summary: Take a response away (RN-269), responses: { '204': { description: Deleted }, '403': { description: Not allowed }, '404': { description: No such survey or response } } }
+  /api/v1/activity_survey/surveys/{id}/results:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'What the answers add up to, or why it is not shown (query `group`)', responses: { '200': { description: 'Results: `shown`, `too_few` or `after_answering`' }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: By group in an anonymous survey (anonymous) } } }
+  /api/v1/activity_survey/surveys/{id}/questions/{question}/texts:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: question, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { summary: 'What was written to a question, in no order and in pages (query `group`, `limit`, `after`)', responses: { '200': { description: Texts with a cursor }, '403': { description: Not allowed }, '404': { description: No such survey or question }, '409': { description: 'With fewer than three responses, or by group, in an anonymous survey (too_few, anonymous)' } } }
+  /api/v1/activity_survey/surveys/{id}/participation:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'How many people are expected to answer, how many did and whether the rest may be reminded', responses: { '200': { description: Participation }, '403': { description: Not allowed }, '404': { description: No such survey } } }
+  /api/v1/activity_survey/surveys/{id}/people:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The people of a survey with names, by name and in pages, and whether each answered (query `search`, `group`, `answered`, `limit`, `after`)', responses: { '200': { description: People with a cursor }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: It is anonymous (anonymous) } } }
+  /api/v1/activity_survey/surveys/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The responses, one in each line (query `group`)', responses: { '200': { description: The file, content: { text/csv: {} } }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'With fewer than three responses, or by group, in an anonymous survey (too_few, anonymous)' } } }
+  /api/v1/activity_survey/surveys/{id}/reminders:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: Remind those who have not answered (RN-269), responses: { '204': { description: They are being told }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'It is not open (not_open, closed), or they were reminded that day (reminded_already)' } } }
+  /api/v1/activity_survey/surveys/{id}/questions:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The questions as they are taken to another survey, without the files of its notes', responses: { '200': { description: Questions }, '403': { description: Not allowed }, '404': { description: No such survey } } }
+    put: { summary: 'Change the questions: those given, in their order, are the ones it has (RN-259 to RN-261)', parameters: [{ name: If-Match, in: header, required: true, description: The version they were read with, schema: { type: string } }], responses: { '200': { description: The survey with its version }, '403': { description: Not allowed }, '404': { description: No such survey }, '409': { description: 'One with answers is left out or changed (question_answered), or belongs to another survey (question_elsewhere)' }, '412': { description: Somebody else changed them (questions_changed) }, '422': { description: 'What is wrong, by question and field (questions_invalid)' } } }
+  /api/v1/activity_survey/surveys/{id}/templates:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: The templates of the course and above it and where more may be kept, responses: { '200': { description: Templates and places }, '403': { description: Not allowed }, '404': { description: No such survey } } }
+    post: { summary: 'Keep the questions of the survey with a name (RN-270)', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name, scope], properties: { name: { type: string, maxLength: 200 }, scope: { type: string, format: uuid } } } } } }, responses: { '204': { description: Kept }, '403': { description: Not allowed there }, '404': { description: No such survey }, '409': { description: 'The name is taken (template_exists), or there are 200 (templates_full)' }, '422': { description: 'Without a name, without questions or in a place that is not above the survey (template_invalid)' } } }
+  /api/v1/activity_survey/surveys/{id}/templates/{template}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: template, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { summary: The questions of a template, responses: { '200': { description: Questions }, '403': { description: Not allowed }, '404': { description: No such survey or template } } }
+    delete: { summary: Delete a template, responses: { '204': { description: Deleted }, '403': { description: Not allowed }, '404': { description: No such survey or template } } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, description: The course module, schema: { type: string, format: uuid } }
+  requestBodies:
+    Answers: { required: true, content: { application/json: { schema: { type: object, required: [answers], properties: { answers: { type: array, maxItems: 200, items: { type: object, required: [question], properties: { question: { type: string, format: uuid }, options: { type: array, items: { type: string, format: uuid } }, number: { type: [string, 'null'] }, text: { type: [string, 'null'] } } } } } } } } }

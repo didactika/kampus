@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Survey service" as svc
+database "survey schema + outbox" as db
+
+a -> api : Opens the survey
+api -> svc : request
+svc -> db : Says whether it is anonymous (RN-262) and shows the first step, with what the person had written (RN-264)
+a -> api : Answers and goes on
+api -> svc : request
+svc -> db : Shows the questions that follow from what was answered (RN-260), and keeps what is written
+a -> api : Sends the answers
+api -> svc : request
+svc -> db : Checks the dates and each answer, keeps the ones that were asked (RN-260, RN-263), deletes the draft and thanks the person
+svc --> a : result
+@enduml

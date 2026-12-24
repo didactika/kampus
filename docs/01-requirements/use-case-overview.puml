@@ -127,6 +127,11 @@ rectangle "Kampus" {
     usecase "Answer a choice" as UC_answerChoice
     usecase "See who chose what" as UC_reviewChoice
   }
+  package "survey" {
+    usecase "Answer a survey" as UC_answerSurvey
+    usecase "Write the questions of a survey" as UC_writeSurvey
+    usecase "Read the results of a survey" as UC_reviewSurvey
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -214,5 +219,8 @@ A_Campus_administrator --> UC_allowEmbeddedSites
 A_Plugin_developer --> UC_convertPlugin
 A_Student --> UC_answerChoice
 A_Teacher --> UC_reviewChoice
+A_Student --> UC_answerSurvey
+A_Teacher --> UC_writeSurvey
+A_Teacher --> UC_reviewSurvey
 
 @enduml

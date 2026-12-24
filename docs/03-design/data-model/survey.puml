@@ -1,0 +1,77 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema activity_survey (PostgreSQL)
+
+entity survey {
+  id <<PK>>
+  course_module_id <<FK>>
+  anonymous
+  version
+  reminded_at
+}
+entity question {
+  id <<PK>>
+  course_module_id <<FK>>
+  position
+  kind
+  text
+  content
+  required
+  settings
+  depends_on_id <<FK>>
+  depends_option_id
+}
+entity response {
+  id <<PK>>
+  course_module_id <<FK>>
+  account_id <<FK>>
+  submitted_at
+}
+entity answer {
+  id <<PK>>
+  response_id <<FK>>
+  question_id <<FK>>
+  option_id
+  number
+  text
+}
+entity participation {
+  id <<PK>>
+  course_module_id <<FK>>
+  account_id <<FK>>
+  times
+  last_at
+}
+entity draft {
+  course_module_id <<PK, FK>>
+  account_id <<PK, FK>>
+  answers
+  saved_at
+}
+entity template {
+  id <<PK>>
+  scope_id <<FK>>
+  name
+  questions
+  created_at
+}
+entity "activities.course_module" as course_module
+entity "identity.account" as account
+entity "access.scope" as scope
+
+survey }o--|| course_module
+question }o--|| course_module
+question }o--o| question
+response }o--|| course_module
+response }o--o| account
+answer }o--|| response
+answer }o--|| question
+participation }o--|| course_module
+participation }o--|| account
+draft }o--|| course_module
+draft }o--|| account
+template }o--|| scope
+@enduml
