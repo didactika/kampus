@@ -126,6 +126,7 @@ const PACKAGE: Table = Table {
     ],
     primary_key: &["version_id"],
     foreign_keys: &[of(&["version_id"], None, "version")],
+    without_natural_key: Some("its key is that of the version it is of"),
     ..Table::EMPTY
 };
 
@@ -139,6 +140,7 @@ const GRANT: Table = Table {
     ],
     primary_key: &["version_id", "capability"],
     foreign_keys: &[of(&["version_id"], None, "version")],
+    without_natural_key: Some("its key is the version with what it was granted"),
     ..Table::EMPTY
 };
 
@@ -155,6 +157,7 @@ const MIGRATION: Table = Table {
     primary_key: &["plugin_id", "sequence"],
     foreign_keys: &[of(&["plugin_id"], None, "plugin")],
     checks: &[Check::Positive("sequence")],
+    without_natural_key: Some("its key is the plugin with the number of the step"),
     ..Table::EMPTY
 };
 
@@ -214,6 +217,7 @@ const FILE: Table = Table {
             unique: false,
         },
     ],
+    without_natural_key: Some("its key is that of the file it is of"),
     ..Table::EMPTY
 };
 
