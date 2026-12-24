@@ -192,7 +192,6 @@ A_Integrator --> UC_subscribeWebhook
 A_Campus_administrator --> UC_installPlugin
 A_Campus_administrator --> UC_managePlugin
 A_Plugin_developer --> UC_buildPlugin
-A_Plugin_developer --> UC_convertPlugin
 A_Campus_administrator --> UC_renameTerms
 A_Manager --> UC_renameTerms
 A_Campus_administrator --> UC_defineCustomField
@@ -212,6 +211,7 @@ A_Teacher --> UC_manageFolder
 A_Student --> UC_readFolder
 A_Student --> UC_openLink
 A_Campus_administrator --> UC_allowEmbeddedSites
+A_Plugin_developer --> UC_convertPlugin
 A_Student --> UC_answerChoice
 A_Teacher --> UC_reviewChoice
 
