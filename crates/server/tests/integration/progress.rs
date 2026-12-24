@@ -187,7 +187,7 @@ async fn a_learner_opens_a_page_and_the_teacher_follows_their_progress() {
     let noted = site.call(Method::POST, &visit, Some(&lea), &[], None).await;
     assert_eq!(noted.status, StatusCode::NO_CONTENT, "{}", noted.body);
     let nobody = site.call(Method::POST, &visit, None, &[], None).await;
-    assert_eq!(nobody.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(nobody.status, StatusCode::FORBIDDEN);
     let last = format!("/api/v1/activities/courses/{course}/last-visits?account={lea_id}");
     let told = site.call(Method::GET, &last, Some(&admin), &[], None).await;
     assert_eq!(told.status, StatusCode::OK, "{}", told.body);
