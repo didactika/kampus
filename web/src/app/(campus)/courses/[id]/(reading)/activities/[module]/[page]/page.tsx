@@ -37,10 +37,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { ActivityFrame } from "../../../../../../../features/course/activity/ActivityFrame";
-import { openActivity } from "../../../../../../../features/course/activity/open-activity";
-import { renderActivityPage } from "../../../../../../../features/course/activity/render-activity";
-import { requestI18n } from "../../../../../../../i18n/server";
+import { ActivityFrame } from "../../../../../../../../features/course/activity/ActivityFrame";
+import { openActivity } from "../../../../../../../../features/course/activity/open-activity";
+import { renderActivityPage } from "../../../../../../../../features/course/activity/render-activity";
+import { requestI18n } from "../../../../../../../../i18n/server";
 
 /** The props of the page. */
 interface ActivityOwnPageProps {

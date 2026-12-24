@@ -71,13 +71,15 @@ export function AccountTabs({ account, profile, tab, children }: AccountTabsProp
             {initialsOf(profile, account)}
           </Avatar>
         }
+        tabs={
+          <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("account.title")}>
+            <Tab value="profile" component={Link} href="/account" icon={<Icon name="person" size="small" />} iconPosition="start" label={t("account.tab.profile")} />
+            <Tab value="security" component={Link} href="/account?tab=security" icon={<Icon name="lock" size="small" />} iconPosition="start" label={t("account.tab.security")} />
+            <Tab value="access" component={Link} href="/account?tab=access" icon={<Icon name="key" size="small" />} iconPosition="start" label={t("account.tab.access")} />
+            <Tab value="privacy" component={Link} href="/account?tab=privacy" icon={<Icon name="shield_person" size="small" />} iconPosition="start" label={t("account.tab.privacy")} />
+          </Tabs>
+        }
       />
-      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3 }} aria-label={t("account.title")}>
-        <Tab value="profile" component={Link} href="/account" icon={<Icon name="person" size="small" />} iconPosition="start" label={t("account.tab.profile")} />
-        <Tab value="security" component={Link} href="/account?tab=security" icon={<Icon name="lock" size="small" />} iconPosition="start" label={t("account.tab.security")} />
-        <Tab value="access" component={Link} href="/account?tab=access" icon={<Icon name="key" size="small" />} iconPosition="start" label={t("account.tab.access")} />
-        <Tab value="privacy" component={Link} href="/account?tab=privacy" icon={<Icon name="shield_person" size="small" />} iconPosition="start" label={t("account.tab.privacy")} />
-      </Tabs>
       {children}
     </>
   );

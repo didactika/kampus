@@ -113,13 +113,15 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
     ) : null;
   return (
     <>
-      <PageHeader
+      <Box sx={{ mb: 2 }}>
+        <PageHeader
         title={module.title}
         lead={[type.name, section].filter(Boolean).join(" · ")}
         back={{ href: `/courses/${course.id}`, label: course.full_name }}
         leading={<IconTile name={type.icon} size="large" />}
         actions={marked === null ? undefined : <MarkDone module={module.id} title={module.title} marked={marked} />}
-      />
+        />
+      </Box>
       {state || facts.length ? (
         <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1, mb: 3 }}>
           {state ? <StatusBadge tone={STATE_TONES[state] ?? "neutral"} label={t(`state.${state}`)} /> : null}

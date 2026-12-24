@@ -54,9 +54,12 @@ test("the log tells who did what, and keeps to what is asked of it in its addres
   const { id } = await change<{ readonly id: string }>(page, "POST", `/customise/scopes/${campus}/fields`, { kind: "courses.course", type: "text", code: `e2e_${stamp()}`, name: "Room" });
   undo(() => change(page, "DELETE", `/customise/fields/${id}`));
 
-  await page.goto("/admin/system/activity");
   const entries = page.getByRole("list", { name: t("admin.log.title") }).getByRole("listitem");
-  await expect(entries.filter({ hasText: t("customise.changed.event") }).first()).toBeVisible(SOON);
+  // The log is written a moment after the change, and the page tells what there was when it was read.
+  await expect(async () => {
+    await page.goto("/admin/system/activity");
+    await expect(entries.filter({ hasText: t("customise.changed.event") }).first()).toBeVisible();
+  }).toPass({ timeout: 30_000 });
 
   await page.getByRole("textbox", { name: t("admin.log.until"), exact: true }).fill("2001-01-01");
   await expect(page.getByText(t("admin.log.none.asked"))).toBeVisible(SOON);

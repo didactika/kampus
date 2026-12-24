@@ -165,8 +165,8 @@ export function CourseDetails({ campus, course, states, fields, references, tab,
             ))}
           </Stack>
         }
+        tabs={settings.length ? <PageTabs base={courseHref(course.id, "settings")} tab={tab} label={t("course.page.settings")} tabs={[{ id: "details", label: t("admin.scope.tab.details"), icon: "edit_note" }, { id: "settings", label: t("course.settings.behaviour"), icon: "tune" }]} /> : null}
       />
-      {settings.length ? <PageTabs base={courseHref(course.id, "settings")} tab={tab} label={t("course.page.settings")} tabs={[{ id: "details", label: t("admin.scope.tab.details"), icon: "edit_note" }, { id: "settings", label: t("course.settings.behaviour"), icon: "tune" }]} /> : null}
       {tab === "settings" ? (
         <ScopeSettings scope={course.scope} name={course.full_name} settings={settings} installed={installed} />
       ) : (
