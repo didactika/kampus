@@ -67,6 +67,7 @@ const MOST: usize = 200;
 #[derive(Debug, Deserialize)]
 struct Asked {
     /// The scopes, separated by commas.
+    #[serde(default)]
     scopes: String,
 }
 
