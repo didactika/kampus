@@ -201,7 +201,8 @@ impl Plugins {
         .await
         .map_err(kampus_db::classify)?
         .iter()
-        .map(|r| (r.get("component"), r.get("revision")))
+        .map(|r| (r.get::<String, _>("component"), r.get("revision")))
+        .filter(|(component, _)| self.require_own_name(component).is_ok())
         .collect();
         let mut plugins: BTreeMap<String, Arc<Loaded>> = self
             .0

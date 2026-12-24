@@ -66,6 +66,7 @@ export * from "./patterns/SelectionBar";
 export * from "./patterns/ViewToggle";
 export { CORE_ICONS } from "./icons/core";
 export { defineIcons, iconNames, iconOf, onIconsChange, overrideIcons, type IconSource } from "./icons/registry";
+export { IconShapesProvider, useIconShapes, type IconShape, type IconShapes } from "./icons/shapes";
 export type { SurfaceRoles } from "./theme/augment";
 export { createKampusTheme, paletteOf } from "./theme/create-theme";
 export { KampusThemeProvider, type KampusThemeProviderProps } from "./theme/KampusThemeProvider";

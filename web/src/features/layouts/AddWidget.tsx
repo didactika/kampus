@@ -45,7 +45,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 
-import { IconTile } from "@kampus/ui";
+import { IconTile, useIconShapes } from "@kampus/ui";
 
 import type { AvailableWidget } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -61,6 +61,7 @@ export interface AddWidgetProps {
 /** `<AddWidget open={adding} widgets={offered} onChoose={add} onClose={close} />` */
 export function AddWidget({ open, widgets, onChoose, onClose }: AddWidgetProps) {
   const { t, or } = useI18n();
+  const shapes = useIconShapes();
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{t("dashboard.add.title")}</DialogTitle>
@@ -70,7 +71,7 @@ export function AddWidget({ open, widgets, onChoose, onClose }: AddWidgetProps) 
             <Grid key={widget.code} size={{ xs: 12, sm: 6 }}>
               <Card sx={{ blockSize: "100%" }}>
                 <CardActionArea sx={{ p: 2, blockSize: "100%", display: "flex", alignItems: "flex-start", justifyContent: "flex-start", gap: 1.5 }} onClick={() => onChoose(widget)}>
-                  <IconTile name={widget.icon || "widgets"} />
+                  <IconTile name={Object.hasOwn(shapes, widget.code) ? widget.code : widget.icon || "widgets"} />
                   <Box>
                     <Typography variant="subtitle2">{or(`${widget.code}.name`, widget.code)}</Typography>
                     <Typography variant="caption" color="text.secondary">

@@ -115,14 +115,15 @@ export interface Translate {
 /**
  * The messages of a language: a key with no text shows as itself. When the values carry a count `n` and the key has
  * plural forms (`<key>.one`, `<key>.other`…, as `Intl.PluralRules` names them), the form of that count is used. What it
- * names of the campus, such as its courses, is told with the words given (see `named`).
+ * names of the campus, such as its courses, is told with the words given (see `named`). `more` are the texts of what is
+ * not part of this client, such as the plugins the campus installed: they never take the place of those of the client.
  */
-export function translatorOf(language: string, texts: Texts, words: Words = {}): Translate {
+export function translatorOf(language: string, texts: Texts, words: Words = {}, more: Texts = {}): Translate {
   const rules = new Intl.PluralRules(language);
   const told = new Map<string, string>();
   /** The text of a key with the words it names, put in it once. */
   const worded = (key: string): string | undefined => {
-    const text = texts[key];
+    const text = texts[key] ?? (Object.hasOwn(more, key) ? more[key] : undefined);
     if (text === undefined || !text.includes(".")) return text;
     const known = told.get(key) ?? named(text, texts, words);
     told.set(key, known);

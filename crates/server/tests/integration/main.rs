@@ -66,6 +66,7 @@ mod messaging;
 mod my_courses;
 mod operations;
 mod people;
+mod plugin_views;
 mod plugins;
 mod privacy;
 mod progress;

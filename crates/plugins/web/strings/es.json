@@ -15,5 +15,15 @@
   "plugins.removed.event": "Se eliminó un plugin",
   "plugins.setting.allow_unsigned": "Aceptar paquetes sin firma",
   "plugins.setting.allow_unsigned.hint": "Solo para el desarrollo de plugins. Nada garantiza quién ha creado un paquete sin firma.",
-  "plugins.upgraded.event": "Se actualizó un plugin"
+  "plugins.upgraded.event": "Se actualizó un plugin",
+  "plugins.view.apart": "(abre {site} en otra pestaña)",
+  "plugins.view.busy": "Esta parte del campus está ocupada. Inténtelo de nuevo en un momento.",
+  "plugins.view.by": "Mostrado por el plugin {plugin}",
+  "plugins.view.failed": "El plugin no pudo terminar. Inténtelo de nuevo más tarde.",
+  "plugins.view.next": "Página siguiente",
+  "plugins.view.nomatch": "Ninguna opción coincide",
+  "plugins.view.none": "Elija una opción",
+  "plugins.view.previous": "Página anterior",
+  "plugins.view.progress": "{value} de {of}",
+  "plugins.view.refused": "El plugin no ha aceptado estos datos. Revíselos e inténtelo de nuevo."
 }

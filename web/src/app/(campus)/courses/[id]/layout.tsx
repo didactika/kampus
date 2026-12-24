@@ -58,10 +58,10 @@ interface CourseLayoutProps {
 
 /** A page of a course in its frame and its language. */
 export default async function CourseLayout({ params, children }: CourseLayoutProps) {
-  const [open, { language, languages, direction, timeZone, words }, jar] = await Promise.all([openCourse((await params).id), requestI18n(), cookies()]);
+  const [open, { language, languages, direction, timeZone, words, plugins }, jar] = await Promise.all([openCourse((await params).id), requestI18n(), cookies()]);
   if (!open) notFound();
   return (
-    <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words}>
+    <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words} more={plugins.texts}>
       <SpokenIn language={language} direction={direction}>
         <IndexProvider open={jar.get(INDEX_COOKIE)?.value !== "closed"}>
           <CourseFrame course={open.course} trail={open.trail} places={coursePlaces(open.can)} viewsAs={open.can.has("access.view_as")}>

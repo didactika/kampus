@@ -211,6 +211,7 @@ impl storage::Host for State {
 
     async fn apply(&mut self, changes: Vec<storage::Change>) -> Answered<Vec<u64>> {
         self.counted()?;
+        or_answer!(self.changes());
         or_answer!(self.needs(&Capability::Storage));
         for change in &changes {
             match change {
@@ -228,6 +229,7 @@ impl storage::Host for State {
 impl events::Host for State {
     async fn publish(&mut self, event: storage::Event) -> Answered<()> {
         self.counted()?;
+        or_answer!(self.changes());
         or_answer!(self.needs(&Capability::Events));
         let event = or_answer!(self.answered(tables::event(&self.origin.manifest, &event)));
         let done = self
@@ -241,6 +243,7 @@ impl events::Host for State {
 impl jobs::Host for State {
     async fn enqueue(&mut self, job: storage::Job) -> Answered<()> {
         self.counted()?;
+        or_answer!(self.changes());
         or_answer!(self.needs(&Capability::Jobs));
         let job = or_answer!(self.answered(tables::job(&self.origin.manifest, &job)));
         let done = self
@@ -279,6 +282,7 @@ impl files::Host for State {
 
     async fn write(&mut self, name: String, content: Vec<u8>) -> Answered<files::File> {
         self.counted()?;
+        or_answer!(self.changes());
         or_answer!(self.needs(&Capability::Files));
         if content.len() > MAX_FILE {
             return Ok(self.answered(Err(wrong("content", "length"))));
@@ -296,6 +300,7 @@ impl files::Host for State {
 
     async fn remove(&mut self, id: String) -> Answered<()> {
         self.counted()?;
+        or_answer!(self.changes());
         or_answer!(self.needs(&Capability::Files));
         let id = or_answer!(self.answered(self::id("id", &id)));
         Ok(self.answered(self.platform.remove_file(&self.origin, id).await))
@@ -380,6 +385,9 @@ impl http::Host for State {
         self.requests += 1;
         if self.requests > self.limits.requests {
             return Ok(self.answered(Err(Error::unavailable("http.too_many"))));
+        }
+        if request.method != "GET" {
+            or_answer!(self.changes());
         }
         let checked = Request::check(
             &self.hosts,

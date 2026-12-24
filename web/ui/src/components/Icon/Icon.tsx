@@ -44,6 +44,7 @@ import { useSyncExternalStore } from "react";
 
 import "../../icons/core";
 import { iconOf, onIconsChange } from "../../icons/registry";
+import { useIconShapes } from "../../icons/shapes";
 
 /** The sizes of an icon: 20, 24 and 32 pixels at the default size of text. */
 const SIZES = { small: "1.25rem", medium: "1.5rem", large: "2rem" } as const;
@@ -69,7 +70,9 @@ const subscribe = (listener: () => void) =>
 /** `<Icon name="delete" />` */
 export function Icon({ name, label, size = "medium", sx, ...rest }: IconProps) {
   useSyncExternalStore(subscribe, () => version, () => version);
+  const shapes = useIconShapes();
   const source = iconOf(name);
+  const shape = source || !Object.hasOwn(shapes, name) ? undefined : shapes[name];
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   const box = {
     display: "inline-flex",
@@ -92,6 +95,15 @@ export function Icon({ name, label, size = "medium", sx, ...rest }: IconProps) {
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       />
+    );
+  }
+  if (shape) {
+    return (
+      <Box component="span" data-icon={name} {...a11y} {...rest} sx={[box, ...(Array.isArray(sx) ? sx : [sx])]}>
+        <svg viewBox={shape.view_box} aria-hidden>
+          <path d={shape.path} />
+        </svg>
+      </Box>
     );
   }
   return (
