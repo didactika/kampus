@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- For developers of modules: a module that access depends on asks for permissions through `kampus_module::http::Authorized`, which every request carries, with `require`, and with `require_everywhere` for what every campus of the installation shares.
 - Rules and the administration name every event and every task of the platform in the language of the reader. For developers of plugins: give each its words, `<code>.event` and `<code>.job`, in the texts of the component; a test asks for them.
 - The words for people of every event and every task of the platform, in each language (`<code>.event` and `<code>.job` in the texts of the module), which a test asks of every module, a plugin included.
 - A package of customisation that needs something the site does not have, such as a widget of a module that is not installed, is applied without those parts, which are listed before.

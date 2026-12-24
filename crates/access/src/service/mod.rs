@@ -37,6 +37,7 @@
 pub mod abilities;
 pub mod acting;
 pub mod audience;
+pub mod authority;
 pub mod check;
 pub mod grant;
 pub mod grant_many;

@@ -35,8 +35,10 @@
 //! What modules need to offer HTTP routes: the services the server composed, errors as problem details
 //! (RFC 9457) with the request id, and the conditional requests of `If-Match`.
 
+mod authority;
 mod client;
 
+pub use authority::{Authority, Authorized, Reach};
 pub use client::ClientAddress;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
