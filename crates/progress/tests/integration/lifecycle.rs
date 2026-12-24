@@ -190,3 +190,27 @@ async fn a_submission_counts_in_the_transaction_that_keeps_it_and_may_be_taken_b
     assert_eq!(w.stands(page.id).await, State::NotStarted);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn what_somebody_hands_in_for_others_counts_for_them() {
+    let w = world().await;
+    let page = w.page("Chapter 1").await;
+    w.progress
+        .define_rules(&w.admin, page.id, vec![RuleKind::Submit])
+        .await
+        .unwrap();
+    let lea = who(&w.lea);
+    for (submitted, state) in [(true, State::Done), (false, State::NotStarted)] {
+        for people in [&[][..], &[lea], &[lea]] {
+            let mut tx = w.db.begin().await.unwrap();
+            w.progress
+                .set_submitted_in(&mut tx, page.id, people, submitted)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+        }
+        w.progress.recalculate().await.unwrap();
+        assert_eq!(w.stands(page.id).await, state);
+    }
+    w.drop().await;
+}

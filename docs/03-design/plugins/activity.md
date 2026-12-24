@@ -162,6 +162,7 @@ A setting of kind `Content` needs nothing else. The files are named in the text 
 | It looks at the work of others | `Activities::reviewed`: all of them, or those of the groups of whoever looks when groups are separate |
 | It lists the people of a course module | `kampus_activity::people::Roster`: by name and in pages, with who is expected, who took part and who is missing, by a search, a group and whether they did |
 | A person hands in, or takes it back | `Progress::notify_submission_in`, `withdraw_submission_in`, in its transaction |
+| A teacher does it for many people | `Progress::set_submitted_in`, in its transaction; a job evaluates them |
 | A grade is given | `Records::submit_activity_grades_in`, in its transaction |
 
 A notification of a type carries `about` (the title of the activity), `course_name`, `course` and `module`, so it says what it is about and opens it.
