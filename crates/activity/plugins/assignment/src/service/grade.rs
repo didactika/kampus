@@ -49,7 +49,7 @@ use uuid::Uuid;
 
 use super::files::OF_GRADE;
 use super::store::{Noted, number};
-use super::{MAX_FEEDBACK, MAX_FEEDBACK_FILES, MAX_NOTE, author, changed, rules, sql};
+use super::{MAX_FEEDBACK, MAX_FEEDBACK_FILES, MAX_NOTE, author, changed, once_each, rules, sql};
 use crate::module::NAME;
 use crate::permissions::{GRADE, SUBMIT};
 use crate::{Assignments, Mark, Reviewing, State, What};
@@ -58,9 +58,11 @@ use crate::{Assignments, Mark, Reviewing, State, What};
 const SAID_IN_RECORDS: usize = 1_900;
 
 /// What somebody says of a piece of work.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Grading {
+    /// The version of the work that was looked at, as reading it gives it; 0 when nothing was there to read.
+    pub work_version: i32,
     /// The grade; none to say something without one.
     #[serde(default)]
     pub value: Option<Decimal>,
@@ -99,10 +101,12 @@ impl Grading {
         {
             return Err(invalid("feedback", "max_length", &MAX_FEEDBACK));
         }
+        once_each(&self.files)?;
         if self.files.len() > MAX_FEEDBACK_FILES {
             return Err(invalid("files", "max", &MAX_FEEDBACK_FILES));
         }
         Ok(Self {
+            work_version: self.work_version,
             value,
             feedback,
             files: self.files,
@@ -126,7 +130,7 @@ struct Before {
 }
 
 impl Assignments {
-    /// The assignment and the person whose work the actor grades there.
+    /// The assignment and the person whose work the actor grades there, who is never themselves.
     async fn graded_by(
         &self,
         actor: &Actor,
@@ -138,18 +142,23 @@ impl Assignments {
         let by = author(actor)?;
         let account = PrincipalId::from_uuid(key);
         self.require_looks_at(actor, GRADE, &opened, account).await?;
+        if account == by {
+            return Err(Error::permission_denied("activity_assignment.own_work"));
+        }
         Ok((opened, account, by))
     }
 
     /// Grades the work of somebody, also of who handed nothing in, or changes their grade; without a grade, words nor
     /// files it is taken away. `version` is the one it was changed from, 0 for the first. The gradebook has it in the same
-    /// change. Needs `activity_assignment.grade`.
+    /// change. Needs `activity_assignment.grade`, and nobody grades their own work.
     ///
     /// # Errors
     ///
-    /// Those of opening it; `permission_denied`; `not_found` (`activity_assignment.person_unknown`) for somebody whose work
-    /// is not theirs to look at; `precondition_failed` (`activity_assignment.changed`) when somebody else graded it
-    /// meanwhile; `validation` (`activity_assignment.grade_invalid`) for a grade out of range or too much to say;
+    /// Those of opening it; `permission_denied`, for their own work with its own code (`activity_assignment.own_work`);
+    /// `not_found` (`activity_assignment.person_unknown`) for somebody whose work
+    /// is not theirs to look at; `precondition_failed` (`activity_assignment.changed`) when the work is no longer the
+    /// one they looked at, or somebody else graded it meanwhile; `validation` for a grade out of range or too much to say
+    /// (`activity_assignment.grade_invalid`) and for a file given twice (`activity_assignment.file_repeated`);
     /// `conflict` (`records.locked`) when the gradebook is closed; and those of attaching a file.
     pub async fn grade(
         &self,
@@ -161,9 +170,21 @@ impl Assignments {
         let (opened, account, by) = self.graded_by(actor, (id, key), services).await?;
         let max = rules::of(&opened.module.settings).max_grade;
         let grading = grading.checked(max)?;
+        let values = self.activities.effective_values(id, account).await?;
         let mut tx = self.db.begin().await?;
         self.wait_in(&mut tx, id, account).await?;
-        let submission = match self.kept_in(&mut tx, id, account).await? {
+        let kept = self.kept_in(&mut tx, id, account).await?;
+        let seen = match &kept {
+            Some(kept) => self
+                .seen_in(&mut tx, (&opened, &values), kept)
+                .await?
+                .version(kept),
+            None => 0,
+        };
+        if seen != grading.work_version {
+            return Err(changed());
+        }
+        let submission = match kept {
             Some(kept) => kept.id,
             None => self.put_in(&mut tx, (id, account), None).await?,
         };
@@ -231,7 +252,8 @@ impl Assignments {
     }
 
     /// Gives work back to its author, who may go on with it and hand it in again, although the last moment to hand in
-    /// passed. Its grade stays until it is graded again. Needs `activity_assignment.grade`.
+    /// passed. Its grade stays until it is graded again. `looked_at` is the version of the work they read. Needs
+    /// `activity_assignment.grade`.
     ///
     /// # Errors
     ///
@@ -241,7 +263,7 @@ impl Assignments {
         &self,
         actor: &Actor,
         (id, key): (ModuleId, Uuid),
-        note: Option<&str>,
+        (note, looked_at): (Option<&str>, i32),
         services: &ServiceContext,
     ) -> Result<Reviewing> {
         let (opened, account, by) = self.graded_by(actor, (id, key), services).await?;
@@ -260,6 +282,9 @@ impl Assignments {
             .await?
             .filter(|kept| kept.state == State::Submitted)
             .ok_or_else(|| Error::conflict("activity_assignment.nothing_to_return"))?;
+        if kept.version != looked_at {
+            return Err(changed());
+        }
         sqlx::query(sql(format!(
             "update {} set state = 'returned', returned_at = $2, version = version + 1 where id = $1",
             self.table("submission")

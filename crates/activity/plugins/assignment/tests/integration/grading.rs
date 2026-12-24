@@ -38,7 +38,9 @@ use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use super::support::site::{Course, Person, Site, site};
-use super::world::{assignment, grade, hand_in, happened, learners, read, refused, work_of};
+use super::world::{
+    assignment, at, give_back, grade, hand_in, happened, learners, read, refused, save, work_of,
+};
 
 /// The grade records of a course.
 async fn records(site: &Site, course: &Course) -> Value {
@@ -264,5 +266,95 @@ async fn a_hidden_grade_is_not_told_here_either_and_a_locked_one_does_not_change
     );
     let seen = work_of(&site, &module, &site.admin, &lea).await.ok().body;
     assert_eq!(seen["mark"]["value"], "80", "neither here");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn words_without_a_grade_are_read_by_their_author_unless_the_gradebook_hides_them() {
+    let site = site().await;
+    let (course, lea, tess, module) = handed_in(&site, "G5", json!({ "max_grade": 10 })).await;
+    let said = json!({ "feedback": "<p>Tell me more of the sea</p>" });
+    grade(&site, &module, &tess.session, (&lea, 0), said).await.ok();
+    let told = async || read(&site, &module, &lea.session).await["mine"]["grade"].clone();
+    let grade = told().await;
+    assert_eq!(
+        (&grade["value"], &grade["feedback"]),
+        (&json!(null), &json!("<p>Tell me more of the sea</p>"))
+    );
+    let record = record_of(&records(&site, &course).await, &module).expect("it has a record");
+    let hidden = format!("/records/records/{record}/grades/{}/hidden", lea.id);
+    let until = json!({ "until": "2126-01-01T00:00:00Z" });
+    site.put(&site.admin, &hidden, until).await.ok();
+    assert_eq!(told().await, json!(null));
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn only_the_work_that_was_read_is_graded_or_given_back() {
+    let site = site().await;
+    let (course, lea, tess, module) = handed_in(&site, "G6", json!({ "max_grade": 10 })).await;
+    let read_first = work_of(&site, &module, &tess.session, &lea).await.ok().body["version"].clone();
+    hand_in(&site, &module, &lea.session, "<p>The mountain</p>")
+        .await
+        .ok();
+    let unread = json!({ "value": "9", "work_version": read_first });
+    let old = grade(&site, &module, &tess.session, (&lea, 0), unread).await;
+    refused(&old, StatusCode::PRECONDITION_FAILED, "changed");
+    let back = at(&module, &format!("/submissions/{}/return", lea.id));
+    let old = site
+        .post(&tess.session, &back, json!({ "work_version": read_first }))
+        .await;
+    refused(&old, StatusCode::PRECONDITION_FAILED, "changed");
+    let now = work_of(&site, &module, &tess.session, &lea).await.ok().body;
+    assert_eq!(
+        (&now["mark"], &now["work"]["text"]),
+        (&json!(null), &json!("<p>The mountain</p>"))
+    );
+    let known = json!({ "value": "9", "work_version": now["version"] });
+    grade(&site, &module, &tess.session, (&lea, 0), known).await.ok();
+
+    let drafts = assignment(&site, &course, json!({ "max_grade": 10, "drafts": true })).await;
+    let draft = async |version, text: &str| {
+        save(&site, &drafts, &lea.session, version, json!({ "text": text }))
+            .await
+            .ok()
+    };
+    draft(0, "<p>One</p>").await;
+    let unseen = work_of(&site, &drafts, &tess.session, &lea).await.ok().body;
+    assert_eq!(unseen["version"], 0, "a draft is not shown");
+    draft(1, "<p>Two</p>").await;
+    let absent = json!({ "feedback": "<p>In class</p>", "work_version": 0 });
+    grade(&site, &drafts, &tess.session, (&lea, 0), absent.clone())
+        .await
+        .ok();
+    hand_in(&site, &drafts, &lea.session, "<p>Three</p>").await.ok();
+    let late = grade(&site, &drafts, &tess.session, (&lea, 1), absent).await;
+    refused(&late, StatusCode::PRECONDITION_FAILED, "changed");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn nobody_grades_nor_gives_back_their_own_work() {
+    let site = site().await;
+    let (course, lea, _, module) = handed_in(&site, "G7", json!({})).await;
+    for permission in ["submissions.view", "grade"] {
+        site.role_value(
+            &course,
+            "learner",
+            &format!("activity_assignment.{permission}"),
+            "allow",
+        )
+        .await;
+    }
+    assert_eq!(read(&site, &module, &lea.session).await["grades"], true);
+    let own = grade(&site, &module, &lea.session, (&lea, 0), json!({ "value": "100" })).await;
+    refused(&own, StatusCode::FORBIDDEN, "own_work");
+    let own = give_back(&site, &module, &lea.session, &lea, "").await;
+    refused(&own, StatusCode::FORBIDDEN, "own_work");
+    let seen = work_of(&site, &module, &site.admin, &lea).await.ok().body;
+    assert_eq!(
+        (&seen["mark"], happened(&seen)),
+        (&json!(null), vec!["handed_in"])
+    );
     site.drop().await;
 }

@@ -46,13 +46,15 @@ mod store;
 pub(crate) mod summary;
 mod work;
 
+use std::collections::HashSet;
+
 use kampus_access::{Access, Actor, PrincipalId};
 use kampus_activities::Activities;
 use kampus_activity::people::Roster;
-use kampus_common::{Error, ErrorKind, Result};
+use kampus_common::{Error, ErrorKind, FieldError, Result};
 use kampus_courses::Courses;
 use kampus_db::Database;
-use kampus_files::Files;
+use kampus_files::{FileId, Files};
 use kampus_module::ServiceContext;
 use kampus_progress::Progress;
 use kampus_records::Records;
@@ -149,6 +151,18 @@ const fn person(actor: &Actor) -> Option<PrincipalId> {
 /// The person who changes something, who does it as themselves.
 fn author(actor: &Actor) -> Result<PrincipalId> {
     person(actor).ok_or_else(|| Error::permission_denied("access.denied"))
+}
+
+/// Refuses a file that is asked for twice.
+fn once_each(files: &[FileId]) -> Result<()> {
+    let mut seen = HashSet::new();
+    if files.iter().all(|file| seen.insert(file)) {
+        return Ok(());
+    }
+    Err(Error::validation(
+        "activity_assignment.file_repeated",
+        vec![FieldError::new("files", "unique")],
+    ))
 }
 
 /// A change made on something that changed meanwhile.

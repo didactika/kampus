@@ -105,19 +105,28 @@ pub(crate) async fn work_of(site: &Site, module: &str, session: &str, person: &P
         .await
 }
 
-/// Grades the work of somebody, from a version of their grade.
+/// The version of the work of somebody that whoever grades reads now.
+pub(crate) async fn version_of(site: &Site, module: &str, person: &Person) -> i64 {
+    let read = work_of(site, module, &site.admin, person).await;
+    read.body["version"].as_i64().unwrap_or_default()
+}
+
+/// Grades the work of somebody, from a version of their grade, having read the work there is unless it says another.
 pub(crate) async fn grade(
     site: &Site,
     module: &str,
     session: &str,
     (person, version): (&Person, i64),
-    grading: Value,
+    mut grading: Value,
 ) -> Answer {
+    if grading.get("work_version").is_none() {
+        grading["work_version"] = json!(version_of(site, module, person).await);
+    }
     let path = at(module, &format!("/submissions/{}/grade", person.id));
     site.put_version(session, &path, &json!(version), grading).await
 }
 
-/// Gives the work of somebody back, with a note.
+/// Gives the work of somebody back as it is now, with a note.
 pub(crate) async fn give_back(
     site: &Site,
     module: &str,
@@ -126,7 +135,9 @@ pub(crate) async fn give_back(
     note: &str,
 ) -> Answer {
     let path = at(module, &format!("/submissions/{}/return", person.id));
-    site.post(session, &path, json!({ "note": note })).await
+    let looked_at = version_of(site, module, person).await;
+    site.post(session, &path, json!({ "note": note, "work_version": looked_at }))
+        .await
 }
 
 /// Sends a file for the work or the grade of an assignment; answers its id.

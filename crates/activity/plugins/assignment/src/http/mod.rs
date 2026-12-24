@@ -97,6 +97,8 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Returned {
+    /// The version of the work that was looked at, as reading it gives it.
+    pub work_version: i32,
     /// What is left to do.
     #[serde(default)]
     pub note: Option<String>,
@@ -265,7 +267,7 @@ async fn give_back(
         .give_back(
             &caller.actor,
             (id(&module)?, key(&person)?),
-            returned.note.as_deref(),
+            (returned.note.as_deref(), returned.work_version),
             &shared.context,
         )
         .await?;

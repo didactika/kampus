@@ -13,7 +13,7 @@
     3. Writes the grade and what they say of it | [ Write ]
   }
   --
-  <&warning> Somebody else graded it meanwhile: Refuses it and shows the grade there is
+  <&warning> Somebody else graded it, or its author handed in another version, meanwhile: Refuses it and shows the work and the grade there are
   <&warning> The gradebook is locked: Refuses it; neither place changes
   <&warning> The work is not finished: The teacher gives it back with a note, and it is…
   --

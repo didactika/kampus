@@ -48,11 +48,11 @@ use uuid::Uuid;
 use super::files::{OF_GRADE, OF_WORK};
 use super::rules::{self, Stand, closed, is_of, may_take_back};
 use super::store::{Kept, Noted};
-use super::{MAX_TEXT, author, changed, person, sql};
+use super::{MAX_TEXT, author, changed, once_each, person, sql};
 use crate::module::NAME;
 use crate::permissions::{GRADE, SUBMISSIONS_VIEW, SUBMIT};
 use crate::settings::campus;
-use crate::{Assignment, Assignments, Closed, Given, Mine, Rules, State, What};
+use crate::{Assignment, Assignments, Closed, Given, HandedInFile, Mine, Rules, State, What};
 
 /// What a person saves.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
@@ -108,7 +108,7 @@ fn written(text: Option<&str>) -> Result<Option<(String, usize)>> {
 }
 
 /// Refuses files an assignment does not take.
-fn fit(rules: &Rules, files: &[File]) -> Result<()> {
+fn fit<'a>(rules: &Rules, files: impl Iterator<Item = &'a HandedInFile>) -> Result<()> {
     for file in files {
         if file.size > rules.max_file_size {
             return Err(refused("file_too_large", "files", "max")
@@ -130,11 +130,26 @@ impl Saved {
         if !rules.text && words > 0 {
             return Err(refused("text_not_asked", "text", "other"));
         }
+        once_each(&self.files)
+    }
+
+    /// Refuses files an assignment does not take: all of them when they are handed in, and in a draft those just sent, so
+    /// one that was kept before the assignment asked for less is still saved.
+    fn files_fit(
+        &self,
+        rules: &Rules,
+        (there, sent): (&[HandedInFile], &[File]),
+        hands_in: bool,
+    ) -> Result<()> {
+        if !hands_in && sent.is_empty() {
+            return Ok(());
+        }
         let most = usize::try_from(rules.max_files).unwrap_or(usize::MAX);
         if self.files.len() > most {
             return Err(refused("too_many_files", "files", "max").with_param("max", most.to_string()));
         }
-        Ok(())
+        let new = |file: &&HandedInFile| hands_in || sent.iter().any(|one| one.id == file.id);
+        fit(rules, there.iter().filter(new))
     }
 
     /// Refuses work that is not ready to be handed in.
@@ -308,8 +323,8 @@ impl Assignments {
     ///
     /// Those of opening it; `conflict` when it cannot change now (`activity_assignment.not_open`, `.ended`, `.handed_in`,
     /// `.graded`); `precondition_failed` (`activity_assignment.changed`) when it changed meanwhile; `validation` for what
-    /// it does not ask for (`.text_not_asked`, `.text_too_long`, `.too_many_files`, `.file_too_large`, `.file_kind`) and,
-    /// when it is handed in, for what it lacks (`.empty`, `.too_many_words`, `.declaration_needed`); and those of attaching
+    /// it does not ask for (`.text_not_asked`, `.text_too_long`, `.too_many_files`, `.file_too_large`, `.file_kind`, of a
+    /// draft only for the files just sent) or is sent twice (`.file_repeated`) and, when it is handed in, for what it lacks (`.empty`, `.too_many_words`, `.declaration_needed`); and those of attaching
     /// a file.
     pub async fn save(
         &self,
@@ -349,7 +364,8 @@ impl Assignments {
         let sent = self
             .keep_files_in(&mut tx, (OF_WORK, submission), &saved.files, me)
             .await?;
-        fit(&rules, &sent)?;
+        let there = self.files_in(&mut tx, OF_WORK, submission).await?;
+        saved.files_fit(&rules, (&there, &sent), hands_in)?;
         sqlx::query(sql(format!(
             "update {} set text = $2, words = $3, declared_at = case when $4 then coalesce(declared_at, $5) end,
                  state = case when $6 then 'submitted' else state end,

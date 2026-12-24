@@ -185,3 +185,61 @@ async fn in_separate_groups_a_teacher_reaches_only_the_work_of_their_own() {
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
     site.drop().await;
 }
+
+#[tokio::test]
+async fn a_file_is_handed_in_or_given_back_once() {
+    let site = site().await;
+    let course = site.course("F4").await;
+    let lea = learners(&site, &course, &["lea"]).await.remove(0);
+    let module = assignment(&site, &course, json!({ "drafts": true })).await;
+    let file = send(&site, &module, &lea.session, WORK, "summer.txt").await;
+    let twice = json!({ "files": [file, file] });
+    let new = save(&site, &module, &lea.session, 0, twice.clone()).await;
+    refused(&new, StatusCode::UNPROCESSABLE_ENTITY, "file_repeated");
+    let once = json!({ "files": [file], "hand_in": true });
+    save(&site, &module, &lea.session, 0, json!({ "files": [file] }))
+        .await
+        .ok();
+    let there = save(&site, &module, &lea.session, 1, twice).await;
+    refused(&there, StatusCode::UNPROCESSABLE_ENTITY, "file_repeated");
+    save(&site, &module, &lea.session, 1, once).await.ok();
+
+    let back = send(&site, &module, &site.admin, FEEDBACK, "notes.txt").await;
+    let twice = json!({ "files": [back, back] });
+    let answer = grade(&site, &module, &site.admin, (&lea, 0), twice).await;
+    refused(&answer, StatusCode::UNPROCESSABLE_ENTITY, "file_repeated");
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn a_draft_kept_before_the_assignment_asked_for_less_is_saved_and_not_handed_in() {
+    let site = site().await;
+    let course = site.course("F5").await;
+    let lea = learners(&site, &course, &["lea"]).await.remove(0);
+    let module = assignment(&site, &course, json!({ "drafts": true })).await;
+    let mut files = Vec::new();
+    for name in ["a.txt", "b.txt", "c.txt", "d.pdf"] {
+        files.push(send(&site, &module, &lea.session, WORK, name).await);
+    }
+    let session = lea.session.as_str();
+    save(&site, &module, session, 0, json!({ "files": files[..2] }))
+        .await
+        .ok();
+    let stricter = json!({ "settings": { "file_kinds": "pdf", "max_files": 1 } });
+    site.change(&module, stricter).await.ok();
+
+    let words = json!({ "text": "<p>The sea</p>", "files": files[..2] });
+    save(&site, &module, session, 1, words).await.ok();
+    for (work, code) in [
+        (json!({ "files": files[..2], "hand_in": true }), "too_many_files"),
+        (json!({ "files": files[..1], "hand_in": true }), "file_kind"),
+        (json!({ "files": [files[0], files[3]] }), "too_many_files"),
+        (json!({ "files": files[2..3] }), "file_kind"),
+    ] {
+        let answer = save(&site, &module, session, 2, work).await;
+        refused(&answer, StatusCode::UNPROCESSABLE_ENTITY, code);
+    }
+    let fine = json!({ "files": files[3..], "hand_in": true });
+    save(&site, &module, session, 2, fine).await.ok();
+    site.drop().await;
+}

@@ -43,8 +43,8 @@ use kampus_activity::people::Asked;
 use kampus_common::{Clock, Error, PageRequest, Result, SystemClock};
 use kampus_courses::GroupId;
 use kampus_module::ServiceContext;
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::files::OF_WORK;
@@ -53,7 +53,9 @@ use super::store::{Kept, Placed, instant, known, number, state};
 use super::{ROSTER, sql};
 use crate::module::NAME;
 use crate::permissions::SUBMISSIONS_VIEW;
-use crate::{Assignments, Counts, Happened, Mark, Person, Reviewing, Standing, State, Worker, Workers};
+use crate::{
+    Assignments, Counts, HandedInFile, Happened, Mark, Person, Reviewing, Standing, State, Worker, Workers,
+};
 
 /// Which people are listed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -280,6 +282,23 @@ impl Assignments {
         self.reviewed(actor, (&opened, PrincipalId::from_uuid(key))).await
     }
 
+    /// What of a piece of work whoever looks at the work of others finds: a draft is told and not shown while its author may
+    /// still change it.
+    pub(super) async fn seen_in(
+        &self,
+        conn: &mut PgConnection,
+        (opened, values): (&Opened, &Values),
+        kept: &Kept,
+    ) -> Result<Seen> {
+        let files = self.files_in(conn, OF_WORK, kept.id).await?;
+        let blank = kept.state == State::Draft && kept.text.is_none() && files.is_empty();
+        let shown = !blank && (kept.state != State::Draft || is_over(opened, values, kept));
+        Ok(Seen {
+            state: (!blank).then_some(kept.state),
+            files: shown.then_some(files),
+        })
+    }
+
     /// The work of somebody in an assignment already opened.
     pub(super) async fn reviewed(
         &self,
@@ -301,6 +320,7 @@ impl Assignments {
             work: None,
             due_at: values.due_at,
             cutoff_at: values.cutoff_at,
+            version: 0,
             mark: None,
             to_grade: false,
             history: Vec::new(),
@@ -311,10 +331,10 @@ impl Assignments {
             mark = self.mark_in(&mut conn, (kept.id, id, account)).await?;
             history = self.history_in(&mut conn, kept.id).await?;
             told.to_grade = kept.to_grade();
-            let files = self.files_in(&mut conn, OF_WORK, kept.id).await?;
-            let blank = kept.state == State::Draft && kept.text.is_none() && files.is_empty();
-            told.state = (!blank).then_some(kept.state);
-            if !blank && (kept.state != State::Draft || is_over(opened, &values, &kept)) {
+            let seen = self.seen_in(&mut conn, (opened, &values), &kept).await?;
+            told.state = seen.state;
+            told.version = seen.version(&kept);
+            if let Some(files) = seen.files {
                 let note = self.last_note_in(&mut conn, kept.id).await?;
                 told.work = Some(kept.told(files, note, &values));
             }
@@ -337,6 +357,21 @@ impl Assignments {
             })
             .collect();
         Ok(told)
+    }
+}
+
+/// What whoever looks at the work of others finds of a piece of work.
+pub(super) struct Seen {
+    /// Where it stands; none before its author keeps anything.
+    state: Option<State>,
+    /// Its files, when it is shown to them.
+    files: Option<Vec<HandedInFile>>,
+}
+
+impl Seen {
+    /// The version of what they find: 0 when nothing is shown, so a draft that goes on is not another one for them.
+    pub(super) const fn version(&self, kept: &Kept) -> i32 {
+        if self.files.is_some() { kept.version } else { 0 }
     }
 }
 

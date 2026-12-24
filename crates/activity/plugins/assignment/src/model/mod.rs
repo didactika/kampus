@@ -341,6 +341,8 @@ pub struct Reviewing {
     pub state: Option<State>,
     /// Their work; none while it is a draft they may still change.
     pub work: Option<Work>,
+    /// The version of the work told here, to say which one was looked at when it is graded or given back; 0 without one.
+    pub version: i32,
     /// When it is due for them.
     pub due_at: Option<Timestamp>,
     /// The last moment they may hand in.

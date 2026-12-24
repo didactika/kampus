@@ -11,8 +11,8 @@ state "Grade an assignment" as uc {
   S1 --> S2 : Opens the work of somebody
   S2 --> S3 : Writes the grade and what they say of it
   S3 --> [*]
-  state "Refuses it and shows the grade there is" as A1
-  S3 --> A1 : Somebody else graded it meanwhile
+  state "Refuses it and shows the work and the grade there are" as A1
+  S3 --> A1 : Somebody else graded it, or its author handed in another version, meanwhile
   A1 --> S2
   state "Refuses it; neither place changes" as A2
   S3 --> A2 : The gradebook is locked

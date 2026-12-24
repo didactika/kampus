@@ -55,7 +55,7 @@ The work is in, or part of it, and the course waits for its grades.
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 3 | Somebody else graded it meanwhile | Refuses it and shows the grade there is (RN-289) | Continues at 2 |
+| A1 | 3 | Somebody else graded it, or its author handed in another version, meanwhile | Refuses it and shows the work and the grade there are (RN-289) | Continues at 2 |
 | A2 | 3 | The gradebook is locked | Refuses it; neither place changes | Continues at 2 |
 | A3 | 2 | The work is not finished | The teacher gives it back with a note, and it is open again for its author (RN-291) | Continues at 1 |
 | A4 | 2 | The person handed nothing in | They may be graded all the same (RN-287) | Continues at 3 |
