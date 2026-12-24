@@ -105,7 +105,7 @@ fn a_function_is_written_whole_with_its_types() {
     assert_eq!(logic.answers, "bool");
     let code = code(piece(&model, "is_closed"));
     assert!(code.contains("where id = $1"), "{code}");
-    assert!(code.contains("local_sample.box_missing"), "{code}");
+    assert!(code.contains("local_sample.box_value_missing"), "{code}");
     assert!(!code.contains("unused"), "{code}");
 }
 

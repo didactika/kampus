@@ -208,7 +208,11 @@ impl Test {
         if !found.iter().any(|code| super::out::uses(&code.text, &asked.name)) {
             return None;
         }
-        let lent = if asked.source.starts_with('&') { ".as_ref()" } else { "" };
+        let lent = if asked.source.starts_with('&') {
+            ".as_ref()"
+        } else {
+            ""
+        };
         let on = format!("{}{lent}", asked.probe);
         let all: Vec<String> = found.iter().map(|c| beside(c, "||")).collect();
         let any: Vec<String> = found.iter().map(|c| beside(&c.turned(), "&&")).collect();
