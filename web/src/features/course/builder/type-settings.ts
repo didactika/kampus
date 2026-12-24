@@ -25,7 +25,7 @@
 //
 // @package   web/src
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
@@ -62,5 +62,7 @@ const NEEDS: Readonly<Partial<Record<(typeof RULES)[number], string>>> = { submi
 
 /** `rulesOf(type)`: the rules that mean something for a type, by what it supports; all of them for one nobody knows. */
 export function rulesOf(type: Pick<ModuleType, "features"> | undefined): readonly (typeof RULES)[number][] {
-  return RULES.filter((rule) => !type || !NEEDS[rule] || type.features.includes(NEEDS[rule]));
+  // What is shown in the content of the course has no page to be seen.
+  const seen = !type?.features.includes("inline");
+  return RULES.filter((rule) => !type || (rule === "view" ? seen : !NEEDS[rule] || type.features.includes(NEEDS[rule])));
 }

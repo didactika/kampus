@@ -48,6 +48,7 @@ use kampus_module::ServiceContext;
 use kampus_storage::{ReadHeaders, StorageKey};
 use sqlx::Row;
 
+use crate::service::{COLUMNS, file};
 use crate::support::{headers, sign, sniff};
 use crate::{File, FileId, Files, LINK_LIFETIME, LinkedFile, SignedUrl, sql};
 
@@ -68,6 +69,15 @@ pub struct Content {
     pub size: u64,
     /// Where the store keeps it.
     key: StorageKey,
+}
+
+/// What a link is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Use {
+    /// Reading it where the browser can show it.
+    Read,
+    /// Saving it, whatever it is.
+    Save,
 }
 
 /// What a link reads: the original, or a conversion of it.
@@ -102,7 +112,22 @@ impl Files {
         services: &ServiceContext,
     ) -> Result<SignedUrl> {
         let found = self.file(actor, id, services).await?;
-        self.link(&found, Part::Original).await
+        self.link(&found, Part::Original, Use::Read).await
+    }
+
+    /// A link as [`Files::signed_url`] gives, that always saves the file, also what a browser would show.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Files::signed_url`].
+    pub async fn download_url(
+        &self,
+        actor: &Actor,
+        id: FileId,
+        services: &ServiceContext,
+    ) -> Result<SignedUrl> {
+        let found = self.file(actor, id, services).await?;
+        self.link(&found, Part::Original, Use::Save).await
     }
 
     /// Links to several files at once, such as the pictures of a text, each as [`Files::signed_url`] gives it. Those
@@ -130,7 +155,7 @@ impl Files {
         for file in found {
             if self.readable(actor, &file, services).await? {
                 links.push(LinkedFile {
-                    link: self.link(&file, Part::Original).await?,
+                    link: self.link(&file, Part::Original, Use::Read).await?,
                     file: file.id,
                     name: file.name,
                     media_type: file.media_type,
@@ -147,14 +172,14 @@ impl Files {
     /// # Errors
     ///
     /// `not_found` for a conversion that is gone, `unavailable` when the database or storage fails.
-    pub(crate) async fn link(&self, found: &File, part: Part<'_>) -> Result<SignedUrl> {
+    pub(crate) async fn link(&self, found: &File, part: Part<'_>, to: Use) -> Result<SignedUrl> {
         let expires = time::OffsetDateTime::now_utc() + LINK_LIFETIME;
         let expires_at = Timestamp::from_offset_date_time(expires);
-        if let Some(url) = self.store_link(found, part).await? {
+        if let Some(url) = self.store_link(found, part, to).await? {
             return Ok(SignedUrl { url, expires_at });
         }
         Ok(SignedUrl {
-            url: self.api_link(found.id, part, expires.unix_timestamp()),
+            url: self.api_link(found.id, part, to, expires.unix_timestamp()),
             expires_at,
         })
     }
@@ -164,18 +189,19 @@ impl Files {
     #[must_use]
     pub fn own_link(&self, id: FileId) -> String {
         let expires = time::OffsetDateTime::now_utc() + LINK_LIFETIME;
-        self.api_link(id, Part::Original, expires.unix_timestamp())
+        self.api_link(id, Part::Original, Use::Read, expires.unix_timestamp())
     }
 
     /// A link of the API to a part of a file, signed until an instant.
-    fn api_link(&self, id: FileId, part: Part<'_>, until: i64) -> String {
+    fn api_link(&self, id: FileId, part: Part<'_>, to: Use, until: i64) -> String {
         let signature = sign::signature(&self.signing_key, id.as_uuid(), part.name(), until);
         let kind = match part {
             Part::Original => String::new(),
             Part::Conversion(kind) => format!("&kind={kind}"),
         };
+        let saved = if to == Use::Save { "&download=true" } else { "" };
         format!(
-            "{}/{}/content/{id}?expires={until}&signature={signature}{kind}",
+            "{}/{}/content/{id}?expires={until}&signature={signature}{kind}{saved}",
             self.api_url.trim_end_matches('/'),
             crate::module::NAME,
         )
@@ -183,7 +209,7 @@ impl Files {
 
     /// A link the store signs to a part of a file, answered with the headers the API would set, when the
     /// store signs links and the content cannot run without the headers only the API sets.
-    async fn store_link(&self, found: &File, part: Part<'_>) -> Result<Option<String>> {
+    async fn store_link(&self, found: &File, part: Part<'_>, to: Use) -> Result<Option<String>> {
         let Some(storage) = self.storage.as_ref().filter(|s| s.capabilities().presign_read) else {
             return Ok(None);
         };
@@ -198,7 +224,10 @@ impl Files {
             return Ok(None);
         }
         let read = ReadHeaders {
-            content_disposition: Some(headers::disposition(&found.name, &media_type)),
+            content_disposition: Some(match to {
+                Use::Read => headers::disposition(&found.name, &media_type),
+                Use::Save => headers::attachment(&found.name),
+            }),
             content_type: Some(media_type),
             cache_control: Some(headers::CACHE_CONTROL.to_owned()),
         };
@@ -287,6 +316,35 @@ impl Files {
         let found = self.stored(id).await?;
         let data = self.storage()?.get(&self.key_of(id).await?).await?;
         Ok((found, data))
+    }
+
+    /// The content of some files, to read with [`Files::read`], whoever asks: for a module that already decided who may
+    /// have them. One that is gone is left out.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn contents_among(&self, ids: &[FileId]) -> Result<Vec<Content>> {
+        let rows = sqlx::query(sql(format!(
+            "select {COLUMNS}, b.storage_key from {} f join {} b on b.id = f.blob_id where f.id = any($1) order by f.id",
+            self.table("file"),
+            self.table("blob")
+        )))
+        .bind(ids.iter().map(FileId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        rows.iter()
+            .map(|row| {
+                let found = file(row);
+                Ok(Content {
+                    media_type: found.media_type.clone(),
+                    size: u64::try_from(found.size).unwrap_or(0),
+                    key: StorageKey::new(row.get::<String, _>("storage_key"))?,
+                    file: found,
+                })
+            })
+            .collect()
     }
 
     /// The storage key of the content of a file.

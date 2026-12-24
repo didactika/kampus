@@ -40,10 +40,11 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../api/server";
 import type { ActivityState, Section } from "../../../../../api/types";
 import { ActivityIndex } from "../../../../../features/course/activity/ActivityIndex";
-import { type ModuleType, typeIcon, typeName } from "../../../../../features/course/builder/types";
-import { listed, modulesOf } from "../../../../../features/course/course-data";
+import { typeIcon, typeName } from "../../../../../features/course/builder/types";
+import { listed, modulesOf, typesOf } from "../../../../../features/course/course-data";
 import { courseTitle } from "../../../../../features/course/frame/course-title";
 import { openCourse } from "../../../../../features/course/frame/open-course";
+import { withPage } from "../../../../../features/course/inline";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -62,12 +63,13 @@ export default async function ActivitiesPage({ params }: ActivitiesProps) {
   const [open, { t }] = await Promise.all([openCourse(id), requestI18n()]);
   if (!open?.course.enters) notFound();
   const sections = await optional<Section[]>(`/courses/courses/${id}/sections`, []);
-  const [all, types, states, rules] = await Promise.all([
+  const [found, types, states, rules] = await Promise.all([
     modulesOf(id, sections),
-    optional<ModuleType[]>("/activities/types", []),
+    typesOf(),
     optional<ActivityState[] | null>(`/progress/courses/${id}/my-progress`, null),
     optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
   ]);
+  const all = withPage(types, found);
   // Whoever builds the course finds here those kept out of its page too.
   const lists = open.can.has("activities.module.manage") ? all : listed(all);
   const counted = new Set(rules.map((rule) => rule.course_module));

@@ -1,0 +1,54 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus materials
+
+class CourseModule <<activities>> {
+  title
+  type
+  settings
+}
+class Page {
+  content
+}
+class FileMaterial {
+  description
+  display : page | download
+}
+class Folder {
+  about
+  expanded
+  archive
+}
+class FolderEntry {
+  path
+}
+class Link {
+  address
+  opens : new_tab | same_tab | inside
+  about
+}
+class Label {
+  content
+}
+class File <<files>>
+
+Page "0..1" --> "1" CourseModule
+FileMaterial "0..1" --> "1" CourseModule
+Folder "0..1" --> "1" CourseModule
+Link "0..1" --> "1" CourseModule
+Label "0..1" --> "1" CourseModule
+FileMaterial "1" --> "1" File
+Folder "1" *-- "0..2000" FolderEntry
+FolderEntry "1" --> "0..1" File
+note right of FolderEntry
+  A folder is an entry
+  without a file; a path is
+  used once in each folder.
+end note
+note right of Label
+  Read in the content of
+  the course, without a page.
+end note
+@enduml

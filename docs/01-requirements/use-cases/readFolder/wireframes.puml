@@ -1,0 +1,21 @@
+@startsalt
+{+
+  {* Kampus | materials | Search | Help | Account }
+  ==
+  Home > materials > Page of the folder
+  --
+  <b>Read a folder, or take it whole
+  Open one file, or have them all at once
+  --
+  {
+    1. Opens the folder | [ Open ]
+    2. Presses a file | [ Pres ]
+    3. Presses to download everything | [ Pres ]
+  }
+  --
+  <&warning> The folder weighs more than the c…: Does not offer it whole and says why; i…
+  <&warning> The folder is empty: Says so
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt
