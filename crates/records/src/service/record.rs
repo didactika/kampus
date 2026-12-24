@@ -176,6 +176,26 @@ impl Records {
         item_number: i32,
         fields: RecordFields,
     ) -> Result<Record> {
+        let mut tx = self.db.begin().await?;
+        let declared = self
+            .declare_activity_record_in(&mut tx, module, item_number, fields)
+            .await?;
+        tx.commit().await.map_err(kampus_db::classify)?;
+        Ok(declared)
+    }
+
+    /// As [`Records::declare_activity_record`], in the transaction of the change of the course module.
+    ///
+    /// # Errors
+    ///
+    /// As [`Records::declare_activity_record`].
+    pub async fn declare_activity_record_in(
+        &self,
+        conn: &mut PgConnection,
+        module: ModuleId,
+        item_number: i32,
+        fields: RecordFields,
+    ) -> Result<Record> {
         if fields.grade_type == GradeType::Scale {
             return Err(Error::validation(
                 "records.record_invalid",
@@ -183,19 +203,16 @@ impl Records {
             ));
         }
         let title = checked(&fields)?;
-        let course = self
-            .courses
-            .course(self.activities.course_of_module(module).await?)
-            .await?;
-        let mut tx = self.db.begin().await?;
-        let root = self.locked_root_in(&mut tx, &course).await?;
+        let course = self.activities.course_of_module_in(&mut *conn, module).await?;
+        let course = self.courses.course_in(&mut *conn, course).await?;
+        let root = self.locked_root_in(&mut *conn, &course).await?;
         let existing = sqlx::query(sql(format!(
             "select {RECORD_COLUMNS} from {} where course_module_id = $1 and item_number = $2 for no key update",
             self.table("record")
         )))
         .bind(module.as_uuid())
         .bind(item_number)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
         let declared = if let Some(row) = &existing {
@@ -215,14 +232,14 @@ impl Records {
             .bind(fields.min)
             .bind(fields.max)
             .bind(fields.pass_grade)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
             let updated = record(&row);
-            self.recount_in(&mut tx, &course, &updated, None).await?;
+            self.recount_in(&mut *conn, &course, &updated, None).await?;
             updated
         } else {
-            let key = self.next_key_in(&mut tx, root.id).await?;
+            let key = self.next_key_in(&mut *conn, root.id).await?;
             let row = sqlx::query(sql(format!(
                 "insert into {} (id, course_id, kind, title, course_module_id, item_number, category_id, grade_type,
                  \"min\", \"max\", pass_grade, weight, extra_credit, multiplier, offset_value, sort_key)
@@ -245,7 +262,7 @@ impl Records {
             .bind(fields.multiplier)
             .bind(fields.offset)
             .bind(key)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut *conn)
             .await
             .map_err(kampus_db::classify)?;
             record(&row)
@@ -255,10 +272,9 @@ impl Records {
         } else {
             events::RECORD_CREATED
         };
-        self.publish_in(&mut tx, code, &course, declared.id, None, None)
+        self.publish_in(&mut *conn, code, &course, declared.id, None, None)
             .await?;
-        self.queue_course_in(&mut tx, course.id).await?;
-        tx.commit().await.map_err(kampus_db::classify)?;
+        self.queue_course_in(&mut *conn, course.id).await?;
         Ok(declared)
     }
 
@@ -377,7 +393,7 @@ impl Records {
     }
 
     /// Whether anyone has a grade on a record.
-    async fn graded_in(&self, conn: &mut PgConnection, id: RecordId) -> Result<bool> {
+    pub(super) async fn graded_in(&self, conn: &mut PgConnection, id: RecordId) -> Result<bool> {
         sqlx::query_scalar(sql(format!(
             "select exists (select 1 from {} where record_id = $1)",
             self.table("grade")
