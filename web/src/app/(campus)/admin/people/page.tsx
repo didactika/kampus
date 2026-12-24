@@ -37,7 +37,7 @@
 import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
-import type { Me } from "../../../../api/types";
+import type { Person } from "../../../../api/types";
 import { AccountsList } from "../../../../features/admin/people/AccountsList";
 import { accountsAddress, EVERYONE } from "../../../../features/admin/people/query";
 import { EmptyState } from "../../../../features/shell/EmptyState";
@@ -60,7 +60,7 @@ export default async function PeoplePage({ searchParams }: PeopleProps) {
   const [{ campus }, { t }, params] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const one = (name: keyof typeof EVERYONE) => (typeof params[name] === "string" ? params[name] : EVERYONE[name]);
   const address = accountsAddress(campus, { q: one("q"), status: one("status"), kind: one("kind") });
-  const first = await optional<{ readonly items: readonly Me[]; readonly next: string | null } | null>(address, null);
+  const first = await optional<{ readonly items: readonly Person[]; readonly next: string | null } | null>(address, null);
   if (!first) return <EmptyState icon="groups" message={t("admin.people.denied")} />;
   return <AccountsList campus={campus} address={address} first={first} />;
 }

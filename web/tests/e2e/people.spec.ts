@@ -42,7 +42,7 @@ import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
 import { addressOf, invited, MAILBOX, takeAway } from "./people";
-import { expectAccessible, firstCourse, SOON, stamp, t, wayInto } from "./support";
+import { change, expectAccessible, firstCourse, SOON, stamp, t, wayInto } from "./support";
 
 test("two people accept their invitations, come into a course by its door, talk, and one leaves with a copy of their data", async ({ page, browser, undo }) => {
   test.skip(!MAILBOX, "the mailbox of the installation is not given");
@@ -151,4 +151,17 @@ test("a legal hold is placed on nobody by mistake, how long data is kept is told
   await hold.getByRole("textbox", { name: t("admin.privacy.hold.reason") }).fill("A claim is open");
   await expect(hold.getByRole("button", { name: t("admin.privacy.hold.place") }), "a hold about a person needs the person").toBeDisabled();
   await hold.getByRole("button", { name: t("action.cancel") }).click();
+});
+
+test("a person is found in the accounts by the name they show, whatever their accents", async ({ page, person }) => {
+  const somebody = await person("Finder");
+  const shown = `Íñigo Núñez ${stamp()}`;
+  const profile = await page.request.get(`/api/v1/users/accounts/${somebody.id}/profile`);
+  await change(page, "PUT", `/users/accounts/${somebody.id}/profile`, { display_name: shown }, { "If-Match": profile.headers()["etag"] ?? '"0"' });
+  await page.goto("/admin/people");
+  await page.getByLabel(t("admin.people.search")).fill(`nunez inigo ${shown.split(" ").at(-1)}`);
+  const row = page.getByRole("row", { name: new RegExp(shown) });
+  await expect(row).toBeVisible(SOON);
+  await expect(row).toContainText(somebody.email);
+  await expect(page.getByRole("row")).toHaveCount(2);
 });

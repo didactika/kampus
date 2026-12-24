@@ -50,5 +50,5 @@ export function accountsAddress(campus: string, { q, status, kind }: AccountsAsk
   if (status !== EVERYONE.status) params.set("status", status);
   if (kind !== EVERYONE.kind) params.set("kind", kind);
   if (after) params.set("after", after);
-  return `/identity/campuses/${campus}/accounts?${params}`;
+  return `/users/campuses/${campus}/accounts?${params}`;
 }

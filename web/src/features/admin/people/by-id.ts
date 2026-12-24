@@ -34,7 +34,7 @@
 
 /** The accounts of the campus behind some ids, such as the holders of a role, asked for together rather than one by one. */
 
-import type { Me } from "../../../api/types";
+import type { Person } from "../../../api/types";
 
 /** How many accounts are asked for by id at once. */
 const BY_IDS = 200;
@@ -43,13 +43,13 @@ const BY_IDS = 200;
  * `await accountsById(campus, ids, (address) => optional(address, NOBODY))`: the accounts by id; one that is not there,
  * or that the person may not see, is left out. `read` asks the API, from the server or from the browser.
  */
-export async function accountsById(campus: string, ids: readonly string[], read: (address: string) => Promise<{ readonly items: readonly Me[] }>): Promise<ReadonlyMap<string, Me>> {
+export async function accountsById(campus: string, ids: readonly string[], read: (address: string) => Promise<{ readonly items: readonly Person[] }>): Promise<ReadonlyMap<string, Person>> {
   const wanted = [...new Set(ids)];
   const pages = await Promise.all(
-    Array.from({ length: Math.ceil(wanted.length / BY_IDS) }, (_, i) => read(`/identity/campuses/${campus}/accounts?limit=${BY_IDS}&ids=${wanted.slice(i * BY_IDS, (i + 1) * BY_IDS).join(",")}`)),
+    Array.from({ length: Math.ceil(wanted.length / BY_IDS) }, (_, i) => read(`/users/campuses/${campus}/accounts?limit=${BY_IDS}&ids=${wanted.slice(i * BY_IDS, (i + 1) * BY_IDS).join(",")}`)),
   );
   return new Map(pages.flatMap((page) => page.items).map((account) => [account.id, account]));
 }
 
 /** What is read of accounts the person may not see. */
-export const NOBODY: { readonly items: readonly Me[] } = { items: [] };
+export const NOBODY: { readonly items: readonly Person[] } = { items: [] };
