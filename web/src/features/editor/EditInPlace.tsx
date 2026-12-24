@@ -38,20 +38,19 @@
  * Editing the texts of a widget on the widget itself. While its page is arranged, the frame of a widget gives its
  * settings to what it renders; a text marked as editable then becomes a field in the same place and the same
  * typography, and a rich text an editor, in every language installed when the setting is translatable. Outside the
- * editor they only show their text, in the language of the reader.
+ * editor they only show their text, in the language of the reader, and the fields are not even loaded.
  */
 
-import Box from "@mui/material/Box";
-import InputBase from "@mui/material/InputBase";
 import Typography, { type TypographyProps } from "@mui/material/Typography";
-import { createContext, useContext, useState, type ReactNode, type SyntheticEvent } from "react";
+import { createContext, lazy, Suspense, useContext, type ReactNode } from "react";
 
 import type { DeclaredSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { LanguagePicker, filledIn } from "./LanguagePicker";
 import { RichText } from "./RichText";
-import { RichTextEditor } from "./LazyRichTextEditor";
-import { textIn, translated, withText } from "./translated";
+import { translated } from "./translated";
+
+const EditingText = lazy(() => import("./EditingText").then((module) => ({ default: module.EditingText })));
+const EditingRichText = lazy(() => import("./EditingText").then((module) => ({ default: module.EditingRichText })));
 
 /** The settings of a widget being arranged, and how to change one. */
 export interface EditInPlaceValue {
@@ -68,53 +67,6 @@ const EditInPlaceContext = createContext<EditInPlaceValue | null>(null);
 export function EditInPlaceProvider({ value, children }: { readonly value: EditInPlaceValue | null; readonly children: ReactNode }) {
   return <EditInPlaceContext.Provider value={value}>{children}</EditInPlaceContext.Provider>;
 }
-
-/** The language every text starts in when it has none of its own. */
-const FALLBACK = "en";
-
-/** Keeps a press or a key inside a field from moving or selecting the widget around it. */
-const contained = {
-  onPointerDown: (event: SyntheticEvent) => event.stopPropagation(),
-  onKeyDown: (event: SyntheticEvent) => event.stopPropagation(),
-};
-
-/** What every editable text needs: its value now, the language being written, and how to write it. */
-function useEditable(setting: string, given: unknown) {
-  const edit = useContext(EditInPlaceContext);
-  const { language, languages } = useI18n();
-  const [writing, setWriting] = useState(language);
-  const declared = edit?.declared.find((d) => d.key === setting);
-  const value = edit ? (edit.settings[setting] ?? given) : given;
-  const translatable = Boolean(declared?.translatable) && languages.length > 1;
-  const write = (text: string) => edit?.set(setting, translatable ? withText(value, writing, text, FALLBACK) : text);
-  return { edit, value, writing, setWriting, translatable, required: Boolean(declared?.required), name: edit?.nameOf(setting) ?? setting, write, shown: translated(value, language) };
-}
-
-/** The language a text is written in, floating over it while it is edited. */
-function Languages({ value, writing, onWrite }: { readonly value: unknown; readonly writing: string; readonly onWrite: (language: string) => void }) {
-  const { languages } = useI18n();
-  const [open, setOpen] = useState(false);
-  return (
-    <Box className="edit-languages" data-open={open} sx={{ position: "absolute", insetBlockEnd: "100%", insetInlineEnd: 0, mb: 0.5, zIndex: 3 }}>
-      <LanguagePicker compact languages={languages} value={writing} onChange={onWrite} filled={filledIn(value)} onOpen={setOpen} />
-    </Box>
-  );
-}
-
-/** The look of a text that can be edited: marked on hover, outlined while it has the focus, red when it may not be empty. */
-const editable = (wrong: boolean) => ({
-  position: "relative",
-  pointerEvents: "auto",
-  cursor: "text",
-  borderRadius: "var(--k-shape-small)",
-  outline: "1px dashed transparent",
-  outlineOffset: 4,
-  transition: "outline-color 120ms",
-  "&:hover": { outlineColor: "currentColor" },
-  "&:focus-within": { outline: "2px solid", outlineColor: wrong ? "error.main" : "currentColor" },
-  "& .edit-languages": { display: "none" },
-  "&:focus-within .edit-languages, & .edit-languages[data-open=true]": { display: "flex" },
-}) as const;
 
 /** The props of `EditableText`. */
 export interface EditableTextProps {
@@ -135,44 +87,22 @@ export interface EditableTextProps {
 }
 
 /** `<EditableText setting="heading" value={settings.heading} fallback={t("home.greeting")} variant="h1" />` */
-export function EditableText({ setting, value: given, fallback = "", placeholder, variant, component = "p", id, sx }: EditableTextProps) {
-  const { t } = useI18n();
-  const { edit, value, writing, setWriting, translatable, required, name, write, shown } = useEditable(setting, given);
-  const [wrong, setWrong] = useState(false);
-  if (!edit) {
-    if (!shown && !fallback) return null;
-    return (
-      <Typography variant={variant} component={component} id={id} sx={sx}>
-        {shown || fallback}
-      </Typography>
-    );
-  }
-  // A language with no text of its own starts from the text it reads now; it keeps its own once it is written.
-  const current = (translatable ? textIn(value, writing, FALLBACK) : "") || translated(value, writing);
-  return (
-    <Typography variant={variant} component="div" id={id} className="editable-text" sx={[editable(wrong), ...(Array.isArray(sx) ? sx : [sx])]} {...contained}>
-      {translatable ? <Languages value={value} writing={writing} onWrite={setWriting} /> : null}
-      <InputBase
-        fullWidth
-        multiline
-        value={current}
-        placeholder={placeholder ?? fallback}
-        inputProps={{ "aria-label": t("editor.text", { setting: name }), "aria-invalid": wrong }}
-        onChange={(event) => {
-          const text = event.target.value.replace(/\n/g, " ");
-          // A text that may not be empty keeps its last value until something is written.
-          const empty = !text.trim();
-          setWrong(required && empty);
-          if (!(required && empty)) write(text);
-        }}
-        sx={{ font: "inherit", color: "inherit", letterSpacing: "inherit", p: 0, "& textarea": { font: "inherit", lineHeight: "inherit", p: 0, "&::placeholder": { color: "inherit", opacity: 0.6 } } }}
-      />
-      {wrong ? (
-        <Box component="span" role="alert" sx={{ display: "block", typography: "caption", color: "error.main" }}>
-          {t("setting.error.required")}
-        </Box>
-      ) : null}
+export function EditableText(props: EditableTextProps) {
+  const { setting, value, fallback = "", variant, component = "p", id, sx } = props;
+  const { language } = useI18n();
+  const edit = useContext(EditInPlaceContext);
+  const shown = translated(edit?.settings[setting] ?? value, language) || fallback;
+  const reading = shown ? (
+    <Typography variant={variant} component={component} id={id} sx={sx}>
+      {shown}
     </Typography>
+  ) : null;
+  return edit ? (
+    <Suspense fallback={reading}>
+      <EditingText {...props} edit={edit} />
+    </Suspense>
+  ) : (
+    reading
   );
 }
 
@@ -184,31 +114,16 @@ export interface EditableRichTextProps {
 }
 
 /** `<EditableRichText setting="text" value={settings.text} />` */
-export function EditableRichText({ setting, value: given, placeholder = "" }: EditableRichTextProps) {
-  const { t } = useI18n();
-  const { edit, value, writing, setWriting, translatable, required, name, write, shown } = useEditable(setting, given);
-  const [wrong, setWrong] = useState(false);
-  if (!edit) return shown ? <RichText html={shown} /> : null;
-  // A language with no text of its own starts from the text it reads now; it keeps its own once it is written.
-  const current = (translatable ? textIn(value, writing, FALLBACK) : "") || translated(value, writing);
-  return (
-    <Box className="editable-text" sx={editable(wrong)} {...contained}>
-      {translatable ? <Languages value={value} writing={writing} onWrite={setWriting} /> : null}
-      <RichTextEditor
-        bare
-        label={t("editor.text", { setting: name })}
-        value={current}
-        placeholder={placeholder || t("editor.write")}
-        onChange={(html) => {
-          setWrong(required && !html);
-          if (!(required && !html)) write(html);
-        }}
-      />
-      {wrong ? (
-        <Box component="span" role="alert" sx={{ display: "block", typography: "caption", color: "error.main" }}>
-          {t("setting.error.required")}
-        </Box>
-      ) : null}
-    </Box>
+export function EditableRichText(props: EditableRichTextProps) {
+  const { language } = useI18n();
+  const edit = useContext(EditInPlaceContext);
+  const shown = translated(edit?.settings[props.setting] ?? props.value, language);
+  const reading = shown ? <RichText html={shown} /> : null;
+  return edit ? (
+    <Suspense fallback={reading}>
+      <EditingRichText {...props} edit={edit} />
+    </Suspense>
+  ) : (
+    reading
   );
 }
