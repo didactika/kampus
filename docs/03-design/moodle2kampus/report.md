@@ -19,7 +19,7 @@ cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>
 | `--publisher <domain>` | Who publishes an installable plugin, as a domain written backwards |
 | `--date <day>` | The day written in the files, for a conversion that gives the same twice |
 
-The folder gets `plugin/`, with the plugin; `views/`, with the views that have no place in it yet; and `report/`. A folder that has a plugin already is refused, because somebody may have worked on it.
+The folder gets `plugin/`, with the plugin; `views/`, with the views that have no place in it yet; `report/`; and, for a native plugin, `work/`, with a package for each function that waits for somebody ([the work that is left](./work.md)). A folder that has a plugin already is refused, because somebody may have worked on it.
 
 ## The report
 

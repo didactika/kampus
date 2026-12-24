@@ -13,6 +13,7 @@ The converter of plugins (RF-101, DEC-006, DEC-095): a program of the command li
 cargo run -p moodle2kampus -- analyse <folder or zip>                 # for people
 cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for programs
 cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin of Kampus and its report
+cargo run -p moodle2kampus -- finish <plugin> --work <folder>/work    # what waits for somebody, with an assistant or without it
 ```
 
 ## Parts
@@ -28,6 +29,7 @@ cargo run -p moodle2kampus -- convert <folder or zip> --out <folder>  # a plugin
 | Logic | `src/logic` | The functions of the plugin in Rust, those whose steps are certain: [the logic](./logic.md) |
 | Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
 | Report | `src/report` | What is ready, what is lost and what is left: [the report](./report.md) |
+| Work | `src/work` | A package for each function that waits for somebody, and the loop that finishes them and keeps only what passes: [the work that is left](./work.md) |
 | Conversion | `src/conversion.rs` | All of it in one step, in memory first and then in a folder |
 
 ## The table of equivalences

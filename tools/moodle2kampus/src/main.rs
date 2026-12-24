@@ -37,6 +37,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use moodle2kampus::analysis::{self, Parsed};
@@ -44,6 +45,7 @@ use moodle2kampus::conversion::{self, Conversion};
 use moodle2kampus::equivalence::Table;
 use moodle2kampus::failure::{Failure, Result};
 use moodle2kampus::source::{Limits, Source};
+use moodle2kampus::work::{self, Outcome};
 use moodle2kampus::write::Form;
 use moodle2kampus::{translate, write};
 use time::macros::format_description;
@@ -71,6 +73,8 @@ enum Command {
     },
     /// Turns a plugin into one of Kampus, with a report of what is left.
     Convert(Convert),
+    /// Finishes the functions a conversion left, with an assistant whose answers are checked, or says which ones wait.
+    Finish(Finish),
 }
 
 /// What a conversion takes.
@@ -96,6 +100,32 @@ struct Convert {
     /// The day of the conversion; today without it.
     #[arg(long, value_parser = day)]
     date: Option<Date>,
+}
+
+/// What finishing a plugin takes.
+#[derive(Debug, Args)]
+struct Finish {
+    /// The folder of the converted plugin, where it is built.
+    plugin: PathBuf,
+    /// The folder of its packages of work, which the conversion wrote.
+    #[arg(long, value_name = "FOLDER")]
+    work: PathBuf,
+    /// A command that reads a package in its standard input and answers a unified diff.
+    #[arg(long, value_name = "COMMAND")]
+    assistant: Option<String>,
+    /// A command that checks an answer in the folder of the plugin, once for each; `cargo fmt`, Clippy and the tests
+    /// without it.
+    #[arg(long = "check", value_name = "COMMAND")]
+    checks: Vec<String>,
+    /// Only this function, as `manager::add_item`, once for each.
+    #[arg(long, value_name = "FUNCTION")]
+    only: Vec<String>,
+    /// How many times each function is tried.
+    #[arg(long, default_value_t = 3)]
+    attempts: usize,
+    /// How many seconds a command may take.
+    #[arg(long, value_name = "SECONDS", default_value_t = 1800)]
+    limit: u64,
 }
 
 /// A day, as `2026-12-24`.
@@ -126,6 +156,7 @@ fn run(arguments: Arguments) -> Result<String> {
             }
         }
         Command::Convert(chosen) => convert(&chosen),
+        Command::Finish(chosen) => finish(chosen),
     }
 }
 
@@ -150,6 +181,37 @@ fn convert(chosen: &Convert) -> Result<String> {
     Ok(said(&done, options.write.form, &plugin, &chosen.out))
 }
 
+/// Finishes a plugin, and says how each function ended.
+fn finish(chosen: Finish) -> Result<String> {
+    let task = work::Task {
+        plugin: chosen.plugin,
+        work: chosen.work,
+        assistant: chosen.assistant,
+        checks: chosen.checks,
+        only: chosen.only,
+        attempts: chosen.attempts,
+        limit: Duration::from_secs(chosen.limit),
+    };
+    let done = work::finish(&task, &mut |line| {
+        let _ = writeln!(std::io::stderr(), "{line}");
+    })?;
+    let (mut finished, mut waiting) = (0, Vec::new());
+    for (name, outcome) in &done.0 {
+        match outcome {
+            Outcome::Waiting { why } => {
+                let why = why.lines().next().unwrap_or_default();
+                waiting.push(format!("- {name}: {why}\n"));
+            }
+            Outcome::Already | Outcome::Now { .. } => finished += 1,
+        }
+    }
+    Ok(format!(
+        "{finished} of {} functions are finished.\n{}",
+        done.0.len(),
+        waiting.concat()
+    ))
+}
+
 /// What a conversion says when it ends.
 fn said(done: &Conversion, form: Form, plugin: &Path, out: &Path) -> String {
     let (identity, estimate) = (&done.model.identity, &done.report.estimate);
@@ -160,9 +222,14 @@ fn said(done: &Conversion, form: Form, plugin: &Path, out: &Path) -> String {
         ),
         Form::Installable => "Write its component with the SDK and put it in the package.".to_owned(),
     };
+    let waiting = match done.work.iter().count() {
+        0 => String::new(),
+        1 => format!("One function waits for somebody, with its package in {}.\n", work(out)),
+        many => format!("{many} functions wait for somebody, with their packages in {}.\n", work(out)),
+    };
     format!(
         "{} is {} now, in {}. {next}\n{} % is done; between {} and {} hours of a person are left: {} things to do and {} to \
-         check, in {}.\n",
+         check, in {}.\n{waiting}",
         identity.source,
         identity.component,
         plugin.display(),
@@ -173,6 +240,11 @@ fn said(done: &Conversion, form: Form, plugin: &Path, out: &Path) -> String {
         done.report.to_check.len(),
         out.join(conversion::REPORT).join("report.html").display()
     )
+}
+
+/// The folder of the packages of a conversion, as it is said.
+fn work(out: &Path) -> String {
+    out.join(work::WORK).display().to_string()
 }
 
 /// Runs the converter.
