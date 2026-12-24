@@ -46,7 +46,7 @@ import { pageSizes } from "@kampus/ui";
 
 import { useRead } from "../shell/useRead";
 import { ListPager } from "./ListPager";
-import { AT_ONCE, type ListPage, type PageAddress, TABLE_SIZE, TABLE_SIZES } from "./pages";
+import { AT_ONCE, lengthOf, type ListPage, type PageAddress, TABLE_SIZE, TABLE_SIZES } from "./pages";
 
 /** The page the server read with the page of the client, and where. */
 export interface Served<P extends ListPage> {
@@ -83,6 +83,8 @@ export function usePagedRead<P extends ListPage>(address: PageAddress, served: S
   const answer = here ? served.page : data;
   if (answer) last.current = answer;
   const page = last.current;
+  const before = cursors.length * limit;
+  const { total, more } = lengthOf(page, before);
 
   const known = useRef(served.page);
   useEffect(() => {
@@ -92,7 +94,7 @@ export function usePagedRead<P extends ListPage>(address: PageAddress, served: S
   }, [served.page, again]);
 
   // The rows of the last page may be gone, such as after taking them out: the page before is then the last.
-  const empty = answer !== undefined && cursors.length > 0 && cursors.length * limit >= answer.total;
+  const empty = answer !== undefined && cursors.length > 0 && before >= lengthOf(answer, before).total;
   useEffect(() => {
     if (empty) setWalk((now) => ({ ...now, cursors: now.cursors.slice(0, -1) }));
   }, [empty]);
@@ -101,8 +103,8 @@ export function usePagedRead<P extends ListPage>(address: PageAddress, served: S
     if (to < cursors.length) setWalk({ of: first, cursors: cursors.slice(0, to) });
     else if (answer?.next && !reading) setWalk({ of: first, cursors: [...cursors, answer.next] });
   };
-  const offered = pageSizes(page.total, 0, TABLE_SIZES, AT_ONCE);
+  const offered = pageSizes(more ? Infinity : total, 0, TABLE_SIZES, AT_ONCE);
   const pager =
-    page.total > TABLE_SIZES[0] ? <ListPager total={page.total} page={cursors.length} size={offered.includes(limit) ? limit : 0} sizes={TABLE_SIZES} allUpTo={AT_ONCE} onPage={move} onSize={setAsked} /> : null;
+    more || total > TABLE_SIZES[0] ? <ListPager total={total} more={more} page={cursors.length} size={offered.includes(limit) ? limit : 0} sizes={TABLE_SIZES} allUpTo={AT_ONCE} onPage={move} onSize={setAsked} /> : null;
   return { page, reading, failure, again, pager };
 }

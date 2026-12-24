@@ -132,7 +132,7 @@ impl Records {
             .ok_or_else(|| Error::not_found("records.grade_not_found"))?;
         let rows = sqlx::query(sql(format!(
             "select id, record_id, account_id, raw, \"text\", feedback, source, actor, \"at\" from {}
-             where record_id = $1 and account_id = $2 order by \"at\", id",
+             where record_id = $1 and account_id = $2 order by \"position\"",
             self.table("entry")
         )))
         .bind(record.as_uuid())

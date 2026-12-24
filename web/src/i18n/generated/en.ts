@@ -2071,6 +2071,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "pager.perpage": "Per page",
   "pager.previous": "Previous page",
   "pager.range": "{from}–{to} of {total}",
+  "pager.range.more": "{from}–{to} of more than {total}",
   "participants.actions": "Actions",
   "participants.activate": "Activate",
   "participants.activated.one": "One participant active again.",

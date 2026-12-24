@@ -292,8 +292,8 @@ impl Access {
         Ok(decide(actor, permission, &declared, &facts, ignore_frozen))
     }
 
-    /// Whether a declared permission is allowed in each of some scopes, read at once; a scope that does not exist is
-    /// left out.
+    /// Whether a declared permission is allowed in each of some scopes, read at once, as if none were frozen when asked;
+    /// a scope that does not exist is left out.
     pub(super) async fn allowed_in_each(
         &self,
         conn: &mut PgConnection,
@@ -301,6 +301,7 @@ impl Access {
         permission: &str,
         declared: &Declared,
         scopes: &[ScopeId],
+        ignore_frozen: bool,
     ) -> Result<Vec<(ScopeId, bool)>> {
         let carried = carried_by_token(actor, permission);
         Ok(self
@@ -308,7 +309,7 @@ impl Access {
             .await?
             .iter()
             .map(|(scope, facts)| {
-                let decision = decide(actor, permission, declared, facts, false);
+                let decision = decide(actor, permission, declared, facts, ignore_frozen);
                 (*scope, decision.allowed)
             })
             .collect())

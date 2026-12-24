@@ -168,7 +168,17 @@ async fn a_person_is_found_by_name_however_many_share_a_course_with_whoever_look
     for account in [&lea_id, &zoe_id] {
         site.enrol(&admin, &course, account, "learner").await;
     }
+    let (paz_id, paz) = site.learner(&admin, "paz@example.org").await;
+    name(&site, &paz, "Paz Núñez Íñigo").await;
+    site.enrol(&admin, &course, &paz_id, "learner").await;
     crowd(&site, &zoe_id, 2100).await;
+    for words in ["nunez%20paz", "INIGO", "n%C3%BA%C3%B1ez"] {
+        assert_eq!(
+            names(&recipients(&site, &lea, words).await),
+            ["Paz Núñez Íñigo"],
+            "{words}: in any order, whatever the case and the accents"
+        );
+    }
     assert_eq!(names(&recipients(&site, &lea, "zoe").await), ["Zoe"]);
     assert_eq!(names(&recipients(&site, &lea, "crowd2099").await), ["crowd2099"]);
     assert_eq!(recipients(&site, &lea, "").await.as_array().unwrap().len(), 20);

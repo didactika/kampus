@@ -5646,6 +5646,54 @@
         ],
         "type": "object"
       },
+      "PageOfCourse": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfCourseProgress": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CourseProgress"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfMessage": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -16919,10 +16967,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Course"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourse"
                 }
               }
             },
@@ -16947,7 +16992,7 @@
             "token": []
           }
         ],
-        "summary": "Courses of a category the caller sees",
+        "summary": "Courses of a category the caller sees, in their order, a page at a time",
         "tags": [
           "courses"
         ]
@@ -34290,10 +34335,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CourseProgress"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourseProgress"
                 }
               }
             },
@@ -34318,7 +34360,7 @@
             "token": []
           }
         ],
-        "summary": "The progress of every participant in a course",
+        "summary": "The progress of every participant in a course, a page at a time",
         "tags": [
           "progress"
         ]

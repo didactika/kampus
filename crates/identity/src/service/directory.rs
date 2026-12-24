@@ -201,8 +201,8 @@ impl Identity {
 
 impl Identity {
     /// The people of a campus who may sign in, among some accounts or with a username that holds some words, and only
-    /// those `within` a set when it is given: for a module that already decided whom the caller may look for. Never by
-    /// email, which a search would reveal.
+    /// those `within` a set when it is given, the ones asked for before those a username finds: for a module that
+    /// already decided whom the caller may look for. Never by email, which a search would reveal.
     ///
     /// # Errors
     ///
@@ -220,7 +220,7 @@ impl Identity {
             "select id from {} where campus_id = $1 and status = 'active' and kind = 'person'
                and (id = any($2) or ($3::text is not null and username ilike $3))
                and ($5::uuid[] is null or id = any($5))
-             order by id limit $4",
+             order by (id = any($2)) desc, username, id limit $4",
             self.table("account")
         )))
         .bind(campus.as_uuid())

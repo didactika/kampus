@@ -34,6 +34,7 @@
 
 //! The service API of enrolment, one file per area, and what the areas share.
 
+mod bulk;
 pub mod enrolment;
 pub mod expiry;
 pub mod instance;

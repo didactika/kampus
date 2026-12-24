@@ -37,7 +37,7 @@
 
 use kampus_access::{Actor, PrincipalId, ScopeId, ScopeKind};
 use kampus_common::text::fold::folded;
-use kampus_common::{Error, ErrorKind, FieldError, Result};
+use kampus_common::{Cursor, Error, ErrorKind, FieldError, Page, PageRequest, Result};
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 
@@ -255,24 +255,54 @@ impl Courses {
         self.read_course_in(conn, id, false).await
     }
 
-    /// The courses of a category, in their order; hidden ones only for people with
-    /// `courses.hidden.view`.
+    /// A page of the courses of a category, in their order; hidden ones only for people with `courses.hidden.view`.
     ///
     /// # Errors
     ///
-    /// `not_found` for an unknown category.
-    pub async fn courses(&self, actor: &Actor, category: CategoryId) -> Result<Vec<Course>> {
-        let rows = sqlx::query(sql(format!(
-            "select {COLUMNS} from {} where category_id = $1 order by sort_key",
-            self.table("course")
-        )))
-        .bind(category.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
+    /// `not_found` for an unknown category, `validation` (`common.page_invalid`) for a cursor of another list.
+    pub async fn courses(
+        &self,
+        actor: &Actor,
+        category: CategoryId,
+        page: &PageRequest,
+    ) -> Result<Page<Course>> {
+        let mut after: Option<String> = page
+            .after()
+            .map(|cursor| String::from_utf8(cursor.as_bytes().to_vec()))
+            .transpose()
+            .map_err(|_| {
+                Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")])
+            })?;
         let parent = self.category(category).await?;
-        let all = rows.iter().map(course).collect::<Result<Vec<_>>>()?;
-        self.visible_children(actor, parent.scope, all).await
+        let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
+        let mut items: Vec<Course> = Vec::new();
+        loop {
+            let rows = sqlx::query(sql(format!(
+                "select {COLUMNS} from {} where category_id = $1 and ($2::text is null or sort_key > $2)
+                 order by sort_key limit $3",
+                self.table("course")
+            )))
+            .bind(category.as_uuid())
+            .bind(&after)
+            .bind(i64::from(page.limit()) + 1)
+            .fetch_all(self.db.pool())
+            .await
+            .map_err(kampus_db::classify)?;
+            let read = rows.iter().map(course).collect::<Result<Vec<_>>>()?;
+            after = read.last().map(|c| c.sort_key.clone());
+            let last = read.len() <= limit;
+            items.extend(self.visible_children(actor, parent.scope, read).await?);
+            if last || items.len() > limit {
+                break;
+            }
+        }
+        let more = items.len() > limit;
+        items.truncate(limit);
+        let next = items
+            .last()
+            .filter(|_| more)
+            .map(|c| Cursor::from_bytes(c.sort_key.clone().into_bytes()));
+        Ok(Page { items, next })
     }
 
     /// The owners of a course.

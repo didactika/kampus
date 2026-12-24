@@ -176,6 +176,51 @@ async fn a_course_is_seen_as_a_learner_until_the_person_leaves() {
 }
 
 #[tokio::test]
+async fn the_courses_of_a_category_seen_as_a_learner_are_the_pages_a_learner_reads() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (category, _) = site.open_course(&admin).await;
+    for (code, published) in [("PHY102", false), ("PHY103", true), ("PHY104", false)] {
+        let made = site
+            .call(
+                Method::POST,
+                &format!("/api/v1/courses/categories/{category}/courses"),
+                Some(&admin),
+                &[],
+                Some(json!({ "short_name": code, "full_name": code })),
+            )
+            .await;
+        assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+        if published {
+            site.publish(&admin, made.body["id"].as_str().unwrap()).await;
+        }
+    }
+    let read = async || {
+        let (mut pages, mut after) = (Vec::new(), String::new());
+        loop {
+            let path = format!("/courses/categories/{category}/courses?limit=1{after}");
+            let page = site.get(&admin, &path).await;
+            assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+            let items = page.body["items"].as_array().unwrap();
+            assert_eq!(items.len(), 1);
+            pages.push(items[0]["short_name"].as_str().unwrap().to_owned());
+            match page.body["next"].as_str() {
+                Some(next) => after = format!("&after={next}"),
+                None => return pages,
+            }
+        }
+    };
+    assert_eq!(read().await, ["PHY101", "PHY102", "PHY103", "PHY104"]);
+    let of = site.get(&admin, &format!("/courses/categories/{category}")).await;
+    let started = site
+        .see_as(&admin, of.body["scope"].as_str().unwrap(), "learner")
+        .await;
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.body);
+    assert_eq!(read().await, ["PHY101", "PHY103"], "and no page is short");
+    site.drop().await;
+}
+
+#[tokio::test]
 async fn a_course_the_role_does_not_see_is_still_named_to_whoever_chose_it() {
     let site = site().await;
     let admin = site.session("admin").await;

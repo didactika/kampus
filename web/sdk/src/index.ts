@@ -44,3 +44,6 @@ export type { components, paths };
 
 /** A schema of the API, by its name. */
 export type Schema<Name extends keyof components["schemas"]> = components["schemas"][Name];
+
+/** What an operation answers when it goes well, by its path and its method: `Answer<"/courses/categories/{id}/courses">`. */
+export type Answer<Path extends keyof paths, Method extends keyof paths[Path] = "get" & keyof paths[Path]> = paths[Path][Method] extends { readonly responses: { readonly 200: { readonly content: { readonly "application/json": infer Body } } } } ? Body : never;

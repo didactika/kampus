@@ -41,5 +41,7 @@
     reason = "a failing test stops on the first error"
 )]
 
+mod bulk;
+mod queries;
 mod rules;
 mod together;

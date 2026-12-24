@@ -40,6 +40,8 @@
 
 import { expect, type Page } from "@playwright/test";
 
+import type { CoursePage } from "../../src/api/types";
+
 import { test } from "./fixtures";
 import type { Somebody } from "./people";
 import { change, enrol, expectAccessible, read, SOON, stamp, t, wayInto } from "./support";
@@ -160,7 +162,7 @@ test("a manager sees a category as a learner in the catalogue and in its courses
   const { name } = await read<{ readonly name: string }>(page, `/courses/categories/${category}`);
   const found = new Set<string>();
   for (const { id } of await read<readonly { readonly id: string }[]>(page, `/courses/campuses/${campus}/categories`)) {
-    if (id !== category) for (const course of await read<readonly { readonly id: string }[]>(page, `/courses/categories/${id}/courses`)) found.add(course.id);
+    if (id !== category) for (const course of (await read<CoursePage>(page, `/courses/categories/${id}/courses`)).items) found.add(course.id);
   }
   const [outside] = found;
   const own = manager.page;
