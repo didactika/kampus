@@ -47,6 +47,7 @@ pub mod remove;
 pub mod run;
 pub mod state;
 pub mod upload;
+pub mod view;
 
 use std::sync::{Arc, OnceLock};
 
@@ -80,6 +81,8 @@ pub fn register(context: ServiceContext) -> Result<ServiceContext> {
         access: context.service()?,
         settings: context.service()?,
         events: context.service()?,
+        files: context.service()?,
+        customise: context.service()?,
         modules: context.service::<Modules>().unwrap_or_default(),
         declarer: context.service().ok(),
         shelf,

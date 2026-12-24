@@ -47,6 +47,8 @@ import { cache } from "react";
 import { optional } from "../api/server";
 import type { CourseWithOwners, Me, Profile, Term } from "../api/types";
 
+import { namesOf, NO_NAMES } from "../features/plugins/names";
+
 import { languageOf, matching, spokenOf, translator } from "./bundles";
 import { PAGE_PATH } from "./page-path";
 import { directionOf, formatsOf, textOr, type Words } from "./translator";
@@ -85,10 +87,10 @@ async function i18nOf(course: CourseWithOwners | null) {
   const languages = spokenOf(campus.installed);
   const spoken = (language: string | null | undefined) => (language ? matching(language, languages) : undefined);
   const language = spoken(course?.language_code) ?? spoken(person?.language_code) ?? languageOf(asked.get("accept-language"), languages, campus.default);
-  const words = await wordsOf(course?.scope ?? account?.campus, language);
-  const t = translator(language, words);
+  const [words, plugins] = await Promise.all([wordsOf(course?.scope ?? account?.campus, language), account ? namesOf(language) : NO_NAMES]);
+  const t = translator(language, words, plugins.texts);
   const timeZone = person?.time_zone && known(person.time_zone) ? person.time_zone : null;
-  return { language, languages, words, timeZone, direction: directionOf(language), t, or: (key: string, fallback: string) => textOr(t, key, fallback), ...formatsOf(language, timeZone ?? "UTC") };
+  return { language, languages, words, plugins, timeZone, direction: directionOf(language), t, or: (key: string, fallback: string) => textOr(t, key, fallback), ...formatsOf(language, timeZone ?? "UTC") };
 }
 
 /** The language of the page asked for, the languages it may be spoken in, its direction, its time zone and its messages. */

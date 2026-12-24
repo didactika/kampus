@@ -62,6 +62,10 @@ const TYPES: [PluginType; 9] = [
     PluginType::Theme,
 ];
 
+/// What is wrong with an installed plugin whose name a release of the campus took: it runs no more, and all that is left
+/// is to remove what it keeps.
+const NAME_TAKEN: &str = "plugins.name_taken";
+
 /// The type of a module that is a plugin; none for one of the platform.
 fn type_of(module: &Module) -> Option<&'static str> {
     TYPES.iter().map(|t| t.as_str()).find(|t| {
@@ -216,7 +220,11 @@ impl Plugins {
             )
             .await?;
         for row in &rows {
-            items.push(self.installed(row)?);
+            let plugin = self.installed(row)?;
+            match items.iter_mut().find(|p| p.component == plugin.component) {
+                Some(native) => native.problem = Some(NAME_TAKEN.to_owned()),
+                None => items.push(plugin),
+            }
         }
         items.sort_by(|a, b| a.component.cmp(&b.component));
         let more = items.len() > limit;
@@ -235,9 +243,22 @@ impl Plugins {
     /// `permission_denied` without `plugins.manage`, `not_found` for an unknown plugin.
     pub async fn plugin(&self, actor: &Actor, component: &str) -> Result<PluginDetail> {
         self.require_manager(actor).await?;
+        let row = self.rows("p.component = $1", Some(component), 1).await?.pop();
         if let Some((module, plugin_type)) = self.native(component) {
+            let plugin = native(module, plugin_type);
+            if let Some(row) = row {
+                let left = self.detailed(&row).await?;
+                return Ok(PluginDetail {
+                    plugin: PluginInfo {
+                        problem: Some(NAME_TAKEN.to_owned()),
+                        ..plugin
+                    },
+                    next: None,
+                    ..left
+                });
+            }
             return Ok(PluginDetail {
-                plugin: native(module, plugin_type),
+                plugin,
                 id: None,
                 license: module.manifest.license.to_owned(),
                 homepage: None,
@@ -248,15 +269,11 @@ impl Plugins {
                 files: 0,
                 failures: 0,
                 settings: !module.settings.is_empty(),
+                pages: Vec::new(),
                 installed_at: None,
             });
         }
-        let row = self
-            .rows("p.component = $1", Some(component), 1)
-            .await?
-            .pop()
-            .ok_or_else(not_found)?;
-        self.detailed(&row).await
+        self.detailed(&row.ok_or_else(not_found)?).await
     }
 
     /// Everything there is to know of an installed plugin.
@@ -318,6 +335,7 @@ impl Plugins {
             files: weight.get("files"),
             failures: weight.get("failures"),
             settings,
+            pages: current.map_or_default(|m| m.pages.into_iter().map(|p| p.name).collect()),
             installed_at: instant(row, "installed_at"),
             plugin,
         })

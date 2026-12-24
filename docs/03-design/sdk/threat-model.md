@@ -48,7 +48,7 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 | 14 | hides a second request in its headers, or says it is another host | the headers of the connection are refused, and so are line ends | `outbound` |
 | 15 | sends out the personal data it reads | `http` and `read:people` are of high risk and shown together; each host is named; the log says each request | administration |
 | 16 | answers something huge, deep or false | bytes counted when they are handed over, size checked, documents read with a bound on their depth | `isolation` |
-| 17 | puts scripts, styles or addresses of others in the page | a view is a document of known elements; texts are texts; links go to the campus, or say they leave it | `running`, views |
+| 17 | puts scripts, styles or addresses of others in the page | a view is a document of known elements, checked whole before anybody sees it; texts are texts; an image is a file of the plugin; links go to the campus, or say they leave it and where to | `kampus-view`, `plugin_views`, client |
 | 18 | sends a person to another site after an action | only a path of the campus is accepted | `running` |
 | 19 | arrives changed, or as somebody else | digest and ed25519 signature over the whole package, publishers known by their key; unsigned ones only where the operator allows it | module `plugins` |
 | 20 | is a package made to break who opens it: paths outside, files that grow, thousands of files | the archive is read in memory, by name, only known names, with a bound on number and size after expansion | module `plugins` |
@@ -62,6 +62,13 @@ What a plugin installed on a campus could try, what stops it, and what is left. 
 | 28 | is changed in the database after it was installed | the digest of the component is checked each time it is loaded; whoever writes in the database already has the campus | module `plugins` |
 | 29 | does something as the administrator who installs it | it prepares what it needs working for nobody | module `plugins` |
 | 30 | keeps the campus from starting with what it declares | the campus starts without what plugins declare when it does not go in, and says so in the log | — |
+
+| 31 | changes something because somebody only opened a page, from a link of another site or seeing the campus as another role | while it shows something every change is refused, and only a `GET` leaves the server; an action is a request of the client of the campus, and none is taken while seeing as another role | `isolation`, `plugin_views` |
+| 32 | is called with settings, a place or a page somebody made up | the campus reads the page as the person sees it and takes the settings from there; the browser only says which place | `plugin_views` |
+| 33 | shows a file of another plugin, of another course or of a person | links are given only to the images the plugin keeps in the scope of the call, by the same rule as reading them | `plugin_views` |
+| 34 | gets the browser to fill in what it keeps, or passes for the campus | no field for a password, and no field has a name in the page; its name is under everything it shows; its texts never take the place of those of the campus | client |
+| 35 | makes every page slow | its limits of time; a page waits less than a second for the widgets of plugins, which then arrive later | client |
+| 36 | is reached with an API token that was given for something else | what a plugin shows is for the person who looks at it, and no API token reaches it | `tokens` |
 
 ## What is left
 

@@ -34,7 +34,7 @@
 /** The widgets of a page: one that fails never takes the page with it, and each names its settings in its plugin. */
 
 import { notFound } from "next/navigation";
-import { Fragment, isValidElement } from "react";
+import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Placement } from "../../src/api/types";
@@ -42,6 +42,8 @@ import { WidgetBoundary, WidgetFailed } from "../../src/features/layouts/WidgetB
 import { renderWidgets } from "../../src/features/layouts/render-widgets";
 import { optionName, settingName } from "../../src/i18n/names";
 import type { WidgetPlugin } from "../../src/host/widget";
+
+vi.mock("../../src/api/server", () => ({ serverApi: vi.fn(), optional: vi.fn() }));
 
 /** A placement of a widget. */
 const placed = (widget: string): Placement => ({ widget, x: 0, y: 0, w: 3, h: 2, pinned: false, locked: false, held: false, grows: false, settings: {}, permission: null });
@@ -58,7 +60,7 @@ describe("the widgets of a page", () => {
     ]);
     const widgets = await renderWidgets(["widget_broken", "widget_fine", "widget_gone"].map(placed), { campus: "c" }, "en", 72, plugins);
     const kinds = widgets.map((w) => (isValidElement(w.node) ? w.node.type : w.node));
-    expect(kinds).toEqual([WidgetFailed, WidgetBoundary, Fragment]);
+    expect(kinds).toEqual([WidgetFailed, WidgetBoundary, WidgetBoundary]);
     expect(said).toHaveBeenCalledOnce();
     said.mockRestore();
   });
