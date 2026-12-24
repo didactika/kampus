@@ -66,6 +66,8 @@ export interface EditorKit {
   readonly buttons: readonly EditorButton[];
   /** Its look, over that of rich text. */
   readonly look: Readonly<Record<string, object>>;
+  /** Its HTML as it is kept, from that of the editor. */
+  readonly asKept: (html: string) => string;
   /** Takes the files dropped on the text or pasted into it. */
   readonly onFiles: (editor: Editor, files: readonly File[]) => void;
   /** Its editor and how it asks for a text, once it is drawn, for what the kit does on its own. */
@@ -136,6 +138,8 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
     latest.current.onFiles(own.current, [...files]);
     return true;
   };
+  /** The text as it is kept; empty when nothing is written. */
+  const written = (e: Editor) => (e.isEmpty ? "" : (latest.current?.asKept(e.getHTML()) ?? e.getHTML()));
   const editor = useEditor({
     immediatelyRender: false,
     injectCSS: false,
@@ -146,11 +150,11 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
       handlePaste: (_, event) => taken(event.clipboardData?.files),
       handleDrop: (_, event, __, moved) => !moved && taken(event.dataTransfer?.files),
     },
-    onUpdate: ({ editor: e }) => onChange(e.isEmpty ? "" : e.getHTML()),
+    onUpdate: ({ editor: e }) => onChange(written(e)),
   });
   // A value given from outside, such as another language, replaces what the editor shows.
   useEffect(() => {
-    if (editor && value !== (editor.isEmpty ? "" : editor.getHTML())) editor.commands.setContent(value, { emitUpdate: false });
+    if (editor && value !== written(editor)) editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
   const active = useEditorState({
     editor,
@@ -243,6 +247,8 @@ export function RichTextEditor({ value, onChange, placeholder, label, bare = fal
           sx={{ p: 2, display: "flex", gap: 1, alignItems: "flex-end", minInlineSize: 320 }}
           onSubmit={(event) => {
             event.preventDefault();
+            // The question is drawn over the page and still belongs to the form the editor is in, which is not sent.
+            event.stopPropagation();
             answer(question?.text ?? null);
           }}
         >

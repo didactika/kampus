@@ -42,7 +42,7 @@ import { Node, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from
 
 import { signedUrl } from "../files/signed-url";
 import { useRead } from "../shell/useRead";
-import { FILE_SCHEME, fileOf, TAGS } from "./content-format";
+import { DORMANT, FILE_SCHEME, fileOf, TAGS } from "./content-format";
 
 /** The file as it is seen while the text is written. */
 function MediaView({ node, selected }: NodeViewProps) {
@@ -64,7 +64,7 @@ function MediaView({ node, selected }: NodeViewProps) {
 
 /** The attributes of an element that shows a file: a picture says what it shows in `alt`, the others in `title`. */
 function read(element: HTMLElement) {
-  const file = fileOf(element.getAttribute("src"));
+  const file = fileOf(element.getAttribute("src") ?? element.getAttribute(DORMANT));
   const tag = element.tagName.toLowerCase();
   return file ? { tag, file, alt: element.getAttribute(tag === "img" ? "alt" : "title") ?? "", width: element.getAttribute("width") } : false;
 }
@@ -79,8 +79,8 @@ export const ContentMedia = Node.create({
   parseHTML: () => TAGS.map((tag) => ({ tag, getAttrs: read })),
   renderHTML: ({ node }) => {
     const { tag, file, alt, width } = node.attrs as { readonly tag: string; readonly file: string; readonly alt: string; readonly width: string | null };
-    const src = `${FILE_SCHEME}${file}`;
-    return tag === "img" ? ["img", { src, alt, ...(width ? { width } : {}) }] : [tag, { src, title: alt, controls: "" }];
+    const address = { [DORMANT]: `${FILE_SCHEME}${file}` };
+    return tag === "img" ? ["img", { ...address, alt, ...(width ? { width } : {}) }] : [tag, { ...address, title: alt, controls: "" }];
   },
   addNodeView: () => ReactNodeViewRenderer(MediaView),
 });

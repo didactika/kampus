@@ -47,6 +47,7 @@ import { useMemo, useRef, useState } from "react";
 import { explain } from "../../api/explain";
 import { useI18n } from "../../i18n/I18nProvider";
 import { uploadFile, uploadWords } from "../files/upload";
+import { asKept } from "./content-format";
 import { CONTENT_EXTENSIONS, contentButtons, insertFile } from "./content-tools";
 import type { Ask } from "./registry";
 import { CONTENT_LOOK } from "./RichText";
@@ -97,6 +98,7 @@ export function ContentEditor({ scope, ...rest }: ContentEditorProps) {
         input.current.click();
       }),
       look: CONTENT_LOOK,
+      asKept,
       onFiles: (editor: Editor, files: readonly File[]) => void latest.current(editor, files),
       ready: (editor: Editor, ask: Ask) => {
         place.current = { editor, ask };

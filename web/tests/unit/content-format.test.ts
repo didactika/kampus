@@ -36,7 +36,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { fileOf, filesIn, withLinks } from "../../src/features/editor/content-format";
+import { asKept, fileOf, filesIn, withLinks } from "../../src/features/editor/content-format";
 
 const PICTURE = "0193a000-0000-7000-8000-000000000001";
 const SYLLABUS = "0193a000-0000-7000-8000-000000000002";
@@ -54,6 +54,10 @@ describe("the files inside a text", () => {
     const shown = withLinks(TEXT, new Map());
     expect(shown).toContain(`<img data-file="${PICTURE}" alt="A cell">`);
     expect(shown).toContain(`<a data-file="${SYLLABUS}" href="#">the syllabus</a>`);
+  });
+
+  it("are written by the editor where the browser does not look for them, and kept in their place", () => {
+    expect(asKept(`<p>data-src</p><img data-src="kampus-file:${PICTURE}" alt="A cell">`)).toBe(`<p>data-src</p><img src="kampus-file:${PICTURE}" alt="A cell">`);
   });
 
   it("have the address of their link, which cannot end the attribute it is in", () => {

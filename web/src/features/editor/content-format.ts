@@ -40,6 +40,14 @@
 /** What the address of a file inside a text starts with. */
 export const FILE_SCHEME = "kampus-file:";
 
+/** The attribute the editor writes the address of a file in: with `src` the browser would go for it at once. */
+export const DORMANT = "data-src";
+
+/** `asKept(html)`: a text as the editor writes it, with each file where the text keeps it. */
+export function asKept(html: string): string {
+  return html.replaceAll(` ${DORMANT}="${FILE_SCHEME}`, ` src="${FILE_SCHEME}`);
+}
+
 /** The attributes of a text that name a file. */
 const NAMED = /\b(src|href)="kampus-file:([0-9a-f-]{36})"/g;
 
