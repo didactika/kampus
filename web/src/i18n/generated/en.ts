@@ -1402,6 +1402,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "builder.modules.of": "{Activities.activity:many} and {activities.material:many} of {name}",
   "builder.moved": "Moved.",
   "builder.open": "Edit the content",
+  "builder.permissions": "Permissions",
   "builder.purge": "Delete for good",
   "builder.purge.lead": "It is removed with its file and its history at once, and cannot be restored.",
   "builder.purge.title": "Delete “{name}” for good?",

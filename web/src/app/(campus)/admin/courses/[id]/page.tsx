@@ -69,7 +69,7 @@ export default async function CoursePage({ params, searchParams }: CourseProps) 
     optional<Category | null>(`/courses/categories/${course.category}`, null),
     tab === "details" ? optional<FieldValue[]>(`/courses/courses/${id}/fields`, []) : Promise.resolve([] as FieldValue[]),
     tab === "details" ? optional<Reference[]>(`/courses/courses/${id}/references`, []) : Promise.resolve([] as Reference[]),
-    scopeData(campus, course.scope, tab, asked),
+    scopeData(campus, course.scope, "course", tab, asked),
   ]);
   return <CourseEditor campus={campus} course={course} category={category?.name ?? ""} fields={fields} references={references} tab={tab} data={data} />;
 }

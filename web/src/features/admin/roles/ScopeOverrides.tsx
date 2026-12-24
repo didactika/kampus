@@ -36,7 +36,7 @@
 "use client";
 
 /**
- * The permissions a category or a course changes for a role, there and below: each with the value it gives in place of
+ * The permissions a place (a category, a course, a section or an activity) changes for a role, there and below: each with the value it gives in place of
  * the one of the role; one is added in a dialog (a role, a permission found by name, a value) and taken away again.
  */
 

@@ -84,7 +84,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const [path, references, data, can] = await Promise.all([
     pathOf(category),
     tab === "details" ? optional<Reference[]>(`/courses/categories/${id}/references`, []) : Promise.resolve([] as Reference[]),
-    scopeData(campus, category.scope, tab, asked),
+    scopeData(campus, category.scope, "category", tab, asked),
     abilitiesIn(category.scope),
   ]);
   return <CategoryEditor campus={campus} category={category} path={path} references={references} tab={tab} data={data} viewsAs={can.has("access.view_as")} />;

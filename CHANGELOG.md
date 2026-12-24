@@ -6,6 +6,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Web client: what a role may do is changed in a section or in one activity too, from the editor of the content of the course, and each place offers only the permissions that mean something in it.
 - Web client: the pages of a course given in a language are shown in it, when it is installed, with the words of the course; the bar, the menus and the foot around them stay in the language of the person. The language of a course was kept and changed nothing.
 - Web client: what the campus renamed in the terminology (course, category, section, activity, material) is said with its words in every page, and the words around agree with them; it was saved and shown nowhere. The terminology asks for the gender of a word where the language has it. For developers of modules and plugins: a text names a term instead of writing it (`{courses.course}`, `{Courses.course:many}`, `{courses.course:a}`), with the forms each language writes in `grammar.*`.
 - A word the campus renames has its gender in the languages that have one (`gender` of a term: `masculine`, `feminine` or `neuter`), so that what is said around it agrees; without one it has that of the word it stands for (upgrade step `customise/14`). For developers of modules: `TermForms` gains `gender`, and the texts of the component repeat the declared word (`<code>.term.one`, `.many`, `.gender`).

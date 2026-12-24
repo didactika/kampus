@@ -134,3 +134,44 @@ test("a role given for a time ends when it says, and one somebody holds is not d
   await page.getByRole("dialog").getByRole("button", { name: t("admin.roles.delete") }).click();
   await expect(page.getByText(t("admin.roles.delete.held"))).toBeVisible(SOON);
 });
+
+test("what a role may do is changed in one activity from the editor of its course, and follows the role again", async ({ page, undo }) => {
+  const { campus } = await self(page);
+  const [category] = await read<readonly { readonly id: string }[]>(page, `/courses/campuses/${campus}/categories`);
+  test.skip(!category, "the campus has no category to make a course in");
+  const word = stamp();
+  type Course = { readonly id: string; readonly version: number };
+  const course = await change<Course>(page, "POST", `/courses/categories/${category!.id}/courses`, { short_name: `E2E-${word}`, full_name: `E2E course ${word}` });
+  undo(async () => {
+    const { version } = await read<Course>(page, `/courses/courses/${course.id}`);
+    await change(page, "PUT", `/courses/courses/${course.id}/state`, { to: "deletion_scheduled" }, { "If-Match": `"${version}"` });
+  });
+  const section = await change<{ readonly id: string }>(page, "POST", `/courses/courses/${course.id}/sections`, { title: `Practice ${word}` });
+  const activity = await change<{ readonly id: string; readonly scope: string }>(page, "POST", `/activities/sections/${section.id}/course-modules`, { type: "activities.page", title: `Workshop ${word}`, settings: {} });
+  const changed = () => read<readonly { readonly permission: string; readonly value: string }[]>(page, `/access/scopes/${activity.scope}/overrides`);
+
+  await page.goto(`/courses/${course.id}/content`);
+  await page.getByRole("link", { name: `${t("builder.permissions")}: Workshop ${word}`, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t("builder.permissions"), exact: true })).toBeVisible(SOON);
+  await expect(page.getByText(`Workshop ${word}`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: t("admin.scope.overrides.add"), exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: t("admin.scope.overrides.add"), exact: true });
+  await dialog.getByRole("combobox", { name: t("admin.scope.grants.role"), exact: true }).click();
+  await page.getByRole("option", { name: t("access.role.learner"), exact: true }).click();
+  await dialog.getByRole("combobox", { name: t("admin.scope.overrides.permission"), exact: true }).click();
+  await expect(page.getByRole("option", { name: t("access.role.manage.permission"), exact: true }), "what means nothing in an activity is not offered").toHaveCount(0);
+  await page.getByRole("option", { name: t("activities.conditions.ignore.permission"), exact: true }).click();
+  await dialog.getByRole("button", { name: t("admin.scope.overrides.add"), exact: true }).click();
+  await expect(page.getByText(t("admin.scope.overrides.added"))).toBeVisible(SOON);
+  expect(await changed()).toMatchObject([{ permission: "activities.conditions.ignore", value: "allow" }]);
+  await expectAccessible(page);
+
+  const row = page.getByRole("list", { name: t("admin.scope.overrides.title"), exact: true }).getByRole("listitem");
+  await row.getByRole("button", { name: t("admin.scope.overrides.remove"), exact: true }).click();
+  await expect(page.getByText(t("admin.scope.overrides.none"))).toBeVisible(SOON);
+  expect(await changed()).toEqual([]);
+
+  await page.goto(`/courses/${course.id}/content/permissions/${section.id}`);
+  await expect(page.getByText(`Practice ${word}`, { exact: true })).toBeVisible(SOON);
+  await expect(page.getByRole("button", { name: t("admin.scope.overrides.add"), exact: true })).toBeVisible();
+});
