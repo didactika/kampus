@@ -22,6 +22,9 @@ cargo run -p moodle2kampus -- analyse <folder or zip> --format json   # for prog
 | PHP | `src/php` | Reads PHP into a small tree with the names of the classes resolved, and works out the fixed values of a declaration without running it. A broken file is read as far as it can be, with the lines it was not |
 | Equivalences | `equivalences.toml`, `src/equivalence` | What each thing of the platform is in Kampus |
 | Analysis | `src/analysis` | What the plugin says of itself, the role of each file, its functions, classes and callbacks, and every use of the platform with its file, its line and its equivalence |
+| Model | `src/model` | What the plugin is in Kampus, in the terms of Kampus and without the form of either kind of plugin: who it is, its tables, permissions, settings, events, listeners, jobs, notifications, operations, caches, personal data, texts and views, with a note for each thing a person has to know |
+| Translators | `src/translate` | One for each kind of declaration, from the plugin to the model: [declarations](./declarations.md) |
+| Writers | `src/write` | From the model to files: a native plugin, which is a crate, or an installable one, which is a package. Both share the texts, the views and the notice of each file |
 
 ## The table of equivalences
 
@@ -36,6 +39,7 @@ A row is what the plugin uses, what it is in Kampus, how much work it leaves and
 | `name()` | A call of a function |
 | `Class`, `$GLOBAL` | Any use of a class or of a global |
 | `Class::method()`, `$GLOBAL->method()` | A call of a method |
+| `event:class` | An event of the platform, for the observers |
 | `callback:name` | A function the platform looks for in the plugin, without the prefix of the plugin |
 | `script:module` | A module of the browser |
 
@@ -58,4 +62,4 @@ What the table does not know is told as *unknown* and counts as `manual`. The fu
 | `block` | [Widget](../plugins/widget.md) |
 | `format` | [Outline](../plugins/outline.md) |
 | `local` | [Local](../plugins/local.md) |
-| Any other | A local plugin with its declarations and its logic, and a note with what its type lacks in Kampus |
+| Any other | A local plugin, `local_<type>_<name>`, with its declarations and its logic, and a note with what its type lacks in Kampus |

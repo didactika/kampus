@@ -53,6 +53,7 @@ tree-sitter-php = "0.26.0"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+kampus-plugin-host = { path = "../../crates/plugin-host" }
 tempfile.workspace = true
 
 [lints]

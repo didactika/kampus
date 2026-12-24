@@ -38,5 +38,8 @@
 pub mod analysis;
 pub mod equivalence;
 pub mod failure;
+pub mod model;
 pub mod php;
 pub mod source;
+pub mod translate;
+pub mod write;

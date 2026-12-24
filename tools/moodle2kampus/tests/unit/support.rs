@@ -38,7 +38,9 @@ use std::path::PathBuf;
 
 use moodle2kampus::analysis::{self, Analysis, Parsed};
 use moodle2kampus::equivalence::Table;
+use moodle2kampus::model::{Model, NoteState};
 use moodle2kampus::source::{Limits, Source, SourceFile};
+use moodle2kampus::translate;
 
 /// The folder of an invented plugin.
 pub(crate) fn fixture(name: &str) -> PathBuf {
@@ -74,4 +76,36 @@ pub(crate) fn file(path: &str, text: &str) -> SourceFile {
         size: text.len() as u64,
         content: Some(text.as_bytes().to_vec()),
     }
+}
+
+/// The model of a plugin.
+pub(crate) fn model_of(parsed: &Parsed, options: &translate::Options) -> Model {
+    let equivalences = Table::load().unwrap();
+    let analysis = analysis::analyse(parsed, &equivalences).unwrap();
+    translate::translate(parsed, &analysis, &equivalences, options).unwrap()
+}
+
+/// The model of a local plugin with only what a test gives.
+pub(crate) fn model(files: &[(&str, &str)]) -> Model {
+    model_of(&plugin(files), &translate::Options::default())
+}
+
+/// Whether a note says something.
+pub(crate) fn says(model: &Model, state: NoteState, text: &str) -> bool {
+    model
+        .notes
+        .iter()
+        .any(|n| n.state == state && n.text.contains(text))
+}
+
+/// The tables of a plugin written as XML: each one with its fields, its keys and its indexes.
+pub(crate) fn tables(tables: &[(&str, &str)]) -> String {
+    let tables: Vec<String> = tables
+        .iter()
+        .map(|(name, inside)| format!("<TABLE NAME=\"{name}\" COMMENT=\"\">{inside}</TABLE>"))
+        .collect();
+    format!(
+        "<?xml version=\"1.0\"?><XMLDB PATH=\"local/sample/db\" VERSION=\"1\"><TABLES>{}</TABLES></XMLDB>",
+        tables.concat()
+    )
 }

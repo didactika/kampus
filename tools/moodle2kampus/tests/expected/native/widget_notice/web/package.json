@@ -1,0 +1,22 @@
+{
+  "description": "Notice",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "strings"
+  ],
+  "license": "GPL-3.0-or-later",
+  "name": "@kampus/widget-notice",
+  "peerDependencies": {
+    "@kampus/ui": "*",
+    "@kampus/web": "*",
+    "@mui/material": "*",
+    "next": "*",
+    "react": "*"
+  },
+  "private": true,
+  "type": "module",
+  "version": "2.0.0"
+}
