@@ -42,7 +42,7 @@ The type has the code of its plugin. A plugin with several types is several plug
 
 - Whoever does not see the course module, because it is hidden or its conditions hide it, finds no page.
 - Whoever sees it and may not open it yet reads what they still need, condition by condition, from `GET /api/v1/activities/course-modules/{id}/requirements`. The view of the type is not rendered, and the API keeps its settings from them.
-- Opening the page notes the view, which may complete the activity. It is noted in the browser, so a page read ahead is no visit.
+- Opening the page notes the view, which may complete the activity. It is noted in the browser, so a page read ahead is no visit. [Seen as another role](./README.md#seen-as-another-role) it is not noted, and the mark by hand cannot be pressed.
 - A view that fails says so in its place, and the frame stays. A type the client does not have says that it is not available.
 
 ## The view

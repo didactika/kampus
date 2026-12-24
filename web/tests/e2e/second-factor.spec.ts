@@ -34,7 +34,8 @@
 
 /**
  * A person whose role asks for a second factor and who has none sets it up while signing in, and signs in with it from
- * then on. The role asks for it only while the test lasts, and nobody but the person made for the test is given it.
+ * then on. Once they lose it, the campus takes it away and they set another up. The role asks for it only while the test
+ * lasts, and nobody but the person made for the test is given it.
  */
 
 import { expect } from "@playwright/test";
@@ -42,7 +43,7 @@ import crypto from "node:crypto";
 
 import { test } from "./fixtures";
 import { enter } from "./people";
-import { change, expectAccessible, read, self, SOON, t } from "./support";
+import { account, change, expectAccessible, read, self, SOON, t, tAccount } from "./support";
 
 /** The code an authenticator app shows now for a key as it is written on the page. */
 function codeOf(key: string): string {
@@ -54,7 +55,7 @@ function codeOf(key: string): string {
   return String((digest.readUInt32BE(digest.at(-1)! & 0x0f) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-test("whoever must have a second factor and has none sets it up while signing in, and a wrong code never leaves them without a way in", async ({ page, undo, person }) => {
+test("whoever must have a second factor and has none sets it up while signing in, a wrong code never leaves them without a way in, and the campus takes a lost one away", async ({ page, undo, person }) => {
   test.setTimeout(150_000);
   page.setDefaultTimeout(SOON.timeout);
   const { campus } = await self(page);
@@ -100,4 +101,24 @@ test("whoever must have a second factor and has none sets it up while signing in
   await door.getByRole("textbox", { name: t("factor.method.recovery_code") }).fill(recovery);
   await door.getByRole("button", { name: t("factor.submit") }).click();
   await expect(door).toHaveURL(/\/$/, SOON);
+
+  await page.goto(`/admin/people/${ana.id}?tab=sessions`);
+  await page.getByRole("button", { name: tAccount("admin.people.factors.reset"), exact: true }).click();
+  const asking = page.getByRole("dialog", { name: tAccount("admin.people.factors.reset.title", { name: ana.name }) });
+  await expectAccessible(page);
+  await asking.getByRole("button", { name: tAccount("admin.people.factors.reset"), exact: true }).click();
+  const done = page.getByText(tAccount("admin.people.factors.reset.done"));
+  const proof = page.getByRole("dialog", { name: tAccount("stepup.title") });
+  await expect(done.or(proof)).toBeVisible(SOON);
+  if (await proof.isVisible()) {
+    await proof.getByLabel(tAccount("signin.password")).first().fill(account().password);
+    await proof.getByRole("button", { name: tAccount("stepup.submit") }).click();
+  }
+  await expect(done).toBeVisible(SOON);
+  await expect(page.getByText(tAccount("admin.people.factors.empty"))).toBeVisible(SOON);
+
+  await door.goto("/account");
+  await expect(door, "their sessions ended").toHaveURL(/\/sign-in/, SOON);
+  await enter(door, ana.email, ana.password);
+  await expect(door.getByRole("heading", { name: t("factor.setup.title") }), "they set another one up").toBeVisible(SOON);
 });

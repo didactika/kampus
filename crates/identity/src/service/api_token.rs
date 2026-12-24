@@ -353,6 +353,7 @@ impl Identity {
         let acting = Acting {
             actor,
             carried: Some(auth.carried()),
+            session: None,
         };
         if !self.access.carries(&acting, permission, scope).await? {
             return Ok(false);

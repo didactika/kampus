@@ -32,9 +32,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! Who makes a request, as the routes of every module see it: the actor, and the permissions an API token
-//! carries when the request comes with one.
+//! Who makes a request, as the routes of every module see it: the actor, the permissions an API token carries when
+//! the request comes with one, and the session of the browser when it comes from one.
 
+use kampus_common::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::{Actor, ScopeId};
@@ -48,6 +49,17 @@ pub struct Carried {
     pub scope: ScopeId,
 }
 
+/// The session of a browser that makes a request, as far as access reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BrowserSession {
+    /// The session.
+    pub id: uuid::Uuid,
+    /// Until when its last sign-in is recent enough for a sensitive operation.
+    pub proven_until: Timestamp,
+    /// When it ends at the latest.
+    pub expires_at: Timestamp,
+}
+
 /// The actor of a request and, when it comes with an API token, the permissions that token carries: an
 /// operation is allowed only to what both the actor holds and the token carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,12 +68,18 @@ pub struct Acting {
     pub actor: Actor,
     /// What the API token of the request carries; absent without a token, which limits nothing.
     pub carried: Option<Vec<Carried>>,
+    /// The session of the browser; absent with an API token and for a visitor.
+    pub session: Option<BrowserSession>,
 }
 
 impl Acting {
     /// The actor of a request without a token.
     #[must_use]
     pub const fn new(actor: Actor) -> Self {
-        Self { actor, carried: None }
+        Self {
+            actor,
+            carried: None,
+            session: None,
+        }
     }
 }

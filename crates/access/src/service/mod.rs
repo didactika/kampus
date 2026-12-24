@@ -45,6 +45,7 @@ pub(crate) mod history;
 pub(crate) mod managed;
 pub mod many;
 pub mod overrides;
+pub(crate) mod rank;
 pub mod review;
 pub mod role;
 pub mod scope;

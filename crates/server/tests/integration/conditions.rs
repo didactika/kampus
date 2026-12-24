@@ -459,3 +459,43 @@ async fn groups_dates_and_sections_restrict_and_wrong_trees_are_refused() {
     );
     site.drop().await;
 }
+
+#[tokio::test]
+async fn an_activity_closed_to_a_role_is_closed_to_whoever_sees_the_course_as_that_role() {
+    let site = site().await;
+    let admin = site.session("admin").await;
+    let (course, _, _, section) = course_with_learner(&site, &admin).await;
+    let later = page(&site, &admin, &section, "Later").await;
+    let opens = json!({ "operator": "leaf", "kind": "activities.date",
+        "params": { "opens_at": "2999-01-01T00:00:00Z" } });
+    let closed = restrict(&site, &admin, &later, json!({ "tree": opens })).await;
+    assert_eq!(closed.status, StatusCode::OK, "{}", closed.body);
+    let card = format!("/activities/course-modules/{later}");
+    let own = site.get(&admin, &card).await;
+    assert_eq!(own.body["available"], true, "whoever runs the course opens it");
+    assert_eq!(own.body["settings"]["content"], "Later");
+
+    let read = site.get(&admin, &format!("/courses/courses/{course}")).await;
+    let scope = read.body["scope"].as_str().unwrap();
+    let started = site.see_as(&admin, scope, "learner").await;
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.body);
+    let seen = site.get(&admin, &card).await;
+    assert_eq!(seen.status, StatusCode::OK, "{}", seen.body);
+    assert_eq!(
+        (&seen.body["available"], &seen.body["settings"]),
+        (&json!(false), &json!({})),
+        "a learner is told of it and of nothing it keeps"
+    );
+    let needed = requirements(&site, &admin, &later).await;
+    assert_eq!(needed.status, StatusCode::OK, "{}", needed.body);
+    assert_eq!(
+        (&needed.body[0]["kind"], &needed.body[0]["met"]),
+        (&json!("activities.date"), &json!(false))
+    );
+    let visit = format!("/api/v1/progress/course-modules/{later}/views");
+    let visit = site
+        .call(Method::POST, &visit, Some(&admin), &[("x-kampus", "1")], None)
+        .await;
+    assert_eq!(visit.code(), "access.view_as_read_only", "and visits nothing");
+    site.drop().await;
+}

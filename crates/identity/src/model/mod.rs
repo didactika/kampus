@@ -346,6 +346,10 @@ pub struct Session {
     pub mfa_level: MfaLevel,
     /// The last strong authentication, for step-up.
     pub strong_auth_at: Timestamp,
+    /// Until when it is recent enough for a sensitive operation, by the policy of the campus.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub proven_until: Timestamp,
     /// When it ends at the latest.
     pub expires_at: Timestamp,
 }

@@ -120,7 +120,7 @@ impl Access {
                      from {grant} g join {role} r on r.id = g.role_id join {scope} s on s.id = g.scope_id
                      where g.principal_id = $1),
                  'view_as_session', (select coalesce(jsonb_agg(jsonb_build_object('role', r.short_name,
-                         'scope', v.scope_id, 'from', v.started_at, 'until', v.ended_at) order by v.started_at),
+                         'scope', v.scope_id, 'from', v.started_at, 'until', coalesce(v.ended_at, v.expires_at)) order by v.started_at),
                          '[]'::jsonb) from {view_as} v join {role} r on r.id = v.role_id where v.principal_id = $1),
                  'change', (select coalesce(jsonb_agg(jsonb_build_object('entity', c.entity, 'at', c.at)
                          order by c.at), '[]'::jsonb) from {change} c where c.actor = $1))",

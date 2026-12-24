@@ -279,7 +279,7 @@ pub const TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
 }];
 ```
 
-A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to`.
+A course module is created, updated, copied and moved in one transaction with the settings its type declares, each checked against its kind with the defaults filled in and its rich text sanitised. A type that keeps data of its own references `activities.course_module` with a foreign key and `CASCADE`, in its own table, and an activity that owns files declares a file area whose `readable` asks `Activities::visible_to` with the actor of `Actor::reading`.
 
 ## File areas
 
@@ -301,7 +301,7 @@ pub const FILE_AREAS: &[FileAreaDeclaration] = &[FileAreaDeclaration {
 | --- | --- |
 | `max_size`, `allowed_types` | The largest file and the media types it accepts, exact or as a family (`image/*`); the type is read from the content, never taken from the sender |
 | `upload_permission` | The permission an uploader holds in the scope the upload is for |
-| `readable` | Whether a principal may read one of its files, given the file: when they may read the record that owns it. Files asks it, and has no other way to grant reading |
+| `readable` | Whether a principal may read one of its files, given the file: when they may read the record that owns it, as the role they view as (`viewing`) when they do. Files asks it, and has no other way to grant reading |
 | `owner` | The table of the module, and its column, that link a file to the record that owns it. A record deleted by a cascade takes its link and leaves the file: the purge deletes the files of the area no row names, a day after they were made |
 
 The owning module keeps a table `<entity>_file` (or a column in a table of its own) with foreign keys to its record and to `files.file`, both `CASCADE`, and calls `Files::attach_in` and `Files::detach_in` inside the transaction that links or unlinks them: the count of the uses of the content moves with them, and a file nobody attaches is removed after a day. A file is read through `POST /api/v1/files/files/{id}/url`, a link of a few minutes that never runs content in the platform's origin.

@@ -126,7 +126,7 @@ impl Access {
             "select distinct descendant_id from {} where ancestor_id in (
                  select scope_id from {}
                  where principal_id = $1 and valid_from <= $2 and (valid_until is null or valid_until > $2)
-                 union select scope_id from {} where id = $3 and ended_at is null
+                 union select scope_id from {} where id = $3 and ended_at is null and expires_at > $2
                  union select $4::uuid where $4 is not null)",
             self.table("scope_closure"),
             self.table("grant"),
@@ -315,6 +315,7 @@ impl Access {
                  where g.principal_id = $3 and g.valid_from <= $4 and (g.valid_until is null or g.valid_until > $4)
                  union
                  select v.role_id from {view_as} v where v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                     and v.expires_at > $4
                  union
                  select r.id from {role} r join {template} t on t.id = r.template_id where t.code = $8 and r.campus_id = $7
              )
@@ -341,6 +342,7 @@ impl Access {
                  union all
                  select v.scope_id, true, true from {view_as} v join {closure} c on c.descendant_id = v.scope_id
                  where c.ancestor_id = $1 and c.depth > 0 and v.id = $5 and v.principal_id = $6 and v.ended_at is null
+                     and v.expires_at > $4
                  union all
                  select c.descendant_id, true, false from {closure} c
                  where c.ancestor_id = $1 and c.depth > 0 and c.descendant_id = any($10)
@@ -368,13 +370,18 @@ impl Access {
         .fetch_all(conn)
         .await
         .map_err(kampus_db::classify)?;
-        let mut turns: BTreeMap<ScopeId, Turn> = BTreeMap::new();
-        for row in rows {
-            let turn = turns.entry(ScopeId::from_uuid(row.get("scope_id"))).or_default();
-            turn.may_allow |= row.get::<bool, _>("may_allow");
-            turn.may_refuse |= row.get::<bool, _>("may_refuse");
-        }
-        turns.retain(|_, turn| turn.may_allow || turn.may_refuse);
-        Ok(turns)
+        Ok(joined(&rows))
     }
+}
+
+/// What each scope read may turn, with the rows of one scope joined.
+fn joined(rows: &[sqlx::postgres::PgRow]) -> BTreeMap<ScopeId, Turn> {
+    let mut turns: BTreeMap<ScopeId, Turn> = BTreeMap::new();
+    for row in rows {
+        let turn = turns.entry(ScopeId::from_uuid(row.get("scope_id"))).or_default();
+        turn.may_allow |= row.get::<bool, _>("may_allow");
+        turn.may_refuse |= row.get::<bool, _>("may_refuse");
+    }
+    turns.retain(|_, turn| turn.may_allow || turn.may_refuse);
+    turns
 }

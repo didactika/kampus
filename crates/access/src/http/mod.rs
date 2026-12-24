@@ -33,10 +33,12 @@
 // ------------------------------------------------------------------------------
 
 //! The HTTP routes of access, for its administration: the roles of a campus and their values in
-//! [`roles`], and the grants, overrides and explanations of a scope in [`scopes`].
+//! [`roles`], the grants, overrides and explanations of a scope in [`scopes`], and seeing a
+//! scope as a role in [`view_as`].
 
 mod roles;
 mod scopes;
+mod view_as;
 
 use axum::Router;
 use axum::extract::Request;
@@ -49,7 +51,7 @@ use kampus_module::{Operation, ServiceContext};
 use crate::Access;
 
 /// The operations of the routes, one list per file of routes.
-pub const OPERATIONS: &[&[Operation]] = &[roles::OPERATIONS, scopes::OPERATIONS];
+pub const OPERATIONS: &[&[Operation]] = &[roles::OPERATIONS, scopes::OPERATIONS, view_as::OPERATIONS];
 
 /// The routes of access.
 pub fn routes(context: &ServiceContext) -> Router {
@@ -59,6 +61,7 @@ pub fn routes(context: &ServiceContext) -> Router {
     Router::new()
         .merge(roles::routes())
         .merge(scopes::routes())
+        .merge(view_as::routes())
         .with_state(shared)
 }
 

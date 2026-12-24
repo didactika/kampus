@@ -118,7 +118,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const widgets = await renderWidgets(placements, context, language, grid.row);
   return (
     <>
-      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={page.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} />
+      <CourseHeader course={data.course} categoryPath={data.categoryPath} activities={page.modules.flat().length} builds={can.has("activities.module.manage")} enrols={can.has("enrol.instance.manage")} grades={can.has("records.view_all")} progress={can.has("progress.view_all") || can.has("progress.manage")} viewsAs={can.has("access.view_as")} />
       {outside ? <CourseDoor door={outside} reading={data.course.guest} /> : null}
       <ArrangedPage
         scope={data.course.scope}

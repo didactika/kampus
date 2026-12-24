@@ -2112,6 +2112,103 @@ async fn second_factors_recoveries_and_deletions_are_told() {
 }
 
 #[tokio::test]
+async fn a_manager_takes_the_second_factors_of_a_person_away() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (session, token) = w.session("ana@example.org").await;
+    w.identity.add_email_factor(&session, "Mail").await.unwrap();
+    let (manager, _) = w.session("manager@example.org").await;
+    let actor = Actor::Principal(w.manager);
+    let factors = w.identity.second_factors_of(&actor, ana).await.unwrap();
+    assert_eq!(
+        factors.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        [FactorKind::Email]
+    );
+    assert_eq!(
+        w.identity
+            .second_factors_of(&Actor::Principal(ana), w.manager)
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::PermissionDenied
+    );
+    let (waiting, _) = challenge(&w, "ana@example.org").await;
+
+    w.identity.reset_second_factors(&manager, ana).await.unwrap();
+    assert_eq!(
+        w.courier.last_to("ana@example.org").map(|m| m.notice),
+        Some(Notice::SecondFactorsReset)
+    );
+    for table in ["second_factor", "recovery_code", "session"] {
+        assert_eq!(w.count(table, ana).await, 0, "{table}");
+    }
+    assert_eq!(
+        w.identity.authenticate(&token).await.unwrap_err().code(),
+        "identity.session_invalid"
+    );
+    assert_eq!(
+        w.identity.send_email_code(&waiting).await.unwrap_err().code(),
+        "identity.token_invalid",
+        "a sign-in half way starts again"
+    );
+    let (again, _) = w.session("ana@example.org").await;
+    assert_eq!(again.mfa_level, MfaLevel::None, "the password is enough again");
+    let (told, by): (String, Option<uuid::Uuid>) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select type_code, actor from {}.\"event\" where object = $1 and type_code like '%second_factors_reset'",
+        w.db.prefix().schema("events")
+    )))
+    .bind(ana.as_uuid())
+    .fetch_one(w.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        (told.as_str(), by),
+        ("identity.second_factors_reset", Some(w.manager.as_uuid()))
+    );
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ana).await),
+        (ErrorKind::Conflict, "identity.no_second_factor".to_owned())
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn nobody_takes_the_second_factors_of_someone_who_holds_more_or_without_a_recent_sign_in() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let (ana_session, _) = w.session("ana@example.org").await;
+    w.identity.add_email_factor(&ana_session, "Mail").await.unwrap();
+    let (manager, _) = w.session("manager@example.org").await;
+    assert_eq!(
+        error(w.identity.reset_second_factors(&ana_session, w.manager).await).0,
+        ErrorKind::PermissionDenied
+    );
+    w.access
+        .grant(&w.admin, w.roles["campus_administrator"], w.campus, ana, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ana).await),
+        (ErrorKind::PermissionDenied, "identity.holds_more".to_owned())
+    );
+    assert_eq!(w.count("second_factor", ana).await, 1);
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, w.manager).await),
+        (ErrorKind::Conflict, "identity.own_account".to_owned())
+    );
+    let ben = w.person("ben@example.org").await;
+    w.advance(time::Duration::minutes(16));
+    assert_eq!(
+        error(w.identity.reset_second_factors(&manager, ben).await),
+        (
+            ErrorKind::PermissionDenied,
+            "identity.step_up_required".to_owned()
+        )
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn a_role_that_asks_for_a_second_factor_reaches_the_sessions_already_open() {
     let w = world().await;
     let bea = w.person("bea@example.org").await;
