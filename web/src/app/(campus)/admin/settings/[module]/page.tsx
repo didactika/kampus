@@ -43,7 +43,7 @@ import { notFound } from "next/navigation";
 import { leveled } from "../../../../../features/admin/settings/levels";
 import { ModuleSettings } from "../../../../../features/admin/settings/ModuleSettings";
 import { signedInAccount } from "../../../../../features/session/current-account";
-import { componentName } from "../../../../../i18n/names";
+import { settingsName } from "../../../../../i18n/names";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
@@ -56,7 +56,7 @@ interface ModuleProps {
 export async function generateMetadata({ params }: ModuleProps): Promise<Metadata> {
   const { t } = await requestI18n();
   const { module } = await params;
-  return { title: `${componentName(t, decodeURIComponent(module))} · ${t("admin.title")}` };
+  return { title: `${settingsName(t, decodeURIComponent(module))} · ${t("admin.title")}` };
 }
 
 /** The settings of a module at a level. */

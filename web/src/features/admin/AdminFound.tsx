@@ -50,7 +50,7 @@ import { Icon } from "@kampus/ui";
 import { useI18n } from "../../i18n/I18nProvider";
 import { componentName, settingHint, settingName } from "../../i18n/names";
 import type { AdminSearchProps } from "./AdminSearch";
-import { pageOf, pagesOf, settingHref } from "./sections";
+import { pageName, pageOf, pagesOf, settingHref } from "./sections";
 
 /** How many settings a search lists. */
 const SHOWN = 12;
@@ -69,12 +69,16 @@ export function AdminFound({ map, settings, query, onChosen }: AdminFoundProps) 
   const words = query.trim().toLowerCase();
   const holds = (...texts: readonly string[]) => texts.some((text) => text.toLowerCase().includes(words));
   const pages = pagesOf(map)
-    .filter((page) => holds(t(page.label)))
-    .map((page) => ({ href: page.href, icon: page.icon, name: t(page.label), place: t(pageOf(map, page.href)?.tab.label ?? page.label) }));
+    .filter((page) => holds(pageName(t, page), page.module ? componentName(t, page.module) : ""))
+    .map((page) => ({ href: page.href, icon: page.icon, name: pageName(t, page), place: t(pageOf(map, page.href)?.tab.label ?? page.label) }));
   const set = settings
     .filter((s) => holds(settingName(t, s.key, s.summary), settingHint(t, s.key) ?? "", s.key))
     .slice(0, SHOWN)
-    .map((s) => ({ href: settingHref(map, s), icon: "tune", name: settingName(t, s.key, s.summary), place: componentName(t, s.module) }));
+    .map((s) => {
+      const href = settingHref(map, s);
+      const at = pageOf(map, href.slice(0, href.indexOf("#")));
+      return { href, icon: "tune", name: settingName(t, s.key, s.summary), place: at ? pageName(t, at.page) : componentName(t, s.module) };
+    });
   const found = [...pages, ...set];
   return (
     <Paper elevation={8} sx={{ position: "absolute", insetInline: 0, insetBlockStart: "calc(100% + 6px)", zIndex: "modal", p: 1, borderRadius: "var(--k-shape-large)", maxBlockSize: "min(60vh, 460px)", overflowY: "auto" }}>

@@ -54,7 +54,7 @@ import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { WithinFrame } from "../shell/WithinFrame";
 import { AdminSearch } from "./AdminSearch";
-import { pageOf, tabHref, tabOf } from "./sections";
+import { pageName, pageOf, tabHref, tabOf } from "./sections";
 import { useAdminMap } from "./useAdminMap";
 
 /** The first page of the administration, which holds a page of links for each tab. */
@@ -100,14 +100,14 @@ export function AdminFrame({ settings, can, children }: AdminFrameProps) {
           <MuiLink component={Link} href={tabHref(here.tab.id)} variant="body2" color="text.secondary" underline="hover">
             {t(here.tab.label)}
           </MuiLink>
-          {t(here.group.label) === t(here.page.label) || t(here.group.label) === t(here.tab.label) ? null : (
+          {t(here.group.label) === pageName(t, here.page) || t(here.group.label) === t(here.tab.label) ? null : (
             <MuiLink component={Link} href={`${tabHref(here.tab.id)}#${here.group.id}`} variant="body2" color="text.secondary" underline="hover">
               {t(here.group.label)}
             </MuiLink>
           )}
           {path === here.page.href ? null : (
             <MuiLink component={Link} href={here.page.href} variant="body2" color="text.secondary" underline="hover">
-              {t(here.page.label)}
+              {pageName(t, here.page)}
             </MuiLink>
           )}
         </Breadcrumbs>

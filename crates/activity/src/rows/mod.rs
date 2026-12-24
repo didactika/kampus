@@ -36,9 +36,9 @@
 //! what their columns name, and has from here what its hooks do. Its rows are copied, started again, taken out and
 //! brought in with a course module, each with an identifier of its own in the new place and with what it named there.
 //!
-//! What teachers prepare goes with every copy; what people do goes only when it is taken out with the people, and is
-//! what goes away when a course module starts again. A row that needs something that did not come is left out, with
-//! those that need it, and one that may be without it forgets it.
+//! What teachers prepare goes with every copy; what people do goes only when it is taken out with the people, a part at a
+//! time, and is what goes away when a course module starts again. A row that needs something that did not come is left
+//! out, with those that need it, and one that may be without it forgets it.
 //!
 //! ```ignore
 //! hooks: CourseModuleHooks {
@@ -48,16 +48,23 @@
 //!     reset: Some(|reset| KEPT.reset(reset)),
 //!     export: Some(|export| KEPT.export(export)),
 //!     import: Some(|import| KEPT.import(import)),
+//!     people: Some(PeopleHooks {
+//!         export: |export| KEPT.export_people(export),
+//!         import: |import| KEPT.import_people(import),
+//!     }),
 //!     ..CourseModuleHooks::NONE
 //! }
 //! ```
 
+mod hooks;
+mod people;
 mod renew;
 mod store;
 
 pub use renew::{Origin, Place, Rows, renew};
 
-/// The tables of a plugin whose rows go with a course module, each after those it refers to as far as they allow it.
+/// The tables of a plugin whose rows go with a course module, each after those it refers to as far as they allow it. A
+/// table of people always comes after those of people it refers to.
 #[derive(Debug, Clone, Copy)]
 pub struct KeptRows {
     /// The name of the plugin, which names its schema.
@@ -136,6 +143,9 @@ pub enum Holds {
     /// A file of an area of the plugin, which the row owns: a copy has one of its own, and one that is brought in is
     /// attached to the row. The plugin names its table in the owner of the area, and a file goes with its row.
     File(&'static str),
+    /// A text with format of whoever teaches, kept by [`Activities::keep_content_in`](kampus_activities::Activities) in
+    /// the place this names and the row: `question` is that of `question:<id>`. Its files go with it.
+    Content(&'static str),
     /// Whoever wrote the row, when it is something teachers prepared: whoever brings it in where they are not.
     Author,
     /// Something only its campus has, such as a scope or a role: it stays in a copy and does not go to another place.

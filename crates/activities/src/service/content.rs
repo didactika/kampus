@@ -60,6 +60,15 @@ pub struct ContentPlace<'p> {
     pub place: &'p str,
 }
 
+/// A text of a course module that is copied or brought in, to be left as it is kept in its new place.
+#[derive(Debug)]
+pub struct PlacedText<'t> {
+    /// Which of its texts it is, as in [`ContentPlace`].
+    pub place: String,
+    /// The text.
+    pub html: &'t mut String,
+}
+
 /// The error of a text that names a file the person may not put there.
 fn unknown_file(place: &str) -> Error {
     Error::validation(
@@ -92,6 +101,7 @@ impl Activities {
             return Ok(html);
         }
         let mut copies = HashMap::new();
+        let mut links = Vec::new();
         for file in named.difference(&had) {
             let kept = self
                 .content_file_in(&mut *conn, at, *file, writer, services)
@@ -99,8 +109,9 @@ impl Activities {
             if kept != *file {
                 copies.insert(*file, kept);
             }
-            self.link_content_in(&mut *conn, at, kept).await?;
+            links.push((kept, at.place));
         }
+        self.link_contents_in(&mut *conn, at.module, &links).await?;
         for file in had.difference(&named) {
             self.unlink_content_in(&mut *conn, at, *file).await?;
         }
@@ -168,15 +179,25 @@ impl Activities {
         .map_err(kampus_db::classify)
     }
 
-    /// Notes that a place names a file.
-    async fn link_content_in(&self, conn: &mut PgConnection, at: ContentPlace<'_>, file: Uuid) -> Result<()> {
+    /// Notes which files the places of a course module name.
+    async fn link_contents_in(
+        &self,
+        conn: &mut PgConnection,
+        module: ModuleId,
+        links: &[(Uuid, &str)],
+    ) -> Result<()> {
+        if links.is_empty() {
+            return Ok(());
+        }
+        let (files, places): (Vec<Uuid>, Vec<&str>) = links.iter().copied().unzip();
         sqlx::query(sql(format!(
-            "insert into {} (file_id, place, course_module_id) values ($1, $2, $3) on conflict do nothing",
+            "insert into {} (file_id, place, course_module_id)
+             select n.file, n.place, $3 from unnest($1::uuid[], $2::text[]) as n (file, place) on conflict do nothing",
             self.table("content_file")
         )))
-        .bind(file)
-        .bind(at.place)
-        .bind(at.module.as_uuid())
+        .bind(&files)
+        .bind(&places)
+        .bind(module.as_uuid())
         .execute(conn)
         .await
         .map(drop)
@@ -225,8 +246,11 @@ impl Activities {
         writer: &Actor,
         services: &ServiceContext,
     ) -> Result<()> {
-        for (place, html) in contents(declared, settings) {
-            let at = ContentPlace { module, place };
+        for PlacedText { place, html } in contents(declared, settings) {
+            let at = ContentPlace {
+                module,
+                place: &place,
+            };
             *html = self
                 .keep_content_in(&mut *conn, at, html, writer, services)
                 .await?;
@@ -234,58 +258,72 @@ impl Activities {
         Ok(())
     }
 
-    /// Copies the files a text names to the same place of another course module, and returns the text that names the
-    /// copies: for what goes with the copy of a course module. The text is one that was kept, so nothing is checked.
+    /// Copies the files some texts name to the places of another course module, and leaves in each text the copies: for
+    /// what goes with the copy of a course module. The texts are ones that were kept, so nothing is checked, and the
+    /// number of queries does not grow with how many there are.
     ///
     /// # Errors
     ///
     /// `too_large` (`files.quota_exceeded`) when they no longer fit.
-    pub async fn copy_content_in(
+    pub async fn copy_contents_in(
         &self,
         conn: &mut PgConnection,
-        to: ContentPlace<'_>,
-        html: &str,
-    ) -> Result<String> {
-        let named: Vec<Uuid> = content::files(html).into_iter().collect();
+        to: ModuleId,
+        texts: &mut [PlacedText<'_>],
+    ) -> Result<()> {
+        let named: Vec<Uuid> = texts.iter().flat_map(|t| content::files(t.html)).collect();
         if named.is_empty() {
-            return Ok(html.to_owned());
+            return Ok(());
         }
-        let scope = self.scope_of_in(&mut *conn, to.module).await?;
-        let mut copies = HashMap::new();
-        for file in self.files.stored_among_in(&mut *conn, &named).await? {
-            let copy = self.files.copy_attached_in(&mut *conn, file.id, scope).await?;
-            self.link_content_in(&mut *conn, to, copy.id.as_uuid()).await?;
-            copies.insert(file.id.as_uuid(), copy.id.as_uuid());
+        let there = self.files.stored_among_in(&mut *conn, &named).await?;
+        let there: Vec<FileId> = there.iter().filter(|f| f.attached).map(|f| f.id).collect();
+        let scope = self.scope_of_in(&mut *conn, to).await?;
+        let copies: HashMap<Uuid, Uuid> = self
+            .files
+            .copy_attached_among_in(&mut *conn, &there, scope)
+            .await?
+            .into_iter()
+            .map(|(source, copy)| (source.as_uuid(), copy.id.as_uuid()))
+            .collect();
+        let mut links = Vec::new();
+        for text in texts {
+            for file in content::files(text.html) {
+                links.extend(copies.get(&file).map(|copy| (*copy, text.place.as_str())));
+            }
+            *text.html = content::with_files(text.html, &copies);
         }
-        Ok(content::with_files(html, &copies))
+        self.link_contents_in(conn, to, &links).await
     }
 
-    /// Keeps a text that was brought from an export in a place of a course module: sanitised, with the files it named
-    /// there changed for those that came with it, which are attached. One that did not come is named by nothing.
+    /// Keeps texts that were brought from an export in places of a course module: sanitised, with the files they named
+    /// there changed for those that came with them, which are attached. One that did not come is named by nothing.
     ///
     /// # Errors
     ///
     /// Those of attaching a file.
-    pub async fn import_content_in(
+    pub async fn import_contents_in(
         &self,
         conn: &mut PgConnection,
-        to: ContentPlace<'_>,
-        html: &str,
+        to: ModuleId,
+        texts: &mut [PlacedText<'_>],
         identities: &Identities,
-    ) -> Result<String> {
-        let html = content::sanitise(html);
+    ) -> Result<()> {
         let mut here = HashMap::new();
-        for exported in content::files(&html) {
-            let brought = identities.get(Identities::FILE, exported);
-            if let Some(file) = brought {
-                self.files
-                    .attach_in(&mut *conn, FileId::from_uuid(file), CONTENT_AREA, None)
-                    .await?;
-                self.link_content_in(&mut *conn, to, file).await?;
+        let mut links = Vec::new();
+        for text in texts {
+            *text.html = content::sanitise(text.html);
+            for exported in content::files(text.html) {
+                let brought = identities.get(Identities::FILE, exported);
+                links.extend(brought.map(|file| (file, text.place.as_str())));
+                here.insert(exported, brought.unwrap_or_else(Uuid::nil));
             }
-            here.insert(exported, brought.unwrap_or_else(Uuid::nil));
+            *text.html = content::with_files(text.html, &here);
         }
-        Ok(content::with_files(&html, &here))
+        let files: Vec<FileId> = links.iter().map(|(file, _)| FileId::from_uuid(*file)).collect();
+        self.files
+            .attach_among_in(&mut *conn, &files, CONTENT_AREA, None)
+            .await?;
+        self.link_contents_in(conn, to, &links).await
     }
 
     /// The files every text of a course module names.
@@ -305,19 +343,23 @@ impl Activities {
     }
 }
 
-/// The settings of a course module that are content, with the key of each.
+/// The settings of a course module that are content, each in the place its key names.
 pub(crate) fn contents<'s>(
     declared: &'static ActivityTypeDeclaration,
     settings: &'s mut Kept,
-) -> impl Iterator<Item = (&'static str, &'s mut String)> {
-    settings.iter_mut().filter_map(|(key, value)| {
+) -> Vec<PlacedText<'s>> {
+    let of_content = settings.iter_mut().filter_map(|(key, value)| {
         let setting = declared
             .settings
             .iter()
             .find(|s| s.key == key && matches!(s.kind, ValueKind::Content { .. }))?;
         match value {
-            Value::String(html) => Some((setting.key, html)),
+            Value::String(html) => Some(PlacedText {
+                place: setting.key.to_owned(),
+                html,
+            }),
             _ => None,
         }
-    })
+    });
+    of_content.collect()
 }

@@ -125,7 +125,7 @@ export function CategoryEditor({ campus, category, path, references, tab, data, 
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
             {viewsAs ? <ViewAsButton place={{ scope: category.scope, name: category.name, home: categoryHome(category.id) }} /> : null}
             <Button variant="outlined" icon="drive_file_move" onClick={() => setMoving({ kind: "category", items: [{ id: category.id, version: category.version }], name: category.name })}>
-              {t("admin.courses.move")}
+              {t("admin.courses.category.move")}
             </Button>
             <Button variant="outlined" tone="danger" icon="delete" onClick={() => setDeleting(true)}>
               {t("admin.courses.category.delete")}

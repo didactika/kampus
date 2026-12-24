@@ -178,7 +178,7 @@ async fn what_is_taken_out_is_brought_in_with_who_ticked_it_when_they_come() {
     for people in [false, true] {
         let exported = s
             .activities
-            .export_module(&s.site.administrator, s.module.id, people, &s.site.context)
+            .export_module(&s.site.administrator, s.module.id, &s.site.context)
             .await
             .unwrap();
         let written = serde_json::to_string(&exported).unwrap();
@@ -195,6 +195,32 @@ async fn what_is_taken_out_is_brought_in_with_who_ticked_it_when_they_come() {
             )
             .await
             .unwrap();
+        let mut after = None;
+        let mut more = people;
+        while more {
+            let part = s
+                .activities
+                .export_people(
+                    &s.site.administrator,
+                    s.module.id,
+                    after.as_ref(),
+                    &s.site.context,
+                )
+                .await
+                .unwrap();
+            s.activities
+                .import_people(
+                    &s.site.administrator,
+                    brought.id,
+                    &part,
+                    &mut identities,
+                    &s.site.context,
+                )
+                .await
+                .unwrap();
+            after = part.next;
+            more = after.is_some();
+        }
         assert_eq!(
             s.checklist(brought.id).await,
             expected(&away, i64::from(people)),

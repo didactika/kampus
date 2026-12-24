@@ -33,7 +33,7 @@
 // -----------------------------------------------------------------------------//! Taking a course module out and bringing it in: what a teacher prepared comes back the same, with its files, and an
 //! export of a newer version is refused.
 
-use kampus_activities::{Exported, Target, Values};
+use kampus_activities::{Exported, ExportedPeople, ModuleId, PeopleAfter, Target, Values};
 use kampus_courses::{Place, SectionId};
 use kampus_files::FileId;
 use kampus_module::Identities;
@@ -75,6 +75,33 @@ impl World {
             )
             .await
     }
+
+    /// Takes out what people did in a course module, part by part.
+    async fn people_of(&self, id: ModuleId) -> Vec<ExportedPeople> {
+        let mut parts: Vec<ExportedPeople> = Vec::new();
+        loop {
+            let after = parts.last().and_then(|part| part.next.clone());
+            if !parts.is_empty() && after.is_none() {
+                return parts;
+            }
+            let part = self
+                .activities
+                .export_people(&self.admin, id, after.as_ref(), &self.services)
+                .await
+                .unwrap();
+            parts.push(part);
+        }
+    }
+
+    /// Brings what people did into a course module.
+    async fn bring_people(&self, id: ModuleId, parts: &[ExportedPeople], identities: &mut Identities) {
+        for part in parts {
+            self.activities
+                .import_people(&self.admin, id, part, identities, &self.services)
+                .await
+                .unwrap();
+        }
+    }
 }
 
 #[tokio::test]
@@ -86,7 +113,7 @@ async fn what_is_taken_out_comes_back_the_same_with_files_of_its_own() {
     w.heard();
     let out = w
         .activities
-        .export_module(&w.admin, made.id, true, &w.services)
+        .export_module(&w.admin, made.id, &w.services)
         .await
         .unwrap();
     assert_eq!(out.files.len(), 1);
@@ -99,7 +126,7 @@ async fn what_is_taken_out_comes_back_the_same_with_files_of_its_own() {
     let back = w.bring(w.second.id, &read, &mut identities).await.unwrap();
     assert_eq!(
         w.heard(),
-        ["created Notes", "imported 2 {\"people\":true}"],
+        ["created Notes", "imported 2 {\"pages\":3}"],
         "the type gets what it gave"
     );
     assert_eq!(
@@ -113,7 +140,7 @@ async fn what_is_taken_out_comes_back_the_same_with_files_of_its_own() {
 
     let again = w
         .activities
-        .export_module(&w.admin, back.id, true, &w.services)
+        .export_module(&w.admin, back.id, &w.services)
         .await
         .unwrap();
     assert_eq!(
@@ -129,7 +156,7 @@ async fn an_export_of_a_newer_version_is_refused_and_an_older_one_keeps_what_the
     let made = w.add_notebook(notebook("Notes", "<p>Hi</p>")).await.unwrap();
     let out = w
         .activities
-        .export_module(&w.admin, made.id, false, &w.services)
+        .export_module(&w.admin, made.id, &w.services)
         .await
         .unwrap();
     let mut newer = out.clone();
@@ -174,28 +201,24 @@ async fn exceptions_come_with_the_people_who_are_here() {
         .set_exception(&w.admin, quiz, Target::Person(learner), more, Some("Agreed"))
         .await
         .unwrap();
-    let alone = w
+    let out = w
         .activities
-        .export_module(&w.admin, quiz, false, &w.services)
+        .export_module(&w.admin, quiz, &w.services)
         .await
         .unwrap();
     assert!(
-        alone.exceptions.is_empty(),
+        out.exceptions.is_empty(),
         "a person goes only with what people did"
     );
-    let out = w
-        .activities
-        .export_module(&w.admin, quiz, true, &w.services)
-        .await
-        .unwrap();
-    let back = w
-        .bring(w.second.id, &out, &mut Identities::default())
-        .await
-        .unwrap();
+    let people = w.people_of(quiz).await;
+    let mut nobody = Identities::default();
+    let back = w.bring(w.second.id, &out, &mut nobody).await.unwrap();
+    w.bring_people(back.id, &people, &mut nobody).await;
     assert_eq!(w.activities.exceptions(&w.admin, back.id).await.unwrap(), []);
     let mut here = Identities::default();
     here.insert(Identities::ACCOUNT, learner.as_uuid(), learner.as_uuid());
     let back = w.bring(w.second.id, &out, &mut here).await.unwrap();
+    w.bring_people(back.id, &people, &mut here).await;
     let found = w.activities.exceptions(&w.admin, back.id).await.unwrap();
     assert_eq!(
         (found.len(), found[0].values, found[0].reason.as_deref()),
@@ -205,18 +228,78 @@ async fn exceptions_come_with_the_people_who_are_here() {
 }
 
 #[tokio::test]
+async fn what_people_did_goes_by_parts_from_each_who_keeps_something_of_them() {
+    let w = world().await;
+    let made = w.add_notebook(notebook("Notes", "")).await.unwrap();
+    let parts = w.people_of(made.id).await;
+    let kept: Vec<(&str, u32)> = parts.iter().map(|p| (p.keeper.as_str(), p.format)).collect();
+    assert_eq!(
+        kept,
+        [
+            ("notebook.notebook", 2),
+            ("notebook.notebook", 2),
+            ("activities", 1)
+        ],
+        "those of the type first, and then those of the modules"
+    );
+    let back = w.add_notebook(notebook("Notes", "")).await.unwrap();
+    w.heard();
+    let mut identities = Identities::default();
+    w.bring_people(back.id, &parts, &mut identities).await;
+    assert_eq!(
+        w.heard(),
+        ["imported people {\"part\":1}", "imported people {\"part\":2}"]
+    );
+    let mut newer = parts[0].clone();
+    newer.format = 3;
+    let refused = w
+        .activities
+        .import_people(&w.admin, back.id, &newer, &mut identities, &w.services)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "activities.export_too_new");
+    let mut gone = parts[0].clone();
+    gone.keeper = "retired".to_owned();
+    w.bring_people(back.id, &[gone], &mut identities).await;
+    assert_eq!(w.heard(), [""; 0], "what nobody keeps any more is left out");
+    let nowhere = PeopleAfter {
+        keeper: "retired".to_owned(),
+        after: None,
+    };
+    let refused = w
+        .activities
+        .export_people(&w.admin, made.id, Some(&nowhere), &w.services)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "activities.export_place_unknown");
+    let refused = w
+        .activities
+        .export_people(&w.learner, made.id, None, &w.services)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "access.denied");
+    let refused = w
+        .activities
+        .import_people(&w.learner, back.id, &parts[0], &mut identities, &w.services)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), "access.denied");
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn only_who_manages_a_course_module_takes_it_out_and_brings_it_in() {
     let w = world().await;
     let made = w.add_notebook(notebook("Notes", "")).await.unwrap();
     let refused = w
         .activities
-        .export_module(&w.learner, made.id, false, &w.services)
+        .export_module(&w.learner, made.id, &w.services)
         .await
         .unwrap_err();
     assert_eq!(refused.code(), "access.denied");
     let out = w
         .activities
-        .export_module(&w.admin, made.id, false, &w.services)
+        .export_module(&w.admin, made.id, &w.services)
         .await
         .unwrap();
     let refused = w

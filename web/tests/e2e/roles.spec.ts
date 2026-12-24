@@ -118,8 +118,13 @@ test("a role given for a time ends when it says, and one somebody holds is not d
   undo(() => page.request.delete(`/api/v1/access/grants/${grant}`, { headers: { "X-Kampus": "1" } }));
 
   await page.goto(`/admin/courses/categories/${category!.id}?tab=roles`);
-  await page.getByRole("searchbox", { name: t("admin.account.search") }).fill(ana.email);
-  await page.getByRole("button", { name: new RegExp(ana.email) }).first().click();
+  const found = page.getByRole("button", { name: new RegExp(ana.email) }).first();
+  await expect(async () => {
+    await page.getByRole("searchbox", { name: t("admin.account.search") }).fill("");
+    await page.getByRole("searchbox", { name: t("admin.account.search") }).fill(ana.email);
+    await expect(found).toBeVisible({ timeout: 5_000 });
+  }).toPass(SOON);
+  await found.click();
   await page.getByRole("combobox", { name: t("admin.scope.grants.role") }).click();
   await page.getByRole("option", { name: role.short_name }).click();
   await page.getByLabel(t("admin.scope.grants.until")).fill("2099-06-30T18:00");

@@ -59,12 +59,13 @@ pub use model::{
     ModuleState, Operator, Requirement, Restricted, TypeSetting,
 };
 pub use module::MODULE;
-pub use service::content::ContentPlace;
+pub use service::content::{ContentPlace, PlacedText};
 pub use service::dates::Dated;
 pub use service::exception::{Exception, ExceptionId, Target, Values};
 pub use service::opened::{Opened, Window};
+pub use service::people::{ExportedPeople, PeopleAfter};
 pub use service::summary::Overview;
-pub use service::transfer::Exported;
+pub use service::transfer::{Exported, ExportedFile};
 
 /// How long a course module stays in the recycle bin.
 pub const BIN_RETENTION: time::Duration = time::Duration::days(30);

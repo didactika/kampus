@@ -44,6 +44,7 @@ mod adapter;
 mod clock;
 mod component;
 mod content;
+mod csv;
 mod error;
 mod fold;
 mod id;

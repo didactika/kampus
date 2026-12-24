@@ -39,6 +39,9 @@
  *
  * - The API: `browserApi` asks it with the session of the person and answers a failure as an `ApiError`, whose words
  *   `explain` gives; `useRead` reads what shows after the page is drawn and `useAction` runs what a button does.
+ * - Lists: `usePagedRead` shows one a page at a time, however long it is, `useAddress` keeps what is asked of it in the
+ *   address and `useSettled` waits until who types stops; `@kampus/web/host/lists` says where its pages are read.
+ *   `Failure` tells why something could not be read and asks for it again.
  * - Texts: `Content` shows the text of a teacher, with the links of its files made for the reader, and `ContentEditor`
  *   writes it; `RichText` and `RichTextEditor` are for the text of anybody, without files inside.
  * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it
@@ -61,7 +64,10 @@ export { EmptyState } from "../features/shell/EmptyState";
 export { ItemMenu, type ItemAction, type ItemMenuProps } from "../features/shell/ItemMenu";
 export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
 export { useAction, type Action, type Ending } from "../features/shell/useAction";
-export { useRead, type Read } from "../features/shell/useRead";
+export { useRead, useSettled, type Read } from "../features/shell/useRead";
+export { Failure, type FailureProps } from "../features/shell/Failure";
+export { useAddress } from "../features/lists/useAddress";
+export { usePagedRead, type PagedRead, type Served } from "../features/lists/usePagedRead";
 export { usePolling } from "../features/shell/usePolling";
 export { browserApi, versioned } from "../api/browser";
 export { Cancelled, explain, fieldProblems, type Words } from "../api/explain";

@@ -39,21 +39,21 @@
 use std::collections::BTreeMap;
 
 use kampus_access::Actor;
-use kampus_common::{Error, Result, Timestamp};
+use kampus_common::{Error, Result};
 use kampus_courses::{Place, SectionId, Visibility};
 use kampus_files::FileId;
 use kampus_module::{ACTIVITY_CONTRACT, Identities, ModuleExport, ModuleImport, ServiceContext};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::content::{ContentPlace, contents};
+use super::content::contents;
 use super::lifecycle::{Around, Kept};
 use super::principal;
 use crate::permissions::MODULE_MANAGE;
 use crate::settings::files::MATERIAL_AREA;
-use crate::{Activities, Module, ModuleFields, ModuleId, Target, Values, sql};
+use crate::{Activities, Exception, Module, ModuleFields, ModuleId, Target, Values, sql};
 
 /// A course module taken out.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,7 +77,7 @@ pub struct Exported {
     pub own_settings: Kept,
     /// The file of a material.
     pub file: Option<Uuid>,
-    /// Its exceptions; those of people only with what people did.
+    /// Its exceptions for groups; those of people go with what people did.
     pub exceptions: Vec<ExportedException>,
     /// What its type and the other modules keep of it, by the name of each.
     pub parts: BTreeMap<String, Part>,
@@ -106,6 +106,16 @@ pub struct ExportedException {
     pub reason: Option<String>,
 }
 
+impl From<Exception> for ExportedException {
+    fn from(exception: Exception) -> Self {
+        Self {
+            target: exception.target,
+            values: exception.values,
+            reason: exception.reason,
+        }
+    }
+}
+
 /// A file a course module names, without its bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportedFile {
@@ -122,13 +132,13 @@ pub struct ExportedFile {
 }
 
 /// The error of an export a newer build wrote.
-fn too_new(part: &str) -> Error {
+pub(super) fn too_new(part: &str) -> Error {
     Error::conflict("activities.export_too_new").with_param("part", part.to_owned())
 }
 
 impl Activities {
-    /// Takes a course module out, with what people did when asked; needs `activities.module.manage` in it. It is read
-    /// in one transaction, so it is whole as of one moment.
+    /// Takes a course module out as its teachers prepared it; needs `activities.module.manage` in it. It is read in one
+    /// transaction, so it is whole as of one moment. What people did goes apart, with [`Activities::export_people`].
     ///
     /// # Errors
     ///
@@ -137,14 +147,9 @@ impl Activities {
         &self,
         actor: &Actor,
         id: ModuleId,
-        people: bool,
         services: &ServiceContext,
     ) -> Result<Exported> {
-        let mut tx = self.db.begin().await?;
-        sqlx::query("set transaction isolation level repeatable read, read only")
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
+        let mut tx = self.reading().await?;
         let module = self.stored_in(&mut tx, id, false).await?;
         self.access
             .require_while_frozen_in(&mut tx, actor, MODULE_MANAGE, module.scope)
@@ -165,7 +170,6 @@ impl Activities {
                 let data = export(ModuleExport {
                     module: id.as_uuid(),
                     type_code: &module.type_code,
-                    people,
                     files: &mut files,
                     conn: &mut tx,
                     services,
@@ -180,21 +184,14 @@ impl Activities {
                 );
             }
         }
-        let exceptions = self.exported_exceptions_in(&mut tx, id, people).await?;
-        let own_settings = self.courses.own_settings_in(&mut tx, module.scope).await?;
-        let files = self
-            .files
-            .stored_among_in(&mut tx, &files)
+        let exceptions = self
+            .group_exceptions_in(&mut tx, id)
             .await?
             .into_iter()
-            .map(|f| ExportedFile {
-                id: f.id.as_uuid(),
-                area: f.area,
-                name: f.name,
-                media_type: f.media_type,
-                size: f.size,
-            })
+            .map(ExportedException::from)
             .collect();
+        let own_settings = self.courses.own_settings_in(&mut tx, module.scope).await?;
+        let files = self.exported_files_in(&mut tx, &files).await?;
         Ok(Exported {
             contract: ACTIVITY_CONTRACT,
             module: id.as_uuid(),
@@ -211,22 +208,31 @@ impl Activities {
         })
     }
 
-    /// The exceptions of a course module as they are taken out.
-    async fn exported_exceptions_in(
+    /// A transaction that only reads, as of one moment.
+    pub(super) async fn reading(&self) -> Result<kampus_db::Transaction> {
+        let mut tx = self.db.begin().await?;
+        sqlx::query("set transaction isolation level repeatable read, read only")
+            .execute(&mut *tx)
+            .await
+            .map_err(kampus_db::classify)?;
+        Ok(tx)
+    }
+
+    /// Files as an export lists them.
+    pub(super) async fn exported_files_in(
         &self,
         conn: &mut PgConnection,
-        id: ModuleId,
-        people: bool,
-    ) -> Result<Vec<ExportedException>> {
-        Ok(self
-            .exceptions_in(conn, id)
-            .await?
+        files: &[Uuid],
+    ) -> Result<Vec<ExportedFile>> {
+        let files = self.files.stored_among_in(conn, files).await?;
+        Ok(files
             .into_iter()
-            .filter(|e| people || matches!(e.target, Target::Group(_)))
-            .map(|e| ExportedException {
-                target: e.target,
-                values: e.values,
-                reason: e.reason,
+            .map(|f| ExportedFile {
+                id: f.id.as_uuid(),
+                area: f.area,
+                name: f.name,
+                media_type: f.media_type,
+                size: f.size,
             })
             .collect())
     }
@@ -282,10 +288,9 @@ impl Activities {
             .insert_module_in(&mut tx, (&section, declared), fields, place)
             .await?;
         identities.insert(Identities::MODULE, exported.module, new.as_uuid());
-        for (place, html) in contents(declared, &mut settings) {
-            let to = ContentPlace { module: new, place };
-            *html = self.import_content_in(&mut tx, to, html, identities).await?;
-        }
+        let mut texts = contents(declared, &mut settings);
+        self.import_contents_in(&mut tx, new, &mut texts, identities)
+            .await?;
         self.write_settings_in(&mut tx, new, &settings).await?;
         let created = self.stored_in(&mut tx, new, false).await?;
         if let Some(file) = exported.file.and_then(|f| identities.get(Identities::FILE, f)) {
@@ -321,45 +326,46 @@ impl Activities {
         Ok(created)
     }
 
-    /// Writes the exceptions that came with a course module, for the people and the groups that are here.
-    async fn import_exceptions_in(
+    /// Writes exceptions that came with a course module, for the people and the groups that are here.
+    pub(super) async fn import_exceptions_in(
         &self,
         conn: &mut PgConnection,
         module: ModuleId,
         exceptions: &[ExportedException],
         identities: &Identities,
     ) -> Result<()> {
-        for exception in exceptions {
-            let (person, group) = match exception.target {
-                Target::Person(p) => (identities.get(Identities::ACCOUNT, p.as_uuid()), None),
-                Target::Group(g) => (None, identities.get(Identities::GROUP, g.as_uuid())),
-            };
-            if person.is_none() && group.is_none() {
-                continue;
-            }
-            let at = |t: Option<Timestamp>| t.map(|t| t.as_offset_date_time());
-            let values = &exception.values;
-            sqlx::query(sql(format!(
-                "insert into {} (id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
-                 time_limit_seconds, attempts, reason) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-                 on conflict do nothing",
-                self.table("exception")
-            )))
-            .bind(Uuid::now_v7())
-            .bind(module.as_uuid())
-            .bind(person)
-            .bind(group)
-            .bind(at(values.opens_at))
-            .bind(at(values.closes_at))
-            .bind(at(values.due_at))
-            .bind(at(values.cutoff_at))
-            .bind(values.time_limit_seconds)
-            .bind(values.attempts)
-            .bind(exception.reason.as_deref())
-            .execute(&mut *conn)
-            .await
-            .map_err(kampus_db::classify)?;
+        let rows: Vec<Value> = exceptions
+            .iter()
+            .filter_map(|exception| {
+                let (person, group) = match exception.target {
+                    Target::Person(p) => (Some(identities.get(Identities::ACCOUNT, p.as_uuid())?), None),
+                    Target::Group(g) => (None, Some(identities.get(Identities::GROUP, g.as_uuid())?)),
+                };
+                let values = &exception.values;
+                Some(json!({
+                    "id": Uuid::now_v7(), "account_id": person, "group_id": group, "opens_at": values.opens_at,
+                    "closes_at": values.closes_at, "due_at": values.due_at, "cutoff_at": values.cutoff_at,
+                    "time_limit_seconds": values.time_limit_seconds, "attempts": values.attempts,
+                    "reason": exception.reason,
+                }))
+            })
+            .collect();
+        if rows.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        sqlx::query(sql(format!(
+            "insert into {t} (id, course_module_id, account_id, group_id, opens_at, closes_at, due_at, cutoff_at,
+             time_limit_seconds, attempts, reason)
+             select r.id, $1, r.account_id, r.group_id, r.opens_at, r.closes_at, r.due_at, r.cutoff_at,
+                 r.time_limit_seconds, r.attempts, r.reason from jsonb_populate_recordset(null::{t}, $2) r
+             on conflict do nothing",
+            t = self.table("exception")
+        )))
+        .bind(module.as_uuid())
+        .bind(json!(rows))
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(kampus_db::classify)
     }
 }
