@@ -103,7 +103,7 @@ export function Options({ module, choice }: OptionsProps) {
           return (
             <Box
               key={option.id}
-              sx={{ border: 1, borderColor: on ? "primary.main" : "divider", bgcolor: on ? "action.selected" : undefined, borderRadius: "var(--k-shape-large)", px: 1.5, py: 1, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 1, alignItems: "start" }}
+              sx={{ border: 1, borderColor: on ? "primary.main" : "divider", borderRadius: "var(--k-shape-large)", px: 1.5, py: 1, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 1, alignItems: "start" }}
             >
               <Mark
                 name={name}
