@@ -1,0 +1,541 @@
+/// The contract between Kampus and the plugins installed on a running campus, version 1.
+///
+/// A plugin is a component that exports the world of its type and imports only the interfaces of this package. Within
+/// version 1 interfaces and functions are added, and none is changed or taken away, so a plugin built for 1.x runs on
+/// every later 1.y.
+package kampus:plugin@1.0.0;
+
+/// What every interface shares.
+interface types {
+  /// An identifier, as `01890a5d-ac96-774b-bcce-b302099a8057`.
+  type uuid = string;
+
+  /// A document in JSON.
+  type json = string;
+
+  /// What went wrong, as the caller has to know it.
+  enum problem-kind {
+    /// What was sent is not right; the fields say why.
+    invalid,
+    /// The person, or the plugin, may not do it.
+    denied,
+    /// There is no such thing, or the person does not see it.
+    not-found,
+    /// It does not fit what is there now.
+    conflict,
+    /// It cannot be done at this moment; trying later may work.
+    unavailable,
+    /// The campus, or the plugin, failed.
+    internal,
+  }
+
+  /// What is wrong with one field.
+  record field-problem {
+    /// The field.
+    field: string,
+    /// The rule it breaks, such as `required` or `length`.
+    rule: string,
+  }
+
+  /// An answer that is not a success.
+  record problem {
+    /// What went wrong.
+    kind: problem-kind,
+    /// A code that does not change, such as `storage.table_unknown`.
+    code: string,
+    /// What is wrong with what was sent.
+    fields: list<field-problem>,
+  }
+
+  /// How a message is shown.
+  enum tone {
+    /// Something to know.
+    neutral,
+    /// It went well.
+    success,
+    /// Something to look at.
+    warning,
+    /// It went wrong.
+    danger,
+  }
+
+  /// A short message shown over the page.
+  record toast {
+    /// How it is shown.
+    tone: tone,
+    /// Its text.
+    text: string,
+  }
+
+  /// What the plugin answers to an action of the person.
+  record answer {
+    /// The view that takes the place of the one shown; the same one stays without it.
+    view: option<json>,
+    /// A message to show.
+    toast: option<toast>,
+    /// The page of the campus to go to, as a path.
+    go-to: option<string>,
+  }
+}
+
+/// Who the plugin works for in this call, and when.
+interface context {
+  use types.{uuid};
+
+  /// Who the plugin works for.
+  record caller {
+    /// The account signed in; none for a visitor, a job or an event.
+    account: option<uuid>,
+    /// The scope the call is about: a campus, a course, an activity.
+    scope: option<uuid>,
+    /// Their language, such as `es`.
+    language: string,
+    /// Their time zone, such as `Atlantic/Canary`.
+    time-zone: string,
+    /// The instant of the call, in RFC 3339; the plugin has no other clock.
+    now: string,
+    /// The request, which the log of the campus carries too.
+    request-id: string,
+  }
+
+  /// Who the plugin works for in this call.
+  current: func() -> caller;
+
+  /// A new identifier, ordered by time.
+  new-id: func() -> uuid;
+}
+
+/// The permissions of whoever the plugin works for.
+interface permissions {
+  use types.{uuid, problem};
+
+  /// Whether they hold a permission in a scope: one the plugin declares, written whole (`local_register.view`), or one
+  /// of the campus. Nobody holds any in a job or an event.
+  check: func(permission: string, scope: uuid) -> result<bool, problem>;
+}
+
+/// The settings the plugin declares.
+interface settings {
+  use types.{json, problem};
+
+  /// The value of one, by its name without the name of the plugin, as it applies in the scope of the call.
+  get: func(name: string) -> result<json, problem>;
+}
+
+/// The texts of the plugin in the language of the call.
+interface strings {
+  /// A text of `strings/`, by its key without the name of the plugin, with `{name}` in it given its value; the key
+  /// itself when there is no such text.
+  text: func(key: string, values: list<tuple<string, string>>) -> string;
+
+  /// A word of the campus, such as `courses.course`, as the scope of the call names it.
+  term: func(code: string, plural: bool) -> string;
+}
+
+/// The log of the campus. Nothing personal is written in it.
+interface log {
+  /// How much a line matters.
+  enum level { debug, info, warn, error }
+
+  /// Writes a line, with the plugin and the request beside it.
+  write: func(level: level, message: string, fields: list<tuple<string, string>>);
+}
+
+/// The tables the plugin declares, and nothing else of the database.
+interface storage {
+  use types.{uuid, json, problem};
+
+  /// A value of a column.
+  variant value {
+    /// No value.
+    null,
+    /// A text, an identifier, a decimal (`12.50`), a date (`2027-01-31`) or an instant in RFC 3339, as the column says.
+    text(string),
+    /// A whole number.
+    integer(s64),
+    /// Yes or no.
+    boolean(bool),
+    /// A document.
+    json(json),
+  }
+
+  /// A column with its value.
+  record cell {
+    /// The column.
+    column: string,
+    /// Its value.
+    value: value,
+  }
+
+  /// A row.
+  type row = list<cell>;
+
+  /// How a column is compared.
+  enum comparison {
+    /// The same; with no value, that the column has none.
+    eq,
+    /// Another; with no value, that the column has one.
+    ne,
+    /// Less.
+    lt,
+    /// Less, or the same.
+    le,
+    /// More.
+    gt,
+    /// More, or the same.
+    ge,
+    /// One of the values given.
+    one-of,
+    /// A text that holds the one given, whatever its capitals.
+    has,
+  }
+
+  /// A condition on a column; the ones of a list hold all at once.
+  record condition {
+    /// The column.
+    column: string,
+    /// How it is compared.
+    comparison: comparison,
+    /// What it is compared with: one value, or several with `one-of`.
+    values: list<value>,
+  }
+
+  /// A column to order by.
+  record order {
+    /// The column.
+    column: string,
+    /// Whether the largest goes first.
+    descending: bool,
+  }
+
+  /// What to read of a table.
+  record selection {
+    /// The table.
+    table: string,
+    /// The columns to read; all of them when empty.
+    columns: list<string>,
+    /// The rows to read.
+    where: list<condition>,
+    /// Their order; the key of the table comes last, so that the order is always the same.
+    order: list<order>,
+    /// How many rows at most.
+    limit: u32,
+    /// How many rows to leave out first.
+    offset: u32,
+  }
+
+  /// Rows to change.
+  record changed-rows {
+    /// The table.
+    table: string,
+    /// The rows: at least one condition, so that a table is never changed whole by mistake.
+    where: list<condition>,
+    /// The new values.
+    values: row,
+  }
+
+  /// A row to add.
+  record new-row {
+    /// The table.
+    table: string,
+    /// Its values.
+    values: row,
+  }
+
+  /// Rows to delete.
+  record removed-rows {
+    /// The table.
+    table: string,
+    /// The rows: at least one condition.
+    where: list<condition>,
+  }
+
+  /// An event to publish with the changes it tells of.
+  record event {
+    /// Its name, as the plugin declares it, without the name of the plugin.
+    name: string,
+    /// What it is about.
+    object: option<uuid>,
+    /// What happened: an object with the fields the plugin declares.
+    payload: json,
+  }
+
+  /// A job to run after the changes.
+  record job {
+    /// Its name, as the plugin declares it, without the name of the plugin.
+    name: string,
+    /// What it works on: identifiers, and nothing personal.
+    payload: json,
+    /// How long to wait before it runs, in seconds.
+    delay: u32,
+  }
+
+  /// One change.
+  variant change {
+    /// Adds a row; `conflict` when one with its key is there.
+    insert(new-row),
+    /// Adds a row, or gives its values to the one that has its key.
+    put(new-row),
+    /// Changes rows.
+    update(changed-rows),
+    /// Deletes rows.
+    delete(removed-rows),
+    /// Publishes an event; it needs the capability `events`.
+    publish(event),
+    /// Runs a job later; it needs the capability `jobs`.
+    enqueue(job),
+  }
+
+  /// Reads rows.
+  select: func(selection: selection) -> result<list<row>, problem>;
+
+  /// How many rows there are.
+  count: func(table: string, where: list<condition>) -> result<u64, problem>;
+
+  /// Makes changes, all or none, and answers how many rows each one touched. The events are told and the jobs run only
+  /// when the changes stay.
+  apply: func(changes: list<change>) -> result<list<u64>, problem>;
+}
+
+/// The events the plugin declares, for one that changes nothing of its own.
+interface events {
+  use types.{problem};
+  use storage.{event};
+
+  /// Publishes an event.
+  publish: func(event: event) -> result<_, problem>;
+}
+
+/// The jobs the plugin declares, for one that changes nothing of its own.
+interface jobs {
+  use types.{problem};
+  use storage.{job};
+
+  /// Runs a job later.
+  enqueue: func(job: job) -> result<_, problem>;
+}
+
+/// The files of the plugin, in the scope of the call.
+interface files {
+  use types.{uuid, problem};
+
+  /// A file.
+  record file {
+    /// The file.
+    id: uuid,
+    /// Its name.
+    name: string,
+    /// Its media type.
+    media-type: string,
+    /// Its size, in bytes.
+    size: u64,
+  }
+
+  /// The files of the plugin in the scope of the call, by name: at most 200, after one of them.
+  find: func(after: option<uuid>) -> result<list<file>, problem>;
+
+  /// The content of a file, of 1 MiB at most.
+  read: func(id: uuid) -> result<list<u8>, problem>;
+
+  /// Keeps a file, scanned and counted like any other of the campus.
+  write: func(name: string, content: list<u8>) -> result<file, problem>;
+
+  /// Deletes a file.
+  remove: func(id: uuid) -> result<_, problem>;
+}
+
+/// The courses, as whoever the plugin works for sees them.
+interface courses {
+  use types.{uuid, problem};
+
+  /// A course.
+  record course {
+    /// The course.
+    id: uuid,
+    /// Its scope, where permissions are checked and settings apply.
+    scope: uuid,
+    /// Its short name.
+    code: string,
+    /// Its name.
+    title: string,
+    /// Whether learners see it.
+    visible: bool,
+  }
+
+  /// A course; `not-found` when they do not see it.
+  get: func(id: uuid) -> result<course, problem>;
+
+  /// The course a scope is of, or is inside of; `not-found` outside a course.
+  of-scope: func(scope: uuid) -> result<course, problem>;
+
+  /// The courses they take part in: at most 100, after one of them.
+  mine: func(after: option<uuid>) -> result<list<course>, problem>;
+}
+
+/// The people, as whoever the plugin works for sees them.
+interface people {
+  use types.{uuid, problem};
+
+  /// A person.
+  record person {
+    /// Their account.
+    account: uuid,
+    /// Their name, as the campus shows it.
+    name: string,
+  }
+
+  /// The names of some people, at most 200; those they may not see are left out.
+  names: func(accounts: list<uuid>) -> result<list<person>, problem>;
+
+  /// The people of a course: at most 200, after one of them; `denied` when they may not see them.
+  of-course: func(course: uuid, after: option<uuid>) -> result<list<person>, problem>;
+}
+
+/// The internet: only the hosts the plugin declares, only by HTTPS, and never the network of the campus.
+interface http {
+  use types.{problem};
+
+  /// A request.
+  record request {
+    /// `GET`, `POST`, `PUT`, `PATCH` or `DELETE`.
+    method: string,
+    /// An address that starts with `https://` and a host the plugin declares.
+    url: string,
+    /// The headers.
+    headers: list<tuple<string, string>>,
+    /// The body.
+    body: list<u8>,
+  }
+
+  /// An answer; a redirect is answered as it comes, and not followed.
+  record response {
+    /// The status.
+    status: u16,
+    /// The headers.
+    headers: list<tuple<string, string>>,
+    /// The body.
+    body: list<u8>,
+  }
+
+  /// Sends a request and waits for its answer.
+  send: func(request: request) -> result<response, problem>;
+}
+
+/// What a plugin does when its version changes, once its tables are ready.
+interface lifecycle {
+  use types.{problem};
+
+  /// The plugin was installed.
+  installed: func() -> result<_, problem>;
+
+  /// The plugin was upgraded from another version.
+  upgraded: func(from-version: string) -> result<_, problem>;
+}
+
+/// What a plugin does with the events it declares it listens to.
+interface listener {
+  use types.{uuid, json, problem};
+
+  /// An event of the campus.
+  record happened {
+    /// The event. It may arrive twice, and is to be worked on once.
+    id: uuid,
+    /// Its type, such as `courses.course_created`.
+    code: string,
+    /// Who made it happen.
+    actor: option<uuid>,
+    /// What it is about.
+    object: option<uuid>,
+    /// What happened.
+    payload: json,
+    /// When, in RFC 3339.
+    at: string,
+  }
+
+  /// Works on an event; `not-found` says that nothing is left to do, and any other problem that it is to be tried again.
+  handle: func(event: happened) -> result<_, problem>;
+}
+
+/// What a plugin does with the jobs it declares.
+interface worker {
+  use types.{json, problem};
+
+  /// Runs a job; it runs again when it fails, so it does nothing twice.
+  run: func(name: string, payload: json) -> result<_, problem>;
+}
+
+/// The view of a widget.
+interface widget {
+  use types.{json, problem, answer};
+
+  /// Where the widget is.
+  record place {
+    /// The kind of page, such as `dashboard`.
+    page-kind: string,
+    /// How many columns it takes.
+    width: u16,
+    /// How many rows it takes.
+    height: u16,
+    /// Its settings on this page.
+    settings: json,
+  }
+
+  /// The view of the widget.
+  render: func(place: place) -> result<json, problem>;
+
+  /// The answer to an action of its view, with what the person filled in.
+  act: func(place: place, action: string, input: json) -> result<answer, problem>;
+}
+
+/// The pages of a local plugin.
+interface pages {
+  use types.{json, problem, answer};
+
+  /// A page.
+  record page {
+    /// The page, as the plugin declares it.
+    name: string,
+    /// What follows the page in its address, such as `2027/january`.
+    path: string,
+    /// The query of its address.
+    query: list<tuple<string, string>>,
+  }
+
+  /// The view of a page.
+  render: func(page: page) -> result<json, problem>;
+
+  /// The answer to an action of its view, with what the person filled in.
+  act: func(page: page, action: string, input: json) -> result<answer, problem>;
+}
+
+/// What every plugin may ask of the campus, and what every plugin answers.
+world plugin {
+  import context;
+  import permissions;
+  import settings;
+  import strings;
+  import log;
+  import storage;
+  import events;
+  import jobs;
+  import files;
+  import courses;
+  import people;
+  import http;
+
+  export lifecycle;
+  export listener;
+  export worker;
+}
+
+/// A widget: something shown on the pages arranged as a grid.
+world widget-plugin {
+  include plugin;
+  export widget;
+}
+
+/// A local plugin: pages of its own, and work in the background.
+world local-plugin {
+  include plugin;
+  export pages;
+}

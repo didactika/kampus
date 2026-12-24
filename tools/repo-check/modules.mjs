@@ -85,7 +85,7 @@ const COMPONENT_VERSION = /^\[component\]\s*\nversion = "/m;
  * the folders it must have; and the declarations it must make. Every folder under `src/` has a `mod.rs`.
  */
 const LAYOUTS = {
-  foundation: { root: [], files: ['lib.rs'], folders: null, required: [], declarations: [] },
+  foundation: { root: ['wit'], files: ['lib.rs'], folders: null, required: [], declarations: [] },
   port: { root: ['adapters'], files: ['lib.rs'], folders: null, required: ['port', 'registry', 'conformance'], declarations: [] },
   adapter: {
     root: ['assets', 'version.toml'],

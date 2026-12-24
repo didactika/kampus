@@ -297,6 +297,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Added
 
+- For developers of plugins: the engine of the plugins that are installed on a running campus (`kampus-plugin-host`). It reads their manifest (`kampus-plugin.toml`), refuses a component that asks for what it was not granted, and runs each call in an instance of its own with limits on computation, memory, time and calls; the interfaces a plugin reaches the campus through are in `crates/plugin-host/wit/kampus.wit`, and a campus in memory runs them in the tests of a plugin. Nothing is installed with it yet.
+- For developers of plugins: `moodle2kampus analyse <folder or zip>` reads a Moodle plugin without running anything of it and says, as text or as JSON, what it is, the role of each of its files, its functions, classes and callbacks, and every use of its platform with its place and what it is in Kampus ([design](docs/03-design/moodle2kampus/README.md)).
 - A course is deleted from its administration, on a day it is told and with time to keep it, and so is a category that holds nothing.
 - Files are read by ranges (`Range`, `206`, `Accept-Ranges`) and sent as the reader takes them, so a video starts at once, is moved through, and a large file no longer fills the memory of the server
 - Uploads go on where they stopped: `GET /api/v1/files/uploads/{id}` says how much of the content arrived (`received_bytes`) and `PUT` with `Content-Range` sends the rest, for up to a day from when it was opened; content larger than 4 MB is no longer kept whole in memory while it arrives
