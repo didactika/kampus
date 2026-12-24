@@ -39,6 +39,7 @@
 use kampus_access::Actor;
 use kampus_common::{ErrorKind, Timestamp};
 use kampus_courses::Place;
+use kampus_db::schema::Change;
 use kampus_records::{CategoryFields, GradeType, GradeWrite, Method, Record, RecordFields, RecordId, Source};
 use rust_decimal::Decimal;
 
@@ -269,6 +270,81 @@ async fn what_a_teacher_says_later_about_the_same_grade_is_kept() {
         .unwrap();
     let said: Vec<Option<&str>> = detail.entries.iter().map(|e| e.feedback.as_deref()).collect();
     assert_eq!(said, [None, Some("Check question 3")]);
+    w.drop().await;
+}
+
+/// Runs SQL on the entries of the grades.
+async fn on_entries(w: &World, text: &str) {
+    let schema = w.db.prefix().schema("records").clone();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(text.replace("{schema}", &schema)))
+        .execute(w.db.pool())
+        .await
+        .unwrap();
+}
+
+/// What was said of the grade of a person, in its order.
+async fn said(w: &World, record: RecordId) -> Vec<Option<String>> {
+    let detail = w.records.grade_detail(&w.lea, record, who(&w.lea)).await.unwrap();
+    detail.entries.into_iter().map(|e| e.feedback).collect()
+}
+
+#[tokio::test]
+async fn the_last_word_on_a_grade_is_the_one_said_last_when_the_clock_is_set_back() {
+    let w = world().await;
+    let quiz = item(&w, "Quiz", 10).await;
+    let say = async |feedback: &str| {
+        let writes = vec![write(&w.lea, 6, Some(feedback))];
+        let changes = w
+            .records
+            .set_grades(&w.admin, quiz.id, writes, Source::Teacher)
+            .await
+            .unwrap();
+        changes[0].changed
+    };
+    assert!(say("Good").await);
+    on_entries(
+        &w,
+        "update {schema}.\"entry\" set \"at\" = \"at\" + interval '1 hour'",
+    )
+    .await;
+    assert!(say("Very good").await);
+    assert!(!say("Very good").await, "said already, though it is dated before");
+    assert!(say("Good").await, "said before, and not last");
+    let words = |all: &[&str]| all.iter().map(|w| Some((*w).to_owned())).collect::<Vec<_>>();
+    assert_eq!(said(&w, quiz.id).await, words(&["Good", "Very good", "Good"]));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn the_entries_there_were_keep_the_order_of_their_dates_after_the_upgrade() {
+    let w = world().await;
+    let quiz = item(&w, "Quiz", 10).await;
+    let say = async |feedback: &str| {
+        let writes = vec![write(&w.lea, 6, Some(feedback))];
+        w.records
+            .set_grades(&w.admin, quiz.id, writes, Source::Teacher)
+            .await
+            .unwrap();
+    };
+    say("Second").await;
+    say("First").await;
+    on_entries(
+        &w,
+        "alter table {schema}.\"entry\" drop column \"position\";
+         update {schema}.\"entry\" set \"at\" = \"at\" - interval '1 day' where feedback = 'First'",
+    )
+    .await;
+    let steps = kampus_records::MODULE.schema().steps;
+    let step = steps.iter().find(|s| s.sequence == 9).unwrap();
+    for change in step.changes {
+        let Change::Postgres { sql, .. } = change else {
+            panic!("only SQL");
+        };
+        on_entries(&w, sql).await;
+    }
+    say("Third").await;
+    let words = |all: &[&str]| all.iter().map(|w| Some((*w).to_owned())).collect::<Vec<_>>();
+    assert_eq!(said(&w, quiz.id).await, words(&["First", "Second", "Third"]));
     w.drop().await;
 }
 

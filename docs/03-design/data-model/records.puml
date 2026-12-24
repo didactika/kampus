@@ -51,6 +51,7 @@ entity entry {
   source
   actor
   at
+  position
 }
 entity grade {
   record_id <<FK>>
