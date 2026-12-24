@@ -683,6 +683,37 @@ impl Courses {
         Ok(found.into_iter().map(PrincipalId::from_uuid).collect())
     }
 
+    /// Which of some people are in which of some groups, whoever asks; for modules that resolve what applies to a page of
+    /// people at once.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn memberships_among(
+        &self,
+        groups: &[GroupId],
+        accounts: &[PrincipalId],
+    ) -> Result<Vec<(GroupId, PrincipalId)>> {
+        if groups.is_empty() || accounts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let groups: Vec<uuid::Uuid> = groups.iter().map(GroupId::as_uuid).collect();
+        let accounts: Vec<uuid::Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
+        let found: Vec<(uuid::Uuid, uuid::Uuid)> = sqlx::query_as(sql(format!(
+            "select distinct group_id, account_id from {} where group_id = any($1) and account_id = any($2)",
+            self.table("group_member")
+        )))
+        .bind(&groups)
+        .bind(&accounts)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found
+            .into_iter()
+            .map(|(group, account)| (GroupId::from_uuid(group), PrincipalId::from_uuid(account)))
+            .collect())
+    }
+
     /// The people, among those given, who take part in a course now, each with since when without a break when it is
     /// known; for modules that ask about a page of people at once.
     ///
