@@ -44,6 +44,7 @@ import { CategoryEditor } from "../../../../../../features/admin/courses/Categor
 import { scopeData } from "../../../../../../features/admin/courses/scope-data";
 import type { Reference } from "../../../../../../features/admin/ReferencesEditor";
 import { scopeTabOf } from "../../../../../../features/admin/courses/scope-tabs";
+import { openAdmin } from "../../../../../../features/admin/open-admin";
 import { abilitiesIn } from "../../../../../../features/session/abilities";
 import { signedInAccount } from "../../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../../i18n/server";
@@ -75,6 +76,7 @@ async function pathOf(category: Category): Promise<string[]> {
 
 /** A category. */
 export default async function CategoryPage({ params, searchParams }: CategoryProps) {
+  await openAdmin("/admin/courses");
   const { id } = await params;
   const asked = await searchParams;
   const tab = scopeTabOf(asked["tab"]);
@@ -84,7 +86,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const [path, references, data, can] = await Promise.all([
     pathOf(category),
     tab === "details" ? optional<Reference[]>(`/courses/categories/${id}/references`, []) : Promise.resolve([] as Reference[]),
-    scopeData(campus, category.scope, "category", tab, asked),
+    scopeData(campus, category.scope, tab, asked),
     abilitiesIn(category.scope),
   ]);
   return <CategoryEditor campus={campus} category={category} path={path} references={references} tab={tab} data={data} viewsAs={can.has("access.view_as")} />;

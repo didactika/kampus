@@ -35,7 +35,7 @@
 
 /**
  * The editor of the content of a course, for whoever manages its course modules: the sections with their course
- * modules, the types of the build and the recycle bin of the course.
+ * modules and the types of the build.
  */
 
 import type { Metadata } from "next";
@@ -44,7 +44,7 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../api/server";
 import type { CourseWithOwners, Section } from "../../../../../api/types";
 import { CourseBuilder } from "../../../../../features/course/builder/CourseBuilder";
-import type { BinItem, ModuleType } from "../../../../../features/course/builder/types";
+import type { ModuleType } from "../../../../../features/course/builder/types";
 import { modulesOf } from "../../../../../features/course/course-data";
 import { abilitiesIn } from "../../../../../features/session/abilities";
 import { requestI18n } from "../../../../../i18n/server";
@@ -66,17 +66,15 @@ export default async function ContentPage({ params }: ContentProps) {
   const { id } = await params;
   const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
   if (!course) notFound();
-  // The recycle bin is read by whoever manages the course modules of the course, and only they build it.
-  const bin = await optional<BinItem[] | null>(`/activities/courses/${id}/bin`, null);
-  if (bin === null) notFound();
-  const [sections, types, groups, tree, can] = await Promise.all([
+  const can = await abilitiesIn(course.scope);
+  if (!can.has("activities.module.manage")) notFound();
+  const [sections, types, groups, tree] = await Promise.all([
     optional<Section[]>(`/courses/courses/${id}/sections`, []),
     optional<ModuleType[]>("/activities/types", []),
     optional<{ readonly id: string; readonly name: string }[]>(`/courses/courses/${id}/groups`, []),
     optional<{ readonly records: readonly { readonly id: string; readonly title: string }[] }>(`/records/courses/${id}/records`, { records: [] }),
-    abilitiesIn(course.scope),
   ]);
   const lists = await modulesOf(id, sections);
   const modules = Object.fromEntries(sections.map((s, i) => [s.id, lists[i] ?? []]));
-  return <CourseBuilder course={{ id, full_name: course.full_name }} sections={sections} modules={modules} types={types} bin={bin} groups={groups.map((g) => ({ id: g.id, name: g.name }))} records={tree.records.map((r) => ({ id: r.id, title: r.title }))} governs={can.has("access.review") && can.has("access.override.update")} />;
+  return <CourseBuilder course={{ id, full_name: course.full_name }} sections={sections} modules={modules} types={types} groups={groups.map((g) => ({ id: g.id, name: g.name }))} records={tree.records.map((r) => ({ id: r.id, title: r.title }))} governs={can.has("access.review") && can.has("access.override.update")} />;
 }

@@ -45,9 +45,10 @@ describe("a notification", () => {
     expect(aboutOf({ about: "", course: 3 })).toBe("");
   });
 
-  it("leads to its activity, or else to its course, or nowhere", () => {
+  it("leads to its activity, or else to the grades of its course or to the course, or nowhere", () => {
     expect(placeOf({ course: "c1", module: "m1" })).toBe("/courses/c1/activities/m1");
-    expect(placeOf({ course: "c1", record: "r1" })).toBe("/courses/c1");
+    expect(placeOf({ course: "c1", record: "r1" })).toBe("/courses/c1/grades");
+    expect(placeOf({ course: "c1" })).toBe("/courses/c1");
     expect(placeOf({ module: "m1" })).toBeNull();
   });
 });

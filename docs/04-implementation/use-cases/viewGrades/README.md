@@ -21,9 +21,11 @@ Design: [README](../../../03-design/use-cases/viewGrades/README.md)
 | --- | --- | --- | --- |
 | Grade read service | service | `crates/records/src/read.rs` | no (to build) |
 | `/my-grades`, `/grader-report`, export | API endpoints | `docs/03-design/api/records.openapi.yaml` | no (to build) |
+| Grades of a course: the report, or the own grades | client | `web/src/features/course/grades/` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
 | Unit and integration tests of the module | RN-103 to RN-105, RN-109 | `crates/records/tests/` | planned |
+| The own grades in the tab of the course | Main flow | `web/tests/e2e/frame.spec.ts` | done |

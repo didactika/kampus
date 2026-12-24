@@ -40,12 +40,12 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, enrol, expectAccessible, firstCourse, read, remove, SOON, stamp, tAccount as t, wayInto } from "./support";
+import { change, courseTab, enrol, expectAccessible, firstCourse, read, remove, SOON, stamp, tAccount as t, wayInto } from "./support";
 
 test("a scale is added to a course, a record grades with it, and a grade is chosen, shown and taken away", async ({ page, undo, person }) => {
   test.setTimeout(180_000);
   const course = await firstCourse(page);
-  test.skip(!(await page.getByRole("link", { name: t("grades.open") }).isVisible()), "the account does not grade this course");
+  test.skip(!(await courseTab(page, "grades").isVisible()), "the account does not grade this course");
   const { scope } = await read<{ readonly scope: string }>(page, `/courses/courses/${course}`);
   const name = `E2E scale ${stamp()}`;
   type Item = { readonly id: string; readonly title: string };
@@ -96,7 +96,7 @@ test("a scale is added to a course, a record grades with it, and a grade is chos
 test("a category with records is deleted once they have moved to the one above, and never while something cannot move", async ({ page, undo }) => {
   test.setTimeout(120_000);
   const course = await firstCourse(page);
-  test.skip(!(await page.getByRole("link", { name: t("grades.open") }).isVisible()), "the account does not grade this course");
+  test.skip(!(await courseTab(page, "grades").isVisible()), "the account does not grade this course");
   const made = stamp();
   type Tree = { readonly categories: readonly { readonly id: string; readonly name: string; readonly parent: string | null }[]; readonly records: readonly { readonly id: string; readonly title: string; readonly category: string | null; readonly kind: string }[] };
   const mine = async () => {

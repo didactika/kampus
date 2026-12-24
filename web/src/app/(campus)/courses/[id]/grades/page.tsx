@@ -33,17 +33,22 @@
 // ------------------------------------------------------------------------------
 
 
-/** The grades of a course, for whoever reads its grader report: the report, how the course grades and the exports. */
+/**
+ * The grades of a course: for whoever reads its grader report, the report, how the course grades and the exports; for
+ * whoever learns in it, their own.
+ */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseWithOwners, Scale, ScopeSetting, Tree } from "../../../../../api/types";
+import type { CourseWithOwners, Grade, Scale, ScopeSetting, Tree } from "../../../../../api/types";
+import { MyGrades } from "../../../../../features/course/grades/MyGrades";
 import { GradesView } from "../../../../../features/course/grades/GradesView";
 import { NO_RECORDS } from "../../../../../features/course/course-data";
 import { showsGrades } from "../../../../../features/course/grades/show";
 import { type ExportView, GRADE_TABS, ordered, type ReportPage } from "../../../../../features/course/grades/types";
+import { openCourse } from "../../../../../features/course/frame/open-course";
 import { askedOf, GRADED, gradesAddress } from "../../../../../features/course/reports";
 import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { requestI18n } from "../../../../../i18n/server";
@@ -69,8 +74,17 @@ export default async function GradesPage({ params, searchParams }: GradesProps) 
   const tab = GRADE_TABS.find((value) => value === asked["tab"]) ?? "report";
   // The other tabs only ask whether the person may read the report, with a page of one row.
   const address = gradesAddress(id, askedOf(GRADED, asked))(tab === "report" ? TABLE_SIZE : 1);
-  const [course, page] = await Promise.all([optional<CourseWithOwners | null>(`/courses/courses/${id}`, null), optional<ReportPage | null>(address, null)]);
-  if (!course || page === null) notFound();
+  const open = await openCourse(id);
+  if (!open) notFound();
+  const { course, can } = open;
+  if (!can.has("records.view_all")) {
+    const own = can.has("records.view_own") ? await optional<Grade[] | null>(`/records/courses/${id}/my-grades`, null) : null;
+    if (!own) notFound();
+    const records = await optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS);
+    return <MyGrades course={id} grades={own} records={ordered(records.records, records.categories)} showing={records} />;
+  }
+  const page = await optional<ReportPage | null>(address, null);
+  if (!page) notFound();
   const [tree, exports, scales, settings] = await Promise.all([
     optional<Tree>(`/records/courses/${id}/records`, NO_RECORDS),
     tab === "exports" ? optional<ExportView[]>(`/records/courses/${id}/exports`, []) : Promise.resolve([] as ExportView[]),

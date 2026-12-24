@@ -40,6 +40,7 @@ import { optional } from "../../../../../api/server";
 import type { RoleView, ScopeSetting } from "../../../../../api/types";
 import { type AccessMethod, AccessMethods } from "../../../../../features/admin/methods/AccessMethods";
 import type { Provider } from "../../../../../features/admin/methods/Providers";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { METHOD } from "../../../../../features/admin/sections";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
@@ -52,6 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The access methods of the campus. */
 export default async function MethodsPage() {
+  await openAdmin("/admin/people/methods");
   const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const [settings, providers, roles] = await Promise.all([

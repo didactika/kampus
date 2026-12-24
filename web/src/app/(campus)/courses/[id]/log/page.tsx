@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   web/src
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,44 +32,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
+/** What happened in a course, for whoever may read it. */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { optional } from "../../../../../api/server";
-import type { Category, CourseWithOwners } from "../../../../../api/types";
-import { CourseEditor, type FieldValue } from "../../../../../features/admin/courses/CourseEditor";
-import { scopeData } from "../../../../../features/admin/courses/scope-data";
-import type { Reference } from "../../../../../features/admin/ReferencesEditor";
-import { scopeTabOf } from "../../../../../features/admin/courses/scope-tabs";
-import { signedInAccount } from "../../../../../features/session/current-account";
+import { ActivityLog } from "../../../../../features/admin/system/ActivityLog";
+import { type Asked, logData } from "../../../../../features/admin/system/log-data";
+import { courseTitle } from "../../../../../features/course/frame/course-title";
+import { knownNames } from "../../../../../features/course/frame/known-names";
+import { openCourse } from "../../../../../features/course/frame/open-course";
+import { abilitiesIn } from "../../../../../features/session/abilities";
+import { PageHeader } from "../../../../../features/shell/PageHeader";
 import { requestI18n } from "../../../../../i18n/server";
 
 /** The props of the page. */
-interface CourseProps {
+interface LogProps {
   readonly params: Promise<{ readonly id: string }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+  readonly searchParams: Promise<Asked>;
 }
 
 /** The title of the page, in the language of the request. */
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await requestI18n();
-  return { title: `${t("admin.page.courses")} · ${t("admin.title")}` };
+export async function generateMetadata({ params }: LogProps): Promise<Metadata> {
+  return courseTitle((await params).id, "course.page.log");
 }
 
-/** A course of the campus. */
-export default async function CoursePage({ params, searchParams }: CourseProps) {
+/** The activity log of a course. */
+export default async function LogPage({ params, searchParams }: LogProps) {
   const { id } = await params;
-  const asked = await searchParams;
-  const tab = scopeTabOf(asked["tab"]);
-  const campus = (await signedInAccount()).campus;
-  const course = await optional<CourseWithOwners | null>(`/courses/courses/${id}`, null);
-  if (!course) notFound();
-  const [category, fields, references, data] = await Promise.all([
-    optional<Category | null>(`/courses/categories/${course.category}`, null),
-    tab === "details" ? optional<FieldValue[]>(`/courses/courses/${id}/fields`, []) : Promise.resolve([] as FieldValue[]),
-    tab === "details" ? optional<Reference[]>(`/courses/courses/${id}/references`, []) : Promise.resolve([] as Reference[]),
-    scopeData(campus, course.scope, "course", tab, asked),
-  ]);
-  return <CourseEditor campus={campus} course={course} category={category?.name ?? ""} fields={fields} references={references} tab={tab} data={data} />;
+  const [open, { t }, asked] = await Promise.all([openCourse(id), requestI18n(), searchParams]);
+  if (!open?.can.has("events.audit.view")) notFound();
+  const { course } = open;
+  const accounts = (await abilitiesIn(course.campus)).has("identity.account.read");
+  const [log, names] = await Promise.all([logData(course.campus, course.scope, asked), accounts ? {} : knownNames(id)]);
+  if (!log) notFound();
+  return (
+    <>
+      <PageHeader title={t("course.page.log")} />
+      <ActivityLog campus={course.campus} scope={course.scope} accounts={accounts} names={names} {...log} />
+    </>
+  );
 }

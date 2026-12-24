@@ -67,10 +67,16 @@ export interface ScopeGrantsProps {
   readonly roles: readonly RoleView[];
   /** The people who hold the grants, by account. */
   readonly people: Readonly<Record<string, Me>>;
+  /** The names of people known from the place itself, by account, for whoever does not see the accounts of the campus. */
+  readonly names?: Readonly<Record<string, string>>;
+  /** Whether the reader gives roles here to the people of the campus. */
+  readonly gives?: boolean;
+  /** Whether they take back those given by hand. */
+  readonly takes?: boolean;
 }
 
 /** `<ScopeGrants campus={campus} scope={course} kind="course" grants={grants} roles={roles} people={people} />` */
-export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }: ScopeGrantsProps) {
+export function ScopeGrants({ campus, scope, kind, grants, roles: all, people, names: known = {}, gives = true, takes = true }: ScopeGrantsProps) {
   const { t, day, timeZone } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true, words: { "access.grant_period": t("admin.scope.grants.period.wrong") } });
   const [period, setPeriod] = useState({ from: "", until: "" });
@@ -98,6 +104,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
 
   return (
     <Stack spacing={2.5}>
+      {gives ? (
       <SectionCard title={t("admin.scope.grants.give")} lead={t("admin.scope.grants.give.lead")}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
           <AccountPicker campus={campus} value={person} onChange={setPerson} />
@@ -119,6 +126,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
           </Button>
         </Stack>
       </SectionCard>
+      ) : null}
       <SectionCard title={t("admin.scope.grants.title")}>
         {here.length ? (
           <RowList label={t("admin.scope.grants.title")}>
@@ -128,7 +136,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
                 <Row
                   key={grant.id}
                   icon="shield_person"
-                  title={holder ? accountName(holder) : grant.principal}
+                  title={holder ? accountName(holder) : (known[grant.principal] ?? t("admin.log.someone"))}
                   meta={
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                       <span>{names.get(grant.role) ?? grant.role}</span>
@@ -137,7 +145,7 @@ export function ScopeGrants({ campus, scope, kind, grants, roles: all, people }:
                     </Stack>
                   }
                   actions={
-                    grant.origin === "manual" ? (
+                    takes && grant.origin === "manual" ? (
                       <Button variant="text" tone="danger" size="small" icon="remove_moderator" busy={busy} onClick={() => void run(() => browserApi(`/access/grants/${grant.id}`, { method: "DELETE" }), { done: t("admin.scope.grants.taken") })}>
                         {t("admin.scope.grants.take")}
                       </Button>

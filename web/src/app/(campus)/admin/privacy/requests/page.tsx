@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { RequestsDesk, type RequestsPage } from "../../../../../features/admin/privacy/RequestsDesk";
 import { REQUEST_KINDS, REQUEST_STATES } from "../../../../../features/privacy/types";
 import { abilitiesIn } from "../../../../../features/session/abilities";
@@ -54,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The requests, kept by `?kind=` and `?state=`. */
 export default async function PrivacyRequestsPage({ searchParams }: { readonly searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await openAdmin("/admin/privacy/requests");
   const [{ campus }, { t }, asked] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const kind = REQUEST_KINDS.find((k) => k === asked["kind"]) ?? "";
   const state = REQUEST_STATES.find((s) => s === asked["state"]) ?? "";

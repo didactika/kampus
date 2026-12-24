@@ -33,7 +33,7 @@
 // ------------------------------------------------------------------------------
 
 
-/** What the tabs of a category or a course read on the server: the roles given there, its permissions, its settings and what happened in it. */
+/** What the tabs of a category read on the server: the roles given there, its permissions, its settings and what happened in it. */
 
 import { optional } from "../../../api/server";
 import type { GrantView, Me, RoleView, ScopeSetting } from "../../../api/types";
@@ -53,14 +53,14 @@ export interface ScopeData extends OverridesData {
   readonly log: LogData | null;
 }
 
-/** `await scopeData(campus, course.scope, "course", "roles", asked)`: only what the tab shows is read, and of what happened only what is asked in the address. */
-export async function scopeData(campus: string, scope: string, kind: "category" | "course", tab: ScopeTab, asked: Asked): Promise<ScopeData> {
+/** `await scopeData(campus, category.scope, "roles", asked)`: only what the tab shows is read, and of what happened only what is asked in the address. */
+export async function scopeData(campus: string, scope: string, tab: ScopeTab, asked: Asked): Promise<ScopeData> {
   const none: ScopeData = { roles: [], grants: [], people: {}, overrides: [], permissions: [], settings: [], installed: {}, log: null };
   if (tab === "settings") {
     return { ...none, settings: await optional<ScopeSetting[]>(`/settings/scopes/${scope}`, []), installed: INSTALLED };
   }
   if (tab === "activity") return { ...none, log: await logData(campus, scope, asked) };
-  if (tab === "permissions") return { ...none, ...(await overridesData(scope, kind)) };
+  if (tab === "permissions") return { ...none, ...(await overridesData(scope, "category")) };
   if (tab === "roles") {
     const [roles, grants] = await Promise.all([optional<RoleView[]>(`/access/scopes/${campus}/roles`, []), optional<GrantView[]>(`/access/scopes/${scope}/grants`, [])]);
     const people = await accountsById(campus, grants.map((g) => g.principal), (address) => optional(address, NOBODY));

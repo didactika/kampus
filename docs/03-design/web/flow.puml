@@ -1,0 +1,38 @@
+@startsalt
+{
+  {+
+    { <b>Kampus | Home | <b>My courses</b> | Catalogue | Administration | . | [ ] Edit mode | Messages 2 | Notifications 5 | Help | Account }
+    ==
+    Catalogue / Category
+    <b>Course
+    {/ Course | Settings | Participants | <b>Grades</b> | Activities | Progress | More }
+    { The page open; its tabs stay on every page of the course }
+  }
+  .
+  {+
+    { <b>Kampus | Home | <b>My courses</b> | Catalogue | Administration | . | [ ] Edit mode | Messages 2 | Notifications 5 | Help | Account }
+    ==
+    Catalogue / Category
+    Course
+    {/ <b>Course</b> | Settings | Participants | Grades | Activities | Progress | More }
+    {
+      {+
+        {T
+          + <b>Index
+          + Section 1
+          ++ (X) Activity 1
+          ++ <b>Activity 2
+          + Section 2
+          ++ ( ) Activity 3
+        }
+      } |
+      {
+        <b>Activity 2
+        {/ <b>Activity</b> | A page of its type | Settings | More }
+        { The activity }
+        [ Previous ] | [ Next ]
+      }
+    }
+  }
+}
+@endsalt

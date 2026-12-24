@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { RulesEditor, type RuleView, type Vocabulary } from "../../../../../features/admin/automation/RulesEditor";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -49,6 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The rules of the campus. */
 export default async function RulesPage() {
+  await openAdmin("/admin/automation/rules");
   const campus = (await signedInAccount()).campus;
   const [rules, vocabulary] = await Promise.all([
     optional<RuleView[]>(`/customise/scopes/${campus}/rules`, []),

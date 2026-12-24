@@ -1,0 +1,34 @@
+{{!
+    @template local_loans/items
+
+    The things a course lends.
+
+    Example context (json):
+    {
+        "hasitems": true,
+        "items": [{"id": 1, "code": "CAM-01", "name": "Camera", "visible": true, "url": "https://example.org"}]
+    }
+}}
+<section class="local_loans-items" data-region="items">
+    <h3>{{#str}}pluginname, local_loans{{/str}}</h3>
+    {{#hasitems}}
+        <ul class="list-group">
+            {{#items}}
+                <li class="list-group-item d-flex" data-id="{{id}}">
+                    <a href="{{url}}">{{name}}</a>
+                    <span class="badge">{{code}}</span>
+                    {{^visible}}{{#pix}}t/hide, core{{/pix}}{{/visible}}
+                </li>
+            {{/items}}
+        </ul>
+        {{> local_loans/actions }}
+    {{/hasitems}}
+    {{^hasitems}}
+        <p class="text-muted">{{#str}}noitems, local_loans{{/str}}</p>
+    {{/hasitems}}
+</section>
+{{#js}}
+require(['local_loans/items'], function(Items) {
+    Items.init();
+});
+{{/js}}

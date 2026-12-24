@@ -67,7 +67,7 @@ export default async function CourseCalendarPage({ params }: CourseCalendarProps
   const managed = await optional<Subscription[] | null>(`/calendar/scopes/${course.scope}/subscriptions`, null);
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("course.calendar")} lead={course.full_name} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
+      <PageHeader title={t("course.calendar")} />
       <Calendar course={{ id: course.id, scope: course.scope, name: course.full_name, manages: managed !== null }} />
     </Stack>
   );

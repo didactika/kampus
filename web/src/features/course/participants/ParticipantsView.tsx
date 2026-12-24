@@ -38,16 +38,13 @@
 /** The participants of a course in tabs: the people, the ways into the course, the requests waiting and the groups. */
 
 import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Link from "next/link";
-
-import { Icon } from "@kampus/ui";
 
 import type { ViewAsRole } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import type { Served } from "../../lists/usePagedRead";
 import { PageHeader } from "../../shell/PageHeader";
+import { PageTabs } from "../../shell/PageTabs";
+import { courseHref } from "../frame/tabs";
 import { GroupsTab } from "./GroupsTab";
 import { MethodsTab } from "./MethodsTab";
 import { PeopleTab } from "./PeopleTab";
@@ -79,23 +76,15 @@ const ICONS: Readonly<Record<ParticipantTab, string>> = { people: "groups", meth
 /** `<ParticipantsView campus={campus} course={course} tab="people" … />` */
 export function ParticipantsView({ campus, course, tab, tabs, people, instances, viewable, requests, groups, sets, roles, systemGroups }: ParticipantsViewProps) {
   const { t } = useI18n();
-  const base = `/courses/${course.id}/participants`;
   return (
     <Stack spacing={2.5}>
-      <PageHeader title={t("participants.title")} lead={course.full_name} meta={t("participants.count", { n: people.page.people })} back={{ href: `/courses/${course.id}`, label: t("builder.back") }} />
-      <Tabs value={tab} variant="scrollable" allowScrollButtonsMobile aria-label={t("participants.title")}>
-        {tabs.map((value) => (
-          <Tab
-            key={value}
-            value={value}
-            component={Link}
-            href={value === "people" ? base : `${base}?tab=${value}`}
-            label={value === "requests" && requests.length ? t("participants.tab.requests.count", { n: requests.length }) : t(`participants.tab.${value}`)}
-            icon={<Icon name={ICONS[value]} size="small" />}
-            iconPosition="start"
-          />
-        ))}
-      </Tabs>
+      <PageHeader title={t("participants.title")} meta={t("participants.count", { n: people.page.people })} />
+      <PageTabs
+        base={courseHref(course.id, "participants")}
+        tab={tab}
+        label={t("participants.title")}
+        tabs={tabs.map((id) => ({ id, label: id === "requests" && requests.length ? t("participants.tab.requests.count", { n: requests.length }) : t(`participants.tab.${id}`), icon: ICONS[id] }))}
+      />
       {tab === "people" ? <PeopleTab campus={campus} course={course} people={people} instances={instances} viewable={viewable} /> : null}
       {tab === "methods" ? <MethodsTab course={course.id} instances={instances} roles={roles} groups={systemGroups} /> : null}
       {tab === "requests" ? <RequestsTab requests={requests} instances={instances} /> : null}

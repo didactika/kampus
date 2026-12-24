@@ -1,25 +1,15 @@
 @startsalt
 {+
-  {* Kampus | Courses | Calendar | Messages | Search | ? Help | Account }
+  { <b>Kampus | Home | Courses | Administration | . | Edit mode | Notifications | Help | Account }
   ==
-  Home > Category > Course
+  Category / <b>Course
+  {/ <b>Course</b> | Settings | Participants | Grades | Activities | Progress | More }
   --
   {
-    {+
-      <b>menu:course
-      Overview
-      Sections
-      Grades
-      Progress
-      Participants
-    } |
     {+
       <b>region:course:main
       [ Widget of a module ]
       [ Activity of a plugin ]
-      .
-      <b>slot:course:tabs
-      { Overview | Grades | Progress | Settings }
     } |
     {+
       <b>region:course:side

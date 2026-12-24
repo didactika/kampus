@@ -21,9 +21,11 @@ Design: [README](../../../03-design/use-cases/trackActivityProgress/README.md)
 | --- | --- | --- | --- |
 | Progress evaluator | service | `crates/progress/src/activity.rs` | no (to build) |
 | progress endpoints | API endpoints | `docs/03-design/api/progress.openapi.yaml` | no (to build) |
+| Progress of a course: that of everyone, or the own one | client | `web/src/features/course/progress/` | yes |
 
 ## Tests
 
 | Test | Covers | Location | Result |
 | --- | --- | --- | --- |
 | Unit and integration tests of the module | RN-115, RN-116, RN-123 | `crates/progress/tests/` | planned |
+| The own progress in the tab of the course | Main flow | `web/tests/e2e/frame.spec.ts` | done |

@@ -38,6 +38,7 @@ import Stack from "@mui/material/Stack";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { ActivityLog } from "../../../../../features/admin/system/ActivityLog";
 import { type Asked, logData } from "../../../../../features/admin/system/log-data";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -52,6 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The log, kept by what its address asks. */
 export default async function ActivityLogPage({ searchParams }: { readonly searchParams: Promise<Asked> }) {
+  await openAdmin("/admin/system/activity");
   const [{ campus }, { t }, asked] = await Promise.all([signedInAccount(), requestI18n(), searchParams]);
   const log = await logData(campus, campus, asked);
   if (!log) notFound();

@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { RetentionTable } from "../../../../../features/admin/privacy/RetentionTable";
 import type { Retention } from "../../../../../features/privacy/types";
 import { PageHeader } from "../../../../../features/shell/PageHeader";
@@ -52,6 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The page. */
 export default async function Page() {
+  await openAdmin("/admin/privacy/retention");
   const [{ t }, retention] = await Promise.all([requestI18n(), optional<Retention[] | null>("/privacy/retention", null)]);
   if (!retention) notFound();
   return (

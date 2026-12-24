@@ -40,6 +40,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../../api/server";
 import { GroupsList } from "../../../../../features/admin/groups/GroupsList";
 import type { GroupView } from "../../../../../features/admin/groups/words";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -51,6 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The system groups of the campus. */
 export default async function GroupsPage() {
+  await openAdmin("/admin/people/groups");
   const campus = (await signedInAccount()).campus;
   return <GroupsList campus={campus} groups={await optional<GroupView[]>(`/users/scopes/${campus}/system-groups`, [])} />;
 }

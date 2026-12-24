@@ -34,26 +34,12 @@
 
 "use client";
 
-/** What the place of a page shows while the page is read, and when it fails; the frame around it keeps working. */
+/** What the place of a page shows when it fails; the frame around it keeps working. */
 
-import Box from "@mui/material/Box";
 import { useRouter } from "next/navigation";
 import { startTransition } from "react";
 
-import { Loading } from "@kampus/ui";
-
-import { useI18n } from "../../i18n/I18nProvider";
 import { Failure } from "./Failure";
-
-/** A page being read: the loading indicator, announced. */
-export function PageLoading() {
-  const { t } = useI18n();
-  return (
-    <Box sx={{ display: "grid", placeItems: "center", minBlockSize: "40vh" }}>
-      <Loading label={t("loading")} />
-    </Box>
-  );
-}
 
 /** What a boundary of a page is given. */
 export interface PageFailureProps {
