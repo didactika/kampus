@@ -117,9 +117,9 @@ impl Folders {
     ///
     /// # Errors
     ///
-    /// Those of opening the folder; `validation` (`activity_folder.path_invalid`) for a name no system keeps, and
-    /// (`activity_folder.too_many`) for more than [`MAX_ENTRIES`]; `conflict` (`activity_folder.name_taken`) for a
-    /// folder that is there, and (`activity_folder.not_a_folder`) inside a file; and those of attaching a file.
+    /// Those of opening the folder; `validation` (`activity_folder.path_invalid`) for a name no system keeps;
+    /// `conflict` (`activity_folder.name_taken`) for a folder that is there, (`activity_folder.not_a_folder`) inside a
+    /// file, and (`activity_folder.too_many`) for more than [`MAX_ENTRIES`]; and those of attaching a file.
     pub async fn add(
         &self,
         actor: &Actor,
