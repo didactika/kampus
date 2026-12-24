@@ -1,0 +1,19 @@
+{
+  "plugins.about": "Which plugins the campus accepts.",
+  "plugins.disabled.event": "A plugin was disabled",
+  "plugins.disabled_by_failures.mail": "{{name}} was disabled because it kept failing. Its data is kept. Open the administration of the campus to review it.",
+  "plugins.disabled_by_failures.notification": "Plugin disabled after repeated failures",
+  "plugins.enabled.event": "A plugin was enabled",
+  "plugins.failed.event": "A plugin kept failing",
+  "plugins.group.packages": "Packages",
+  "plugins.installed.event": "A plugin was installed",
+  "plugins.manage.permission": "Install and manage plugins",
+  "plugins.name": "Plugins",
+  "plugins.publisher_added.event": "A publisher was trusted",
+  "plugins.publisher_removed.event": "A publisher is no longer trusted",
+  "plugins.purge.job": "Clean up old plugin failures",
+  "plugins.removed.event": "A plugin was removed",
+  "plugins.setting.allow_unsigned": "Accept unsigned packages",
+  "plugins.setting.allow_unsigned.hint": "For plugin development only. Nothing guarantees who made an unsigned package.",
+  "plugins.upgraded.event": "A plugin was upgraded"
+}
