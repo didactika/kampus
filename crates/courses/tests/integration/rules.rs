@@ -728,8 +728,22 @@ async fn groups_have_unique_names_and_each_origin_removes_only_its_memberships()
     let members = c.members(&w.admin, red.id).await.unwrap();
     assert_eq!(members.len(), 1, "the membership enrolment added stays");
     assert_eq!(members[0].origin, MemberOrigin::Module("enrol".to_owned()));
+    let owned = c.remove_member(&w.admin, red.id, ana_id).await.unwrap_err();
+    assert_eq!(
+        (owned.kind(), owned.code()),
+        (ErrorKind::Conflict, "courses.member_owned")
+    );
+    assert_eq!(
+        owned.params(),
+        [("module".to_owned(), "enrol".to_owned())],
+        "it says where the membership comes from"
+    );
+    assert_eq!(c.members(&w.admin, red.id).await.unwrap().len(), 1);
     c.remove_module_member("enrol", red.id, ana_id).await.unwrap();
     assert_eq!(c.members(&w.admin, red.id).await.unwrap(), []);
+    c.remove_member(&w.admin, red.id, ana_id)
+        .await
+        .expect("taking out who is not in the group changes nothing");
     assert_eq!(
         error(c.add_module_member("manual", red.id, ana_id).await).1,
         "courses.member_origin_invalid"

@@ -472,6 +472,14 @@ async fn a_rule_or_a_sync_removes_only_the_memberships_it_made() {
         }],
         "removing by hand leaves the rule's memberships"
     );
+    let owned = w.users.remove_member(&w.admin, group, bea).await.unwrap_err();
+    assert_eq!(owned.code(), "users.group_member_owned");
+    assert_eq!(owned.params(), [("origin".to_owned(), "rule".to_owned())]);
+    let nobody = AccountId::generate();
+    assert_eq!(
+        error(w.users.replace_members(group, Origin::Sync, &[nobody]).await).1,
+        "users.group_member_unknown"
+    );
     assert_eq!(
         error(w.users.replace_members(group, Origin::Manual, &[]).await).1,
         "users.origin_manual"
