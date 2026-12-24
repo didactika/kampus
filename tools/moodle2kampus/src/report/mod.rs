@@ -1,6 +1,41 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! What was converted and what is left: each file, each function, each thing of the platform without an equal, what a
 //! person has to do and about how long it takes.
 
+mod brief;
 mod estimate;
 mod files;
 mod html;
@@ -13,6 +48,7 @@ use crate::equivalence::State;
 use crate::model::{Model, Note, NoteState};
 use crate::write::{Form, Written};
 
+pub use brief::Brief;
 pub use estimate::Estimate;
 pub use files::{FileState, Progress};
 pub use html::render as html;
@@ -74,6 +110,8 @@ pub struct Function {
 pub struct Report {
     /// The plugin.
     pub plugin: Subject,
+    /// All of it in a few sentences.
+    pub brief: Brief,
     /// How much is done and how much is left.
     pub estimate: Estimate,
     /// Each file.
@@ -104,7 +142,9 @@ pub fn report(analysis: &Analysis, model: &Model, written: &Written, form: Form,
             .collect()
     };
     let files = files::states(analysis, model, written, form);
+    let estimate = estimate::estimate(analysis, model, written, &files);
     Report {
+        brief: brief::brief(analysis, model, written, form, &estimate),
         plugin: Subject {
             source: identity.source.clone(),
             source_version: identity.source_version.clone(),
@@ -118,7 +158,7 @@ pub fn report(analysis: &Analysis, model: &Model, written: &Written, form: Form,
             license: identity.license.clone(),
             date: date.to_owned(),
         },
-        estimate: estimate::estimate(analysis, model, written, &files),
+        estimate,
         functions: model
             .pieces
             .iter()

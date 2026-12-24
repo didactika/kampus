@@ -1,10 +1,44 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The report as a page that needs nothing else: its styles and its few lines of script are inside it, every text of the
 //! plugin is written as text, and it reads the same without the script.
 
 use std::fmt::Write as _;
 
 use super::markdown::hours;
-use super::{Progress, Report};
+use super::{Brief, Progress, Report};
 use crate::model::Note;
 
 /// The styles of the page.
@@ -57,6 +91,7 @@ fn write_page(out: &mut String, report: &Report) -> std::fmt::Result {
         plugin.kind,
         safe(&plugin.license)
     )?;
+    brief(out, &report.brief)?;
     write!(
         out,
         "<section class=\"summary\" aria-label=\"How far it is\">\n<div class=\"done\">\n<p class=\"figure\">{0} %</p>\n<p>of the \
@@ -86,6 +121,34 @@ fn write_page(out: &mut String, report: &Report) -> std::fmt::Result {
     notes(out, "To check", &report.to_check, false)?;
     notes(out, "Left out", &report.left_out, false)?;
     write!(out, "</main>\n<script>\n{SCRIPT}</script>\n</body>\n</html>\n")
+}
+
+/// The conversion in a few sentences.
+fn brief(out: &mut String, brief: &Brief) -> std::fmt::Result {
+    write!(
+        out,
+        "<section>\n<p class=\"verdict\">{}</p>\n<div class=\"brief\">\n",
+        safe(&brief.verdict)
+    )?;
+    for (title, items, none) in [
+        ("What is ready", &brief.ready, "Only who the plugin is."),
+        ("What people lose", &brief.lost, "Nothing that is known."),
+        ("What a developer has to do", &brief.developer, "Nothing."),
+    ] {
+        write!(out, "<div>\n<h2>{title}</h2>\n")?;
+        if items.is_empty() {
+            writeln!(out, "<p>{none}</p>")?;
+        } else {
+            out.push_str("<ul>\n");
+            for item in items {
+                writeln!(out, "<li>{}</li>", safe(item))?;
+            }
+            out.push_str("</ul>\n");
+        }
+        out.push_str("</div>\n");
+    }
+    out.push_str("</div>\n</section>\n");
+    Ok(())
 }
 
 /// A table with its head.

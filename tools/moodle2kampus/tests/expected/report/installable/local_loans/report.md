@@ -4,7 +4,34 @@ Lends the things of a course and takes them back.
 
 Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable plugin of the type local. Licence: GPL-3.0-or-later.
 
-**26 % is done. Between 11 and 22 hours of a person are left.**
+**The plugin cannot be used yet. About 27 % of the work is done, and a developer needs between 11 and 22 hours for the rest.**
+
+### What is ready
+
+- 2 places for its data, joined to the people and the courses they are about
+- 3 permissions, with the roles that hold them
+- 3 settings
+- 2 languages with their texts
+- 2 designs of screens
+- 1 schedule of a task in the background
+- The personal data it keeps is given to its owner, and erased, when they ask
+
+### What people lose
+
+- 1 thing it did when something happened in the campus, which Kampus does not tell
+- 1 type of notification, unless the campus sends it with a rule
+- 2 operations that other systems could ask it for
+- What people wrote in it until now: bringing their data is a separate task
+
+### What a developer has to do
+
+- 27 pieces of what the plugin does, to write
+- 2 pages and scripts, to make again as screens of Kampus
+- 1 file of tests, to write again
+- 12 things to do, listed below
+- 20 things to check, listed below
+
+## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |
@@ -12,7 +39,7 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 | Things to do | 12 | 4 |
 | Things to check | 20 | 1½ |
 | Pages and scripts | 2 | 1 |
-| Decisions about what the platform did | 3 | 1 |
+| Decisions about what the platform did | 2 | ½ |
 | Tests to write again | 1 | ½ |
 
 | Files | How many |
@@ -43,7 +70,6 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as an installable 
 | It used | In Kampus | State | Where | What to know |
 | --- | --- | --- | --- | --- |
 | `$DB->get_records_sql()` | `sqlx::query` | manual | `classes/manager.php:168` | Rewrite the SQL on the tables of the plugin; what it joined of others is asked to their modules. |
-| `cache_store` | `the cache of the process` | manual | `db/caches.php:20` |  |
 | `callback:extend_navigation_course` | `a menu or a tab of the client` | manual | `lib.php:23` |  |
 
 ## Functions

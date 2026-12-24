@@ -4,7 +4,24 @@ Checklist.
 
 Converted on 2026-12-24 from `mod_checklist` 2026010100 as a native plugin of the type activity. Licence: GPL-3.0-or-later.
 
-**61 % is done. Between 1 and 2 hours of a person are left.**
+**The plugin cannot be used yet. About 61 % of the work is done, and a developer needs between 1 and 2 hours for the rest.**
+
+### What is ready
+
+- 2 places for its data, joined to the people and the courses they are about
+- 1 permission, with the roles that hold it
+- 1 language with its texts
+
+### What people lose
+
+- What people wrote in it until now: bringing their data is a separate task
+
+### What a developer has to do
+
+- 4 pieces of what the plugin does, to write
+- 4 things to check, listed below
+
+## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |

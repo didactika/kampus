@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! What a conversion says of itself.
 
 use std::path::Path;
@@ -107,4 +141,28 @@ fn the_texts_of_the_plugin_are_only_text_in_the_page() {
     assert!(!page.contains("<script>alert"));
     assert!(page.contains("&lt;script&gt;alert(1)&lt;/script&gt; &quot;sample&quot;"));
     assert!(!page.contains("http-equiv=\"refresh\"") && !page.contains("src="));
+}
+
+#[test]
+fn who_decides_reads_what_is_ready_what_is_lost_and_what_is_left() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(
+        folder.path().join("version.php"),
+        "<?php $plugin->component = 'local_sample'; $plugin->version = 1;",
+    )
+    .unwrap();
+    std::fs::write(
+        folder.path().join("lib.php"),
+        "<?php function local_sample_x() { core_tag_tag::get_item_tags('a', 'b', 1); core_tag_tag::set_item_tags(); }",
+    )
+    .unwrap();
+    let brief = converted(folder.path()).report.brief;
+    assert!(brief.verdict.starts_with("The plugin cannot be used yet."));
+    assert_eq!(brief.lost, ["Tags"]);
+    assert_eq!(brief.developer[0], "1 piece of what the plugin does, to write");
+    let whole = converted(&fixture("local_loans")).report;
+    assert!(whole.brief.ready[0].starts_with("2 places for its data"));
+    let said = report::markdown(&whole);
+    let at = |title: &str| said.find(title).unwrap();
+    assert!(at("What people lose") < at("## In detail") && at("## In detail") < at("## Files"));
 }

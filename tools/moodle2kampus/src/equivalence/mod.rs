@@ -86,6 +86,9 @@ pub struct Equivalence {
     /// What to know when changing one for the other.
     #[serde(default)]
     pub note: String,
+    /// What people have no more when a plugin used it, for whoever does not program; empty when they lose nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lost: String,
 }
 
 /// The file of the table.

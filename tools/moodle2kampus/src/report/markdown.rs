@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! The report as Markdown, for a pull request or a task.
 
 use std::fmt::Write as _;
@@ -13,6 +47,7 @@ const PLACES: usize = 3;
 pub fn render(report: &Report) -> String {
     let mut text = String::new();
     let _ = summary(&mut text, report);
+    let _ = detail(&mut text, report);
     let _ = notes(&mut text, "To do", &report.to_do, true);
     let _ = platform(&mut text, report);
     let _ = functions(&mut text, report);
@@ -24,7 +59,7 @@ pub fn render(report: &Report) -> String {
 
 /// What the plugin was and is, and how far it is.
 fn summary(out: &mut String, report: &Report) -> std::fmt::Result {
-    let (plugin, estimate) = (&report.plugin, &report.estimate);
+    let plugin = &report.plugin;
     writeln!(out, "# {}\n", plugin.component)?;
     writeln!(out, "{}.\n", plugin.summary.trim_end_matches('.'))?;
     writeln!(
@@ -38,11 +73,29 @@ fn summary(out: &mut String, report: &Report) -> std::fmt::Result {
         plugin.kind,
         plugin.license
     )?;
-    writeln!(
-        out,
-        "**{} % is done. Between {} and {} hours of a person are left.**\n",
-        estimate.done, estimate.hours_from, estimate.hours_to
-    )?;
+    let brief = &report.brief;
+    writeln!(out, "**{}**\n", brief.verdict)?;
+    for (title, items, none) in [
+        ("What is ready", &brief.ready, "Only who the plugin is."),
+        ("What people lose", &brief.lost, "Nothing that is known."),
+        ("What a developer has to do", &brief.developer, "Nothing."),
+    ] {
+        writeln!(out, "### {title}\n")?;
+        if items.is_empty() {
+            writeln!(out, "{none}")?;
+        }
+        for item in items {
+            writeln!(out, "- {item}")?;
+        }
+        writeln!(out)?;
+    }
+    Ok(())
+}
+
+/// The numbers behind it.
+fn detail(out: &mut String, report: &Report) -> std::fmt::Result {
+    let estimate = &report.estimate;
+    writeln!(out, "## In detail\n")?;
     if !estimate.left.is_empty() {
         writeln!(out, "| What is left | How many | Hours |\n| --- | ---: | ---: |")?;
         for part in &estimate.left {

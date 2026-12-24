@@ -1,3 +1,37 @@
+// ------------------------------------------------------------------------------
+//
+//     _  __    _    __  __ ____  _   _ ____
+//    | |/ /   / \  |  \/  |  _ \| | | / ___|
+//    | ' /   / _ \ | |\/| | |_) | | | \___ \
+//    | . \  / ___ \| |  | |  __/| |_| |___) |
+//    |_|\_\/_/   \_\_|  |_|_|    \___/|____/
+//
+//    Knowledge Academic Modular Platform for Universal Study
+//
+// ------------------------------------------------------------------------------
+//
+// This file is part of Kampus - https://github.com/didactika/kampus
+//
+// Kampus is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation, either
+// version 3 of the License, or (at your option) any later version.
+//
+// Kampus is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+// even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with Kampus.
+// If not, see <https://www.gnu.org/licenses/>.
+//
+// @package   tools/moodle2kampus
+// @copyright 2026 Didactika
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+// @since     0.1.0
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// ------------------------------------------------------------------------------
+
 //! About how long what is left takes a person who knows both platforms, and how much of the whole is done. It is a sum of
 //! simple weights, the same for every plugin, so two conversions can be compared; it is not a promise.
 
@@ -10,6 +44,12 @@ use crate::analysis::{Analysis, Role};
 use crate::equivalence::State;
 use crate::model::{Element, Model, NoteState};
 use crate::write::Written;
+
+/// The name of the pages and the scripts.
+pub(super) const PAGES: &str = "Pages and scripts";
+
+/// The name of the tests.
+pub(super) const TESTS: &str = "Tests to write again";
 
 /// The minutes of each thing that a person would write by hand.
 mod minutes {
@@ -146,8 +186,8 @@ pub(super) fn estimate(
     let done = ready * 100 / (ready + remaining).max(1);
     Estimate {
         done: u8::try_from(done).unwrap_or(100),
-        hours_from: (remaining * 7 / 10).div_ceil(60),
-        hours_to: (remaining * 15 / 10).div_ceil(60),
+        hours_from: rough((remaining * 7 / 10).div_ceil(60)),
+        hours_to: rough((remaining * 15 / 10).div_ceil(60)),
         left,
         files: Progress::ALL
             .iter()
@@ -156,6 +196,11 @@ pub(super) fn estimate(
         functions: functions.len(),
         functions_written: 0,
     }
+}
+
+/// Some hours, by tens when they are many: nobody knows them better than that.
+fn rough(hours: usize) -> usize {
+    if hours < 100 { hours } else { (hours + 5) / 10 * 10 }
 }
 
 /// The minutes a person would have taken to write what the converter wrote.

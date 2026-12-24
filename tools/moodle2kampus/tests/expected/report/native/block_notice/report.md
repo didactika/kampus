@@ -4,7 +4,23 @@ Notice.
 
 Converted on 2026-12-24 from `block_notice` 2.0 (2026040100) as a native plugin of the type widget. Licence: GPL-3.0-or-later.
 
-**49 % is done. Between 1 and 2 hours of a person are left.**
+**The plugin cannot be used yet. About 49 % of the work is done, and a developer needs between 1 and 2 hours for the rest.**
+
+### What is ready
+
+- 1 setting
+- 1 language with its texts
+
+### What people lose
+
+Nothing that is known.
+
+### What a developer has to do
+
+- 4 pieces of what the plugin does, to write
+- 1 thing to do, listed below
+
+## In detail
 
 | What is left | How many | Hours |
 | --- | ---: | ---: |

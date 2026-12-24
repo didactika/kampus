@@ -66,6 +66,9 @@ pub struct Use {
     /// What to know when changing it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// What people have no more because of it; empty when they lose nothing.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub lost: String,
     /// Where it is used, tests and what comes from others left out.
     pub places: Vec<Place>,
 }
@@ -154,6 +157,7 @@ impl Gather<'_> {
                 known: row.is_some(),
                 state: row.as_ref().map_or(State::Manual, |r| r.state),
                 target: row.as_ref().map_or_default(|r| r.target.clone()),
+                lost: row.as_ref().map_or_default(|r| r.lost.clone()),
                 note: row.map_or_default(|r| r.note),
                 api,
                 places: Vec::new(),
