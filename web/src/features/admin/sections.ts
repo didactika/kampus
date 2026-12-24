@@ -33,8 +33,8 @@
 // ------------------------------------------------------------------------------
 
 /**
- * The map of the administration: its categories and the pages of each, in the order they are shown. The settings have
- * one page per module that declares any, so a module or a plugin that adds settings adds its page.
+ * The map of the administration: its tabs, the groups of each and the pages of each group, in the order they are shown.
+ * The settings have one page per module that declares any, so a module or a plugin that adds settings adds its page.
  */
 
 import { iconOf } from "@kampus/ui";
@@ -49,12 +49,20 @@ export interface AdminPage {
   readonly needs?: readonly string[];
 }
 
-/** A category of pages. */
-export interface AdminCategory {
+/** A group of pages. */
+export interface AdminGroup {
   readonly id: string;
   /** The key of its name. */
   readonly label: string;
   readonly pages: readonly AdminPage[];
+}
+
+/** A tab of the administration. */
+export interface AdminTab {
+  readonly id: string;
+  /** The key of its name. */
+  readonly label: string;
+  readonly groups: readonly AdminGroup[];
 }
 
 /** The icons of the settings of the modules of the core. */
@@ -86,9 +94,12 @@ export function ownPageOf(group: string): string | null {
   return OWN_PAGES[group] ?? null;
 }
 
+/** What the address of the settings of a module starts with. */
+export const SETTINGS = "/admin/settings/";
+
 /** The page of the settings of a module. */
 export function settingsHref(module: string): string {
-  return `/admin/settings/${encodeURIComponent(module)}`;
+  return `${SETTINGS}${encodeURIComponent(module)}`;
 }
 
 /** The page a setting lives on: the one of its access method, or the settings of its module. */
@@ -102,108 +113,172 @@ export function settingModules(settings: readonly { readonly module: string; rea
   return [...new Set(settings.filter((s) => ownPageOf(s.group) === null).map((s) => s.module))];
 }
 
+/** The tab and the group of the settings of each module of the core; those of any other, which is a plugin, go to theirs. */
+const SETTINGS_IN: Readonly<Record<string, readonly [tab: string, group: string]>> = {
+  notify: ["general", "communication"],
+  calendar: ["general", "communication"],
+  privacy: ["general", "privacy"],
+  identity: ["people", "entry"],
+  users: ["people", "accounts"],
+  access: ["people", "access"],
+  courses: ["courses", "behaviour"],
+  activities: ["courses", "behaviour"],
+  enrol: ["courses", "behaviour"],
+  progress: ["courses", "behaviour"],
+  records: ["grades", "grades"],
+  customise: ["appearance", "look"],
+  files: ["system", "platform"],
+  settings: ["system", "platform"],
+  tasks: ["system", "platform"],
+  events: ["system", "platform"],
+};
+
+/** Where the settings of a module that is not of the core go. */
+const OF_PLUGINS = ["plugins", "plugins"] as const;
+
+/** The address of a tab, and of the page of it with the links of its groups. */
+export function tabHref(tab: string): string {
+  return `/admin?tab=${tab}`;
+}
+
 /**
- * `adminMap(["identity", "notify"], can)`: the categories with the pages whoever holds some permissions may open, and a
- * page of settings for each module given; a category without any is left out.
+ * `adminMap(["identity", "notify"], can)`: the tabs with the pages whoever holds some permissions may open, and a page
+ * of settings for each module given; a group without any page is left out, and so is a tab without any group.
  */
-export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminCategory[] {
+export function adminMap(modules: readonly string[], can: readonly string[]): readonly AdminTab[] {
   const opens = ({ needs }: AdminPage) => !needs || needs.some((permission) => can.includes(permission));
-  return everyPage(modules)
-    .map((category) => ({ ...category, pages: category.pages.filter(opens) }))
-    .filter((category) => category.pages.length > 0);
+  const settings = modules.map((module) => ({ at: SETTINGS_IN[module] ?? OF_PLUGINS, page: { href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) } }));
+  return TABS.map((tab) => ({
+    id: tab.id,
+    label: `admin.tab.${tab.id}`,
+    groups: tab.groups
+      .map((group) => ({
+        id: group.id,
+        label: `admin.area.${group.id}`,
+        pages: [...group.pages.filter(opens), ...settings.filter(({ at }) => at[0] === tab.id && at[1] === group.id).map(({ page }) => page)],
+      }))
+      .filter((group) => group.pages.length > 0),
+  })).filter((tab) => tab.groups.length > 0);
 }
 
-/** Every category and page of the administration, whoever may open them. */
-function everyPage(modules: readonly string[]): readonly AdminCategory[] {
-  return [
-    {
-      id: "people",
-      label: "admin.category.people",
-      pages: [
-        { href: "/admin/people", label: "admin.page.people", icon: "groups", needs: ["identity.account.read"] },
-        { href: "/admin/people/groups", label: "admin.page.groups", icon: "diversity_3", needs: ["users.system_group.manage"] },
-        { href: "/admin/people/methods", label: "admin.page.methods", icon: "key", needs: ["identity.provider.manage", "identity.policy.manage"] },
-      ],
-    },
-    {
-      id: "courses",
-      label: "admin.category.courses",
-      pages: [
-        { href: "/admin/courses", label: "admin.page.courses", icon: "school", needs: ["courses.category.manage", "courses.course.create", "courses.course.update"] },
-        { href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading", needs: ["records.manage"] },
-      ],
-    },
-    {
-      id: "appearance",
-      label: "admin.category.appearance",
-      pages: [
-        { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette", needs: ["customise.theme.manage"] },
-        { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu", needs: ["customise.menu.manage"] },
-        { href: "/admin/appearance/templates", label: "admin.page.templates", icon: "dashboard_customize", needs: ["customise.layout.manage"] },
-        { href: "/admin/appearance/catalogue", label: "admin.page.catalogue", icon: "search", needs: ["courses.category.manage"] },
-        { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate", needs: ["customise.term.manage"] },
-        { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language", needs: ["customise.language.manage"] },
-        { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune", needs: ["customise.flag.manage"] },
-        { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note", needs: ["customise.field.manage"] },
-      ],
-    },
-    {
-      id: "automation",
-      label: "admin.category.automation",
-      pages: [
-        { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt", needs: ["customise.rule.manage"] },
-        { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive", needs: ["customise.package.manage"] },
-      ],
-    },
-    {
-      id: "communication",
-      label: "admin.category.communication",
-      pages: [{ href: "/admin/communication/notifications", label: "admin.page.notifications", icon: "notifications", needs: ["notify.defaults.manage", "notify.template.manage"] }],
-    },
-    {
-      id: "access",
-      label: "admin.category.access",
-      pages: [
-        { href: "/admin/roles", label: "admin.page.roles", icon: "shield", needs: ["access.role.manage", "access.review"] },
-        { href: "/admin/roles/check", label: "admin.page.check", icon: "help", needs: ["access.review"] },
-      ],
-    },
-    {
-      id: "privacy",
-      label: "admin.category.privacy",
-      pages: [
-        { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox", needs: ["privacy.request.manage", "privacy.request.approve"] },
-        { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description", needs: ["privacy.policy.manage"] },
-        { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule", needs: ["privacy.retention.manage"] },
-        { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel", needs: ["privacy.hold.manage"] },
-      ],
-    },
-    {
-      id: "system",
-      label: "admin.category.system",
-      pages: [
-        { href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] },
-        { href: "/admin/system/tasks", label: "admin.page.tasks", icon: "sync", needs: ["tasks.job.manage"] },
-        { href: "/admin/system/schedules", label: "admin.page.schedules", icon: "event_repeat", needs: ["tasks.job.manage"] },
-        { href: "/admin/system/failures", label: "admin.page.failures", icon: "error", needs: ["events.delivery.manage"] },
-      ],
-    },
-    {
-      id: "settings",
-      label: "admin.category.settings",
-      pages: modules.map((module) => ({ href: settingsHref(module), label: `${module}.name`, icon: moduleIcon(module) })),
-    },
-  ];
+/** Every tab, with the groups and the pages of the core. */
+const TABS: readonly { readonly id: string; readonly groups: readonly Omit<AdminGroup, "label">[] }[] = [
+  {
+    id: "general",
+    groups: [
+      {
+        id: "campus",
+        pages: [
+          { href: "/admin/appearance/features", label: "admin.page.features", icon: "tune", needs: ["customise.flag.manage"] },
+          { href: "/admin/appearance/languages", label: "admin.page.languages", icon: "language", needs: ["customise.language.manage"] },
+          { href: "/admin/appearance/terms", label: "admin.page.terms", icon: "translate", needs: ["customise.term.manage"] },
+        ],
+      },
+      { id: "communication", pages: [{ href: "/admin/communication/notifications", label: "admin.page.notifications", icon: "notifications", needs: ["notify.defaults.manage", "notify.template.manage"] }] },
+      {
+        id: "privacy",
+        pages: [
+          { href: "/admin/privacy/requests", label: "admin.page.privacy.requests", icon: "inbox", needs: ["privacy.request.manage", "privacy.request.approve"] },
+          { href: "/admin/privacy/policies", label: "admin.page.privacy.policies", icon: "description", needs: ["privacy.policy.manage"] },
+          { href: "/admin/privacy/retention", label: "admin.page.privacy.retention", icon: "schedule", needs: ["privacy.retention.manage"] },
+          { href: "/admin/privacy/holds", label: "admin.page.privacy.holds", icon: "gavel", needs: ["privacy.hold.manage"] },
+        ],
+      },
+      {
+        id: "automation",
+        pages: [
+          { href: "/admin/automation/rules", label: "admin.page.rules", icon: "bolt", needs: ["customise.rule.manage"] },
+          { href: "/admin/automation/packages", label: "admin.page.packages", icon: "archive", needs: ["customise.package.manage"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "people",
+    groups: [
+      {
+        id: "accounts",
+        pages: [
+          { href: "/admin/people", label: "admin.page.people", icon: "groups", needs: ["identity.account.read"] },
+          { href: "/admin/people/groups", label: "admin.page.groups", icon: "diversity_3", needs: ["users.system_group.manage"] },
+        ],
+      },
+      { id: "entry", pages: [{ href: "/admin/people/methods", label: "admin.page.methods", icon: "key", needs: ["identity.provider.manage", "identity.policy.manage"] }] },
+      {
+        id: "access",
+        pages: [
+          { href: "/admin/roles", label: "admin.page.roles", icon: "shield", needs: ["access.role.manage", "access.review"] },
+          { href: "/admin/roles/check", label: "admin.page.check", icon: "help", needs: ["access.review"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "courses",
+    groups: [
+      {
+        id: "courses",
+        pages: [
+          { href: "/admin/courses", label: "admin.page.courses", icon: "school", needs: ["courses.category.manage", "courses.course.create", "courses.course.update"] },
+          { href: "/admin/appearance/catalogue", label: "admin.page.catalogue", icon: "search", needs: ["courses.category.manage"] },
+          { href: "/admin/appearance/fields", label: "admin.page.fields", icon: "edit_note", needs: ["customise.field.manage"] },
+        ],
+      },
+      { id: "behaviour", pages: [] },
+    ],
+  },
+  { id: "grades", groups: [{ id: "grades", pages: [{ href: "/admin/courses/grading", label: "admin.page.grading", icon: "grading", needs: ["records.manage"] }] }] },
+  { id: "plugins", groups: [{ id: "plugins", pages: [] }] },
+  {
+    id: "appearance",
+    groups: [
+      {
+        id: "look",
+        pages: [
+          { href: "/admin/appearance/theme", label: "admin.page.theme", icon: "palette", needs: ["customise.theme.manage"] },
+          { href: "/admin/appearance/menus", label: "admin.page.menus", icon: "menu", needs: ["customise.menu.manage"] },
+          { href: "/admin/appearance/templates", label: "admin.page.templates", icon: "dashboard_customize", needs: ["customise.layout.manage"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "system",
+    groups: [
+      {
+        id: "work",
+        pages: [
+          { href: "/admin/system/tasks", label: "admin.page.tasks", icon: "sync", needs: ["tasks.job.manage"] },
+          { href: "/admin/system/schedules", label: "admin.page.schedules", icon: "event_repeat", needs: ["tasks.job.manage"] },
+          { href: "/admin/system/failures", label: "admin.page.failures", icon: "error", needs: ["events.delivery.manage"] },
+        ],
+      },
+      { id: "platform", pages: [] },
+    ],
+  },
+  { id: "reports", groups: [{ id: "reports", pages: [{ href: "/admin/system/activity", label: "admin.page.log", icon: "history", needs: ["events.audit.view"] }] }] },
+];
+
+/** Every page of a map, in its order. */
+export function pagesOf(map: readonly AdminTab[]): readonly AdminPage[] {
+  return map.flatMap((tab) => tab.groups.flatMap((group) => group.pages));
 }
 
-/** The page an address belongs to: the longest page address it starts with. */
-export function pageOf(map: readonly AdminCategory[], path: string): { readonly category: AdminCategory; readonly page: AdminPage } | null {
-  let best: { category: AdminCategory; page: AdminPage } | null = null;
-  for (const category of map) {
-    for (const page of category.pages) {
-      const within = path === page.href || path.startsWith(`${page.href}/`);
-      if (within && (!best || page.href.length > best.page.href.length)) best = { category, page };
+/** The page an address belongs to, with its group and its tab: the longest page address it starts with. */
+export function pageOf(map: readonly AdminTab[], path: string): { readonly tab: AdminTab; readonly group: AdminGroup; readonly page: AdminPage } | null {
+  let best: { tab: AdminTab; group: AdminGroup; page: AdminPage } | null = null;
+  for (const tab of map) {
+    for (const group of tab.groups) {
+      for (const page of group.pages) {
+        const within = path === page.href || path.startsWith(`${page.href}/`);
+        if (within && (!best || page.href.length > best.page.href.length)) best = { tab, group, page };
+      }
     }
   }
   return best;
+}
+
+/** The tab an address asks for, or the first one of the map when it asks for none, or for one the person does not have. */
+export function tabOf(map: readonly AdminTab[], asked: string | null | undefined): AdminTab | undefined {
+  return map.find((tab) => tab.id === asked) ?? map[0];
 }

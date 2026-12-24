@@ -35,8 +35,9 @@
 "use client";
 
 /**
- * The first page of the administration: a card for each category with its pages, and for the settings how many each
- * module has and how many the campus changed. What failed and waits for somebody is told before them.
+ * The page of a tab of the administration: its groups, each with the links to its pages and a line about each, and for
+ * the settings how many a module has and how many the campus changed. What failed and waits for somebody is told on the
+ * first one.
  */
 
 import Alert from "@mui/material/Alert";
@@ -45,16 +46,14 @@ import ButtonBase from "@mui/material/ButtonBase";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { useMemo } from "react";
 
-import { Button, Icon, IconTile, SectionCard } from "@kampus/ui";
+import { Button, IconTile, SectionCard } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
-import { componentName } from "../../i18n/names";
-import { PageHeader } from "../shell/PageHeader";
 import { same } from "./settings/format";
-import { adminMap, ownPageOf, settingModules } from "./sections";
+import { ownPageOf, SETTINGS, tabOf, type AdminPage } from "./sections";
+import { useAdminMap } from "./useAdminMap";
 
 /** Something that waits for whoever administers the campus, with the way to where it is seen to. */
 function Attention({ message, href }: { readonly message: string; readonly href: string }) {
@@ -75,6 +74,8 @@ function Attention({ message, href }: { readonly message: string; readonly href:
 
 /** The props of `AdminOverview`. */
 export interface AdminOverviewProps {
+  /** The tab asked for; the first the person has when it is none of theirs. */
+  readonly tab: string | null;
   readonly settings: readonly ScopeSetting[];
   /** The permissions the person holds in the campus. */
   readonly can: readonly string[];
@@ -82,60 +83,58 @@ export interface AdminOverviewProps {
   readonly failed: { readonly reactions: boolean; readonly tasks: boolean };
 }
 
-/** `<AdminOverview settings={settings} can={can} failed={{ reactions: false, tasks: true }} />` */
-export function AdminOverview({ settings, can, failed }: AdminOverviewProps) {
+/** `<AdminOverview tab="people" settings={settings} can={can} failed={{ reactions: false, tasks: true }} />` */
+export function AdminOverview({ tab, settings, can, failed }: AdminOverviewProps) {
   const { t } = useI18n();
-  const modules = useMemo(() => [...settingModules(settings)].sort((a, b) => componentName(t, a).localeCompare(componentName(t, b))), [settings, t]);
-  const map = adminMap(modules, can);
-  const counts = (module: string) => {
+  const map = useAdminMap(settings, can);
+  const shown = tabOf(map, tab);
+
+  /** The line about a page: what it is for, or for the settings of a module how many there are. */
+  const about = ({ href, label }: AdminPage) => {
+    if (!href.startsWith(SETTINGS)) return t(`${label}.short`);
+    const module = decodeURIComponent(href.slice(SETTINGS.length));
     const own = settings.filter((s) => s.module === module && ownPageOf(s.group) === null);
-    return { all: own.length, changed: own.filter((s) => !same(s.value, s.default_value)).length };
+    return t("admin.count.short", { n: own.length, changed: own.filter((s) => !same(s.value, s.default_value)).length });
   };
   return (
     <Stack spacing={3}>
-      <PageHeader title={t("admin.title")} lead={t("admin.lead")} />
-      {failed.reactions ? <Attention message={t("admin.attention.reactions")} href="/admin/system/failures" /> : null}
-      {failed.tasks ? <Attention message={t("admin.attention.tasks")} href="/admin/system/tasks?state=failed" /> : null}
-      {map.map((category) => (
-        <SectionCard key={category.id} title={t(category.label)} lead={t(`${category.label}.lead`)}>
-          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
-            {category.pages.map((page) => {
-              const module = page.href.startsWith("/admin/settings/") ? decodeURIComponent(page.href.split("/").pop()!) : null;
-              const count = module ? counts(module) : null;
-              return (
-                <ButtonBase
-                  key={page.href}
-                  component={Link}
-                  href={page.href}
-                  sx={{
-                    display: "flex",
-                    justifyContent: "flex-start",
-                    alignItems: "center",
-                    gap: 1.5,
-                    p: 1.75,
-                    border: 1,
-                    borderColor: "divider",
-                    borderRadius: "var(--k-shape-large)",
-                    textAlign: "start",
-                    transition: "border-color .15s, background-color .15s",
-                    "&:hover, &:focus-visible": { borderColor: "primary.main", bgcolor: "color-mix(in srgb, var(--k-palette-primary-main) 5%, transparent)" },
-                  }}
-                >
-                  <IconTile name={page.icon} />
-                  <Box sx={{ flex: 1, minInlineSize: 0 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t(page.label)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {count ? t("admin.count.short", { n: count.all, changed: count.changed }) : t(`${page.label}.short`)}
-                    </Typography>
-                  </Box>
-                  <Icon name="chevron_right" size="small" />
-                </ButtonBase>
-              );
-            })}
-          </Box>
-        </SectionCard>
+      {shown === map[0] && failed.reactions ? <Attention message={t("admin.attention.reactions")} href="/admin/system/failures" /> : null}
+      {shown === map[0] && failed.tasks ? <Attention message={t("admin.attention.tasks")} href="/admin/system/tasks?state=failed" /> : null}
+      {shown?.groups.map((group) => (
+        <Box key={group.id} id={group.id} sx={{ scrollMarginBlockStart: 88 }}>
+          <SectionCard title={t(group.label)} lead={t(`${group.label}.lead`)}>
+            <Box component="ul" sx={{ m: 0, mx: -1.5, mb: -1.5, p: 0, listStyle: "none", display: "grid", columnGap: 2, rowGap: 0.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
+              {group.pages.map((page) => (
+                <Box component="li" key={page.href}>
+                  <ButtonBase
+                    component={Link}
+                    href={page.href}
+                    sx={{
+                      inlineSize: "100%",
+                      justifyContent: "flex-start",
+                      gap: 2,
+                      p: 1.5,
+                      borderRadius: "var(--k-shape-large)",
+                      textAlign: "start",
+                      transition: "background-color .12s",
+                      "&:hover, &:focus-visible": { bgcolor: "action.hover" },
+                    }}
+                  >
+                    <IconTile name={page.icon} />
+                    <Box sx={{ flex: 1, minInlineSize: 0 }}>
+                      <Typography variant="subtitle2" component="span" sx={{ display: "block", fontWeight: 700 }}>
+                        {t(page.label)}
+                      </Typography>
+                      <Typography variant="body2" component="span" color="text.secondary" sx={{ display: "block" }}>
+                        {about(page)}
+                      </Typography>
+                    </Box>
+                  </ButtonBase>
+                </Box>
+              ))}
+            </Box>
+          </SectionCard>
+        </Box>
       ))}
     </Stack>
   );
