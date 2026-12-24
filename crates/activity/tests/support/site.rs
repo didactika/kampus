@@ -502,12 +502,29 @@ impl Site {
 
     /// Gives a setting a value for the campus, with a session.
     pub(crate) async fn setting(&self, session: &str, key: &str, value: Value) -> Answer {
-        self.setting_at(session, &self.campus.to_string(), key, value).await
+        self.setting_at(session, &self.campus.to_string(), key, value)
+            .await
     }
 
     /// Makes the groups of a course work apart.
     pub(crate) async fn work_apart(&self, course: &Course) {
-        self.setting_at(&self.admin, &course.scope, "courses.group_mode", json!("separate"))
+        self.setting_at(
+            &self.admin,
+            &course.scope,
+            "courses.group_mode",
+            json!("separate"),
+        )
+        .await
+        .ok();
+    }
+
+    /// Gives a role a value of a permission in a course: `allow`, `deny` or `forbid`.
+    pub(crate) async fn role_value(&self, course: &Course, role: &str, permission: &str, value: &str) {
+        let path = format!(
+            "/access/scopes/{}/overrides/{}/{permission}",
+            course.scope, self.roles[role]
+        );
+        self.put_version(&self.admin, &path, &json!(0), json!({ "value": value }))
             .await
             .ok();
     }

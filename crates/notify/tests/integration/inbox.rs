@@ -302,7 +302,12 @@ async fn many_people_are_told_the_same_thing_once_each_and_only_where_they_want_
         let (notify, payload, campus) = (w.notify.clone(), payload.clone(), w.campus);
         async move {
             notify
-                .notify_people("progress.state_decided", (campus, &people), &payload, "reminder-1")
+                .notify_people(
+                    "progress.state_decided",
+                    (campus, &people),
+                    &payload,
+                    "reminder-1",
+                )
                 .await
                 .unwrap()
         }
@@ -311,7 +316,13 @@ async fn many_people_are_told_the_same_thing_once_each_and_only_where_they_want_
     assert_eq!(tell(vec![max]).await, 0, "the same cause notifies once");
     assert_eq!(tell(vec![]).await, 0);
     tell(vec![lea, max]).await;
-    let of = async |person| w.notify.inbox(person, false, 10, None).await.unwrap().notifications;
+    let of = async |person| {
+        w.notify
+            .inbox(person, false, 10, None)
+            .await
+            .unwrap()
+            .notifications
+    };
     assert_eq!(of(&w.max).await.len(), 1);
     assert_eq!(of(&w.max).await[0].payload, payload);
     assert!(of(&w.lea).await.is_empty(), "turned off in their inbox");

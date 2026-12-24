@@ -44,7 +44,6 @@ use kampus_activity::{ActivityKind, ActivityTypeDeclaration, feature};
 use kampus_common::PageRequest;
 use kampus_courses::{Place, Visibility};
 use kampus_module::Module;
-use serde_json::json;
 use uuid::Uuid;
 
 use crate::support::site::{Person, Site, site};
@@ -196,6 +195,13 @@ async fn the_people_of_an_activity_are_found_by_name_group_and_whether_they_took
         .unwrap_err();
     assert_eq!(refused.code(), "access.denied");
     s.work_apart(&course).await;
+    s.role_value(
+        &course,
+        "non_editing_teacher",
+        "courses.groups.access_all",
+        "prevent",
+    )
+    .await;
     let teacher = actor(&tess);
     let own = page(&s, (&teacher, &opened), &did, &Asked::default(), (None, None))
         .await
