@@ -266,3 +266,23 @@ async fn a_formula_on_the_total_of_a_category_replaces_its_aggregation_and_respe
     assert_eq!(final_of(&w, &w.lea, outside.id).await, Some(Decimal::from(4)));
     w.drop().await;
 }
+
+#[tokio::test]
+async fn the_record_of_an_activity_is_graded_by_it_and_takes_no_formula() {
+    let w = world().await;
+    let page = w.page("Quiz").await;
+    let quiz = w
+        .records
+        .declare_activity_record(page.id, 0, RecordFields::new("Quiz", Decimal::TEN))
+        .await
+        .unwrap();
+    assert_eq!(
+        w.records
+            .set_formula(&w.admin, quiz.id, "=10")
+            .await
+            .unwrap_err()
+            .code(),
+        "records.formula_not_allowed"
+    );
+    w.drop().await;
+}

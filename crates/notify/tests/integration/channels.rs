@@ -548,3 +548,53 @@ async fn push_goes_through_the_push_port_and_devices_that_are_gone_are_forgotten
     assert_eq!(notify.push_subscriptions(&w.lea).await.unwrap().len(), 0);
     w.drop().await;
 }
+
+#[tokio::test]
+async fn a_template_and_a_default_are_of_a_type_and_a_channel_there_are() {
+    let w = world().await;
+    let template = |channel: &str, locale: &str, subject: &str, body: &str| Template {
+        type_code: GRADE.to_owned(),
+        channel: channel.to_owned(),
+        locale: locale.to_owned(),
+        subject: subject.to_owned(),
+        body: body.to_owned(),
+    };
+    let long = "x".repeat(100_000);
+    for (written, fields) in [
+        (template("inbox", "en", "Grade", "Read it"), vec!["channel"]),
+        (template("email", "en_GB!", "Grade", "Read it"), vec!["locale"]),
+        (template("email", "en", " ", "Read it"), vec!["subject"]),
+        (
+            template("pigeon", "", &long, &long),
+            vec!["channel", "locale", "subject", "body"],
+        ),
+    ] {
+        let refused = w
+            .notify
+            .set_template(&w.admin, w.campus, written)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), "notify.template_invalid");
+        let wrong: Vec<&str> = refused.fields().iter().map(|f| f.field.as_str()).collect();
+        assert_eq!(wrong, fields);
+    }
+    assert_eq!(w.notify.templates(&w.admin, w.campus).await.unwrap().len(), 0);
+    let default = |type_code: &str, channel: &str| CampusDefault {
+        type_code: type_code.to_owned(),
+        channel: channel.to_owned(),
+        enabled: true,
+        locked: false,
+    };
+    for (given, code) in [
+        (default(GRADE, "pigeon"), "notify.default_invalid"),
+        (default("notify.nothing", "email"), "notify.type_unknown"),
+    ] {
+        let refused = w
+            .notify
+            .set_campus_default(&w.admin, w.campus, given)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code(), code);
+    }
+    w.drop().await;
+}
