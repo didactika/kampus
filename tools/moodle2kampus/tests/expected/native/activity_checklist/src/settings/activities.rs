@@ -14,7 +14,7 @@
 
 //! The type of activity this plugin offers, with what each of its course modules keeps.
 
-use kampus_module::{ActivityKind, ActivityTypeDeclaration, CourseModuleHooks};
+use kampus_module::{ActivityKind, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks};
 
 use crate::db::kept::KEPT;
 
@@ -33,6 +33,10 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
         reset: Some(|reset| KEPT.reset(reset)),
         export: Some(|export| KEPT.export(export)),
         import: Some(|import| KEPT.import(import)),
+        people: Some(PeopleHooks {
+            export: |export| KEPT.export_people(export),
+            import: |import| KEPT.import_people(import),
+        }),
         ..CourseModuleHooks::NONE
     },
     ..ActivityTypeDeclaration::EMPTY

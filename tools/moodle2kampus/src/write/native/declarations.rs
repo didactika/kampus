@@ -375,8 +375,9 @@ fn shown(files: &mut Crate<'_>) {
             if !shown.fields.is_empty() {
                 used.extend(["ActivitySetting", "ValueKind"]);
             }
-            let kept = if files.hooks.is_some() {
+            let kept = if let Some(hooks) = &files.hooks {
                 used.push("CourseModuleHooks");
+                used.extend(hooks.contains("PeopleHooks").then_some("PeopleHooks"));
                 "use crate::db::kept::KEPT;\n\n"
             } else {
                 ""

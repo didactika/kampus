@@ -454,7 +454,7 @@ fn hooks(model: &Model, life: &Life) -> String {
         by.is_some_and(|reference| !reference.cascade)
     });
     let follows = life.instance.as_ref().is_some_and(|i| i.contains("Follows::"));
-    let hooks: String = [
+    let mut hooks: String = [
         ("created", "change", life.made),
         ("updated", "change", follows),
         ("copied", "copy", true),
@@ -467,5 +467,11 @@ fn hooks(model: &Model, life: &Life) -> String {
     .filter(|(.., there)| *there)
     .map(|(hook, given, _)| format!("{hook}: Some(|{given}| KEPT.{hook}({given})),"))
     .collect();
+    if people {
+        hooks.push_str(
+            "people: Some(PeopleHooks { export: |export| KEPT.export_people(export), import: |import| \
+             KEPT.import_people(import), }),",
+        );
+    }
     format!("hooks: CourseModuleHooks {{ {hooks} ..CourseModuleHooks::NONE }},")
 }
