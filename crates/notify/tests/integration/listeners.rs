@@ -81,6 +81,7 @@ async fn run(w: &World, name: &str, event: &Event) {
     let services = services(w);
     (listener.run)(EventRun {
         event,
+        module: "notify",
         services: &services,
     })
     .await

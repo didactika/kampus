@@ -69,7 +69,21 @@ No interface gives SQL, the file system, environment variables, a clock other th
 | `[[pages]]` | for a local plugin: its pages and the permission that opens each one |
 | `[[migrations]]` | its tables, as steps that are never changed once published |
 
-A column is `uuid`, `text`, `integer`, `decimal`, `boolean`, `date`, `timestamp`, `json`, or a reference to the campus: `account`, `course`, `course_module` or `scope`. A `uuid` may refer to another table of the plugin.
+A column is `uuid`, `text`, `integer`, `decimal`, `boolean`, `date`, `timestamp`, `json`, or a reference to the campus: `account`, `course`, `course_module` or `scope`. A `uuid` may refer to another table of the plugin. A column of type `account` is personal data: when a person is erased, a row that needs it is deleted, and one where it is optional only loses it.
+
+## Package
+
+A `.kplugin` is a zip with these files and no others:
+
+| File | Content |
+| --- | --- |
+| `kampus-plugin.toml` | the manifest |
+| `component.wasm` | the component |
+| `strings/<language>.json` | its texts, each key started by its name in the campus; `en` is needed and holds `<type>_<name>.name` |
+| `icons/<name>.svg` | icons of paths in one colour, of which only the shapes are kept; `plugin` is the icon of the plugin |
+| `signature.toml` | the public key of the publisher and the ed25519 signature |
+
+What is signed is a list with the name and the SHA-256 of every other file, so nothing is added, changed or taken out. A package has 11 MiB at most, 200 files, and 14 MiB once expanded. How it gets to a campus is in [DEC-097](../../05-quality/decisions/DEC-097-life-of-an-installed-plugin.md).
 
 ## Limits
 

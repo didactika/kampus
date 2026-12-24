@@ -51,7 +51,7 @@ pub mod settings;
 
 use kampus_access::Access;
 use kampus_db::Database;
-use kampus_module::{Module, RuleActionDeclaration};
+use kampus_module::{Modules, RuleActionDeclaration};
 
 pub use model::layout::{
     AvailableWidget, Layout, Menu, MenuItem, PageGrid, Placement, Resize, RowHeight, Size, SizeBand,
@@ -87,8 +87,8 @@ pub struct Customise {
     db: Database,
     /// Access, for the scope tree and the checks.
     access: Access,
-    /// The modules of the build, for the actions of rules.
-    modules: &'static [&'static Module],
+    /// The modules of the campus, for the actions of rules.
+    modules: Modules,
     /// Files, for the logo and the mark of a scope; without it there are none.
     files: Option<kampus_files::Files>,
     /// Who owns the scopes of people, for their personal pages.
@@ -104,7 +104,7 @@ impl Customise {
         Self {
             db,
             access,
-            modules: &[],
+            modules: Modules::default(),
             files: None,
             owners: std::sync::Arc::new(NoOwners),
             audiences: std::sync::Arc::new(NoAudiences),
@@ -113,8 +113,11 @@ impl Customise {
 
     /// The customisation with the modules of the build, whose actions rules run.
     #[must_use]
-    pub fn with_modules(self, modules: &'static [&'static Module]) -> Self {
-        Self { modules, ..self }
+    pub fn with_modules(self, modules: impl Into<Modules>) -> Self {
+        Self {
+            modules: modules.into(),
+            ..self
+        }
     }
 
     /// The customisation that keeps the logo and the mark of scopes as files.

@@ -52,6 +52,8 @@ pub type JobFuture<'j> = Pin<Box<dyn Future<Output = Result<()>> + Send + 'j>>;
 pub struct JobRun<'j> {
     /// The job, for its progress and cancellation.
     pub job: uuid::Uuid,
+    /// Its type, for a handler that runs several.
+    pub code: &'j str,
     /// Its payload, which holds identifiers, never copies of personal data.
     pub payload: &'j Value,
     /// The services of the process.

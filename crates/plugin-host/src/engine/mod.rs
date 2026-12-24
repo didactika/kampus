@@ -104,6 +104,10 @@ impl Default for Options {
 pub struct Call {
     /// The account signed in; none for a visitor, a job or an event.
     pub account: Option<Uuid>,
+    /// The view as a role the account reads through; what they may see is then what that role sees.
+    pub viewing: Option<Uuid>,
+    /// The campus of the request; none for a job or an event.
+    pub campus: Option<Uuid>,
     /// The scope the call is about.
     pub scope: Option<Uuid>,
     /// Their language.
@@ -114,6 +118,8 @@ pub struct Call {
     pub now: OffsetDateTime,
     /// The request.
     pub request_id: String,
+    /// The event the plugin learns of, so that what it publishes in turn follows from it.
+    pub cause: Option<Arc<kampus_module::Event>>,
 }
 
 /// Why a call that failed did.

@@ -52,6 +52,7 @@ use kampus_db::Database;
 pub use model::{Attempt, Job, JobId, JobState, JobType, Schedule, ScheduleId};
 pub use module::MODULE;
 pub use service::runtime::{Scheduler, Worker};
+pub use service::schedule::is_rule;
 
 /// The task queue.
 #[derive(Debug, Clone)]

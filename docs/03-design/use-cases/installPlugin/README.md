@@ -19,8 +19,12 @@ Analysis: [README](../../../02-analysis/use-cases/installPlugin/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| Plugin installer | service | `crates/plugins/src/service/install.rs` |
-| `/api/v1/plugins/plugins` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
+| Taking a package | service | `crates/plugins/src/service/upload.rs` |
+| Granting it | service | `crates/plugins/src/service/grant.rs` |
+| Its tables | service | `crates/plugins/src/service/migrate.rs` |
+| Trusted publishers | service | `crates/plugins/src/service/publisher.rs` |
+| The plugins of a process | service | `crates/plugins/src/service/load.rs` |
+| `/api/v1/plugins/packages`, `/api/v1/plugins/installations/{component}/grant` | API endpoints | `docs/03-design/api/plugins.openapi.yaml` |
 
 ## Sequence
 
@@ -30,5 +34,5 @@ Analysis: [README](../../../02-analysis/use-cases/installPlugin/README.md)
 
 | Table or entity | Operation |
 | --- | --- |
-| plugins.plugin, plugins.version, plugins.grant, plugins.installation, plugins.migration | insert, update |
+| plugins.publisher, plugins.plugin, plugins.version, plugins.package, plugins.grant, plugins.migration | insert, update |
 | the plugin's own schema | create |

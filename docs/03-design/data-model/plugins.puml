@@ -5,69 +5,74 @@ hide circle
 skinparam linetype ortho
 title Schema plugins (PostgreSQL)
 
-entity plugin_type {
-  code
-  world
-  sdk_version
+entity publisher {
+  id <<PK>>
+  name
+  key
+  added_at
 }
 entity plugin {
   id <<PK>>
-  type_code <<FK>>
-  name
+  component
+  type
   publisher
+  signed
   state
+  reason
+  revision
+  installed_at
+  changed_at
 }
 entity version {
   id <<PK>>
   plugin_id <<FK>>
+  state
   version
-  sdk_range
+  publisher
+  key
   digest
-  signature
   manifest
-  file_id <<FK>>
+  texts
+  icons
+  follows
+  greeted
   uploaded_at
 }
-entity capability {
-  code
-  interface
-  risk
+entity package {
+  version_id <<PK, FK>>
+  component
+  digest
 }
 entity grant {
-  version_id <<FK>>
-  capability_code <<FK>>
-  granted_by <<FK>>
+  version_id <<PK, FK>>
+  capability <<PK>>
   granted_at
 }
-entity installation {
-  plugin_id <<FK>>
-  version_id <<FK>>
-  enabled
-  schema_version
-  installed_at
-  version
-}
 entity migration {
-  version_id <<FK>>
-  sequence
+  plugin_id <<PK, FK>>
+  sequence <<PK>>
+  name
   checksum
   applied_at
 }
 entity failure {
   id <<PK>>
   plugin_id <<FK>>
-  interface
+  version
+  during
   kind
   detail
   at
 }
-
-plugin }o--|| plugin_type
-version }o--|| plugin
-grant }o--|| version
-grant }o--|| capability
-installation }o--|| plugin
-installation }o--|| version
-migration }o--|| version
-failure }o--|| plugin
+entity file {
+  file_id <<PK, FK>>
+  plugin_id <<FK>>
+  scope_id <<FK>>
+}
+plugin ||--o{ version
+version ||--|| package
+version ||--o{ grant
+plugin ||--o{ migration
+plugin ||--o{ failure
+plugin ||--o{ file
 @enduml
