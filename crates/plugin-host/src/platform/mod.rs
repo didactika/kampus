@@ -113,7 +113,8 @@ pub trait Platform: Send + Sync {
     /// The value of a setting the plugin declares, in the scope of the call.
     async fn setting(&self, origin: &Origin, name: &str) -> Result<Value>;
 
-    /// A text of the plugin in the language of the call, with its values in it; the key when there is none.
+    /// A text of the plugin in the language of the call, by its key without the name of the plugin, with its values in
+    /// it; the key when there is none.
     async fn text(&self, origin: &Origin, key: &str, values: &BTreeMap<String, String>) -> String;
 
     /// A word of the campus, as the scope of the call names it.

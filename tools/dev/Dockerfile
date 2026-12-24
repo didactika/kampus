@@ -46,6 +46,6 @@ RUN curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/${
     && curl -fsSL "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT}/cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT}.tgz" \
     | tar -xz --strip-components=1 -C /usr/local/bin "cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT}/cargo-audit"
 
-RUN rustup component add rustfmt clippy
+RUN rustup component add rustfmt clippy && rustup target add wasm32-unknown-unknown
 
 WORKDIR /work

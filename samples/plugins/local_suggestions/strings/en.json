@@ -1,0 +1,14 @@
+{
+  "local_suggestions.name": "Suggestions",
+  "local_suggestions.about": "Anyone leaves a suggestion for whoever runs the campus",
+  "local_suggestions.setting.welcome": "Text over the form",
+  "local_suggestions.read.permission": "Read the suggestions",
+  "local_suggestions.suggestion_left.event": "A suggestion was left",
+  "local_suggestions.page.index": "Leave a suggestion",
+  "local_suggestions.page.all": "Suggestions received",
+  "local_suggestions.suggestion": "Your suggestion",
+  "local_suggestions.leave": "Send",
+  "local_suggestions.thanks": "Thank you. Your suggestion was sent.",
+  "local_suggestions.somebody": "Deleted account",
+  "local_suggestions.none": "There are no suggestions yet."
+}

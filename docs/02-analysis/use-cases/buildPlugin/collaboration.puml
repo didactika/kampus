@@ -5,12 +5,12 @@ skinparam linetype polyline
 top to bottom direction
 
 class "Plugin developer" as user <<actor>>
-class "buildPluginScreen" as screen <<boundary>>
-class "buildPluginController" as controller <<control>>
-class "Entity" as entity <<entity>>
+class "Command line" as screen <<boundary>>
+class "Kit" as controller <<control>>
+class "Plugin version" as entity <<entity>>
 
-user --> screen : 1: acts
+user --> screen : 1: starts, tests and packs
 screen --> controller : 2: requests
-controller --> entity : 3: reads and updates
+controller --> entity : 3: runs it, checks it and signs it
 
 @enduml

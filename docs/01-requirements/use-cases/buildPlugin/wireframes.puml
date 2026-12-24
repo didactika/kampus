@@ -1,20 +1,15 @@
 @startsalt
 {+
-  {* Kampus | plugins | Search | Help | Account }
-  ==
-  Home > plugins > kampus plugin commands
+  {/ <b>Terminal }
+  $ kampus plugin new widget reminders
+  widget_reminders is ready. Try "kampus plugin test widget_reminders".
   --
-  <b>Build and package a plugin
-  Write a plugin of a type, test it against the host and publish a signed…
+  $ kampus plugin test
+  The tests pass.
   --
-  {
-    1. Scaffolds a plugin of a type | [ Scaffold ]
-    2. Implements and tests it | [ Implement ]
-    3. Packs it | [ Pack ]
-  }
-  --
-  <&warning> The plugin calls an interface it …: The call fails in the harness, as in pr…
-  --
-  [ Pack ] | [ Cancel ] | [ ? Help ]
+  $ kampus plugin pack ~--key ../publisher.key
+  widget_reminders 0.1.0 of org.example, signed
+  - storage (low risk): Keeps the reminders of each person.
+  widget_reminders-0.1.0.kplugin (61 KiB)
 }
 @endsalt
