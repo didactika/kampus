@@ -207,6 +207,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- Web client: the groups of the participants of a course fit a narrow window in every language: their buttons go one under another where there is no room.
 - An upgrade during which the clock of the database was set back, as after a machine wakes up, failed once its steps were done (`upgrade_run_finished_at_started_at_check`).
 - Web client: a wrong second factor ended the sign-in while the form kept asking for the code, so the right one failed too. The sign-in now starts again and says so.
 - Access: grants given or taken in bulk, as enrolling many people does, were neither told nor audited.

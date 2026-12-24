@@ -91,7 +91,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
 
   return (
     <Stack spacing={2.5}>
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
         <Button variant="filled" icon="group_add" onClick={() => setCreating("group")}>
           {t("participants.groups.add")}
         </Button>
@@ -151,7 +151,7 @@ export function GroupsTab({ course, groups, sets, people: served }: { readonly c
                     ))}
                     {group.members.length ? null : <Typography variant="body2" color="text.secondary">{t("participants.groups.empty")}</Typography>}
                   </Stack>
-                  <Stack direction="row" spacing={1}>
+                  <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
                     <Button variant="tonal" size="small" icon="person_add" aria-label={t("participants.groups.add.to", { name: group.name })} onClick={() => setAdding(group.id)}>
                       {t("participants.groups.add.people")}
                     </Button>
