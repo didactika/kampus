@@ -38,14 +38,17 @@
 
 use std::collections::BTreeMap;
 
-use kampus_activities::{Activities, Module as CourseModule, ModuleFields, ModuleId};
+use kampus_access::{Actor, PrincipalId};
+use kampus_activities::{Activities, ContentPlace, Module as CourseModule, ModuleFields, ModuleId};
 use kampus_activity::rows::{Follows, Holds, Instance, KeptColumn, KeptRows, KeptTable};
 use kampus_activity::{
-    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Identities, ValueKind, feature,
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, Identities, PeopleHooks,
+    ValueKind, feature,
 };
 use kampus_courses::{Place, Visibility};
 use kampus_db::Step;
 use kampus_db::schema::{Change, Column, ColumnDefault, ForeignKey, OnDelete, Table, Type};
+use kampus_files::{FileId, Files};
 use kampus_module::Module;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -181,7 +184,7 @@ const KEPT: KeptRows = KeptRows {
             people: false,
             columns: &[
                 KeptColumn::of("card_id", Holds::Row("card")),
-                KeptColumn::value("text"),
+                KeptColumn::of("text", Holds::Content("hint")),
             ],
         },
         KeptTable {
@@ -248,6 +251,10 @@ static BOARDS: Module = Module {
             deleted: Some(|change| KEPT.deleted(change)),
             export: Some(|export| KEPT.export(export)),
             import: Some(|import| KEPT.import(import)),
+            people: Some(PeopleHooks {
+                export: |export| KEPT.export_people(export),
+                import: |import| KEPT.import_people(import),
+            }),
             ..CourseModuleHooks::NONE
         },
         ..ActivityTypeDeclaration::EMPTY
@@ -353,6 +360,37 @@ impl Stage {
         .await
     }
 
+    /// Takes out what people did in the board and brings it into another, part by part; says how many parts of the
+    /// plugin there were.
+    async fn bring_people(&self, into: ModuleId, identities: &mut Identities) -> usize {
+        let (admin, context) = (&self.site.administrator, &self.site.context);
+        let mut after = None;
+        let mut parts = 0;
+        loop {
+            let part = self
+                .activities
+                .export_people(admin, self.module.id, after.as_ref(), context)
+                .await
+                .unwrap();
+            parts += usize::from(part.keeper == NAME);
+            let written = serde_json::to_string(&part).unwrap();
+            self.activities
+                .import_people(
+                    admin,
+                    into,
+                    &serde_json::from_str(&written).unwrap(),
+                    identities,
+                    context,
+                )
+                .await
+                .unwrap();
+            after = part.next;
+            if after.is_none() {
+                return parts;
+            }
+        }
+    }
+
     /// Ends.
     async fn drop(self) {
         self.site.drop().await;
@@ -441,7 +479,7 @@ async fn an_export_brings_what_people_did_only_with_the_people() {
     for (people, came, votes) in [(false, true, 0), (true, true, 1), (true, false, 0)] {
         let exported = s
             .activities
-            .export_module(&s.site.administrator, s.module.id, people, &s.site.context)
+            .export_module(&s.site.administrator, s.module.id, &s.site.context)
             .await
             .unwrap();
         let written = serde_json::to_string(&exported).unwrap();
@@ -460,6 +498,9 @@ async fn an_export_brings_what_people_did_only_with_the_people() {
             )
             .await
             .unwrap();
+        if people {
+            s.bring_people(brought.id, &mut identities).await;
+        }
         assert_eq!(
             s.board(brought.id).await,
             prepared(votes),
@@ -468,5 +509,110 @@ async fn an_export_brings_what_people_did_only_with_the_people() {
         let course = format!("select course_id from @board where module_id = '{}'", brought.id);
         assert_eq!(s.asked(&course).await, json!([{ "course_id": away.id }]));
     }
+    s.drop().await;
+}
+
+#[tokio::test]
+async fn what_many_people_did_goes_in_several_parts() {
+    let s = stage().await;
+    let voter = s.site.person("ana").await;
+    s.prepare(voter.id).await;
+    s.run(&format!(
+        "insert into @vote (id, card_id, account_id)
+            select gen_random_uuid(), card_id, '{}' from @vote, generate_series(1, 4100)",
+        voter.id
+    ))
+    .await;
+    let admin = &s.site.administrator;
+    let exported = s
+        .activities
+        .export_module(admin, s.module.id, &s.site.context)
+        .await
+        .unwrap();
+    let mut identities = Identities::default();
+    identities.insert(Identities::ACCOUNT, voter.id, voter.id);
+    let place = (s.course.section.parse().unwrap(), Place::Last);
+    let brought = s
+        .activities
+        .import_module(admin, place, &exported, &mut identities, &s.site.context)
+        .await
+        .unwrap();
+    assert_eq!(s.bring_people(brought.id, &mut identities).await, 3);
+    assert_eq!(s.board(brought.id).await, prepared(4101));
+    s.drop().await;
+}
+
+#[tokio::test]
+async fn the_texts_of_the_rows_go_with_files_of_their_own() {
+    let s = stage().await;
+    let reader = s.site.person("ana").await;
+    s.prepare(reader.id).await;
+    s.site.enrol(&s.course, "learner", &[&reader]).await;
+    let (admin, context) = (&s.site.administrator, &s.site.context);
+    let picture = s
+        .site
+        .upload(&s.site.admin, "activities.content", &s.course.scope, "map.txt", b"a map")
+        .await;
+    let hint = s.asked("select id from @hint").await[0]["id"].as_str().unwrap().to_owned();
+    let mut tx = s.site.db.begin().await.unwrap();
+    let place = ContentPlace {
+        module: s.module.id,
+        place: &format!("hint:{hint}"),
+    };
+    let text = format!("<p>Look at this</p><img src=\"kampus-file:{picture}\">");
+    let text = s
+        .activities
+        .keep_content_in(&mut tx, place, &text, admin, context)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    s.run(&format!("update @hint set text = '{text}' where id = '{hint}'")).await;
+
+    let files = context.service::<Files>().unwrap();
+    let place = (s.course.section.parse().unwrap(), Place::Last);
+    let copy = s
+        .activities
+        .copy_module(admin, s.module.id, place.0, place.1, context)
+        .await
+        .unwrap();
+    let exported = s.activities.export_module(admin, s.module.id, context).await.unwrap();
+    let mut identities = Identities::default();
+    let mut tx = s.site.db.begin().await.unwrap();
+    for file in &exported.files {
+        let scope = s.course.scope.parse().unwrap();
+        let brought = files
+            .duplicate_in(&mut tx, FileId::from_uuid(file.id), scope)
+            .await
+            .unwrap();
+        identities.insert(Identities::FILE, file.id, brought.id.as_uuid());
+    }
+    tx.commit().await.unwrap();
+    let brought = s
+        .activities
+        .import_module(admin, place, &exported, &mut identities, context)
+        .await
+        .unwrap();
+    let mut named = vec![picture.parse::<Uuid>().unwrap()];
+    for module in [copy.id, brought.id] {
+        let kept = s
+            .asked(&format!(
+                "select h.text from @hint h join @card c on c.id = h.card_id join @board b on b.id = c.board_id
+                 where b.module_id = '{module}'"
+            ))
+            .await;
+        let kept = kampus_common::text::content::files(kept[0]["text"].as_str().unwrap());
+        assert_eq!(kept.len(), 1);
+        named.extend(kept);
+    }
+    let learner = Actor::Principal(PrincipalId::from_uuid(reader.id));
+    for file in &named {
+        files
+            .file(&learner, FileId::from_uuid(*file), context)
+            .await
+            .unwrap();
+    }
+    named.sort_unstable();
+    named.dedup();
+    assert_eq!(named.len(), 3, "each has a file of its own");
     s.drop().await;
 }

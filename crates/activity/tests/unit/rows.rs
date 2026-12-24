@@ -113,13 +113,13 @@ fn of(rows: &Rows, table: &str, at: usize, column: &str) -> Option<Uuid> {
 
 #[test]
 fn a_copy_in_the_same_course_names_what_the_first_one_named() {
-    let place = Place {
+    let mut place = Place {
         module: id(11),
         course: id(20),
         actor: Some(id(32)),
         from: Origin::Here(id(10), id(20)),
     };
-    let rows = renew(&KEPT, board(), &place);
+    let rows = renew(&KEPT, board(), &mut place);
     assert_ne!(of(&rows, "board", 0, "id"), Some(id(1)));
     assert_eq!(of(&rows, "board", 0, "module_id"), Some(id(11)));
     assert_eq!(of(&rows, "board", 0, "written_by"), Some(id(30)));
@@ -133,13 +133,13 @@ fn a_copy_in_the_same_course_names_what_the_first_one_named() {
 
 #[test]
 fn a_copy_in_another_course_forgets_the_groups_of_the_first_one() {
-    let place = Place {
+    let mut place = Place {
         module: id(11),
         course: id(21),
         actor: None,
         from: Origin::Here(id(10), id(20)),
     };
-    let rows = renew(&KEPT, board(), &place);
+    let rows = renew(&KEPT, board(), &mut place);
     assert_eq!(of(&rows, "board", 0, "course_id"), Some(id(21)));
     assert_eq!(rows["card"][1]["group_id"], Value::Null);
 }
@@ -148,13 +148,13 @@ fn a_copy_in_another_course_forgets_the_groups_of_the_first_one() {
 fn what_comes_from_an_export_is_who_and_what_it_is_here_and_without_them_it_is_left_out() {
     let mut identities = Identities::default();
     identities.insert(Identities::ACCOUNT, id(31), id(131));
-    let place = Place {
+    let mut place = Place {
         module: id(11),
         course: id(21),
         actor: Some(id(32)),
-        from: Origin::Export(&identities),
+        from: Origin::Export(&mut identities),
     };
-    let rows = renew(&KEPT, board(), &place);
+    let rows = renew(&KEPT, board(), &mut place);
     assert_eq!(
         of(&rows, "board", 0, "written_by"),
         Some(id(32)),
@@ -176,13 +176,13 @@ fn what_no_table_keeps_and_what_has_no_identifier_are_not_brought() {
     let mut rows = board();
     rows.insert("elsewhere".to_owned(), Vec::new());
     rows.get_mut("card").unwrap()[0].remove("id");
-    let place = Place {
+    let mut place = Place {
         module: id(11),
         course: id(20),
         actor: None,
         from: Origin::Here(id(10), id(20)),
     };
-    let rows = renew(&KEPT, rows, &place);
+    let rows = renew(&KEPT, rows, &mut place);
     assert!(!rows.contains_key("elsewhere"));
     assert_eq!(rows["card"].len(), 1);
     assert_eq!(rows["opinion"].len(), 1, "it had nothing to be about");
@@ -211,13 +211,13 @@ fn a_file_is_the_one_that_came_and_what_had_one_that_did_not_come_is_left_out() 
     ] });
     let mut identities = Identities::default();
     identities.insert(Identities::FILE, id(60), id(160));
-    let place = Place {
+    let mut place = Place {
         module: id(11),
         course: id(21),
         actor: None,
-        from: Origin::Export(&identities),
+        from: Origin::Export(&mut identities),
     };
-    let rows = renew(&SHELF, serde_json::from_value(rows).unwrap(), &place);
+    let rows = renew(&SHELF, serde_json::from_value(rows).unwrap(), &mut place);
     assert_eq!(rows["book"].len(), 2);
     assert_eq!(of(&rows, "book", 0, "file_id"), Some(id(160)));
     assert_eq!(rows["book"][0]["cover_id"], Value::Null);
@@ -226,4 +226,27 @@ fn a_file_is_the_one_that_came_and_what_had_one_that_did_not_come_is_left_out() 
         Value::Null,
         "one that never had a file stays"
     );
+}
+
+#[test]
+fn what_people_did_names_the_rows_of_a_part_that_was_brought_before() {
+    let mut identities = Identities::default();
+    identities.insert(Identities::ACCOUNT, id(30), id(30));
+    let mut prepared = board();
+    let opinions = prepared.remove("opinion").unwrap();
+    prepared.remove("reply");
+    let mut bring = |rows: Rows| {
+        let mut place = Place {
+            module: id(11),
+            course: id(21),
+            actor: None,
+            from: Origin::Export(&mut identities),
+        };
+        renew(&KEPT, rows, &mut place)
+    };
+    prepared.get_mut("board").unwrap()[0].insert("written_by".to_owned(), json!(id(30)));
+    let prepared = bring(prepared);
+    let brought = bring(Rows::from([("opinion".to_owned(), opinions)]));
+    assert_eq!(brought["opinion"].len(), 1, "somebody did not come");
+    assert_eq!(of(&brought, "opinion", 0, "card_id"), of(&prepared, "card", 0, "id"));
 }
