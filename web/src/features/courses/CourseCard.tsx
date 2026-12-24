@@ -181,7 +181,7 @@ export function CourseRow({ course, card, progress, actions }: CourseCardProps) 
   const row = (
     <CardActionArea component={Link} href={`/courses/${course.id}`} sx={{ display: "flex", alignItems: "center", gap: 2, p: 1.5, borderRadius: "var(--k-shape-borderRadius)", minInlineSize: 0 }}>
       <Box sx={{ inlineSize: 72, flex: "none", borderRadius: "var(--k-shape-borderRadius)", overflow: "hidden" }}>
-        <CoverArt seed={course.id} height={56} />
+        <CoverArt seed={course.id} icon={icon} height={56} />
       </Box>
       <Box sx={{ flex: 1, minInlineSize: 0 }}>
         <Typography variant="subtitle1" noWrap>
@@ -197,9 +197,6 @@ export function CourseRow({ course, card, progress, actions }: CourseCardProps) 
       </Box>
       {progress ? <Box sx={{ display: { xs: "none", md: "block" }, inlineSize: 240, flex: "none" }}>{progress}</Box> : null}
       <State course={course} />
-      <Box sx={{ color: "text.secondary", display: { xs: actions ? "none" : "flex", sm: "flex" } }}>
-        <Icon name={icon} />
-      </Box>
     </CardActionArea>
   );
   return actions ? (

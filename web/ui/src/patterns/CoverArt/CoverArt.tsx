@@ -64,6 +64,9 @@ function hash(text: string): number {
   return value >>> 0;
 }
 
+/** The height under which a cover is small, with a smaller icon in its middle. */
+const SMALL = 72;
+
 /** The props of `CoverArt`. */
 export interface CoverArtProps {
   /** What chooses the colours and composition, such as the id of the item. */
@@ -99,18 +102,15 @@ export function CoverArt({ seed, icon, height = 120, children }: CoverArtProps) 
         <Box
           sx={{
             position: "absolute",
-            insetInlineStart: 16,
-            insetBlockEnd: 16,
             display: "grid",
             placeItems: "center",
-            inlineSize: 48,
-            blockSize: 48,
-            borderRadius: "var(--k-shape-large)",
             bgcolor: "background.paper",
-            boxShadow: 2,
+            ...(height < SMALL
+              ? { inset: 0, m: "auto", inlineSize: 32, blockSize: 32, borderRadius: "var(--k-shape-borderRadius)", boxShadow: 1 }
+              : { insetInlineStart: 16, insetBlockEnd: 16, inlineSize: 48, blockSize: 48, borderRadius: "var(--k-shape-large)", boxShadow: 2 }),
           }}
         >
-          <Icon name={icon} />
+          <Icon name={icon} {...(height < SMALL ? { size: "small" as const } : {})} />
         </Box>
       ) : null}
       {children ? <Box sx={{ position: "absolute", insetInlineEnd: 12, insetBlockStart: 12, display: "flex", gap: 0.75 }}>{children}</Box> : null}
