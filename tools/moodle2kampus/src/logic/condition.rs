@@ -352,6 +352,9 @@ fn contrary(e: &Expr, test: Test) -> Done<Test> {
 /// Why a condition cannot be read.
 const NOT_KNOWN: &str = "it is not known whether something may not be there";
 
+/// Why a question with one answer cannot be read: somebody asked it because there was another one.
+const ALWAYS: &str = "it asks whether something is there that always is now";
+
 /// Why a comparison with nothing cannot be read.
 const NOT_WHICH: &str = "it tells nothing, no and zero apart, and what this had is not known";
 
@@ -526,8 +529,8 @@ impl Body<'_, '_> {
         }
         match (seen.absent, &value.ty) {
             (Absent::Several | Absent::Unsaid, _) => stop(looked, NOT_WHICH),
-            (absent, _) if absent != nothing => Ok(Test::sure(true)),
-            (_, Ty::Null) => Ok(Test::sure(false)),
+            (absent, Ty::Null) => Ok(Test::sure(absent != nothing)),
+            (absent, _) if absent != nothing => stop(looked, ALWAYS),
             (_, Ty::Opt(inner)) if !inner.is_open() => Ok(self.there(looked, value, inner)),
             _ => stop(looked, NOT_KNOWN),
         }
@@ -623,7 +626,7 @@ impl Body<'_, '_> {
             Ty::List(_) => is(format!("!{text}.is_empty()"), format!("{text}.is_empty()")),
             Ty::Uuid | Ty::Instant if seen.absent != Absent::Never => stop(e, NOT_KNOWN),
             Ty::Uuid | Ty::Instant | Ty::Scope | Ty::Course | Ty::Row(_) | Ty::Object(..) | Ty::Key => {
-                Ok(Test::sure(true))
+                stop(e, ALWAYS)
             }
             Ty::Null => Ok(Test::sure(false)),
             Ty::Nothing | Ty::Json | Ty::Unknown => {

@@ -48,6 +48,7 @@ mod data;
 mod expr;
 mod filter;
 mod known;
+mod names;
 mod objects;
 mod out;
 mod taken;
@@ -62,7 +63,7 @@ use crate::equivalence::Table as Equivalences;
 use crate::model::{
     Caller, ColumnKind, Emptied, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
 };
-use crate::php::{Block, ClassDecl, Expr, ExprKind, Function, Resolver, Value};
+use crate::php::{Block, ClassDecl, Expr, ExprKind, Function, Value};
 use body::{Body, Held};
 use out::{Out, Writing};
 use taken::Parameter;
@@ -180,6 +181,8 @@ struct Run {
     out: Vec<Out>,
     /// Whether each variable changes.
     changes: Vec<bool>,
+    /// Whether nobody could tell what each variable holds, because nothing was put in it.
+    open: Vec<bool>,
     /// Where it stops and why.
     stop: Option<(usize, body::Stop)>,
     /// How many statements there were before each one of the plugin.
@@ -239,12 +242,9 @@ impl<'m> Program<'m> {
         let mut classes = BTreeMap::new();
         let mut functions: BTreeMap<&str, &Function> = BTreeMap::new();
         for file in parsed.php.values() {
-            let mut resolver = Resolver::default();
-            resolver.follow(&file.statements);
-            for (name, value) in &resolver.constants {
-                let value = known(value);
+            for (name, value) in names::constants(file) {
                 constants
-                    .entry(name.clone())
+                    .entry(name)
                     .and_modify(|before| {
                         if *before != value {
                             *before = None;
@@ -860,6 +860,7 @@ impl<'m> Program<'m> {
         out::answers(&body.out, &mut answers);
         Run {
             changes: body.types.iter().map(|slot| slot.changes).collect(),
+            open: body.types.iter().map(|slot| slot.ty.is_open()).collect(),
             out: body.out,
             stop,
             marks,
@@ -889,7 +890,9 @@ impl<'m> Program<'m> {
         let mut run = self.run(own, &frame);
         let mut answers = frame.wanted.clone();
         if run.stop.is_none() && answers.is_none() {
-            match answered(&run.answers, said.as_ref()) {
+            match answered(&run.answers, said.as_ref()).and_then(|ty| {
+                taken::declared(function, &run.answers).map_or(Ok(ty), |why| Err(why.to_owned()))
+            }) {
                 Ok(ty) => {
                     frame.wanted = Some(ty.clone());
                     run = self.run(own, &frame);
@@ -978,6 +981,7 @@ impl<'m> Program<'m> {
         let fails = out::fails(&out);
         let writing = Writing {
             changes: &run.changes,
+            open: &run.open,
             answers,
             fails,
         };
@@ -1014,6 +1018,7 @@ impl<'m> Program<'m> {
         let Run {
             mut out,
             changes,
+            open,
             marks,
             errors,
             ..
@@ -1038,6 +1043,7 @@ impl<'m> Program<'m> {
         let varying = out::changing(&out, &changes);
         let writing = Writing {
             changes: &varying,
+            open: &open,
             answers,
             fails: true,
         };

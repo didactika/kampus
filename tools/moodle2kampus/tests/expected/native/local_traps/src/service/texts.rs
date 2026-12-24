@@ -23,12 +23,18 @@ use crate::Traps;
 
 impl Traps {
     /// Whether a text counts as true, which that of a zero does not.
+    ///
+    /// A draft of `local_traps\texts::counts` (line 28 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn counts(label: &str) -> bool {
         filled(label)
     }
 
     /// The text of a zero is taken for none.
+    ///
+    /// A draft of `local_traps\texts::or_none` (line 38 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn or_none(label: &str) -> String {
         if !filled(label) {
@@ -38,12 +44,18 @@ impl Traps {
     }
 
     /// A text against another one that is no number.
+    ///
+    /// A draft of `local_traps\texts::is_open` (line 51 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn is_open(label: &str) -> bool {
         label == "open"
     }
 
     /// A text against that of a number, with its type.
+    ///
+    /// A draft of `local_traps\texts::is_ten` (line 61 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn is_ten(label: &str) -> bool {
         label == "10"
@@ -84,6 +96,9 @@ impl Traps {
     }
 
     /// A text against an empty one, which that of a zero is not.
+    ///
+    /// A draft of `local_traps\texts::is_empty_text` (line 92 of `classes/texts.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn is_empty_text(label: &str) -> bool {
         label.is_empty()
@@ -138,24 +153,36 @@ impl Traps {
     }
 
     /// What is left of a division, with the sign of the number.
+    ///
+    /// A draft of `local_traps\texts::rest` (line 132 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn rest(weight: i64) -> i64 {
         weight % 3
     }
 
     /// A text without the blanks around it.
+    ///
+    /// A draft of `local_traps\texts::clean` (line 142 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn clean(label: &str) -> String {
         trimmed(label).to_owned()
     }
 
     /// A text in small letters, only those without accents.
+    ///
+    /// A draft of `local_traps\texts::small` (line 152 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn small(label: &str) -> String {
         label.to_ascii_lowercase()
     }
 
     /// In how many pieces a text is cut.
+    ///
+    /// A draft of `local_traps\texts::parts` (line 162 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn parts(label: &str) -> i64 {
         count(&label.split(',').map(ToOwned::to_owned).collect::<Vec<String>>())
@@ -178,6 +205,9 @@ impl Traps {
     }
 
     /// Each case with its end.
+    ///
+    /// A draft of `local_traps\texts::size_name` (line 192 of `classes/texts.php`): read one against the other before
+    /// it is used.
     #[must_use]
     pub fn size_name(weight: i64) -> String {
         if weight == 1 || weight == 2 {
@@ -190,6 +220,9 @@ impl Traps {
     }
 
     /// A label, ready for a page.
+    ///
+    /// A draft of `local_traps\texts::shown` (line 210 of `classes/texts.php`): read one against the other before it
+    /// is used.
     #[must_use]
     pub fn shown(label: &str) -> String {
         label.to_owned()

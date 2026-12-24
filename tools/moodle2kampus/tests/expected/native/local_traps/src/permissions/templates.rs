@@ -14,7 +14,25 @@
 
 //! The values the plugin gives in the role templates of a new campus.
 
-use kampus_module::RoleTemplateDeclaration;
+use kampus_module::{RoleTemplateDeclaration, Value};
+
+use super::SEE;
 
 /// The values of this plugin in the role templates.
-pub const TEMPLATES: &[RoleTemplateDeclaration] = &[];
+pub const TEMPLATES: &[RoleTemplateDeclaration] = &[
+    RoleTemplateDeclaration {
+        code: "platform_administrator",
+        version: 1,
+        values: &[(SEE, Value::Allow)],
+    },
+    RoleTemplateDeclaration {
+        code: "campus_administrator",
+        version: 1,
+        values: &[(SEE, Value::Allow)],
+    },
+    RoleTemplateDeclaration {
+        code: "non_editing_teacher",
+        version: 1,
+        values: &[(SEE, Value::Allow)],
+    },
+];

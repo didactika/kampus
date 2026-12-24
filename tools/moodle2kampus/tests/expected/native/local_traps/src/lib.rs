@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use kampus_access::Access;
 use kampus_common::Clock;
+use kampus_courses::Courses;
 use kampus_db::Database;
 
 pub use module::MODULE;
@@ -37,6 +38,8 @@ pub struct Traps {
     access: Access,
     /// Where the present comes from.
     clock: Arc<dyn Clock>,
+    /// Courses, for their scopes and who takes part.
+    courses: Courses,
 }
 
 impl std::fmt::Debug for Traps {
@@ -50,8 +53,13 @@ impl std::fmt::Debug for Traps {
 impl Traps {
     /// The service of an installation.
     #[must_use]
-    pub fn new(db: Database, access: Access, clock: Arc<dyn Clock>) -> Self {
-        Self { db, access, clock }
+    pub fn new(db: Database, access: Access, clock: Arc<dyn Clock>, courses: Courses) -> Self {
+        Self {
+            db,
+            access,
+            clock,
+            courses,
+        }
     }
 
     /// The quoted name of a table of this plugin.

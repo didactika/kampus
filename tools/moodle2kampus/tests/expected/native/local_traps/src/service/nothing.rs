@@ -26,6 +26,9 @@ use crate::{Traps, sql};
 impl Traps {
     /// A row that may be missing.
     ///
+    /// A draft of `local_traps\nothing::missing_step` (line 28 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -47,6 +50,9 @@ impl Traps {
 
     /// A value of a row that may be missing, which is no then.
     ///
+    /// A draft of `local_traps\nothing::missing_field` (line 43 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -67,24 +73,25 @@ impl Traps {
 
     /// Whether a date that is zero when there is none is set, which it always is.
     ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it asks whether something is there that always is now (line 61 of
+    /// `classes/nothing.php`).
+    ///
     /// # Errors
     ///
-    /// `not_found` (`local_traps.step_missing`) when it is not there.
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
     pub async fn is_set(&self, step_id: Uuid) -> Result<bool> {
-        sqlx::query_as::<_, StepRow>(sql(format!(
-            "select {} from {} where id = $1",
-            StepRow::COLUMNS,
-            self.table("step")
-        )))
-        .bind(step_id)
-        .fetch_optional(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?
-        .ok_or_else(|| Error::not_found("local_traps.step_missing"))?;
-        Ok(true)
+        let _ = step_id;
+        waiting("local_traps\\nothing::is_set").await
     }
 
     /// Whether a date that is zero when there is none is empty.
+    ///
+    /// A draft of `local_traps\nothing::is_empty` (line 70 of `classes/nothing.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -105,6 +112,9 @@ impl Traps {
 
     /// Whether a date that is nothing when there is none is nothing.
     ///
+    /// A draft of `local_traps\nothing::is_unseen` (line 82 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` (`local_traps.step_missing`) when it is not there.
@@ -123,6 +133,9 @@ impl Traps {
     }
 
     /// The first of two dates that is there, where zero is there.
+    ///
+    /// A draft of `local_traps\nothing::closed_or_seen` (line 94 of `classes/nothing.php`): read one against the
+    /// other before it is used.
     ///
     /// # Errors
     ///
@@ -143,6 +156,9 @@ impl Traps {
     }
 
     /// Nothing is not the same as zero.
+    ///
+    /// A draft of `local_traps\nothing::kind_of_limit` (line 107 of `classes/nothing.php`): read one against the
+    /// other before it is used.
     #[must_use]
     pub fn kind_of_limit(limit_value: Option<i64>) -> String {
         let Some(limit_value) = limit_value else {
@@ -155,6 +171,9 @@ impl Traps {
     }
 
     /// Whether a step is given, nothing being that all are.
+    ///
+    /// A draft of `local_traps\nothing::kind_of_next` (line 123 of `classes/nothing.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn kind_of_next(next_id: Option<Uuid>) -> String {
         if next_id.is_none() {
@@ -217,6 +236,9 @@ impl Traps {
 
     /// How many steps of a board were not closed before a moment: zero is before.
     ///
+    /// A draft of `local_traps\nothing::open_count` (line 173 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -233,6 +255,9 @@ impl Traps {
     }
 
     /// How many steps of a board have none after them.
+    ///
+    /// A draft of `local_traps\nothing::without_next` (line 185 of `classes/nothing.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -267,6 +292,9 @@ impl Traps {
 
     /// How many steps a board has, or all of them for no board.
     ///
+    /// A draft of `local_traps\nothing::count_for` (line 204 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -289,6 +317,9 @@ impl Traps {
 
     /// The same, where no board is something else.
     ///
+    /// A draft of `local_traps\nothing::count_unless` (line 215 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -308,6 +339,9 @@ impl Traps {
 
     /// Asks for no board.
     ///
+    /// A draft of `local_traps\nothing::count_none` (line 226 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -316,6 +350,9 @@ impl Traps {
     }
 
     /// How a step is done, which is one of several ways.
+    ///
+    /// A draft of `local_traps\nothing::mode_of` (line 233 of `classes/nothing.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -336,6 +373,9 @@ impl Traps {
 
     /// Whether a step is done the last way.
     ///
+    /// A draft of `local_traps\nothing::is_last_mode` (line 242 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` (`local_traps.step_missing`) when it is not there.
@@ -351,5 +391,133 @@ impl Traps {
         .map_err(kampus_db::classify)?
         .ok_or_else(|| Error::not_found("local_traps.step_missing"))?;
         Ok(step.mode == 2)
+    }
+
+    /// Gives a value to what somebody did not fill, in what a form gives and not in a row.
+    ///
+    /// It stops here because it asks whether something is there that always is now (line 254 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn filled_in(&self, step: &StepRow) -> Result<()> {
+        let _ = step;
+        waiting("local_traps\\nothing::filled_in").await
+    }
+
+    /// No, where the type makes it an empty text.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers `false`.
+    ///
+    /// It stops here because the type it declares makes another value of what it answers (line 262 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn no_label(&self) -> Result<Value> {
+        waiting("local_traps\\nothing::no_label").await
+    }
+
+    /// What a page says while it is asked for, which is not so in the rest.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - On a condition, answers what that gives.
+    /// - Answers what that gives.
+    ///
+    /// It stops here because what the constant `TRAPS_ALONE` holds depends on something (line 270 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn is_alone(&self) -> Result<String> {
+        waiting("local_traps\\nothing::is_alone").await
+    }
+
+    /// A constant that depends on something.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because what the constant `TRAPS_MOST` holds depends on something (line 280 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn most(&self) -> Result<Value> {
+        waiting("local_traps\\nothing::most").await
+    }
+
+    /// One that has its value whatever happens.
+    ///
+    /// A draft of `local_traps\nothing::least` (line 286 of `classes/nothing.php`): read one against the other before
+    /// it is used.
+    #[must_use]
+    pub fn least() -> i64 {
+        3
+    }
+
+    /// The name of a table, which is another one now.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives the name of a table, which is another one now (line 294 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn table_value(&self) -> Result<String> {
+        waiting("local_traps\\nothing::table").await
+    }
+
+    /// The names of some permissions.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers a list of 2 values.
+    ///
+    /// It stops here because it gives the name of a permission of the platform, which is another one now (line 301 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn permissions(&self) -> Result<Value> {
+        waiting("local_traps\\nothing::permissions").await
+    }
+
+    /// The name of a class.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives the name of a class, which is another thing now (line 308 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn event_name(&self) -> Result<String> {
+        waiting("local_traps\\nothing::event_name").await
+    }
+
+    /// The name of a permission of the plugin, which has a new one.
+    ///
+    /// A draft of `local_traps\nothing::permission` (line 314 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    #[must_use]
+    pub fn permission() -> String {
+        "local_traps.see".to_owned()
     }
 }

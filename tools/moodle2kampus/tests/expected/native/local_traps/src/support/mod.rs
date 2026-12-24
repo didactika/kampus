@@ -14,8 +14,10 @@
 
 //! What the functions of the plugin ask Kampus for.
 
-use kampus_access::{Actor, ScopeId};
+use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
+use kampus_courses::CourseId;
+use uuid::Uuid;
 
 use crate::Traps;
 
@@ -84,5 +86,38 @@ impl Traps {
     /// `unavailable` when the database fails.
     pub async fn may(&self, actor: &Actor, permission: &str, scope: ScopeId) -> Result<bool> {
         Ok(self.access.check(actor, permission, scope).await?.allowed)
+    }
+
+    /// The scope of a course.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course.
+    pub async fn course_scope(&self, course: Uuid) -> Result<ScopeId> {
+        Ok(self.courses.course(CourseId::from_uuid(course)).await?.scope)
+    }
+
+    /// Whether somebody takes part in a course.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn takes_part(&self, course: Uuid, account: Uuid) -> Result<bool> {
+        self.courses
+            .takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account))
+            .await
+    }
+
+    /// Fails unless somebody is let into the course of a scope.
+    ///
+    /// # Errors
+    ///
+    /// `permission_denied` for who is not.
+    pub async fn enter(&self, actor: &Actor, scope: ScopeId) -> Result<()> {
+        if self.courses.enters(actor, scope).await? {
+            Ok(())
+        } else {
+            Err(Error::permission_denied("local_traps.not_let_in"))
+        }
     }
 }

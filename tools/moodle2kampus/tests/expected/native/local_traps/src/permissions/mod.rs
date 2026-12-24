@@ -12,13 +12,21 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The permissions of the plugin: none, since it shows only what the reader may already see.
+//! The permissions of the plugin.
 
 pub mod templates;
 
-use kampus_module::PermissionDeclaration;
+use kampus_module::{PermissionDeclaration, PermissionKind, ScopeKind};
 
 pub use templates::TEMPLATES;
 
+/// See the boards.
+pub const SEE: &str = "local_traps.see";
+
 /// The permissions this plugin declares.
-pub const PERMISSIONS: &[PermissionDeclaration] = &[];
+pub const PERMISSIONS: &[PermissionDeclaration] = &[PermissionDeclaration {
+    code: SEE,
+    kind: PermissionKind::Read,
+    risks: &[],
+    lowest_kind: ScopeKind::Course,
+}];

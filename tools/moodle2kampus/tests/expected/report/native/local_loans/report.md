@@ -67,7 +67,7 @@ Converted on 2026-12-24 from `local_loans` 1.2.0 (2026050102) as a native plugin
 
 ## Functions
 
-Written means that the converter had a rule for each step, not that somebody checked it: read each written function against the one of the plugin before people use it.
+A written function is a draft: the converter had a rule for each step, and nobody checked it. Read each one against the one of the plugin before people use it; its documentation says where that is.
 
 | It was | It is | State |
 | --- | --- | --- |

@@ -671,6 +671,8 @@ fn connect(block: &mut Vec<Out>) {
 pub(super) struct Writing<'w> {
     /// Whether each variable changes.
     pub(super) changes: &'w [bool],
+    /// Whether each variable is still empty, so that Rust cannot tell its type.
+    pub(super) open: &'w [bool],
     /// What it answers.
     pub(super) answers: &'w Ty,
     /// Whether it may fail.
@@ -789,7 +791,15 @@ impl Writing<'_> {
     fn statement(&self, out: &Out, last: bool) -> String {
         match out {
             Out::Let { name, variable, code } if name == code && !self.is_changed(*variable) => String::new(),
-            Out::Let { name, variable, code } => format!("let {} = {code};\n", self.named(name, *variable)),
+            Out::Let { name, variable, code } => {
+                let open = self.open.get(*variable).copied().unwrap_or_default();
+                let code = match code.as_str() {
+                    "Vec::new()" if open => "Vec::<Value>::new()",
+                    "None" if open => "None::<Value>",
+                    code => code,
+                };
+                format!("let {} = {code};\n", self.named(name, *variable))
+            }
             Out::Do(code) => format!("{};\n", in_place(code).as_deref().unwrap_or(code)),
             Out::If { branches, otherwise } => {
                 self.choice(branches, otherwise.as_deref(), last && out.leaves())

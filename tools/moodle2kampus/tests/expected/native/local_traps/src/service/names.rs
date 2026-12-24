@@ -24,6 +24,9 @@ use crate::{Traps, sql};
 
 impl Traps {
     /// A parameter that is given another value, and on a condition the first one again.
+    ///
+    /// A draft of `local_traps\names::shadowed` (line 28 of `classes/names.php`): read one against the other before
+    /// it is used.
     #[must_use]
     pub fn shadowed(weight: i64) -> i64 {
         let kept_2 = weight;
@@ -35,6 +38,9 @@ impl Traps {
     }
 
     /// A variable each block names.
+    ///
+    /// A draft of `local_traps\names::one_of_three` (line 44 of `classes/names.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn one_of_three(first: bool, second: bool) -> i64 {
         if first {
@@ -47,6 +53,9 @@ impl Traps {
     }
 
     /// A variable that is nothing until a condition holds.
+    ///
+    /// A draft of `local_traps\names::found_or_not` (line 61 of `classes/names.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn found_or_not(weight: i64) -> i64 {
         let mut found = None;
@@ -60,6 +69,9 @@ impl Traps {
     }
 
     /// A parameter that a block inside another one gives a value.
+    ///
+    /// A draft of `local_traps\names::filled_inside` (line 79 of `classes/names.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn filled_inside(limit_value: Option<i64>, any_value: bool) -> i64 {
         let mut limit_value = limit_value;
@@ -70,6 +82,9 @@ impl Traps {
     }
 
     /// Two variables of which each block changes one.
+    ///
+    /// A draft of `local_traps\names::given_both` (line 94 of `classes/names.php`): read one against the other before
+    /// it is used.
     #[must_use]
     pub fn given_both(first: bool) -> i64 {
         let mut one = 1_i64;
@@ -159,12 +174,18 @@ impl Traps {
     }
 
     /// A record that is copied, which leaves the first one as it was.
+    ///
+    /// A draft of `local_traps\names::copied_list` (line 169 of `classes/names.php`): read one against the other
+    /// before it is used.
     #[must_use]
     pub fn copied_list(weight: i64) -> i64 {
         weight.saturating_add(50)
     }
 
     /// How many steps of a board weigh more than a limit, ten when nobody says it.
+    ///
+    /// A draft of `local_traps\names::heavier_than` (line 183 of `classes/names.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -182,6 +203,9 @@ impl Traps {
     }
 
     /// The same with the limit nobody says.
+    ///
+    /// A draft of `local_traps\names::heavy` (line 194 of `classes/names.php`): read one against the other before it
+    /// is used.
     ///
     /// # Errors
     ///

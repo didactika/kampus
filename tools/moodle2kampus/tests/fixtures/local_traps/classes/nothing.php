@@ -244,4 +244,74 @@ class nothing {
         $step = $DB->get_record('local_traps_step', ['id' => $stepid], '*', MUST_EXIST);
         return $step->mode == 2;
     }
+
+    /**
+     * Gives a value to what somebody did not fill, in what a form gives and not in a row.
+     *
+     * @param stdClass $step What a form gives.
+     */
+    public static function filled_in($step) {
+        if (!isset($step->label)) {
+            $step->label = 'none';
+        }
+    }
+
+    /**
+     * No, where the type makes it an empty text.
+     */
+    public static function no_label(): ?string {
+        return false;
+    }
+
+    /**
+     * What a page says while it is asked for, which is not so in the rest.
+     */
+    public static function is_alone(): string {
+        if (!TRAPS_ALONE) {
+            return 'with others';
+        }
+        return 'alone';
+    }
+
+    /**
+     * A constant that depends on something.
+     */
+    public static function most(): int {
+        return TRAPS_MOST;
+    }
+
+    /**
+     * One that has its value whatever happens.
+     */
+    public static function least(): int {
+        return TRAPS_LEAST;
+    }
+
+    /**
+     * The name of a table, which is another one now.
+     */
+    public static function table(): string {
+        return 'local_traps_step';
+    }
+
+    /**
+     * The names of some permissions.
+     */
+    public static function permissions(): array {
+        return ['moodle/course:view', 'local/traps:see'];
+    }
+
+    /**
+     * The name of a class.
+     */
+    public static function event_name(): string {
+        return '\\local_traps\\event\\step_done';
+    }
+
+    /**
+     * The name of a permission of the plugin, which has a new one.
+     */
+    public static function permission(): string {
+        return 'local/traps:see';
+    }
 }

@@ -29,6 +29,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// The things a course lends.
     ///
+    /// A draft of `local_loans\external\get_items::execute` (line 46 of `classes/external/get_items.php`): read one
+    /// against the other before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` for an unknown course; `permission_denied` for who is not let into the course; `permission_denied`
@@ -55,6 +58,9 @@ impl Loans {
     }
 
     /// Lends something to a person.
+    ///
+    /// A draft of `local_loans\external\lend::execute` (line 48 of `classes/external/lend.php`): read one against the
+    /// other before it is used.
     ///
     /// # Errors
     ///

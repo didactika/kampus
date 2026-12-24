@@ -26,6 +26,9 @@ use crate::{Traps, sql};
 impl Traps {
     /// The first of some rows nobody put in order.
     ///
+    /// A draft of `local_traps\rows::first_label` (line 28 of `classes/rows.php`): read one against the other before
+    /// it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -47,6 +50,9 @@ impl Traps {
     }
 
     /// The labels in the order they were closed, those that were not first.
+    ///
+    /// A draft of `local_traps\rows::by_closing` (line 44 of `classes/rows.php`): read one against the other before
+    /// it is used.
     ///
     /// # Errors
     ///
@@ -70,6 +76,9 @@ impl Traps {
 
     /// The same, from the last one.
     ///
+    /// A draft of `local_traps\rows::by_closing_down` (line 59 of `classes/rows.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -92,6 +101,9 @@ impl Traps {
 
     /// The only step of a board, which refuses several.
     ///
+    /// A draft of `local_traps\rows::only_step` (line 74 of `classes/rows.php`): read one against the other before it
+    /// is used.
+    ///
     /// # Errors
     ///
     /// `conflict` (`local_traps.several_rows`) when there are several; `not_found` (`local_traps.step_missing`) when
@@ -113,6 +125,9 @@ impl Traps {
     }
 
     /// Each step weighs one more.
+    ///
+    /// A draft of `local_traps\rows::heavier` (line 86 of `classes/rows.php`): read one against the other before it
+    /// is used.
     ///
     /// # Errors
     ///
@@ -145,6 +160,9 @@ impl Traps {
     }
 
     /// The steps of a board in another one; the same record in each turn.
+    ///
+    /// A draft of `local_traps\rows::copy_steps` (line 101 of `classes/rows.php`): read one against the other before
+    /// it is used.
     ///
     /// # Errors
     ///
@@ -196,6 +214,9 @@ impl Traps {
     }
 
     /// What a record had when it was made, and not when it is read.
+    ///
+    /// A draft of `local_traps\rows::before_adding` (line 138 of `classes/rows.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///

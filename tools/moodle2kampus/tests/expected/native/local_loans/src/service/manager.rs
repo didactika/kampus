@@ -27,6 +27,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// Something a course lends.
     ///
+    /// A draft of `local_loans\manager::get_item` (line 37 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` (`local_loans.item_missing`) when it is not there.
@@ -45,6 +48,9 @@ impl Loans {
 
     /// The things a course lends, by name.
     ///
+    /// A draft of `local_loans\manager::get_items` (line 48 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -61,6 +67,9 @@ impl Loans {
     }
 
     /// Adds something a course lends.
+    ///
+    /// A draft of `local_loans\manager::add_item` (line 62 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -86,6 +95,9 @@ impl Loans {
 
     /// Whether somebody still has something.
     ///
+    /// A draft of `local_loans\manager::has_loan` (line 84 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -103,6 +115,9 @@ impl Loans {
 
     /// How many loans something has had.
     ///
+    /// A draft of `local_loans\manager::count_loans` (line 95 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -118,6 +133,9 @@ impl Loans {
     }
 
     /// Notes that something came back.
+    ///
+    /// A draft of `local_loans\manager::take_back` (line 105 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -136,6 +154,9 @@ impl Loans {
     }
 
     /// Stops lending something, and forgets its loans.
+    ///
+    /// A draft of `local_loans\manager::delete_item` (line 115 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -160,6 +181,9 @@ impl Loans {
     }
 
     /// Whether whoever asks may lend the things of a course.
+    ///
+    /// A draft of `local_loans\manager::can_manage` (line 127 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -189,6 +213,9 @@ impl Loans {
     }
 
     /// The state of a loan at a moment.
+    ///
+    /// A draft of `local_loans\manager::state` (line 148 of `classes/manager.php`): read one against the other before
+    /// it is used.
     #[must_use]
     pub fn state(returned_at: Option<Timestamp>, due_at: Timestamp, now: Timestamp) -> String {
         if returned_at.is_some() {

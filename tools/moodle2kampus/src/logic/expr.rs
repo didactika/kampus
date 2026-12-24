@@ -370,13 +370,23 @@ impl Body<'_, '_> {
             if matches!(&fixed, Fixed::Text(text) if is_statement(text)) {
                 return stop(e, STATEMENT);
             }
-            return Ok(Code::fixed(fixed));
+            return match fixed {
+                Fixed::Text(text) => match self.program.renamed(text) {
+                    Ok(text) => Ok(Code::fixed(Fixed::Text(text))),
+                    Err(why) => stop(e, why),
+                },
+                fixed => Ok(Code::fixed(fixed)),
+            };
         }
         match &e.kind {
             ExprKind::Float(text) => decimal(e, text),
             ExprKind::Template(parts) => self.template(e, parts),
             ExprKind::Const(constant) => match SECONDS.iter().find(|(name, _)| name == constant) {
                 Some((_, seconds)) => Ok(Code::fixed(Fixed::Int(*seconds))),
+                None if self.program.constants.contains_key(constant) => stop(
+                    e,
+                    format!("what the constant `{constant}` holds depends on something"),
+                ),
                 None => stop(e, format!("it uses the constant `{constant}` of the platform")),
             },
             ExprKind::Binary(operator, left, right) => match operator.as_str() {

@@ -31,6 +31,11 @@ use crate::Traps;
 ///
 /// `internal` (`module.service_missing`) when a service it needs is not there.
 pub fn register(context: ServiceContext) -> Result<ServiceContext> {
-    let service = Traps::new(context.service()?, context.service()?, context.service()?);
+    let service = Traps::new(
+        context.service()?,
+        context.service()?,
+        context.service()?,
+        context.service()?,
+    );
     Ok(context.with(service))
 }

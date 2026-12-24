@@ -26,6 +26,9 @@ use crate::{Traps, sql};
 impl Traps {
     /// What the steps of a board weigh together.
     ///
+    /// A draft of `local_traps\loops::total_weight` (line 28 of `classes/loops.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -48,6 +51,9 @@ impl Traps {
 
     /// The label of the last step of a board; the last row wins.
     ///
+    /// A draft of `local_traps\loops::last_label` (line 43 of `classes/loops.php`): read one against the other before
+    /// it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -69,6 +75,9 @@ impl Traps {
     }
 
     /// How many times the label is another one than that of the step before.
+    ///
+    /// A draft of `local_traps\loops::changes_of_label` (line 58 of `classes/loops.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -98,6 +107,9 @@ impl Traps {
 
     /// The first label that weighs more than a limit; it leaves early.
     ///
+    /// A draft of `local_traps\loops::first_over` (line 78 of `classes/loops.php`): read one against the other before
+    /// it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -120,6 +132,9 @@ impl Traps {
     }
 
     /// How many steps are left to do before the first one that is closed.
+    ///
+    /// A draft of `local_traps\loops::open_before_closed` (line 94 of `classes/loops.php`): read one against the
+    /// other before it is used.
     ///
     /// # Errors
     ///
@@ -149,6 +164,9 @@ impl Traps {
 
     /// The label of the last done step before the first pending one.
     ///
+    /// A draft of `local_traps\loops::done_before_pending` (line 115 of `classes/loops.php`): read one against the
+    /// other before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -177,6 +195,9 @@ impl Traps {
 
     /// The label a loop had when it was left.
     ///
+    /// A draft of `local_traps\loops::label_where_left` (line 136 of `classes/loops.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -202,6 +223,9 @@ impl Traps {
     }
 
     /// How many steps of a board weigh as much as another one of it, twice for each pair.
+    ///
+    /// A draft of `local_traps\loops::pairs` (line 155 of `classes/loops.php`): read one against the other before it
+    /// is used.
     ///
     /// # Errors
     ///
@@ -239,6 +263,9 @@ impl Traps {
     }
 
     /// The labels of a board, one after the other.
+    ///
+    /// A draft of `local_traps\loops::joined` (line 176 of `classes/loops.php`): read one against the other before it
+    /// is used.
     ///
     /// # Errors
     ///

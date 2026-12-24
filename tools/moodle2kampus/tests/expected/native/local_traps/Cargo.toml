@@ -29,6 +29,7 @@ kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
 kampus-access.workspace = true
+kampus-courses = { path = "../../../../../../crates/courses" }
 serde_json.workspace = true
 sqlx.workspace = true
 uuid.workspace = true

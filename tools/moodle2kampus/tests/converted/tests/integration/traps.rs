@@ -203,7 +203,7 @@ async fn a_row_that_is_not_there_is_told_apart_from_an_empty_one() {
     assert_eq!(s.traps.missing_field(steps[0]).await.unwrap(), "label one");
     assert_eq!(s.traps.missing_field(steps[1]).await.unwrap(), "label ");
     assert_eq!(s.traps.missing_field(nobody).await.unwrap(), "missing");
-    let refused = s.traps.is_set(nobody).await.unwrap_err();
+    let refused = s.traps.is_empty(nobody).await.unwrap_err();
     assert_eq!(
         (refused.kind(), refused.code()),
         (ErrorKind::NotFound, "local_traps.step_missing")
@@ -220,19 +220,19 @@ async fn zero_and_nothing_are_told_apart() {
         ("later", 0, false, Some(9), Some(9)),
     ])
     .await;
-    let (mut set, mut empty, mut unseen, mut either) = (vec![], vec![], vec![], vec![]);
+    let (mut empty, mut unseen, mut either) = (vec![], vec![], vec![]);
     for step in &steps {
-        set.push(s.traps.is_set(*step).await.unwrap());
         empty.push(s.traps.is_empty(*step).await.unwrap());
         unseen.push(s.traps.is_unseen(*step).await.unwrap());
         either.push(s.traps.closed_or_seen(*step).await.unwrap());
     }
-    assert_eq!(set, [true, true, true, true]);
     assert_eq!(empty, [true, false, true, false]);
     assert_eq!(unseen, [true, true, false, false]);
     assert_eq!(either, [false, true, false, true]);
     let limits = [None, Some(0), Some(3)].map(Traps::kind_of_limit);
     assert_eq!(limits, ["none", "zero", "some"]);
+    assert_eq!(Traps::least(), 3);
+    assert_eq!(Traps::permission(), "local_traps.see");
     assert_eq!(Traps::kind_of_next(None), "all");
     assert_eq!(Traps::kind_of_next(Some(steps[0])), "one");
     assert_eq!(s.traps.open_count(s.board, SystemClock.now()).await.unwrap(), 3);

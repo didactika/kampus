@@ -1,4 +1,5 @@
 {
   "local_traps.about": "Traps",
-  "local_traps.name": "Traps"
+  "local_traps.name": "Traps",
+  "local_traps.see.permission": "See the boards"
 }

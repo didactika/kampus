@@ -17,3 +17,4 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Traps';
 $string['privacy:metadata'] = 'The plugin of traps keeps nothing about people.';
+$string['traps:see'] = 'See the boards';

@@ -52,6 +52,14 @@ const STOPS: &[(&str, &str)] = &[
     ("changed_in_the_list", "it changes a row that somebody else holds"),
     ("copy_some", "the values of a row depend on a condition"),
     ("doubles", "it changes a variable of whoever calls it"),
+    (
+        "event_name",
+        "it gives the name of a class, which is another thing now",
+    ),
+    (
+        "filled_in",
+        "it asks whether something is there that always is now",
+    ),
     ("forgotten", "what `one` holds is not known here"),
     ("half", "it divides, which gives a number with decimals"),
     ("half_down", "it uses `intdiv` of the language"),
@@ -62,9 +70,14 @@ const STOPS: &[(&str, &str)] = &[
         "it does something in the middle of an expression",
     ),
     (
+        "is_alone",
+        "what the constant `TRAPS_ALONE` holds depends on something",
+    ),
+    (
         "is_same",
         "it compares texts that may be numbers without looking at their types",
     ),
+    ("is_set", "it asks whether something is there that always is now"),
     (
         "is_ten_loosely",
         "it compares texts that may be numbers without looking at their types",
@@ -80,6 +93,10 @@ const STOPS: &[(&str, &str)] = &[
         "it does something else than show a text that is ready for a page",
     ),
     (
+        "most",
+        "what the constant `TRAPS_MOST` holds depends on something",
+    ),
+    (
         "next_is_nothing",
         "it looks for `next_id` empty in a way it never is",
     ),
@@ -87,9 +104,21 @@ const STOPS: &[(&str, &str)] = &[
         "next_of",
         "`kind_of_next` tells nothing, no and zero apart, and it is given another one",
     ),
+    (
+        "no_label",
+        "the type it declares makes another value of what it answers",
+    ),
     ("number_of", "it makes `int` of a text"),
     ("one_of_two", "what `label` holds is not known here"),
+    (
+        "permissions",
+        "it gives the name of a permission of the platform, which is another one now",
+    ),
     ("size", "a case of a `switch` goes on with the next one"),
+    (
+        "table_value",
+        "it gives the name of a table, which is another one now",
+    ),
     ("times_called", "it remembers something from one call to the next"),
     (
         "two_names",

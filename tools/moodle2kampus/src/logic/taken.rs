@@ -101,6 +101,32 @@ pub(super) fn answers(function: &Function) -> Option<Ty> {
     }
 }
 
+/// Why the type a function declares makes something else of what it answers, when it does: no is an empty text, or zero.
+pub(super) fn declared(function: &Function, answers: &[Option<Code>]) -> Option<&'static str> {
+    let returns = function.returns.as_deref()?;
+    let declared = returns.trim_start_matches('?');
+    let base = |code: &Code| match &code.ty {
+        Ty::Opt(inner) => (**inner).clone(),
+        ty => ty.clone(),
+    };
+    let given: Vec<Ty> = answers
+        .iter()
+        .flatten()
+        .map(base)
+        .filter(|ty| *ty != Ty::Null)
+        .collect();
+    let is_kept = |ty: &Ty| match declared {
+        "string" => matches!(ty, Ty::Text | Ty::Key | Ty::Int | Ty::Uuid),
+        "int" => matches!(ty, Ty::Int | Ty::Uuid | Ty::Instant),
+        "float" => matches!(ty, Ty::Decimal | Ty::Int),
+        "bool" => *ty == Ty::Bool,
+        _ => true,
+    };
+    let is_number = returns == "int" && given.iter().all(|ty| *ty == Ty::Bool);
+    (!is_number && !given.iter().all(is_kept))
+        .then_some("the type it declares makes another value of what it answers")
+}
+
 /// Whether a function looks at whether one of its parameters is there: with `null` or `false`, and also with anything that
 /// counts as false when it is one that has no such value now, as an identifier.
 fn asks(function: &Function, variable: &str) -> (bool, bool) {

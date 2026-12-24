@@ -25,6 +25,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// Remind whoever has something past its time.
     ///
+    /// A draft of `local_loans\task\send_reminders::execute` (line 34 of `classes/task/send_reminders.php`): read one
+    /// against the other before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
