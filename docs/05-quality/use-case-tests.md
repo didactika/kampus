@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-24. Scope: the 68 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-24. Scope: the 71 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **60 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **63 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 6 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
