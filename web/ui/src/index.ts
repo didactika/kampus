@@ -54,6 +54,7 @@ export * from "./patterns/ChangesBar";
 export * from "./patterns/CoverArt";
 export * from "./patterns/FilterGroup";
 export * from "./patterns/ListToolbar";
+export * from "./patterns/NavTabs";
 export * from "./patterns/OrderButtons";
 export * from "./patterns/Pager";
 export * from "./patterns/PillSelect";
