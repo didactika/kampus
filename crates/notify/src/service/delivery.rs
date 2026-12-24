@@ -426,7 +426,7 @@ impl Notify {
             language,
             to,
             subject: render(&subject, &summary, &payload),
-            body: render(&body, &summary, &payload),
+            body: render(&body, &summary, &payload).trim_end().to_owned(),
             devices,
         };
         let transport = if channel == EMAIL { &self.email } else { &self.push };

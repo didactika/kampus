@@ -1494,9 +1494,18 @@
             "inbox",
             "email"
           ],
-          "code": "enrol.request_decided",
+          "code": "enrol.request_approved",
           "required": false,
-          "summary": "Your request to join a course was approved or rejected"
+          "summary": "Your request to join a course was approved"
+        },
+        {
+          "channels": [
+            "inbox",
+            "email"
+          ],
+          "code": "enrol.request_rejected",
+          "required": false,
+          "summary": "Your request to join a course was rejected"
         }
       ],
       "permissions": [

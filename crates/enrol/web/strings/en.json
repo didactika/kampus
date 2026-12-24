@@ -4,7 +4,9 @@
   "enrol.enrolments.data": "The courses the person takes or took part in, and how they asked to join them",
   "enrol.instance.manage.permission": "Manage enrolment methods",
   "enrol.request.decide.permission": "Decide on enrolment requests",
-  "enrol.request_decided.mail": "Your request to join a course has been answered. Open the campus to see the decision.",
-  "enrol.request_decided.notification": "Your request to join a course has been answered",
+  "enrol.request_approved.mail": "Your request to join {{course_name}} has been approved. Open the campus to enter the course.\n\n{{reason}}",
+  "enrol.request_approved.notification": "Your request to join a course has been approved",
+  "enrol.request_rejected.mail": "Your request to join {{course_name}} has been rejected.\n\n{{reason}}",
+  "enrol.request_rejected.notification": "Your request to join a course has been rejected",
   "enrol.self.permission": "Enrol oneself"
 }
