@@ -237,12 +237,16 @@ export function Inline({ element }: { readonly element: ViewElement }) {
       return number(element.value);
     case "moment":
       return (
-        <time dateTime={element.at} title={element.told === "relative" ? date(element.at) : undefined}>
+        <Box component="time" sx={{ whiteSpace: "nowrap" }} dateTime={element.at} title={element.told === "relative" ? date(element.at) : undefined}>
           {element.told === "relative" ? relative(element.at) : date(element.at)}
-        </time>
+        </Box>
       );
     case "day":
-      return <time dateTime={element.on}>{calendarDay(`${element.on}T00:00:00Z`)}</time>;
+      return (
+        <Box component="time" sx={{ whiteSpace: "nowrap" }} dateTime={element.on}>
+          {calendarDay(`${element.on}T00:00:00Z`)}
+        </Box>
+      );
     case "badge":
       return <StatusBadge label={element.text} tone={BADGES[element.tone ?? "neutral"]} />;
     case "progress": {
