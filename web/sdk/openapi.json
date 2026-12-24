@@ -8335,7 +8335,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its icon."
+            "description": "The drawing of its icon, when it was installed and brings one."
           },
           "id": {
             "description": "Its identifier, the same in every version; none for one built with the campus.",
@@ -8422,6 +8422,13 @@
             "$ref": "#/components/schemas/PluginState",
             "description": "Where it is in its life; one built with the campus is always enabled."
           },
+          "symbol": {
+            "description": "The name of its icon in the set of the client, or among those its code brings; none for one that was installed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tables": {
             "description": "Its tables.",
             "items": {
@@ -8459,6 +8466,7 @@
           "name",
           "about",
           "icon",
+          "symbol",
           "id",
           "license",
           "homepage",
@@ -8497,7 +8505,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its icon."
+            "description": "The drawing of its icon, when it was installed and brings one."
           },
           "kind": {
             "$ref": "#/components/schemas/PluginKind",
@@ -8543,6 +8551,13 @@
             "$ref": "#/components/schemas/PluginState",
             "description": "Where it is in its life; one built with the campus is always enabled."
           },
+          "symbol": {
+            "description": "The name of its icon in the set of the client, or among those its code brings; none for one that was installed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "type": {
             "description": "Its type, such as `widget`.",
             "type": "string"
@@ -8572,7 +8587,8 @@
           "signed",
           "name",
           "about",
-          "icon"
+          "icon",
+          "symbol"
         ],
         "type": "object"
       },
