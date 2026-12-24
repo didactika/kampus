@@ -40,6 +40,7 @@ import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemAvatar from "@mui/material/ListItemAvatar";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
@@ -69,29 +70,31 @@ export function ConversationList({ conversations, me, names, open, onOpen }: Con
       {conversations.map((conversation) => {
         const title = titleOf(conversation, me, names, t);
         return (
-          <ListItemButton key={conversation.id} selected={conversation.id === open} aria-current={conversation.id === open ? "true" : undefined} onClick={() => onOpen(conversation)} sx={{ borderRadius: "var(--k-shape-borderRadius)", mb: 0.25, alignItems: "flex-start" }}>
-            <ListItemAvatar sx={{ minInlineSize: 52 }}>
-              <Badge color="error" badgeContent={conversation.unread} max={99} overlap="circular" slotProps={{ badge: { "aria-hidden": true } }}>
-                <Avatar sx={{ bgcolor: "primary.main", color: "primary.contrastText", inlineSize: 40, blockSize: 40, fontSize: "0.95rem" }}>{conversation.kind === "direct" ? initialsOf(title) : <Icon name="groups" size="small" />}</Avatar>
-              </Badge>
-            </ListItemAvatar>
-            <ListItemText
-              primary={
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                  <Typography component="span" variant="body1" noWrap sx={{ fontWeight: conversation.unread ? 700 : 500, minInlineSize: 0 }}>
-                    {title}
-                  </Typography>
-                  {conversation.muted ? <Icon name="notifications_off" size="small" label={t("messages.muted")} /> : null}
-                </Box>
-              }
-              secondary={
-                <span suppressHydrationWarning>
-                  {conversation.unread ? `${t("messages.unread", { n: conversation.unread })} · ` : ""}
-                  {conversation.last_message_at ? relative(conversation.last_message_at) : t("messages.nothing.yet")}
-                </span>
-              }
-            />
-          </ListItemButton>
+          <ListItem key={conversation.id} disablePadding sx={{ mb: 0.25 }}>
+            <ListItemButton selected={conversation.id === open} aria-current={conversation.id === open ? "true" : undefined} onClick={() => onOpen(conversation)} sx={{ borderRadius: "var(--k-shape-borderRadius)", alignItems: "flex-start" }}>
+              <ListItemAvatar sx={{ minInlineSize: 52 }}>
+                <Badge color="error" badgeContent={conversation.unread} max={99} overlap="circular" slotProps={{ badge: { "aria-hidden": true } }}>
+                  <Avatar sx={{ bgcolor: "primary.main", color: "primary.contrastText", inlineSize: 40, blockSize: 40, fontSize: "0.95rem" }}>{conversation.kind === "direct" ? initialsOf(title) : <Icon name="groups" size="small" />}</Avatar>
+                </Badge>
+              </ListItemAvatar>
+              <ListItemText
+                primary={
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    <Typography component="span" variant="body1" noWrap sx={{ fontWeight: conversation.unread ? 700 : 500, minInlineSize: 0 }}>
+                      {title}
+                    </Typography>
+                    {conversation.muted ? <Icon name="notifications_off" size="small" label={t("messages.muted")} /> : null}
+                  </Box>
+                }
+                secondary={
+                  <span suppressHydrationWarning>
+                    {conversation.unread ? `${t("messages.unread", { n: conversation.unread })} · ` : ""}
+                    {conversation.last_message_at ? relative(conversation.last_message_at) : t("messages.nothing.yet")}
+                  </span>
+                }
+              />
+            </ListItemButton>
+          </ListItem>
         );
       })}
     </List>
