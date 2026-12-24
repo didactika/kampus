@@ -115,7 +115,7 @@ async fn progress_comes_back_with_the_people_who_are_here() {
     for module in [page.id, decided.id] {
         for (known, state) in [(true, State::Done), (false, State::NotStarted)] {
             let out = activities
-                .export_module(&w.admin, module, true, &services)
+                .export_module(&w.admin, module, &services)
                 .await
                 .unwrap();
             let mut here = Identities::default();
@@ -126,6 +126,21 @@ async fn progress_comes_back_with_the_people_who_are_here() {
                 .import_module(&w.admin, (page.section, Place::Last), &out, &mut here, &services)
                 .await
                 .unwrap();
+            let mut after = None;
+            loop {
+                let part = activities
+                    .export_people(&w.admin, module, after.as_ref(), &services)
+                    .await
+                    .unwrap();
+                activities
+                    .import_people(&w.admin, back.id, &part, &mut here, &services)
+                    .await
+                    .unwrap();
+                after = part.next;
+                if after.is_none() {
+                    break;
+                }
+            }
             w.progress.recalculate().await.unwrap();
             assert_eq!(w.stands(back.id).await, state, "{known}");
             assert_eq!(
