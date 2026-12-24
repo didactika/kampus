@@ -47,7 +47,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@kampus/ui";
 import { ApiError, browserApi, EmptyState, useAction, useI18n } from "@kampus/web/host/client";
 
-import { answersOf, BLANK, problemOf, stepsOf, type Survey, type Writing, writingOf, type Written } from "./survey";
+import { answersOf, BLANK, problemOf, stepsOf, type Question, type Survey, type Writing, writingOf, type Written } from "./survey";
 import { Field } from "./Field";
 
 /** How long after the last change what is written is kept, in milliseconds. */
@@ -205,7 +205,7 @@ function Steps({ module, title, survey, preview, notes }: Omit<FormProps, "links
     if (question) setTimeout(() => document.getElementById(`question-${question.id}`)?.focus());
     return false;
   };
-  const check = (some: typeof asked) =>
+  const check = (some: readonly Question[]) =>
     right(
       Object.fromEntries(
         some.flatMap((question) => {

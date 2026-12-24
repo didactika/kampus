@@ -68,7 +68,9 @@ async fn prepare(site: &Site, module: &str, session: &str) -> Answer {
 
 /// Answers it, with the last option of each question that has them: a copy has questions of its own.
 async fn answer(site: &Site, module: &str, session: &str) -> Answer {
-    let asked = site.get(session, &format!("/activity_survey/surveys/{module}")).await;
+    let asked = site
+        .get(session, &format!("/activity_survey/surveys/{module}"))
+        .await;
     if !asked.status.is_success() {
         return asked;
     }

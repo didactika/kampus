@@ -113,7 +113,7 @@ export function unanswered(written: Written | undefined): boolean {
 
 /** What is sent of some questions: the answers that have something. A number that is none goes as it was written. */
 export function answersOf(questions: readonly Question[], writing: Writing): Answer[] {
-  return questions.flatMap((question) => {
+  return questions.flatMap((question): Answer[] => {
     const written = writing[question.id];
     if (!asks(question) || !written || unanswered(written)) return [];
     const base = { question: question.id, options: [], number: null, text: null };
