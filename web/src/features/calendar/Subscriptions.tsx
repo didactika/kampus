@@ -80,7 +80,7 @@ const EMPTY: Draft = { title: "", url: "", every: "360" };
 export function Subscriptions({ calendars, nameOf, onRead }: SubscriptionsProps) {
   const { t, relative } = useI18n();
   const toast = useToast();
-  const { busy, run, problems, forget } = useAction({ words: { "calendar.subscription_address_refused": t("calendar.subscriptions.refused"), "calendar.subscription_invalid": t("calendar.subscriptions.invalid") } });
+  const { busy, run, problems, forget } = useAction({ words: { "calendar.subscription_address_refused": t("calendar.subscriptions.refused"), "calendar.subscription_invalid": t("calendar.subscriptions.invalid"), "calendar.subscription_exists": t("calendar.subscriptions.exists") } });
   const [chosen, setChosen] = useState<string | null>(null);
   const [adding, setAdding] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Subscription | null>(null);

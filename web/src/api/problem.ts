@@ -75,7 +75,7 @@ export function statusOf(failure: { readonly digest?: string }): number | null {
 }
 
 /** The answers that say something is not there, or is not for this person: any other is a failure that may pass. */
-const ABSENT = new Set([400, 401, 403, 404, 405, 409, 410, 422]);
+const ABSENT = new Set([400, 401, 403, 404, 405, 409, 410, 413, 415, 422]);
 
 /** Whether a failure says that what was asked for is of no use to the person, rather than that it could not be told. */
 export function isAbsent(failure: unknown): boolean {

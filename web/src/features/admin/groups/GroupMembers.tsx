@@ -67,7 +67,7 @@ export interface MemberView {
 export function GroupMembers({ campus, group, members }: { readonly campus: string; readonly group: GroupView; readonly members: readonly MemberView[] }) {
   const { t } = useI18n();
   const toast = useToast();
-  const { busy, run } = useAction({ refresh: true });
+  const { busy, run } = useAction({ refresh: true, words: { "users.group_member_owned": t("admin.groups.member.owned") } });
   const [person, setPerson] = useState<Me | null>(null);
   const rule = ruleOf(group.kind);
   const people = new Set(members.map((m) => m.account)).size;
