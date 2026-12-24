@@ -56,9 +56,9 @@ fn file(files: &[(String, String)], path: &str) -> String {
 
 #[test]
 fn nothing_of_the_sample_is_left_but_its_code() {
-    for (kind, sample) in [
-        (PluginType::Widget, "widget_reminders"),
-        (PluginType::Local, "local_suggestions"),
+    for (kind, sample, called) in [
+        (PluginType::Widget, "widget_reminders", "Recordatorios"),
+        (PluginType::Local, "local_suggestions", "Sugerencias"),
     ] {
         let files = new(kind, "class_notes").files().unwrap();
         let manifest = Manifest::parse(&file(&files, "kampus-plugin.toml")).unwrap();
@@ -72,6 +72,8 @@ fn nothing_of_the_sample_is_left_but_its_code() {
                 "{path} keeps the notice of Kampus"
             );
         }
+        let waits = file(&files, "tests/plugin.rs").contains(called);
+        assert!(!waits, "its tests wait for the name of the sample");
         let texts: serde_json::Value = serde_json::from_str(&file(&files, "strings/es.json")).unwrap();
         assert_eq!(texts[format!("{}.name", manifest.component())], "Class \"notes\"");
         assert!(file(&files, "src/lib.rs").starts_with("//! "));

@@ -85,6 +85,6 @@ fn it_speaks_the_language_of_the_person_and_shows_as_many_as_the_page_says() {
         seat.fill("add", &json!({ "text": text })).unwrap();
     }
     let view = written(&seat.widget().unwrap());
-    assert!(view.contains("Recordatorios"));
+    assert!(view.contains("Hecho"));
     assert!(view.contains(r#""text":"dos""#) && !view.contains(r#""text":"uno""#));
 }

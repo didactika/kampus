@@ -270,6 +270,9 @@ serde = {{ version = "1", features = ["derive"] }}
 [dev-dependencies]
 kampus-sdk-tools = {}
 serde_json = "1"
+
+[profile.dev.package."*"]
+debug = false
 "#,
             self.component().replace('_', "-"),
             from("sdk"),
