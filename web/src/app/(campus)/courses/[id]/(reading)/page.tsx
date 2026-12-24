@@ -51,6 +51,7 @@ import { editorData } from "../../../../../features/course/builder/editor-data";
 import type { Door } from "../../../../../features/course/CourseDoor";
 import { CourseDoor } from "../../../../../features/course/LazyCourseDoor";
 import { CourseCover } from "../../../../../features/course/CourseCover";
+import { countOf } from "../../../../../features/course/inline";
 import { STANDARD_GRID } from "../../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../../../../features/layouts/render-widgets";
@@ -126,7 +127,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
   const [widgets, editor] = await Promise.all([renderWidgets(placements, context, language, grid.row), can.has("activities.module.manage") ? editorData(id) : null]);
   return (
     <>
-      <CourseCover course={data.course} category={data.categoryPath} activities={page.modules.flat().filter((one) => data.inline[one.id] === undefined).length} />
+      <CourseCover course={data.course} category={data.categoryPath} activities={countOf(data.modules.flat(), (one) => data.inline[one.id] !== undefined)} />
       {asked.edit !== undefined ? <EditModeOn /> : null}
       {outside ? <CourseDoor door={outside} reading={data.course.guest} /> : null}
       <ArrangedPage

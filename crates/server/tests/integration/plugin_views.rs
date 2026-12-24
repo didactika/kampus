@@ -364,7 +364,10 @@ async fn whoever_is_signed_in_reads_the_names_of_installed_plugins_and_nothing_e
     let names = site.call(Method::GET, &path, Some(&admin), &[], None).await;
     assert_eq!(
         names.body,
-        json!({ "texts": { "local_minutes.name": "Registro" }, "icons": {} })
+        json!({
+            "texts": { "local_minutes.name": "Registro", "local_minutes.choice.mode.short": "Breve" },
+            "icons": {},
+        })
     );
     site.drop().await;
 }

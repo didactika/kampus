@@ -129,6 +129,7 @@ tower.workspace = true
 uuid.workspace = true
 time.workspace = true
 kampus-plugin-host.workspace = true
+kampus-sdk-tools.workspace = true
 wat.workspace = true
 wit-component.workspace = true
 wit-parser.workspace = true

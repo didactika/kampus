@@ -44,7 +44,7 @@ use super::{Cell, Comparison, Filter, MAX_ANSWER, Query, Row, Values, Write, too
 use crate::schema::{ColumnSpec, ColumnType, Schema, TableSpec};
 
 /// A row kept: every column of its table with its value.
-type Kept = BTreeMap<String, Cell>;
+pub type Kept = BTreeMap<String, Cell>;
 
 /// The tables of a plugin, with their rows.
 #[derive(Debug, Clone, Default)]
@@ -117,6 +117,12 @@ impl Tables {
             schema,
             rows: BTreeMap::new(),
         }
+    }
+
+    /// The rows of a table, in the order they were added.
+    #[must_use]
+    pub fn rows(&self, table: &str) -> &[Kept] {
+        self.rows.get(table).map_or(&[], Vec::as_slice)
     }
 
     /// The rows of a table that meet some conditions.
@@ -304,28 +310,29 @@ impl Tables {
         }
     }
 
-    /// Forgets the rows whose column of an account holds one: what the campus does when a person is deleted.
+    /// Does what the campus does when a person is deleted: a row that may be without its account stays without it, and
+    /// one that may not goes.
     pub fn forget(&mut self, account: uuid::Uuid) {
+        let theirs = Cell::Uuid(account);
         let tables: Vec<TableSpec> = self.schema.tables.values().cloned().collect();
         for table in &tables {
-            let personal: Vec<&ColumnSpec> = table
-                .columns
-                .iter()
-                .filter(|c| c.kind == ColumnType::Account)
-                .collect();
-            let gone: Vec<Kept> = self
-                .rows
-                .get(&table.name)
-                .into_iter()
-                .flatten()
-                .filter(|row| {
-                    personal
+            for column in table.columns.iter().filter(|c| c.kind == ColumnType::Account) {
+                let rows = self.rows.entry(table.name.clone()).or_default();
+                if column.optional {
+                    for value in rows.iter_mut().filter_map(|row| row.get_mut(&column.name)) {
+                        if *value == theirs {
+                            *value = Cell::Null;
+                        }
+                    }
+                } else {
+                    let gone: Vec<Kept> = rows
                         .iter()
-                        .any(|c| row.get(&c.name) == Some(&Cell::Uuid(account)))
-                })
-                .cloned()
-                .collect();
-            self.remove(&table.name, &gone);
+                        .filter(|row| row.get(&column.name) == Some(&theirs))
+                        .cloned()
+                        .collect();
+                    self.remove(&table.name, &gone);
+                }
+            }
         }
     }
 }

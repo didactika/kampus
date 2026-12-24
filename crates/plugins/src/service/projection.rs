@@ -42,13 +42,13 @@ use std::sync::{Mutex, PoisonError};
 use kampus_common::component::Manifest as Component;
 use kampus_common::{Error, FieldError, Result};
 use kampus_module::{
-    Cells, EventDeclaration, JobDeclaration, ListenerDeclaration, Module, PermissionDeclaration,
-    PrivacyHandlerDeclaration, Resize, RoleTemplateDeclaration, ScheduleDeclaration, SettingDeclaration,
-    Value, ValueKind, WidgetDeclaration, WidgetSetting, WidgetSize,
+    EventDeclaration, JobDeclaration, ListenerDeclaration, Module, PermissionDeclaration,
+    PrivacyHandlerDeclaration, RoleTemplateDeclaration, ScheduleDeclaration, SettingDeclaration, Value,
+    ValueKind, WidgetDeclaration, WidgetSetting,
 };
 use kampus_plugin_host::Manifest;
 use kampus_plugin_host::manifest::PluginType;
-use kampus_plugin_host::manifest::contribution::{KindSpec, ResizeSpec, WidgetSpec};
+use kampus_plugin_host::manifest::contribution::{KindSpec, WidgetSpec};
 use kampus_plugin_host::schema::intern::{list, text, texts};
 
 use super::run;
@@ -242,27 +242,13 @@ fn kind(spec: &KindSpec) -> ValueKind {
 
 /// The widget of a plugin of that type.
 fn widget(name: &'static str, summary: &'static str, spec: &WidgetSpec) -> WidgetDeclaration {
-    let cells = |[w, h]: [u8; 2]| Cells::new(w, h);
     WidgetDeclaration {
         code: name,
         summary,
         icon: "extension",
         single: spec.single,
         required: false,
-        sizes: list(spec.sizes.iter().map(|size| WidgetSize {
-            page_kind: text(&size.page),
-            min: cells(size.min),
-            default: cells(size.default),
-            max: cells(size.max),
-            resize: match size.resize {
-                ResizeSpec::None => Resize::None,
-                ResizeSpec::Horizontal => Resize::Horizontal,
-                ResizeSpec::Vertical => Resize::Vertical,
-                ResizeSpec::Both => Resize::Both,
-            },
-            bands: &[],
-            grows: size.grows,
-        })),
+        sizes: list(spec.sizes.iter().map(|size| size.on(text(&size.page)))),
         settings: list(spec.settings.iter().map(|s| WidgetSetting {
             key: text(&s.name),
             kind: kind(&s.kind),
