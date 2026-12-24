@@ -50,6 +50,8 @@ import { CoverArt, Icon, StatusBadge } from "@kampus/ui";
 import type { CourseWithOwners } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { subjectIcon } from "../courses/subject";
+import { courseHome } from "../view-as/place";
+import { ViewAsButton } from "../view-as/ViewAsButton";
 
 /** The props of `CourseHeader`. */
 export interface CourseHeaderProps {
@@ -65,10 +67,12 @@ export interface CourseHeaderProps {
   readonly grades?: boolean;
   /** Whether the person follows the progress of everyone in it or sets what completes it, and so is offered its progress. */
   readonly progress?: boolean;
+  /** Whether the person may see it as other roles do, and so is offered to. */
+  readonly viewsAs?: boolean;
 }
 
 /** `<CourseHeader course={…} categoryPath="Science" activities={12} />` */
-export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false, progress = false }: CourseHeaderProps) {
+export function CourseHeader({ course, categoryPath, activities, builds = false, enrols = false, grades = false, progress = false, viewsAs = false }: CourseHeaderProps) {
   const { t, calendarDay } = useI18n();
   const dates =
     course.starts_at && course.ends_at ? t("course.dates", { from: calendarDay(course.starts_at), to: calendarDay(course.ends_at) }) : course.starts_at ? t("course.starts", { date: calendarDay(course.starts_at) }) : null;
@@ -98,8 +102,8 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
             {course.language_code ? <Chip icon={<Icon name="translate" size="small" />} label={course.language_code.toUpperCase()} variant="outlined" /> : null}
             <Chip icon={<Icon name="menu_book" size="small" />} label={t("course.section.count", { n: activities })} variant="outlined" />
           </Stack>
-          {builds || enrols || grades || progress ? (
-            <Stack direction="row" spacing={1} sx={{ mt: 2.5, flexWrap: "wrap" }}>
+          {builds || enrols || grades || progress || viewsAs ? (
+            <Stack direction="row" useFlexGap spacing={1} sx={{ mt: 2.5, flexWrap: "wrap" }}>
               {builds ? (
                 <Button component={Link} href={`/courses/${course.id}/content`} variant="contained" startIcon={<Icon name="edit_note" size="small" />}>
                   {t("builder.open")}
@@ -120,6 +124,7 @@ export function CourseHeader({ course, categoryPath, activities, builds = false,
                   {t("tracking.open.page")}
                 </Button>
               ) : null}
+              {viewsAs ? <ViewAsButton place={{ scope: course.scope, name: course.full_name, home: courseHome(course.id) }} /> : null}
             </Stack>
           ) : null}
         </Box>

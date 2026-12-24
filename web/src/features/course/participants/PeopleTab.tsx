@@ -38,6 +38,7 @@
 /**
  * The participants of a course: found by name and kept by status, each with the way it came in and its period; one is
  * changed or taken out, those chosen are suspended, activated or taken out together, and people are enrolled by hand.
+ * The course is seen from a row with the role that row gives.
  */
 
 import Box from "@mui/material/Box";
@@ -59,19 +60,32 @@ import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBa
 import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
 import { explain } from "../../../api/explain";
+import type { ViewAsRole } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { dayEnd, dayInput, dayStart } from "../../../i18n/moments";
 import { usePages } from "../../lists/ListPager";
 import { useAddress } from "../../lists/useAddress";
 import { FormDialog } from "../../shell/FormDialog";
+import { courseHome } from "../../view-as/place";
+import { ViewAsDialog } from "../../view-as/ViewAsDialog";
 import { EnrolDialog } from "./EnrolDialog";
 import type { InstanceView, ParticipantView } from "./types";
 
 /** What the list shows when nobody asks anything. */
 const EVERYONE = { q: "", status: "all" } as const;
 
-/** `<PeopleTab campus={campus} participants={list} instances={instances} />` */
-export function PeopleTab({ campus, participants, instances }: { readonly campus: string; readonly participants: readonly ParticipantView[]; readonly instances: readonly InstanceView[] }) {
+/** The props of `PeopleTab`. */
+export interface PeopleTabProps {
+  readonly campus: string;
+  readonly course: { readonly id: string; readonly scope: string; readonly full_name: string };
+  readonly participants: readonly ParticipantView[];
+  readonly instances: readonly InstanceView[];
+  /** The roles the person may see the course as. */
+  readonly viewable: readonly ViewAsRole[];
+}
+
+/** `<PeopleTab campus={campus} course={course} participants={list} instances={instances} viewable={roles} />` */
+export function PeopleTab({ campus, course, participants, instances, viewable }: PeopleTabProps) {
   const { t, calendarDay: when } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -82,7 +96,9 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
   const [draft, setDraft] = useState({ active: true, starts: "", ends: "" });
   const [removing, setRemoving] = useState<readonly ParticipantView[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<{ readonly name: string; readonly role: ViewAsRole } | null>(null);
   const names = new Map(instances.map((i) => [i.id, i.name]));
+  const given = new Map(instances.flatMap((i) => viewable.filter((role) => role.id === i.role).map((role) => [i.id, role] as const)));
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase();
     return participants.filter((p) => (status === "all" || p.status === status) && (!words || p.name.toLowerCase().includes(words)));
@@ -174,7 +190,12 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
                     {p.ends_at ? t("participants.period.until", { from: when(p.starts_at), to: when(p.ends_at) }) : t("participants.period.from", { from: when(p.starts_at) })}
                   </Typography>
                 </TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ whiteSpace: { md: "nowrap" } }}>
+                  {given.has(p.instance) ? (
+                    <Button variant="text" size="small" icon="visibility" aria-label={t("viewas.of", { name: p.name })} onClick={() => setViewing({ name: p.name, role: given.get(p.instance)! })}>
+                      {t("viewas.action")}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="text"
                     size="small"
@@ -203,6 +224,7 @@ export function PeopleTab({ campus, participants, instances }: { readonly campus
         </Table>
       </ScrollRegion>
       {pager}
+      <ViewAsDialog open={viewing !== null} place={{ scope: course.scope, name: course.full_name, home: courseHome(course.id) }} participant={viewing} onClose={() => setViewing(null)} />
       <EnrolDialog
         campus={campus}
         instances={instances.filter((i) => i.method === "manual")}

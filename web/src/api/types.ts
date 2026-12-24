@@ -115,6 +115,18 @@ export type StoredKind = Schema<"StoredKind">;
 /** A role of a campus with its values. */
 export type RoleView = Schema<"RoleView">;
 
+/** A role a scope may be seen as. */
+export type ViewAsRole = Schema<"ViewAsRole">;
+
+/** A scope seen as a role by the browser. */
+export type ViewAs = Schema<"ViewAs">;
+
+/** A scope and how far above another it is. */
+export type PathScope = Schema<"PathScope">;
+
+/** The course or the category of a scope, by its name. */
+export type NamedPlace = Schema<"NamedPlace">;
+
 /** A declared permission. */
 export type PermissionInfo = Schema<"PermissionInfo">;
 
