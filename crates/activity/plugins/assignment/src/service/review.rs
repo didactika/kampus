@@ -55,7 +55,8 @@ use super::{ROSTER, sql};
 use crate::module::NAME;
 use crate::permissions::SUBMISSIONS_VIEW;
 use crate::{
-    Around, Assignments, Counts, HandedInFile, Happened, Mark, Neighbour, Person, Reviewing, Standing, State, Worker, Workers,
+    Around, Assignments, Counts, HandedInFile, Happened, Mark, Neighbour, Person, Reviewing, Standing, State,
+    Worker, Workers,
 };
 
 /// Which people are listed.

@@ -235,7 +235,9 @@ impl Users {
         Ok(Beside {
             previous: line("previous", "previous_name"),
             next: line("next", "next_name"),
-            place: row.get::<bool, _>("listed").then(|| row.get::<i64, _>("earlier") + 1),
+            place: row
+                .get::<bool, _>("listed")
+                .then(|| row.get::<i64, _>("earlier") + 1),
             total: row.get("total"),
         })
     }
