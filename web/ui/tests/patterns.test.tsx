@@ -44,7 +44,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { useState } from "react";
 
-import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
+import { CoverArt, FilterGroup, KampusThemeProvider, ListToolbar, NavTabs, OrderButtons, Pager, PillSelect, ProgressRing, ScrollRegion, SelectionBar, ViewToggle, moved, pageSize, pageSizes } from "../src";
 
 const labels = {
   perPage: "Items per page",
@@ -53,6 +53,8 @@ const labels = {
   next: "Next page",
   range: (from: number, to: number, total: number, more: boolean) => `${from}–${to} of ${more ? "more than " : ""}${total}`,
 };
+
+const PAGES = [{ id: "course", label: "Course", href: "#course" }, { id: "people", label: "Participants", href: "#people" }, { id: "grades", label: "Grades", href: "#grades" }, { id: "progress", label: "Progress", href: "#progress" }];
 
 describe("the list in the chrome of a list", () => {
   it("says what it chooses when that is everything, whose value is empty", async () => {
@@ -252,6 +254,39 @@ describe("the list toolbar", () => {
   });
 });
 
+describe("the tabs of the pages of something", () => {
+  const Course = ({ width, current }: { readonly width: number; readonly current: string }) => (
+    <KampusThemeProvider>
+      <div style={{ width }}>
+        <NavTabs label="Physics" tabs={PAGES} more={[{ id: "bin", label: "Recycle bin", href: "#bin" }]} moreLabel="More" current={current} />
+      </div>
+    </KampusThemeProvider>
+  );
+  const names = (screen: { readonly container: HTMLElement }) => [...screen.container.querySelectorAll("nav a")].map((a) => a.textContent);
+
+  it("are links that say which page is open, and keep what is rarely used in their menu", async () => {
+    const screen = await render(<Course width={900} current="grades" />);
+    await expect.element(screen.getByRole("link", { name: "Grades" })).toHaveAttribute("aria-current", "page");
+    expect(names(screen)).toEqual(["Course", "Participants", "Grades", "Progress"]);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const bin = screen.getByRole("menuitem", { name: "Recycle bin" });
+    await expect.element(bin).toHaveAttribute("href", "#bin");
+  });
+
+  it("go into the menu when they do not fit, all but the page open", async () => {
+    const screen = await render(<Course width={260} current="progress" />);
+    await expect.poll(() => names(screen)).toEqual(["Course", "Progress"]);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await expect.element(screen.getByRole("menuitem", { name: "Participants" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Grades" })).toBeVisible();
+  });
+
+  it("name in the menu the page open when it is one of those kept there", async () => {
+    const screen = await render(<Course width={900} current="bin" />);
+    await expect.element(screen.getByRole("button", { name: "More: Recycle bin" })).toBeVisible();
+  });
+});
+
 describe("accessibility of the patterns", () => {
   for (const scheme of ["light", "dark"] as const) {
     it(`has no WCAG 2.2 AA violations in the ${scheme} scheme`, async () => {
@@ -274,10 +309,13 @@ describe("accessibility of the patterns", () => {
             <FilterGroup title="State" values={[{ value: "draft", label: "Draft", count: 3 }]} selected={["draft"]} onChange={() => {}} />
             <CoverArt seed="physics" icon="science" />
             <ProgressRing value={40} label="Course progress" />
+            <NavTabs label="Physics" tabs={PAGES} moreLabel="More" current="course" />
             <Pager total={62} page={0} size={12} onPage={() => {}} onSize={() => {}} labels={labels} />
           </main>
         </KampusThemeProvider>,
       );
+      // Once what is appearing has its final colours.
+      await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
       const result = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } });
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
       delete document.documentElement.dataset["theme"];

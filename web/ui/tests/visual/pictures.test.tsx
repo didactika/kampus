@@ -63,6 +63,7 @@ import {
   ListToolbar,
   Loading,
   MultiSelectField,
+  NavTabs,
   OrderButtons,
   Pager,
   PillSelect,
@@ -101,6 +102,7 @@ const TONES: readonly ButtonTone[] = ["primary", "danger", "success"];
 const STATES: readonly (readonly [StatusTone, string])[] = [["neutral", "12"], ["primary", "Open"], ["accent", "New"], ["info", "Scheduled"], ["success", "Done"], ["warning", "Due tomorrow"], ["danger", "Failed"]];
 const LANGUAGES = [{ value: "en", label: "English" }, { value: "es", label: "Español" }, { value: "fr", label: "Français", disabled: true }];
 const SUBJECTS = [{ value: "algebra", label: "Algebra", group: "Sciences" }, { value: "botany", label: "Botany", group: "Sciences" }, { value: "history", label: "History", group: "Humanities" }];
+const COURSE_TABS = [{ id: "course", label: "Course", icon: "school", href: "#course" }, { id: "settings", label: "Settings", icon: "settings", href: "#settings" }, { id: "people", label: "Participants", icon: "groups", href: "#people" }, { id: "activities", label: "Activities", icon: "assignment", href: "#activities" }, { id: "grades", label: "Grades", icon: "grading", href: "#grades" }, { id: "progress", label: "Progress", icon: "trending_up", href: "#progress" }];
 const VIEWS = [{ value: "grid", label: "Cards", icon: "grid_view" }, { value: "list", label: "List", icon: "view_list" }];
 const PAGER = { perPage: "Items per page", all: "All", previous: "Previous page", next: "Next page", range: (from: number, to: number, total: number) => `${from}–${to} of ${total}` };
 
@@ -372,6 +374,16 @@ const PICTURES: readonly Picture[] = [
             <Box sx={{ inlineSize: 900, p: 2, typography: "body2" }}>Lea Ferrer, 7.5 of 10</Box>
           </ScrollRegion>
         </SectionCard>
+      </>
+    ),
+  },
+  {
+    name: "nav-tabs",
+    shows: ["NavTabs"],
+    node: (
+      <>
+        <NavTabs label="Organic chemistry" tabs={COURSE_TABS} more={[{ id: "calendar", label: "Calendar", icon: "calendar_month", href: "#calendar" }]} moreLabel="More" current="grades" />
+        <NavTabs dense label="Grades" tabs={COURSE_TABS.slice(0, 3)} moreLabel="More" current="course" />
       </>
     ),
   },
