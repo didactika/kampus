@@ -45,7 +45,8 @@ use crate::{Access, Actor, PrincipalId, ScopeId, sql};
 impl Access {
     /// The first permission with a risk, by code, that a person holds in some scope where the actor does not; `None`
     /// when the actor holds everywhere every such permission of the person. The permissions without a risk, such as
-    /// those of a learner in their courses, give no power over others and do not count.
+    /// those of a learner in their courses, give no power over others and do not count. What an archived course keeps from
+    /// them for now does, since they have it back when it opens again.
     ///
     /// Only where the grants of the person give a permission, by the role or by an override, is checked, with two
     /// queries for each permission however many scopes there are.
@@ -65,7 +66,7 @@ impl Access {
             };
             for scopes in scopes.chunks(CHUNK) {
                 let lacking: Vec<ScopeId> = self
-                    .allowed_in_each(conn, actor, &permission, &declared, scopes)
+                    .allowed_in_each(conn, actor, &permission, &declared, scopes, true)
                     .await?
                     .into_iter()
                     .filter_map(|(scope, allowed)| (!allowed).then_some(scope))
@@ -74,7 +75,14 @@ impl Access {
                     continue;
                 }
                 let more = self
-                    .allowed_in_each(conn, &Actor::Principal(person), &permission, &declared, &lacking)
+                    .allowed_in_each(
+                        conn,
+                        &Actor::Principal(person),
+                        &permission,
+                        &declared,
+                        &lacking,
+                        true,
+                    )
                     .await?;
                 if more.iter().any(|(_, allowed)| *allowed) {
                     return Ok(Some(permission));

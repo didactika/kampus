@@ -184,7 +184,8 @@ impl Calendar {
     }
 
     /// Whether an actor sees an entry: in a scope they see with `calendar.view` there, and for a group as one of its
-    /// members or with `calendar.manage`; a personal one only its owner, never through an API token.
+    /// members or with `calendar.manage`, in a course that was archived too; a personal one only its owner, never
+    /// through an API token.
     async fn can_see(&self, actor: &Actor, found: &Entry) -> Result<bool> {
         match (found.scope, found.owner) {
             (Some(scope), _) => {
@@ -199,7 +200,11 @@ impl Calendar {
                 let Some(group) = found.group else {
                     return Ok(true);
                 };
-                if self.access.check(actor, MANAGE, scope).await?.allowed {
+                let managed = self
+                    .access
+                    .allowed_among_while_frozen(actor, MANAGE, &[scope])
+                    .await?;
+                if managed.contains(&scope) {
                     return Ok(true);
                 }
                 let Some(account) = person(actor) else {

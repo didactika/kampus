@@ -62,6 +62,10 @@ const ANSWERED: &[(&str, &str)] = &[
 const PUBLIC: &[(&str, &str)] = &[
     ("/identity/auth/", "signing in and the links identity mails"),
     ("/files/content/", "a link signed for a few minutes"),
+    (
+        "/calendar/feed/",
+        "a secret address, its answer stamped with the moment it is read",
+    ),
 ];
 
 /// The queries the operations that need one are asked with.

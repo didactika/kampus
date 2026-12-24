@@ -37,7 +37,7 @@
 
 use kampus_calendar::{EntryFields, OccurrenceChange};
 use kampus_common::{ErrorKind, Timestamp};
-use kampus_courses::{GroupFields, GroupVisibility};
+use kampus_courses::{CourseState, GroupFields, GroupVisibility};
 
 use crate::world::{who, world};
 
@@ -333,6 +333,22 @@ async fn an_entry_for_a_group_is_seen_by_its_members_and_who_manages_the_calenda
     assert_eq!(
         w.calendar.entry(&w.max, lab.id).await.unwrap_err().kind(),
         ErrorKind::NotFound
+    );
+
+    w.courses
+        .transition_course(&w.admin, w.course.id, CourseState::Archived, None)
+        .await
+        .unwrap();
+    for (who, sees) in [(&w.admin, 1), (&w.lea, 1), (&w.max, 0)] {
+        let shown = w.calendar.entries_for(who, Some(scope), from, to).await.unwrap();
+        assert_eq!(shown.len(), sees, "an archived course is read as it was");
+        assert_eq!(w.calendar.entry(who, lab.id).await.is_ok(), sees == 1);
+    }
+    let changed = w.calendar.update_entry(&w.admin, lab.id, weekly(), None).await;
+    assert_eq!(
+        changed.unwrap_err().kind(),
+        ErrorKind::PermissionDenied,
+        "and nobody changes it"
     );
     w.drop().await;
 }

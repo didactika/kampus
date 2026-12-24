@@ -62,7 +62,7 @@ import { useRef, useState } from "react";
 import { Button, ConfirmDialog, Icon, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
-import type { Me } from "../../../api/types";
+import type { Person } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useAddress } from "../../lists/useAddress";
 import { Failure } from "../../shell/Failure";
@@ -81,7 +81,7 @@ const AT_ONCE = 200;
 
 /** A page of accounts as the server answers it. */
 interface AccountPage {
-  readonly items: readonly Me[];
+  readonly items: readonly Person[];
   readonly next: string | null;
 }
 
@@ -111,7 +111,7 @@ export function AccountsList({ campus, address: served, first }: AccountsListPro
   /** Whether something changed since the server read the page, whose accounts are then read again. */
   const [changed, setChanged] = useState(false);
   /** The pages after the first one, which they follow. */
-  const [further, setFurther] = useState<{ readonly of: AccountPage; readonly items: readonly Me[]; readonly next: string | null } | null>(null);
+  const [further, setFurther] = useState<{ readonly of: AccountPage; readonly items: readonly Person[]; readonly next: string | null } | null>(null);
 
   const q = useSettled(asked.q);
   const address = accountsAddress(campus, { ...asked, q });

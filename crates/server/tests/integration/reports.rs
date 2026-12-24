@@ -138,6 +138,30 @@ async fn the_people_of_a_course_and_its_reports_are_read_by_name_a_page_at_a_tim
         assert_eq!(refused.code(), "common.page_invalid");
     }
 
+    let everyones = format!("/progress/courses/{course}/course-progress");
+    let first = read(&everyones, "limit=2").await;
+    let next = first["next"].as_str().unwrap();
+    let second = read(&everyones, &format!("limit=2&after={next}")).await;
+    assert_eq!(second["next"], Value::Null, "{second}");
+    let told: Vec<&str> = [&first, &second]
+        .iter()
+        .flat_map(|page| page["items"].as_array().unwrap())
+        .map(|line| line["account"].as_str().unwrap())
+        .collect();
+    let mut everyone = vec![ana.as_str(), oscar.as_str(), zoe.as_str()];
+    everyone.sort_unstable();
+    assert_eq!(told, everyone, "each one once, two and then one");
+    let refused = site
+        .call(
+            Method::GET,
+            &format!("/api/v1{everyones}?after=bm90LW9uZQ"),
+            Some(&admin),
+            &[],
+            None,
+        )
+        .await;
+    assert_eq!(refused.code(), "common.page_invalid", "a cursor of another list");
+
     let everyone = read(&people, "").await;
     let of_zoe = everyone["items"][2]["id"].as_str().unwrap();
     let removed = site

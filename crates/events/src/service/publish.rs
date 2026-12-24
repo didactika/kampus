@@ -88,8 +88,9 @@ impl<'a> Publish<'a> {
 
 impl Events {
     /// Publishes an event inside the caller's transaction; listeners receive it after the transaction
-    /// commits, and never if it rolls back. It happens when it is published, not when its transaction started, so
-    /// that of two changes of one object, where the second waits for the first, the events keep that order.
+    /// commits, and never if it rolls back. It happens when it is published, not when its transaction started, and
+    /// always after the last event of its object, even when the clock of the database was set back since: of two
+    /// changes of one object, where the second waits for the first, the events keep that order.
     ///
     /// # Errors
     ///
@@ -153,11 +154,19 @@ impl Events {
         }
         let request = kampus_module::http::REQUEST_ID.try_with(Clone::clone).ok();
         sqlx::query(sql(format!(
-            "insert into {} (id, type_code, type_version, scope, actor, object, payload, depth, request, occurred_at)
-             select e.id, e.code, e.version, e.scope, e.actor, e.object, e.payload, e.depth, $9, clock_timestamp()
-             from unnest($1::uuid[], $2::text[], $3::int[], $4::uuid[], $5::uuid[], $6::uuid[], $7::jsonb[], $8::int[])
-                 with ordinality as e(id, code, version, scope, actor, object, payload, depth, n) order by e.n",
-            self.table("event")
+            "with published as (
+                 insert into {events}
+                     (id, type_code, type_version, scope, actor, object, payload, depth, request, occurred_at)
+                 select e.id, e.code, e.version, e.scope, e.actor, e.object, e.payload, e.depth, $9,
+                     greatest((select clock_timestamp()), last.at) + e.n * interval '1 microsecond'
+                 from unnest($1::uuid[], $2::text[], $3::int[], $4::uuid[], $5::uuid[], $6::uuid[], $7::jsonb[],
+                         $8::int[]) with ordinality as e(id, code, version, scope, actor, object, payload, depth, n)
+                 left join lateral (
+                     select max(p.occurred_at) as at from {events} p where p.object = e.object) last on true
+                 returning id, occurred_at
+             ) insert into {} (event_id, created_at) select id, occurred_at from published",
+            self.table("outbox"),
+            events = self.table("event")
         )))
         .bind(&rows.ids)
         .bind(&rows.codes)
@@ -168,14 +177,6 @@ impl Events {
         .bind(&rows.payloads)
         .bind(&rows.depths)
         .bind(request)
-        .execute(&mut *conn)
-        .await
-        .map_err(kampus_db::classify)?;
-        sqlx::query(sql(format!(
-            "insert into {} (event_id) select e.id from unnest($1::uuid[]) with ordinality as e(id, n) order by e.n",
-            self.table("outbox")
-        )))
-        .bind(&rows.ids)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;

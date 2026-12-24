@@ -54,8 +54,8 @@ describe("the address of a list", () => {
   });
 
   it("asks the API for the accounts, page by page", () => {
-    expect(accountsAddress("c1", EVERYONE)).toBe("/identity/campuses/c1/accounts?limit=25");
-    expect(accountsAddress("c1", { q: " ada ", status: "active", kind: "service" }, "next")).toBe("/identity/campuses/c1/accounts?limit=25&q=ada&status=active&kind=service&after=next");
+    expect(accountsAddress("c1", EVERYONE)).toBe("/users/campuses/c1/accounts?limit=25");
+    expect(accountsAddress("c1", { q: " ada ", status: "active", kind: "service" }, "next")).toBe("/users/campuses/c1/accounts?limit=25&q=ada&status=active&kind=service&after=next");
   });
 });
 
@@ -66,7 +66,7 @@ describe("the accounts behind some ids", () => {
       asked.push(address);
       return { items: [{ id: "a", username: "ada" }] } as never;
     });
-    expect(asked).toEqual(["/identity/campuses/c1/accounts?limit=200&ids=a,b"]);
+    expect(asked).toEqual(["/users/campuses/c1/accounts?limit=200&ids=a,b"]);
     expect([...found.keys()]).toEqual(["a"]);
   });
 

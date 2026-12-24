@@ -56,6 +56,7 @@ pub use model::{
 };
 pub use module::MODULE;
 pub use service::listing::{Line, NamedLine, NamedPage};
+pub use service::person::NamedAccount;
 pub use service::role::RoleMember;
 
 /// The users service.

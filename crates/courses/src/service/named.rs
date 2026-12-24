@@ -32,7 +32,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-//! The names of the courses and categories behind some scopes.
+//! The names of some courses, and of the courses and categories behind some scopes.
+
+use std::collections::HashMap;
 
 use kampus_access::{Acting, Actor, ScopeId};
 use kampus_common::{Error, Result};
@@ -75,6 +77,26 @@ impl Courses {
                     .map(CategoryId::from_uuid),
                 name: r.get("name"),
             })
+            .collect())
+    }
+
+    /// The names of some courses; one that does not exist is left out. Nothing is checked, as in [`Courses::named`].
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn names_of(&self, courses: &[CourseId]) -> Result<HashMap<CourseId, String>> {
+        let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(sql(format!(
+            "select id, full_name from {} where id = any($1)",
+            self.table("course")
+        )))
+        .bind(courses.iter().map(CourseId::as_uuid).collect::<Vec<_>>())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, name)| (CourseId::from_uuid(id), name))
             .collect())
     }
 

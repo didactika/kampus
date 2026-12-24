@@ -461,6 +461,25 @@ alter table {schema}.\"record\" alter column \"sort_key\" type text collate \"C\
             },
         ],
     },
+    Step {
+        sequence: 9,
+        name: "the order of the entries of a grade",
+        revert: &[Change::Postgres {
+            sql: "alter table {schema}.\"entry\" drop column \"position\";",
+            reason: "undoes this step: the entries go back to the order of their dates",
+        }],
+        action: None,
+        changes: &[Change::Postgres {
+            sql: "alter table {schema}.\"entry\" add column \"position\" bigint;
+update {schema}.\"entry\" e set \"position\" = o.n
+    from (select \"id\", row_number() over (order by \"at\", \"id\") as n from {schema}.\"entry\") o where o.\"id\" = e.\"id\";
+alter table {schema}.\"entry\" alter column \"position\" set not null,
+    alter column \"position\" add generated always as identity;
+select setval(pg_get_serial_sequence('{schema}.\"entry\"', 'position'), (select coalesce(max(\"position\"), 0) + 1 from {schema}.\"entry\"), false);
+create unique index \"entry_person_position_index\" on {schema}.\"entry\" (\"record_id\", \"account_id\", \"position\");",
+            reason: "the neutral schema has no identity column: the entries of a grade follow the order they were written in, which a clock set back does not change",
+        }],
+    },
 ];
 
 /// Where an export stands.

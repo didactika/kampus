@@ -1993,46 +1993,52 @@ async fn what_happens_to_an_account_is_told_and_audited_with_no_personal_data() 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select e.type_code, e.object, e.actor, e.payload, e.scope,
                 exists (select 1 from {events}.\"audit_entry\" a where a.event_id = e.id) as audited
-         from {events}.\"event\" e where e.type_code like 'identity.%' order by e.occurred_at, e.id offset 2"
+         from {events}.\"event\" e where e.type_code like 'identity.%' and e.object is distinct from $1
+         order by e.occurred_at"
     )))
+    .bind(w.manager.as_uuid())
     .fetch_all(w.db.pool())
     .await
     .unwrap();
-    let told: Vec<(String, bool, bool)> = rows
+    assert!(
+        rows.iter().all(|r| r.get::<bool, _>("audited")),
+        "each one is audited"
+    );
+    let (hers, mut others): (Vec<_>, Vec<_>) = rows
         .iter()
-        .map(|r| {
-            (
-                r.get(0),
-                r.get::<Option<uuid::Uuid>, _>(1) == Some(ana.as_uuid()),
-                r.get("audited"),
-            )
-        })
-        .collect();
-    let expected = [
-        ("identity.account_invited", true),
-        ("identity.account_confirmed", true),
-        ("identity.signed_in", true),
-        ("identity.sign_in_failed", true),
-        ("identity.sign_in_failed", false),
-        ("identity.account_created", false),
-        ("identity.token_created", false),
-        ("identity.token_revoked", false),
-        ("identity.account_suspended", true),
-        ("identity.account_reactivated", true),
-        ("identity.account_suspended", true),
-        ("identity.account_deletion_scheduled", true),
-        ("identity.account_deletion_cancelled", true),
-    ];
+        .partition(|r| r.get::<Option<uuid::Uuid>, _>(1) == Some(ana.as_uuid()));
+    others.sort_by_key(|r| r.get::<String, _>(0));
+    let codes = |told: &[&sqlx::postgres::PgRow]| -> Vec<String> { told.iter().map(|r| r.get(0)).collect() };
     assert_eq!(
-        told,
-        expected.map(|(code, hers)| (code.to_owned(), hers, true)),
-        "one for each thing that happened, about whom, and audited"
+        codes(&hers),
+        [
+            "identity.account_invited",
+            "identity.account_confirmed",
+            "identity.signed_in",
+            "identity.sign_in_failed",
+            "identity.account_suspended",
+            "identity.account_reactivated",
+            "identity.account_suspended",
+            "identity.account_deletion_scheduled",
+            "identity.account_deletion_cancelled",
+        ],
+        "one for each thing that happened to her, in its order"
     );
     assert_eq!(
-        rows[4].get::<serde_json::Value, _>(3)["account"],
+        codes(&others),
+        [
+            "identity.account_created",
+            "identity.sign_in_failed",
+            "identity.token_created",
+            "identity.token_revoked",
+        ],
+        "one for each other thing, whose order nobody promises"
+    );
+    assert_eq!(
+        others[1].get::<serde_json::Value, _>(3)["account"],
         serde_json::Value::Null
     );
-    assert_eq!(rows[8].get::<Option<uuid::Uuid>, _>(2), Some(w.manager.as_uuid()));
+    assert_eq!(hers[4].get::<Option<uuid::Uuid>, _>(2), Some(w.manager.as_uuid()));
     for row in &rows {
         assert_eq!(
             row.get::<Option<uuid::Uuid>, _>("scope"),

@@ -987,6 +987,13 @@ async fn whoever_holds_a_risky_permission_somewhere_holds_more_than_one_who_does
         Some(GRANT_CREATE),
         "a power over one course is one"
     );
+    w.access.set_frozen(&w.admin, w.course, true).await.unwrap();
+    assert_eq!(
+        more(w.teacher, w.outsider).await.as_deref(),
+        Some(GRANT_CREATE),
+        "and so is the one a frozen course gives back when it opens again"
+    );
+    w.access.set_frozen(&w.admin, w.course, false).await.unwrap();
     w.access
         .set_override(
             &w.admin,

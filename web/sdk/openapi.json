@@ -4735,6 +4735,120 @@
           }
         ]
       },
+      "NamedAccount": {
+        "description": "An account with the name it shows.",
+        "properties": {
+          "campus": {
+            "description": "The campus it belongs to.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "deletion_due_at": {
+            "description": "When a scheduled deletion runs.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "description": "The email, lower-case; absent on a tombstone and optional for services.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_verified_at": {
+            "description": "When the email was proven.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The account, which is also its principal.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind",
+            "description": "Person or service."
+          },
+          "last_sign_in_at": {
+            "description": "When the account last signed in.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of its profile, or the one it signs in with when it has none.",
+            "type": "string"
+          },
+          "pending_email": {
+            "description": "A new email waiting for its confirmation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pseudonym": {
+            "description": "The pseudonym of a tombstone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "The user scope of the account.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus",
+            "description": "The status."
+          },
+          "status_reason": {
+            "description": "Why the status was last changed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "description": "The username, lower-case; absent on a tombstone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version, for `If-Match`.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "campus",
+          "scope",
+          "kind",
+          "username",
+          "email",
+          "email_verified_at",
+          "status",
+          "status_reason",
+          "last_sign_in_at",
+          "deletion_due_at",
+          "pseudonym",
+          "pending_email",
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
       "NamedMember": {
         "description": "A member of a group with the name they show.",
         "properties": {
@@ -5646,6 +5760,54 @@
         ],
         "type": "object"
       },
+      "PageOfCourse": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfCourseProgress": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CourseProgress"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "PageOfMessage": {
         "description": "One page of a list, with the cursor of the next page when there is one.",
         "properties": {
@@ -5653,6 +5815,30 @@
             "description": "The items of the page.",
             "items": {
               "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next page, absent on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "PageOfNamedAccount": {
+        "description": "One page of a list, with the cursor of the next page when there is one.",
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/NamedAccount"
             },
             "type": "array"
           },
@@ -16919,10 +17105,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Course"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourse"
                 }
               }
             },
@@ -16947,7 +17130,7 @@
             "token": []
           }
         ],
-        "summary": "Courses of a category the caller sees",
+        "summary": "Courses of a category the caller sees, in their order, a page at a time",
         "tags": [
           "courses"
         ]
@@ -34290,10 +34473,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CourseProgress"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/PageOfCourseProgress"
                 }
               }
             },
@@ -34318,7 +34498,7 @@
             "token": []
           }
         ],
-        "summary": "The progress of every participant in a course",
+        "summary": "The progress of every participant in a course, a page at a time",
         "tags": [
           "progress"
         ]
@@ -38857,6 +39037,55 @@
           }
         ],
         "summary": "Replace the profile of an account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/campuses/{campus}/accounts": {
+      "get": {
+        "operationId": "get_users_campuses_campus_accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfNamedAccount"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The accounts of a campus with the names they show, newest first, a page at a time (query `q`, `status`, `kind`, `ids`, `limit`, `after`); deleted ones only with `status=deleted`",
         "tags": [
           "users"
         ]

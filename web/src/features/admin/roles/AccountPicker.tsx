@@ -49,7 +49,7 @@ import { useState } from "react";
 import { Button, Icon, TextField } from "@kampus/ui";
 
 import { explain } from "../../../api/explain";
-import type { Me } from "../../../api/types";
+import type { Me, Person as Found } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { useRead, useSettled } from "../../shell/useRead";
 import { accountName } from "../people/words";
@@ -81,8 +81,8 @@ function Person({ account }: { readonly account: Me }) {
 export interface AccountPickerProps {
   readonly campus: string;
   readonly value: Me | null;
-  readonly onChange: (account: Me | null) => void;
-  /** The label of its search; finding a person by username or email unless given. */
+  readonly onChange: (account: Found | null) => void;
+  /** The label of its search; finding a person by name, username or email unless given. */
   readonly label?: string;
 }
 
@@ -91,9 +91,9 @@ export function AccountPicker({ campus, value, onChange, label }: AccountPickerP
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const words = useSettled(query.trim());
-  const { data, failure } = useRead<{ readonly items: readonly Me[] }>(words && query.trim() ? `/identity/campuses/${campus}/accounts?limit=${SHOWN}&q=${encodeURIComponent(words)}` : null);
+  const { data, failure } = useRead<{ readonly items: readonly Found[] }>(words && query.trim() ? `/users/campuses/${campus}/accounts?limit=${SHOWN}&q=${encodeURIComponent(words)}` : null);
   const found = data?.items ?? (failure ? [] : null);
-  const choose = (account: Me) => {
+  const choose = (account: Found) => {
     setQuery("");
     onChange(account);
   };

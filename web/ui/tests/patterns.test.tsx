@@ -51,7 +51,7 @@ const labels = {
   all: "All",
   previous: "Previous page",
   next: "Next page",
-  range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+  range: (from: number, to: number, total: number, more: boolean) => `${from}–${to} of ${more ? "more than " : ""}${total}`,
 };
 
 describe("the pager", () => {
@@ -94,6 +94,22 @@ describe("the pager", () => {
     expect((screen.getByRole("button", { name: "Previous page" }).element() as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
     await expect.element(screen.getByText("13–24 of 62")).toBeVisible();
+  });
+
+  it("goes on while more follow, when nobody says how many", async () => {
+    function Page() {
+      const [page, setPage] = useState(0);
+      return <Pager total={(page + 1) * 12} more={page < 1} page={page} size={12} onPage={setPage} onSize={() => {}} labels={labels} />;
+    }
+    const screen = await render(
+      <KampusThemeProvider>
+        <Page />
+      </KampusThemeProvider>,
+    );
+    await expect.element(screen.getByText("1–12 of more than 12")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await expect.element(screen.getByText("13–24 of 24")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
 });
 
