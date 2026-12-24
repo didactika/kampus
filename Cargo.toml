@@ -34,7 +34,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/*/adapters/*", "crates/*/plugins/*", "tools/moodle2kampus", "tools/moodle2kampus/tests/converted", "tools/moodle2kampus/tests/expected/native/*", "tools/moodle2kampus/tests/expected/finished/*"]
+members = ["crates/*", "crates/*/adapters/*", "crates/*/plugins/*", "samples/plugins/*", "tools/kampus", "tools/moodle2kampus", "tools/moodle2kampus/tests/converted", "tools/moodle2kampus/tests/expected/native/*", "tools/moodle2kampus/tests/expected/finished/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -61,6 +61,8 @@ kampus-scan = { path = "crates/scan" }
 kampus-access = { path = "crates/access" }
 kampus-view = { path = "crates/view" }
 kampus-plugin-host = { path = "crates/plugin-host" }
+kampus-sdk = { path = "crates/sdk" }
+kampus-sdk-tools = { path = "crates/sdk-tools" }
 ammonia = "4.2.5"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 async-trait = "0.1.92"
@@ -109,6 +111,7 @@ uuid = { version = "1.29.3", features = ["v7", "serde"] }
 unicode-normalization = "0.1.26"
 wasmtime = { version = "52.0.1", default-features = false, features = ["async", "component-model", "cranelift", "pooling-allocator", "runtime", "std"] }
 wat = "1.264.0"
+wit-bindgen = { version = "0.64.1", default-features = false, features = ["macros", "realloc", "std"] }
 wit-component = "0.264.0"
 wit-parser = "0.264.0"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
