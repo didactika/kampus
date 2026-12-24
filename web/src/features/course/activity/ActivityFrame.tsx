@@ -36,8 +36,8 @@
 
 /**
  * What is around every activity, whatever its type: the way back to the course, its name and type, the state of the
- * person on it, its dates and limits as they apply to them, the mark they make when they complete it themselves, and
- * the activities before and after it.
+ * person on it, its dates and limits as they apply to them, the mark they make when they complete it themselves, the
+ * tabs of the pages its type adds, and the activities before and after it.
  */
 
 import Box from "@mui/material/Box";
@@ -47,9 +47,10 @@ import Stack from "@mui/material/Stack";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Icon, IconTile, StatusBadge } from "@kampus/ui";
+import { Icon, IconTile, NavTabs, StatusBadge } from "@kampus/ui";
 
 import type { ActivityValues } from "../../../api/types";
+import { type ActivityPage, activityHref } from "../../../host/activity";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { PageHeader } from "../../shell/PageHeader";
 import { MarkDone } from "../MarkDone";
@@ -72,6 +73,10 @@ export interface ActivityFrameProps {
   readonly values: ActivityValues | null;
   readonly previous: Neighbour | null;
   readonly next: Neighbour | null;
+  /** The pages of its own its type offers the person; the tabs show when there is any. */
+  readonly pages?: readonly Pick<ActivityPage, "code" | "label" | "icon">[];
+  /** The one open; the activity itself when none is. */
+  readonly page?: string;
   readonly children: ReactNode;
 }
 
@@ -84,7 +89,7 @@ const DATES = [
 ] as const;
 
 /** `<ActivityFrame course={…} module={…} …>{the activity}</ActivityFrame>` */
-export function ActivityFrame({ course, module, type, section, state, marked, values, previous, next, children }: ActivityFrameProps) {
+export function ActivityFrame({ course, module, type, section, state, marked, values, previous, next, pages = [], page = "", children }: ActivityFrameProps) {
   const { t, date } = useI18n();
   const facts = [
     ...DATES.flatMap(([key, text, icon]) => (values?.[key] ? [{ key, icon, label: t(text, { date: date(values[key]) }) }] : [])),
@@ -95,7 +100,7 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
     one ? (
       <Button
         component={Link}
-        href={`/courses/${course.id}/activities/${one.id}`}
+        href={activityHref(course.id, one.id)}
         variant="outlined"
         {...(way === "previous" ? { startIcon: <Icon name="arrow_back" size="small" /> } : { endIcon: <Icon name="arrow_forward" size="small" /> })}
         aria-label={t(`activity.${way}`, { name: one.title })}
@@ -122,6 +127,16 @@ export function ActivityFrame({ course, module, type, section, state, marked, va
             <Chip key={fact.key} variant="outlined" icon={<Icon name={fact.icon} size="small" />} label={fact.label} suppressHydrationWarning />
           ))}
         </Stack>
+      ) : null}
+      {pages.length ? (
+        <Box sx={{ mb: 3 }}>
+          <NavTabs
+            label={t("activity.pages")}
+            moreLabel={t("nav.more")}
+            current={page}
+            tabs={[{ id: "", label: t("activity.page.itself"), icon: type.icon, href: activityHref(course.id, module.id) }, ...pages.map((one) => ({ id: one.code, label: t(one.label), icon: one.icon, href: activityHref(course.id, module.id, one.code) }))]}
+          />
+        </Box>
       ) : null}
       {children}
       {previous || next ? (
