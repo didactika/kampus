@@ -39,6 +39,9 @@ use kampus_module::EventDeclaration;
 /// The members of a system group changed, whatever their origin.
 pub const MEMBERS_CHANGED: &str = "users.system_group_members_changed";
 
+/// A system group was deleted.
+pub const GROUP_DELETED: &str = "users.system_group_deleted";
+
 /// The profile of a person changed; it names the fields and never what they hold.
 pub const PROFILE_UPDATED: &str = "users.profile_updated";
 
@@ -50,6 +53,14 @@ pub const EVENTS: &[EventDeclaration] = &[
         summary: "The members of a system group changed",
         fields: &["group"],
         audited: false,
+        personal_fields: &[],
+    },
+    EventDeclaration {
+        code: GROUP_DELETED,
+        version: 1,
+        summary: "A system group was deleted, with its memberships",
+        fields: &["group", "code"],
+        audited: true,
         personal_fields: &[],
     },
     EventDeclaration {
