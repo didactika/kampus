@@ -34,11 +34,12 @@ Every package keeps one layout, so a module or a plugin looks the same as the sh
 web/                                   @kampus/web, the Next.js application
   next.config.ts
   src/
-    app/                               routing files of the App Router only: layout, page, loading, error, not-found
+    app/                               routing files of the App Router only: layout, page, error, not-found
       layout.tsx                       the document: language, direction, theme of the scope, providers
       (auth)/sign-in/page.tsx          pages without the frame of the campus
       (campus)/layout.tsx              the frame: app bar, navigation, the region of toasts
       (campus)/page.tsx                the dashboard
+      (campus)/courses/[id]/layout.tsx the frame of a course, around every page of it
       (campus)/[...path]/page.tsx      the pages of UI modules, found in the registry
     features/<feature>/                the screens and parts of the shell itself (session, navigation, preferences)
     modules/                           the generated registry of UI modules and the extension points
@@ -79,7 +80,8 @@ A module uses the components and patterns of `@kampus/ui`, or MUI directly with 
 | --- | --- |
 | Router | The App Router of Next.js: the pages of the shell, and the routes UI modules declare (`/courses/:id`, `/admin/settings`…) through the registry; server-side rendering of the first page, client navigation afterwards |
 | Layout engine | Renders the widgets of the resolved layout on the grid of the page kind, each in its rectangle and told its size (RN-216, DEC-090); a widget whose module is disabled or failing is skipped with a placeholder |
-| Navigation | Menus from data (DEC-071), filtered by permissions |
+| Navigation | The menus of the campus from data (DEC-071), and the tabs of each place, both filtered by permissions: the frame of a course (`web/src/features/course/frame/`) is a layout around all its pages (DEC-093) |
+| Absence | A page that does not exist, or that the person may not see, answers `404` with the frame around it. A page decides it before it sends anything, so no `loading` file stands above one that may be absent; a thin line under the bar tells that the next page is being read |
 | Session | Signed-in account, current scope, language and time zone; reacts to revocation (DEC-031) |
 | Theme | Turns the theme of the scope of the page into the MUI theme, in light and dark; the scheme of the person; direction from the language (RN-192) |
 | Strings | Loads the messages of the language of the page (RN-191), with terms applied; speaks only the languages installed on the site: in the pages of a course the one it is given in, and else that of the profile, of the browser or the default of the campus. `proxy.ts` tells the server components the path of the page, by which `requestI18n` knows the course; what is around the page takes `frameI18n` |
@@ -123,8 +125,8 @@ Rules:
 | Point | Where | Filled with |
 | --- | --- | --- |
 | `page:<page kind>` | the grid of every page kind (for example `page:courses.course`, `page:customise.dashboard`) | widgets |
-| `menu:<menu kind>` | primary navigation, course navigation, user menu, admin menu | menu items |
-| `slot:<page kind>:tabs` | tabs of an entity page (course, activity, profile) | panels |
+| `menu:<menu kind>` | primary navigation, user menu, admin menu | menu items |
+| `slot:<page kind>:tabs` | tabs of an entity page (activity, profile) | panels |
 | `slot:<page kind>:actions` | action menus of entities | actions |
 | `form:<form id>:sections` | forms of other modules (course settings, profile, enrolment method) | form sections with their own validation |
 | `settings:<scope kind>` | settings pages | settings panels |
@@ -132,7 +134,7 @@ Rules:
 
 ## Design system
 
-The look and behaviour of every screen, its principles (Didactika prevails, latest stable versions, scalable, dynamic, optimised, intuitive, accessible), its tokens, theme, components, patterns, icons and theming per scope are in the [Kampus design system](./design-system.md). Where the administration is, how it is organised and the kinds of page it is built from are in [the administration](./administration.md).
+The look and behaviour of every screen, its principles (Didactika prevails, latest stable versions, scalable, dynamic, optimised, intuitive, accessible), its tokens, theme, components, patterns, icons and theming per scope are in the [Kampus design system](./design-system.md). How a person moves through the client, the tabs of each place and who sees each are in [the way through the client](./flow.md). Where the administration is, how it is organised and the kinds of page it is built from are in [the administration](./administration.md).
 
 ## Data and state
 

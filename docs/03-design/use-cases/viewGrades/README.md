@@ -21,6 +21,7 @@ Analysis: [README](../../../02-analysis/use-cases/viewGrades/README.md)
 | --- | --- | --- |
 | Grade read service | service | `crates/records/src/read.rs` |
 | `/my-grades`, `/grader-report`, export | API endpoints | `docs/03-design/api/records.openapi.yaml` |
+| Grades of a course: the report, or the own grades | client | `web/src/features/course/grades/` |
 
 ## Sequence
 

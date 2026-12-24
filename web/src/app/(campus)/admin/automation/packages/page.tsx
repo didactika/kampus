@@ -37,6 +37,7 @@
 import type { Metadata } from "next";
 
 import { Packages } from "../../../../../features/admin/automation/Packages";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -48,6 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Exporting and importing packages. */
 export default async function PackagesPage() {
+  await openAdmin("/admin/automation/packages");
   const campus = (await signedInAccount()).campus;
   return <Packages scope={campus} />;
 }

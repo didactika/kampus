@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../api/server";
 import type { PermissionInfo, RoleView } from "../../../../api/types";
+import { openAdmin } from "../../../../features/admin/open-admin";
 import { NewRole } from "../../../../features/admin/roles/NewRole";
 import { PermissionMatrix } from "../../../../features/admin/roles/PermissionMatrix";
 import { EmptyState } from "../../../../features/shell/EmptyState";
@@ -53,6 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The roles of the campus of the person. */
 export default async function RolesPage() {
+  await openAdmin("/admin/roles");
   const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();
   const [roles, permissions] = await Promise.all([

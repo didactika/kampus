@@ -39,6 +39,7 @@ import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../../api/server";
 import { type Provider, Providers } from "../../../../../../features/admin/methods/Providers";
+import { openAdmin } from "../../../../../../features/admin/open-admin";
 import { leveled } from "../../../../../../features/admin/settings/levels";
 import { ModuleSettings } from "../../../../../../features/admin/settings/ModuleSettings";
 import { METHOD } from "../../../../../../features/admin/sections";
@@ -59,6 +60,7 @@ export async function generateMetadata({ params }: MethodProps): Promise<Metadat
 
 /** An access method. */
 export default async function MethodPage({ params, searchParams }: MethodProps) {
+  await openAdmin("/admin/people/methods");
   const { method } = await params;
   const campus = (await signedInAccount()).campus;
   const { t } = await requestI18n();

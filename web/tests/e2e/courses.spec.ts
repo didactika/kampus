@@ -42,7 +42,7 @@ import { expect } from "@playwright/test";
 import fs from "node:fs";
 
 import { test } from "./fixtures";
-import { change, enrol, expectAccessible, firstCourse, reachable, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t, wayInto } from "./support";
+import { change, courseTab, enrol, expectAccessible, firstCourse, reachable, read, remove, self, SOON, stamp, t as inEnglish, tAccount as t, wayInto } from "./support";
 
 /** A category as the API tells it. */
 interface Category {
@@ -135,9 +135,9 @@ test("a course is created as a draft, given its dates, a field and how its conte
   await creating.getByRole("textbox", { name: t("admin.courses.field.full_name") }).fill(name);
   await creating.getByRole("textbox", { name: t("admin.courses.field.short_name") }).fill(`E2E-${word}`);
   await creating.getByRole("button", { name: t("admin.courses.create") }).click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(SOON);
-  await expect(page).toHaveURL(/\/admin\/courses\/[0-9a-f-]+$/);
-  id = page.url().split("/").pop()!;
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible(SOON);
+  await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+\/settings$/);
+  id = page.url().split("/").at(-2)!;
   expect((await course()).state).toBe("draft");
 
   await page.getByLabel(t("admin.courses.field.starts_at")).fill("2030-02-04");
@@ -149,7 +149,7 @@ test("a course is created as a draft, given its dates, a field and how its conte
   expect((await course()).starts_at).toContain("2030-02-0");
 
   await test.step("how its content is presented is its own choice, or the one of the campus again", async () => {
-    await page.goto(`/admin/courses/${id}?tab=settings`);
+    await page.goto(`/courses/${id}/settings?tab=settings`);
     const outline = async () => (await read<readonly { readonly key: string; readonly origin: { readonly scope?: string } }[]>(page, `/settings/scopes/${(await course()).scope}`)).find((setting) => setting.key === "courses.outline")!.origin.scope;
     const { scope } = await course();
     const row = page.getByRole("group", { name: t("courses.setting.outline") });
@@ -164,14 +164,14 @@ test("a course is created as a draft, given its dates, a field and how its conte
     }
   });
 
-  await page.goto(`/admin/courses/${id}`);
+  await page.goto(`/courses/${id}/settings`);
   await page.getByRole("button", { name: t("admin.courses.state.to.published") }).click();
   await expect(page.getByText(t("admin.courses.state.published"), { exact: true })).toBeVisible(SOON);
-  await page.getByRole("link", { name: t("admin.courses.open.course") }).click();
+  await courseTab(page, "itself").click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible(SOON);
 
   await test.step("a course to be deleted can be kept until its day", async () => {
-    await page.goto(`/admin/courses/${id}`);
+    await page.goto(`/courses/${id}/settings`);
     const deletion = async () => {
       await page.getByRole("button", { name: t("admin.courses.state.to.deletion_scheduled"), exact: true }).click();
       await page.getByRole("dialog", { name: t("admin.courses.delete.title", { name }) }).getByRole("button", { name: t("admin.courses.state.to.deletion_scheduled"), exact: true }).click();

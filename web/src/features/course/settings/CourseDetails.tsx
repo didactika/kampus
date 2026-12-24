@@ -35,9 +35,9 @@
 "use client";
 
 /**
- * A course of the campus as its administration changes it: its names, code, summary, language and dates, whether it is
- * shown, saved from the floating bar; its state changed from the head, where it is also deleted, after a grace period in which it can be kept; and a way to
- * open it.
+ * The settings of a course: its names, code, summary, language and dates, whether it is shown and the data the campus
+ * keeps about it, saved from the floating bar; its state changed from the head, where it is also deleted, after a grace
+ * period in which it can be kept; and, in a tab of its own, what the modules let a course set for itself.
  */
 
 import Stack from "@mui/material/Stack";
@@ -48,34 +48,35 @@ import { useMemo, useState } from "react";
 import { Button, ChangesBar, ConfirmDialog, SectionCard, SelectField, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
-import type { Course } from "../../../api/types";
+import type { Course, ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { dayInput, dayStart } from "../../../i18n/moments";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { useDraft } from "../../shell/useDraft";
-import { type Reference, ReferencesEditor } from "../ReferencesEditor";
-import { FieldInput, type FieldOfRecord } from "./FieldInput";
-import type { ScopeData } from "./scope-data";
-import type { ScopeTab } from "./scope-tabs";
-import { ScopePanel } from "./ScopePanel";
-import { ScopeTabs } from "./ScopeTabs";
+import { type Reference, ReferencesEditor } from "../../admin/ReferencesEditor";
+import { FieldInput, type FieldOfRecord } from "../../admin/courses/FieldInput";
+import { stateTone } from "../../admin/courses/words";
+import { ScopeSettings } from "../../admin/settings/ScopeSettings";
 import { useLeaveGuard } from "../../shell/LeaveGuard";
-import { nextStates, stateTone } from "./words";
+import { PageTabs } from "../../shell/PageTabs";
+import { courseHref } from "../frame/tabs";
+import type { SettingsTab } from "./tabs";
 
-/** The props of `CourseEditor`. */
-export interface CourseEditorProps {
+/** The props of `CourseDetails`. */
+export interface CourseDetailsProps {
   readonly course: Course;
-  /** The name of its category. */
-  readonly category: string;
   readonly campus: string;
-  /** The custom fields of courses with the values of this one. */
+  /** The states the person may take it to. */
+  readonly states: readonly string[];
+  /** The custom fields of courses the person writes, with the values of this one. */
   readonly fields: readonly FieldValue[];
   /** The identifiers other systems give the course. */
   readonly references: readonly Reference[];
-  readonly tab: ScopeTab;
-  /** What the tab other than the details shows. */
-  readonly data: ScopeData;
+  readonly tab: SettingsTab;
+  /** What the modules let the course set for itself; without any there are no tabs. */
+  readonly settings: readonly ScopeSetting[];
+  readonly installed: Readonly<Record<string, readonly string[]>>;
 }
 
 /** A custom field with its value for the course. */
@@ -84,8 +85,8 @@ export interface FieldValue {
   readonly value: unknown;
 }
 
-/** `<CourseEditor campus={campus} course={course} category="Sciences" fields={fields} tab="details" data={data} />` */
-export function CourseEditor({ campus, course, category, fields, references, tab, data }: CourseEditorProps) {
+/** `<CourseDetails campus={campus} course={course} states={states} fields={fields} tab="details" settings={settings} />` */
+export function CourseDetails({ campus, course, states, fields, references, tab, settings, installed }: CourseDetailsProps) {
   const { t, languages, languageName, calendarDay } = useI18n();
   const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("admin.courses.failed") });
   const start = useMemo(
@@ -153,16 +154,11 @@ export function CourseEditor({ campus, course, category, fields, references, tab
   return (
     <Stack spacing={3}>
       <PageHeader
-        title={course.full_name}
-        lead={t("admin.courses.in", { name: category })}
-        back={{ href: `/admin/courses?category=${course.category}`, label: t("admin.page.courses") }}
+        title={t("course.page.settings")}
         meta={<StatusBadge label={course.deletion_due_at ? t("admin.courses.state.deletion.on", { date: calendarDay(course.deletion_due_at) }) : t(`admin.courses.state.${course.state}`)} tone={stateTone(course.state)} />}
         actions={
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-            <Button variant="outlined" icon="open_in_new" href={`/courses/${course.id}`}>
-              {t("admin.courses.open.course")}
-            </Button>
-            {nextStates(course.state).map((to) => (
+            {states.map((to) => (
               <Button key={to} variant={to === "deletion_scheduled" ? "outlined" : "tonal"} tone={to === "deletion_scheduled" ? "danger" : "primary"} busy={busy} onClick={() => (to === "deletion_scheduled" ? setDeleting(true) : void move(to))}>
                 {course.state === "deletion_scheduled" ? t("admin.courses.keep") : t(`admin.courses.state.to.${to}`)}
               </Button>
@@ -170,9 +166,9 @@ export function CourseEditor({ campus, course, category, fields, references, tab
           </Stack>
         }
       />
-      <ScopeTabs base={`/admin/courses/${course.id}`} tab={tab} label={course.full_name} />
-      {tab !== "details" ? (
-        <ScopePanel campus={campus} scope={course.scope} kind="course" name={course.full_name} tab={tab} data={data} />
+      {settings.length ? <PageTabs base={courseHref(course.id, "settings")} tab={tab} label={t("course.page.settings")} tabs={[{ id: "details", label: t("admin.scope.tab.details"), icon: "edit_note" }, { id: "settings", label: t("course.settings.behaviour"), icon: "tune" }]} /> : null}
+      {tab === "settings" ? (
+        <ScopeSettings scope={course.scope} name={course.full_name} settings={settings} installed={installed} />
       ) : (
         <>
           <SectionCard title={t("admin.courses.section.identity")}>

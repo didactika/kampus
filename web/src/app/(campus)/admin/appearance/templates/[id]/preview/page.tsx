@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 import { optional } from "../../../../../../../api/server";
 import type { Layout, Me, Profile } from "../../../../../../../api/types";
 import { nameOf } from "../../../../../../../features/account/names";
+import { openAdmin } from "../../../../../../../features/admin/open-admin";
 import { WidgetPlaceholder } from "../../../../../../../features/admin/templates/WidgetPlaceholder";
 import { labelOf, type TemplateView } from "../../../../../../../features/admin/templates/types";
 import { DASHBOARD } from "../../../../../../../features/dashboard/default-layout";
@@ -61,6 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The home of a person, previewed. */
 export default async function PreviewPage({ params, searchParams }: PreviewProps) {
+  await openAdmin("/admin/appearance/templates");
   const { id } = await params;
   const person = (await searchParams)["for"];
   if (typeof person !== "string") notFound();

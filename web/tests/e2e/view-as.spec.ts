@@ -44,7 +44,7 @@ import type { CoursePage } from "../../src/api/types";
 
 import { test } from "./fixtures";
 import type { Somebody } from "./people";
-import { change, enrol, expectAccessible, read, SOON, stamp, t, wayInto } from "./support";
+import { change, courseTab, enrol, expectAccessible, moreOfCourse, read, SOON, stamp, t, wayInto } from "./support";
 
 /** A course of the campus, open to its people. */
 interface Course {
@@ -80,7 +80,7 @@ test("a teacher sees their course as a learner, changes nothing meanwhile, and l
     await own.goto(`/courses/${course.id}`);
     await expect(edit).toBeVisible(SOON);
     await expect(bar).toHaveCount(0);
-    await own.getByRole("button", { name: t("viewas.action"), exact: true }).click();
+    await (await moreOfCourse(own)).getByRole("menuitem", { name: t("viewas.action"), exact: true }).click();
     const dialog = own.getByRole("dialog", { name: t("viewas.title", { place: course.full_name }) });
     await expect(dialog.getByRole("combobox", { name: t("viewas.role") })).toHaveText(t("access.role.learner"), SOON);
     await expectAccessible(own);
@@ -88,7 +88,7 @@ test("a teacher sees their course as a learner, changes nothing meanwhile, and l
     await expect(bar).toContainText(t("viewas.as", { place: course.full_name, role: t("access.role.learner") }), SOON);
     await expect(own.getByRole("heading", { level: 1, name: course.full_name })).toBeVisible();
     await expect(edit).toHaveCount(0);
-    await expect(own.getByRole("link", { name: t("participants.open") })).toHaveCount(0);
+    await expect(courseTab(own, "participants")).toHaveCount(0);
     await expectAccessible(own);
   });
 

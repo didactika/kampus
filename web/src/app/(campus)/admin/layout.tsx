@@ -34,18 +34,21 @@
 
 /** The administration: the map of its pages beside the page open, with the settings of the campus for its search. */
 
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { optional } from "../../../api/server";
 import type { ScopeSetting } from "../../../api/types";
 import { AdminFrame } from "../../../features/admin/AdminFrame";
+import { adminMap } from "../../../features/admin/sections";
 import { abilitiesIn } from "../../../features/session/abilities";
 import { signedInAccount } from "../../../features/session/current-account";
 
-/** The frame of every page of the administration. */
+/** The frame of every page of the administration, which is not found for whoever administers nothing. */
 export default async function AdminLayout({ children }: { readonly children: ReactNode }) {
   const campus = (await signedInAccount()).campus;
   const [settings, can] = await Promise.all([optional<ScopeSetting[]>(`/settings/scopes/${campus}`, []), abilitiesIn(campus)]);
+  if (!settings.length && !adminMap([], [...can]).length) notFound();
   return (
     <AdminFrame settings={settings} can={[...can]}>
       {children}

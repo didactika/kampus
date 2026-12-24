@@ -135,7 +135,7 @@ export function CategoryEditor({ campus, category, path, references, tab, data, 
       />
       <ScopeTabs base={`/admin/courses/categories/${category.id}`} tab={tab} label={category.name} />
       {tab !== "details" ? (
-        <ScopePanel campus={campus} scope={category.scope} kind="category" name={category.name} tab={tab} data={data} />
+        <ScopePanel campus={campus} scope={category.scope} name={category.name} tab={tab} data={data} />
       ) : (
         <SectionCard title={t("admin.courses.section.identity")}>
           <Stack spacing={2.5}>

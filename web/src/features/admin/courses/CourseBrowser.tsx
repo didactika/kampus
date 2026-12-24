@@ -166,7 +166,7 @@ export function CourseBrowser({ campus, top, trail, courses }: CourseBrowserProp
           router.push(`/admin/courses?category=${made.id}`);
         } else if (current) {
           const made = await browserApi<Course>(`/courses/categories/${current.id}/courses`, { method: "POST", body: { full_name: name, short_name: fields.short.trim() || name, code } });
-          router.push(`/admin/courses/${made.id}`);
+          router.push(`/courses/${made.id}/settings`);
         }
         setCreating(null);
         setFields({ name: "", short: "", code: "" });

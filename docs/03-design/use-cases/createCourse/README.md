@@ -22,6 +22,7 @@ Analysis: [README](../../../02-analysis/use-cases/createCourse/README.md)
 | Course service | service | `crates/courses/src/course.rs` |
 | `/api/v1/courses/categories/{category_id}/courses`, `/api/v1/courses/courses/{course_id}`, state | API endpoints | `docs/03-design/api/courses.openapi.yaml` |
 | `courses.course`, `courses.course_owner` | tables | `docs/03-design/data-model/courses.md` |
+| Settings of a course, in its tabs | client | `web/src/features/course/settings/` |
 
 ## Sequence
 

@@ -38,6 +38,7 @@ import type { Metadata } from "next";
 
 import { optional } from "../../../../../api/server";
 import { TermsEditor, type TermView } from "../../../../../features/admin/appearance/TermsEditor";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { gendersOf } from "../../../../../i18n/bundles";
 import { requestI18n } from "../../../../../i18n/server";
@@ -55,6 +56,7 @@ interface TermsProps {
 
 /** The words of the campus. */
 export default async function TermsPage({ searchParams }: TermsProps) {
+  await openAdmin("/admin/appearance/terms");
   const asked = (await searchParams)["language"];
   const { language: own, languages } = await requestI18n();
   const language = typeof asked === "string" && languages.includes(asked) ? asked : own;

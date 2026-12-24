@@ -50,7 +50,7 @@ import Alert from "@mui/material/Alert";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, Icon, RowList, Row, SectionCard, StatusBadge, TextField } from "@kampus/ui";
+import { Button, ConfirmDialog, Icon, SectionCard, StatusBadge, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import type { CourseModule, Section } from "../../../api/types";
@@ -59,12 +59,12 @@ import { FormDialog } from "../../shell/FormDialog";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
 import { AccessFields } from "./AccessFields";
-import { addModule, addSection, copyModule, deleteModule, deleteSection, emptyFromBin, moveModule, moveSection, restoreModule, restoreSection, saveSection } from "./builder-api";
+import { addModule, addSection, copyModule, deleteModule, deleteSection, moveModule, moveSection, restoreSection, saveSection } from "./builder-api";
 import { type Access, conditionsOf } from "./conditions";
 import { DRAGGED_MODULE, ModuleRow } from "./ModuleRow";
 import { ModuleDialog } from "./ModuleDialog";
 import { TypePicker } from "./TypePicker";
-import { type BinItem, type ModuleType, typeName } from "./types";
+import { type ModuleType, typeName } from "./types";
 
 /** The kind of what a section carries when dragged. */
 const DRAGGED_SECTION = "application/x-kampus-section";
@@ -77,7 +77,6 @@ export interface CourseBuilderProps {
   /** The course modules of each section, by section. */
   readonly modules: Readonly<Record<string, readonly CourseModule[]>>;
   readonly types: readonly ModuleType[];
-  readonly bin: readonly BinItem[];
   /** The groups and the grade records of the course, for the conditions that refer to them. */
   readonly groups: readonly { readonly id: string; readonly name: string }[];
   readonly records: readonly { readonly id: string; readonly title: string }[];
@@ -96,9 +95,9 @@ function depthOf(section: Section, all: readonly Section[]): number {
   return depth;
 }
 
-/** `<CourseBuilder course={course} sections={sections} modules={modules} types={types} bin={bin} />` */
-export function CourseBuilder({ course, sections, modules, types, bin, groups, records, governs = false }: CourseBuilderProps) {
-  const { t, relative } = useI18n();
+/** `<CourseBuilder course={course} sections={sections} modules={modules} types={types} />` */
+export function CourseBuilder({ course, sections, modules, types, groups, records, governs = false }: CourseBuilderProps) {
+  const { t } = useI18n();
   const router = useRouter();
   const { busy, run, problems, forget } = useAction({ refresh: true, otherwise: t("builder.failed") });
   const [editing, setEditing] = useState<CourseModule | null>(null);
@@ -109,7 +108,6 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
   const [names, setNames] = useState({ title: "", summary: "", shown: true });
   const [removing, setRemoving] = useState<Section | null>(null);
   const [undone, setUndone] = useState<Section | null>(null);
-  const [purging, setPurging] = useState<BinItem | null>(null);
   const typeOf = (code: string) => types.find((type) => type.code === code);
   const moduleById = (id: string) => Object.values(modules).flat().find((m) => m.id === id);
   const refer = { modules: Object.values(modules).flat().map((m) => ({ id: m.id, title: m.title })), groups, records };
@@ -160,8 +158,6 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
     <Stack spacing={2.5}>
       <PageHeader
         title={t("builder.title")}
-        lead={course.full_name}
-        back={{ href: `/courses/${course.id}`, label: t("builder.back") }}
         actions={
           <Button
             variant="filled"
@@ -310,34 +306,6 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
           </Box>
         );
       })}
-      <SectionCard icon="delete" title={t("builder.bin")} lead={t("builder.bin.lead")}>
-        {bin.length ? (
-          <RowList label={t("builder.bin")}>
-            {bin.map((item) => (
-              <Row
-                key={item.module}
-                icon="delete"
-                title={item.title}
-                meta={<span suppressHydrationWarning>{t("builder.bin.until", { when: relative(item.expires_at) })}</span>}
-                actions={
-                  <Stack direction="row" spacing={0.5}>
-                    <Button variant="text" size="small" icon="restore_from_trash" busy={busy} onClick={() => void act(() => restoreModule(item.module), t("builder.restored"))}>
-                      {t("builder.restore")}
-                    </Button>
-                    <Button variant="text" size="small" tone="danger" icon="delete_forever" busy={busy} onClick={() => setPurging(item)}>
-                      {t("builder.purge")}
-                    </Button>
-                  </Stack>
-                }
-              />
-            ))}
-          </RowList>
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            {t("builder.bin.empty")}
-          </Typography>
-        )}
-      </SectionCard>
       <TypePicker types={types} open={adding !== null} onClose={() => setAdding(null)} onChoose={add} />
       <ModuleDialog
         module={editing}
@@ -377,20 +345,6 @@ export function CourseBuilder({ course, sections, modules, types, bin, groups, r
           </>
         ) : null}
       </FormDialog>
-      <ConfirmDialog
-        open={purging !== null}
-        title={t("builder.purge.title", { name: purging?.title ?? "" })}
-        confirmLabel={t("builder.purge")}
-        cancelLabel={t("action.cancel")}
-        tone="danger"
-        busy={busy}
-        onConfirm={() => {
-          if (purging) void act(() => emptyFromBin(purging.module), t("builder.purged")).then((done) => done && setPurging(null));
-        }}
-        onClose={() => setPurging(null)}
-      >
-        {t("builder.purge.lead")}
-      </ConfirmDialog>
       <ConfirmDialog
         open={removing !== null}
         title={t("builder.section.delete.title", { name: removing?.title ?? t("builder.section.untitled") })}

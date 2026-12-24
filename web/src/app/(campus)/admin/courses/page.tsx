@@ -40,6 +40,7 @@ import { optional } from "../../../../api/server";
 import type { Category, CoursePage } from "../../../../api/types";
 import { CourseBrowser } from "../../../../features/admin/courses/CourseBrowser";
 import { coursesAddress, NO_COURSES } from "../../../../features/admin/courses/courses-address";
+import { openAdmin } from "../../../../features/admin/open-admin";
 import { TABLE_SIZE } from "../../../../features/lists/pages";
 import { signedInAccount } from "../../../../features/session/current-account";
 import { requestI18n } from "../../../../i18n/server";
@@ -60,6 +61,7 @@ const DEEPEST = 20;
 
 /** The categories and the courses of the one chosen. */
 export default async function CoursesPage({ searchParams }: CoursesProps) {
+  await openAdmin("/admin/courses");
   const asked = (await searchParams)["category"];
   const campus = (await signedInAccount()).campus;
   const top = await optional<Category[]>(`/courses/campuses/${campus}/categories`, []);

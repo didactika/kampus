@@ -37,7 +37,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { change, firstCourse, read, self, SOON, stamp, t } from "./support";
+import { change, firstCourse, moreOfCourse, read, self, SOON, stamp, t } from "./support";
 
 /** A task that repeats, as the server gives it. */
 interface Repeating {
@@ -137,8 +137,8 @@ test("what could not be done is listed, or said that nothing failed", async ({ p
   await expect(page.getByRole("button", { name: t("admin.failures.retry.all") })).toBeEnabled({ enabled: items.length > 0 });
 });
 
-test("the log of a course is one of its tabs in the administration", async ({ page }) => {
-  await page.goto(`/admin/courses/${await firstCourse(page)}`);
-  await page.getByRole("tab", { name: t("admin.scope.tab.activity") }).click();
+test("the log of a course is in the menu of its tabs", async ({ page }) => {
+  await firstCourse(page);
+  await (await moreOfCourse(page)).getByRole("menuitem", { name: t("course.page.log") }).click();
   await expect(page.getByRole("heading", { name: t("admin.log.title"), exact: true })).toBeVisible(SOON);
 });

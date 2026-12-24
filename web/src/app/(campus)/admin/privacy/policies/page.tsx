@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { PoliciesDesk } from "../../../../../features/admin/privacy/PoliciesDesk";
 import type { Policy } from "../../../../../features/privacy/types";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -54,6 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The page. */
 export default async function Page() {
+  await openAdmin("/admin/privacy/policies");
   const [{ campus }, { t }, policies] = await Promise.all([signedInAccount(), requestI18n(), optional<Policy[]>("/privacy/policies", [])]);
   // Everyone reads the policies; this page is for whoever publishes them.
   if (!(await abilitiesIn(campus)).has("privacy.policy.manage")) notFound();

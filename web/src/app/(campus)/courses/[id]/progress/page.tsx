@@ -33,17 +33,22 @@
 // ------------------------------------------------------------------------------
 
 
-/** The progress of a course, for whoever reads the progress of everyone in it: the report, and what completes it. */
+/**
+ * The progress of a course: for whoever follows everyone in it, the report and what completes it; for whoever learns in
+ * it, their own.
+ */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { optional } from "../../../../../api/server";
-import type { CourseWithOwners, RoleView, Section } from "../../../../../api/types";
+import type { ActivityState, CourseWithOwners, RoleView, Section } from "../../../../../api/types";
 import { roleName } from "../../../../../features/admin/roles/words";
+import { MyProgress, type OwnStanding } from "../../../../../features/course/progress/MyProgress";
 import { ProgressView } from "../../../../../features/course/progress/ProgressView";
 import { type Abilities, type CriteriaView, type ModuleView, type PrerequisitesView, type ProgressPage, PROGRESS_TABS } from "../../../../../features/course/progress/types";
-import { modulesOf } from "../../../../../features/course/course-data";
+import { iconsOf, type Mark, modulesOf } from "../../../../../features/course/course-data";
+import { openCourse } from "../../../../../features/course/frame/open-course";
 import { askedOf, FOLLOWED, progressAddress } from "../../../../../features/course/reports";
 import { TABLE_SIZE } from "../../../../../features/lists/pages";
 import { signedInAccount } from "../../../../../features/session/current-account";
@@ -65,19 +70,38 @@ export async function generateMetadata({ params }: ProgressProps): Promise<Metad
 /** A page of the report with nobody. */
 const NOBODY: ProgressPage = { rows: [], next: null, total: 0 };
 
+/** What the own progress of the person shows: where they stand in the course, and the activities that count, by section. */
+async function ownProgress(id: string, sections: readonly Section[]) {
+  const [standing, states, rules, marks, lists, icons] = await Promise.all([
+    optional<OwnStanding | null>(`/progress/courses/${id}/my-course-progress`, null),
+    optional<ActivityState[]>(`/progress/courses/${id}/my-progress`, []),
+    optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
+    optional<Mark[]>(`/progress/courses/${id}/my-marks`, []),
+    modulesOf(id, sections),
+    iconsOf(),
+  ]);
+  const counted = new Set(rules.map((rule) => rule.course_module));
+  return { standing, states, marks, icons, sections: sections.map((section, at) => ({ id: section.id, title: section.title, modules: (lists[at] ?? []).filter((module) => counted.has(module.id)) })) };
+}
+
 /** The progress of a course. */
 export default async function ProgressPage({ params, searchParams }: ProgressProps) {
   const { id } = await params;
   const asked = await searchParams;
-  const [{ campus }, { t }, course, abilities, sections] = await Promise.all([
+  const [{ campus }, { t }, open, abilities, sections] = await Promise.all([
     signedInAccount(),
     requestI18n(),
-    optional<CourseWithOwners | null>(`/courses/courses/${id}`, null),
+    openCourse(id),
     optional<Abilities | null>(`/progress/courses/${id}/abilities`, null),
     optional<Section[]>(`/courses/courses/${id}/sections`, []),
   ]);
+  if (!open || !abilities) notFound();
+  const { course, can } = open;
   // The report is for whoever follows everyone; what completes the course, also for whoever sets it.
-  if (!course || !abilities || !(abilities.view_all || abilities.manage)) notFound();
+  if (!(abilities.view_all || abilities.manage)) {
+    if (!can.has("progress.view_own")) notFound();
+    return <MyProgress course={id} {...await ownProgress(id, sections)} />;
+  }
   const tab = abilities.view_all ? (PROGRESS_TABS.find((value) => value === asked["tab"]) ?? "report") : "criteria";
   const lists = await modulesOf(id, sections);
   const address = progressAddress(id, askedOf(FOLLOWED, asked))(TABLE_SIZE);

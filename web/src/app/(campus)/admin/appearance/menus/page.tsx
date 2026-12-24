@@ -39,6 +39,7 @@ import type { Metadata } from "next";
 import { optional } from "../../../../../api/server";
 import type { Menu } from "../../../../../api/types";
 import { MenusEditor } from "../../../../../features/admin/appearance/MenusEditor";
+import { openAdmin } from "../../../../../features/admin/open-admin";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { requestI18n } from "../../../../../i18n/server";
 
@@ -55,6 +56,7 @@ interface MenusProps {
 
 /** A menu of the campus. */
 export default async function MenusPage({ searchParams }: MenusProps) {
+  await openAdmin("/admin/appearance/menus");
   const asked = (await searchParams)["kind"];
   const kind = asked === "customise.footer" ? "customise.footer" : "customise.main";
   const campus = (await signedInAccount()).campus;
