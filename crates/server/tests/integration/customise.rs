@@ -36,8 +36,6 @@
 //! courses fill in, and turns groups off in one course.
 
 use axum::http::{Method, StatusCode};
-use kampus_events::{Dispatcher, Events};
-use kampus_server::wiring::registry::MODULES;
 use serde_json::json;
 
 use crate::site::site;
@@ -293,8 +291,7 @@ async fn a_rule_adds_who_enrols_to_a_group() {
         .await;
     assert_eq!(joined.status, StatusCode::CREATED, "{}", joined.body);
 
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
-    while dispatcher.run_once().await.unwrap() {}
+    site.deliver_events().await;
     let members = site
         .call(
             Method::GET,

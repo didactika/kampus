@@ -37,19 +37,16 @@
 //! the role a criterion names approves.
 
 use axum::http::{Method, StatusCode};
-use kampus_events::{Dispatcher, Events};
 use kampus_progress::Progress;
-use kampus_server::wiring::registry::MODULES;
 use serde_json::{Value, json};
 
 use crate::site::{Site, site};
 
 /// Delivers the events to their listeners, then runs the queue of course progress until both are empty.
 pub(crate) async fn run_queue(site: &Site) {
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
     let progress = site.context.service::<Progress>().unwrap();
     loop {
-        while dispatcher.run_once().await.unwrap() {}
+        site.deliver_events().await;
         if progress.recalculate_courses().await.unwrap() == 0 {
             break;
         }
@@ -228,8 +225,7 @@ async fn a_learner_completes_a_course_by_its_criteria_and_loses_it_when_one_stop
     let done = mine(&site, &lea, &course).await;
     assert_eq!(done["state"], "completed", "{done}");
     assert!(done["completed_at"].is_string());
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
-    while dispatcher.run_once().await.unwrap() {}
+    site.deliver_events().await;
     let inbox = site
         .call(Method::GET, "/api/v1/notify/inbox", Some(&lea), &[], None)
         .await;
@@ -626,8 +622,7 @@ async fn a_course_can_keep_its_people_from_being_told_about_their_progress() {
         .unwrap();
     run_queue(&site).await;
     assert_eq!(mine(&site, &lea, &course).await["state"], "completed");
-    let dispatcher = Dispatcher::new(Events::new(site.db.clone()), MODULES, site.context.clone());
-    while dispatcher.run_once().await.unwrap() {}
+    site.deliver_events().await;
     let inbox = site
         .call(Method::GET, "/api/v1/notify/inbox", Some(&lea), &[], None)
         .await;
