@@ -178,22 +178,33 @@ impl Files {
         if let Some(url) = self.store_link(found, part, to).await? {
             return Ok(SignedUrl { url, expires_at });
         }
-        let id = found.id;
-        let unix = expires.unix_timestamp();
-        let signature = sign::signature(&self.signing_key, id.as_uuid(), part.name(), unix);
+        Ok(SignedUrl {
+            url: self.api_link(found.id, part, to, expires.unix_timestamp()),
+            expires_at,
+        })
+    }
+
+    /// A link that reads a file for a few minutes, for a module that already decided who may have it. It is one of the
+    /// API whatever the store does, so making many asks nothing of the database.
+    #[must_use]
+    pub fn own_link(&self, id: FileId) -> String {
+        let expires = time::OffsetDateTime::now_utc() + LINK_LIFETIME;
+        self.api_link(id, Part::Original, Use::Read, expires.unix_timestamp())
+    }
+
+    /// A link of the API to a part of a file, signed until an instant.
+    fn api_link(&self, id: FileId, part: Part<'_>, to: Use, until: i64) -> String {
+        let signature = sign::signature(&self.signing_key, id.as_uuid(), part.name(), until);
         let kind = match part {
             Part::Original => String::new(),
             Part::Conversion(kind) => format!("&kind={kind}"),
         };
         let saved = if to == Use::Save { "&download=true" } else { "" };
-        Ok(SignedUrl {
-            url: format!(
-                "{}/{}/content/{id}?expires={unix}&signature={signature}{kind}{saved}",
-                self.api_url.trim_end_matches('/'),
-                crate::module::NAME,
-            ),
-            expires_at,
-        })
+        format!(
+            "{}/{}/content/{id}?expires={until}&signature={signature}{kind}{saved}",
+            self.api_url.trim_end_matches('/'),
+            crate::module::NAME,
+        )
     }
 
     /// A link the store signs to a part of a file, answered with the headers the API would set, when the

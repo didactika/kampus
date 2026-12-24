@@ -49,6 +49,7 @@ kind = "foundation"
 kampus-common.workspace = true
 kampus-db.workspace = true
 kampus-module.workspace = true
+kampus-view = { workspace = true, features = ["schema"] }
 async-trait.workspace = true
 base64.workspace = true
 ed25519-dalek.workspace = true

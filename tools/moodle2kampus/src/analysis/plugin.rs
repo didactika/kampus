@@ -111,6 +111,23 @@ pub struct Plugin {
 }
 
 impl Plugin {
+    /// Its name among the plugins of the type it becomes: with its type when it has none of its own in Kampus, so that
+    /// two of different types stay apart.
+    #[must_use]
+    pub fn name_now(&self) -> String {
+        if self.kind.target.state == TargetState::AsLocal {
+            format!("{}_{}", self.kind.code, self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+
+    /// Its component in Kampus, which starts its codes and its texts.
+    #[must_use]
+    pub fn component_now(&self) -> String {
+        format!("{}_{}", self.kind.target.kind, self.name_now())
+    }
+
     /// The prefix of its functions: the whole component, or the name alone for an activity.
     #[must_use]
     pub fn function_prefixes(&self) -> Vec<String> {

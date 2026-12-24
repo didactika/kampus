@@ -2338,6 +2338,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-activity-checklist"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-identity",
+ "kampus-module",
+ "serde_json",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-activity-folder"
 version = "0.1.0"
 dependencies = [
@@ -2699,6 +2716,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-local-loans"
+version = "1.2.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "kampus-access",
+ "kampus-cache",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-identity",
+ "kampus-local",
+ "kampus-module",
+ "kampus-notify",
+ "kampus-settings",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-macros"
 version = "0.1.0"
 dependencies = [
@@ -2816,6 +2858,7 @@ dependencies = [
  "kampus-common",
  "kampus-db",
  "kampus-module",
+ "kampus-view",
  "reqwest 0.13.5",
  "rust_decimal",
  "schemars 1.2.3",
@@ -2861,6 +2904,7 @@ dependencies = [
  "kampus-settings",
  "kampus-tasks",
  "kampus-users",
+ "kampus-view",
  "kampus-widget",
  "schemars 1.2.3",
  "semver",
@@ -3193,6 +3237,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-view"
+version = "0.1.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kampus-widget"
 version = "0.1.0"
 dependencies = [
@@ -3244,6 +3297,16 @@ dependencies = [
 [[package]]
 name = "kampus-widget-course-summary"
 version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-widget",
+]
+
+[[package]]
+name = "kampus-widget-notice"
+version = "2.0.0"
 dependencies = [
  "kampus-common",
  "kampus-db",
@@ -3589,14 +3652,40 @@ name = "moodle2kampus"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "kampus-plugin-host",
  "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "toml",
  "tree-sitter",
  "tree-sitter-php",
  "zip",
+]
+
+[[package]]
+name = "moodle2kampus-converted"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "http-body-util",
+ "kampus-access",
+ "kampus-activities",
+ "kampus-activity-checklist",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-events",
+ "kampus-identity",
+ "kampus-module",
+ "kampus-server",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "uuid",
 ]
 
 [[package]]

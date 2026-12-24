@@ -45,9 +45,9 @@ import type { Layout } from "../../api/types";
 import { ArrangedPage } from "../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../features/layouts/render-widgets";
 import { DASHBOARD, DEFAULT_DASHBOARD, STANDARD_GRID } from "../../features/dashboard/default-layout";
+import { shownHere } from "../../features/plugins/names";
 import { signedInAccount } from "../../features/session/current-account";
 import { requestI18n } from "../../i18n/server";
-import INSTALLED from "../../plugins/installed.generated.json";
 
 /** The title of the page, in the language of the request. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -57,11 +57,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The home of the person: their own arrangement, or the one of their campus until they make one. */
 export default async function HomePage() {
-  const [account, { language }] = await Promise.all([signedInAccount(), requestI18n()]);
+  const [account, { language, plugins }] = await Promise.all([signedInAccount(), requestI18n()]);
   const layout = await optional<Layout | null>(`/customise/scopes/${account.scope}/layouts/${DASHBOARD}`, null);
   const placements = layout?.placements.length ? layout.placements : DEFAULT_DASHBOARD;
   const grid = layout ? { columns: layout.grid.columns, row: layout.grid.row_pixels } : STANDARD_GRID;
-  const widgets = await renderWidgets(placements, { campus: account.campus }, language, grid.row);
+  const widgets = await renderWidgets(placements, { campus: account.campus, page: { kind: DASHBOARD, scope: account.scope } }, language, grid.row);
   return (
     <ArrangedPage
       scope={account.scope}
@@ -70,7 +70,7 @@ export default async function HomePage() {
       widgets={widgets}
       editable={layout?.editable ?? false}
       lockable={layout?.lockable ?? false}
-      available={(layout?.widgets ?? []).filter((w) => INSTALLED.widget.includes(w.code))}
+      available={shownHere(layout?.widgets ?? [], plugins)}
     />
   );
 }

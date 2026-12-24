@@ -50,17 +50,21 @@ pub mod service;
 pub mod settings;
 
 pub use model::{
-    Asked, Kind, NewVersion, PluginDetail, PluginInfo, Publisher, PublisherId, Reason, Recorded, State,
+    Acted, Asked, Kind, Message, MessageTone, Names, NewVersion, PluginDetail, PluginInfo, Publisher,
+    PublisherId, Reason, Recorded, Shown, State,
 };
 pub use module::MODULE;
 pub use service::declare::{Declarer, declared};
 pub use service::load::Loaded;
+pub use service::view::{Address, At, Pressed, Reader};
 
 use std::sync::{Arc, OnceLock};
 
 use kampus_access::Access;
+use kampus_customise::Customise;
 use kampus_db::Database;
 use kampus_events::Events;
+use kampus_files::Files;
 use kampus_module::Modules;
 use kampus_plugin_host::outbound::Outbound;
 use kampus_plugin_host::{Host, Platform};
@@ -83,6 +87,10 @@ pub(crate) struct Parts {
     pub(crate) settings: Settings,
     /// Events, to tell of each step.
     pub(crate) events: Events,
+    /// Files, for the images plugins show.
+    pub(crate) files: Files,
+    /// The pages of the campus, for where each widget is.
+    pub(crate) customise: Customise,
     /// The modules of the campus, which the plugins that run join.
     pub(crate) modules: Modules,
     /// Brings what modules declare into the database again; none in a test without a server.

@@ -70,6 +70,8 @@ pub(super) struct State {
     pub(super) hosts: Arc<BTreeSet<String>>,
     /// What answers it.
     pub(super) platform: Arc<dyn Platform>,
+    /// Whether it only says what to show, and may change nothing.
+    pub(super) showing: bool,
     /// Its memory.
     pub(super) meter: Meter,
     /// Its limits.
@@ -94,6 +96,20 @@ impl State {
             return Err(TooManyCalls.into());
         }
         Ok(())
+    }
+
+    /// Whether the plugin may change something now. A page is asked for by whoever opens an address, also from another
+    /// site, and by whoever only looks as another role: showing something changes nothing, and the person does with an
+    /// action what does.
+    pub(super) fn changes(&self) -> Result<(), Problem> {
+        if self.showing {
+            Err(problem(
+                &Error::permission_denied("plugins.showing_changes_nothing"),
+                &self.origin,
+            ))
+        } else {
+            Ok(())
+        }
     }
 
     /// Whether the plugin was granted something: the campus may take it back while the plugin runs, and the component

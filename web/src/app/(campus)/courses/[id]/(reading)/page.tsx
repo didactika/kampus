@@ -54,12 +54,12 @@ import { CourseCover } from "../../../../../features/course/CourseCover";
 import { STANDARD_GRID } from "../../../../../features/dashboard/default-layout";
 import { ArrangedPage } from "../../../../../features/layouts/ArrangedPage";
 import { renderWidgets } from "../../../../../features/layouts/render-widgets";
+import { shownHere } from "../../../../../features/plugins/names";
 import { abilitiesIn } from "../../../../../features/session/abilities";
 import { signedInAccount } from "../../../../../features/session/current-account";
 import { EditModeOn } from "../../../../../features/shell/EditMode";
 import { requestI18n } from "../../../../../i18n/server";
 import { OUTLINES } from "../../../../../plugins/outlines.generated";
-import INSTALLED from "../../../../../plugins/installed.generated.json";
 
 /** The widget that shows the content of the course, edited where it is. */
 const CONTENT_WIDGET = "widget_course_content";
@@ -105,7 +105,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
     if (isAbsent(failure)) notFound();
     throw failure;
   };
-  const [account, { language }, data, door] = await Promise.all([
+  const [account, { language, plugins }, data, door] = await Promise.all([
     signedInAccount(),
     requestI18n(),
     courseData(id).catch(absent),
@@ -128,6 +128,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
   const page = { ...data, modules: listed(data.modules) };
   const context = {
     campus: account.campus,
+    page: { kind: COURSE_PAGE, scope: data.course.scope },
     course: data,
     outline: ({ collapsed }: { readonly collapsed: boolean }) => (outline ? outline.render({ course: page, collapsed, language }) : null),
   };
@@ -146,7 +147,7 @@ export default async function CoursePage({ params, searchParams }: CoursePagePro
         editable={layout?.editable ?? false}
         lockable={layout?.lockable ?? false}
         editors={editor ? { [CONTENT_WIDGET]: <ContentEditor course={id} sections={data.sections} modules={data.modules} {...editor} arranges={can.has("courses.section.manage")} governs={can.has("access.review") && can.has("access.override.update")} /> } : undefined}
-        available={(layout?.widgets ?? []).filter((w) => INSTALLED.widget.includes(w.code))}
+        available={shownHere(layout?.widgets ?? [], plugins)}
       />
     </>
   );

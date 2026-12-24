@@ -98,6 +98,13 @@ export type Menu = Schema<"Menu">;
 /** An item of a navigation menu. */
 export type MenuItem = Schema<"MenuItem">;
 
+/** What the pages write and draw of the plugins the campus installed. */
+export type PluginNames = Schema<"PluginNames">;
+/** Something a plugin shows. */
+export type PluginShown = Schema<"PluginShown">;
+/** What an action of a plugin ended in. */
+export type PluginActed = Schema<"PluginActed">;
+
 /** A setting of a widget as its module declares it; the API sends it as free JSON. */
 export interface DeclaredSetting {
   readonly key: string;

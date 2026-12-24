@@ -38,10 +38,13 @@
 import type { ReactNode } from "react";
 
 import type { CourseData } from "../features/course/course-data";
+import type { WidgetPage } from "../features/plugins/place";
 
 /** The page a widget is placed on: its campus and, on the page of a course, what the page read of the course. */
 export interface PageContext {
   readonly campus: string;
+  /** Its kind and the scope it is of, by which the widgets of installed plugins are asked for. */
+  readonly page?: WidgetPage;
   readonly course?: CourseData;
   /**
    * On the page of a course, its content as the outline the course chooses presents it; the content widget renders

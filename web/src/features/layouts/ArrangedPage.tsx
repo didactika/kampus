@@ -50,7 +50,7 @@ import { useTheme } from "@mui/material/styles";
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Button, ConfirmDialog, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, useIconShapes, useToast } from "@kampus/ui";
 
 import { browserApi } from "../../api/browser";
 import { explain } from "../../api/explain";
@@ -113,6 +113,7 @@ const settingsOf = (widget: AvailableWidget | undefined): DeclaredSetting[] => (
 export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockable = false, available, endpoint, resettable = true, editors = NONE }: ArrangedPageProps) {
   const address = endpoint ?? `/customise/scopes/${scope}/layouts/${pageKind}`;
   const { t, or } = useI18n();
+  const shapes = useIconShapes();
   const router = useRouter();
   const toast = useToast();
   const { busy, run } = useAction();
@@ -136,7 +137,7 @@ export function ArrangedPage({ scope, pageKind, grid, widgets, editable, lockabl
 
   const declared = (code: string) => available.find((w) => w.code === code);
   const name = (code: string) => or(`${code}.name`, code);
-  const iconOf = (code: string) => declared(code)?.icon || "widgets";
+  const iconOf = (code: string) => (Object.hasOwn(shapes, code) ? code : declared(code)?.icon || "widgets");
 
   // The page follows the server each time it renders it again. An answer older than the last change only gives what
   // the widgets with nothing to show were waiting for.

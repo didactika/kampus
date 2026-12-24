@@ -1,0 +1,50 @@
+[
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "The schedules of an installed plugin are in UTC, and at least five minutes apart: check their hours."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "item.created_at took the present instant by itself: the component gives it when it writes a row."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "item.updated_at took the present instant by itself: the component gives it when it writes a row."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "An installed plugin has no operations of its own in the API; its pages and their actions take the place of: local_loans_get_items, local_loans_lend."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "An installed plugin sends no notifications: publish an event for each of overdue, and let a rule of the campus tell people."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "An installed plugin has no cache: read the data each time in place of lentcount."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "Declare a page for what people open: the plugin had 2 views, which are in views/ as documents."
+  },
+  {
+    "state": "do",
+    "file": "kampus-plugin.toml",
+    "line": 0,
+    "text": "Write the component that answers for the plugin with the SDK, and put it in the package as component.wasm."
+  }
+]

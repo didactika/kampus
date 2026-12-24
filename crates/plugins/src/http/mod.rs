@@ -33,7 +33,10 @@
 // ------------------------------------------------------------------------------
 
 //! The routes of plugins: the ones of the campus, taking a package, granting what it asks for, enabling, disabling and
-//! removing, how they fail, and the publishers that are trusted. All of them are for whoever manages plugins.
+//! removing, how they fail, and the publishers that are trusted, for whoever manages plugins; and what plugins show, in
+//! [`views`], for everybody.
+
+mod views;
 
 use std::collections::BTreeSet;
 
@@ -54,7 +57,10 @@ use crate::model::NewPublisher;
 use crate::{PluginDetail, PluginInfo, Plugins, Publisher, Recorded};
 
 /// The operations of the routes.
-pub const OPERATIONS: &[&[Operation]] = &[&[
+pub const OPERATIONS: &[&[Operation]] = &[MANAGING, views::OPERATIONS];
+
+/// The operations of whoever manages plugins.
+const MANAGING: &[Operation] = &[
     Operation::get(
         "/installations",
         "The plugins of the campus, those it was built with and those installed, by name, a page at a time (query `limit`, `after`)",
@@ -103,7 +109,7 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
         "Trust a publisher no more; its plugins go on",
     )
     .no_content(),
-]];
+];
 
 /// The routes of plugins.
 pub fn routes(context: &ServiceContext) -> Router {
@@ -120,6 +126,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/installations/{component}/failures", get(failures))
         .route("/publishers", get(publishers).post(trust))
         .route("/publishers/{publisher}", delete(distrust))
+        .merge(views::routes())
         .with_state(shared)
 }
 

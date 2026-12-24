@@ -112,6 +112,35 @@ Each receives the connection of the transaction and does everything on it: an er
 
 In an export every identifier of a person, a group, a file or a course module stays as it was, and `import` asks `identities` what it is in the new place. What is not there did not come: an answer of a person who did not come is left out, not an error.
 
+### Tables of its own
+
+A type that keeps rows says which tables go with a course module and what their columns name, and `kampus_activity::rows` does the hooks, each as `Some(|copy| KEPT.copied(copy))`:
+
+```rust
+pub const KEPT: KeptRows = KeptRows {
+    plugin: crate::module::NAME,
+    tables: &[BOARD, CARD, VOTE],
+    instance: Some(Instance { table: "board", follows: &[("name", Follows::Title(255))], starts: &[] }),
+};
+
+const VOTE: KeptTable = KeptTable {
+    name: "vote",
+    by: "card_id",
+    people: true,
+    columns: &[
+        KeptColumn::of("card_id", Holds::Row("card")),
+        KeptColumn::of("account_id", Holds::Known(Identities::ACCOUNT)),
+    ],
+};
+```
+
+- `by` is the column that says which course module a row goes with: one that names it, or a row that goes with it. A table comes after those it refers to; what names a row of a later one is written when both are there.
+- `people` marks what people did: it stays out of a copy, goes away when the course module starts again and is taken out only with the people.
+- Each row has an identifier of its own in the new place, and its columns what they named there: a row of the tables, the course, or a person, a group, a file or a course module by `identities`. A row that needs something that did not come is left out with those that need it, and one that may be without it forgets it.
+- `instance` is the table with one row for each course module, made with it, whose columns follow its title and its settings.
+
+A type whose rows need more than that, such as a text that names other rows, writes its own hook and calls these from it.
+
 ## Text with files
 
 A setting of kind `Content` needs nothing else. The files are named in the text as `kampus-file:<id>`; `activities` keeps which course module owns each, takes in new ones from the area `activities.content`, lets go of those no longer named, copies them with the course module and gives them to whoever may open it. In the view, `<Content html={…} />` shows it with a link for each file, all asked in one request (`POST /api/v1/files/links`). Text written by learners is never `Content`: it is `RichText`, and its files go beside it, in an area of the plugin.
