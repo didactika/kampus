@@ -42,10 +42,17 @@
 import Skeleton from "@mui/material/Skeleton";
 import dynamic from "next/dynamic";
 
+import type { ContentEditorProps } from "./ContentEditor";
 import type { RichTextEditorProps } from "./RichTextEditor";
 
 /** `<RichTextEditor value={html} onChange={setHtml} label="Text" />` */
 export const RichTextEditor = dynamic<RichTextEditorProps>(() => import("./RichTextEditor").then((editor) => editor.RichTextEditor), {
   ssr: false,
   loading: () => <Skeleton variant="rounded" height={120} />,
+});
+
+/** `<ContentEditor value={html} onChange={setHtml} label="Text" scope={module.scope} />` */
+export const ContentEditor = dynamic<ContentEditorProps>(() => import("./ContentEditor").then((editor) => editor.ContentEditor), {
+  ssr: false,
+  loading: () => <Skeleton variant="rounded" height={180} />,
 });
