@@ -34,7 +34,10 @@
 
 import { browserApi } from "../../api/browser";
 
+const linkTo = async (file: string, query = ""): Promise<string> => (await browserApi<{ readonly url: string }>(`/files/files/${file}/url${query}`, { method: "POST" })).url;
+
 /** `await signedUrl(file)`: a link that reads a file for a few minutes, made for the person who asks for it. */
-export async function signedUrl(file: string): Promise<string> {
-  return (await browserApi<{ readonly url: string }>(`/files/files/${file}/url`, { method: "POST" })).url;
-}
+export const signedUrl = (file: string): Promise<string> => linkTo(file);
+
+/** `await downloadUrl(file)`: a link as `signedUrl` gives, that always saves the file. */
+export const downloadUrl = (file: string): Promise<string> => linkTo(file, "?download=true");

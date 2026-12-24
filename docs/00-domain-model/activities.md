@@ -86,7 +86,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Kind | Items |
 | --- | --- |
 | Activity contract (plugins) | `ActivityTypeDeclaration` of `kampus-module` (DEC-094), and its WIT form for installable plugins (DEC-003): work at each moment of the life of a course module, features, settings, grade items, what it tells in the list of the course, UI module |
-| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `overview`, `export_module`, `import_module`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception` |
+| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `readable_by`, `overview`, `export_module`, `import_module`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception` |
 | Events | `activities.module_created`, `activities.module_updated`, `activities.module_moved`, `activities.module_reset`, `activities.module_deleted`, `activities.module_restored`, `activities.module_purged`, `activities.conditions_changed`, `activities.exception_changed` |
 | API | [activities.openapi.yaml](../03-design/api/activities.openapi.yaml) |
 | Permissions | `activities.module.add`, `activities.module.update`, `activities.module.delete`, `activities.module.view_hidden`, `activities.conditions.manage`, `activities.conditions.ignore`, `activities.exception.manage` |

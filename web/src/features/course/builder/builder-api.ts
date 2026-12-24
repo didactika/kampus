@@ -91,6 +91,9 @@ export const moveModule = (module: CourseModule, section: string, place: Place) 
 export const copyModule = (module: CourseModule, section: string) =>
   browserApi<CourseModule>(`/activities/course-modules/${module.id}/copy`, { method: "POST", body: { section, place: { at: "last" } } });
 
+/** What people did in a course module taken away, so it starts again. */
+export const resetModule = (module: CourseModule) => browserApi(`/activities/course-modules/${module.id}/reset`, { method: "POST" });
+
 /** A course module put in the recycle bin of its course. */
 export const deleteModule = (module: CourseModule) => browserApi(`/activities/course-modules/${module.id}`, { method: "DELETE" });
 

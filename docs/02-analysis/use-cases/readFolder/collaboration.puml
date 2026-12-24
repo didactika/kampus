@@ -1,0 +1,16 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Student" as user <<actor>>
+class "Page of the folder, /folders/{id}" as C0 <<boundary>>
+class "Folder service" as C1 <<control>>
+class "Folder entry" as C2 <<entity>>
+
+user --> C0 : 1: acts
+C0 --> C1 : 2: requests
+C1 --> C2 : 3: reads and updates
+
+@enduml

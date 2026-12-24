@@ -2598,7 +2598,19 @@
           "grades": [],
           "icon": "attach_file",
           "kind": "material",
-          "settings": [],
+          "settings": [
+            {
+              "accepts": {
+                "default": "page",
+                "options": [
+                  "page",
+                  "download"
+                ],
+                "type": "choice"
+              },
+              "key": "display"
+            }
+          ],
           "summary": "A file to download"
         }
       ],
@@ -4263,6 +4275,251 @@
       "widgets": []
     },
     {
+      "activity_types": [
+        {
+          "code": "activity_folder",
+          "contract": 1,
+          "features": [
+            "copy"
+          ],
+          "grades": [],
+          "icon": "folder",
+          "kind": "material",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "about"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "expanded"
+            },
+            {
+              "accepts": {
+                "default": true,
+                "type": "boolean"
+              },
+              "key": "archive"
+            }
+          ],
+          "summary": "Files kept together in folders"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "*/*"
+          ],
+          "code": "activity_folder.files",
+          "max_size": 104857600,
+          "summary": "The files of a folder",
+          "upload_permission": "activity_folder.files.manage"
+        }
+      ],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_folder",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_folder.files.manage",
+          "granted_by": [
+            "campus_administrator",
+            "course_creator",
+            "manager",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "activity",
+          "risks": [
+            "data_loss"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": 500,
+            "max": 10000,
+            "min": 0,
+            "type": "integer"
+          },
+          "key": "activity_folder.archive_max_mb",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "files.quota.manage",
+          "restart_required": false,
+          "summary": "The largest folder downloaded in one file, in megabytes; with 0, none is"
+        }
+      ],
+      "summary": "Files kept together in folders",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [
+        {
+          "code": "activity_label",
+          "contract": 1,
+          "features": [
+            "copy",
+            "inline"
+          ],
+          "grades": [],
+          "icon": "text_fields",
+          "kind": "material",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "content"
+            }
+          ],
+          "summary": "A text among the activities of a course"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_label",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "A text among the activities of a course",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [
+        {
+          "code": "activity_link",
+          "contract": 1,
+          "features": [
+            "copy"
+          ],
+          "grades": [],
+          "icon": "link",
+          "kind": "material",
+          "settings": [
+            {
+              "accepts": {
+                "default": "",
+                "max": 2000,
+                "type": "text"
+              },
+              "key": "address"
+            },
+            {
+              "accepts": {
+                "default": "new_tab",
+                "options": [
+                  "new_tab",
+                  "same_tab",
+                  "inside"
+                ],
+                "type": "choice"
+              },
+              "key": "opens"
+            },
+            {
+              "accepts": {
+                "default": "",
+                "max": 20000,
+                "type": "content"
+              },
+              "key": "about"
+            }
+          ],
+          "summary": "A link to another site"
+        }
+      ],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [],
+      "flags": [],
+      "jobs": [],
+      "menu_kinds": [],
+      "name": "activity_link",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "activity_link.sites.manage",
+          "granted_by": [
+            "campus_administrator",
+            "platform_administrator"
+          ],
+          "kind": "write",
+          "lowest_scope": "campus",
+          "risks": [
+            "configuration"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [],
+      "progress_rules": [],
+      "rule_actions": [],
+      "settings": [
+        {
+          "accepts": {
+            "default": "",
+            "max": 5000,
+            "type": "text"
+          },
+          "key": "activity_link.embed_sites",
+          "levels": [
+            "platform",
+            "campus"
+          ],
+          "permission": "activity_link.sites.manage",
+          "restart_required": false,
+          "summary": "The sites a link may show inside the page, one per line; *.example.org is any subdomain"
+        }
+      ],
+      "summary": "A link to another site",
+      "terms": [],
+      "widgets": []
+    },
+    {
       "activity_types": [],
       "commands": [],
       "condition_kinds": [],
@@ -4434,7 +4691,7 @@
                 8,
                 10
               ],
-              "grows": false,
+              "grows": true,
               "max": [
                 8,
                 10

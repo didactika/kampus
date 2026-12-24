@@ -3,6 +3,8 @@
   "activities.activity.term.gender": "feminine",
   "activities.activity.term.many": "actividades",
   "activities.activity.term.one": "actividad",
+  "activities.choice.file.display.download": "Solo para descargar",
+  "activities.choice.file.display.page": "En la página, cuando es posible",
   "activities.conditions.ignore.permission": "Abrir {activities.activity:many} sin cumplir sus condiciones",
   "activities.conditions.manage.permission": "Definir las condiciones de {activities.activity:el:many}",
   "activities.conditions_changed.event": "Cambiaron las condiciones de acceso a {activities.activity:un} o {courses.section:un}",
@@ -25,5 +27,7 @@
   "activities.name": "{Activities.activity:many}",
   "activities.page.type": "Página",
   "activities.purge.job": "Vaciar de la papelera lo que ha cumplido su plazo",
+  "activities.setting.file.display": "Cómo se ofrece",
+  "activities.setting.file.display.hint": "Las imágenes, los sonidos, los vídeos y los documentos PDF se pueden mostrar en la página. Los demás siempre se descargan.",
   "activities.setting.page.content": "Contenido"
 }

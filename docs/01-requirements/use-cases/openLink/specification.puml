@@ -1,0 +1,20 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Open a link of a course" as uc {
+  state "Shows what the course says of it, the site and, when the teacher chose so and the campus a" as S1
+  state "Opens it in a new tab, or in the same one when the teacher chose so" as S2
+  [*] --> S1 : Opens the activity
+  S1 --> S2 : Presses the link
+  S2 --> [*]
+  state "Offers it in a new tab, and tells whoever builds the course why" as A1
+  S1 --> A1 : The campus does not allow the site inside its pages
+  A1 --> S2
+  state "The button to open it apart is always there" as A2
+  S1 --> A2 : The site refuses to be shown in others
+  A2 --> S2
+}
+
+@enduml

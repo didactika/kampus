@@ -148,8 +148,28 @@ impl Activities {
         .fetch_optional(self.db.pool())
         .await
         .map_err(kampus_db::classify)?;
-        let Some(owner) = owner else { return Ok(false) };
-        let module = self.stored(ModuleId::from_uuid(owner)).await?;
+        match owner {
+            Some(owner) => {
+                self.readable_by(reader, ModuleId::from_uuid(owner), services)
+                    .await
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Whether a person, or a visitor of the campus when there is none, may read what is inside a course module: when
+    /// they see it and meet its access conditions. For the modules that keep files of their own for it.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` for an unknown course module, `unavailable` when the database fails.
+    pub async fn readable_by(
+        &self,
+        reader: Option<Actor>,
+        module: ModuleId,
+        services: &ServiceContext,
+    ) -> Result<bool> {
+        let module = self.stored(module).await?;
         let reader = if let Some(reader) = reader {
             reader
         } else {

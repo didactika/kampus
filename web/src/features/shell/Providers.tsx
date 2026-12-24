@@ -36,7 +36,6 @@
 
 /** What every page sits in: the theme of its scope, its language and the region of toasts. */
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { IconShapesProvider, KampusThemeProvider, ToastProvider, type ScopeTheme } from "@kampus/ui";
@@ -45,6 +44,7 @@ import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
 import type { Words } from "../../i18n/translator";
 import type { PluginNames } from "../../api/types";
 import "../../plugins/icons.generated";
+import { AddressLink } from "./AddressLink";
 
 /** The props of `Providers`. */
 export interface ProvidersProps {
@@ -73,7 +73,7 @@ function Toasts({ children }: { readonly children: ReactNode }) {
 /** Wraps a page in its theme, its language and its toasts; the addresses of its buttons open with the router. */
 export function Providers({ language, languages, timeZone, words, plugins, theme, children }: ProvidersProps) {
   return (
-    <KampusThemeProvider theme={theme} link={Link}>
+    <KampusThemeProvider theme={theme} link={AddressLink}>
       <I18nProvider language={language} languages={languages} timeZone={timeZone} words={words} more={plugins.texts}>
         <IconShapesProvider shapes={plugins.icons}>
           <Toasts>{children}</Toasts>

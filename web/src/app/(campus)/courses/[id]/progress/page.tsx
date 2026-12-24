@@ -47,7 +47,7 @@ import { roleName } from "../../../../../features/admin/roles/words";
 import { MyProgress, type OwnStanding } from "../../../../../features/course/progress/MyProgress";
 import { ProgressView } from "../../../../../features/course/progress/ProgressView";
 import { type Abilities, type CriteriaView, type ModuleView, type PrerequisitesView, type ProgressPage, PROGRESS_TABS } from "../../../../../features/course/progress/types";
-import { iconsOf, type Mark, modulesOf } from "../../../../../features/course/course-data";
+import { iconsOf, type Mark, modulesOf, typesOf } from "../../../../../features/course/course-data";
 import { openCourse } from "../../../../../features/course/frame/open-course";
 import { askedOf, FOLLOWED, progressAddress } from "../../../../../features/course/reports";
 import { TABLE_SIZE } from "../../../../../features/lists/pages";
@@ -78,7 +78,7 @@ async function ownProgress(id: string, sections: readonly Section[]) {
     optional<{ readonly course_module: string }[]>(`/progress/courses/${id}/rules`, []),
     optional<Mark[]>(`/progress/courses/${id}/my-marks`, []),
     modulesOf(id, sections),
-    iconsOf(),
+    typesOf().then(iconsOf),
   ]);
   const counted = new Set(rules.map((rule) => rule.course_module));
   return { standing, states, marks, icons, sections: sections.map((section, at) => ({ id: section.id, title: section.title, modules: (lists[at] ?? []).filter((module) => counted.has(module.id)) })) };

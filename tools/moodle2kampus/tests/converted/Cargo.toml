@@ -52,6 +52,7 @@ kampus-common.workspace = true
 kampus-courses = { path = "../../../../crates/courses" }
 kampus-db.workspace = true
 kampus-events = { path = "../../../../crates/events" }
+kampus-files = { path = "../../../../crates/files" }
 kampus-identity = { path = "../../../../crates/identity" }
 kampus-local-keys = { path = "../expected/finished/local_keys" }
 kampus-local-loans = { path = "../expected/native/local_loans" }

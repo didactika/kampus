@@ -45,7 +45,7 @@ use serde::Serialize;
 use serde_json::json;
 use sqlx::Row;
 
-use super::serve::Part;
+use super::serve::{Part, Use};
 use crate::db::steps::CONVERSION_KINDS;
 use crate::{FileId, Files, sql};
 
@@ -168,7 +168,7 @@ impl Files {
         .map_err(kampus_db::classify)?;
         let state: String = row.get("state");
         let link = if state == "done" {
-            Some(self.link(&found, Part::Conversion(kind)).await?)
+            Some(self.link(&found, Part::Conversion(kind), Use::Read).await?)
         } else {
             None
         };

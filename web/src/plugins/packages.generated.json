@@ -9,5 +9,8 @@
   "@kampus/widget-text",
   "@kampus/widget-upcoming",
   "@kampus/widget-welcome",
-  "@kampus/outline-sections"
+  "@kampus/outline-sections",
+  "@kampus/activity-folder",
+  "@kampus/activity-label",
+  "@kampus/activity-link"
 ]

@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Folder service" as svc
+database "materials schema + outbox" as db
+
+a -> api : Opens the folder
+api -> svc : request
+svc -> db : Shows its tree with what may be done with each file and folder
+a -> api : Adds one or several files to a folder, or makes a folder
+api -> svc : request
+svc -> db : Uploads each file, keeps it with its name, numbered when the name is taken (RN-246), and shows it in its place
+a -> api : Renames, moves or deletes a file or a folder
+api -> svc : request
+svc -> db : Changes it with everything inside, in one transaction (RN-247)
+svc --> a : result
+@enduml

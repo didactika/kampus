@@ -62,10 +62,10 @@ async function PageText({ settings }: ActivityProps) {
 }
 
 /** A file to open. */
-async function File({ module }: ActivityProps) {
+async function File({ module, settings }: ActivityProps) {
   const [{ t }, material] = await Promise.all([requestI18n(), optional<{ readonly file: string } | null>(`/activities/course-modules/${module.id}/file`, null)]);
   const file = material ? await optional<FileView | null>(`/files/files/${material.file}`, null) : null;
-  return file ? <MaterialFile file={file} /> : <EmptyState icon="attach_file" message={t("activity.file.none")} />;
+  return file ? <MaterialFile file={file} shown={settings["display"] !== "download"} /> : <EmptyState icon="attach_file" message={t("activity.file.none")} />;
 }
 
 /** The types of the core, by code. */

@@ -25,7 +25,7 @@
 //
 // @package   kampus-activity
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
@@ -312,6 +312,57 @@ impl Site {
         }
     }
 
+    /// Reads a path with a session, without waiting for its content.
+    pub(crate) async fn raw(&self, session: &str, path: &str) -> axum::response::Response {
+        let request = Request::get(format!("/api/v1{path}"))
+            .header(header::COOKIE, format!("kampus_session={session}"))
+            .body(Body::empty())
+            .unwrap();
+        self.router.clone().oneshot(request).await.unwrap()
+    }
+
+    /// Sends a file to an area of a scope; answers its id.
+    pub(crate) async fn upload(
+        &self,
+        session: &str,
+        area: &str,
+        scope: &str,
+        name: &str,
+        data: &[u8],
+    ) -> String {
+        let opened = self
+            .post(
+                session,
+                "/files/uploads",
+                json!({ "area": area, "scope": scope, "name": name, "size": data.len() }),
+            )
+            .await
+            .ok()
+            .id();
+        let request = Request::put(format!("/api/v1/files/uploads/{opened}"))
+            .header(header::COOKIE, format!("kampus_session={session}"))
+            .header("x-kampus", "1")
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .header(header::CONTENT_LENGTH, data.len())
+            .body(Body::from(data.to_vec()))
+            .unwrap();
+        let sent = self.router.clone().oneshot(request).await.unwrap();
+        assert!(
+            sent.status().is_success(),
+            "the content arrives: {}",
+            sent.status()
+        );
+        self.call(
+            Method::POST,
+            &format!("/files/uploads/{opened}"),
+            Some(session),
+            None,
+        )
+        .await
+        .ok()
+        .id()
+    }
+
     /// Signs somebody in, in another browser each time.
     pub(crate) async fn session(&self, name: &str) -> String {
         let body = json!({ "name": name, "password": PASSWORD });
@@ -447,6 +498,20 @@ impl Site {
         }
         self.put_version(&self.admin, &path, &read["version"], fields)
             .await
+    }
+
+    /// Gives a setting a value for the campus, with a session.
+    pub(crate) async fn setting(&self, session: &str, key: &str, value: Value) -> Answer {
+        let path = format!("/settings/scopes/{}/{key}", self.campus);
+        let read = self.get(&self.admin, &path).await.ok().body;
+        let version = read.get("version").filter(|v| v.is_number()).cloned();
+        self.put_version(
+            session,
+            &path,
+            &version.unwrap_or(json!(0)),
+            json!({ "value": value }),
+        )
+        .await
     }
 
     /// Makes a session see a course as a role.
