@@ -573,6 +573,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/activities/course-modules/{id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take away what people did in a course module, with their grades and their progress; what teachers prepared stays */
+        post: operations["post_activities_course_modules_id_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/course-modules/{id}/restore": {
         parameters: {
             query?: never;
@@ -616,6 +633,23 @@ export type paths = {
         };
         /** The course modules of a course, section by section, as the caller may see them */
         get: operations["get_activities_courses_id_course_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/courses/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller has to do in each course module of a course and, for whoever looks at the work of others, how many handed something in */
+        get: operations["get_activities_courses_id_overview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2510,6 +2544,23 @@ export type paths = {
         put?: never;
         /** A signed link that reads the file for a few minutes */
         post: operations["post_files_files_id_url"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed links to several files at once, such as those of a text; those the caller may not read are left out */
+        post: operations["post_files_links"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5160,7 +5211,8 @@ export type paths = {
         get: operations["get_users_system_groups_id"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a system group with its memberships */
+        delete: operations["delete_users_system_groups_id"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7415,6 +7467,30 @@ export type components = {
              */
             version: number;
         };
+        /** @description A file with a link that reads it for a few minutes, as whoever shows several at once needs. */
+        LinkedFile: {
+            /**
+             * Format: date-time
+             * @description When it stops working.
+             */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description The file.
+             */
+            file: string;
+            /** @description Its media type. */
+            media_type: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            size: number;
+            /** @description The link. */
+            url: string;
+        };
         /** @description How a provider identity that is not linked yet finds its account. */
         LinkingPolicy: "subject_only" | "verified_email" | "confirm";
         /** @description The templates of a page kind. */
@@ -7858,6 +7934,33 @@ export type components = {
              */
             version: number;
         };
+        /** @description What the list of the activities of a course tells of one. */
+        Overview: {
+            /**
+             * Format: date-time
+             * @description Since when they stand there.
+             */
+            at: string | null;
+            /**
+             * Format: int64
+             * @description How many people handed something in, for whoever looks at the work of others.
+             */
+            handed_in: number | null;
+            /** @description Where the person stands, in one where they do something. */
+            mine: components["schemas"]["OwnWork"] | null;
+            /**
+             * Format: uuid
+             * @description The course module.
+             */
+            module: string;
+            /**
+             * Format: int64
+             * @description How many of them wait to be graded.
+             */
+            to_grade: number | null;
+            /** @description The dates and limits that apply to the person. */
+            values: components["schemas"]["Values"];
+        };
         /** @description A course module a person marks done themselves, and whether they marked it. */
         OwnMark: {
             /**
@@ -7890,6 +7993,8 @@ export type components = {
             /** @description What the person wrote. */
             message: string | null;
         };
+        /** @description Where a person stands in an activity of their own. */
+        OwnWork: "nothing" | "started" | "handed_in" | "returned" | "graded";
         /** @description A package of customisations. */
         Package: {
             /**
@@ -9493,6 +9598,13 @@ export type components = {
             /** @description The session. */
             session: components["schemas"]["Session"];
         };
+        /** @description A field of the rows of a value. */
+        StoredField: {
+            /** @description Its key, unique in the row. */
+            key: string;
+            /** @description The kind of value it takes. */
+            kind: components["schemas"]["StoredKind"];
+        };
         /**
          * @description A kind of value as it is stored and as a client reads it to build a field: its type and bounds, without
          *     its default.
@@ -9539,6 +9651,40 @@ export type components = {
             of: string;
             /** @constant */
             type: "plugin";
+        } | {
+            /** @constant */
+            type: "instant";
+        } | {
+            /**
+             * Format: int64
+             * @description The largest value.
+             */
+            max: number;
+            /**
+             * Format: int64
+             * @description The smallest value.
+             */
+            min: number;
+            /** @constant */
+            type: "decimal";
+        } | {
+            /**
+             * Format: uint
+             * @description The longest HTML.
+             */
+            max: number;
+            /** @constant */
+            type: "content";
+        } | {
+            /** @description The fields of each row, in their order. */
+            fields: components["schemas"]["StoredField"][];
+            /**
+             * Format: uint
+             * @description The most rows.
+             */
+            max: number;
+            /** @constant */
+            type: "rows";
         };
         /** @description A calendar of another system shown in a scope, read again every so often. */
         Subscription: {
@@ -11838,6 +11984,40 @@ export interface operations {
             };
         };
     };
+    post_activities_course_modules_id_reset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_activities_course_modules_id_restore: {
         parameters: {
             query?: never;
@@ -11921,6 +12101,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Module"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activities_courses_id_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"][];
                 };
             };
             /** @description A problem (RFC 9457) */
@@ -19507,6 +19718,45 @@ export interface operations {
             };
         };
     };
+    post_files_links: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The files, at most a hundred. */
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedFile"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_files_people_id_quota: {
         parameters: {
             query?: never;
@@ -22120,6 +22370,13 @@ export interface operations {
                     body: string;
                     /** @description The channel, `email` or `push`. */
                     channel: string;
+                    /**
+                     * @description What to show in the place of each placeholder, by its name.
+                     * @default {}
+                     */
+                    examples?: {
+                        [key: string]: string;
+                    };
                     /** @description The language, such as `es`. */
                     locale: string;
                     /** @description The subject, or the title of a push notification, with placeholders like `{{summary}}`. */
@@ -27076,6 +27333,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SystemGroup"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_users_system_groups_id: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {
