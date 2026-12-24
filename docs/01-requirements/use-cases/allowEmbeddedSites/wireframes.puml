@@ -1,0 +1,19 @@
+@startsalt
+{+
+  {* Kampus | materials | Search | Help | Account }
+  ==
+  Home > materials > Settings of the campus
+  --
+  <b>Choose the sites links may show inside a page
+  Let courses show the sites the campus trusts, and no other
+  --
+  {
+    1. Opens the settings of the campus and finds … | [ Open ]
+    2. Writes a site per line, or a whole domain w… | "                    "
+  }
+  --
+  <&warning> A site is taken from the list: Its links open in a new tab from then on
+  --
+  [ Save ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

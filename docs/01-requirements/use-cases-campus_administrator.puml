@@ -40,6 +40,9 @@ rectangle "Kampus" {
     usecase "Switch a feature or module on or off" as UC_switchFeature
     usecase "Export and import customisations" as UC_shareCustomisation
   }
+  package "materials" {
+    usecase "Choose the sites links may show inside a page" as UC_allowEmbeddedSites
+  }
 }
 
 A_Campus_administrator --> UC_defineRole
@@ -58,5 +61,6 @@ A_Campus_administrator --> UC_editTheme
 A_Campus_administrator --> UC_createRule
 A_Campus_administrator --> UC_switchFeature
 A_Campus_administrator --> UC_shareCustomisation
+A_Campus_administrator --> UC_allowEmbeddedSites
 
 @enduml

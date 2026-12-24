@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Link service" as svc
+database "materials schema + outbox" as db
+
+a -> api : Opens the activity
+api -> svc : request
+svc -> db : Shows what the course says of it, the site and, when the teacher chose so and the campus allows the site, the site itself inside the page (RN-250)
+a -> api : Presses the link
+api -> svc : request
+svc -> db : Opens it in a new tab, or in the same one when the teacher chose so
+svc --> a : result
+@enduml

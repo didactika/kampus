@@ -1,0 +1,22 @@
+@startsalt
+{+
+  {* Kampus | materials | Search | Help | Account }
+  ==
+  Home > materials > Page of the folder
+  --
+  <b>Keep the files of a folder
+  Give the course many files in order, without an activity for each
+  --
+  {
+    1. Opens the folder | [ Open ]
+    2. Adds one or several files to a folder, or m… | "                    "
+    3. Renames, moves or deletes a file or a folder | [ Continue ]
+  }
+  --
+  <&warning> A file is too large, or does not …: Says which one and why, and keeps the o…
+  <&warning> Something else has that name there: Refuses it and says so
+  <&warning> A folder would go inside itself: Refuses it
+  --
+  [ Continue ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

@@ -5,7 +5,7 @@ status: accepted
 
 # Activity plugins
 
-An activity is what a course holds in its sections: something people do, such as a poll, or something they read or open. Every type of activity that is not one of the two materials of the core (a page of text and a file, in `activities`) is a plugin of this type, in `crates/activity/plugins/<name>`, built on `kampus-activity`. The [plugins guide](./README.md) has the rules every plugin keeps.
+An activity is what a course holds in its sections: something people do, such as a poll, or something they read or open. Every type of activity that is not one of the two materials of the core (a page of text and a file, in `activities`) is a plugin of this type, those of Kampus too (`folder`, `link` and `label` among them, which are short ones to read first), in `crates/activity/plugins/<name>`, built on `kampus-activity`. The [plugins guide](./README.md) has the rules every plugin keeps.
 
 ## What the core does, and what the plugin does
 
@@ -76,7 +76,7 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
 | `submissions` | Offers *handed in* among the rules of progress |
 | `grading` | Makes its grade items and offers *graded* and *passed* |
 | `groups` | Offers how its groups work: none, separate or visible (`courses.group_mode`) |
-| `inline` | Shows it in the content of the course, without a page of its own |
+| `inline` | Shows its first setting of kind `Content` in the content of the course, without a page of its own (RN-244). The plugin draws nothing there |
 
 ### Settings
 
@@ -137,9 +137,11 @@ const VOTE: KeptTable = KeptTable {
 - `by` is the column that says which course module a row goes with: one that names it, or a row that goes with it. A table comes after those it refers to; what names a row of a later one is written when both are there.
 - `people` marks what people did: it stays out of a copy, goes away when the course module starts again and is taken out only with the people.
 - Each row has an identifier of its own in the new place, and its columns what they named there: a row of the tables, the course, or a person, a group, a file or a course module by `identities`. A row that needs something that did not come is left out with those that need it, and one that may be without it forgets it.
+- A column with a file says of which area of the plugin (`Holds::File(AREA)`): a copy has a file of its own, counted where the copy is, and one that is brought in is attached to its row. The area names the table and the column in its `owner`, so a file goes when its row does.
+- A column that is not declared goes nowhere: neither in a copy, where it has what the database gives it, nor in an export.
 - `instance` is the table with one row for each course module, made with it, whose columns follow its title and its settings.
 
-A type whose rows need more than that, such as a text that names other rows, writes its own hook and calls these from it.
+A type whose rows need more than that, such as a text that names other rows or a limit an export may not pass, writes its own hook and calls these from it.
 
 ## Text with files
 
@@ -151,6 +153,7 @@ A setting of kind `Content` needs nothing else. The files are named in the text 
 |---|---|
 | Anything of a course module is read or changed | `Activities::opened(actor, id, NAME, services)`: the course module as the caller sees it, with their permission to open it checked |
 | It needs the dates and limits of the person | `Activities::effective_values(module, account)` and `Values::window` |
+| It says who reads the files it keeps | `Activities::readable_by`: whoever sees the course module and meets its conditions |
 | It looks at the work of others | `Activities::reviewed`: all of them, or those of the groups of whoever looks when groups are separate |
 | A person hands in, or takes it back | `Progress::notify_submission_in`, `withdraw_submission_in`, in its transaction |
 | A grade is given | `Records::submit_activity_grades_in`, in its transaction |
@@ -172,7 +175,7 @@ A notification of a type carries `about` (the title of the activity), `course_na
 
 ## The view
 
-The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`. It draws no title of its own: the page has it.
+The view is a server component that receives `ActivityProps`: the course, the course module, its settings by key, the state of the person and the language of the reader. What it holds that answers a click is a client component, which asks the routes of the plugin through `@kampus/web/host/client`, where the parts of the client that a type may use are too: the fields, the menu of a row (`ItemMenu`), the way to send files. It draws no title of its own: the page has it.
 
 ## Pages of its own
 
@@ -203,7 +206,7 @@ A type of condition a plugin adds is told to people by the text `<kind>.conditio
 
 ## Checklist
 
-1. The declaration passes the conformance rules, and `tests/unit/conformance.rs` runs them; `tests/integration/contract.rs` gives the kit its settings, what a person does in it and what they read, and the kit checks visibility, conditions, permissions, being seen as another role, privacy, copy, starting again, the bin and the round trip of an export.
+1. The declaration passes the conformance rules, and `tests/unit/conformance.rs` runs them; `tests/integration/contract.rs` gives the kit its settings, what a person does in it and what they read, with `kampus-files` among the `dev-dependencies` of the crate, and the kit checks visibility, conditions, permissions, being seen as another role, privacy, copy, starting again, the bin and the round trip of an export.
 2. Every route of the plugin asks `activities` for the course module as the caller sees it before it answers anything of it, so conditions and visibility hold there too.
 3. What people do in it is exported and erased by its privacy handler.
 4. The view and every page of its own read well empty, for whoever teaches and whoever learns, in light and dark and on a narrow screen.
