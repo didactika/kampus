@@ -91,6 +91,14 @@ impl Known {
 }
 
 impl Plugins {
+    /// Fails with `conflict` (`plugins.name_taken`) for the name of something built with the campus.
+    pub(super) fn require_own_name(&self, component: &str) -> Result<()> {
+        if self.0.modules.built().iter().any(|m| m.name == component) {
+            return Err(taken(component));
+        }
+        Ok(())
+    }
+
     /// Takes a package: the version it holds waits for an administrator to grant what it asks for. One that waited
     /// before for the same plugin gives it its place.
     ///
@@ -116,9 +124,7 @@ impl Plugins {
         let key = package.signature.as_ref().map(|s| &s.key[..]);
         self.trusted(&package.manifest.plugin.publisher, key).await?;
         let component = package.manifest.component();
-        if self.0.modules.built().iter().any(|m| m.name == component) {
-            return Err(taken(&component));
-        }
+        self.require_own_name(&component)?;
         let version = uuid::Uuid::now_v7();
         projection::check(version, &package.manifest, self.0.modules.built())?;
         self.host()?
@@ -192,8 +198,6 @@ impl Plugins {
         sqlx::query(sql(format!(
             "insert into {} as p (id, component, type, publisher, signed, state) values ($1, $2, $3, $4, $5, 'waiting')
              on conflict (id) do update set changed_at = now(),
-                 publisher = case when p.state = 'removed' then excluded.publisher else p.publisher end,
-                 signed = case when p.state = 'removed' then excluded.signed else p.signed end,
                  state = case when p.state = 'removed' then 'waiting' else p.state end",
             self.table("plugin")
         )))

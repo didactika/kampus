@@ -79,6 +79,14 @@ pub struct Identity {
     pub source_version: String,
 }
 
+impl Identity {
+    /// The name of the component it comes from, without its type.
+    #[must_use]
+    pub fn source_name(&self) -> &str {
+        self.source.split_once('_').map_or(&self.source, |(_, name)| name)
+    }
+}
+
 /// A permission.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Permission {
@@ -325,6 +333,21 @@ impl Model {
                     .permissions
                     .iter()
                     .any(|p| matches!(p.lowest, "course" | "activity")))
+    }
+
+    /// Its tables once every step ran.
+    #[must_use]
+    pub fn tables_now(&self) -> Vec<Table> {
+        let mut tables = self.tables.clone();
+        for step in &self.steps {
+            tables.extend(step.tables.iter().cloned());
+            for (name, column) in &step.columns {
+                if let Some(table) = tables.iter_mut().find(|t| t.name == *name) {
+                    table.columns.push(column.clone());
+                }
+            }
+        }
+        tables
     }
 
     /// A table by the name it had.

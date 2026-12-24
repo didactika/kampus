@@ -43,10 +43,11 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use kampus_access::{Access, Actor, ScopeId, ScopeKind};
+use kampus_activities::Activities;
 use kampus_db::{Database, Prefix, Upgrader};
 use kampus_events::{Dispatcher, Events};
 use kampus_identity::{Identity, MemoryCourier, Notice, PasswordCost, SecretKey};
-use kampus_module::ServiceContext;
+use kampus_module::{Module, ServiceContext};
 use kampus_server::config::Tenancy;
 use kampus_server::http::campus::Campuses;
 use kampus_server::http::{Api, AppState, router};
@@ -81,6 +82,8 @@ pub(crate) struct Site {
     identity: Identity,
     /// Their invitations.
     courier: Arc<MemoryCourier>,
+    /// The plugins it has beside those of the build.
+    added: Vec<&'static Module>,
     /// Keeps the files of the site while the test runs.
     _files: tempfile::TempDir,
 }
@@ -197,6 +200,7 @@ pub(crate) async fn site() -> Site {
         roles,
         identity,
         courier,
+        added: Vec::new(),
         _files: files,
     };
     site.admin = site.session("admin").await;
@@ -204,6 +208,34 @@ pub(crate) async fn site() -> Site {
 }
 
 impl Site {
+    /// The site with a plugin that is not in the build: its tables, its type of activity and its service, but not its
+    /// routes.
+    pub(crate) async fn with_plugin(mut self, plugin: &'static Module) -> Self {
+        self.added.push(plugin);
+        let modules: &'static [&'static Module] = MODULES
+            .iter()
+            .chain(&self.added)
+            .copied()
+            .collect::<Vec<_>>()
+            .leak();
+        let schemas: Vec<_> = modules.iter().map(|m| m.schema()).collect();
+        Upgrader::new(&self.db, &schemas, kampus_common::PLATFORM_VERSION)
+            .apply(true)
+            .await
+            .unwrap();
+        let activities = self
+            .context
+            .service::<Activities>()
+            .unwrap()
+            .with_modules(modules);
+        activities.sync_declarations(modules).await.unwrap();
+        self.context = self.context.with(activities);
+        if let Some(services) = plugin.services {
+            self.context = services(self.context).unwrap();
+        }
+        self
+    }
+
     /// Sends a request to a path under `/api/v1`, with a session or without one.
     pub(crate) async fn call(
         &self,
@@ -474,7 +506,7 @@ impl Site {
 
     /// Removes the installation.
     pub(crate) async fn drop(self) {
-        for name in MODULES.iter().map(|m| m.name).chain(["db"]) {
+        for name in MODULES.iter().chain(&self.added).map(|m| m.name).chain(["db"]) {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "drop schema if exists {} cascade",
                 self.db.prefix().schema(name)
