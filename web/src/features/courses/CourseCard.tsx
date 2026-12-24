@@ -85,7 +85,7 @@ function above(course: CatalogueItem, card: readonly CatalogueLabel[]): string {
 
 /** What a course says about its dates, its language and its custom fields. */
 function Facts({ course, card }: CourseCardProps) {
-  const { t, calendarDay } = useI18n();
+  const { t, calendarDay, languageName } = useI18n();
   const from = shows(card, "starts") ? course.starts_at : null;
   const to = shows(card, "ends") ? course.ends_at : null;
   const dates = from && to ? t("course.dates", { from: calendarDay(from), to: calendarDay(to) }) : from ? t("course.starts", { date: calendarDay(from) }) : to ? t("course.ends", { date: calendarDay(to) }) : null;
@@ -106,7 +106,7 @@ function Facts({ course, card }: CourseCardProps) {
       {language ? (
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
           <Icon name="translate" size="small" />
-          <Typography variant="caption">{language.toUpperCase()}</Typography>
+          <Typography variant="caption">{languageName(language)}</Typography>
         </Stack>
       ) : null}
       {custom.map((field) => (

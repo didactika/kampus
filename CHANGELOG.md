@@ -12,6 +12,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 - Events of one object, and the entries of a grade, keep their order when the clock of the database is set back (upgrade step `records/9` numbers the entries there are by their dates).
 - The calendar of an archived course shows the entries of every group to whoever manages it, as before it was archived.
 - For developers of modules: `Access::campuses_of_in`, `Access::allowed_among_while_frozen` and `Courses::names_of`; `Courses::courses` and `Progress::course_report` take a page.
+- Web client: whoever runs a course without taking part in it is no longer told that it has no way in; the language of a course is told by its name and not by its code; the filters of the progress of a course say what each one filters; and the head of the tables that scroll is one colour.
 - A page of a role lists who holds it with their names, a page at a time.
 - A changed profile is told (`users.profile_updated`): which fields changed, the picture among them, and never their values.
 - Deleted accounts leave the lists of people: `GET /api/v1/identity/campuses/{campus}/accounts` answers them only with `status=deleted`, and their memberships of the groups of courses end with them.
