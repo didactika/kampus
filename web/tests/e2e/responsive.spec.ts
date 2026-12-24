@@ -37,7 +37,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { coursePages, PAGES } from "./support";
+import { change, coursePages, PAGES, t } from "./support";
 
 /** The narrowest window a page is used in, and the one of a tablet. */
 const WIDTHS = [320, 768] as const;
@@ -89,4 +89,29 @@ test("the pages of a course fit a narrow window", async ({ page }) => {
   await expect(page).toHaveURL(/\/courses\/[0-9a-f-]+$/);
   const course = page.url().split("/courses/")[1]!;
   for (const path of [`/courses/${course}`, ...coursePages(course)]) await fits(page, path);
+});
+
+test("the bar shows the name of the campus and its places whole in the longest language", async ({ page, person }) => {
+  const reader = await person("Bar");
+  const profile = await page.request.get(`/api/v1/users/accounts/${reader.id}/profile`);
+  await change(page, "PUT", `/users/accounts/${reader.id}/profile`, { display_name: reader.name, language_code: "es" }, { "If-Match": profile.headers()["etag"] ?? '"0"' });
+  const own = reader.page;
+  for (const width of [1200, 1280, 1536]) {
+    await own.setViewportSize({ width, height: 800 });
+    await own.goto("/");
+    await own.waitForLoadState("networkidle");
+    const cut = await own.locator("header").evaluate((bar) =>
+      [...bar.querySelectorAll<HTMLElement>("nav a, nav button, a[href='/'] span, label span")]
+        .filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflow === "hidden")
+        .map((part) => part.textContent),
+    );
+    expect.soft(cut, `cut at ${width}`).toEqual([]);
+    expect.soft(await outside(own), `out of sight at ${width}`).toEqual([]);
+  }
+});
+
+test("the map of the administration shows the page that is open, however far down it is", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/admin/privacy/policies");
+  await expect(page.getByRole("navigation", { name: t("admin.sections") }).locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 });
 });

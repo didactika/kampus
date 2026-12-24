@@ -177,7 +177,7 @@ export function componentStyles({ compact, still, fontSize, link }: ComponentOpt
           minHeight: control,
           textTransform: "none",
           borderColor: vars(theme).surface.outline,
-          "&.Mui-selected": { backgroundColor: vars(theme).secondary.container, color: vars(theme).secondary.onContainer },
+          "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: vars(theme).primary.container, color: vars(theme).primary.onContainer },
         }),
       },
     },
