@@ -17,17 +17,20 @@
 use kampus_common::Result;
 use kampus_module::Event;
 
-use crate::Loans;
-use crate::support::waiting;
+use crate::support::carried;
+
+use crate::{Loans, sql};
 
 impl Loans {
     /// Whoever leaves a course gives back what they borrowed there.
     ///
     /// # Errors
     ///
-    /// `unavailable` (`local_loans.not_written`) until somebody writes it.
+    /// `internal` for an event without what it should carry.
     pub async fn enrolment_deleted(&self, event: &Event) -> Result<()> {
-        let _ = event;
-        waiting("local_loans\\observer::enrolment_deleted").await
+        for item in self.manager_get_items(carried(event, "course")?).await? {
+            sqlx::query(sql(format!("update {} set returned_at = $1 where item_id = $2 and account_id = $3 and returned_at is null", self.table("loan")))).bind(Some(self.now()).map(|at| at.as_offset_date_time())).bind(item.id).bind(carried(event, "account")?).execute(self.db.pool()).await.map_err(kampus_db::classify)?;
+        }
+        Ok(())
     }
 }

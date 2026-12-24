@@ -47,6 +47,7 @@ mod equivalence;
 mod golden;
 mod installable;
 mod kept;
+mod logic;
 mod php;
 mod report;
 mod schema;

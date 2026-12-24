@@ -81,7 +81,7 @@ async fn stage() -> Stage {
                 title: "Before you start".to_owned(),
                 on_course_page: true,
                 visibility: Visibility::Shown,
-                settings: BTreeMap::new(),
+                settings: BTreeMap::from([("introduction".to_owned(), json!("<p>Two things</p>"))]),
             },
             Place::Last,
             &site.context,
@@ -95,11 +95,6 @@ async fn stage() -> Stage {
             .await
             .unwrap();
     };
-    run(format!(
-        "update {schema}.checklist set introduction = '<p>Two things</p>' where course_module_id = '{}'",
-        module.id
-    ))
-    .await;
     for (position, label) in ENTRIES.iter().enumerate() {
         run(format!(
             "insert into {schema}.entry (id, checklist_id, label, position)

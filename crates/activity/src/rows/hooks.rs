@@ -346,6 +346,10 @@ impl Instance {
                 let value = match follows {
                     Follows::Title(longest) => change.title.chars().take(*longest).collect::<String>().into(),
                     Follows::Setting(key) => change.settings.get(*key)?.clone(),
+                    Follows::Instant(key) => match change.settings.get(*key)? {
+                        Value::String(text) if text.is_empty() => Value::Null,
+                        instant => instant.clone(),
+                    },
                     Follows::Change => return None,
                 };
                 Some(((*column).to_owned(), value))

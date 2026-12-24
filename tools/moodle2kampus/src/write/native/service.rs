@@ -35,9 +35,9 @@
 //! The service of the plugin: what it asks Kampus for, its functions, and what it keeps of each person.
 
 use super::Crate;
-use super::api::rust_type;
-use crate::model::{Caller, Model, Operation, Piece, Shape};
-use crate::write::text::{constant, doc, quoted};
+use crate::logic::outside;
+use crate::model::{Caller, LogicState, Model, Piece};
+use crate::write::text::{comment, constant, doc, quoted};
 
 /// The parts of Kampus the service holds, as its fields: the name, the type, what it is for and how it is imported.
 pub(super) const PARTS: [(&str, &str, &str, &str); 6] = [
@@ -142,79 +142,271 @@ fn file(files: &mut Crate<'_>, module: &str, pieces: &[&Piece]) {
     let service = &model.identity.service;
     let mut body = String::new();
     for piece in pieces {
-        body.push_str(&function(model, piece));
+        body.push_str(&function(piece));
     }
+    let rows = super::rows::read(model);
     let mut uses = String::new();
-    for (import, mark) in [
-        ("use kampus_access::Actor;\n", "&Actor"),
-        ("use kampus_common::{Result, Timestamp};\n", "Timestamp"),
-        ("use kampus_common::Result;\n", "Result<"),
-        ("use kampus_module::Event;\n", "&Event"),
-        ("use rust_decimal::Decimal;\n", "Decimal"),
-        ("use uuid::Uuid;\n", "Uuid"),
+    for (module, names) in [
+        ("kampus_access", vec!["Actor", "PrincipalId", "ScopeId"]),
+        ("kampus_common", vec!["Error", "Result", "Timestamp"]),
+        ("kampus_courses", vec!["Course", "CourseId"]),
+        ("kampus_events", vec!["Publish"]),
+        ("kampus_module", vec!["Event"]),
+        ("rust_decimal", vec!["Decimal"]),
+        ("serde_json", vec!["Value", "json!"]),
+        ("uuid", vec!["Uuid"]),
+        ("\ncrate::db::rows", rows.iter().map(String::as_str).collect()),
+        ("crate::model", vec!["messages"]),
+        ("crate::support", SUPPORT.iter().map(|(name, _)| *name).collect()),
     ] {
-        let known = import.contains("::Result;") && uses.contains("Timestamp");
-        if body.contains(mark) && !known {
-            uses.push_str(import);
+        let found: Vec<&str> = names
+            .into_iter()
+            .filter(|name| used(&body, name))
+            .map(|name| name.trim_end_matches('!'))
+            .collect();
+        let line = module.strip_prefix('\n').unwrap_or(module);
+        if line.len() < module.len() {
+            uses.push('\n');
+        }
+        match found.as_slice() {
+            [] => {}
+            [only] => uses.push_str(&format!("use {line}::{only};\n")),
+            _ => uses.push_str(&format!("use {line}::{{{}}};\n", found.join(", "))),
         }
     }
-    let messages = if body.contains("messages::") {
-        "use crate::model::messages;\n"
+    let sql = if used(&body, "sql(") {
+        format!("{{{service}, sql}}")
     } else {
-        ""
+        service.clone()
     };
     files.rust(
         &format!("src/service/{module}.rs"),
         &about(module),
         &format!(
-            "{uses}\n{messages}use crate::support::waiting;\nuse crate::{service};\n\nimpl {service} {{\n{}}}\n",
+            "{}\nuse crate::{sql};\n\nimpl {service} {{\n{}}}\n",
+            uses.trim_start(),
             body.trim_end().to_owned() + "\n"
         ),
     );
 }
 
-/// The operation a piece answers.
-fn operation<'m>(model: &'m Model, piece: &Piece) -> Option<&'m Operation> {
-    match &piece.caller {
-        Caller::Operation { name } => model.operations.iter().find(|o| o.name == *name),
-        _ => None,
+/// The functions that support those of the service, with what each one is.
+const SUPPORT: [(&str, &str); 6] = [
+    (
+        "between",
+        "/// The seconds between two instants.\npub(crate) fn between(from: Timestamp, to: Timestamp) -> i64 {\n    \
+         (to.as_offset_date_time() - from.as_offset_date_time()).whole_seconds()\n}\n\n",
+    ),
+    (
+        "carried",
+        "/// What an event says that something of it is, by its identifier.\npub(crate) fn carried(event: &Event, field: &str) -> \
+         Result<Uuid> {\n    event\n        .payload\n        .get(field)\n        .and_then(Value::as_str)\n        \
+         .and_then(|text| Uuid::parse_str(text).ok())\n        .ok_or_else(|| \
+         Error::internal(\"COMPONENT.event_incomplete\").with_param(\"field\", field))\n}\n\n",
+    ),
+    (
+        "count",
+        "/// How many elements a list has.\npub(crate) fn count<T>(list: &[T]) -> i64 {\n    \
+         i64::try_from(list.len()).unwrap_or(i64::MAX)\n}\n\n",
+    ),
+    (
+        "later",
+        "/// An instant some seconds after another one, or before it when they are negative, among those \
+         a date holds.\npub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {\n    let first = \
+         time::OffsetDateTime::UNIX_EPOCH - time::Duration::days(719_162);\n    let moved = \
+         instant.as_offset_date_time().saturating_add(time::Duration::seconds(seconds));\n    \
+         Timestamp::from_offset_date_time(moved.max(first))\n}\n\n",
+    ),
+    (
+        "person",
+        "/// The account of whoever asks.\npub(crate) fn person(actor: &Actor) -> Result<Uuid> {\n    match actor {\n        \
+         Actor::Principal(principal) | Actor::ViewAs(principal, _) => Ok(principal.as_uuid()),\n        Actor::Visitor(_) => \
+         Err(Error::unauthenticated(\"COMPONENT.sign_in\")),\n    }\n}\n\n",
+    ),
+    (
+        "waiting",
+        "/// The answer of a function nobody has written yet, with what it was in the plugin.\npub(crate) fn waiting<T>(source: \
+         &str) -> std::future::Ready<Result<T>> {\n    \
+         std::future::ready(Err(Error::unavailable(\"COMPONENT.not_written\").with_param(\"source\", source)))\n}\n\n",
+    ),
+];
+
+/// Whether some code uses a name of its own and not one of something else. A function is looked for by its calls.
+fn used(code: &str, name: &str) -> bool {
+    let called =
+        name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(char::is_alphanumeric);
+    let wanted = if called && name != "messages" {
+        format!("{name}(")
+    } else {
+        name.to_owned()
+    };
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let code: String = code
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    outside(&code).lines().any(|line| {
+        line.match_indices(&wanted).any(|(at, _)| {
+            let before = &line[..at];
+            let of_another = before.ends_with("::") || before.ends_with('.') && !before.ends_with("..");
+            let follows = line[at + wanted.len()..].chars().next();
+            let goes_on = wanted.ends_with(is_name) && follows.is_some_and(is_name);
+            !(of_another || before.ends_with(is_name) || goes_on)
+        })
+    })
+}
+
+/// What is left of a function, for its documentation.
+fn left(piece: &Piece) -> String {
+    let logic = &piece.logic;
+    if logic.state == LogicState::Written {
+        return String::new();
     }
+    let mut text = "    ///\n".to_owned();
+    if !logic.left.is_empty() {
+        text.push_str("    /// What is left, as the plugin did it:\n    ///\n");
+        for step in &logic.left {
+            let step = comment(step, 6, "///").replace("      /// ", "    ///   ");
+            text.push_str(&step.replacen("    ///   ", "    /// - ", 1));
+        }
+        text.push_str("    ///\n");
+    }
+    let place = logic
+        .line
+        .map_or_default(|line| format!(" (line {line} of `{}`)", piece.file));
+    text + &doc(&format!("It stops here because {}{place}", logic.why), 4)
 }
 
 /// A function of the service.
-fn function(model: &Model, piece: &Piece) -> String {
-    let (parameters, unused, answers) = match (&piece.caller, operation(model, piece)) {
-        (Caller::Listener, _) => (", event: &Event".to_owned(), "event", "()".to_owned()),
-        (_, Some(operation)) => {
-            let asks = operation.takes != Shape::Nothing;
-            (
-                if asks {
-                    format!(
-                        ", actor: &Actor, asked: {}",
-                        rust_type(&operation.takes, "messages::")
-                    )
-                } else {
-                    ", actor: &Actor".to_owned()
-                },
-                if asks { "(actor, asked)" } else { "actor" },
-                rust_type(&operation.answers, "messages::"),
-            )
-        }
-        _ => (String::new(), "", "()".to_owned()),
+fn function(piece: &Piece) -> String {
+    let logic = &piece.logic;
+    let declared = piece.caller != Caller::Plugin;
+    let mut text = doc(&piece.summary, 4);
+    text.push_str(&left(piece));
+    if logic.fails {
+        text.push_str("    ///\n    /// # Errors\n    ///\n");
+        let errors = if logic.errors.is_empty() {
+            "`unavailable` when the database fails".to_owned()
+        } else {
+            logic.errors.join("; ")
+        };
+        text.push_str(&doc(&errors, 4));
+    }
+    let nothing = logic.answers == "()";
+    if !logic.fails && !logic.awaits && !nothing {
+        text.push_str("    #[must_use]\n");
+    }
+    let mut parameters: Vec<String> = Vec::new();
+    if logic.receiver {
+        parameters.push("&self".to_owned());
+    }
+    if logic.actor {
+        parameters.push("actor: &Actor".to_owned());
+    }
+    parameters.extend(logic.takes.iter().map(|t| format!("{}: {}", t.name, t.ty)));
+    let mut allowed: Vec<&str> = Vec::new();
+    if parameters.len() > 7 {
+        allowed.push("clippy::too_many_arguments");
+    }
+    if logic.code.lines().count() > 70 {
+        allowed.push("clippy::too_many_lines");
+    }
+    if declared && !logic.code.contains(".await") {
+        allowed.push("clippy::unused_async");
+    }
+    if !allowed.is_empty() {
+        text.push_str(&format!(
+            "    #[allow({}, reason = \"the plugin did it so\")]\n",
+            allowed.join(", ")
+        ));
+    }
+    let answers = match (logic.fails, nothing) {
+        (true, _) => format!(" -> Result<{}>", logic.answers),
+        (false, true) => String::new(),
+        (false, false) => format!(" -> {}", logic.answers),
     };
-    let ignored = if unused.is_empty() {
-        String::new()
-    } else {
-        format!("let _ = {unused};\n")
-    };
-    format!(
-        "{}    ///\n    /// # Errors\n    ///\n    /// `unavailable` (`{}.not_written`) until somebody writes it.\n    pub async fn \
-         {}(&self{parameters}) -> Result<{answers}> {{\n{ignored}waiting({}).await\n}}\n\n",
-        doc(&piece.summary, 4),
-        model.identity.component,
+    text + &format!(
+        "    pub {}fn {}({}){answers} {{\n{}}}\n\n",
+        if logic.awaits { "async " } else { "" },
         piece.name,
-        quoted(&piece.source)
+        parameters.join(", "),
+        logic.code
     )
+}
+
+/// What the functions ask the settings for.
+fn ask_settings(model: &Model, uses: &mut Vec<&str>, body: &mut String) {
+    if model.settings.is_empty() {
+        return;
+    }
+    uses.push("use kampus_settings::Settings;\n");
+    uses.push("use serde_json::Value;\n");
+    for (function, about, ty, read) in [
+        (
+            "setting_on",
+            "Whether a setting is on",
+            "bool",
+            "as_bool().unwrap_or_default()",
+        ),
+        (
+            "setting_number",
+            "The number of a setting",
+            "i64",
+            "as_i64().unwrap_or_default()",
+        ),
+        (
+            "setting_text",
+            "The text of a setting",
+            "String",
+            "as_str().unwrap_or_default().to_owned()",
+        ),
+    ] {
+        if model
+            .pieces
+            .iter()
+            .any(|p| p.logic.code.contains(&format!("self.{function}(")))
+        {
+            body.push_str(&format!(
+                "\n    /// {about} in a scope.\n    ///\n    /// # Errors\n    ///\n    /// `not_found` for an unknown \
+                 scope.\n    pub async fn {function}(&self, key: &str, scope: ScopeId) -> Result<{ty}> {{\n        \
+                 Ok(self.setting(key, scope).await?.{read})\n    }}\n"
+            ));
+        }
+    }
+    body.push_str(
+        "\n    /// The value of a setting in a scope, with that of what holds it when it has none.\n    ///\n    /// # \
+         Errors\n    ///\n    /// `not_found` for an unknown scope.\n    pub async fn setting(&self, key: &str, scope: \
+         ScopeId) -> Result<Value> {\n        Ok(Settings::new(self.db.clone(), self.access.clone()).resolve(key, \
+         scope).await?.value)\n    }\n",
+    );
+}
+
+/// What the functions ask the events for.
+fn ask_events(model: &Model, uses: &mut Vec<&str>, body: &mut String) {
+    if model.events.is_empty() {
+        return;
+    }
+    if model
+        .pieces
+        .iter()
+        .any(|p| p.logic.code.contains("self.publish("))
+    {
+        body.push_str(
+            "\n    /// Publishes an event with nothing else that has to go with it.\n    ///\n    /// # Errors\n    ///\n    \
+             /// `validation` for an event the plugin does not declare or a payload without its fields.\n    pub async fn \
+             publish(&self, event: Publish<'_>) -> Result<()> {\n        let mut tx = self.db.begin().await?;\n        \
+             self.publish_in(&mut tx, event).await?;\n        tx.commit().await.map_err(kampus_db::classify)\n    }\n",
+        );
+    }
+    uses.push("use kampus_events::{Events, Publish};\n");
+    body.push_str(
+        "\n    /// Publishes an event with the change it tells: with the transaction of the change, or not at all.\n    \
+         ///\n    /// # Errors\n    ///\n    /// `validation` for an event the plugin does not declare or a payload without \
+         its fields.\n    pub async fn publish_in(&self, conn: &mut PgConnection, event: Publish<'_>) -> Result<()> {\n        \
+         Events::new(self.db.clone()).publish_in(conn, event).await.map(drop)\n    }\n",
+    );
+    uses.push("use sqlx::PgConnection;\n");
 }
 
 /// Writes `src/support`: what the functions of the service ask Kampus for, by the identifiers they have.
@@ -252,16 +444,7 @@ fn support(files: &mut Crate<'_>) {
              self.courses.takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account)).await\n    }\n",
         );
     }
-    if !model.settings.is_empty() {
-        uses.push("use kampus_settings::Settings;\n");
-        uses.push("use serde_json::Value;\n");
-        body.push_str(
-            "\n    /// The value of a setting in a scope, with that of what holds it when it has none.\n    ///\n    /// # \
-             Errors\n    ///\n    /// `not_found` for an unknown scope.\n    pub async fn setting(&self, key: &str, scope: \
-             ScopeId) -> Result<Value> {\n        Ok(Settings::new(self.db.clone(), self.access.clone()).resolve(key, \
-             scope).await?.value)\n    }\n",
-        );
-    }
+    ask_settings(model, &mut uses, &mut body);
     if !model.notifications.is_empty() {
         uses.push("use kampus_access::PrincipalId;\n");
         uses.push("use serde_json::Value;\n");
@@ -273,16 +456,7 @@ fn support(files: &mut Crate<'_>) {
              Some(cause)).await.map(drop)\n    }\n",
         );
     }
-    if !model.events.is_empty() {
-        uses.push("use kampus_events::{Events, Publish};\n");
-        body.push_str(
-            "\n    /// Publishes an event with the change it tells: with the transaction of the change, or not at all.\n    \
-             ///\n    /// # Errors\n    ///\n    /// `validation` for an event the plugin does not declare or a payload without \
-             its fields.\n    pub async fn publish_in(&self, conn: &mut PgConnection, event: Publish<'_>) -> Result<()> {\n        \
-             Events::new(self.db.clone()).publish_in(conn, event).await.map(drop)\n    }\n",
-        );
-        uses.push("use sqlx::PgConnection;\n");
-    }
+    ask_events(model, &mut uses, &mut body);
     if !model.caches.is_empty() {
         uses.push("use bytes::Bytes;\n");
         body.push_str(
@@ -296,30 +470,40 @@ fn support(files: &mut Crate<'_>) {
              self.cache.delete(place.namespace, key).await\n    }\n",
         );
     }
+    let kept = if model.caches.is_empty() {
+        ""
+    } else {
+        "use crate::settings::caches::Kept;\n"
+    };
+    let mut helpers = String::new();
+    for (name, code) in SUPPORT {
+        if model.pieces.iter().any(|p| used(&p.logic.code, name)) {
+            helpers.push_str(&code.replace("COMPONENT", component));
+        }
+    }
+    let kept = if helpers.contains("&Event") {
+        format!("use kampus_module::Event;\n{kept}")
+    } else {
+        kept.to_owned()
+    };
+    for (import, mark) in [
+        ("use serde_json::Value;\n", "Value::"),
+        ("use uuid::Uuid;\n", "Uuid"),
+    ] {
+        if helpers.contains(mark) {
+            uses.push(import);
+        }
+    }
     uses.sort_unstable();
     uses.dedup();
     let uses = uses.concat().replace(
         "use kampus_access::PrincipalId;\nuse kampus_access::{Actor, ScopeId};\n",
         "use kampus_access::{Actor, PrincipalId, ScopeId};\n",
     );
-    let kept = if model.caches.is_empty() {
-        ""
-    } else {
-        "use crate::settings::caches::Kept;\n"
-    };
-    let waiting = if model.pieces.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "/// The answer of a function nobody has written yet, with what it was in the plugin.\npub(crate) fn \
-             waiting<T>(source: &str) -> std::future::Ready<Result<T>> {{\n    \
-             std::future::ready(Err(Error::unavailable(\"{component}.not_written\").with_param(\"source\", source)))\n}}\n\n"
-        )
-    };
     files.rust(
         "src/support/mod.rs",
         "What the functions of the plugin ask Kampus for",
-        &format!("{uses}\n{kept}use crate::{service};\n\n{waiting}impl {service} {{\n{body}}}\n"),
+        &format!("{uses}\n{kept}use crate::{service};\n\n{helpers}impl {service} {{\n{body}}}\n"),
     );
 }
 

@@ -15,8 +15,12 @@
 //! The service of the plugin, one file per area.
 
 mod jobs;
+mod library;
 mod listeners;
+mod manager;
+mod observer;
 mod operations;
+mod period;
 
 use kampus_common::Result;
 use kampus_module::ServiceContext;

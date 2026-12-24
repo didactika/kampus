@@ -14,7 +14,9 @@
 
 //! The type of activity this plugin offers, with what each of its course modules keeps.
 
-use kampus_module::{ActivityKind, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks};
+use kampus_module::{
+    ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks, ValueKind, feature,
+};
 
 use crate::db::kept::KEPT;
 
@@ -24,8 +26,11 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     kind: ActivityKind::Activity,
     summary: "Checklist",
     icon: "assignment",
-    features: &["copy"],
-    settings: &[],
+    features: &[feature::COPY],
+    settings: &[ActivitySetting {
+        key: "introduction",
+        kind: ValueKind::Content { max: 100_000 },
+    }],
     hooks: CourseModuleHooks {
         created: Some(|change| KEPT.created(change)),
         updated: Some(|change| KEPT.updated(change)),

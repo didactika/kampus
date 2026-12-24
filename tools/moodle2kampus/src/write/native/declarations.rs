@@ -211,6 +211,14 @@ fn kind(kind: &SettingKind) -> String {
             )
         }
         SettingKind::RichText { max } => format!("ValueKind::RichText {{ max: {} }}", whole(max)),
+        SettingKind::Instant => "ValueKind::Instant".to_owned(),
+        SettingKind::Decimal { min, max, default } => format!(
+            "ValueKind::Decimal {{ min: {}, max: {}, default: {} }}",
+            whole(min),
+            whole(max),
+            whole(default)
+        ),
+        SettingKind::Content { max } => format!("ValueKind::Content {{ max: {} }}", whole(max)),
     }
 }
 
@@ -371,7 +379,16 @@ fn shown(files: &mut Crate<'_>) {
                     kind(&s.kind)
                 )
             });
-            let mut used = vec!["ActivityKind", "ActivityTypeDeclaration"];
+            let mut used = vec!["ActivityKind", "ActivityTypeDeclaration", "feature"];
+            let features: String = shown.features.iter().map(|f| format!("feature::{f},")).collect();
+            let grades = shown.grade.as_ref().map_or_default(|grade| {
+                used.push("GradeItemDeclaration");
+                format!(
+                    "grades: &[GradeItemDeclaration {{ number: 0, name: None, max: {}, pass: Some({}) }}],",
+                    quoted(&grade.max),
+                    quoted(&grade.pass)
+                )
+            });
             if !shown.fields.is_empty() {
                 used.extend(["ActivitySetting", "ValueKind"]);
             }
@@ -391,11 +408,10 @@ fn shown(files: &mut Crate<'_>) {
                 &format!(
                     "use kampus_module::{{{more}}};\n\n{kept}/// The type of this plugin.\npub const ACTIVITY_TYPES: \
                      &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {{ code: crate::module::NAME, kind: \
-                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{}], settings: &[{fields}], \
-                     {hooks} ..ActivityTypeDeclaration::EMPTY }}];\n",
+                     ActivityKind::{}, summary: {summary}, icon: {}, features: &[{features}], settings: &[{fields}], \
+                     {grades} {hooks} ..ActivityTypeDeclaration::EMPTY }}];\n",
                     if shown.does { "Activity" } else { "Material" },
-                    quoted(if shown.does { "assignment" } else { "article" }),
-                    list(&shown.features)
+                    quoted(if shown.does { "assignment" } else { "article" })
                 ),
             );
         }

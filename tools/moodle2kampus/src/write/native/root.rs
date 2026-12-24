@@ -38,7 +38,7 @@ use std::collections::BTreeSet;
 
 use super::Crate;
 use super::service::parts;
-use crate::model::{Model, Shape, name};
+use crate::model::{Model, name};
 use crate::write::text::{doc, quoted};
 use crate::write::{Options, notice};
 
@@ -47,14 +47,14 @@ const KAMPUS: &str = ">=0.1.0, <0.2.0";
 
 /// Writes the files.
 pub(super) fn write(files: &mut Crate<'_>, options: &Options) {
+    library(files);
+    descriptor(files);
+    tests(files);
     let head = notice::marked(files.model, options, "#");
     let packages = packages(files, options);
     files.files.add("Cargo.toml", format!("{head}{packages}"));
     let version = version(files.model);
     files.files.add("version.toml", format!("{head}{version}"));
-    library(files);
-    descriptor(files);
-    tests(files);
 }
 
 /// The name of the package.
@@ -64,22 +64,6 @@ fn package(model: &Model) -> String {
         model.identity.kind,
         name::kebab(&model.identity.name)
     )
-}
-
-/// Whether a type is anywhere in what the operations take and answer.
-fn uses_type(model: &Model, wanted: &Shape) -> bool {
-    fn inside(shape: &Shape, wanted: &Shape) -> bool {
-        shape == wanted
-            || match shape {
-                Shape::List { of } => inside(of, wanted),
-                Shape::Object { fields, .. } => fields.iter().any(|f| inside(&f.shape, wanted)),
-                _ => false,
-            }
-    }
-    model
-        .operations
-        .iter()
-        .any(|o| inside(&o.takes, wanted) || inside(&o.answers, wanted))
 }
 
 /// The modules of the core the crate uses.
@@ -142,28 +126,20 @@ fn packages(files: &Crate<'_>, options: &Options) -> String {
             needed.push(format!("{name}.workspace = true\n"));
         }
     };
-    let api = !model.operations.is_empty();
-    third("kampus-cache", !model.caches.is_empty());
-    third("axum", api);
-    third("bytes", !model.caches.is_empty());
-    third("rust_decimal", uses_type(model, &Shape::Decimal));
-    third("schemars", api);
-    third("serde", api);
-    third(
-        "serde_json",
-        !model.settings.is_empty()
-            || !model.notifications.is_empty()
-            || !model.personal.is_empty()
-            || uses_type(model, &Shape::Any),
-    );
-    third("sqlx", model.has_service());
-    third(
-        "uuid",
-        model.needs_courses()
-            || !model.notifications.is_empty()
-            || !model.personal.is_empty()
-            || uses_type(model, &Shape::Uuid),
-    );
+    for (name, path) in [
+        ("kampus-cache", "kampus_cache::"),
+        ("axum", "axum::"),
+        ("bytes", "bytes::"),
+        ("rust_decimal", "rust_decimal::"),
+        ("schemars", "schemars::"),
+        ("serde", "serde::"),
+        ("serde_json", "serde_json::"),
+        ("sqlx", "sqlx::"),
+        ("time", "time::Duration"),
+        ("uuid", "uuid::"),
+    ] {
+        third(name, files.uses(path));
+    }
     let mut tests = String::new();
     if !typed {
         tests.push_str(&format!("kampus-{}.workspace = true\n", identity.kind));
@@ -287,14 +263,15 @@ fn library(files: &mut Crate<'_>) {
             doc(&format!("The service of the plugin: {}", identity.summary), 0),
             quoted(service)
         ));
-        if !model.personal.is_empty() {
+        let reads = files.uses("sql(");
+        if reads {
             body.push_str(
                 "\n    /// The quoted name of a table of this plugin.\n    fn table(&self, name: &str) -> String {\n        \
                  format!(\"{}.\\\"{name}\\\"\", self.db.prefix().schema(module::NAME))\n    }\n",
             );
         }
         body.push_str("}\n");
-        if !model.personal.is_empty() {
+        if reads {
             body.push_str(
                 "\n/// Wraps SQL built by this plugin as audited: only quoted, prefixed names are interpolated, and every value is \
                  bound.\nfn sql(text: String) -> sqlx::AssertSqlSafe<String> {\n    sqlx::AssertSqlSafe(text)\n}\n",

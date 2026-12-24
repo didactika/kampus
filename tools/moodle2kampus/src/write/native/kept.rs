@@ -163,9 +163,13 @@ fn fits(setting: &SettingKind, column: &ColumnKind) -> bool {
     match (setting, column) {
         (SettingKind::Boolean { .. }, ColumnKind::Boolean)
         | (
-            SettingKind::Choice { .. } | SettingKind::Text { .. } | SettingKind::RichText { .. },
+            SettingKind::Choice { .. }
+            | SettingKind::Text { .. }
+            | SettingKind::RichText { .. }
+            | SettingKind::Content { .. },
             ColumnKind::Text { .. },
-        ) => true,
+        )
+        | (SettingKind::Integer { .. } | SettingKind::Decimal { .. }, ColumnKind::Decimal { .. }) => true,
         (SettingKind::Integer { min, max, .. }, ColumnKind::Integer { big }) => {
             whole(*big, *min) && whole(*big, *max)
         }
@@ -206,6 +210,9 @@ fn follows(column: &Column, settings: &[Setting], notes: &mut Vec<Note>) -> Opti
         return Some("Follows::Change".to_owned());
     }
     let setting = settings.iter().find(|s| s.source == column.source)?;
+    if setting.kind == SettingKind::Instant && column.kind == ColumnKind::Timestamp && column.nullable {
+        return Some(format!("Follows::Instant({})", quoted(&setting.name)));
+    }
     if fits(&setting.kind, &column.kind) {
         return Some(format!("Follows::Setting({})", quoted(&setting.name)));
     }

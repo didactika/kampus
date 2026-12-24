@@ -49,6 +49,8 @@ const KNOWN: &[(&str, &str)] = &[
     ("enddate", "ends_at"),
     ("duedate", "due_at"),
     ("cutoffdate", "cutoff_at"),
+    ("timelimit", "time_limit_seconds"),
+    ("gradepass", "grade_pass"),
     ("allowsubmissionsfromdate", "opens_at"),
     ("lastaccess", "last_access_at"),
     ("lastrun", "last_run_at"),
