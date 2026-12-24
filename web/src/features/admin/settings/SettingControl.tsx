@@ -36,7 +36,8 @@
 
 /**
  * The field of a setting, built from its kind: a switch for on or off, the options side by side for a short choice and
- * a list for a long one, a number with its unit and bounds, a text. Its name and help are written beside it, so the
+ * a list for a long one, a number with its unit and bounds, a day with its time, a text, and a list of rows with the
+ * fields of each. Its name and help are written beside it, so the
  * field is named by them.
  */
 
@@ -52,9 +53,11 @@ import { SelectField } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
-import { RichTextEditor } from "../../editor/LazyRichTextEditor";
+import { momentInput, momentOf } from "../../../i18n/moments";
 import { componentName, optionName, settingName } from "../../../i18n/names";
+import { ContentEditor, RichTextEditor } from "../../editor/LazyRichTextEditor";
 import { unitOf } from "./format";
+import { RowsControl } from "./RowsControl";
 
 /** The most options shown side by side, and the longest name each may have; others are a list. */
 const SIDE_BY_SIDE = 3;
@@ -77,11 +80,13 @@ export interface SettingControlProps {
   readonly installed: Readonly<Record<string, readonly string[]>>;
   /** Whether a long text may have several lines; the settings of a scope are of one, such as a list with commas. */
   readonly lines?: boolean;
+  /** The scope of what the setting is of, for the files inside its text. */
+  readonly scope?: string;
 }
 
 /** `<SettingControl setting={s} value={v} onChange={…} disabled={false} labelledBy="…" describedBy="…" invalid={false} />` */
-export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed, lines = false }: SettingControlProps) {
-  const { t } = useI18n();
+export function SettingControl({ setting, value, onChange, disabled, labelledBy, describedBy, invalid, installed, lines = false, scope = "" }: SettingControlProps) {
+  const { t, timeZone } = useI18n();
   const kind = setting.kind;
   const aria = { "aria-labelledby": labelledBy, "aria-describedby": describedBy };
   if (kind.type === "boolean") {
@@ -134,7 +139,25 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
       </ToggleButtonGroup>
     );
   }
-  if (kind.type === "integer") {
+  if (kind.type === "instant") {
+    return (
+      <OutlinedInput
+        size="small"
+        type="datetime-local"
+        disabled={disabled}
+        error={invalid}
+        value={momentInput(typeof value === "string" ? value : "", timeZone)}
+        onChange={(event) => onChange(momentOf(event.target.value, timeZone) ?? "")}
+        inputProps={{ ...aria, "aria-invalid": invalid || undefined }}
+        sx={{ inlineSize: "min(100%, 18rem)" }}
+      />
+    );
+  }
+  if (kind.type === "rows") {
+    return <RowsControl setting={{ key: setting.key, summary: setting.summary, kind }} value={value} onChange={onChange} disabled={disabled} installed={installed} scope={scope} />;
+  }
+  if (kind.type === "content") return <ContentEditor value={typeof value === "string" ? value : ""} onChange={onChange} label={settingName(t, setting.key, setting.summary)} scope={scope} />;
+  if (kind.type === "integer" || kind.type === "decimal") {
     const unit = unitOf(setting.key);
     return (
       <OutlinedInput
@@ -144,7 +167,7 @@ export function SettingControl({ setting, value, onChange, disabled, labelledBy,
         disabled={disabled}
         error={invalid}
         onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
-        inputProps={{ min: kind.min, max: kind.max, step: 1, inputMode: "numeric", ...aria, "aria-invalid": invalid || undefined }}
+        inputProps={{ min: kind.min, max: kind.max, step: kind.type === "decimal" ? 0.01 : 1, inputMode: kind.type === "decimal" ? "decimal" : "numeric", ...aria, "aria-invalid": invalid || undefined }}
         endAdornment={unit ? <InputAdornment position="end">{t(`admin.unit.${unit}.word`)}</InputAdornment> : undefined}
         sx={{ inlineSize: `calc(${String(kind.max).length + 2}ch + ${unit ? "5.5rem" : "1.5rem"})` }}
       />

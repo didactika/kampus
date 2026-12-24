@@ -58,7 +58,8 @@ export function formatValue(t: Translate, setting: Pick<ScopeSetting, "key" | "k
   if (kind.type === "boolean") return value === true ? t("admin.on") : t("admin.off");
   if (kind.type === "choice") return optionName(t, setting.key, String(value));
   if (kind.type === "plugin") return componentName(t, String(value));
-  if (kind.type === "integer") {
+  if (kind.type === "rows") return t("setting.rows.count", { n: Array.isArray(value) ? value.length : 0 });
+  if (kind.type === "integer" || kind.type === "decimal") {
     const unit = unitOf(setting.key);
     return typeof value === "number" && unit ? t(`admin.unit.${unit}`, { n: value }) : String(value ?? "");
   }
@@ -77,7 +78,16 @@ export function problemOf(setting: Pick<ScopeSetting, "kind">, value: unknown): 
   if (kind.type === "integer") {
     return typeof value === "number" && Number.isInteger(value) && value >= kind.min && value <= kind.max ? null : "range";
   }
-  if (kind.type === "text" || kind.type === "rich_text") {
+  if (kind.type === "decimal") {
+    // Two decimals at most, whatever the way a number is written.
+    return typeof value === "number" && value >= kind.min && value <= kind.max && Number(value.toFixed(2)) === value ? null : "range";
+  }
+  if (kind.type === "rows") {
+    const rows = Array.isArray(value) ? (value as readonly Readonly<Record<string, unknown>>[]) : [];
+    if (rows.length > kind.max) return "length";
+    return rows.flatMap((row) => kind.fields.map((field) => problemOf(field, row[field.key]))).find((problem) => problem !== null) ?? null;
+  }
+  if (kind.type === "text" || kind.type === "rich_text" || kind.type === "content") {
     return typeof value === "string" && [...value].length <= kind.max ? null : "length";
   }
   return null;
