@@ -90,7 +90,7 @@ export function GrantReview({ plugin, next }: { readonly plugin: PluginDetail; r
     <SectionCard
       icon="shield"
       title={t(upgrade ? "plugins.admin.review.upgrade" : "plugins.admin.review.install", { version: next.version })}
-      lead={t("plugins.admin.review.uploaded", { when: relative(next.uploaded_at) })}
+      lead={<span suppressHydrationWarning>{t("plugins.admin.review.uploaded", { when: relative(next.uploaded_at) })}</span>}
     >
       <Stack spacing={2.5}>
         {next.signed ? null : <Alert severity="warning">{t("plugins.admin.unsigned")}</Alert>}

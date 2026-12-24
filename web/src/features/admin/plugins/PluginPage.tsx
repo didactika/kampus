@@ -126,7 +126,7 @@ function About({ plugin }: { readonly plugin: PluginDetail }) {
                 </MuiLink>
               ),
             },
-            plugin.installed_at !== null && { label: t("plugins.admin.fact.installed"), value: date(plugin.installed_at) },
+            plugin.installed_at !== null && { label: t("plugins.admin.fact.installed"), value: <span suppressHydrationWarning>{date(plugin.installed_at)}</span> },
             { label: t("plugins.admin.fact.code"), value: plugin.component },
           ]}
         />

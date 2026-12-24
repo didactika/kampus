@@ -205,7 +205,7 @@ pub struct PluginDetail {
     pub settings: bool,
     /// Its pages, by their names in their address.
     pub pages: Vec<String>,
-    /// When it was installed.
+    /// When it was installed; nothing while it waits to be.
     pub installed_at: Option<Timestamp>,
 }
 

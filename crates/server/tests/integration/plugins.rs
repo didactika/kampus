@@ -805,6 +805,7 @@ async fn a_plugin_is_removed_with_its_tables_once_it_is_confirmed_and_comes_back
 
     let waiting = site.send_package(&admin, package(MANIFEST, "", Some(&key))).await;
     assert_eq!(waiting.body["state"], "waiting", "{}", waiting.body);
+    assert_eq!(waiting.body["installed_at"], Value::Null);
     let early = site
         .plugins(Some(&admin), Method::PUT, &format!("{REGISTER}/enabled"), None)
         .await;

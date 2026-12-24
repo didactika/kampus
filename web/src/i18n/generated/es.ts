@@ -2869,7 +2869,7 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "plugins.group.packages": "Paquetes",
   "plugins.installed.event": "Se instaló un plugin",
   "plugins.manage.permission": "Instalar y gestionar plugins",
-  "plugins.name": "Plugins",
+  "plugins.name": "Instalación de plugins",
   "plugins.origin.installed": "Instalado desde un paquete",
   "plugins.origin.native": "Incluido en el campus",
   "plugins.publisher_added.event": "Se añadió un editor de confianza",
