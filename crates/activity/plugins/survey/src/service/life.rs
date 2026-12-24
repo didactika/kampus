@@ -191,6 +191,7 @@ pub(crate) fn import_people(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> 
             actor,
             title,
             settings,
+            before,
             conn,
             services,
         } = into;
@@ -204,6 +205,7 @@ pub(crate) fn import_people(import: ModuleImport<'_>) -> ActivityFuture<'_, ()> 
                 actor,
                 title,
                 settings,
+                before,
                 conn: &mut *conn,
                 services,
             },
