@@ -55,6 +55,7 @@ const fn poll(code: &'static str, settings: &'static [ActivitySetting]) -> Activ
         icon: "ballot",
         features: &["copy"],
         settings,
+        ..ActivityTypeDeclaration::EMPTY
     }
 }
 

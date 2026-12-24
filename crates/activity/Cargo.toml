@@ -47,10 +47,8 @@ kind = "type"
 
 [dependencies]
 kampus-common.workspace = true
-kampus-module.workspace = true
-
-[dev-dependencies]
 kampus-db.workspace = true
+kampus-module.workspace = true
 
 [lints]
 workspace = true
