@@ -43,7 +43,7 @@ pub const NAME: &str = "widget_upcoming";
 pub const MODULE: Module = Module {
     name: NAME,
     manifest: kampus_common::manifest!(),
-    summary: "The dates of the course ahead",
+    summary: "The dates ahead: of the person on their home, of the course on its page",
     steps: crate::db::STEPS,
     permissions: crate::permissions::PERMISSIONS,
     templates: crate::permissions::TEMPLATES,

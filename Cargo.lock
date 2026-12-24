@@ -2928,6 +2928,7 @@ dependencies = [
  "kampus-widget-course-grades",
  "kampus-widget-course-progress",
  "kampus-widget-course-summary",
+ "kampus-widget-my-courses",
  "kampus-widget-notifications",
  "kampus-widget-text",
  "kampus-widget-upcoming",
@@ -3089,6 +3090,16 @@ dependencies = [
 
 [[package]]
 name = "kampus-widget-course-summary"
+version = "0.1.0"
+dependencies = [
+ "kampus-common",
+ "kampus-db",
+ "kampus-module",
+ "kampus-widget",
+]
+
+[[package]]
+name = "kampus-widget-my-courses"
 version = "0.1.0"
 dependencies = [
  "kampus-common",

@@ -1,0 +1,10 @@
+{
+  "widget_my_courses.about": "The {courses.course:many} the person takes part in, with their progress",
+  "widget_my_courses.choice.view.all": "All",
+  "widget_my_courses.choice.view.in_progress": "In progress",
+  "widget_my_courses.choice.view.starred": "Starred",
+  "widget_my_courses.name": "My {courses.course:many}",
+  "widget_my_courses.setting.heading": "Heading",
+  "widget_my_courses.setting.size": "{Courses.course:many} shown",
+  "widget_my_courses.setting.view": "Which {courses.course:many} are shown"
+}
