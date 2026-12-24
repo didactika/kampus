@@ -2384,6 +2384,7 @@ dependencies = [
  "axum",
  "kampus-common",
  "kampus-db",
+ "rust_decimal",
  "schemars 1.2.3",
  "serde",
  "serde_json",
