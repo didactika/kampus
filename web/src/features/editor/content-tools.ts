@@ -25,7 +25,7 @@
 //
 // @package   web/src
 // @copyright 2026 Didactika
-// @author    unknown
+// @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
 // @since     0.1.0
 //
