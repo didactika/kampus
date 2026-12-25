@@ -49,6 +49,9 @@ use crate::{PACKAGE_LIFETIME, Privacy, RequestId, events, sql};
 /// How many parts one run answers.
 const BATCH: i64 = 50;
 
+/// How many packages one transaction removes.
+const EXPIRING: i64 = 200;
+
 /// How many accounts whose grace period ended one run takes.
 const DUE: u32 = 100;
 
@@ -309,7 +312,7 @@ impl Privacy {
         if changed == 0 {
             tx.rollback().await.map_err(kampus_db::classify)?;
             if let (Some(file), Some(files)) = (file, &self.files) {
-                files.remove(file).await.ok();
+                files.remove(file).await?;
             }
             return Ok(());
         }
@@ -370,23 +373,22 @@ impl Privacy {
     ///
     /// `unavailable` when the database fails.
     pub async fn expire(&self) -> Result<u64> {
-        let due = sqlx::query(sql(format!(
-            "select id, package_file_id from {} where state = 'completed' and kind = 'export' and expires_at < now()",
+        let mut tx = self.db.begin().await?;
+        let due: Vec<(uuid::Uuid, Option<uuid::Uuid>)> = sqlx::query_as(sql(format!(
+            "select id, package_file_id from {}
+             where state = 'completed' and kind = 'export' and expires_at < now()
+             order by expires_at limit $1 for update skip locked",
             self.table("request")
         )))
-        .fetch_all(self.db.pool())
+        .bind(EXPIRING)
+        .fetch_all(&mut *tx)
         .await
         .map_err(kampus_db::classify)?;
+        let (ids, named): (Vec<_>, Vec<_>) = due.into_iter().unzip();
         if let Some(files) = &self.files {
-            for file in due
-                .iter()
-                .filter_map(|r| r.get::<Option<uuid::Uuid>, _>("package_file_id"))
-            {
-                files.remove(kampus_files::FileId::from_uuid(file)).await.ok();
-            }
+            let packages = named.into_iter().flatten().map(kampus_files::FileId::from_uuid);
+            files.detach_among_in(&mut tx, packages).await?;
         }
-        let ids: Vec<uuid::Uuid> = due.iter().map(|r| r.get("id")).collect();
-        let mut tx = self.db.begin().await?;
         sqlx::query(sql(format!(
             "update {} set state = 'expired', package_file_id = null where id = any($1)",
             self.table("request")
