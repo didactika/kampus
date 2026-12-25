@@ -1,3 +1,4 @@
+activity_assignment
 activity_folder
 activity_label
 activity_link
