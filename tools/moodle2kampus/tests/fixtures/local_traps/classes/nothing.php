@@ -40,7 +40,7 @@ class nothing {
      * @param int $stepid What it looks at.
      * @return string
      */
-    public static function missing_field(int $stepid): string {
+    public static function missing_label(int $stepid): string {
         global $DB;
         $label = $DB->get_field('local_traps_step', 'label', ['id' => $stepid]);
         if ($label === false) {
@@ -313,5 +313,104 @@ class nothing {
      */
     public static function permission(): string {
         return 'local/traps:see';
+    }
+
+    /**
+     * How many steps of a board have one after them, or none for zero.
+     */
+    public static function followed_by(int $boardid, int $nextid): int {
+        global $DB;
+        return $DB->count_records('local_traps_step', ['boardid' => $boardid, 'nextid' => $nextid]);
+    }
+
+    /**
+     * The same, for whoever asks this one.
+     */
+    public static function followed_too(int $boardid, int $nextid): int {
+        return self::followed_by($boardid, $nextid);
+    }
+
+    /**
+     * The same, where it is not known whether none is zero.
+     *
+     * @param int $boardid What it looks at.
+     * @param int $nextid What it looks at.
+     */
+    public static function followed_by_any($boardid, $nextid): int {
+        global $DB;
+        return $DB->count_records('local_traps_step', ['boardid' => $boardid, 'nextid' => $nextid]);
+    }
+
+    /**
+     * The same with a condition written as text.
+     */
+    public static function followed_where(int $boardid, int $nextid): int {
+        global $DB;
+        return $DB->count_records_select('local_traps_step', 'boardid = ? AND nextid = ?', [$boardid, $nextid]);
+    }
+
+    /**
+     * Whether a step has one after it, or none for zero.
+     */
+    public static function is_before(int $stepid, int $nextid): bool {
+        global $DB;
+        $step = $DB->get_record('local_traps_step', ['id' => $stepid], '*', MUST_EXIST);
+        return $step->nextid == $nextid;
+    }
+
+    /**
+     * What something has when nobody says it: a text, no, and nothing for what is not known.
+     */
+    public static function default_of(string $key) {
+        switch ($key) {
+            case 'label':
+                return 'none';
+            case 'done':
+                return false;
+        }
+    }
+
+    /**
+     * A row where the type says a list.
+     */
+    public static function as_list(int $stepid): array {
+        global $DB;
+        return $DB->get_record('local_traps_step', ['id' => $stepid]);
+    }
+
+    /**
+     * One more, told to whoever looks at the console.
+     */
+    public static function told(int $weight): int {
+        mtrace('One more than ' . $weight);
+        return $weight + 1;
+    }
+
+    /**
+     * The column the steps are put in order by.
+     */
+    public static function get_sort_field(): string {
+        return 'weight';
+    }
+
+    /**
+     * The address of a page of the plugin.
+     */
+    public static function page_of_steps(): string {
+        return '/local/traps/view.php';
+    }
+
+    /**
+     * The name of a picture of the plugin.
+     */
+    public static function picture(): string {
+        return 'local_traps/step';
+    }
+
+    /**
+     * A name put together with that of the plugin.
+     */
+    public static function name_of(string $what): string {
+        return 'local_traps_' . $what;
     }
 }

@@ -36,10 +36,10 @@
 //! names of its parameters.
 
 use super::body::Held;
-use super::value::{Absent, Code, Seen, Ty};
-use super::{Program, parameter_name};
-use crate::model::name;
-use crate::php::{Expr, ExprKind, Function, expressions, truths};
+use super::value::{Absent, Code, Fixed, Seen, Ty};
+use super::{Program, filter, parameter_name};
+use crate::model::{ColumnKind, Emptied, name};
+use crate::php::{Argument, Block, ClassDecl, Expr, ExprKind, Function, expressions, truths};
 
 /// Something a function takes.
 #[derive(Debug, Clone)]
@@ -101,8 +101,33 @@ pub(super) fn answers(function: &Function) -> Option<Ty> {
     }
 }
 
-/// Why the type a function declares makes something else of what it answers, when it does: no is an empty text, or zero.
+/// Whether a function says by its name that it answers those of tables or columns.
+fn names_a_column(function: &Function) -> bool {
+    name::snake(&function.name).split('_').any(|word| {
+        let one = word.strip_suffix('s').unwrap_or(word);
+        matches!(
+            one,
+            "table" | "tablename" | "field" | "fieldname" | "column" | "columnname" | "alia"
+        )
+    })
+}
+
+/// Whether what a function answers has a text the plugin wrote.
+fn is_written(code: &Code) -> bool {
+    match (&code.fixed, &code.ty) {
+        (Some(Fixed::Text(text)), _) => !text.is_empty(),
+        (None, Ty::Text) => code.text.contains('"'),
+        (None, Ty::Opt(of) | Ty::List(of)) if **of == Ty::Text => code.text.contains('"'),
+        _ => false,
+    }
+}
+
+/// Why what a function answers is another thing now, when it is: the name of a column, or what the type it declares makes
+/// of it, where no is an empty text, or zero.
 pub(super) fn declared(function: &Function, answers: &[Option<Code>]) -> Option<&'static str> {
+    if names_a_column(function) && answers.iter().flatten().any(is_written) {
+        return Some("it gives the name of a table or of a column, which is another one now");
+    }
     let returns = function.returns.as_deref()?;
     let declared = returns.trim_start_matches('?');
     let base = |code: &Code| match &code.ty {
@@ -120,6 +145,7 @@ pub(super) fn declared(function: &Function, answers: &[Option<Code>]) -> Option<
         "int" => matches!(ty, Ty::Int | Ty::Uuid | Ty::Instant),
         "float" => matches!(ty, Ty::Decimal | Ty::Int),
         "bool" => *ty == Ty::Bool,
+        "array" => matches!(ty, Ty::List(_)),
         _ => true,
     };
     let is_number = returns == "int" && given.iter().all(|ty| *ty == Ty::Bool);
@@ -182,9 +208,141 @@ fn only_named(function: &Function, variable: &str) -> bool {
     all > 0 && all == named
 }
 
-impl Program<'_> {
+/// What an expression is under the types it is made.
+fn uncast(e: &Expr) -> &Expr {
+    match &e.kind {
+        ExprKind::Cast(_, inner) => uncast(inner),
+        _ => e,
+    }
+}
+
+/// Whether an expression is a variable, whatever type it is made.
+fn is_variable(e: &Expr, variable: &str) -> bool {
+    matches!(&uncast(e).kind, ExprKind::Var(name) if name == variable)
+}
+
+impl<'m> Program<'m> {
+    /// Whether some column that names a row or an instant had zero for none, among those of some names.
+    fn had_zero(&self, is_named: impl Fn(&str) -> bool) -> bool {
+        let of = |kind: &ColumnKind| matches!(kind, ColumnKind::Uuid | ColumnKind::Timestamp);
+        self.tables
+            .iter()
+            .flat_map(|t| &t.columns)
+            .any(|c| c.nullable && of(&c.kind) && !matches!(c.emptied, Emptied::Null) && is_named(&c.source))
+    }
+
+    /// Whether a variable of a function may be zero for none: it is given to a column that had it, compared with one, or
+    /// given to a function of the plugin that takes nothing there.
+    fn may_be_zero(
+        &self,
+        class: Option<&'m ClassDecl>,
+        function: &Function,
+        variable: &str,
+        depth: usize,
+    ) -> bool {
+        let Some(body) = &function.body else { return false };
+        let is_it = |e: &Expr| is_variable(e, variable);
+        let mut found = self.looks_for_zero(class, body, &is_it);
+        expressions(body, &mut |e| {
+            found |= match &e.kind {
+                ExprKind::Array(items) => items.iter().any(|item| {
+                    let key = item.key.as_ref().and_then(|key| self.fixed(class, key));
+                    is_it(&item.value)
+                        && matches!(key, Some(Fixed::Text(key)) if self.had_zero(|column| column == key))
+                }),
+                ExprKind::Assign(to, None, value) => {
+                    let field =
+                        matches!(&to.kind, ExprKind::Property(_, field) if self.had_zero(|c| c == field));
+                    field && is_it(value)
+                }
+                ExprKind::Binary(operator, left, right)
+                    if matches!(operator.as_str(), "==" | "===" | "!=" | "!==" | "<>") =>
+                {
+                    let is_column = |e: &Expr| matches!(&uncast(e).kind, ExprKind::Property(_, field) if self.had_zero(|c| c == field));
+                    is_it(left) && is_column(right) || is_it(right) && is_column(left)
+                }
+                ExprKind::MethodCall(object, method, arguments) => {
+                    depth > 0
+                        && self
+                            .own_method(class, object, method)
+                            .is_some_and(|own| self.gives_nothing(own, arguments, &is_it, depth))
+                }
+                ExprKind::StaticCall(of, method, arguments) if depth > 0 => self
+                    .own_static(class, of, method)
+                    .is_some_and(|own| self.gives_nothing(own, arguments, &is_it, depth)),
+                ExprKind::Call(called, arguments) if depth > 0 => self
+                    .own_function(called)
+                    .is_some_and(|own| self.gives_nothing(own, arguments, &is_it, depth)),
+                _ => false,
+            };
+        });
+        found
+    }
+
+    /// Whether a condition written as text looks for a value in a column that had zero for none.
+    fn looks_for_zero(
+        &self,
+        class: Option<&'m ClassDecl>,
+        body: &Block,
+        is_it: &dyn Fn(&Expr) -> bool,
+    ) -> bool {
+        let (mut conditions, mut values) = (Vec::new(), Vec::new());
+        expressions(body, &mut |e| match &e.kind {
+            ExprKind::Text(_) | ExprKind::Binary(..) => {
+                if let Some(Fixed::Text(text)) = self.fixed(class, e) {
+                    conditions.push(filter::compared(&text));
+                }
+            }
+            ExprKind::Array(items) => {
+                for (place, item) in items.iter().enumerate().filter(|(_, item)| is_it(&item.value)) {
+                    let key = item.key.as_ref().and_then(|key| self.fixed(class, key));
+                    values.push((place, key));
+                }
+            }
+            _ => {}
+        });
+        conditions.iter().any(|condition| {
+            values.iter().any(|(place, key)| {
+                let column = match key {
+                    Some(Fixed::Text(key)) => {
+                        let named = |of: &&(Option<String>, String)| of.0.as_ref() == Some(key);
+                        condition.iter().find(named)
+                    }
+                    _ => condition.iter().filter(|(name, _)| name.is_none()).nth(*place),
+                };
+                column.is_some_and(|(_, column)| self.had_zero(|had| had == column))
+            })
+        })
+    }
+
+    /// Whether a function of the plugin takes nothing where it is given a value.
+    fn gives_nothing(
+        &self,
+        own: usize,
+        arguments: &[Argument],
+        is_it: &dyn Fn(&Expr) -> bool,
+        depth: usize,
+    ) -> bool {
+        let (class, function) = (self.owns[own].class, self.owns[own].function);
+        arguments
+            .iter()
+            .zip(&function.parameters)
+            .any(|(argument, parameter)| {
+                is_it(&argument.value) && {
+                    let given = parameter.default.as_ref().and_then(|d| self.fixed(None, d));
+                    matches!(given, Some(Fixed::Null | Fixed::Int(0) | Fixed::Bool(false)))
+                        || asks(function, &parameter.name).1
+                        || self.may_be_zero(class, function, &parameter.name, depth - 1)
+                }
+            })
+    }
+
     /// What a function takes, with what its body holds of it.
-    pub(super) fn taken(&self, function: &Function) -> (Vec<Parameter>, Vec<(String, Held)>) {
+    pub(super) fn taken(
+        &self,
+        class: Option<&'m ClassDecl>,
+        function: &Function,
+    ) -> (Vec<Parameter>, Vec<(String, Held)>) {
         let mut parameters: Vec<Parameter> = Vec::new();
         let mut given = Vec::new();
         for (position, parameter) in function.parameters.iter().enumerate() {
@@ -210,6 +368,12 @@ impl Program<'_> {
                 ..Seen::default()
             };
             let (ty, thing) = self.kind_of(function, &parameter.name, &said, parameter.default.as_ref());
+            let ty = match ty {
+                Ty::Uuid | Ty::Instant if !thing && self.may_be_zero(class, function, &parameter.name, 4) => {
+                    Ty::Opt(Box::new(ty))
+                }
+                ty => ty,
+            };
             let mut named = parameter_name(&parameter.name, &ty);
             while TAKEN.contains(&named.as_str()) || parameters.iter().any(|p| p.name == named) {
                 named.push_str("_given");

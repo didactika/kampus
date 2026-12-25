@@ -41,9 +41,21 @@ use super::out::{ASKS, CHANGES, Out, PUBLISHES};
 use super::taken::Parameter;
 use super::value::{Absent, Code, Fixed, How, Seen, Ty};
 use crate::model::{SettingKind, name};
-use crate::php::{Argument, ClassDecl, Expr, ExprKind, expressions_of};
+use crate::php::{Argument, Block, ClassDecl, Expr, ExprKind, expressions, expressions_of};
 use crate::translate::events::field as payload_field;
 use crate::write::text::constant;
+
+/// What only tells something to whoever looks at the console.
+const TOLD: &[&str] = &["mtrace", "debugging", "error_log"];
+
+/// What a function that is written whole leaves out, in words.
+pub(super) fn unsaid(block: &Block) -> Option<String> {
+    let mut tells = false;
+    expressions(block, &mut |e| {
+        tells |= matches!(&e.kind, ExprKind::Call(name, _) if TOLD.contains(&name.as_str()));
+    });
+    tells.then(|| "what it told whoever looked at the console".to_owned())
+}
 
 /// What does nothing in Kampus: the session is open already, and what a program writes goes to its log.
 const NOTHING: &[&str] = &[

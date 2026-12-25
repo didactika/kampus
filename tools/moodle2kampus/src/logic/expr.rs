@@ -434,6 +434,10 @@ impl Body<'_, '_> {
             }
             ExprKind::Match(..) => stop(e, "it chooses among values with `match`"),
             ExprKind::Closure(_) => stop(e, "it gives a function to another one"),
+            ExprKind::ClassConst(class, constant) if class.eq_ignore_ascii_case("static") => stop(
+                e,
+                format!("what `static::{constant}` holds depends on the class of the object"),
+            ),
             ExprKind::ClassConst(class, constant) => stop(
                 e,
                 format!("it uses `{}::{constant}` of the platform", short(class)),

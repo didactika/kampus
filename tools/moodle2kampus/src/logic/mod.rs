@@ -63,7 +63,7 @@ use crate::equivalence::Table as Equivalences;
 use crate::model::{
     Caller, ColumnKind, Emptied, Field, Logic, LogicState, Model, Operation, Piece, Shape, Table, Taken, name,
 };
-use crate::php::{Block, ClassDecl, Expr, ExprKind, Function, Value};
+use crate::php::{Block, ClassDecl, ClassKind, Expr, ExprKind, Function, Value, Visibility};
 use body::{Body, Held};
 use out::{Out, Writing};
 use taken::Parameter;
@@ -334,11 +334,17 @@ impl<'m> Program<'m> {
         })
     }
 
-    /// Whether which method runs depends on the object it is asked of.
-    fn depends(&self, class: Option<&ClassDecl>, method: &str) -> bool {
-        self.replaced(class, |other| {
-            other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
-        })
+    /// Whether which method runs depends on the object it is asked of: a class that is there to be extended may have
+    /// others in other plugins.
+    fn depends(&self, class: Option<&'m ClassDecl>, method: &str) -> bool {
+        let is_open = class.filter(|c| is_extended(c)).is_some_and(|class| {
+            self.method(&class.full_name, method)
+                .is_none_or(|(_, found)| !found.is_final && found.visibility != Visibility::Private)
+        });
+        is_open
+            || self.replaced(class, |other| {
+                other.methods.iter().any(|m| m.name.eq_ignore_ascii_case(method))
+            })
     }
 
     /// The class a name means inside another one.
@@ -387,7 +393,8 @@ impl<'m> Program<'m> {
             }
             ExprKind::ClassConst(of, name) => {
                 if of.eq_ignore_ascii_case("static")
-                    && self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name))
+                    && (class.is_some_and(is_extended)
+                        || self.replaced(class, |other| other.constants.iter().any(|c| c.name == *name)))
                 {
                     return None;
                 }
@@ -873,7 +880,7 @@ impl<'m> Program<'m> {
     /// Translates a function only the plugin calls: first to know what it answers, and then to answer it.
     fn plugin(&mut self, own: usize, piece: &Piece) -> Finished {
         let function = self.owns[own].function;
-        let (parameters, given) = self.taken(function);
+        let (parameters, given) = self.taken(self.owns[own].class, function);
         let said = taken::answers(function);
         let declares = function
             .returns
@@ -1013,7 +1020,10 @@ impl<'m> Program<'m> {
     /// The function of a piece from what was read of its body.
     fn finish(&mut self, own: usize, piece: &Piece, mut run: Run, answers: &Ty, takes: Vec<Taken>) -> Logic {
         let Some((position, stop)) = run.stop.take() else {
-            return Self::whole(piece, run, answers, takes);
+            let mut logic = Self::whole(piece, run, answers, takes);
+            let block = self.owns[own].function.body.as_ref();
+            logic.left.extend(block.and_then(calls::unsaid));
+            return logic;
         };
         let Run {
             mut out,
@@ -1099,6 +1109,10 @@ fn answered(left: &[Option<Code>], said: Option<&Ty>) -> Result<Ty, String> {
     if left.iter().all(Option::is_none) {
         return Ok(Ty::Nothing);
     }
+    let is_nothing = |code: &Option<Code>| code.as_ref().is_none_or(|c| c.ty == Ty::Null);
+    if gives && left.iter().any(is_nothing) && left.iter().flatten().any(is_false) {
+        return Err("it answers no in one place and nothing in another".to_owned());
+    }
     let mut found: Option<Ty> = None;
     for code in left {
         let ty = match code {
@@ -1119,6 +1133,11 @@ fn answered(left: &[Option<Code>], said: Option<&Ty>) -> Result<Ty, String> {
         (Some(Ty::Int), Ty::Bool) => Ty::Int,
         _ => found,
     })
+}
+
+/// Whether a class only serves to be part of others.
+fn is_extended(class: &ClassDecl) -> bool {
+    class.is_abstract || class.kind == ClassKind::Trait
 }
 
 /// The name of a parameter in Rust.

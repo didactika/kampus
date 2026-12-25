@@ -98,6 +98,8 @@ pub struct Function {
     pub is_static: bool,
     /// Whether it has no body on purpose.
     pub is_abstract: bool,
+    /// Whether no class that extends its own may have another one in its place.
+    pub is_final: bool,
     /// Where it is, its documentation left out.
     pub span: Span,
 }

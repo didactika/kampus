@@ -14,6 +14,7 @@
 
 //! The service of the plugin, one file per area.
 
+mod base;
 mod loops;
 mod names;
 mod nothing;

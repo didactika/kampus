@@ -50,13 +50,13 @@ impl Traps {
 
     /// A value of a row that may be missing, which is no then.
     ///
-    /// A draft of `local_traps\nothing::missing_field` (line 43 of `classes/nothing.php`): read one against the other
+    /// A draft of `local_traps\nothing::missing_label` (line 43 of `classes/nothing.php`): read one against the other
     /// before it is used.
     ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
-    pub async fn missing_field(&self, step_id: Uuid) -> Result<String> {
+    pub async fn missing_label(&self, step_id: Uuid) -> Result<String> {
         let label = sqlx::query_scalar::<_, String>(sql(format!(
             "select label from {} where id = $1",
             self.table("step")
@@ -519,5 +519,204 @@ impl Traps {
     #[must_use]
     pub fn permission() -> String {
         "local_traps.see".to_owned()
+    }
+
+    /// How many steps of a board have one after them, or none for zero.
+    ///
+    /// A draft of `local_traps\nothing::followed_by` (line 321 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn followed_by(&self, board_id: Uuid, next_id: Option<Uuid>) -> Result<i64> {
+        sqlx::query_scalar::<_, i64>(sql(format!(
+            "select count(*) from {} where board_id = $1 and next_id is not distinct from $2",
+            self.table("step")
+        )))
+        .bind(board_id)
+        .bind(next_id)
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)
+    }
+
+    /// The same, for whoever asks this one.
+    ///
+    /// A draft of `local_traps\nothing::followed_too` (line 329 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn followed_too(&self, board_id: Uuid, next_id: Option<Uuid>) -> Result<i64> {
+        self.followed_by(board_id, next_id).await
+    }
+
+    /// The same, where it is not known whether none is zero.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Counts the rows of `step`.
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it looks for `next_id` with something that may be empty in another way (line 341 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn followed_by_any(&self, board_id: Uuid, next_id: Option<Uuid>) -> Result<Value> {
+        let _ = (board_id, next_id);
+        waiting("local_traps\\nothing::followed_by_any").await
+    }
+
+    /// The same with a condition written as text.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Counts the rows of `step`.
+    /// - Answers what that gives.
+    ///
+    /// It stops here because a condition of a table has something the converter does not read (line 349 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn followed_where(&self, board_id: Uuid, next_id: Option<Uuid>) -> Result<Value> {
+        let _ = (board_id, next_id);
+        waiting("local_traps\\nothing::followed_where").await
+    }
+
+    /// Whether a step has one after it, or none for zero.
+    ///
+    /// A draft of `local_traps\nothing::is_before` (line 355 of `classes/nothing.php`): read one against the other
+    /// before it is used.
+    ///
+    /// # Errors
+    ///
+    /// `not_found` (`local_traps.step_missing`) when it is not there.
+    pub async fn is_before(&self, step_id: Uuid, next_id: Option<Uuid>) -> Result<bool> {
+        let step = sqlx::query_as::<_, StepRow>(sql(format!(
+            "select {} from {} where id = $1",
+            StepRow::COLUMNS,
+            self.table("step")
+        )))
+        .bind(step_id)
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?
+        .ok_or_else(|| Error::not_found("local_traps.step_missing"))?;
+        Ok(step.next_id == next_id)
+    }
+
+    /// What something has when nobody says it: a text, no, and nothing for what is not known.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - On a condition, answers what that gives.
+    /// - On a condition, answers `false`.
+    ///
+    /// It stops here because it answers no in one place and nothing in another (line 364 of `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn default_of(&self, key: &str) -> Result<Value> {
+        let _ = key;
+        waiting("local_traps\\nothing::default_of").await
+    }
+
+    /// A row where the type says a list.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Reads rows of `step`.
+    /// - Answers what that gives.
+    ///
+    /// It stops here because the type it declares makes another value of what it answers (line 376 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn as_list(&self, step_id: Uuid) -> Result<Value> {
+        let _ = step_id;
+        waiting("local_traps\\nothing::as_list").await
+    }
+
+    /// One more, told to whoever looks at the console.
+    ///
+    /// A draft of `local_traps\nothing::told` (line 384 of `classes/nothing.php`): read one against the other before
+    /// it is used. It leaves out what it told whoever looked at the console.
+    #[must_use]
+    pub fn told(weight: i64) -> i64 {
+        weight.saturating_add(1)
+    }
+
+    /// The column the steps are put in order by.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives the name of a table or of a column, which is another one now (line 392 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn get_sort_field(&self) -> Result<Value> {
+        waiting("local_traps\\nothing::get_sort_field").await
+    }
+
+    /// The address of a page of the plugin.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives the address of a page, which is another one now (line 400 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn page_of_steps(&self) -> Result<String> {
+        waiting("local_traps\\nothing::page_of_steps").await
+    }
+
+    /// The name of a picture of the plugin.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers what that gives.
+    ///
+    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 407 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn picture(&self) -> Result<String> {
+        waiting("local_traps\\nothing::picture").await
+    }
+
+    /// A name put together with that of the plugin.
+    ///
+    /// What is left, as the plugin did it:
+    ///
+    /// - Answers a text it puts together.
+    ///
+    /// It stops here because it gives a name made of that of the plugin, which is another one now (line 414 of
+    /// `classes/nothing.php`).
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` (`local_traps.not_written`) until somebody writes it.
+    pub async fn name_of(&self, what: &str) -> Result<String> {
+        let _ = what;
+        waiting("local_traps\\nothing::name_of").await
     }
 }

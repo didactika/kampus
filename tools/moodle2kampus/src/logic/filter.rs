@@ -160,6 +160,28 @@ fn words(text: &str) -> Option<Vec<Word>> {
     Some(found)
 }
 
+/// The columns that a condition written as text wants equal to a value, or other than it, with the name of the value; none
+/// for one that goes by its place.
+pub(super) fn compared(text: &str) -> Vec<(Option<String>, String)> {
+    let words = words(text).unwrap_or_default();
+    let mut found = Vec::new();
+    for (at, word) in words.iter().enumerate() {
+        let name = match word {
+            Word::Next => None,
+            Word::Named(name) => Some(name.clone()),
+            _ => continue,
+        };
+        let column = match words.get(at.saturating_sub(2)..at) {
+            Some([Word::Name(column), Word::Sign(sign)]) if matches!(sign.as_str(), "=" | "<>" | "!=") => {
+                column.rsplit('.').next().unwrap_or(column).to_owned()
+            }
+            _ => String::new(),
+        };
+        found.push((name, column));
+    }
+    found
+}
+
 /// Reads a condition written as text.
 struct Reader<'r> {
     /// Its words.

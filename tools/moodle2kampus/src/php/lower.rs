@@ -518,6 +518,7 @@ impl Lower<'_> {
             visibility,
             is_static,
             is_abstract,
+            is_final: child_of(node, &["final_modifier"]).is_some(),
             span: span(node),
         }
     }

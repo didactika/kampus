@@ -200,9 +200,9 @@ async fn a_row_that_is_not_there_is_told_apart_from_an_empty_one() {
     assert_eq!(s.traps.missing_step(steps[0]).await.unwrap(), "one");
     assert_eq!(s.traps.missing_step(steps[1]).await.unwrap(), "");
     assert_eq!(s.traps.missing_step(nobody).await.unwrap(), "missing");
-    assert_eq!(s.traps.missing_field(steps[0]).await.unwrap(), "label one");
-    assert_eq!(s.traps.missing_field(steps[1]).await.unwrap(), "label ");
-    assert_eq!(s.traps.missing_field(nobody).await.unwrap(), "missing");
+    assert_eq!(s.traps.missing_label(steps[0]).await.unwrap(), "label one");
+    assert_eq!(s.traps.missing_label(steps[1]).await.unwrap(), "label ");
+    assert_eq!(s.traps.missing_label(nobody).await.unwrap(), "missing");
     let refused = s.traps.is_empty(nobody).await.unwrap_err();
     assert_eq!(
         (refused.kind(), refused.code()),
@@ -272,6 +272,32 @@ async fn what_the_function_asks_of_what_it_is_given_is_still_asked() {
     assert!(s.traps.is_last_mode(last).await.unwrap());
     assert!(!s.traps.is_last_mode(first).await.unwrap());
     s.site.drop().await;
+}
+
+#[tokio::test]
+async fn an_identifier_that_may_be_none_is_asked_as_none() {
+    let (s, steps) = stage(&plain(&[("a", 1), ("b", 2), ("c", 3)])).await;
+    sqlx::query(s.text("update {}.step set next_id = $1 where id = $2"))
+        .bind(steps[1])
+        .bind(steps[0])
+        .execute(s.site.db.pool())
+        .await
+        .unwrap();
+    for (next, times) in [(Some(steps[1]), 1), (Some(steps[2]), 0), (None, 2)] {
+        assert_eq!(s.traps.followed_by(s.board, next).await.unwrap(), times);
+        assert_eq!(s.traps.followed_too(s.board, next).await.unwrap(), times);
+    }
+    assert!(s.traps.is_before(steps[0], Some(steps[1])).await.unwrap());
+    assert!(!s.traps.is_before(steps[0], None).await.unwrap());
+    assert!(s.traps.is_before(steps[1], None).await.unwrap());
+    s.site.drop().await;
+}
+
+#[test]
+fn what_no_other_class_changes_is_called() {
+    assert_eq!((Traps::holds(), Traps::holds_more()), (3, 4));
+    assert_eq!(Traps::own_room(), 5);
+    assert_eq!(Traps::told(2), 3);
 }
 
 #[tokio::test]

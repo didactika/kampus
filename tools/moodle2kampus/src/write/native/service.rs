@@ -280,10 +280,13 @@ fn used(code: &str, name: &str) -> bool {
 fn left(piece: &Piece) -> String {
     let logic = &piece.logic;
     if logic.state == LogicState::Written {
-        let draft = format!(
+        let mut draft = format!(
             "A draft of `{}` (line {} of `{}`): read one against the other before it is used.",
             piece.source, piece.line, piece.file
         );
+        if !logic.left.is_empty() {
+            draft.push_str(&format!(" It leaves out {}.", logic.left.join(", ")));
+        }
         return format!("    ///\n{}", doc(&draft, 4));
     }
     let mut text = "    ///\n".to_owned();

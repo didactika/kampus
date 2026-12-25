@@ -122,6 +122,17 @@ impl Program<'_> {
                 Err("it gives the name of the plugin, which is another one now")
             };
         }
+        let is_made_of = |component: &String| {
+            text.strip_prefix(component.as_str())
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(|c| !c.is_ascii_alphanumeric())
+        };
+        if text.contains(".php") {
+            return Err("it gives the address of a page, which is another one now");
+        }
+        if self.components.iter().any(|c| c.contains('_') && is_made_of(c)) {
+            return Err("it gives a name made of that of the plugin, which is another one now");
+        }
         if is_permission(&text) {
             return self
                 .model

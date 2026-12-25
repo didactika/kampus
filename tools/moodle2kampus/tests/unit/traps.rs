@@ -48,9 +48,14 @@ use super::support::parsed;
 const STOPS: &[(&str, &str)] = &[
     ("after_failing", "it goes on after something fails"),
     ("after_the_loop", "what `step` holds is not known here"),
+    (
+        "as_list",
+        "the type it declares makes another value of what it answers",
+    ),
     ("by_reference", "it makes a variable another name of something"),
     ("changed_in_the_list", "it changes a row that somebody else holds"),
     ("copy_some", "the values of a row depend on a condition"),
+    ("default_of", "it answers no in one place and nothing in another"),
     ("doubles", "it changes a variable of whoever calls it"),
     (
         "event_name",
@@ -60,7 +65,19 @@ const STOPS: &[(&str, &str)] = &[
         "filled_in",
         "it asks whether something is there that always is now",
     ),
+    (
+        "followed_by_any",
+        "it looks for `next_id` with something that may be empty in another way",
+    ),
+    (
+        "followed_where",
+        "a condition of a table has something the converter does not read",
+    ),
     ("forgotten", "what `one` holds is not known here"),
+    (
+        "get_sort_field",
+        "it gives the name of a table or of a column, which is another one now",
+    ),
     ("half", "it divides, which gives a number with decimals"),
     ("half_down", "it uses `intdiv` of the language"),
     ("halves", "a loop repeats while a condition holds"),
@@ -72,6 +89,10 @@ const STOPS: &[(&str, &str)] = &[
     (
         "is_alone",
         "what the constant `TRAPS_ALONE` holds depends on something",
+    ),
+    (
+        "is_closed",
+        "which `has_end` runs depends on the class of the object",
     ),
     (
         "is_same",
@@ -97,6 +118,10 @@ const STOPS: &[(&str, &str)] = &[
         "what the constant `TRAPS_MOST` holds depends on something",
     ),
     (
+        "name_of",
+        "it gives a name made of that of the plugin, which is another one now",
+    ),
+    (
         "next_is_nothing",
         "it looks for `next_id` empty in a way it never is",
     ),
@@ -111,8 +136,20 @@ const STOPS: &[(&str, &str)] = &[
     ("number_of", "it makes `int` of a text"),
     ("one_of_two", "what `label` holds is not known here"),
     (
+        "page_of_steps",
+        "it gives the address of a page, which is another one now",
+    ),
+    (
         "permissions",
         "it gives the name of a permission of the platform, which is another one now",
+    ),
+    (
+        "picture",
+        "it gives a name made of that of the plugin, which is another one now",
+    ),
+    (
+        "room",
+        "what `static::ROOM` holds depends on the class of the object",
     ),
     ("size", "a case of a `switch` goes on with the next one"),
     (
