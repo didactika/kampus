@@ -1,8 +1,8 @@
 # Tests by use case
 
-Date: 2026-12-25. Scope: the 74 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
+Date: 2026-12-25. Scope: the 77 use cases, against the end-to-end tests of the web client (`web/tests/e2e`) and the tests of the server (`crates/*/tests`).
 
-Result: **62 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 10 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
+Result: **65 use cases are done in a browser**, against a running Kampus, by at least one end-to-end test; 10 are covered by the tests of the server alone, and 2 are not built in this version. The reason stands beside each one that has no end-to-end test.
 
 ## How to read it
 
@@ -67,6 +67,9 @@ An end-to-end test does what a person does, from the page where it starts to wha
 | [UC-065 allowEmbeddedSites](../01-requirements/use-cases/allowEmbeddedSites/README.md) | [link](../../crates/activity/plugins/link/tests/integration/links.rs): `a_link_is_seen_inside_the_page_only_for_the_sites_of_the_campus` | The setting is changed as any other of the campus, which UC-041 does in a browser; that a site is shown is a test of the server, as the browser tests open no other site |
 | [UC-067 answerChoice](../01-requirements/use-cases/answerChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a learner answers, changes the answer and sees who chose what, and a place is given once<br>[choice](../../crates/activity/plugins/choice/tests/integration/places.rs): `people_who_choose_at_once_never_take_more_places_than_there_are` |  |
 | [UC-068 reviewChoice](../01-requirements/use-cases/reviewChoice/README.md) | [choice](../../web/tests/e2e/choice.spec.ts): a teacher sees who is missing, answers for them and takes the list away<br>[choice](../../crates/activity/plugins/choice/tests/integration/others.rs): `a_teacher_chooses_for_others_at_any_time_and_takes_it_away` |  |
+| [UC-069 answerSurvey](../01-requirements/use-cases/answerSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a learner answers by steps, finds what they wrote and sends it without their name<br>[survey](../../crates/activity/plugins/survey/tests/integration/answering.rs): `an_anonymous_response_has_no_person_and_no_moment_and_cannot_be_changed` |  |
+| [UC-070 writeSurvey](../01-requirements/use-cases/writeSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a teacher writes questions, one that depends on another, and uses them again from a template<br>[survey](../../crates/activity/plugins/survey/tests/integration/questions.rs): `what_somebody_answered_to_stays_and_the_rest_may_change` |  |
+| [UC-071 reviewSurvey](../01-requirements/use-cases/reviewSurvey/README.md) | [survey](../../web/tests/e2e/survey.spec.ts): a teacher reads the results, reminds those who are missing and takes the answers away<br>[survey](../../crates/activity/plugins/survey/tests/integration/results.rs): `an_anonymous_survey_shows_nothing_until_enough_people_answer` |  |
 | [UC-072 readForum](../01-requirements/use-cases/readForum/README.md) | [forum](../../crates/activity/plugins/forum/tests/integration/reading.rs): `a_discussion_opens_at_the_first_message_somebody_has_not_read` | Its pages are not built yet |
 | [UC-073 startDiscussion](../01-requirements/use-cases/startDiscussion/README.md) | [forum](../../crates/activity/plugins/forum/tests/integration/groups.rs): `groups_apart_read_only_theirs_and_what_is_for_everybody` | Its pages are not built yet |
 | [UC-074 answerDiscussion](../01-requirements/use-cases/answerDiscussion/README.md) | [forum](../../crates/activity/plugins/forum/tests/integration/talking.rs): `somebody_starts_a_discussion_and_others_answer_in_order` | Its pages are not built yet |

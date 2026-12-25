@@ -67,6 +67,9 @@ const MORE_TAGS: &[&str] = &[
     "td",
 ];
 
+/// The elements that show a file.
+const MEDIA: &[&str] = &["img", "video", "audio"];
+
 /// The attributes of each element beside the address of a link.
 const ATTRIBUTES: &[(&str, &[&str])] = &[
     ("a", &["href"]),
@@ -98,6 +101,22 @@ static CLEANER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
         .attribute_filter(attribute)
         .strip_comments(true);
     for (tag, names) in ATTRIBUTES {
+        builder.add_tag_attributes(tag, *names);
+    }
+    builder
+});
+
+/// The cleaner of content that leaves the campus, or the place that keeps its files.
+static WITHOUT_FILES: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
+    let mut builder = ammonia::Builder::empty();
+    let more = MORE_TAGS.iter().filter(|tag| !MEDIA.contains(tag));
+    builder
+        .tags(TAGS.iter().chain(more).copied().collect::<HashSet<_>>())
+        .url_schemes(SCHEMES.iter().copied().collect::<HashSet<_>>())
+        .link_rel(Some("noopener noreferrer nofollow"))
+        .attribute_filter(attribute)
+        .strip_comments(true);
+    for (tag, names) in ATTRIBUTES.iter().filter(|(tag, _)| !MEDIA.contains(tag)) {
         builder.add_tag_attributes(tag, *names);
     }
     builder
@@ -144,6 +163,13 @@ pub fn with_files<S: BuildHasher>(html: &str, others: &HashMap<Uuid, Uuid, S>) -
     others.iter().fold(html.to_owned(), |text, (from, to)| {
         text.replace(&format!("{FILE_SCHEME}{from}"), &format!("{FILE_SCHEME}{to}"))
     })
+}
+
+/// A text without the files it names, for where they do not go with it: neither the pictures, videos and sounds nor the
+/// links to a file.
+#[must_use]
+pub fn without_files(html: &str) -> String {
+    WITHOUT_FILES.clean(html).to_string()
 }
 
 /// Whether nothing would be read in a text: no words, and no picture, video or sound.
