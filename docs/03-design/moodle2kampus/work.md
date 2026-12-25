@@ -38,7 +38,7 @@ The packages hold code of the plugin, with its licence. They are of whoever conv
 
 ### How complete they are
 
-A package is complete when whoever has only it can finish the function. That is tried and not supposed: ten functions that waited, of ten plugins of others, were taken at random and finished with nothing but their packages. What each one lacked was written down and put in the packages, and the ten were finished again with the new ones. Five were written, with their tests, and five had nothing left to do in Kampus and were taken out; the ten passed the checks of their plugin.
+A package is complete when whoever has only it can finish the function. That is tried and not supposed: ten functions that waited, of ten plugins of others, were taken at random and finished with nothing but their packages. What each one lacked was written down and put in the packages, and the ten were finished again with the new ones. Five were written, with their tests, and five had nothing left to do in Kampus and were taken out; the ten passed the checks of their plugin. Whoever finished them had also made the packages, so this says what a package lacked and not yet that others can do without more.
 
 | What the function did | How it ended | What its package lacked |
 | --- | --- | --- |
