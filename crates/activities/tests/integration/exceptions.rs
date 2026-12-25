@@ -572,3 +572,29 @@ async fn an_exception_is_for_somebody_there_is_and_two_at_once_leave_one() {
     );
     w.drop().await;
 }
+
+#[tokio::test]
+async fn it_is_closed_to_everybody_once_the_longest_exception_ends() {
+    let w = world().await;
+    let id = w.add_quiz().await;
+    let closed = async |moment: &str| {
+        let module = w.activities.module(&w.admin, id).await.unwrap();
+        w.activities
+            .closed_to_everybody(&module, at(moment))
+            .await
+            .unwrap()
+    };
+    assert!(!closed("2030-01-10T09:59:59Z").await);
+    assert!(closed("2030-01-10T10:00:00Z").await);
+    let longer = Values {
+        closes_at: Some(at("2030-01-12T10:00:00Z")),
+        ..Values::default()
+    };
+    w.activities
+        .set_exception(&w.admin, id, Target::Person(person(&w.learner)), longer, None)
+        .await
+        .unwrap();
+    assert!(!closed("2030-01-11T10:00:00Z").await, "somebody has longer");
+    assert!(closed("2030-01-12T10:00:00Z").await);
+    w.drop().await;
+}

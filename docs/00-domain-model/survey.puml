@@ -1,0 +1,65 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus survey
+
+class CourseModule <<activities>> {
+  title
+  opens_at
+  closes_at
+}
+class Survey {
+  anonymous
+  several
+  change
+  results
+  version
+}
+class Question {
+  kind : section | note | choice | rating | number | text
+  text
+  required
+  options
+  min
+  max
+}
+class Response {
+  submitted_at
+}
+class Answer {
+  option
+  number
+  text
+}
+class Participation {
+  times
+  last_at
+}
+class Draft {
+  answers
+}
+class Template {
+  name
+  questions
+}
+class Account <<identity>>
+class Scope <<access>>
+
+Survey "0..1" --> "1" CourseModule
+Survey "1" *-- "0..200" Question
+Question "*" --> "0..1" Question : depends on an option of
+Survey "1" *-- "*" Response
+Response "1" *-- "*" Answer
+Answer "*" --> "1" Question
+Response "*" --> "0..1" Account : who gave it
+Survey "1" *-- "*" Participation
+Participation "*" --> "1" Account
+Survey "1" *-- "*" Draft
+Draft "*" --> "1" Account
+Template "*" --> "1" Scope
+note right of Response
+  Of nobody and without a moment
+  in an anonymous survey.
+end note
+@enduml

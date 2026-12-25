@@ -1,0 +1,24 @@
+@startsalt
+{+
+  {* Kampus | survey | Search | Help | Account }
+  ==
+  Home > survey > Pages of the results and of the responses
+  --
+  <b>Read the results of a survey
+  Know what the people said, and get those who are missing to say it
+  --
+  {
+    1. Opens the results | [ Open ]
+    2. Chooses a group, in a survey with names | ^a group, in a survey with nam…^
+    3. Opens the responses | [ Open ]
+    4. Sends a reminder | [ Send ]
+    5. Exports the responses | [ Export ]
+  }
+  --
+  <&warning> It is anonymous and fewer than th…: Says so and shows only how many (RN-267)
+  <&warning> A reminder was sent that day: Offers none and says when the last one …
+  <&warning> The teacher deletes a response: Asks, says whether its person may answe…
+  --
+  [ Export ] | [ Cancel ] | [ ? Help ]
+}
+@endsalt

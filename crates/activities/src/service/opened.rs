@@ -42,10 +42,11 @@ use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::permissions::GROUPS_ACCESS_ALL;
 use kampus_courses::{CourseId, GroupId, GroupMode};
 use kampus_module::{Reviewed, ServiceContext, feature};
+use sqlx::Row;
 
 use super::exception::own_values;
 use super::principal;
-use crate::{Activities, Module, ModuleId, Values};
+use crate::{Activities, Module, ModuleId, Values, sql};
 
 /// A course module a person opened.
 #[derive(Debug, Clone)]
@@ -90,6 +91,37 @@ impl Values {
 }
 
 impl Activities {
+    /// Whether nobody may do anything any more in a course module: it closed, for the others and for whoever has an
+    /// exception.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn closed_to_everybody(&self, module: &Module, at: Timestamp) -> Result<bool> {
+        let own = own_values(module);
+        if own.window(at) != Window::Closed {
+            return Ok(false);
+        }
+        let row = sqlx::query(sql(format!(
+            "select max(closes_at) as closes_at, max(cutoff_at) as cutoff_at from {} where course_module_id = $1",
+            self.table("exception")
+        )))
+        .bind(module.id.as_uuid())
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let last = |date: Option<Timestamp>, longest: &str| {
+            let longest: Option<time::OffsetDateTime> = row.get(longest);
+            date.map(|date| longest.map_or(date, |l| date.max(Timestamp::from_offset_date_time(l))))
+        };
+        let last = Values {
+            closes_at: last(own.closes_at, "closes_at"),
+            cutoff_at: last(own.cutoff_at, "cutoff_at"),
+            ..own
+        };
+        Ok(last.window(at) == Window::Closed)
+    }
+
     /// A course module of a type for whoever does something in it: they see it and meet its access conditions.
     ///
     /// # Errors
