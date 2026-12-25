@@ -69,6 +69,7 @@ time.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+kampus-events = { path = "../events" }
 kampus-storage.workspace = true
 kampus-storage-opendal = { path = "../storage/adapters/opendal" }
 tempfile.workspace = true

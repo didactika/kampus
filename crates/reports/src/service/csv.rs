@@ -120,13 +120,11 @@ impl<'s> Sheet<'s> {
 
     /// An instant in the time zone of the campus.
     fn at(&self, at: Timestamp) -> String {
-        jiff::Timestamp::from_second(at.as_offset_date_time().unix_timestamp())
-            .map(|at| {
-                at.to_zoned_datetime(self.zone.clone())
-                    .strftime("%Y-%m-%d %H:%M")
-                    .to_string()
-            })
-            .unwrap_or_default()
+        jiff::Timestamp::from_second(at.as_offset_date_time().unix_timestamp()).map_or_default(|at| {
+            at.to_zoned_datetime(self.zone.clone())
+                .strftime("%Y-%m-%d %H:%M")
+                .to_string()
+        })
     }
 
     /// What a cell says.

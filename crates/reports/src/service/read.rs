@@ -75,7 +75,7 @@ pub(crate) fn checked(declared: &ReportDeclaration, made: &ReportChoices) -> Res
     for filter in declared.filters {
         match *filter {
             ReportFilter::Search => {
-                let words = made.search.as_deref().map(str::trim).unwrap_or_default();
+                let words = made.search.as_deref().map_or_default(str::trim);
                 if words.chars().count() > SEARCH {
                     return Err(wrong("search", "too_long"));
                 }

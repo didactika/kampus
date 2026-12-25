@@ -46,6 +46,7 @@ kampus_common::define_id! {
 
 /// A report somebody may read in a place.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "OfferedReport")]
 pub struct Report {
     /// Its code, `<module>.<report>`.
     pub code: &'static str,
@@ -65,6 +66,7 @@ pub struct Report {
 
 /// The reports somebody may read in a place.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "OfferedReports")]
 pub struct Offered {
     /// The reports, in the order of the modules.
     pub reports: Vec<Report>,
@@ -75,6 +77,7 @@ pub struct Offered {
 /// Where a file that was asked for stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "ReportExportState")]
 pub enum ExportState {
     /// It is being written.
     Pending,
@@ -98,6 +101,7 @@ impl ExportState {
 
 /// A report somebody took to a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ReportExport")]
 pub struct Export {
     /// The file that was asked for.
     pub id: ExportId,
