@@ -1658,6 +1658,762 @@
         ],
         "type": "object"
       },
+      "ActivityForumClosed": {
+        "description": "Why nobody writes in a discussion.",
+        "oneOf": [
+          {
+            "const": "by_hand",
+            "description": "Somebody closed it.",
+            "type": "string"
+          },
+          {
+            "const": "idle",
+            "description": "Nobody wrote in it for as long as the forum says.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityForumDiscussion": {
+        "description": "A discussion.",
+        "properties": {
+          "answer_first": {
+            "description": "Whether the answers of others wait for the one of the caller.",
+            "type": "boolean"
+          },
+          "answers": {
+            "description": "How many answers the caller reads in it; none while those of others wait for theirs.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever started it."
+          },
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumClosed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether it is closed, and why."
+          },
+          "created_at": {
+            "description": "When it was started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it is of; everybody's without it."
+          },
+          "id": {
+            "description": "Its identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumLast"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last message; none while the answers of others wait for the one of the caller."
+          },
+          "may_answer": {
+            "description": "Whether the caller may answer now.",
+            "type": "boolean"
+          },
+          "pinned": {
+            "description": "Whether it goes before the others.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Its title; none for the one of a forum that is one, or when whoever started it is no longer kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unread": {
+            "description": "How many messages the caller has not read, up to a hundred.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "why_not": {
+            "description": "Why they may not, by the code of what refuses it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "group",
+          "author",
+          "created_at",
+          "pinned",
+          "closed",
+          "answers",
+          "unread",
+          "last",
+          "answer_first",
+          "may_answer",
+          "why_not"
+        ],
+        "type": "object"
+      },
+      "ActivityForumDiscussions": {
+        "description": "A page of discussions.",
+        "properties": {
+          "items": {
+            "description": "The discussions, those that go first and then by their last message.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumDiscussion"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many there are in all.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ActivityForumForum": {
+        "description": "A forum as the caller finds it.",
+        "properties": {
+          "edit_minutes": {
+            "description": "For how many minutes they may change what they wrote.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "for_everybody": {
+            "description": "Whether they may start one for everybody; without it, only for a group.",
+            "type": "boolean"
+          },
+          "groups": {
+            "description": "The groups they may start one for.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumNamed"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityForumKind",
+            "description": "Who starts discussions and who reads what."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many messages they may write, where there is a limit."
+          },
+          "main": {
+            "description": "The discussion of a forum that is one, or one for each group the caller reads.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumMain"
+            },
+            "type": "array"
+          },
+          "max_file_mb": {
+            "description": "The size of the largest file, in megabytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_files": {
+            "description": "How many files a message takes, and how large, in megabytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "may_start": {
+            "description": "Whether they may start a discussion now.",
+            "type": "boolean"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/ActivityForumRights",
+            "description": "What they may do."
+          },
+          "unread": {
+            "description": "In how many discussions there is something they have not read.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "why_not": {
+            "description": "Why they may not, by the code of what refuses it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "may_start",
+          "why_not",
+          "for_everybody",
+          "groups",
+          "rights",
+          "max_files",
+          "max_file_mb",
+          "edit_minutes",
+          "limit",
+          "unread",
+          "main"
+        ],
+        "type": "object"
+      },
+      "ActivityForumFound": {
+        "description": "A message a search found.",
+        "properties": {
+          "around": {
+            "description": "The words around those searched.",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever wrote it."
+          },
+          "created_at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "discussion": {
+            "description": "The discussion it is of.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "The message.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title of the discussion.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message",
+          "discussion",
+          "title",
+          "author",
+          "created_at",
+          "around"
+        ],
+        "type": "object"
+      },
+      "ActivityForumKind": {
+        "description": "Who starts discussions and who reads what.",
+        "oneOf": [
+          {
+            "const": "discussions",
+            "description": "Anybody starts them.",
+            "type": "string"
+          },
+          {
+            "const": "announcements",
+            "description": "Only whoever leads starts them; they are answered when the forum says so.",
+            "type": "string"
+          },
+          {
+            "const": "single",
+            "description": "There is one, about what the forum says.",
+            "type": "string"
+          },
+          {
+            "const": "questions",
+            "description": "Whoever leads asks, and each person reads the answers of the others once they gave theirs.",
+            "type": "string"
+          }
+        ]
+      },
+      "ActivityForumLast": {
+        "description": "The last message of a discussion.",
+        "properties": {
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever wrote it."
+          }
+        },
+        "required": [
+          "author",
+          "at"
+        ],
+        "type": "object"
+      },
+      "ActivityForumLimit": {
+        "description": "How many messages each person may write in a time.",
+        "properties": {
+          "hours": {
+            "description": "In how many hours.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "left": {
+            "description": "How many the caller may still write now.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "How many messages.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "hours",
+          "left"
+        ],
+        "type": "object"
+      },
+      "ActivityForumMain": {
+        "description": "The one discussion of a forum, or that of a group.",
+        "properties": {
+          "discussion": {
+            "description": "The discussion.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it is of."
+          }
+        },
+        "required": [
+          "discussion",
+          "group"
+        ],
+        "type": "object"
+      },
+      "ActivityForumMessage": {
+        "description": "A message.",
+        "properties": {
+          "answers_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever wrote the message it answers."
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever wrote it."
+          },
+          "body": {
+            "description": "Its text; empty when it was deleted.",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted": {
+            "description": "Whether it was deleted and stays for its answers.",
+            "type": "boolean"
+          },
+          "edited_at": {
+            "description": "When it was last changed.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever changed it last, when it was not its author."
+          },
+          "files": {
+            "description": "Its files.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumMessageFile"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Its identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "may_delete": {
+            "description": "Whether the caller may delete it now.",
+            "type": "boolean"
+          },
+          "may_edit": {
+            "description": "Whether the caller may change it now.",
+            "type": "boolean"
+          },
+          "mine": {
+            "description": "Whether the caller did.",
+            "type": "boolean"
+          },
+          "parent": {
+            "description": "The message it answers.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private": {
+            "description": "Whether only its author, whoever it is for and whoever answers in private read it.",
+            "type": "boolean"
+          },
+          "private_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever it is for, when it is private."
+          },
+          "under": {
+            "description": "The answer it hangs from, below which it is read; none when it hangs from none.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unread": {
+            "description": "Whether the caller has not read it.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "Its version, to change it.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "under",
+          "parent",
+          "answers_to",
+          "author",
+          "mine",
+          "body",
+          "files",
+          "created_at",
+          "edited_at",
+          "edited_by",
+          "deleted",
+          "private",
+          "private_to",
+          "unread",
+          "may_edit",
+          "may_delete",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ActivityForumMessageFile": {
+        "description": "A file of a message.",
+        "properties": {
+          "id": {
+            "description": "The file.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_type": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Its size in bytes.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "media_type",
+          "size"
+        ],
+        "type": "object"
+      },
+      "ActivityForumMessages": {
+        "description": "A page of the messages of a discussion.",
+        "properties": {
+          "before": {
+            "description": "How many answers the caller reads before those of the page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "discussion": {
+            "$ref": "#/components/schemas/ActivityForumDiscussion",
+            "description": "The discussion they are of."
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumMessage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first message, which starts it, on the first page and on any other: none in a forum that is one discussion."
+          },
+          "items": {
+            "description": "The answers, each followed by those that hang from it, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumMessage"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous": {
+            "description": "Where the page before ends, when there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "discussion",
+          "first",
+          "items",
+          "before",
+          "previous",
+          "next"
+        ],
+        "type": "object"
+      },
+      "ActivityForumNamed": {
+        "description": "Something with a name, a person or a group; without one when it is no longer there.",
+        "properties": {
+          "id": {
+            "description": "Its identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ActivityForumRights": {
+        "description": "What the caller may do in a forum, whatever the discussion.",
+        "properties": {
+          "answer_privately": {
+            "description": "Answer to one person alone.",
+            "type": "boolean"
+          },
+          "close": {
+            "description": "Close a discussion.",
+            "type": "boolean"
+          },
+          "lead": {
+            "description": "Lead it: read every answer and be held to no limit.",
+            "type": "boolean"
+          },
+          "manage": {
+            "description": "Change and delete the messages of others.",
+            "type": "boolean"
+          },
+          "pin": {
+            "description": "Put a discussion before the others.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lead",
+          "answer_privately",
+          "manage",
+          "pin",
+          "close"
+        ],
+        "type": "object"
+      },
+      "ActivityForumVersion": {
+        "description": "A message as it was before a change.",
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityForumNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whoever left it so."
+          },
+          "body": {
+            "description": "Its text.",
+            "type": "string"
+          },
+          "files": {
+            "description": "The names of its files.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "The title of the discussion, for the message that starts it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "written_at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "files",
+          "author",
+          "written_at"
+        ],
+        "type": "object"
+      },
+      "ActivityForumVersions": {
+        "description": "A page of what a message was before.",
+        "properties": {
+          "items": {
+            "description": "What it was, the latest first.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityForumVersion"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
       "ActivityLinkLink": {
         "description": "A link as a person finds it.",
         "properties": {
@@ -21303,6 +22059,843 @@
         "summary": "Give a file or a folder another path, with everything inside",
         "tags": [
           "activity_folder"
+        ]
+      }
+    },
+    "/activity_forum/discussions/{id}": {
+      "patch": {
+        "operationId": "patch_activity_forum_discussions_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "How a discussion is left.",
+                "properties": {
+                  "closed": {
+                    "default": null,
+                    "description": "Whether it is closed; as it is without it.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "pinned": {
+                    "default": null,
+                    "description": "Whether it goes before the others; as it is without it.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumDiscussion"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Put a discussion before the others or back among them, and close it or open it again",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/discussions/{id}/messages": {
+      "get": {
+        "operationId": "get_activity_forum_discussions_id_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumMessages"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The messages of a discussion, each followed by its answers (query `limit` and one of `after`, `before`, `message` for the page with one, or `unread` for the page with the first the caller has not read)",
+        "tags": [
+          "activity_forum"
+        ]
+      },
+      "post": {
+        "operationId": "post_activity_forum_discussions_id_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "An answer somebody gives.",
+                "properties": {
+                  "body": {
+                    "description": "Its text.",
+                    "type": "string"
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "Its files, sent to `activity_forum.files`, in their order.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "key": {
+                    "default": null,
+                    "description": "What names this sending: the same one again answers with what it wrote the first time.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "parent": {
+                    "default": null,
+                    "description": "The message it answers; the one that starts the discussion without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "private": {
+                    "default": false,
+                    "description": "Whether it is for whoever wrote the message it answers, and nobody else.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumMessage"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Answer in a discussion, to a message or to the one that starts it; the same `key` again writes nothing new",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/discussions/{id}/reading": {
+      "post": {
+        "operationId": "post_activity_forum_discussions_id_reading",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What of a discussion was shown to somebody.",
+                "properties": {
+                  "from": {
+                    "default": null,
+                    "description": "The first message shown after the one that starts the discussion; all from its start without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "through": {
+                    "default": null,
+                    "description": "The last one shown; all to its end without it.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Note what of a discussion was shown to the caller",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/forums/{id}": {
+      "get": {
+        "operationId": "get_activity_forum_forums_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumForum"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A forum as the caller finds it, by its course module: whether they may start a discussion and for whom, and in how many there is something they have not read",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/forums/{id}/discussions": {
+      "get": {
+        "operationId": "get_activity_forum_forums_id_discussions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumDiscussions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The discussions of a forum, those that go first and then by their last message (query `group`, `unread`, `limit`, `after`)",
+        "tags": [
+          "activity_forum"
+        ]
+      },
+      "post": {
+        "operationId": "post_activity_forum_forums_id_discussions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "A discussion somebody starts.",
+                "properties": {
+                  "body": {
+                    "description": "The text of its first message.",
+                    "type": "string"
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "The files of the message, sent to `activity_forum.files`, in their order.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "groups": {
+                    "default": [],
+                    "description": "The groups it is for, each with a discussion of its own; everybody without any.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "key": {
+                    "default": null,
+                    "description": "What names this sending: the same one again answers with what it wrote the first time.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "description": "Its title.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Start a discussion, or one for each of some groups; the same `key` again writes nothing new",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/forums/{id}/reading": {
+      "post": {
+        "operationId": "post_activity_forum_forums_id_reading",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Note that the caller has read everything of a forum",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/forums/{id}/search": {
+      "get": {
+        "operationId": "get_activity_forum_forums_id_search",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityForumFound"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The latest messages with every word of a search, up to fifty, among those the caller reads (query `search`)",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/messages/{id}": {
+      "delete": {
+        "operationId": "delete_activity_forum_messages_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, with nothing to answer"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Delete a message, which leaves its place when it has answers; with the one that starts a discussion, all of it",
+        "tags": [
+          "activity_forum"
+        ]
+      },
+      "put": {
+        "operationId": "put_activity_forum_messages_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody leaves a message with.",
+                "properties": {
+                  "body": {
+                    "description": "Its text.",
+                    "type": "string"
+                  },
+                  "files": {
+                    "default": [],
+                    "description": "Its files, in their order: those it had, and those just sent. The ones left out are deleted.",
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "title": {
+                    "default": null,
+                    "description": "The title of the discussion, for the message that starts it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumMessage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Change a message, and the title of the discussion with the one that starts it (`If-Match` with its version)",
+        "tags": [
+          "activity_forum"
+        ]
+      }
+    },
+    "/activity_forum/messages/{id}/versions": {
+      "get": {
+        "operationId": "get_activity_forum_messages_id_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityForumVersions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "What a message was before each change, the latest first, for whoever keeps the forum in order (query `limit`, `after`)",
+        "tags": [
+          "activity_forum"
         ]
       }
     },
@@ -51308,6 +52901,10 @@
     {
       "description": "Files kept together in folders",
       "name": "activity_folder"
+    },
+    {
+      "description": "Discussions of the people of a course",
+      "name": "activity_forum"
     },
     {
       "description": "A link to another site",
