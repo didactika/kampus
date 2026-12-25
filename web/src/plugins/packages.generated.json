@@ -11,6 +11,7 @@
   "@kampus/widget-welcome",
   "@kampus/outline-sections",
   "@kampus/activity-assignment",
+  "@kampus/activity-choice",
   "@kampus/activity-folder",
   "@kampus/activity-label",
   "@kampus/activity-link"

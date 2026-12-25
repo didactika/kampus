@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info:
+  title: Kampus choice API (design fragment)
+  version: 0.1.0
+  description: >-
+    What a person finds in a choice, what they choose and who chose what (RN-252 to RN-258). A choice is asked by its
+    course module; whoever does not see it, signed in or not, reads that it is not there, and whoever may not open it
+    yet is refused. Conventions of DEC-025 and DEC-026.
+paths:
+  /api/v1/activity_choice/choices/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'A choice as the caller finds it: its options with the places left, what they chose, whether they may choose now, and the results or why they are not shown (RN-255)', responses: { '200': { description: Choice }, '403': { description: Not open to them yet }, '404': { description: No such choice } } }
+  /api/v1/activity_choice/choices/{id}/answer:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Choose: the options given take the place of those before, and none takes them back', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [options], properties: { options: { type: array, maxItems: 100, items: { type: string, format: uuid } } } } } } }, responses: { '200': { description: The choice as it is now }, '403': { description: Not allowed }, '404': { description: No such choice }, '409': { description: 'Out of its dates (not_open, closed), it may not change (answered), without places (option_full, with the option in its parameters) or an option was just deleted (options_changed)' }, '422': { description: 'An option of another choice (option_unknown) or more than one where one is chosen (only_one)' } } }
+  /api/v1/activity_choice/choices/{id}/options/{option}/people:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: option, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { summary: 'Those who chose an option, by name and in pages (query `search`, `limit`, `after`)', responses: { '200': { description: People with a cursor }, '403': { description: 'Names are not shown to them (names_hidden)' }, '404': { description: No such choice or option } } }
+  /api/v1/activity_choice/choices/{id}/people:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'The people of the choice with what each chose, by name and in pages (query `search`, `group`, `answered`, `option`, `limit`, `after`)', responses: { '200': { description: 'People with a cursor, how many are expected and how many answered' }, '403': { description: Not allowed }, '404': { description: No such choice } } }
+  /api/v1/activity_choice/choices/{id}/people/answers:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: 'Choose for up to 200 people, or take away what they chose with no options; for all or for nobody', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [accounts, options], properties: { accounts: { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } }, options: { type: array, maxItems: 100, items: { type: string, format: uuid } } } } } } }, responses: { '204': { description: Done }, '403': { description: Not allowed }, '404': { description: No such choice }, '409': { description: 'Without places for all of them (option_full)' }, '422': { description: 'Nobody or too many (people_invalid), or somebody who does not answer it or is not theirs to change (person_cannot_answer)' } } }
+  /api/v1/activity_choice/choices/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'Who chose what, a person in each line', responses: { '200': { description: The file, content: { text/csv: {} } }, '403': { description: Not allowed }, '404': { description: No such choice } } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, description: The course module, schema: { type: string, format: uuid } }
