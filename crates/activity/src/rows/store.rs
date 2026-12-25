@@ -34,15 +34,17 @@
 
 //! The rows a plugin keeps, read, written and taken away in the transaction of whoever changes a course module.
 
-use kampus_common::Result;
+use std::collections::HashMap;
+
+use kampus_common::{Error, Result, Timestamp};
 use kampus_db::Database;
-use kampus_module::ServiceContext;
+use kampus_module::{ServiceContext, TakingPartAsk};
 use serde_json::{Map, Value};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::renew::Rows;
-use super::{Holds, Instance, KeptRows, KeptTable};
+use super::{Holds, Instance, KeptRows, KeptTable, TookPart};
 
 /// Wraps SQL built here as audited: only the quoted names of a declaration are in it, and every value is bound.
 pub(super) fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
@@ -81,6 +83,44 @@ impl KeptRows {
             ),
             _ => format!("\"{}\" = $1", table.by),
         }
+    }
+
+    /// Everybody with a row that says they took part in a course module, with when they last did.
+    ///
+    /// # Errors
+    ///
+    /// `internal` (`activity.table_unknown`) for a table the plugin does not keep, `unavailable` when the database fails.
+    pub async fn took_part(
+        &self,
+        which: &TookPart,
+        ask: TakingPartAsk<'_>,
+    ) -> Result<HashMap<Uuid, Timestamp>> {
+        let table = self
+            .table(which.table)
+            .ok_or_else(|| Error::internal("activity.table_unknown"))?;
+        let schema = self.schema(ask.services)?;
+        let only = which
+            .only
+            .map_or_else(String::new, |(column, _)| format!(" and \"{column}\" = $2"));
+        let query = format!(
+            "select \"{account}\", max(\"{at}\") from {schema}.\"{}\"
+             where {} and \"{account}\" is not null and \"{at}\" is not null{only} group by \"{account}\"",
+            table.name,
+            self.tied(&schema, table),
+            account = which.account,
+            at = which.at,
+        );
+        let mut query = sqlx::query_as::<_, (Uuid, time::OffsetDateTime)>(sql(query)).bind(ask.module);
+        if let Some((_, value)) = which.only {
+            query = query.bind(value);
+        }
+        Ok(query
+            .fetch_all(ask.services.service::<Database>()?.pool())
+            .await
+            .map_err(kampus_db::classify)?
+            .into_iter()
+            .map(|(account, at)| (account, Timestamp::from_offset_date_time(at)))
+            .collect())
     }
 
     /// The rows teachers prepared in a course module.

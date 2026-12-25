@@ -38,7 +38,7 @@
 //! is opened, and an attachment that no longer fits is refused inside its transaction.
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
-use kampus_common::{Error, ErrorKind, FieldError, Result};
+use kampus_common::{Cursor, Error, ErrorKind, FieldError, Page, PageRequest, Result};
 use serde::Serialize;
 use sqlx::{PgConnection, Row};
 
@@ -167,6 +167,55 @@ impl Files {
             ));
         }
         Ok(())
+    }
+
+    /// What the files of some scopes take, the one that takes most first and without those that take nothing; for a
+    /// module that already decided who reads it.
+    ///
+    /// # Errors
+    ///
+    /// `validation` for a cursor of another list, `unavailable` when the database fails.
+    pub async fn largest_among(
+        &self,
+        scopes: &[ScopeId],
+        page: &PageRequest,
+    ) -> Result<Page<(ScopeId, Quota)>> {
+        let wrong = || Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]);
+        let after: Option<(i64, uuid::Uuid)> = page
+            .after()
+            .map(|cursor| serde_json::from_slice(cursor.as_bytes()).map_err(|_| wrong()))
+            .transpose()?;
+        let limit = usize::try_from(page.limit()).unwrap_or(usize::MAX);
+        let rows: Vec<(uuid::Uuid, Option<i64>, i64)> = sqlx::query_as(sql(format!(
+            "select scope_id, limit_bytes, used_bytes from {} where scope_id = any($1) and used_bytes > 0
+               and ($2::bigint is null or (used_bytes, scope_id) < ($2, $3::uuid))
+             order by used_bytes desc, scope_id desc limit $4",
+            self.table("quota")
+        )))
+        .bind(scopes.iter().map(ScopeId::as_uuid).collect::<Vec<_>>())
+        .bind(after.map(|(used, _)| used))
+        .bind(after.map(|(_, scope)| scope))
+        .bind(i64::from(page.limit()) + 1)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        let next = rows
+            .get(limit.saturating_sub(1))
+            .filter(|_| rows.len() > limit)
+            .and_then(|(scope, _, used)| serde_json::to_vec(&(used, scope)).ok())
+            .map(Cursor::from_bytes);
+        let items = rows
+            .into_iter()
+            .take(limit)
+            .map(|(scope, limit_bytes, used_bytes)| {
+                let quota = Quota {
+                    limit_bytes,
+                    used_bytes,
+                };
+                (ScopeId::from_uuid(scope), quota)
+            })
+            .collect();
+        Ok(Page { items, next })
     }
 
     /// The quota of a scope; needs `files.quota.manage` there.

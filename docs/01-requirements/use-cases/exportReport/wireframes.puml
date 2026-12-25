@@ -1,0 +1,18 @@
+@startsalt
+{+
+  {* Kampus | Home | My courses | Administration }
+  ==
+  Physics I > More > Reports > Course completion
+  --
+  { "Search a name" | ^Everybody^ | [ Export ] }
+  --
+  <b>Files of the last days
+  {#
+    <b>Report | <b>Asked for | <b>State
+    Course completion | today, 10:20 | [ Download ]
+    Who has not come in | today, 10:21 | Being written
+  }
+  --
+  Each file stays for a week and only you may open it
+}
+@endsalt

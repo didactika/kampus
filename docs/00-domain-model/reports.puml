@@ -1,0 +1,32 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus reports
+
+class "Report" as Report {
+  code
+  place
+  permission
+  writes to its people
+}
+class "Report filter" as Reportfilter {
+  kind
+}
+class "Report column" as Reportcolumn {
+  key
+  kind
+}
+class "Report export" as Reportexport {
+  Account
+  scope
+  choices
+  state
+  File
+  until
+}
+
+Reportfilter "*" --> "1" Report
+Reportcolumn "1..*" --> "1" Report
+Reportexport "*" --> "1" Report
+@enduml

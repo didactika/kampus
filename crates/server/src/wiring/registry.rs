@@ -52,6 +52,7 @@ pub const MODULES: &[&kampus_module::Module] = &[
     &kampus_progress::MODULE,
     &kampus_notify::MODULE,
     &kampus_calendar::MODULE,
+    &kampus_reports::MODULE,
     &kampus_privacy::MODULE,
     &kampus_plugins::MODULE,
     &kampus_activity_assignment::MODULE,

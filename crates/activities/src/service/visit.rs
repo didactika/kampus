@@ -36,7 +36,7 @@
 //! campus, with the first and the last time and how many, and one with the last time each person was in each course. A
 //! guest leaves none, and whoever looks at the visits of others sees those of the people they may look at.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
@@ -162,6 +162,71 @@ impl Activities {
             .ok_or_else(|| Error::internal("activities.visits_not_installed"))
     }
 
+    /// Since when the visits of a campus are kept: since they are counted, or since the days it keeps them when that is
+    /// later.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn visits_kept_since(&self, campus: ScopeId) -> Result<Timestamp> {
+        let counted = self.visits_since().await?;
+        let days = self.visit_retention_days(campus).await?;
+        if days == 0 {
+            return Ok(counted);
+        }
+        let oldest = time::OffsetDateTime::now_utc() - time::Duration::days(days);
+        Ok(counted.max(Timestamp::from_offset_date_time(oldest)))
+    }
+
+    /// Those among some people who opened a course module, with when they last did, for a module that already decided
+    /// whom the caller may look at.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn openers(
+        &self,
+        module: ModuleId,
+        among: &[uuid::Uuid],
+    ) -> Result<HashMap<uuid::Uuid, Timestamp>> {
+        let rows: Vec<(uuid::Uuid, time::OffsetDateTime)> = sqlx::query_as(sql(format!(
+            "select p.id, v.last_at from unnest($2::uuid[]) as p (id) cross join lateral (
+                 select last_at from {} where course_module_id = $1 and account_id = p.id order by day desc limit 1
+             ) v",
+            self.table("visit")
+        )))
+        .bind(module.as_uuid())
+        .bind(among)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(rows
+            .into_iter()
+            .map(|(person, at)| (person, Timestamp::from_offset_date_time(at)))
+            .collect())
+    }
+
+    /// Those among some people who opened a course module, for a module that already decided whom the caller may look
+    /// at. It reads the key of the visits and none of them, so it is asked of a whole course.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn opened_by(&self, module: ModuleId, among: &[uuid::Uuid]) -> Result<HashSet<uuid::Uuid>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select p.id from unnest($2::uuid[]) as p (id) where exists (
+                 select 1 from {} v where v.course_module_id = $1 and v.account_id = p.id
+             )",
+            self.table("visit")
+        )))
+        .bind(module.as_uuid())
+        .bind(among)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().collect())
+    }
+
     /// The last time each of some people was in a course; needs `activities.visits.view` there, and in separate groups
     /// it tells only of the members of the groups of whoever asks.
     ///
@@ -174,7 +239,7 @@ impl Activities {
         course: CourseId,
         people: &[PrincipalId],
     ) -> Result<LastVisits> {
-        let seen = self.looked_at(actor, VISITS_VIEW, course).await?;
+        let seen = self.looked_at(actor, VISITS_VIEW, course, None).await?;
         let rows = sqlx::query(sql(format!(
             "select account_id, at from {} where course_id = $1 and account_id = any($2)
              and ($3::uuid[] is null or account_id = any($3)) order by account_id",

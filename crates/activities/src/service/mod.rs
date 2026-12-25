@@ -50,6 +50,7 @@ pub mod reset;
 pub mod summary;
 pub mod transfer;
 pub mod visit;
+pub mod visit_report;
 
 use std::collections::BTreeMap;
 

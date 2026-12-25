@@ -133,6 +133,7 @@ const NAMES = [
   "group",
   "group_add",
   "groups",
+  "hard_drive",
   "help",
   "hide_image",
   "history",

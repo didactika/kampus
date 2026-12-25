@@ -8515,6 +8515,76 @@
         ],
         "type": "object"
       },
+      "OfferedReport": {
+        "description": "A report somebody may read in a place.",
+        "properties": {
+          "code": {
+            "description": "Its code, `<module>.<report>`.",
+            "type": "string"
+          },
+          "columns": {
+            "description": "Its columns.",
+            "items": {
+              "$ref": "#/components/schemas/ReportColumn"
+            },
+            "type": "array"
+          },
+          "filters": {
+            "description": "What it may be narrowed by.",
+            "items": {
+              "$ref": "#/components/schemas/ReportFilter"
+            },
+            "type": "array"
+          },
+          "icon": {
+            "description": "Its icon.",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/ReportPlace",
+            "description": "Where it is read."
+          },
+          "text": {
+            "description": "The key of its name in the texts of its module, with which those of its other texts begin.",
+            "type": "string"
+          },
+          "writes_to": {
+            "description": "Whether whoever reads it may write to the people of its rows.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "text",
+          "icon",
+          "place",
+          "filters",
+          "columns",
+          "writes_to"
+        ],
+        "type": "object"
+      },
+      "OfferedReports": {
+        "description": "The reports somebody may read in a place.",
+        "properties": {
+          "exports": {
+            "description": "Whether they may take them to a file.",
+            "type": "boolean"
+          },
+          "reports": {
+            "description": "The reports, in the order of the modules.",
+            "items": {
+              "$ref": "#/components/schemas/OfferedReport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports",
+          "exports"
+        ],
+        "type": "object"
+      },
       "OfferedRule": {
         "description": "A rule the type of a course module offers.",
         "properties": {
@@ -11493,6 +11563,663 @@
           "total"
         ],
         "type": "object"
+      },
+      "ReportCell": {
+        "description": "What a cell tells.",
+        "oneOf": [
+          {
+            "description": "Nothing.",
+            "properties": {
+              "kind": {
+                "const": "empty",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A person.",
+            "properties": {
+              "account": {
+                "description": "Their account.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "person",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name they show.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "account",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An activity.",
+            "properties": {
+              "kind": {
+                "const": "activity",
+                "type": "string"
+              },
+              "module": {
+                "description": "The course module.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "module",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A course.",
+            "properties": {
+              "course": {
+                "description": "The course.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "const": "course",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "course",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Some words.",
+            "properties": {
+              "kind": {
+                "const": "text",
+                "type": "string"
+              },
+              "text": {
+                "description": "The words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "One of the values of the column.",
+            "properties": {
+              "kind": {
+                "const": "value",
+                "type": "string"
+              },
+              "value": {
+                "description": "Its key.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A whole number.",
+            "properties": {
+              "kind": {
+                "const": "number",
+                "type": "string"
+              },
+              "number": {
+                "description": "The number.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "number"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "How many of how many.",
+            "properties": {
+              "done": {
+                "description": "How many.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "share",
+                "type": "string"
+              },
+              "of": {
+                "description": "Of how many.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "done",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The size of files.",
+            "properties": {
+              "bytes": {
+                "description": "How many bytes.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "const": "bytes",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "bytes"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A day, or a month by its first one.",
+            "properties": {
+              "day": {
+                "description": "The day.",
+                "format": "date",
+                "type": "string"
+              },
+              "kind": {
+                "const": "day",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "day"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An instant.",
+            "properties": {
+              "at": {
+                "description": "The instant.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "const": "instant",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nothing is known, and nothing was kept before an instant: it may have happened earlier.",
+            "properties": {
+              "kind": {
+                "const": "none_since",
+                "type": "string"
+              },
+              "since": {
+                "description": "The instant.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "since"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportChoices": {
+        "additionalProperties": false,
+        "description": "What somebody narrowed a report by. What a report does not declare never reaches it.",
+        "properties": {
+          "activity": {
+            "description": "An activity.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "description": "How many days must have gone by.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "The first day.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "description": "A group.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "search": {
+            "description": "Words of a name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "show": {
+            "description": "Which rows are shown.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The last day.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ReportColumn": {
+        "description": "A column of a report.",
+        "properties": {
+          "holds": {
+            "$ref": "#/components/schemas/ReportHolds",
+            "description": "What its cells hold."
+          },
+          "key": {
+            "description": "Its key, unique in the report.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "holds"
+        ],
+        "type": "object"
+      },
+      "ReportExport": {
+        "description": "A report somebody took to a file.",
+        "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/ReportChoices",
+            "description": "What it was narrowed by."
+          },
+          "completed_at": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "When it was asked for.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it could not be written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "description": "Until when it stays.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "description": "The file, once it is written.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The file that was asked for.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "report": {
+            "description": "The report.",
+            "type": "string"
+          },
+          "rows": {
+            "description": "How many rows it has.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReportExportState",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "id",
+          "report",
+          "choices",
+          "state",
+          "rows",
+          "file",
+          "error",
+          "created_at",
+          "completed_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ReportExportState": {
+        "description": "Where a file that was asked for stands.",
+        "oneOf": [
+          {
+            "const": "pending",
+            "description": "It is being written.",
+            "type": "string"
+          },
+          {
+            "const": "completed",
+            "description": "It may be read.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "It could not be written.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportFilter": {
+        "description": "What a report may be narrowed by.",
+        "oneOf": [
+          {
+            "description": "Words of a name.",
+            "properties": {
+              "kind": {
+                "const": "search",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The days between two, both included.",
+            "properties": {
+              "kind": {
+                "const": "period",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A number of days that must have gone by.",
+            "properties": {
+              "default": {
+                "description": "How many when nobody says.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "days",
+                "type": "string"
+              },
+              "max": {
+                "description": "The most.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "min": {
+                "description": "The fewest.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "min",
+              "max",
+              "default"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The people of a group of the course.",
+            "properties": {
+              "kind": {
+                "const": "group",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "An activity of the course.",
+            "properties": {
+              "kind": {
+                "const": "activity",
+                "type": "string"
+              },
+              "required": {
+                "description": "Whether there is nothing to read without one.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "required"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Only some of the rows, by where what they tell of stands; all of them until somebody chooses.",
+            "properties": {
+              "kind": {
+                "const": "show",
+                "type": "string"
+              },
+              "values": {
+                "description": "What may be chosen.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "values"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportHolds": {
+        "description": "What the cells of a column hold.",
+        "oneOf": [
+          {
+            "const": "person",
+            "description": "A person, by their name.",
+            "type": "string"
+          },
+          {
+            "const": "activity",
+            "description": "An activity of a course, by its title.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "A course, by its title.",
+            "type": "string"
+          },
+          {
+            "const": "text",
+            "description": "Some words.",
+            "type": "string"
+          },
+          {
+            "const": "value",
+            "description": "One of the values the texts of the column name.",
+            "type": "string"
+          },
+          {
+            "const": "number",
+            "description": "A whole number.",
+            "type": "string"
+          },
+          {
+            "const": "share",
+            "description": "How many of how many.",
+            "type": "string"
+          },
+          {
+            "const": "bytes",
+            "description": "The size of files.",
+            "type": "string"
+          },
+          {
+            "const": "day",
+            "description": "A day.",
+            "type": "string"
+          },
+          {
+            "const": "month",
+            "description": "A month, by its first day.",
+            "type": "string"
+          },
+          {
+            "const": "instant",
+            "description": "An instant.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportPage": {
+        "description": "A page of a report.",
+        "properties": {
+          "next": {
+            "description": "Where the next page starts, when there are more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "The rows, each with a cell for each column in their order.",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/ReportCell"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows there are in all, when counting them is not costly.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rows",
+          "next",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ReportPlace": {
+        "description": "Where a report is read.",
+        "oneOf": [
+          {
+            "const": "campus",
+            "description": "In the administration, about a whole campus.",
+            "type": "string"
+          },
+          {
+            "const": "course",
+            "description": "In a course, about it.",
+            "type": "string"
+          }
+        ]
       },
       "ReportRow": {
         "description": "The grades of one person in a report.",
@@ -49369,6 +50096,300 @@
         ]
       }
     },
+    "/reports/scopes/{scope}/exports": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportExport"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The files the caller asked for in a campus or a course, the latest first",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_reports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferedReports"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "The reports the caller may read in a campus or a course, each with what it may be narrowed by and its columns",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}": {
+      "get": {
+        "operationId": "get_reports_scopes_scope_reports_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "A page of a report as the caller may read it (query `limit`, `after`, and what the report takes among `search`, `from`, `to`, `days`, `group`, `activity` and `show`)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/scopes/{scope}/reports/{code}/exports": {
+      "post": {
+        "operationId": "post_reports_scopes_scope_reports_code_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Any value; a request that changes something with a session cookie must carry it.",
+            "in": "header",
+            "name": "x-kampus",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "What somebody narrowed a report by. What a report does not declare never reaches it.",
+                "properties": {
+                  "activity": {
+                    "description": "An activity.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "days": {
+                    "description": "How many days must have gone by.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "from": {
+                    "description": "The first day.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group": {
+                    "description": "A group.",
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "search": {
+                    "description": "Words of a name.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "show": {
+                    "description": "Which rows are shown.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "to": {
+                    "description": "The last day.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportExport"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ],
+        "summary": "Ask for a report in a file, written in the background with what the caller may read then",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/settings/scopes/{scope}": {
       "get": {
         "operationId": "get_settings_scopes_scope",
@@ -51794,6 +52815,10 @@
     {
       "description": "Calendar: entries of campuses, courses and people, and the dates of activities",
       "name": "calendar"
+    },
+    {
+      "description": "Reports: those the modules offer, read a page at a time and put in a file",
+      "name": "reports"
     },
     {
       "description": "Privacy: exports of personal data answered by each module, and the policies of a campus",

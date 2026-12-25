@@ -39,7 +39,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Serialize, Serializer};
 
-use crate::{Error, FieldError, Result, Timestamp};
+use crate::{Day, Error, FieldError, Result, Timestamp};
 
 /// The number of items of a page when the caller does not ask for one.
 pub const DEFAULT_LIMIT: u32 = 50;
@@ -91,6 +91,24 @@ impl Cursor {
             ),
             uuid::Uuid::from_slice(id).map_err(|_| wrong())?,
         ))
+    }
+
+    /// The position of a day in a list with one item for each.
+    #[must_use]
+    pub fn at_day(day: Day) -> Self {
+        Self(day.to_string().into_bytes())
+    }
+
+    /// The day of the position [`Cursor::at_day`] made.
+    ///
+    /// # Errors
+    ///
+    /// A `validation` error on the field `after` when it is the position of another list.
+    pub fn day(&self) -> Result<Day> {
+        std::str::from_utf8(&self.0)
+            .ok()
+            .and_then(|text| text.parse().ok())
+            .ok_or_else(|| Error::validation("common.page_invalid", vec![FieldError::new("after", "cursor")]))
     }
 
     /// The text form that travels in `after` and `next`.

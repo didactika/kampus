@@ -62,6 +62,7 @@ kampus-records = { path = "../records" }
 kampus-progress = { path = "../progress" }
 kampus-notify = { path = "../notify" }
 kampus-calendar = { path = "../calendar" }
+kampus-reports = { path = "../reports" }
 kampus-privacy = { path = "../privacy" }
 kampus-plugins = { path = "../plugins" }
 kampus-activity-assignment = { path = "../activity/plugins/assignment" }

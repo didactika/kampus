@@ -228,6 +228,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Events with their outbox, listeners and the audit log",
@@ -350,6 +351,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Durable job queue and schedules",
@@ -659,6 +661,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Scopes, principals, roles, grants, overrides and permission checks",
@@ -721,6 +724,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Typed settings resolved through the scope tree",
@@ -1093,6 +1097,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -1477,6 +1482,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -1769,6 +1775,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -1960,6 +1967,68 @@
         }
       ],
       "progress_rules": [],
+      "reports": [
+        {
+          "code": "users.absent",
+          "columns": [
+            {
+              "holds": "person",
+              "key": "person"
+            },
+            {
+              "holds": "instant",
+              "key": "last"
+            },
+            {
+              "holds": "instant",
+              "key": "created"
+            }
+          ],
+          "filters": [
+            {
+              "default": 30,
+              "kind": "days",
+              "max": 3650,
+              "min": 1
+            },
+            {
+              "kind": "search"
+            }
+          ],
+          "icon": "person_off",
+          "permission": "identity.account.read",
+          "place": "campus",
+          "summary": "The people of a campus who have not been in for some days, the longest away first",
+          "writes_to": true
+        },
+        {
+          "code": "users.monthly",
+          "columns": [
+            {
+              "holds": "month",
+              "key": "month"
+            },
+            {
+              "holds": "number",
+              "key": "made"
+            },
+            {
+              "holds": "number",
+              "key": "total"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "period"
+            }
+          ],
+          "icon": "calendar_month",
+          "permission": "identity.account.read",
+          "place": "campus",
+          "summary": "How many accounts were made each month in a campus, and how many until then",
+          "writes_to": false
+        }
+      ],
       "rule_actions": [],
       "settings": [],
       "summary": "Profiles, preferences and system groups",
@@ -2200,6 +2269,35 @@
         }
       ],
       "progress_rules": [],
+      "reports": [
+        {
+          "code": "courses.storage",
+          "columns": [
+            {
+              "holds": "course",
+              "key": "course"
+            },
+            {
+              "holds": "bytes",
+              "key": "used"
+            },
+            {
+              "holds": "bytes",
+              "key": "limit"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "search"
+            }
+          ],
+          "icon": "hard_drive",
+          "permission": "files.quota.manage",
+          "place": "campus",
+          "summary": "How much the files of each course take, the one that takes most first",
+          "writes_to": false
+        }
+      ],
       "rule_actions": [
         {
           "code": "courses.add_to_group",
@@ -2573,6 +2671,39 @@
         }
       ],
       "progress_rules": [],
+      "reports": [
+        {
+          "code": "enrol.monthly",
+          "columns": [
+            {
+              "holds": "month",
+              "key": "month"
+            },
+            {
+              "holds": "number",
+              "key": "made"
+            },
+            {
+              "holds": "number",
+              "key": "people"
+            },
+            {
+              "holds": "number",
+              "key": "courses"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "period"
+            }
+          ],
+          "icon": "calendar_month",
+          "permission": "enrol.enrolment.read",
+          "place": "campus",
+          "summary": "How many enrolments were made each month in a campus, of how many people and in how many courses",
+          "writes_to": false
+        }
+      ],
       "rule_actions": [],
       "settings": [],
       "summary": "Method instances, enrolments and requests to join",
@@ -2600,7 +2731,8 @@
               "key": "content"
             }
           ],
-          "summary": "A page of text"
+          "summary": "A page of text",
+          "tells_who_took_part": false
         },
         {
           "code": "activities.file",
@@ -2625,7 +2757,8 @@
               "key": "display"
             }
           ],
-          "summary": "A file to download"
+          "summary": "A file to download",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -2882,6 +3015,85 @@
         }
       ],
       "progress_rules": [],
+      "reports": [
+        {
+          "code": "activities.visits",
+          "columns": [
+            {
+              "holds": "person",
+              "key": "person"
+            },
+            {
+              "holds": "activity",
+              "key": "place"
+            },
+            {
+              "holds": "instant",
+              "key": "first"
+            },
+            {
+              "holds": "instant",
+              "key": "last"
+            },
+            {
+              "holds": "number",
+              "key": "times"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "search"
+            },
+            {
+              "kind": "period"
+            },
+            {
+              "kind": "activity",
+              "required": false
+            },
+            {
+              "kind": "group"
+            }
+          ],
+          "icon": "history",
+          "permission": "activities.visits.view",
+          "place": "course",
+          "summary": "Who opened a course and its activities, day by day, the latest first",
+          "writes_to": false
+        },
+        {
+          "code": "activities.absent",
+          "columns": [
+            {
+              "holds": "person",
+              "key": "person"
+            },
+            {
+              "holds": "instant",
+              "key": "last"
+            }
+          ],
+          "filters": [
+            {
+              "default": 7,
+              "kind": "days",
+              "max": 365,
+              "min": 1
+            },
+            {
+              "kind": "search"
+            },
+            {
+              "kind": "group"
+            }
+          ],
+          "icon": "person_off",
+          "permission": "activities.visits.view",
+          "place": "course",
+          "summary": "Who takes part in a course and has not opened it for some days",
+          "writes_to": true
+        }
+      ],
       "rule_actions": [],
       "settings": [
         {
@@ -3221,6 +3433,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -3511,6 +3724,94 @@
         }
       ],
       "progress_rules": [],
+      "reports": [
+        {
+          "code": "progress.participation",
+          "columns": [
+            {
+              "holds": "person",
+              "key": "person"
+            },
+            {
+              "holds": "value",
+              "key": "state"
+            },
+            {
+              "holds": "instant",
+              "key": "at"
+            },
+            {
+              "holds": "instant",
+              "key": "opened"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "activity",
+              "required": true
+            },
+            {
+              "kind": "show",
+              "values": [
+                "took_part",
+                "missing"
+              ]
+            },
+            {
+              "kind": "search"
+            },
+            {
+              "kind": "group"
+            }
+          ],
+          "icon": "how_to_reg",
+          "permission": "progress.view_all",
+          "place": "course",
+          "summary": "Who took part in an activity and who is expected to and did not, as its type tells it",
+          "writes_to": true
+        },
+        {
+          "code": "progress.completion",
+          "columns": [
+            {
+              "holds": "person",
+              "key": "person"
+            },
+            {
+              "holds": "value",
+              "key": "state"
+            },
+            {
+              "holds": "share",
+              "key": "done"
+            },
+            {
+              "holds": "instant",
+              "key": "at"
+            }
+          ],
+          "filters": [
+            {
+              "kind": "show",
+              "values": [
+                "completed",
+                "in_progress"
+              ]
+            },
+            {
+              "kind": "search"
+            },
+            {
+              "kind": "group"
+            }
+          ],
+          "icon": "verified",
+          "permission": "progress.view_all",
+          "place": "course",
+          "summary": "Where everybody stands in a course and when they completed it",
+          "writes_to": true
+        }
+      ],
       "rule_actions": [],
       "settings": [
         {
@@ -3702,6 +4003,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -3888,9 +4190,85 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Calendar: entries of campuses, courses and people, and the dates of activities",
+      "terms": [],
+      "widgets": []
+    },
+    {
+      "activity_types": [],
+      "commands": [],
+      "condition_kinds": [],
+      "events": [],
+      "field_kinds": [],
+      "file_areas": [
+        {
+          "allowed_types": [
+            "text/csv"
+          ],
+          "code": "reports.export",
+          "max_size": 268435456,
+          "summary": "A report taken to a file",
+          "upload_permission": "reports.export"
+        }
+      ],
+      "flags": [],
+      "jobs": [
+        {
+          "code": "reports.export",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "*/5 * * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Write the files of the reports that were asked for"
+        },
+        {
+          "code": "reports.export_expire",
+          "max_attempts": 3,
+          "schedule": {
+            "cron": "15 5 * * *",
+            "time_zone": "UTC"
+          },
+          "summary": "Remove the files of reports whose week ended"
+        }
+      ],
+      "menu_kinds": [],
+      "name": "reports",
+      "notification_types": [],
+      "outlines": [],
+      "page_kinds": [],
+      "permissions": [
+        {
+          "code": "reports.export",
+          "granted_by": [
+            "campus_administrator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "read",
+          "lowest_scope": "course",
+          "risks": [
+            "personal_data"
+          ]
+        }
+      ],
+      "preferences": [],
+      "privacy_handlers": [
+        {
+          "code": "reports.exports",
+          "purpose": "The reports a person took to a file, for a week"
+        }
+      ],
+      "progress_rules": [],
+      "reports": [],
+      "rule_actions": [],
+      "settings": [],
+      "summary": "Reports: those the modules offer, read a page at a time and put in a file",
       "terms": [],
       "widgets": []
     },
@@ -4134,6 +4512,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Privacy: exports of personal data answered by each module, and the policies of a campus",
@@ -4312,6 +4691,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -4472,7 +4852,8 @@
               "key": "pass_grade"
             }
           ],
-          "summary": "Work people hand in, to be read and graded"
+          "summary": "Work people hand in, to be read and graded",
+          "tells_who_took_part": true
         }
       ],
       "commands": [],
@@ -4567,6 +4948,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -4695,7 +5077,8 @@
               "key": "named"
             }
           ],
-          "summary": "A question with options to choose from"
+          "summary": "A question with options to choose from",
+          "tells_who_took_part": true
         }
       ],
       "commands": [],
@@ -4794,6 +5177,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "A question with options to choose from",
@@ -4835,7 +5219,8 @@
               "key": "archive"
             }
           ],
-          "summary": "Files kept together in folders"
+          "summary": "Files kept together in folders",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -4880,6 +5265,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -4925,7 +5311,8 @@
               "key": "content"
             }
           ],
-          "summary": "A text among the activities of a course"
+          "summary": "A text among the activities of a course",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -4944,6 +5331,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "A text among the activities of a course",
@@ -4991,7 +5379,8 @@
               "key": "about"
             }
           ],
-          "summary": "A link to another site"
+          "summary": "A link to another site",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -5023,6 +5412,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [
         {
@@ -5119,7 +5509,8 @@
               "key": "thanks"
             }
           ],
-          "summary": "Questions to a group of people, with a name or without one"
+          "summary": "Questions to a group of people, with a name or without one",
+          "tells_who_took_part": false
         }
       ],
       "commands": [],
@@ -5277,6 +5668,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "Questions to a group of people, with a name or without one",
@@ -5307,6 +5699,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The sections of a course in their order, each with its activities",
@@ -5331,6 +5724,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The courses of the campus, to search, filter and open",
@@ -5428,6 +5822,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The sections of the course the reader sees",
@@ -5490,6 +5885,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The grades of the reader in the course",
@@ -5553,6 +5949,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The progress of the reader in the course",
@@ -5616,6 +6013,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The summary and dates of the course",
@@ -5668,6 +6066,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The courses the person takes part in now, with how far they have gone in each",
@@ -5756,6 +6155,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The latest notifications of the reader",
@@ -5820,6 +6220,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "A heading and a text, on any page",
@@ -5910,6 +6311,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "The dates ahead: of the person on their home, of the course on its page",
@@ -5991,6 +6393,7 @@
       "preferences": [],
       "privacy_handlers": [],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "A greeting in the colours of the brand, with the figures of the reader",
