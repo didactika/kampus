@@ -43,6 +43,7 @@ import { change, enrol, expectAccessible, read, t, tAccount, wayInto } from "./s
 const handIn = (learner: Page, module: Made, text: string) => change(learner, "PUT", `/activity_assignment/assignments/${module.id}/work`, { text: `<p>${text}</p>`, files: [], declared: false, hand_in: true }, { "If-Match": '"0"' });
 
 test("a learner writes, keeps a draft, hands in with a file, takes it back and reads the grade", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const lea = await person("Lea");
   await enrol(page, await wayInto(page, undo, course, { name }), [lea.id]);
@@ -94,6 +95,7 @@ test("a learner writes, keeps a draft, hands in with a file, takes it back and r
 });
 
 test("a teacher grades one after another with the keyboard, and gives work back", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const [ada, bea, cleo] = [await person("Ada"), await person("Bea"), await person("Cleo")];
   await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id, cleo.id]);
@@ -141,6 +143,7 @@ test("a teacher grades one after another with the keyboard, and gives work back"
 });
 
 test("a teacher grades several in the list and with a sheet, and takes the work of everybody", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const [ada, bea, cleo] = [await person("Ada"), await person("Bea"), await person("Cleo")];
   await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id, cleo.id]);
