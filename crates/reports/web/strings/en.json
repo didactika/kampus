@@ -1,0 +1,10 @@
+{
+  "reports.export.job": "Write the files of the reports",
+  "reports.export.permission": "Take reports to a file",
+  "reports.export_expire.job": "Remove the files of reports whose week ended",
+  "reports.exports.data": "The reports taken to a file",
+  "reports.file.account": "Account",
+  "reports.file.bytes": "{title} (bytes)",
+  "reports.file.none_since": "Nothing recorded since {since}",
+  "reports.file.share": "{done} of {of}"
+}
