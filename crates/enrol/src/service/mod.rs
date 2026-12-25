@@ -38,6 +38,7 @@ mod bulk;
 pub mod enrolment;
 pub mod expiry;
 pub mod instance;
+pub mod monthly;
 pub mod participation;
 pub mod reference;
 pub mod request;
