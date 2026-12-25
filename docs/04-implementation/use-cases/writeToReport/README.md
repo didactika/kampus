@@ -24,7 +24,7 @@ Design: [README](../../../03-design/use-cases/writeToReport/README.md)
 | `Tasks::enqueue_each_in` | service | `crates/tasks/src/service/queue.rs` | yes |
 | `notify.message.many` | permission | `crates/notify/src/permissions/mod.rs` | yes |
 | `POST /api/v1/reports/scopes/{scope}/reports/{code}/messages` | API endpoint | `crates/reports/src/http/mod.rs` | yes |
-| Write to them | component | `web/src/features/reports/WriteDialog.tsx` | yes |
+| Write to them | component | `web/src/features/reports/PeopleListed.tsx`, `web/src/features/reports/WriteDialog.tsx` | yes |
 
 ## Tests
 
@@ -32,4 +32,5 @@ Design: [README](../../../03-design/use-cases/writeToReport/README.md)
 | --- | --- | --- | --- |
 | Each apart, whom the rules let, and within a limit | RN-332, RN-333, A1, A2, A3 | `crates/server/tests/integration/writing.rs` | passing |
 | The people of a report, who are not told of it | RN-332 | `crates/server/tests/integration/course_reports.rs` | passing |
+| Too many people are said before anybody writes | A1 | `web/tests/unit/people-listed.test.tsx` | passing |
 | The dialog says to how many it goes | main | `web/tests/e2e/reports.spec.ts` | passing |

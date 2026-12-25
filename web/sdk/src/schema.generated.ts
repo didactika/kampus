@@ -5604,6 +5604,75 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/reports/scopes/{scope}/reports/{code}/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Those a report may be sent to, by name, twenty at most (query `search`) */
+        get: operations["get_reports_scopes_scope_reports_code_readers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/reports/{code}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have a report sent each week or each month to people who may read it, each with their own rights */
+        post: operations["post_reports_scopes_scope_reports_code_schedules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reports the caller has sent in a campus or a course, the next to be sent first */
+        get: operations["get_reports_scopes_scope_schedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/scopes/{scope}/schedules/{schedule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change how often a report is sent, to whom or what it is narrowed by */
+        put: operations["put_reports_scopes_scope_schedules_schedule"];
+        post?: never;
+        /** Stop sending a report */
+        delete: operations["delete_reports_scopes_scope_schedules_schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scopes/{scope}": {
         parameters: {
             query?: never;
@@ -10761,6 +10830,8 @@ export type components = {
             /** @description Its key, unique in the report. */
             key: string;
         };
+        /** @description How often a report is sent. */
+        ReportEvery: "week" | "month";
         /** @description A report somebody took to a file. */
         ReportExport: {
             /** @description What it was narrowed by. */
@@ -10799,6 +10870,8 @@ export type components = {
              * @description How many rows it has.
              */
             rows: number | null;
+            /** @description Whether it is of a report that is sent to the person. */
+            sent: boolean;
             /** @description Where it stands. */
             state: components["schemas"]["ReportExportState"];
         };
@@ -10859,6 +10932,16 @@ export type components = {
         };
         /** @description Where a report is read. */
         ReportPlace: "campus" | "course";
+        /** @description Somebody a report is sent to, or may be. */
+        ReportReader: {
+            /**
+             * Format: uuid
+             * @description The person.
+             */
+            account: string;
+            /** @description Their name, empty for whoever gave none. */
+            name: string;
+        };
         /** @description The grades of one person in a report. */
         ReportRow: {
             /**
@@ -10872,6 +10955,27 @@ export type components = {
             grades: components["schemas"]["Grade"][];
             /** @description The name they show. */
             name: string;
+        };
+        /** @description A report that is sent each week or each month. */
+        ReportSchedule: {
+            /** @description What it is narrowed by. */
+            choices: components["schemas"]["ReportChoices"];
+            /** @description How often it is sent. */
+            every: components["schemas"]["ReportEvery"];
+            /**
+             * Format: uuid
+             * @description The arrangement.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it is sent next.
+             */
+            next_at: string;
+            /** @description Who receives it, by name. */
+            people: components["schemas"]["ReportReader"][];
+            /** @description The report. */
+            report: string;
         };
         /** @description A request to join a course through an instance. */
         Request: {
@@ -30455,6 +30559,260 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WrittenToMany"];
                 };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_reports_code_readers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReader"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_reports_scopes_scope_reports_code_schedules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                code: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What the report is narrowed by; its period is that of each sending.
+                     * @default {}
+                     */
+                    choices?: {
+                        /**
+                         * Format: uuid
+                         * @description An activity.
+                         */
+                        activity?: string | null;
+                        /**
+                         * Format: uint16
+                         * @description How many days must have gone by.
+                         */
+                        days?: number | null;
+                        /**
+                         * Format: date
+                         * @description The first day.
+                         */
+                        from?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A group.
+                         */
+                        group?: string | null;
+                        /** @description Words of a name. */
+                        search?: string | null;
+                        /** @description Which rows are shown. */
+                        show?: string | null;
+                        /**
+                         * Format: date
+                         * @description The last day.
+                         */
+                        to?: string | null;
+                    };
+                    /** @description How often it is sent. */
+                    every: "week" | "month";
+                    /** @description Who receives it. */
+                    people: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_reports_scopes_scope_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_reports_scopes_scope_schedules_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What the report is narrowed by; its period is that of each sending.
+                     * @default {}
+                     */
+                    choices?: {
+                        /**
+                         * Format: uuid
+                         * @description An activity.
+                         */
+                        activity?: string | null;
+                        /**
+                         * Format: uint16
+                         * @description How many days must have gone by.
+                         */
+                        days?: number | null;
+                        /**
+                         * Format: date
+                         * @description The first day.
+                         */
+                        from?: string | null;
+                        /**
+                         * Format: uuid
+                         * @description A group.
+                         */
+                        group?: string | null;
+                        /** @description Words of a name. */
+                        search?: string | null;
+                        /** @description Which rows are shown. */
+                        show?: string | null;
+                        /**
+                         * Format: date
+                         * @description The last day.
+                         */
+                        to?: string | null;
+                    };
+                    /** @description How often it is sent. */
+                    every: "week" | "month";
+                    /** @description Who receives it. */
+                    people: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_reports_scopes_scope_schedules_schedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                schedule: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, with nothing to answer */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A problem (RFC 9457) */
             default: {

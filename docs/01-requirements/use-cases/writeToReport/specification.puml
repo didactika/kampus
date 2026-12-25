@@ -11,8 +11,8 @@ state "Write to the people of a report" as uc {
   S1 --> S2 : Writes the message and sends it
   S2 --> S3 : Reads how many it was sent to
   S3 --> [*]
-  state "Refuses it and asks to narrow the report" as A1
-  S2 --> A1 : The list has more than 500 people
+  state "Says so where the message would be opened, and asks to narrow the report" as A1
+  S1 --> A1 : The list has more than 500 people
   A1 --> S1
   state "Asks them to wait" as A2
   S2 --> A2 : The person wrote to many people within the last hour

@@ -48,10 +48,8 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { richOf } from "../messages/types";
 import { FormDialog } from "../shell/FormDialog";
 import { useAction } from "../shell/useAction";
+import { MOST_WRITTEN } from "./PeopleListed";
 import type { WrittenToMany } from "./types";
-
-/** The most people one message goes to. */
-const MOST = 500;
 
 /** The props of `WriteDialog`. */
 export interface WriteDialogProps {
@@ -71,7 +69,7 @@ export function WriteDialog({ open, to, choices, people, onClose }: WriteDialogP
   const toast = useToast();
   const [text, setText] = useState("");
   const { busy, run } = useAction({
-    words: { "reports.too_many_people": t("reports.write.too_many", { most: MOST }), "notify.too_many_messages": t("reports.write.too_often") },
+    words: { "reports.too_many_people": t("reports.write.too_many", { most: MOST_WRITTEN }), "notify.too_many_messages": t("reports.write.too_often") },
   });
   const send = () =>
     run(async () => {
