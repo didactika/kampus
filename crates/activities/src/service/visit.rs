@@ -36,7 +36,7 @@
 //! campus, with the first and the last time and how many, and one with the last time each person was in each course. A
 //! guest leaves none, and whoever looks at the visits of others sees those of the people they may look at.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_common::{Error, Result, Timestamp};
@@ -204,6 +204,27 @@ impl Activities {
             .into_iter()
             .map(|(person, at)| (person, Timestamp::from_offset_date_time(at)))
             .collect())
+    }
+
+    /// Those among some people who opened a course module, for a module that already decided whom the caller may look
+    /// at. It reads the key of the visits and none of them, so it is asked of a whole course.
+    ///
+    /// # Errors
+    ///
+    /// `unavailable` when the database fails.
+    pub async fn opened_by(&self, module: ModuleId, among: &[uuid::Uuid]) -> Result<HashSet<uuid::Uuid>> {
+        let found: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
+            "select p.id from unnest($2::uuid[]) as p (id) where exists (
+                 select 1 from {} v where v.course_module_id = $1 and v.account_id = p.id
+             )",
+            self.table("visit")
+        )))
+        .bind(module.as_uuid())
+        .bind(among)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(kampus_db::classify)?;
+        Ok(found.into_iter().collect())
     }
 
     /// The last time each of some people was in a course; needs `activities.visits.view` there, and in separate groups
