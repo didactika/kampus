@@ -34,10 +34,23 @@
 
 //! Lists that are taken to a spreadsheet, as CSV.
 
+/// Whether the whole of a text is a number with its sign, which starts as a formula does and is none: digits, with one
+/// decimal separator at most, between digits.
+fn signed_number(text: &str) -> bool {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let Some(number) = text.strip_prefix(['+', '-']) else {
+        return false;
+    };
+    match number.split_once(['.', ',']) {
+        Some((whole, decimals)) => digits(whole) && digits(decimals),
+        None => digits(number),
+    }
+}
+
 /// A field of a CSV line: quoted when it has to be, and never read as a formula by a spreadsheet.
 #[must_use]
 pub fn field(text: &str) -> String {
-    let text = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+    let text = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) && !signed_number(text) {
         format!("'{text}")
     } else {
         text.to_owned()

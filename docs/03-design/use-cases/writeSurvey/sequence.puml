@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Survey service" as svc
+database "survey schema + outbox" as db
+
+a -> api : Opens the questions of the survey
+api -> svc : request
+svc -> db : Shows them in their order, each with its kind
+a -> api : Adds some, one by one, from a template or from a file, and writes, moves, copies or deletes them
+api -> svc : request
+svc -> db : Shows them as they will be, and that they are not saved yet
+a -> api : Makes a question depend on an answer before it
+api -> svc : request
+svc -> db : Offers the options of the questions before it (RN-260)
+a -> api : Saves
+api -> svc : request
+svc -> db : Checks them all and keeps them together, from the version they were read with (RN-259)
+svc --> a : result
+@enduml
