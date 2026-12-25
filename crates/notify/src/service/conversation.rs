@@ -98,7 +98,7 @@ pub(crate) fn not_found() -> Error {
 }
 
 /// The key of the direct conversation of two people: their ids in order.
-fn direct_key(one: PrincipalId, other: PrincipalId) -> String {
+pub(crate) fn direct_key(one: PrincipalId, other: PrincipalId) -> String {
     let (low, high) = if one.as_uuid() <= other.as_uuid() {
         (one, other)
     } else {
