@@ -100,6 +100,7 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | RF-081 | Every significant action is recorded as an event, logged and observable by modules and plugins | Must | baseline | | UC-035 |
 | RF-082 | Teachers and managers see logs and activity reports | Should | baseline | | UC-036, UC-100 |
 | RF-083 | A report is taken to a file with what its reader may see | Should | baseline | | UC-101 |
+| RF-084 | Whoever reads a report of people writes to them, each apart | Should | baseline | | UC-102 |
 
 ### Administration
 

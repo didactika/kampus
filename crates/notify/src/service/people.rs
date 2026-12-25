@@ -54,7 +54,7 @@ const MOST: u32 = 50;
 const POOL: u32 = 2000;
 
 /// The most people who share a course with someone that a search looks among: their ids alone are read.
-const COMPANIONS: u32 = 50_000;
+pub(crate) const COMPANIONS: u32 = 50_000;
 
 /// The account behind a person.
 fn account(person: PrincipalId) -> AccountId {
@@ -70,7 +70,7 @@ impl Notify {
     }
 
     /// Identity, for who may sign in.
-    fn identity(&self) -> Result<&Identity> {
+    pub(crate) fn identity(&self) -> Result<&Identity> {
         self.identity
             .as_ref()
             .ok_or_else(|| Error::unavailable("notify.people_unavailable"))
@@ -123,7 +123,7 @@ impl Notify {
     }
 
     /// The people a block stands between them and a person, either way.
-    async fn blocked_with(&self, me: PrincipalId) -> Result<BTreeSet<PrincipalId>> {
+    pub(crate) async fn blocked_with(&self, me: PrincipalId) -> Result<BTreeSet<PrincipalId>> {
         let rows: Vec<uuid::Uuid> = sqlx::query_scalar(sql(format!(
             "select blocked_id from {block} where account_id = $1
              union select account_id from {block} where blocked_id = $1",

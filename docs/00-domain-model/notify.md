@@ -46,7 +46,7 @@ Module `kampus-notify` (level 6, [architecture](../03-design/architecture.md#mod
 
 | Kind | Items |
 | --- | --- |
-| Service API | `notify` (from listeners), `inbox`, `mark_read`, `preferences`, `set_preference`, `send_message`, `conversations`, `block` |
+| Service API | `notify` (from listeners), `inbox`, `mark_read`, `preferences`, `set_preference`, `send_message`, `write_to_each` (the same to many people, each apart: RN-332), `conversations`, `block` |
 | Declared by modules | Notification types with default channels and templates (DEC-015) |
 | Ports | Mail, push; channel plugins |
 | Events | `notify.delivered`, `notify.delivery_dead`, `notify.message_sent`, `notify.conversation_created` |

@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Write to the people of a report" as uc {
+  state "Says how many people are in the list and that they are not told so" as S1
+  state "Reads the report again with the rights of the person, and sends the message to each apart" as S2
+  state "Tells how many it could not be sent to, without naming them" as S3
+  [*] --> S1 : Narrows the report to the people they want to reach and presses Write to them
+  S1 --> S2 : Writes the message and sends it
+  S2 --> S3 : Reads how many it was sent to
+  S3 --> [*]
+  state "Says so where the message would be opened, and asks to narrow the report" as A1
+  S1 --> A1 : The list has more than 500 people
+  A1 --> S1
+  state "Asks them to wait" as A2
+  S2 --> A2 : The person wrote to many people within the last hour
+  A2 --> [*]
+  state "Leaves them out and counts them" as A3
+  S2 --> A3 : The rules of messages do not let the person write to somebody of the list
+  A3 --> S3
+}
+
+@enduml

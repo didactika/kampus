@@ -35,7 +35,7 @@
 //! The settings of a scope as its administration shows them: every setting that may be set there and that
 //! the request may set, with its type, its value, where the value comes from and its locks.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use kampus_access::{Acting, ScopeId};
 use kampus_common::{Error, Result};
@@ -140,25 +140,18 @@ impl Settings {
         .map_err(kampus_db::classify)?;
         let resolved = self.resolve_prefix_in(&mut conn, "", scope).await?;
         drop(conn);
-        let mut may: BTreeMap<String, bool> = BTreeMap::new();
+        let kept: Vec<_> = rows
+            .iter()
+            .map(|row| (row, (row.get("key"), row.get("module"), row.get("summary"))))
+            .filter(|(_, named)| keep(named))
+            .collect();
+        let asked = kept.iter().map(|(row, _)| row.get("permission")).collect();
+        let may = self.may_set(acting, asked, scope).await?;
         let mut shown = Vec::new();
-        for row in &rows {
-            let named: (String, String, String) = (row.get("key"), row.get("module"), row.get("summary"));
-            if !keep(&named) {
-                continue;
-            }
+        for (row, named) in kept {
             let permission: String = row.get("permission");
-            if !may.contains_key(&permission) {
-                let allowed = self.access.carries(acting, &permission, scope).await?
-                    && self
-                        .access
-                        .check(&acting.actor, &permission, scope)
-                        .await?
-                        .allowed;
-                may.insert(permission.clone(), allowed);
-            }
-            let (Some(true), Some(found), Ok(stored)) = (
-                may.get(&permission).copied(),
+            let (true, Some(found), Ok(stored)) = (
+                may.contains(&permission),
                 resolved.get(&named.0),
                 serde_json::from_value::<StoredKind>(row.get("kind")),
             ) else {
@@ -184,5 +177,30 @@ impl Settings {
             });
         }
         Ok(shown)
+    }
+
+    /// Those among some permissions the request may use in a scope: one is checked, and several are asked for at once,
+    /// for each module has its own and every page of the client asks for the settings of its campus.
+    async fn may_set(
+        &self,
+        acting: &Acting,
+        asked: BTreeSet<String>,
+        scope: ScopeId,
+    ) -> Result<BTreeSet<String>> {
+        let mut may = BTreeSet::new();
+        for permission in asked {
+            if self.access.carries(acting, &permission, scope).await? {
+                may.insert(permission);
+            }
+        }
+        if may.len() > 1 {
+            let able = self.access.abilities(&acting.actor, scope).await?;
+            may.retain(|permission| able.iter().any(|one| one.code == *permission));
+        } else if let Some(only) = may.first()
+            && !self.access.check(&acting.actor, only, scope).await?.allowed
+        {
+            may.clear();
+        }
+        Ok(may)
     }
 }

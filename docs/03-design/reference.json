@@ -3993,6 +3993,21 @@
           "risks": [
             "spam"
           ]
+        },
+        {
+          "code": "notify.message.many",
+          "granted_by": [
+            "campus_administrator",
+            "manager",
+            "non_editing_teacher",
+            "platform_administrator",
+            "teacher"
+          ],
+          "kind": "write",
+          "lowest_scope": "course",
+          "risks": [
+            "spam"
+          ]
         }
       ],
       "preferences": [],

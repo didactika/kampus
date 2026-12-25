@@ -52,6 +52,7 @@ import { NavTabs } from "@kampus/ui";
 
 import type { ScopeSetting } from "../../api/types";
 import { useI18n } from "../../i18n/I18nProvider";
+import type { Report } from "../reports/types";
 import { WithinFrame } from "../shell/WithinFrame";
 import { AdminSearch } from "./AdminSearch";
 import { pageName, pageOf, tabHref, tabOf } from "./sections";
@@ -66,15 +67,17 @@ export interface AdminFrameProps {
   readonly settings: readonly ScopeSetting[];
   /** The permissions the person holds in the campus, for the pages of the map. */
   readonly can: readonly string[];
+  /** The reports of the campus they may read. */
+  readonly reports: readonly Report[];
   readonly children: ReactNode;
 }
 
-/** `<AdminFrame settings={settings} can={can}>{page}</AdminFrame>` */
-export function AdminFrame({ settings, can, children }: AdminFrameProps) {
+/** `<AdminFrame settings={settings} can={can} reports={reports}>{page}</AdminFrame>` */
+export function AdminFrame({ settings, can, reports, children }: AdminFrameProps) {
   const { t } = useI18n();
   const path = usePathname();
   const asked = useSearchParams().get("tab");
-  const map = useAdminMap(settings, can);
+  const map = useAdminMap(settings, can, reports);
   const first = path === FIRST;
   const here = pageOf(map, path);
   const tab = first ? tabOf(map, asked) : here?.tab;
