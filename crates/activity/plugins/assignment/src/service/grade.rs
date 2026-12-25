@@ -35,10 +35,12 @@
 //! Grading: the grade of a piece of work with what is said of it, which reaches the gradebook in the same change, and
 //! giving the work back to go on with it.
 
+use std::collections::BTreeSet;
+
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{ModuleId, Opened};
 use kampus_common::text::{plain_of_rich, preview, sanitise_rich};
-use kampus_common::{Clock, Error, FieldError, Result, SystemClock, Timestamp};
+use kampus_common::{Clock, Error, ErrorKind, FieldError, Result, SystemClock, Timestamp};
 use kampus_files::FileId;
 use kampus_module::ServiceContext;
 use kampus_records::GradeWrite;
@@ -48,11 +50,13 @@ use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::files::OF_GRADE;
-use super::store::{Noted, number};
-use super::{MAX_FEEDBACK, MAX_FEEDBACK_FILES, MAX_NOTE, author, changed, once_each, rules, sql};
+use super::store::{Kept, Noted, number};
+use super::{
+    MAX_AT_ONCE, MAX_FEEDBACK, MAX_FEEDBACK_FILES, MAX_NOTE, author, changed, once_each, rules, sql,
+};
 use crate::module::NAME;
 use crate::permissions::{GRADE, SUBMIT};
-use crate::{Assignments, Mark, Reviewing, State, What};
+use crate::{Assignments, Mark, Outcome, Refused, Reviewing, State, What};
 
 /// How much of what is said goes to the gradebook, which keeps it without format.
 const SAID_IN_RECORDS: usize = 1_900;
@@ -76,6 +80,40 @@ pub struct Grading {
     pub files: Vec<FileId>,
 }
 
+/// The grade of one person, of several given at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Quick {
+    /// What their work is asked for by.
+    pub key: Uuid,
+    /// The version of the work, as the list gives it.
+    pub work_version: i32,
+    /// The version of the grade it was changed from, as the list gives it.
+    pub version: i32,
+    /// The grade; none to take it away and leave what was said.
+    pub value: Option<Decimal>,
+}
+
+/// What is said with a grade.
+#[derive(Debug, Clone, Default)]
+struct Said {
+    /// The words.
+    feedback: Option<String>,
+    /// The files, in their order.
+    files: Vec<FileId>,
+}
+
+/// A grade to be kept, inside the range of the assignment.
+#[derive(Debug, Clone)]
+pub(super) struct Giving {
+    /// The version of the work that was looked at.
+    work_version: i32,
+    /// The grade.
+    value: Option<Decimal>,
+    /// What is said with it; without it, what was said stays.
+    said: Option<Said>,
+}
+
 /// What is wrong with a grade.
 fn invalid(field: &str, rule: &str, most: &impl ToString) -> Error {
     Error::validation(
@@ -85,14 +123,26 @@ fn invalid(field: &str, rule: &str, most: &impl ToString) -> Error {
     .with_param("max", most.to_string())
 }
 
-impl Grading {
-    /// The grade as it is kept: inside the range of the assignment, what is said cleaned up, and without either nothing.
-    fn checked(self, max: Option<Decimal>) -> Result<Self> {
-        let value = self.value.map(|value| value.round_dp(2).normalize());
+impl Giving {
+    /// A grade by itself, inside the range of the assignment, which leaves what was said as it is.
+    pub(super) fn value(work_version: i32, value: Option<Decimal>, max: Option<Decimal>) -> Result<Self> {
+        let value = value.map(|value| value.round_dp(2).normalize());
         let most = max.unwrap_or_default();
         if value.is_some_and(|value| max.is_none() || value < Decimal::ZERO || value > most) {
             return Err(invalid("value", "range", &most));
         }
+        Ok(Self {
+            work_version,
+            value,
+            said: None,
+        })
+    }
+}
+
+impl Grading {
+    /// The grade as it is kept: inside the range of the assignment and what is said cleaned up.
+    fn checked(self, max: Option<Decimal>) -> Result<Giving> {
+        let giving = Giving::value(self.work_version, self.value, max)?;
         let feedback = self.feedback.as_deref().map(sanitise_rich);
         let feedback = feedback.filter(|said| !plain_of_rich(said).is_empty());
         if feedback
@@ -105,17 +155,11 @@ impl Grading {
         if self.files.len() > MAX_FEEDBACK_FILES {
             return Err(invalid("files", "max", &MAX_FEEDBACK_FILES));
         }
-        Ok(Self {
-            work_version: self.work_version,
-            value,
-            feedback,
-            files: self.files,
+        let files = self.files;
+        Ok(Giving {
+            said: Some(Said { feedback, files }),
+            ..giving
         })
-    }
-
-    /// Whether it says nothing, which takes the grade away.
-    const fn is_nothing(&self) -> bool {
-        self.value.is_none() && self.feedback.is_none() && self.files.is_empty()
     }
 }
 
@@ -125,6 +169,8 @@ struct Before {
     id: Uuid,
     /// The grade.
     value: Option<Decimal>,
+    /// What was said with it.
+    feedback: Option<String>,
     /// Its version.
     version: i32,
 }
@@ -169,86 +215,225 @@ impl Assignments {
     ) -> Result<Reviewing> {
         let (opened, account, by) = self.graded_by(actor, (id, key), services).await?;
         let max = rules::of(&opened.module.settings).max_grade;
-        let grading = grading.checked(max)?;
+        let giving = grading.checked(max)?;
+        self.keep_grade(&opened, (account, by), (giving, version)).await?;
+        self.reviewed(actor, (&opened, account)).await
+    }
+
+    /// Keeps the grade of somebody and takes it to the gradebook in the same change, when the work and the grade are still
+    /// those that were looked at; answers the version it has since, 0 once it is taken away. A grade by itself that was
+    /// already there changes nothing.
+    pub(super) async fn keep_grade(
+        &self,
+        opened: &Opened,
+        (account, by): (PrincipalId, PrincipalId),
+        (giving, version): (Giving, i32),
+    ) -> Result<i32> {
+        let id = opened.module.id;
+        let max = rules::of(&opened.module.settings).max_grade;
         let values = self.activities.effective_values(id, account).await?;
         let mut tx = self.db.begin().await?;
         self.wait_in(&mut tx, id, account).await?;
         let kept = self.kept_in(&mut tx, id, account).await?;
         let seen = match &kept {
             Some(kept) => self
-                .seen_in(&mut tx, (&opened, &values), kept)
+                .seen_in(&mut tx, (opened, &values), kept)
                 .await?
                 .version(kept),
             None => 0,
         };
-        if seen != grading.work_version {
+        if seen != giving.work_version {
             return Err(changed());
         }
+        let graded = kept.as_ref().is_some_and(Kept::graded);
         let submission = match kept {
             Some(kept) => kept.id,
             None => self.put_in(&mut tx, (id, account), None).await?,
         };
         let before = self.before_in(&mut tx, submission).await?;
-        if before.as_ref().map_or(0, |before| before.version) != version {
+        let there = before.as_ref().map_or(0, |before| before.version);
+        let was = before.as_ref().and_then(|before| before.value);
+        if giving.said.is_none() && giving.value == was && graded == giving.value.is_some() {
+            return Ok(there);
+        }
+        if there != version {
             return Err(changed());
         }
-        let was = before.as_ref().and_then(|before| before.value);
-        let what = if grading.is_nothing() {
-            if let Some(before) = &before {
-                self.keep_files_in(&mut tx, (OF_GRADE, before.id), &[], by)
-                    .await?;
-                sqlx::query(sql(format!("delete from {} where id = $1", self.table("grade"))))
-                    .bind(before.id)
-                    .execute(&mut *tx)
-                    .await
-                    .map_err(kampus_db::classify)?;
-            }
-            What::GradeRemoved
-        } else {
-            let grade = before.as_ref().map_or_else(Uuid::now_v7, |before| before.id);
-            sqlx::query(sql(format!(
-                "insert into {t} (id, submission_id, value, feedback, graded_by, graded_at)
-                 values ($1, $2, $3, $4, $5, greatest($6, (select s.handed_in_at from {s} s where s.id = $2)))
-                 on conflict (submission_id) do update set value = excluded.value, feedback = excluded.feedback,
-                     graded_by = excluded.graded_by, graded_at = excluded.graded_at, version = {t}.version + 1",
-                t = self.table("grade"),
-                s = self.table("submission")
-            )))
-            .bind(grade)
-            .bind(submission)
-            .bind(grading.value)
-            .bind(grading.feedback.as_deref())
-            .bind(by.as_uuid())
-            .bind(SystemClock.now().as_offset_date_time())
-            .execute(&mut *tx)
-            .await
-            .map_err(kampus_db::classify)?;
-            self.keep_files_in(&mut tx, (OF_GRADE, grade), &grading.files, by)
-                .await?;
-            What::Graded
+        let said = match (giving.said, &before) {
+            (Some(said), _) => said,
+            (None, Some(before)) => Said {
+                feedback: before.feedback.clone(),
+                files: self
+                    .files_in(&mut tx, OF_GRADE, before.id)
+                    .await?
+                    .iter()
+                    .map(|file| file.id)
+                    .collect(),
+            },
+            (None, None) => Said::default(),
         };
+        let nothing = giving.value.is_none() && said.feedback.is_none() && said.files.is_empty();
+        self.write_in(&mut tx, (submission, before.as_ref()), (giving.value, &said), by)
+            .await?;
+        let what = if nothing { What::GradeRemoved } else { What::Graded };
         if before.is_some() || what == What::Graded {
             let noted = Noted {
                 before: was,
-                after: grading.value,
+                after: giving.value,
                 note: None,
             };
             self.note_in(&mut tx, submission, (what, by), noted).await?;
         }
         if max.is_some() {
-            let said = grading.feedback.as_deref().map(plain_of_rich);
+            let words = said.feedback.as_deref().map(plain_of_rich);
             let write = GradeWrite {
                 account,
-                raw: grading.value,
+                raw: giving.value,
                 text: None,
-                feedback: said.map(|said| preview(&said, SAID_IN_RECORDS)),
+                feedback: words.map(|words| preview(&words, SAID_IN_RECORDS)),
             };
             self.records
                 .submit_activity_grades_in(&mut tx, id, 0, &[write])
                 .await?;
         }
         tx.commit().await.map_err(kampus_db::classify)?;
-        self.reviewed(actor, (&opened, account)).await
+        Ok(if nothing { 0 } else { version + 1 })
+    }
+
+    /// Writes the grade of a piece of work with what is said, or takes away the one it had when there is nothing of either.
+    async fn write_in(
+        &self,
+        conn: &mut PgConnection,
+        (submission, before): (Uuid, Option<&Before>),
+        (value, said): (Option<Decimal>, &Said),
+        by: PrincipalId,
+    ) -> Result<()> {
+        if value.is_none() && said.feedback.is_none() && said.files.is_empty() {
+            if let Some(before) = before {
+                self.keep_files_in(&mut *conn, (OF_GRADE, before.id), &[], by)
+                    .await?;
+                sqlx::query(sql(format!("delete from {} where id = $1", self.table("grade"))))
+                    .bind(before.id)
+                    .execute(&mut *conn)
+                    .await
+                    .map_err(kampus_db::classify)?;
+            }
+            return Ok(());
+        }
+        let grade = before.map_or_else(Uuid::now_v7, |before| before.id);
+        sqlx::query(sql(format!(
+            "insert into {t} (id, submission_id, value, feedback, graded_by, graded_at)
+             values ($1, $2, $3, $4, $5, greatest($6, (select s.handed_in_at from {s} s where s.id = $2)))
+             on conflict (submission_id) do update set value = excluded.value, feedback = excluded.feedback,
+                 graded_by = excluded.graded_by, graded_at = excluded.graded_at, version = {t}.version + 1",
+            t = self.table("grade"),
+            s = self.table("submission")
+        )))
+        .bind(grade)
+        .bind(submission)
+        .bind(value)
+        .bind(said.feedback.as_deref())
+        .bind(by.as_uuid())
+        .bind(SystemClock.now().as_offset_date_time())
+        .execute(&mut *conn)
+        .await
+        .map_err(kampus_db::classify)?;
+        self.keep_files_in(conn, (OF_GRADE, grade), &said.files, by)
+            .await
+            .map(drop)
+    }
+
+    /// Grades the work of several people at once, each with a grade by itself: what was said of their work stays as it is.
+    /// One that cannot be kept stops no other, and each tells what became of it; one that is already there changes nothing,
+    /// so the same ones may be sent again. Needs `activity_assignment.grade`.
+    ///
+    /// # Errors
+    ///
+    /// Those of opening it; `permission_denied`; and `validation` (`activity_assignment.too_many`) for more than
+    /// [`MAX_AT_ONCE`].
+    pub async fn grade_several(
+        &self,
+        actor: &Actor,
+        id: ModuleId,
+        given: &[Quick],
+        services: &ServiceContext,
+    ) -> Result<Vec<Outcome>> {
+        if given.len() > MAX_AT_ONCE {
+            return Err(Error::validation(
+                "activity_assignment.too_many",
+                vec![FieldError::new("grades", "max")],
+            )
+            .with_param("max", MAX_AT_ONCE.to_string()));
+        }
+        let opened = self.activities.opened(actor, id, NAME, services).await?;
+        let by = author(actor)?;
+        let people: Vec<Uuid> = given.iter().map(|given| given.key).collect();
+        let gradable = self.gradable(actor, &opened, &people).await?;
+        let max = rules::of(&opened.module.settings).max_grade;
+        let mut kept = Vec::with_capacity(given.len());
+        for given in given {
+            let account = PrincipalId::from_uuid(given.key);
+            let outcome = if account == by {
+                Err(Refused::OwnWork)
+            } else if !gradable.contains(&given.key) {
+                Err(Refused::Unknown)
+            } else {
+                match Giving::value(given.work_version, given.value, max) {
+                    Err(_) => Err(Refused::OutOfRange),
+                    Ok(giving) => {
+                        let done = self
+                            .keep_grade(&opened, (account, by), (giving, given.version))
+                            .await;
+                        match done {
+                            Ok(version) => Ok(version),
+                            Err(error) if error.kind() == ErrorKind::PreconditionFailed => {
+                                Err(Refused::Changed)
+                            }
+                            Err(error) if error.code() == "records.locked" => Err(Refused::Locked),
+                            Err(error) => return Err(error),
+                        }
+                    }
+                }
+            };
+            kept.push(Outcome {
+                key: given.key,
+                version: outcome.unwrap_or(given.version),
+                refused: outcome.err(),
+            });
+        }
+        Ok(kept)
+    }
+
+    /// Those, among some people, whose work the actor grades in an assignment: they hand in there or have something, and
+    /// are among those the actor may look at.
+    pub(super) async fn gradable(
+        &self,
+        actor: &Actor,
+        opened: &Opened,
+        people: &[Uuid],
+    ) -> Result<BTreeSet<Uuid>> {
+        let scope = opened.module.scope;
+        self.access.require(actor, GRADE, scope).await?;
+        self.access.require_while_frozen(actor, GRADE, scope).await?;
+        let seen = self
+            .activities
+            .reviewed_among(actor, GRADE, opened.course, &[&opened.module])
+            .await?
+            .pop();
+        let there = self.courses.participants_of(opened.course).await?;
+        let hands = self.access.holding_among(&there, SUBMIT, scope).await?;
+        let mut all: BTreeSet<Uuid> = hands.iter().map(PrincipalId::as_uuid).collect();
+        all.extend(self.placed(opened.module.id).await?.iter().map(|p| p.account));
+        Ok(people
+            .iter()
+            .copied()
+            .filter(|person| {
+                all.contains(person)
+                    && seen
+                        .as_ref()
+                        .is_some_and(|seen| seen.people.as_ref().is_none_or(|people| people.contains(person)))
+            })
+            .collect())
     }
 
     /// Gives work back to its author, who may go on with it and hand it in again, although the last moment to hand in
@@ -308,7 +493,7 @@ impl Assignments {
     /// The grade of a piece of work before it changes.
     async fn before_in(&self, conn: &mut PgConnection, submission: Uuid) -> Result<Option<Before>> {
         let row = sqlx::query(sql(format!(
-            "select id, value, version from {} where submission_id = $1",
+            "select id, value, feedback, version from {} where submission_id = $1",
             self.table("grade")
         )))
         .bind(submission)
@@ -318,6 +503,7 @@ impl Assignments {
         Ok(row.map(|row| Before {
             id: row.get("id"),
             value: number(&row, "value"),
+            feedback: row.get("feedback"),
             version: row.get("version"),
         }))
     }

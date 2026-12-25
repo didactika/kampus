@@ -75,6 +75,7 @@ kampus-server = { path = "../../../server" }
 tempfile.workspace = true
 tokio.workspace = true
 tower.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

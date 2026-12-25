@@ -769,7 +769,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The people of an assignment with where the work of each stands, by name (query `search`, `group`, `standing`, `limit`, `after`) */
+        /** The people of an assignment with where the work of each stands, by name or, with `order=handed_in`, by when they handed in (query `search`, `group`, `standing`, `order`, `limit`, `after`) */
         get: operations["get_activity_assignment_assignments_id_submissions"];
         put?: never;
         post?: never;
@@ -803,7 +803,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`) */
+        /** What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`, `order`) */
         get: operations["get_activity_assignment_assignments_id_submissions_work_around"];
         put?: never;
         post?: never;
@@ -841,6 +841,58 @@ export type paths = {
         put?: never;
         /** Give work back to its author, who may go on with it and hand it in again */
         post: operations["post_activity_assignment_assignments_id_submissions_work_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/submissions/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The work of the people of the list, all of them, in a ZIP file with a folder for each (query `search`, `group`, `standing`, `order`) */
+        get: operations["get_activity_assignment_assignments_id_submissions_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/submissions/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade the work of several people at once, each with a grade by itself; what was said of their work stays, one that cannot be kept stops no other, and each tells what became of it */
+        post: operations["post_activity_assignment_assignments_id_submissions_grades"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity_assignment/assignments/{id}/submissions/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people of the list, all of them, with their grades in a CSV file (query `search`, `group`, `standing`, `order` and, for spreadsheets that write `7,5`, `decimals=comma`) */
+        get: operations["get_activity_assignment_assignments_id_submissions_sheet"];
+        put?: never;
+        /** What a sheet of grades would change, by its columns `id` and `grade`; nothing changes until those grades are given */
+        post: operations["post_activity_assignment_assignments_id_submissions_sheet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6039,6 +6091,30 @@ export type components = {
             /** @description What it asks for. */
             rules: components["schemas"]["ActivityAssignmentRules"];
         };
+        /** @description What a line of a sheet of grades would change. */
+        ActivityAssignmentChange: {
+            /** @description The one of the sheet. */
+            after: string;
+            /** @description The grade there is. */
+            before: string | null;
+            /**
+             * Format: uuid
+             * @description What the work is asked for by.
+             */
+            key: string;
+            /** @description The name of its author. */
+            name: string;
+            /**
+             * Format: int32
+             * @description The version of the grade; 0 before there is one.
+             */
+            version: number;
+            /**
+             * Format: int32
+             * @description The version of the work.
+             */
+            work_version: number;
+        };
         /** @description Why a person cannot change their work now. */
         ActivityAssignmentClosed: "not_open" | "ended" | "handed_in" | "graded";
         /** @description How the people of an assignment stand, for whoever looks at their work. */
@@ -6157,6 +6233,21 @@ export type components = {
             /** @description The name of its author. */
             name: string;
         };
+        /** @description What became of the grade of a person, of several given at once. */
+        ActivityAssignmentOutcome: {
+            /**
+             * Format: uuid
+             * @description What their work is asked for by.
+             */
+            key: string;
+            /** @description Why it was not kept; none when it was. */
+            refused: components["schemas"]["ActivityAssignmentRefused"] | null;
+            /**
+             * Format: int32
+             * @description The version of the grade now, to change it again; the one that was sent when it was not kept.
+             */
+            version: number;
+        };
         /** @description Somebody, by the name they show. */
         ActivityAssignmentPerson: {
             /**
@@ -6167,6 +6258,34 @@ export type components = {
             /** @description The name they show. */
             name: string;
         };
+        /** @description What a sheet of grades would change, before anything does. */
+        ActivityAssignmentPreview: {
+            /** @description The grades it would change, in the order of the sheet. */
+            changes: components["schemas"]["ActivityAssignmentChange"][];
+            /** @description The lines something is wrong with. */
+            problems: components["schemas"]["ActivityAssignmentProblem"][];
+            /**
+             * Format: int64
+             * @description How many lines have the grade there is, or none.
+             */
+            same: number;
+        };
+        /** @description A line of a sheet of grades that changes nothing because something is wrong with it. */
+        ActivityAssignmentProblem: {
+            /**
+             * Format: uint
+             * @description Which line of the file it is, from 1.
+             */
+            line: number;
+            /** @description The name of its person, or what the sheet has instead. */
+            name: string;
+            /** @description What is wrong. */
+            what: components["schemas"]["ActivityAssignmentWrong"];
+            /** @description The grade as it was written. */
+            written: string;
+        };
+        /** @description Why the grade of a person was not kept, while those of others were. */
+        ActivityAssignmentRefused: "changed" | "own_work" | "unknown" | "out_of_range" | "locked";
         /** @description The work of a person, for whoever looks at it. */
         ActivityAssignmentReviewing: {
             /** @description Whether they take part in the course now. */
@@ -6287,6 +6406,11 @@ export type components = {
             /** @description Its grade, as it was given. */
             grade: string | null;
             /**
+             * Format: int32
+             * @description The version of the grade, to change it from the list; 0 before there is one.
+             */
+            grade_version: number;
+            /**
              * Format: date-time
              * @description When it was graded.
              */
@@ -6314,6 +6438,11 @@ export type components = {
              * @description How many words its text has; 0 for a draft.
              */
             words: number;
+            /**
+             * Format: int32
+             * @description The version of the work, to grade it from the list; 0 when there is nothing to read.
+             */
+            work_version: number;
         };
         /** @description A page of the people of an assignment. */
         ActivityAssignmentWorkers: {
@@ -6329,6 +6458,8 @@ export type components = {
              */
             total: number;
         };
+        /** @description What is wrong with a line of a sheet of grades. */
+        ActivityAssignmentWrong: "unknown" | "repeated" | "own_work" | "no_number" | "out_of_range";
         /** @description Whether a folder is sent whole in one file. */
         ActivityFolderArchive: "offered" | "off" | "too_large";
         /** @description A file or a folder inside. */
@@ -14202,7 +14333,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14233,7 +14364,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14265,7 +14396,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14297,7 +14428,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14358,7 +14489,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14408,7 +14539,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
+                };
+            };
+        };
+    };
+    get_activity_assignment_assignments_id_submissions_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
+                };
+            };
+        };
+    };
+    post_activity_assignment_assignments_id_submissions_grades: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The grades. */
+                    grades: {
+                        /**
+                         * Format: uuid
+                         * @description What their work is asked for by.
+                         */
+                        key: string;
+                        /** @description The grade; none to take it away and leave what was said. */
+                        value?: string | number | null;
+                        /**
+                         * Format: int32
+                         * @description The version of the grade it was changed from, as the list gives it.
+                         */
+                        version: number;
+                        /**
+                         * Format: int32
+                         * @description The version of the work, as the list gives it.
+                         */
+                        work_version: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentOutcome"][];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
+                };
+            };
+        };
+    };
+    get_activity_assignment_assignments_id_submissions_sheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
+                };
+            };
+        };
+    };
+    post_activity_assignment_assignments_id_submissions_sheet: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value; a request that changes something with a session cookie must carry it. */
+                "x-kampus": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The CSV file, as text. */
+                    sheet: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAssignmentPreview"];
+                };
+            };
+            /** @description A problem (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14468,7 +14761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };
@@ -14502,7 +14795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["ActivityAssignmentProblem"];
                 };
             };
         };

@@ -36,12 +36,14 @@
 //! asks activities for the course module as the person sees it, so what hides, closes or moves the dates of an activity
 //! holds here too, and every change of a piece of work goes one after another.
 
+mod archive;
 mod files;
 mod grade;
 pub(crate) mod life;
 mod personal;
 mod review;
 pub mod rules;
+mod sheet;
 mod store;
 pub(crate) mod summary;
 mod work;
@@ -64,8 +66,9 @@ use kampus_users::Users;
 use crate::module::NAME;
 use crate::permissions::{SUBMISSIONS_VIEW, SUBMIT};
 
-pub use grade::Grading;
+pub use grade::{Grading, Quick};
 pub use review::Listing;
+pub use sheet::{Decimals, Sheet};
 pub use work::Saved;
 
 /// The most characters of a text, with its format.
@@ -76,6 +79,9 @@ pub const MAX_FEEDBACK: usize = 100_000;
 
 /// The most characters of what is said when work is given back.
 pub const MAX_NOTE: usize = 2_000;
+
+/// The most people graded at once.
+pub const MAX_AT_ONCE: usize = 100;
 
 /// The most files given back with a grade.
 pub const MAX_FEEDBACK_FILES: usize = 20;

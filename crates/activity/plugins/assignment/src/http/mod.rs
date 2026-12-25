@@ -36,20 +36,25 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
-use axum::http::HeaderMap;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{HeaderMap, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use kampus_common::{Error, PageRequest, Result};
 use kampus_courses::GroupId;
+use kampus_files::support::headers;
 use kampus_identity::http::Caller;
 use kampus_module::http::{ApiResult, Body, id, if_match};
 use kampus_module::{Operation, ServiceContext};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::service::{Grading, Listing, Saved};
-use crate::{Around, Assignment, Assignments, Reviewing, Standing, Workers};
+use crate::service::{Decimals, Grading, Listing, Quick, Saved};
+use crate::{Around, Assignment, Assignments, Order, Outcome, Preview, Reviewing, Standing, Workers};
+
+/// The most bytes of a sheet of grades, which has room for some tens of thousands of people.
+const MAX_SHEET: usize = 8 * 1024 * 1024;
 
 /// The operations of this plugin, in the order the contract lists them.
 pub const OPERATIONS: &[&[Operation]] = &[&[
@@ -71,9 +76,31 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
     .returns::<Assignment>(),
     Operation::get(
         "/assignments/{id}/submissions",
-        "The people of an assignment with where the work of each stands, by name (query `search`, `group`, `standing`, `limit`, `after`)",
+        "The people of an assignment with where the work of each stands, by name or, with `order=handed_in`, by when they handed in (query `search`, `group`, `standing`, `order`, `limit`, `after`)",
     )
     .returns::<Workers>(),
+    Operation::post(
+        "/assignments/{id}/submissions/grades",
+        "Grade the work of several people at once, each with a grade by itself; what was said of their work stays, one that cannot be kept stops no other, and each tells what became of it",
+    )
+    .body::<Several>()
+    .returns::<Vec<Outcome>>(),
+    Operation::get(
+        "/assignments/{id}/submissions/sheet",
+        "The people of the list, all of them, with their grades in a CSV file (query `search`, `group`, `standing`, `order` and, for spreadsheets that write `7,5`, `decimals=comma`)",
+    )
+    .returns_media("text/csv"),
+    Operation::post(
+        "/assignments/{id}/submissions/sheet",
+        "What a sheet of grades would change, by its columns `id` and `grade`; nothing changes until those grades are given",
+    )
+    .body::<Sent>()
+    .returns::<Preview>(),
+    Operation::get(
+        "/assignments/{id}/submissions/archive",
+        "The work of the people of the list, all of them, in a ZIP file with a folder for each (query `search`, `group`, `standing`, `order`)",
+    )
+    .returns_media("application/zip"),
     Operation::get(
         "/assignments/{id}/submissions/{work}",
         "The work of a person with its grade and what happened to it; a draft they may still change is not shown",
@@ -81,7 +108,7 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
     .returns::<Reviewing>(),
     Operation::get(
         "/assignments/{id}/submissions/{work}/around",
-        "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`)",
+        "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`, `order`)",
     )
     .returns::<Around>(),
     Operation::put(
@@ -109,6 +136,31 @@ pub struct Returned {
     pub note: Option<String>,
 }
 
+/// The grades of several people.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Several {
+    /// The grades.
+    #[schemars(length(max = 100))]
+    pub grades: Vec<Quick>,
+}
+
+/// A sheet of grades as it was sent.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Sent {
+    /// The CSV file, as text.
+    pub sheet: String,
+}
+
+/// How the numbers of a sheet are asked for.
+#[derive(Debug, Deserialize)]
+struct SheetQuery {
+    /// How its numbers are written.
+    #[serde(default)]
+    decimals: Decimals,
+}
+
 /// A page of the people of an assignment.
 #[derive(Debug, Deserialize)]
 struct SubmissionsQuery {
@@ -118,6 +170,9 @@ struct SubmissionsQuery {
     group: Option<GroupId>,
     /// Where their work stands.
     standing: Option<Standing>,
+    /// Their order.
+    #[serde(default)]
+    order: Order,
     /// Where the page starts, from the one before.
     after: Option<String>,
     /// How many people at most.
@@ -131,6 +186,7 @@ impl SubmissionsQuery {
             search: self.search,
             group: self.group,
             standing: self.standing,
+            order: self.order,
         }
     }
 }
@@ -163,6 +219,12 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/assignments/{id}/work", put(save))
         .route("/assignments/{id}/work/take-back", post(take_back))
         .route("/assignments/{id}/submissions", get(submissions))
+        .route("/assignments/{id}/submissions/grades", post(grade_several))
+        .route(
+            "/assignments/{id}/submissions/sheet",
+            get(sheet).post(preview).layer(DefaultBodyLimit::max(MAX_SHEET)),
+        )
+        .route("/assignments/{id}/submissions/archive", get(archive))
         .route("/assignments/{id}/submissions/{work}", get(submission))
         .route("/assignments/{id}/submissions/{work}/around", get(around))
         .route("/assignments/{id}/submissions/{work}/grade", put(grade))
@@ -237,6 +299,85 @@ async fn submissions(
         )
         .await?;
     Ok(Json(found))
+}
+
+/// Grades the work of several people.
+async fn grade_several(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+    Body(several): Body<Several>,
+) -> ApiResult<Json<Vec<Outcome>>> {
+    let kept = shared
+        .assignments()?
+        .grade_several(&caller.actor, id(&module)?, &several.grades, &shared.context)
+        .await?;
+    Ok(Json(kept))
+}
+
+/// The people of an assignment with their grades, in a sheet.
+async fn sheet(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+    Query(query): Query<SubmissionsQuery>,
+    Query(SheetQuery { decimals }): Query<SheetQuery>,
+) -> ApiResult<impl IntoResponse> {
+    let sheet = shared
+        .assignments()?
+        .sheet(
+            &caller.actor,
+            id(&module)?,
+            (&query.into_listing(), decimals),
+            &shared.context,
+        )
+        .await?;
+    Ok((file("text/csv; charset=utf-8", &sheet.name), sheet.text))
+}
+
+/// What a sheet of grades would change.
+async fn preview(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+    Body(sent): Body<Sent>,
+) -> ApiResult<Json<Preview>> {
+    let preview = shared
+        .assignments()?
+        .preview(&caller.actor, id(&module)?, &sent.sheet, &shared.context)
+        .await?;
+    Ok(Json(preview))
+}
+
+/// The work of the people of an assignment, sent as it is made.
+async fn archive(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path(module): Path<String>,
+    Query(query): Query<SubmissionsQuery>,
+) -> ApiResult<impl IntoResponse> {
+    let download = shared
+        .assignments()?
+        .archive(
+            &caller.actor,
+            id(&module)?,
+            &query.into_listing(),
+            &shared.context,
+        )
+        .await?;
+    Ok((
+        file("application/zip", &download.name),
+        axum::body::Body::from_stream(download.content),
+    ))
+}
+
+/// The headers of a file to be kept with a name.
+fn file(media_type: &str, name: &str) -> [(header::HeaderName, String); 3] {
+    [
+        (header::CONTENT_TYPE, media_type.to_owned()),
+        (header::CONTENT_DISPOSITION, headers::attachment(name)),
+        (header::CACHE_CONTROL, "private, no-store".to_owned()),
+    ]
 }
 
 /// The work of a person.
