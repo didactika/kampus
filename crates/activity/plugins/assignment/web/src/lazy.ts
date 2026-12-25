@@ -23,7 +23,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Kampus.
 // If not, see <https://www.gnu.org/licenses/>.
 //
-// @package   web
+// @package   kampus-activity-assignment
 // @copyright 2026 Didactika
 // @author    Hector Arrechea <hectorlazaroarrechea@gmail.com>
 // @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -32,16 +32,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-import { type ComponentType, lazy } from "react";
+"use client";
 
-/**
- * A client component whose code comes when it is shown. The pages of every activity share what the build knows of all its
- * types, so a plugin exports its client components this way and the page of another type loads none. The server still
- * draws it, with what is around it.
- */
-export function later<Props extends object>(load: () => Promise<ComponentType<Props>>): (props: Props) => React.JSX.Element {
-  const Part = lazy(async () => ({ default: await load() })) as unknown as ComponentType<Props>;
-  return function Later(props) {
-    return <Part {...props} />;
-  };
-}
+/** The parts of an assignment that work in the browser, whose code comes only to the page that shows them. */
+
+import dynamic from "next/dynamic";
+
+/** `<GivenGrade />`, with its own props. */
+export const GivenGrade = dynamic(() => import("./GivenGrade").then((module) => module.GivenGrade));
+
+/** `<HowTheyStand />`, with its own props. */
+export const HowTheyStand = dynamic(() => import("./HowTheyStand").then((module) => module.HowTheyStand));
+
+/** `<MyWork />`, with its own props. */
+export const MyWork = dynamic(() => import("./MyWork").then((module) => module.MyWork));
+
+/** `<Review />`, with its own props. */
+export const Review = dynamic(() => import("./Review").then((module) => module.Review));
+
+/** `<Submissions />`, with its own props. */
+export const Submissions = dynamic(() => import("./Submissions").then((module) => module.Submissions));
+
+/** `<WhereYouStand />`, with its own props. */
+export const WhereYouStand = dynamic(() => import("./WhereYouStand").then((module) => module.WhereYouStand));

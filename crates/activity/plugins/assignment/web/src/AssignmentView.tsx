@@ -45,7 +45,7 @@ import { activityHref, type ActivityProps, Content, currentAccount, optional, se
 import { TABLE_SIZE } from "@kampus/web/host/lists";
 
 import { type Assignment, type Dates, EVERYBODY, submissionsAddress, submissionsHref, type Workers } from "./assignment";
-import { GivenGrade, HowTheyStand, MyWork, WhereYouStand } from "./parts";
+import { GivenGrade, HowTheyStand, MyWork, WhereYouStand } from "./lazy";
 
 /** Reads the assignment as the person finds it. */
 export async function AssignmentView({ course, module, settings }: ActivityProps) {
