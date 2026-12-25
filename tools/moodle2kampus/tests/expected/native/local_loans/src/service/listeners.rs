@@ -24,6 +24,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// Whoever leaves a course gives back what they borrowed there.
     ///
+    /// A draft of `local_loans\observer::enrolment_deleted` (line 27 of `classes/observer.php`): read one against the
+    /// other before it is used.
+    ///
     /// # Errors
     ///
     /// `internal` for an event without what it should carry.

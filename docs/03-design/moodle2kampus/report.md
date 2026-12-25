@@ -32,7 +32,7 @@ It starts with what somebody who decides about the plugin and does not program h
 | What is left | The hours of each kind of work, the files in each state |
 | To do, to check, left out | The notes of the translators and of the writer, each with its file and its line |
 | What the platform did for it | What the plugin uses that asks for a decision, what the converter does not know first |
-| Functions | Each function that has a place in the plugin: written, begun or to write, and why it stops |
+| Functions | Each function that has a place in the plugin: written, begun or to write, and why it stops. It says that the written ones are to be read too |
 | Files | Each file of the plugin, its state, what it became and what to know |
 
 A file is **to write** (nothing does what it did), **partly converted** (there is a thing to do about it), **to check**, **converted** or **not needed**.

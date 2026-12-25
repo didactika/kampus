@@ -38,7 +38,7 @@
 use std::fmt::Write as _;
 
 use super::markdown::hours;
-use super::{Brief, Progress, Report};
+use super::{Brief, Progress, Report, WRITTEN};
 use crate::model::{LogicState, Note};
 
 /// The styles of the page.
@@ -281,7 +281,7 @@ fn functions(out: &mut String, report: &Report) -> std::fmt::Result {
     }
     writeln!(
         out,
-        "<details>\n<summary><h2>Functions</h2> <span class=\"count\">{}</span></summary>",
+        "<details>\n<summary><h2>Functions</h2> <span class=\"count\">{}</span></summary>\n<p>{WRITTEN}</p>",
         report.functions.len()
     )?;
     table(out, &["It was", "Where", "It is", "State"], |out| {

@@ -1,0 +1,15 @@
+activity_assignment
+activity_folder
+activity_label
+activity_link
+outline_sections
+widget_catalogue
+widget_course_content
+widget_course_grades
+widget_course_progress
+widget_course_summary
+widget_my_courses
+widget_notifications
+widget_text
+widget_upcoming
+widget_welcome

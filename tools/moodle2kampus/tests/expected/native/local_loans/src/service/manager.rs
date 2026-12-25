@@ -27,6 +27,9 @@ use crate::{Loans, sql};
 impl Loans {
     /// Something a course lends.
     ///
+    /// A draft of `local_loans\manager::get_item` (line 37 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` (`local_loans.item_missing`) when it is not there.
@@ -45,6 +48,9 @@ impl Loans {
 
     /// The things a course lends, by name.
     ///
+    /// A draft of `local_loans\manager::get_items` (line 48 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -62,6 +68,9 @@ impl Loans {
 
     /// Adds something a course lends.
     ///
+    /// A draft of `local_loans\manager::add_item` (line 62 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `not_found` for an unknown course; `permission_denied` without the permission `manage`; `unauthenticated` for
@@ -76,13 +85,18 @@ impl Loans {
     ) -> Result<Uuid> {
         let context = self.course_scope(course_id).await?;
         self.require(actor, crate::permissions::MANAGE, context).await?;
-        let item_modified_by = person(actor)?;
+        let item_usermodified = person(actor)?;
+        let item_timecreated = self.now();
+        let item_timemodified = self.now();
         let item_id = Uuid::now_v7();
-        sqlx::query(sql(format!("insert into {} (id, course_id, code, name, quantity, modified_by, created_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $8)", self.table("item")))).bind(item_id).bind(course_id).bind(code).bind(name).bind(quantity).bind(Some(item_modified_by)).bind(self.now().as_offset_date_time()).bind(self.now().as_offset_date_time()).execute(self.db.pool()).await.map_err(kampus_db::classify)?;
+        sqlx::query(sql(format!("insert into {} (id, course_id, code, name, quantity, modified_by, created_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $8)", self.table("item")))).bind(item_id).bind(course_id).bind(code).bind(name).bind(quantity).bind(Some(item_usermodified)).bind(item_timecreated.as_offset_date_time()).bind(item_timemodified.as_offset_date_time()).execute(self.db.pool()).await.map_err(kampus_db::classify)?;
         Ok(item_id)
     }
 
     /// Whether somebody still has something.
+    ///
+    /// A draft of `local_loans\manager::has_loan` (line 84 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -101,6 +115,9 @@ impl Loans {
 
     /// How many loans something has had.
     ///
+    /// A draft of `local_loans\manager::count_loans` (line 95 of `classes/manager.php`): read one against the other
+    /// before it is used.
+    ///
     /// # Errors
     ///
     /// `unavailable` when the database fails.
@@ -116,6 +133,9 @@ impl Loans {
     }
 
     /// Notes that something came back.
+    ///
+    /// A draft of `local_loans\manager::take_back` (line 105 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -134,6 +154,9 @@ impl Loans {
     }
 
     /// Stops lending something, and forgets its loans.
+    ///
+    /// A draft of `local_loans\manager::delete_item` (line 115 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -158,6 +181,9 @@ impl Loans {
     }
 
     /// Whether whoever asks may lend the things of a course.
+    ///
+    /// A draft of `local_loans\manager::can_manage` (line 127 of `classes/manager.php`): read one against the other
+    /// before it is used.
     ///
     /// # Errors
     ///
@@ -187,6 +213,9 @@ impl Loans {
     }
 
     /// The state of a loan at a moment.
+    ///
+    /// A draft of `local_loans\manager::state` (line 148 of `classes/manager.php`): read one against the other before
+    /// it is used.
     #[must_use]
     pub fn state(returned_at: Option<Timestamp>, due_at: Timestamp, now: Timestamp) -> String {
         if returned_at.is_some() {

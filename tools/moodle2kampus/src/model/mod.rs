@@ -49,7 +49,7 @@ use serde::Serialize;
 pub use note::{Item, Note, NoteState};
 pub use operation::{Field, Operation, Shape, Verb};
 pub use piece::{Caller, Logic, LogicState, Piece, Taken};
-pub use schema::{Column, ColumnDefault, ColumnKind, Origin, Reference, Step, Table};
+pub use schema::{Column, ColumnDefault, ColumnKind, Emptied, Origin, Reference, Step, Table};
 pub use view::{Element, View};
 
 /// Who a converted plugin is.

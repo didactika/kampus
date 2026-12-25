@@ -83,6 +83,7 @@ impl Activities {
         let people = self.found(&ask, &users).await?;
         let after = ask.page.after().map(Cursor::instant).transpose()?;
         let limit = usize::try_from(ask.page.limit()).unwrap_or(usize::MAX);
+        // The bound of the page is the earlier of the last day and the cursor, since the index is entered by it.
         let mut rows = sqlx::query(sql(format!(
             "select id, account_id, course_module_id, first_at, last_at, times from {}
              where course_id = $1 and (course_module_id is null or course_module_id = any($2))
@@ -90,7 +91,8 @@ impl Activities {
                and ($4::uuid is null or course_module_id = $4)
                and last_at >= coalesce($5::date::timestamp at time zone $7, '-infinity')
                and last_at < coalesce(($6::date + 1)::timestamp at time zone $7, 'infinity')
-               and (last_at, id) < (coalesce($8::timestamptz, 'infinity'), coalesce($9::uuid, $1))
+               and (last_at, id) < (least($8::timestamptz, coalesce(($6::date + 1)::timestamp at time zone $7, 'infinity')),
+                   coalesce($9::uuid, $1))
              order by last_at desc, id desc limit $10",
             self.table("visit")
         )))

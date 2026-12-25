@@ -39,8 +39,9 @@ use std::collections::BTreeSet;
 
 use roxmltree::{Document, Node};
 
+use super::flags::Flags;
 use crate::failure::{Failure, Result};
-use crate::model::{Column, ColumnDefault, ColumnKind, Note, Origin, Reference, Table, name};
+use crate::model::{Column, ColumnDefault, ColumnKind, Emptied, Note, Origin, Reference, Table, name};
 
 /// The file of the tables.
 pub(super) const FILE: &str = "db/install.xml";
@@ -210,6 +211,8 @@ pub(super) struct Translator<'s> {
     pub(super) sources: &'s [Source],
     /// The prefixes a table of the plugin has and does not need, the longest first.
     pub(super) prefixes: Vec<String>,
+    /// Which columns say yes or no.
+    pub(super) flags: &'s Flags,
     /// What there is to know.
     pub(super) notes: Vec<Note>,
 }
@@ -383,6 +386,7 @@ impl Translator<'_> {
             default: None,
             reference: None,
             origin: Origin::Same,
+            emptied: emptied(field),
         };
         match field.kind.as_str() {
             "int" | "integer" if length >= 10 && name::is_instant(&field.name) => {
@@ -396,7 +400,9 @@ impl Translator<'_> {
                     self.notes.push(Note::check(FILE, field.line, "These were 0 when there was no instant, and are empty now: compare them as such.").of(format!("{}.{}", source.name, field.name)));
                 }
             }
-            "int" | "integer" if length == 1 => {
+            "int" | "integer"
+                if length == 1 && self.flags.says(&field.name) && matches!(whole, None | Some(0 | 1)) =>
+            {
                 column.kind = ColumnKind::Boolean;
                 column.origin = Origin::Flag;
                 column.default = whole.map(|d| ColumnDefault::Bool(d != 0));
@@ -405,6 +411,9 @@ impl Translator<'_> {
             "int" | "integer" => {
                 column.kind = ColumnKind::Integer { big: length >= 10 };
                 column.default = whole.map(ColumnDefault::Int);
+                if length == 1 {
+                    self.notes.push(Note::check(FILE, field.line, "These have one digit and are numbers still, because the code of the plugin does not show that they only say yes or no; make them a boolean if they do.").of(format!("{}.{}", source.name, field.name)));
+                }
                 plain(&mut column.name);
             }
             "char" => {
@@ -492,6 +501,7 @@ impl Translator<'_> {
             default: None,
             reference: None,
             origin: Origin::Row,
+            emptied: emptied(field),
         };
         let Some(target) = target else {
             if !looks {
@@ -548,6 +558,15 @@ impl Translator<'_> {
     }
 }
 
+/// What a field has when it has no value: nothing when the database takes it so, zero when that is its default.
+fn emptied(field: &Field) -> Emptied {
+    match (field.required, field.default.as_deref().map(str::trim)) {
+        (true, Some("0")) => Emptied::Zero,
+        (false, None | Some("")) => Emptied::Null,
+        _ => Emptied::Either,
+    }
+}
+
 /// A column of identifiers.
 fn identifier(called: &str) -> Column {
     Column {
@@ -559,6 +578,7 @@ fn identifier(called: &str) -> Column {
         default: None,
         reference: None,
         origin: Origin::Row,
+        emptied: Emptied::Null,
     }
 }
 

@@ -89,31 +89,26 @@ impl Progress {
             .activities
             .type_declaration(&module.type_code)
             .and_then(|declared| declared.taking_part);
-        let (roster, took_part): (Roster, HashMap<Uuid, Timestamp>) = if let Some(told) = told {
-            let roster = Roster {
+        let roster = told.map_or(
+            Roster {
+                review: VISITS_VIEW,
+                take_part: TRACKED,
+            },
+            |told| Roster {
                 review: told.review,
                 take_part: told.take_part,
-            };
+            },
+        );
+        let expected = roster.expected(&opened, ask.services).await?;
+        let took_part: HashMap<Uuid, Timestamp> = if let Some(told) = told {
             let ask = TakingPartAsk {
                 module: id.as_uuid(),
                 services: ask.services,
             };
-            (roster, (told.read)(ask).await?)
+            (told.read)(ask).await?
         } else {
-            let roster = Roster {
-                review: VISITS_VIEW,
-                take_part: TRACKED,
-            };
-            let openers = self.activities.openers(id, None).await?;
-            let people: Vec<PrincipalId> = openers.keys().copied().map(PrincipalId::from_uuid).collect();
-            let followed = self
-                .access
-                .holding_among(&people, TRACKED, opened.module.scope)
-                .await?;
-            let openers = openers
-                .into_iter()
-                .filter(|(person, _)| followed.contains(&PrincipalId::from_uuid(*person)));
-            (roster, openers.collect())
+            let people: Vec<Uuid> = expected.people.iter().map(PrincipalId::as_uuid).collect();
+            self.activities.openers(id, &people).await?
         };
         let did: Vec<Uuid> = took_part.keys().copied().collect();
         let asked = Asked {
@@ -122,7 +117,14 @@ impl Progress {
             took_part: ask.choices.show.as_deref().map(|show| show == TOOK_PART),
         };
         let found = roster
-            .page(&actor, (&opened, &did), &asked, ask.page, ask.services)
+            .page_of(
+                &expected,
+                &actor,
+                (&opened, &did),
+                (&asked, None),
+                ask.page,
+                ask.services,
+            )
             .await?;
         // Who opened it is only for whoever may see the visits of others.
         let visits = self
@@ -132,7 +134,7 @@ impl Progress {
             .allowed;
         let listed: Vec<Uuid> = found.people.iter().map(|p| p.account.as_uuid()).collect();
         let openers = if visits {
-            self.activities.openers(id, Some(&listed)).await?
+            self.activities.openers(id, &listed).await?
         } else {
             HashMap::new()
         };

@@ -110,7 +110,7 @@ pub struct Logic {
     /// Why it stops there, as a sentence without its full stop.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub why: String,
-    /// What the plugin did from there on, told in words.
+    /// What the plugin did from there on, told in words; what one written whole leaves out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub left: Vec<String>,
 }
