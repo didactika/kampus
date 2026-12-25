@@ -101,6 +101,7 @@ const WORDS: &[(&str, &str)] = &[
     ("{channel}", "mail"),
     ("{locale}", "en"),
     ("{at}", "2027-01-10T10:00:00Z"),
+    ("reports/{code}", "users.absent"),
     ("{provider}", "0193a000-0000-7000-8000-000000000001"),
 ];
 
