@@ -51,7 +51,13 @@ fn names(list: &Value) -> Vec<&str> {
 }
 
 /// A learner of a course with a name.
-async fn named(site: &Site, admin: &str, course: &str, email: &str, name: &str) -> (String, String) {
+pub(crate) async fn named(
+    site: &Site,
+    admin: &str,
+    course: &str,
+    email: &str,
+    name: &str,
+) -> (String, String) {
     let (account, session) = site.learner(admin, email).await;
     let read = site
         .call(Method::GET, "/api/v1/users/me/profile", Some(&session), &[], None)

@@ -35,3 +35,4 @@
 //! What enrolment declares for the campus to configure and for people to receive.
 
 pub mod notifications;
+pub mod reports;

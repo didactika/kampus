@@ -471,4 +471,16 @@ alter table {schema}.\"sign_in_attempt\" add constraint \"sign_in_attempt_outcom
             reason: "what the sign-ins and the open sessions already know",
         },
     ],
+}, Step {
+    sequence: 7,
+    name: "the people of a campus by how long they have been away",
+    revert: &[Change::Postgres {
+        sql: "drop index {schema}.\"account_away_idx\";",
+        reason: "the neutral schema has no index of an expression",
+    }],
+    action: None,
+    changes: &[Change::Postgres {
+        sql: "create index \"account_away_idx\" on {schema}.\"account\" (\"campus_id\", coalesce(\"last_seen_at\", \"created_at\"), \"id\") where \"kind\" = 'person' and \"status\" = 'active';",
+        reason: "the neutral schema has no index of an expression",
+    }],
 }];

@@ -202,7 +202,7 @@ fn every_module_that_keeps_the_id_of_an_account_declares_its_personal_data() {
 }
 
 /// The folder of a module, or of a plugin inside the crate of its type.
-fn folder(name: &str) -> std::path::PathBuf {
+pub(crate) fn folder(name: &str) -> std::path::PathBuf {
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     match name.split_once('_') {
         Some((kind, plugin)) if crates.join(kind).join("plugins").is_dir() => {
@@ -213,7 +213,7 @@ fn folder(name: &str) -> std::path::PathBuf {
 }
 
 /// The languages a component is told in: every one of the platform, or English at least for a plugin of others.
-fn languages(module: &kampus_module::Module) -> &'static [&'static str] {
+pub(crate) fn languages(module: &kampus_module::Module) -> &'static [&'static str] {
     if kampus_server::wiring::registry::EXTERNAL.contains(&module.manifest.package) {
         &["en"]
     } else {

@@ -35,6 +35,7 @@
 //! Choosing for oneself: once, again, several at once, and only within its dates.
 
 use axum::http::StatusCode;
+use kampus_activity::TakingPartAsk;
 use serde_json::json;
 
 use super::support::site::site;
@@ -187,5 +188,31 @@ async fn an_option_somebody_chose_is_kept_and_one_nobody_chose_goes() {
     let found = read(&site, &module, &lea.session).await;
     assert_eq!(found["options"].as_array().unwrap().len(), 2);
     assert_eq!(found["mine"], json!([MONDAY]));
+    site.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_chose_took_part_and_whoever_took_it_back_did_not() {
+    let site = site().await;
+    let course = site.course("C9").await;
+    let people = learners(&site, &course, &["lea", "tom", "ana"]).await;
+    let module = choice(&site, &course, 0, json!({ "several": true })).await;
+    choose(&site, &module, &people[0].session, &[MONDAY, TUESDAY])
+        .await
+        .ok();
+    choose(&site, &module, &people[1].session, &[MONDAY]).await.ok();
+    choose(&site, &module, &people[1].session, &[]).await.ok();
+
+    let declared = kampus_activity_choice::MODULE.activity_types[0]
+        .taking_part
+        .unwrap();
+    let took_part = (declared.read)(TakingPartAsk {
+        module: module.parse().unwrap(),
+        services: &site.context,
+    })
+    .await
+    .unwrap();
+    let who: Vec<String> = took_part.keys().map(ToString::to_string).collect();
+    assert_eq!(who, [people[0].id.to_string()]);
     site.drop().await;
 }

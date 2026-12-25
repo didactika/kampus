@@ -47,6 +47,7 @@ pub mod named;
 pub mod reference;
 pub mod saved_search;
 pub mod section;
+pub mod storage;
 pub mod visibility;
 
 use kampus_common::{Error, ErrorKind, FieldError, Result};

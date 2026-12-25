@@ -56,6 +56,7 @@ pub const MODULE: Module = Module {
     course_modules: crate::service::lifecycle::HOOKS,
     privacy_handlers: crate::privacy::HANDLERS,
     condition_kinds: crate::settings::conditions::KINDS,
+    reports: crate::settings::reports::REPORTS,
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
     jobs: crate::jobs::JOBS,

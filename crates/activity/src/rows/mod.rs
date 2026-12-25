@@ -152,6 +152,20 @@ pub enum Holds {
     Campus,
 }
 
+/// The rows of a kept table that say their author took part in the course module: a type whose work is one of its tables
+/// answers with it who did, in [`TakingPartDeclaration`](kampus_module::TakingPartDeclaration).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TookPart {
+    /// The table.
+    pub table: &'static str,
+    /// The column with the author; a row without one is of nobody.
+    pub account: &'static str,
+    /// The column with when they did; a row without it is not done yet.
+    pub at: &'static str,
+    /// A column and the value its rows have, when not all of them count.
+    pub only: Option<(&'static str, &'static str)>,
+}
+
 /// The table with one row for each course module, made with it.
 #[derive(Debug, Clone, Copy)]
 pub struct Instance {
