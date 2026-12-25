@@ -33,8 +33,8 @@
 // ------------------------------------------------------------------------------
 
 //! Reports of Kampus: every module offers its own, declared with what it may be narrowed by and its columns, and here
-//! they are listed for whoever may read them, read a page at a time with the rights of whoever asks at that moment, and
-//! put in a file that is theirs for a week.
+//! they are listed for whoever may read them, read a page at a time with the rights of whoever asks at that moment, put
+//! in a file that is theirs for a week, and the people they tell of written to.
 
 pub mod db;
 pub mod http;

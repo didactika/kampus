@@ -44,6 +44,8 @@ use kampus_module::{
     ReportAsk, ReportChoices, ReportDeclaration, ReportFilter, ReportPage, ReportPlace, ServiceContext,
 };
 
+use kampus_notify::permissions::MESSAGE_MANY;
+
 use super::place::Place;
 use crate::permissions::EXPORT;
 use crate::{Offered, Report, Reports};
@@ -196,7 +198,13 @@ impl Reports {
             }
         }
         let exports = !reports.is_empty() && self.access.check(actor, EXPORT, scope).await?.allowed;
-        Ok(Offered { reports, exports })
+        let writes = reports.iter().any(|report| report.writes_to)
+            && self.access.check(actor, MESSAGE_MANY, scope).await?.allowed;
+        Ok(Offered {
+            reports,
+            exports,
+            writes,
+        })
     }
 
     /// A page of a report, as the actor may read it now.
