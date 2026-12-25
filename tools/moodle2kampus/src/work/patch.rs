@@ -38,10 +38,14 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
+use super::Line;
 use crate::failure::{Failure, Result};
 
 /// The folders an answer may change.
 const FOLDERS: [&str; 3] = ["src", "tests", "web"];
+
+/// The files an answer may add some lines to.
+pub(super) const DECLARED: [&str; 2] = ["Cargo.toml", "version.toml"];
 
 /// What the lines of an answer may not add: they leave the work undone or silence what checks it.
 const REFUSED: [&str; 8] = [
@@ -79,12 +83,48 @@ struct Hunk {
     added: Vec<String>,
 }
 
-/// The files that are left after an answer, from those there are; the text around the diff is left out.
+/// Why the changes of a file may not be made; nothing when they may.
+fn refusal(change: &Change, may_need: &[Line]) -> Option<String> {
+    let path = &change.path;
+    if DECLARED.contains(&path.as_str()) {
+        let takes = change
+            .hunks
+            .iter()
+            .any(|h| h.before.len() + h.added.len() != h.after.len());
+        let wrong = change.hunks.iter().flat_map(|h| &h.added).find(|added| {
+            let line = added.trim();
+            !line.is_empty()
+                && line != "[requires]"
+                && !may_need.iter().any(|l| l.file == *path && l.line == line)
+        });
+        return match wrong {
+            _ if takes || change.new => Some("an answer only adds lines to it".to_owned()),
+            Some(line) => Some(format!("`{}` is not one of the lines it may add", line.trim())),
+            None => None,
+        };
+    }
+    let inside = Path::new(path)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)));
+    if !inside || !FOLDERS.iter().any(|f| path.starts_with(&format!("{f}/"))) {
+        return Some("an answer only changes the files under src, tests and web".to_owned());
+    }
+    let mut added = change.hunks.iter().flat_map(|h| &h.added);
+    let found = added.find_map(|line| REFUSED.iter().find(|refused| line.contains(**refused)))?;
+    Some(format!("an answer may not add `{}`", found.trim()))
+}
+
+/// The files that are left after an answer, from those there are; the text around the diff is left out. To the packages
+/// and the version of the plugin it adds only lines of those it may need.
 ///
 /// # Errors
 ///
 /// When there is no diff, it leaves the folders of the code, takes a file away, or a change is not where it says.
-pub fn apply(files: &BTreeMap<String, String>, answer: &str) -> Result<BTreeMap<String, String>> {
+pub fn apply(
+    files: &BTreeMap<String, String>,
+    answer: &str,
+    may_need: &[Line],
+) -> Result<BTreeMap<String, String>> {
     let changes = read(answer)?;
     if changes.is_empty() {
         return Err(Failure::new("the answer has no unified diff"));
@@ -92,22 +132,8 @@ pub fn apply(files: &BTreeMap<String, String>, answer: &str) -> Result<BTreeMap<
     let mut now = files.clone();
     for change in changes {
         let path = &change.path;
-        let inside = Path::new(path)
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)));
-        if !inside || !FOLDERS.iter().any(|f| path.starts_with(&format!("{f}/"))) {
-            return Err(Failure::at(
-                path,
-                "an answer only changes the files under src, tests and web",
-            ));
-        }
-        for line in change.hunks.iter().flat_map(|h| &h.added) {
-            if let Some(found) = REFUSED.iter().find(|r| line.contains(**r)) {
-                return Err(Failure::at(
-                    path,
-                    format!("an answer may not add `{}`", found.trim()),
-                ));
-            }
+        if let Some(why) = refusal(&change, may_need) {
+            return Err(Failure::at(path, why));
         }
         let mut text = match (now.get(path), change.new) {
             (Some(_), true) => return Err(Failure::at(path, "the file is there already")),
@@ -147,6 +173,7 @@ fn read(answer: &str) -> Result<Vec<Change>> {
             continue;
         }
         if let (true, Some(change)) = (line.starts_with("@@"), changes.last_mut()) {
+            change.new |= line.starts_with("@@ -0,0 ");
             change.hunks.push(Hunk {
                 line: starts(line),
                 ..Hunk::default()

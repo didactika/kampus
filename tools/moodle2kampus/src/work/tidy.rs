@@ -31,7 +31,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
-//! What nothing needs any more once a function is finished: the helper of the functions that wait.
+//! What nothing needs any more once a function is finished: the helper of the functions that wait, and the files of the
+//! service whose functions all went.
 
 use std::collections::BTreeMap;
 
@@ -43,8 +44,24 @@ const SUPPORT: &str = "src/support/mod.rs";
 /// The helper, as a name.
 const WAITING: &str = "waiting";
 
-/// Takes the import of the helper out of the files that call it no more, and the helper itself after the last one.
+/// The folder of the functions.
+const SERVICE: &str = "src/service/";
+
+/// Takes the import of the helper out of the files that call it no more, and the helper itself after the last one; the
+/// files of the service that say nothing go too.
 pub(super) fn tidy(files: &mut BTreeMap<String, String>) {
+    let empty: Vec<String> = files
+        .iter()
+        .filter(|(path, text)| path.starts_with(SERVICE) && !path.ends_with("/mod.rs") && says_nothing(text))
+        .map(|(path, _)| path.clone())
+        .collect();
+    for path in empty {
+        files.remove(&path);
+        let name = path.trim_start_matches(SERVICE).trim_end_matches(".rs");
+        if let Some(parts) = files.get_mut(&format!("{SERVICE}mod.rs")) {
+            *parts = parts.replacen(&format!("\nmod {name};\n"), "\n", 1);
+        }
+    }
     let mut calls = false;
     for (path, text) in files.iter_mut().filter(|(path, _)| path.starts_with("src/")) {
         if path == SUPPORT {
@@ -61,6 +78,23 @@ pub(super) fn tidy(files: &mut BTreeMap<String, String>) {
     {
         *support = now;
     }
+}
+
+/// Whether a file has only its notice, its imports and an empty block of its service.
+fn says_nothing(text: &str) -> bool {
+    let code: String = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            let imports = line.starts_with("use ") && line.ends_with(';');
+            !imports && !line.starts_with("//")
+        })
+        .collect();
+    code.is_empty()
+        || code
+            .strip_prefix("impl ")
+            .and_then(|rest| rest.split_once('{'))
+            .is_some_and(|(_, inside)| inside == "}")
 }
 
 /// A file without the import of the helper; nothing when it has none.

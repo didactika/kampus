@@ -82,6 +82,8 @@ pub enum Outcome {
         /// The attempt that passed.
         attempt: usize,
     },
+    /// It is not there any more: nothing of it was left to do.
+    Gone,
     /// It waits for somebody still.
     Waiting {
         /// Why.
@@ -101,12 +103,15 @@ pub struct Finished(pub Vec<(String, Outcome)>);
 pub fn finish(task: &Task, tell: &mut dyn FnMut(&str)) -> Result<Finished> {
     let mut packages = packages(&task.work)?;
     packages.retain(|p| task.only.is_empty() || task.only.contains(&p.name()));
-    packages.sort_by_key(|p| (!p.function.begun, p.name()));
+    let packages = in_order(packages);
     let mut ended = Vec::new();
     let mut checked = false;
     for package in &packages {
         let name = package.name();
-        let outcome = if !waits(&read(&task.plugin)?, package)? {
+        let state = state(&read(&task.plugin)?, package)?;
+        let outcome = if state == State::Gone {
+            Outcome::Gone
+        } else if state == State::Whole {
             Outcome::Already
         } else if let Some(assistant) = &task.assistant {
             if !checked {
@@ -127,6 +132,20 @@ pub fn finish(task: &Task, tell: &mut dyn FnMut(&str)) -> Result<Finished> {
     Ok(Finished(ended))
 }
 
+/// The packages in the order they are finished: a function goes after those it calls, and those that are begun go before.
+fn in_order(mut packages: Vec<Package>) -> Vec<Package> {
+    packages.sort_by_key(|p| (!p.function.begun, p.name()));
+    let mut ordered: Vec<Package> = Vec::with_capacity(packages.len());
+    while !packages.is_empty() {
+        let is_left = |name: &String| packages.iter().any(|p| p.name() == *name);
+        let ready = packages
+            .iter()
+            .position(|p| !p.function.after.iter().any(is_left));
+        ordered.push(packages.remove(ready.unwrap_or_default()));
+    }
+    ordered
+}
+
 /// Tries a function until an answer passes or the attempts end.
 fn attempts(task: &Task, assistant: &str, package: &Package, tell: &mut dyn FnMut(&str)) -> Result<Outcome> {
     let name = package.name();
@@ -139,7 +158,7 @@ fn attempts(task: &Task, assistant: &str, package: &Package, tell: &mut dyn FnMu
         tell(&format!("{name}: attempt {attempt} of {}.", task.attempts));
         let before = read(&task.plugin)?;
         let asked = Asked {
-            package,
+            package: package.with_helpers_of(&before),
             present: before.get(&package.function.file).map_or("", String::as_str),
             attempt,
             refused: refused.as_ref(),
@@ -156,7 +175,10 @@ fn attempts(task: &Task, assistant: &str, package: &Package, tell: &mut dyn FnMu
             if beside.exists() {
                 std::fs::remove_file(&beside).map_err(|e| Failure::at(beside.display(), e))?;
             }
-            return Ok(Outcome::Now { attempt });
+            return Ok(match state(&read(&task.plugin)?, package)? {
+                State::Gone => Outcome::Gone,
+                _ => Outcome::Now { attempt },
+            });
         };
         write(&task.plugin, &before)?;
         let text = format!("{why}\n\n{}\n", ran.answer.trim_end());
@@ -180,11 +202,12 @@ fn tried(
     if !ran.well {
         return Ok(Some(format!("The assistant failed: {}", ran.told())));
     }
-    let mut after = match patch::apply(before, &ran.answer) {
+    let mut after = match patch::apply(before, &ran.answer, &package.may_need) {
         Ok(after) => after,
         Err(why) => return Ok(Some(format!("The answer cannot be put on the plugin: {why}"))),
     };
-    if waits(&after, package).unwrap_or(true) {
+    let state = state(&after, package).unwrap_or(State::Waits);
+    if state == State::Waits {
         return Ok(Some(format!(
             "`{}` is not there or calls `waiting` still.",
             package.function.name
@@ -194,7 +217,7 @@ fn tried(
     if let Some(lost) = had.difference(&has).next() {
         return Ok(Some(format!("The test `{lost}` is not there any more.")));
     }
-    if had.len() == has.len() {
+    if had.len() == has.len() && state != State::Gone {
         return Ok(Some("The answer adds no test.".to_owned()));
     }
     tidy::tidy(&mut after);
@@ -219,15 +242,36 @@ fn failure(task: &Task) -> Result<Option<String>> {
     Ok(None)
 }
 
-/// Whether the function of a package waits for somebody in some files.
-fn waits(files: &BTreeMap<String, String>, package: &Package) -> Result<bool> {
+/// How a function is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    /// It waits for somebody.
+    Waits,
+    /// It is written.
+    Whole,
+    /// It was taken out.
+    Gone,
+}
+
+/// How the function of a package is in some files.
+fn state(files: &BTreeMap<String, String>, package: &Package) -> Result<State> {
     let wanted = &package.function;
-    let text = files
-        .get(&wanted.file)
-        .ok_or_else(|| Failure::at(&wanted.file, "the plugin has no such file"))?;
-    let found = place::of(text, &wanted.name)
-        .ok_or_else(|| Failure::at(&wanted.file, format!("it has no function `{}`", wanted.name)))?;
-    Ok(text[found].contains("waiting("))
+    let Some(text) = files.get(&wanted.file) else {
+        return if package.may_go {
+            Ok(State::Gone)
+        } else {
+            Err(Failure::at(&wanted.file, "the plugin has no such file"))
+        };
+    };
+    match place::of(text, &wanted.name) {
+        Some(found) if text[found.clone()].contains("waiting(") => Ok(State::Waits),
+        Some(_) => Ok(State::Whole),
+        None if package.may_go => Ok(State::Gone),
+        None => Err(Failure::at(
+            &wanted.file,
+            format!("it has no function `{}`", wanted.name),
+        )),
+    }
 }
 
 /// The tests of some files: the path and the name of each one.
@@ -289,6 +333,11 @@ fn paths(folder: &Path) -> Result<Vec<PathBuf>> {
 /// The files of a plugin that an answer may change, by path; what is not a text stays out.
 fn read(plugin: &Path) -> Result<BTreeMap<String, String>> {
     let mut files = BTreeMap::new();
+    for name in patch::DECLARED {
+        if let Ok(text) = std::fs::read_to_string(plugin.join(name)) {
+            files.insert(name.to_owned(), text);
+        }
+    }
     for folder in FOLDERS.iter().map(|f| plugin.join(f)).filter(|f| f.is_dir()) {
         for path in paths(&folder)? {
             let bytes = std::fs::read(&path).map_err(|e| Failure::at(path.display(), e))?;

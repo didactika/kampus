@@ -95,7 +95,7 @@ pub fn convert(plugin: &Path, options: &Options) -> Result<Conversion> {
         &options.write.date,
     );
     let work = match options.write.form {
-        Form::Native => work::packages(&parsed, &analysis, &model, &written.plugin)?,
+        Form::Native => work::packages(&parsed, &analysis, &model, &written, &options.write.kampus)?,
         Form::Installable => Files::default(),
     };
     Ok(Conversion {

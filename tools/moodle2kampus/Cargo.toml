@@ -53,6 +53,9 @@ tree-sitter = "0.27.3"
 tree-sitter-php = "0.26.0"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
 kampus-plugin-host = { path = "../../crates/plugin-host" }
 tempfile.workspace = true
