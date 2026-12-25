@@ -1,8 +1,8 @@
 {
-  "calendar.entries.data": "Personal calendar entries",
-  "calendar.entry_created.event": "A calendar entry was created",
-  "calendar.entry_deleted.event": "A calendar entry was deleted",
-  "calendar.entry_updated.event": "A calendar entry changed",
+  "calendar.entries.data": "Personal calendar events",
+  "calendar.entry_created.event": "A calendar event was created",
+  "calendar.entry_deleted.event": "A calendar event was deleted",
+  "calendar.entry_updated.event": "A calendar event changed",
   "calendar.feed_created.event": "A calendar address was created",
   "calendar.feed_revoked.event": "A calendar address was revoked",
   "calendar.manage.permission": "Manage calendar events",

@@ -40,10 +40,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_activities::permissions::VISITS_VIEW;
 use kampus_activities::{ModuleId, Opened};
-use kampus_activity::people::{Asked, Roster};
+use kampus_activity::people::{Asked, Expected, Roster};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId};
-use kampus_module::{ReportAsk, ReportCell, ReportFuture, ReportPage, TakingPartAsk};
+use kampus_module::{ReportAsk, ReportCell, ReportFuture, ReportPage, TakingPartAsk, TakingPartDeclaration};
 use uuid::Uuid;
 
 use crate::permissions::TRACKED;
@@ -100,16 +100,7 @@ impl Progress {
             },
         );
         let expected = roster.expected(&opened, ask.services).await?;
-        let took_part: HashMap<Uuid, Timestamp> = if let Some(told) = told {
-            let ask = TakingPartAsk {
-                module: id.as_uuid(),
-                services: ask.services,
-            };
-            (told.read)(ask).await?
-        } else {
-            let people: Vec<Uuid> = expected.people.iter().map(PrincipalId::as_uuid).collect();
-            self.activities.openers(id, &people).await?
-        };
+        let took_part = self.who_did(told, id, &expected, &ask).await?;
         let did: Vec<Uuid> = took_part.keys().copied().collect();
         let asked = Asked {
             search: ask.choices.search.clone(),
@@ -156,7 +147,7 @@ impl Progress {
                 vec![
                     ReportCell::person(account, Some(&person.name)),
                     ReportCell::value(state),
-                    ReportCell::instant(took_part.get(&account).copied().filter(|_| told.is_some())),
+                    ReportCell::instant(took_part.get(&account).copied().flatten()),
                     match seen {
                         _ if !visits => ReportCell::Empty,
                         Some(at) => ReportCell::Instant { at },
@@ -170,6 +161,31 @@ impl Progress {
             next: found.next,
             total: Some(found.total),
         })
+    }
+
+    /// Who did what an activity is for, with when its type knows. Of a type that does not say, whoever opened it, looked
+    /// for in the whole course only to tell them from the others.
+    async fn who_did(
+        &self,
+        told: Option<TakingPartDeclaration>,
+        module: ModuleId,
+        expected: &Expected,
+        ask: &ReportAsk<'_>,
+    ) -> Result<HashMap<Uuid, Option<Timestamp>>> {
+        if let Some(told) = told {
+            let ask = TakingPartAsk {
+                module: module.as_uuid(),
+                services: ask.services,
+            };
+            let did = (told.read)(ask).await?;
+            return Ok(did.into_iter().map(|(person, at)| (person, Some(at))).collect());
+        }
+        if ask.choices.show.is_none() {
+            return Ok(HashMap::new());
+        }
+        let people: Vec<Uuid> = expected.people.iter().map(PrincipalId::as_uuid).collect();
+        let opened = self.activities.opened_by(module, &people).await?;
+        Ok(opened.into_iter().map(|person| (person, None)).collect())
     }
 
     /// Where everybody a course follows stands in it, by name.

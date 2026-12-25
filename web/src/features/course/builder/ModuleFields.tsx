@@ -105,7 +105,7 @@ export function GeneralFields({ form }: { readonly form: ModuleForm }) {
         <FormControlLabel control={<Switch checked={draft.shown} onChange={(event) => change({ shown: event.target.checked })} />} label={t("builder.module.shown")} />
         <FormControlLabel control={<Switch checked={draft.listed} onChange={(event) => change({ listed: event.target.checked })} />} label={t("builder.module.listed")} />
       </Stack>
-      {module && type ? <TypeSettings type={type} scope={module.scope} values={draft.settings} disabled={form.busy} onChange={(settings) => change({ settings })} /> : null}
+      {module && type ? <TypeSettings type={type} scope={module.scope} values={draft.settings} problems={form.problems} disabled={form.busy} onChange={(settings) => change({ settings })} /> : null}
       {module && type?.features.includes("files") ? <MaterialFile form={form} /> : null}
     </>
   );

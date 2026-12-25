@@ -1,8 +1,8 @@
 {
-  "calendar.entries.data": "Entradas propias del calendario",
-  "calendar.entry_created.event": "Se creó una entrada de calendario",
-  "calendar.entry_deleted.event": "Se eliminó una entrada de calendario",
-  "calendar.entry_updated.event": "Cambió una entrada de calendario",
+  "calendar.entries.data": "Eventos propios del calendario",
+  "calendar.entry_created.event": "Se creó un evento de calendario",
+  "calendar.entry_deleted.event": "Se eliminó un evento de calendario",
+  "calendar.entry_updated.event": "Cambió un evento de calendario",
   "calendar.feed_created.event": "Se creó una dirección de calendario",
   "calendar.feed_revoked.event": "Se revocó una dirección de calendario",
   "calendar.manage.permission": "Gestionar eventos del calendario",

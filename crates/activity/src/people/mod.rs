@@ -43,7 +43,7 @@ use kampus_activities::{Activities, Opened};
 use kampus_common::{Cursor, PageRequest, Result};
 use kampus_courses::{Courses, GroupId};
 use kampus_module::ServiceContext;
-use kampus_users::Users;
+use kampus_users::{Beside, Line, Users};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -95,11 +95,6 @@ pub struct Participants {
     pub took_part: i64,
 }
 
-/// A number of people as it is told.
-fn count(people: usize) -> i64 {
-    i64::try_from(people).unwrap_or(i64::MAX)
-}
-
 /// Who is expected to take part in an activity, whoever asks, found once for a list that needs it more than once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expected {
@@ -107,6 +102,21 @@ pub struct Expected {
     pub people: BTreeSet<PrincipalId>,
     /// Everybody who takes part in the course now, expected or not.
     there: BTreeSet<PrincipalId>,
+}
+
+/// Those asked for of an activity.
+struct Found {
+    /// The people asked for.
+    lines: Vec<Line>,
+    /// Who is expected to take part in the activity.
+    expected: BTreeSet<Uuid>,
+    /// Who did.
+    did: BTreeSet<Uuid>,
+}
+
+/// A number of people as it is told.
+fn count(people: usize) -> i64 {
+    i64::try_from(people).unwrap_or(i64::MAX)
 }
 
 impl Roster {
@@ -170,29 +180,9 @@ impl Roster {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<Participants> {
-        let seen = services
-            .service::<Activities>()?
-            .reviewed(actor, self.review, (opened.course, &opened.module), asked.group)
-            .await?
-            .map(|people| people.into_iter().collect::<BTreeSet<Uuid>>());
-        let is_seen = |person: &Uuid| seen.as_ref().is_none_or(|seen| seen.contains(person));
-        let expected: BTreeSet<Uuid> = all
-            .people
-            .iter()
-            .map(PrincipalId::as_uuid)
-            .filter(is_seen)
-            .collect();
-        let did: BTreeSet<Uuid> = took_part.iter().copied().filter(is_seen).collect();
-        let found: BTreeSet<Uuid> = match (among, asked.took_part) {
-            (Some(among), _) => among.iter().copied().filter(is_seen).collect(),
-            (None, Some(true)) => did.clone(),
-            (None, Some(false)) => expected.difference(&did).copied().collect(),
-            (None, None) => expected.union(&did).copied().collect(),
-        };
-        let lines: Vec<_> = found
-            .into_iter()
-            .map(|person| (person, PrincipalId::from_uuid(person)))
-            .collect();
+        let Found { lines, expected, did } = self
+            .found(all, actor, (opened, took_part), (asked, among), services)
+            .await?;
         let named = services
             .service::<Users>()?
             .page_by_name(&lines, asked.search.as_deref(), page)
@@ -216,6 +206,65 @@ impl Roster {
             expected: count(expected.len()),
             took_part: count(expected.intersection(&did).count()),
         })
+    }
+
+    /// Who comes before and after somebody among those [`Roster::page_among`] lists, for whoever goes through them one by
+    /// one: also when they are no longer among them, such as once their work was graded.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Roster::page`].
+    pub async fn beside(
+        &self,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, among): (&Asked, Option<&[Uuid]>),
+        who: PrincipalId,
+        services: &ServiceContext,
+    ) -> Result<Beside> {
+        let all = self.expected(opened, services).await?;
+        let found = self
+            .found(&all, actor, (opened, took_part), (asked, among), services)
+            .await?;
+        services
+            .service::<Users>()?
+            .beside_by_name(&found.lines, asked.search.as_deref(), (who.as_uuid(), who))
+            .await
+    }
+
+    /// Those asked for, before their names are read, and who is expected and did among those the actor may look at.
+    async fn found(
+        &self,
+        all: &Expected,
+        actor: &Actor,
+        (opened, took_part): (&Opened, &[Uuid]),
+        (asked, among): (&Asked, Option<&[Uuid]>),
+        services: &ServiceContext,
+    ) -> Result<Found> {
+        let seen = services
+            .service::<Activities>()?
+            .reviewed(actor, self.review, (opened.course, &opened.module), asked.group)
+            .await?
+            .map(|people| people.into_iter().collect::<BTreeSet<Uuid>>());
+        let is_seen = |person: &Uuid| seen.as_ref().is_none_or(|seen| seen.contains(person));
+        let expected: BTreeSet<Uuid> = all
+            .people
+            .iter()
+            .map(PrincipalId::as_uuid)
+            .filter(is_seen)
+            .collect();
+        let did: BTreeSet<Uuid> = took_part.iter().copied().filter(is_seen).collect();
+        let found: BTreeSet<Uuid> = match (among, asked.took_part) {
+            (Some(among), _) => among.iter().copied().filter(is_seen).collect(),
+            (None, Some(true)) => did.clone(),
+            (None, Some(false)) => expected.difference(&did).copied().collect(),
+            (None, None) => expected.union(&did).copied().collect(),
+        };
+        let lines = found
+            .into_iter()
+            .map(|person| (person, PrincipalId::from_uuid(person)))
+            .collect();
+        Ok(Found { lines, expected, did })
     }
 
     /// Everybody who is expected to take part in an activity and did not, whoever asks: for a job that reminds them.

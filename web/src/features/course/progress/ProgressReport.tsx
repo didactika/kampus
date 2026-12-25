@@ -56,7 +56,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, PillSelect, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
+import { Button, ListToolbar, PillSelect, Row, RowList, ScrollRegion, SelectField, StatusBadge, TextField, VisuallyHidden } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -65,7 +65,6 @@ import { type Served, usePagedRead } from "../../lists/usePagedRead";
 import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import { useSettled } from "../../shell/useRead";
 import { FOLLOWED, progressAddress } from "../reports";
 import { WhoSelect } from "../WhoSelect";
 import { describe, KIND_ICONS } from "./criteria";
@@ -93,7 +92,7 @@ export function ProgressReport({ course, people, standing, modules, names, decid
   const { t, day, calendarDay, number } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "progress.role_required": t("tracking.approve.role"), "403": t("tracking.denied") } });
   const [asked, ask] = useAddress(FOLLOWED);
-  const { page, reading, failure, again, pager } = usePagedRead(progressAddress(course, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(progressAddress(course, asked), people);
   const [deciding, setDeciding] = useState<{ readonly person: ProgressRow; readonly module: ModuleView; readonly state: StateCode } | null>(null);
   const [reason, setReason] = useState("");
   const [person, setPerson] = useState<string | null>(null);
@@ -101,24 +100,32 @@ export function ProgressReport({ course, people, standing, modules, names, decid
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("tracking.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <WhoSelect value={asked.who} onChange={(who) => ask({ who })} />
-        <PillSelect
-          label={t("tracking.filter")}
-          icon="task_alt"
-          value={asked.state}
-          onChange={(value) => ask({ state: value })}
-          options={[
-            { value: "all", label: t("tracking.filter.all") },
-            { value: "completed", label: t("tracking.filter.completed") },
-            { value: "in_progress", label: t("tracking.filter.in_progress") },
-          ]}
-        />
-        <Typography variant="body2" color="text.secondary" sx={{ pb: { sm: 1 } }}>
-          {t("tracking.summary", { n: standing.total, done: standing.completed, total: standing.total })}
-        </Typography>
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => q !== asked.q && ask({ q })}
+        searchLabel={t("tracking.search")}
+        filtersLabel={t("catalogue.filters")}
+        resetLabel={t("catalogue.reset")}
+        view={
+          <>
+            <WhoSelect value={asked.who} onChange={(who) => ask({ who })} />
+            <PillSelect
+              label={t("tracking.filter")}
+              icon="task_alt"
+              value={asked.state}
+              onChange={(value) => ask({ state: value })}
+              options={[
+                { value: "all", label: t("tracking.filter.all") },
+                { value: "completed", label: t("tracking.filter.completed") },
+                { value: "in_progress", label: t("tracking.filter.in_progress") },
+              ]}
+            />
+          </>
+        }
+      />
+      <Typography variant="body2" color="text.secondary">
+        {t("tracking.summary", { n: standing.total, done: standing.completed, total: standing.total })}
+      </Typography>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       <ScrollRegion framed tall label={t("tracking.report")} busy={reading}>
         <Table size="small" stickyHeader aria-label={t("tracking.report")}>

@@ -142,7 +142,7 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
         ActivitySetting {
             key: FILE_KINDS,
             kind: ValueKind::Text {
-                max: 300,
+                max: 200,
                 default: "",
             },
         },
@@ -172,6 +172,15 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
                 default: 0,
             },
         },
+    ],
+    more: &[
+        MAX_FILE_MB,
+        FILE_KINDS,
+        MAX_WORDS,
+        DRAFTS,
+        DECLARATION,
+        DECLARATION_TEXT,
+        PASS_GRADE,
     ],
     grades: &[GradeItemDeclaration {
         number: 0,
