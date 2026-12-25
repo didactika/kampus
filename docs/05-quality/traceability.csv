@@ -71,3 +71,4 @@ RF-052,UC-080,handInAssignment,docs/02-analysis/use-cases/handInAssignment,docs/
 RF-052,UC-081,gradeAssignment,docs/02-analysis/use-cases/gradeAssignment,docs/03-design/use-cases/gradeAssignment,crates/activity/plugins/assignment/src/service/grade.rs,crates/activity/plugins/assignment/tests
 RF-082,UC-100,readReport,docs/02-analysis/use-cases/readReport,docs/03-design/use-cases/readReport,crates/reports/src/service/read.rs,crates/reports/tests
 RF-083,UC-101,exportReport,docs/02-analysis/use-cases/exportReport,docs/03-design/use-cases/exportReport,crates/reports/src/service/export.rs,crates/reports/tests
+RF-084,UC-102,writeToReport,docs/02-analysis/use-cases/writeToReport,docs/03-design/use-cases/writeToReport,crates/reports/src/service/write.rs,crates/server/tests/integration/writing.rs
