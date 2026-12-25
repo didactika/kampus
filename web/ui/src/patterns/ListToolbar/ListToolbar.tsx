@@ -54,6 +54,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { useEarlyText } from "../../components/TextField/useEarlyText";
 
 /** The props of `ListToolbar`. */
 export interface ListToolbarProps {
@@ -106,10 +107,14 @@ export function ListToolbar(props: ListToolbarProps) {
     }, PAUSE);
   }
 
+  const field = useRef<HTMLInputElement>(null);
+  useEarlyText(field, text, (event) => typed(event.target.value));
+
   return (
     <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: { md: "center" }, mb: 3 }}>
       <Stack direction="row" spacing={1} sx={{ flex: 1, alignItems: "center", minInlineSize: 0 }}>
         <OutlinedInput
+          inputRef={field}
           value={text}
           onChange={(event) => typed(event.target.value)}
           placeholder={searchLabel}
