@@ -36,7 +36,8 @@
 
 /**
  * The people of an assignment by name, a page at a time, each with where their work stands, when they handed it in, what
- * it has and its grade: found by their name, their group or that point, and opened to be read and graded.
+ * it has and its grade: found by their name, their group or that point, and opened to be read and graded. Whoever grades
+ * writes grades in the list too, or in a sheet that goes out and comes back, and takes the work of all in one file.
  */
 
 import MuiLink from "@mui/material/Link";
@@ -47,13 +48,17 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TableSortLabel from "@mui/material/TableSortLabel";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
+import { useState } from "react";
 
 import { Button, PillSelect, ScrollRegion, StatusBadge, TextField } from "@kampus/ui";
-import { Failure, type Served, useAddress, useI18n, usePagedRead, useSettled } from "@kampus/web/host/client";
+import { Failure, ItemMenu, type Served, useAddress, useI18n, usePagedRead, useSettled, useViewing } from "@kampus/web/host/client";
 
-import { EVERYBODY, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
+import { EVERYBODY, ofListAddress, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
+import { SheetDialog } from "./SheetDialog";
+import { useQuickGrades } from "./useQuickGrades";
 
 /** The props of `Submissions`. */
 export interface SubmissionsProps {
@@ -61,6 +66,10 @@ export interface SubmissionsProps {
   readonly list: string;
   readonly module: string;
   readonly rules: Rules;
+  /** Whether they grade. */
+  readonly grades: boolean;
+  /** Who looks at it, who grades no work of their own. */
+  readonly own: string | null;
   /** The first page of the people the address asks for. */
   readonly people: Served<Workers>;
   /** The first work that waits for a grade, for whoever grades. */
@@ -69,12 +78,29 @@ export interface SubmissionsProps {
   readonly groups: readonly { readonly id: string; readonly name: string }[];
 }
 
-/** `<Submissions list={address} module={id} rules={rules} people={{ address, page }} first={key} groups={groups} />` */
-export function Submissions({ list, module, rules, people, first, groups }: SubmissionsProps) {
+/** Saves a file of the API; one that cannot be made leaves the page as it is. */
+function save(address: string) {
+  const link = Object.assign(document.createElement("a"), { href: `/api/v1${address}`, download: "" });
+  link.click();
+}
+
+/** `<Submissions list={address} module={id} rules={rules} grades own={account} people={{ address, page }} first={key} groups={groups} />` */
+export function Submissions({ list, module, rules, grades, own, people, first, groups }: SubmissionsProps) {
   const { t, date, number } = useI18n();
   const [asked, ask] = useAddress(EVERYBODY);
   const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, { ...asked, q: useSettled(asked.q) }), people);
   const { counts } = page;
+  const viewing = useViewing();
+  const max = rules.max_grade;
+  const quick = useQuickGrades(module, max ?? 0, page.items);
+  const [bringing, setBringing] = useState(false);
+  const grading = grades && Boolean(max) && !viewing;
+  const decimals = number(0.5).includes(",") ? "comma" : "point";
+  const sorted = (order: string, label: string) => (
+    <TableSortLabel active={asked.order === order} direction="asc" onClick={() => ask({ order })}>
+      {label}
+    </TableSortLabel>
+  );
   const contents = (one: Worker) => [one.words ? t("activity_assignment.words", { n: one.words }) : "", one.files ? t("activity_assignment.files.count", { n: one.files }) : ""].filter(Boolean).join(" · ");
   const wide = { display: { xs: "none", md: "table-cell" } } as const;
   return (
@@ -85,26 +111,41 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
         {groups.length ? (
           <PillSelect label={t("activity_assignment.group")} icon="group" value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
         ) : null}
+      </Stack>
+      <Stack direction="row" useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+        <Typography variant="body2" color="text.secondary">
+          {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
+        </Typography>
         <Box sx={{ flex: 1 }} />
+        {grading && !quick.open ? (
+          <Button variant="outlined" icon="edit_note" onClick={quick.begin}>
+            {t("activity_assignment.quick")}
+          </Button>
+        ) : null}
         {first ? (
           <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
             {t("activity_assignment.grade.go")}
           </Button>
         ) : null}
+        <ItemMenu
+          label={t("activity_assignment.more")}
+          actions={[
+            counts.handed_in > 0 && { label: t("activity_assignment.archive"), icon: "folder_zip", onSelect: () => save(ofListAddress(module, "archive", asked)) },
+            { label: t("activity_assignment.sheet.out"), icon: "download", onSelect: () => save(ofListAddress(module, "sheet", asked, { decimals })) },
+            grading && { label: t("activity_assignment.sheet.in"), icon: "upload_file", onSelect: () => setBringing(true) },
+          ]}
+        />
       </Stack>
-      <Typography variant="body2" color="text.secondary">
-        {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
-      </Typography>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       <ScrollRegion framed label={t("activity_assignment.submissions")} busy={reading}>
         <Table size="small" aria-label={t("activity_assignment.submissions")}>
           <TableHead>
             <TableRow>
-              <TableCell>{t("activity_assignment.person")}</TableCell>
+              <TableCell>{sorted("name", t("activity_assignment.person"))}</TableCell>
               <TableCell>{t("activity_assignment.standing.column")}</TableCell>
-              <TableCell sx={wide}>{t("activity_assignment.date")}</TableCell>
+              <TableCell sx={wide}>{sorted("handed_in", t("activity_assignment.date"))}</TableCell>
               <TableCell sx={wide}>{t("activity_assignment.contents")}</TableCell>
-              {rules.max_grade ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
+              {max ? <TableCell align="right">{t("activity_assignment.grade")}</TableCell> : null}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -136,7 +177,7 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
                       {contents(one)}
                     </Typography>
                   </TableCell>
-                  {rules.max_grade ? <TableCell align="right">{one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(rules.max_grade) }) : ""}</TableCell> : null}
+                  {max ? <TableCell align="right">{quick.open && one.account !== own ? quick.field(one) : one.grade ? t("activity_assignment.grade.of", { value: number(one.grade), max: number(max) }) : ""}</TableCell> : null}
                 </TableRow>
               );
             })}
@@ -153,6 +194,8 @@ export function Submissions({ list, module, rules, people, first, groups }: Subm
         </Table>
       </ScrollRegion>
       {pager}
+      {max ? quick.bar : null}
+      {max && grading ? <SheetDialog module={module} max={max} open={bringing} onClose={() => setBringing(false)} /> : null}
     </Stack>
   );
 }
