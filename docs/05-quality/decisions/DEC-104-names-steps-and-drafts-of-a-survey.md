@@ -20,5 +20,5 @@ status: accepted
   - **The draft** is a row of its own, that only its person reads and that goes when the answers are sent.
   - **Reminders** are for everybody who is missing, once a day, and tell how many and not who. In an anonymous survey nobody reads the list of who answered.
   - **Questions to be used again** are templates of a course, a category or a campus, and files. There is no survey shared by several courses: each has its own, with its own answers.
-- Consequences: Whoever holds the database itself, with its logs, may still compare the moments of what is written in one transaction; the platform gives nobody that comparison. A teacher who wants to know who said what has to say so before asking.
+- Consequences: Whoever holds the database itself, with its logs, may still compare the moments of what is written in one transaction; the platform gives nobody that comparison. The progress of a course does tell when each person completed the survey, if answering completes it: somebody who read the results before and after one more response could guess whose it is. A survey where that matters is read once it closes. A teacher who wants to know who said what has to say so before asking.
 - Affected artifacts: `crates/activity/plugins/survey`, [survey](../../00-domain-model/survey.md), [data model](../../03-design/data-model/survey.md).
