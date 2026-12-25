@@ -50,6 +50,7 @@ use kampus_common::{Clock, ErrorKind, FixedClock, Timestamp};
 use kampus_db::{Database, Prefix, Upgrader};
 use sqlx::Row;
 
+mod reference;
 mod renewals;
 mod roles;
 
