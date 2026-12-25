@@ -48,7 +48,7 @@ export interface I18n extends Formats {
   readonly language: string;
   /** The languages installed on the site the client speaks: the only ones offered to choose or to write in. */
   readonly languages: readonly string[];
-  /** The time zone moments are told and written in: the one of the profile of the person, or the one of their device. */
+  /** The time zone moments are told and written in: the one of the profile of the person, the one of the campus, or the one of their device. */
   readonly timeZone: string;
   /** Its messages. */
   readonly t: Translate;
@@ -83,7 +83,7 @@ const never = () => () => undefined;
 export interface I18nProviderProps {
   readonly language: string;
   readonly languages: readonly string[];
-  /** The time zone of the profile of the person, when they chose one. */
+  /** The time zone the person chose in their profile, or the one of the campus, when either chose one. */
   readonly timeZone: string | null;
   /** The words the campus, or the course of the page, uses in place of those of the texts. */
   readonly words: Words;

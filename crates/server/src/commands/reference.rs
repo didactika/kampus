@@ -55,6 +55,7 @@ fn accepts(kind: ValueKind) -> Value {
         ValueKind::RichText { max } => json!({ "type": "rich_text", "max": max, "default": "" }),
         ValueKind::Plugin { of, default } => json!({ "type": "plugin", "of": of, "default": default }),
         ValueKind::Instant => json!({ "type": "instant", "default": "" }),
+        ValueKind::TimeZone { default } => json!({ "type": "time_zone", "default": default }),
         ValueKind::Decimal { min, max, default } => {
             json!({ "type": "decimal", "min": min, "max": max, "default": default })
         }

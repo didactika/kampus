@@ -7,7 +7,7 @@ sourceOfTruth: model
 
 # Activities: course modules, access conditions, exceptions
 
-Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md#modules)). Every activity and material is a **course module** placed in a section; its behaviour comes from an **activity type** plugin that fulfils one typed contract. Access is restricted by **access conditions**, and dates, attempts and time limits can be changed per person or group by **exceptions** (RF-054). Requirements RF-050 to RF-054; decisions DEC-044 to DEC-047 and DEC-094.
+Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md#modules)). Every activity and material is a **course module** placed in a section; its behaviour comes from an **activity type** plugin that fulfils one typed contract. Access is restricted by **access conditions**, and dates, attempts and time limits can be changed per person or group by **exceptions** (RF-054). Requirements RF-050 to RF-054; decisions DEC-044 to DEC-047, DEC-094 and DEC-121.
 
 ![Activities domain model](./activities.svg)
 
@@ -24,6 +24,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Rows of a type | 3 | A list a type keeps in one setting, such as the options of a choice: each row has an identifier that never changes and the fields its type declares | setting, row identifier, fields |
 | Text with files | 3 | Text a teacher writes in any type, with pictures, media and files inside, named by their identifier and owned by the course module | setting, files |
 | Export | 3 | What a course module keeps, taken out in a neutral form with a version for each part, to be brought into another course or campus | contract version, parts, files, identities |
+| Visit | 2 | That a person opened a course or one of its activities on a day of the campus: the first time, the last and how many | person, course, course module, day, first, last, times |
 | Recycle bin item | 3 | A deleted course module or section kept until the bin expires, with its state | entity, deleted by, deleted at, state, error |
 
 ## Business rules
@@ -57,6 +58,10 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | RN-241 | A row of a setting keeps its identifier when its text or its place changes, so what people chose stays tied to it; one without identifier receives it when it is saved, and two rows never share one. |
 | RN-242 | The list of the activities of a course tells of each what applies to the person (dates and limits), where they stand and, to whoever looks at the work of others, how many handed something in and how many wait to be graded, counting only people whose work they may see. |
 | RN-243 | The rules that complete an activity are those its type supports: being opened and by hand for any with a page, handing in for those that take work, being graded and passing for those that give grades; others are neither offered nor accepted. |
+| RN-320 | **Visits**: a person who takes part in a course or runs it leaves a visit when they open it, and another when they open one of its activities: one for each place and day, with the first time, the last and how many. A guest leaves none, nor does whoever sees the campus as another role, and an account that is imported has not come in. Opened again within a minute it is the same visit. Reading a page never waits for its visit to be written, nor fails with it. |
+| RN-321 | The day of a visit is the one of the time zone of the campus (RN-325), whatever the zone of the person who came in or of the one who reads it. |
+| RN-322 | Whoever has `activities.visits.view` in a course sees when others were in it; in separate groups, without `courses.groups.access_all`, only those of their own groups. Visits are counted since the version that brought them: of whoever has none, the campus says that nothing is recorded since that day, and never that they did not come in. |
+| RN-323 | Each campus keeps visits as long as it says (`activities.visit_retention_days`, a year from the start; with 0 they are not removed for their age), and a daily job removes the older ones. The last time a person was in a course stays while they take part in it; once they do not, it goes too when it is older than that. Deleting an account deletes all its visits. |
 
 ## Main flows
 
@@ -72,6 +77,8 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 - **Course module:** created → shown / hidden / scheduled → moved, copied or started again → deleted to the bin → restored, or purged when the bin item expires (or failed, then retried).
 - **Exception:** created → changed → removed (or removed with its group).
 
+- **Visit:** left when a place is first opened in a day → brought up to date while it is opened again that day → removed after the time the campus keeps it, or with the account.
+
 ## Customisation (DEC-008)
 
 | What | Where |
@@ -79,6 +86,7 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Default settings of each activity type | Campus, category, course, section |
 | Which activity types are enabled | Campus, category |
 | Bin retention | Campus |
+| How long visits are kept | Platform, campus |
 | Names of activity types | Terminology layer |
 
 ## Contracts
@@ -86,10 +94,10 @@ Module `kampus-activities` (level 4, [architecture](../03-design/architecture.md
 | Kind | Items |
 | --- | --- |
 | Activity contract (plugins) | `ActivityTypeDeclaration` of `kampus-module` (DEC-094), and its WIT form for installable plugins (DEC-003): work at each moment of the life of a course module, features, settings, grade items, what it tells in the list of the course, UI module |
-| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `readable_by`, `overview`, `export_module`, `export_people`, `import_module`, `import_people`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception` |
+| Service API | `add`, `update`, `move`, `copy`, `delete`, `restore`, `reset_module`, `opened`, `readable_by`, `overview`, `export_module`, `export_people`, `import_module`, `import_people`, `available_to`, `conditions`, `set_conditions`, `effective_values`, `set_exception`, `remove_exception`, `visit_course`, `visited`, `last_visits`, `visits_since`, `purge_visits` |
 | Events | `activities.module_created`, `activities.module_updated`, `activities.module_moved`, `activities.module_reset`, `activities.module_deleted`, `activities.module_restored`, `activities.module_purged`, `activities.conditions_changed`, `activities.exception_changed` |
 | API | [activities.openapi.yaml](../03-design/api/activities.openapi.yaml) |
-| Permissions | `activities.module.add`, `activities.module.update`, `activities.module.delete`, `activities.module.view_hidden`, `activities.conditions.manage`, `activities.conditions.ignore`, `activities.exception.manage` |
+| Permissions | `activities.module.add`, `activities.module.update`, `activities.module.delete`, `activities.module.view_hidden`, `activities.conditions.manage`, `activities.conditions.ignore`, `activities.exception.manage`, `activities.visits.view` |
 | Data | [activities data model](../03-design/data-model/activities.md) |
 
 ## Open questions

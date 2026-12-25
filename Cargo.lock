@@ -2287,6 +2287,7 @@ dependencies = [
 name = "kampus-activities"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "bytes",
  "kampus-access",
@@ -2837,6 +2838,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "jiff 1.1.1",
  "kampus-common",
  "kampus-db",
  "rust_decimal",
@@ -3046,6 +3048,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

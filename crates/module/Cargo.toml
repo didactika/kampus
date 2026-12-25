@@ -50,6 +50,7 @@ async-trait.workspace = true
 kampus-common.workspace = true
 kampus-db.workspace = true
 axum.workspace = true
+jiff.workspace = true
 rust_decimal.workspace = true
 schemars.workspace = true
 serde.workspace = true

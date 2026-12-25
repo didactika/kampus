@@ -1,4 +1,5 @@
 {
+  "activities.about": "How long it is kept who opened each {courses.course} and {activities.activity}.",
   "activities.activity.term": "Activity",
   "activities.activity.term.many": "activities",
   "activities.activity.term.one": "activity",
@@ -11,6 +12,7 @@
   "activities.exception_changed.event": "An exception of {activities.activity:a} was given, changed or removed",
   "activities.exceptions.data": "Dates, time and attempts agreed for some {activities.activity:many}, and why",
   "activities.file.type": "File",
+  "activities.group.visits": "Visits",
   "activities.material.term": "Material",
   "activities.material.term.many": "materials",
   "activities.material.term.one": "material",
@@ -25,7 +27,12 @@
   "activities.name": "{Activities.activity:many}",
   "activities.page.type": "Page",
   "activities.purge.job": "Empty the recycle bin of what has been there long enough",
+  "activities.purge_visits.job": "Delete the visits kept long enough",
   "activities.setting.file.display": "How it is offered",
   "activities.setting.file.display.hint": "Pictures, sounds, videos and PDF documents may be shown in the page. The others are always downloaded.",
-  "activities.setting.page.content": "Content"
+  "activities.setting.page.content": "Content",
+  "activities.setting.visit_retention_days": "Keep visits for",
+  "activities.setting.visit_retention_days.hint": "Who opened each {courses.course} and {activities.activity}, and when. After this time it is deleted; only the last visit of whoever still takes part in the {courses.course} stays. With 0, visits are kept until the account is deleted.",
+  "activities.visits.data": "When each {courses.course} and {activities.activity} was opened",
+  "activities.visits.view.permission": "See when others visit {courses.course:a} and its {activities.activity:many}"
 }

@@ -56,6 +56,7 @@ Modules `kampus-identity` (level 1: accounts, credentials, external identities, 
 | RN-037 | A system group lives in a campus or a category scope; its members are added by hand, by a rule over profile fields, or by a sync, and each membership records its origin; a rule or a sync only removes the memberships it created. It is deleted with its memberships, never while an enrolment method or a page template takes its people from it. |
 | RN-038 | Bulk operations (upload, suspend, delete) validate every row first, report per row, and are jobs (DEC-016); they apply the same rules as single operations. |
 | RN-039 | Service accounts have no password and no second factor; they authenticate only with API tokens and appear as such in every log. |
+| RN-324 | When an account was last in the campus is kept with it, from any of its sessions, and is written every five minutes at most, so it may be that much behind. A failure to write it stops no request. An account that is imported or invited has never been in. |
 
 ## Main flows
 

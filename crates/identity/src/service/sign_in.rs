@@ -266,7 +266,7 @@ impl Identity {
             .create_session_in(&mut tx, account.id, account.campus, mfa_level, client, policy)
             .await?;
         sqlx::query(sql(format!(
-            "update {} set last_sign_in_at = $2 where id = $1",
+            "update {} set last_sign_in_at = $2, last_seen_at = $2 where id = $1",
             self.table("account")
         )))
         .bind(account.id.as_uuid())
