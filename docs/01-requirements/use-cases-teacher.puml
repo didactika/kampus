@@ -92,7 +92,7 @@ A_Teacher --> UC_manageFolder
 A_Teacher --> UC_reviewChoice
 A_Teacher --> UC_writeSurvey
 A_Teacher --> UC_reviewSurvey
-A_Teacher --> UC_gradeAssignment
 A_Teacher --> UC_keepForumInOrder
+A_Teacher --> UC_gradeAssignment
 
 @enduml

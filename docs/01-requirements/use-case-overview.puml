@@ -232,11 +232,11 @@ A_Teacher --> UC_reviewChoice
 A_Student --> UC_answerSurvey
 A_Teacher --> UC_writeSurvey
 A_Teacher --> UC_reviewSurvey
-A_Student --> UC_handInAssignment
-A_Teacher --> UC_gradeAssignment
 A_Student --> UC_readForum
 A_Student --> UC_startDiscussion
 A_Student --> UC_answerDiscussion
 A_Teacher --> UC_keepForumInOrder
+A_Student --> UC_handInAssignment
+A_Teacher --> UC_gradeAssignment
 
 @enduml
