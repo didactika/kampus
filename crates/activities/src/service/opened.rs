@@ -170,16 +170,18 @@ impl Activities {
     }
 
     /// Whose doings an actor looks at in a whole course with a permission: everyone's as none, or in separate groups,
-    /// without `courses.groups.access_all`, those of the members of their own groups.
+    /// without `courses.groups.access_all`, those of the members of their own groups. With a group, only its members.
     ///
     /// # Errors
     ///
-    /// `not_found` for a course the actor does not enter, `permission_denied` without the permission.
+    /// `not_found` for a course the actor does not enter, `permission_denied` without the permission or for a group whose
+    /// members they may not look at.
     pub async fn looked_at(
         &self,
         actor: &Actor,
         permission: &str,
         course: CourseId,
+        group: Option<GroupId>,
     ) -> Result<Option<Vec<uuid::Uuid>>> {
         let scope = self.courses.course(course).await?.scope;
         if !self.courses.enters(actor, scope).await? {
@@ -187,9 +189,10 @@ impl Activities {
         }
         self.access.require(actor, permission, scope).await?;
         if self.apart_among(actor, &[scope]).await?.is_empty() {
-            return Ok(None);
+            return self.only_group(actor, course, None, group).await;
         }
-        self.group_companions(actor, course).await.map(Some)
+        let people = self.group_companions(actor, course).await?;
+        self.only_group(actor, course, Some(people), group).await
     }
 
     /// Whose work an actor looks at in one course module, as [`Activities::reviewed_among`] answers for many: the
@@ -212,13 +215,24 @@ impl Activities {
             .await?
             .pop()
             .ok_or_else(denied)?;
+        self.only_group(actor, course, found.people, group).await
+    }
+
+    /// The people an actor looks at, or with a group its members, when they may look at it.
+    async fn only_group(
+        &self,
+        actor: &Actor,
+        course: CourseId,
+        people: Option<Vec<uuid::Uuid>>,
+        group: Option<GroupId>,
+    ) -> Result<Option<Vec<uuid::Uuid>>> {
         let Some(group) = group else {
-            return Ok(found.people);
+            return Ok(people);
         };
         let of_course = self.courses.group(group).await?.course == course;
         let mine = match principal(actor) {
             _ if !of_course => false,
-            _ if found.people.is_none() => true,
+            _ if people.is_none() => true,
             Some(account) => self
                 .courses
                 .groups_of(course, PrincipalId::from_uuid(account))

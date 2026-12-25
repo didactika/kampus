@@ -37,6 +37,7 @@
 pub mod conditions;
 pub mod customise;
 pub mod files;
+pub mod reports;
 pub mod types;
 pub mod visits;
 
