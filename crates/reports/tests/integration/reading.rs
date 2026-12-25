@@ -47,8 +47,13 @@ impl World {
     /// The codes of the reports offered to somebody in the course, or in the campus.
     async fn codes(&self, actor: &Actor, course: bool) -> Vec<&'static str> {
         let scope = if course { self.course.scope } else { self.campus };
-        let offered = self.reports.offered(actor, scope).await.unwrap();
-        offered.reports.iter().map(|report| report.code).collect()
+        match self.reports.offered(actor, scope).await {
+            Ok(offered) => offered.reports.iter().map(|report| report.code).collect(),
+            Err(error) => {
+                assert_eq!(error.kind(), ErrorKind::PermissionDenied, "they read none");
+                Vec::new()
+            }
+        }
     }
 
     /// Why some choices of the books lent are refused.
@@ -91,8 +96,6 @@ async fn the_reports_of_a_place_are_offered_to_whoever_may_read_them_there() {
         (lent.columns.len(), lent.filters.len(), lent.writes_to),
         (7, 4, true)
     );
-    let nothing = w.reports.offered(&w.learner, w.course.scope).await.unwrap();
-    assert!(!nothing.exports);
 
     let stranger = kampus_access::PrincipalId::generate();
     w.access.create_principal(stranger, w.campus).await.unwrap();

@@ -19,7 +19,7 @@ Analysis: [README](../../../02-analysis/use-cases/exportReport/README.md)
 
 | Design element | Kind | Code target |
 | --- | --- | --- |
-| `Reports::request_export`, `run_exports`, `expire_exports` | service | `crates/reports/src/service/export.rs` |
+| `Reports::request_export`, `run_exports`, `expire_exports` | service | `crates/reports/src/service/export.rs`, `crates/reports/src/service/remove.rs` |
 | The lines of the file | service | `crates/reports/src/service/csv.rs` |
 | `reports.export`, `reports.export_expire` | jobs | `crates/reports/src/jobs/mod.rs` |
 | File area `reports.export` | declaration | `crates/reports/src/settings/files.rs` |

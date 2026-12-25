@@ -19,7 +19,7 @@ Design: [README](../../../03-design/use-cases/exportReport/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| `Reports::request_export`, `run_exports`, `expire_exports` | service | `crates/reports/src/service/export.rs` | yes |
+| `Reports::request_export`, `run_exports`, `expire_exports` | service | `crates/reports/src/service/export.rs`, `crates/reports/src/service/remove.rs` | yes |
 | The lines of the file | service | `crates/reports/src/service/csv.rs` | yes |
 | `reports.export`, `reports.export_expire` | jobs | `crates/reports/src/jobs/mod.rs` | yes |
 | File area `reports.export` | declaration | `crates/reports/src/settings/files.rs` | yes |
@@ -32,5 +32,6 @@ Design: [README](../../../03-design/use-cases/exportReport/README.md)
 | Every row with its titles, and nothing a spreadsheet would run | RN-330 | `crates/reports/tests/integration/files.rs` | passing |
 | The rights of when it is written, and one that fails stops no other | RN-330, A2 | `crates/reports/tests/integration/files.rs` | passing |
 | Read only by whoever asked | RN-330 | `crates/reports/tests/integration/files.rs` | passing |
+| A file that cannot go stays with what was asked | RN-330 | `crates/reports/tests/integration/files.rs` | passing |
 | Five at most, and a week | A1, A4 | `crates/reports/tests/integration/files.rs` | passing |
 | A report of a course through the server | main | `crates/server/tests/integration/course_reports.rs` | passing |

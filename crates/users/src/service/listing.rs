@@ -189,15 +189,15 @@ impl Users {
     ///
     /// `unavailable` when the database fails.
     pub async fn beside_by_name(&self, lines: &[Line], search: Option<&str>, who: Line) -> Result<Beside> {
-        let listed: Vec<uuid::Uuid> = lines.iter().map(|(key, _)| *key).collect();
+        let is_listed = lines.iter().any(|(key, _)| *key == who.0);
         let mut lines = lines.to_vec();
-        if !listed.contains(&who.0) {
+        if !is_listed {
             lines.push(who);
         }
         let named = self.listed(&lines).await?;
         let row = sqlx::query(sql(format!(
             "with {all},
-             found as materialized (select * from named where folded like all ($6::text[]) and key = any($7)),
+             found as materialized (select * from named where folded like all ($6::text[]) and ($7 or key <> $8)),
              here as (select folded, key from named where key = $8)
              select t.total, t.earlier, t.listed, p.key as previous, p.name as previous_name, n.key as next, n.name as next_name
              from (
@@ -221,7 +221,7 @@ impl Users {
         .bind(&named.spare_names)
         .bind(&named.spare_folded)
         .bind(patterns(search))
-        .bind(&listed)
+        .bind(is_listed)
         .bind(who.0)
         .fetch_one(self.db.pool())
         .await

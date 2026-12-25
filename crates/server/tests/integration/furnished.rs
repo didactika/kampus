@@ -239,6 +239,20 @@ pub(crate) async fn furnished(site: &Site, admin: &str) -> BTreeMap<&'static str
     .execute(site.db.pool())
     .await
     .unwrap();
+    let reports = site.db.prefix().schema("reports");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "insert into {reports}.\"export\" (id, scope_id, report, requested_by, choices, state)
+         values (gen_random_uuid(), '{campus}', 'users.absent', '{account}', '{{}}', 'completed');
+         with sent as (
+             insert into {reports}.\"schedule\" (id, scope_id, report, owner_id, choices, every, next_at)
+             values (gen_random_uuid(), '{campus}', 'users.absent', '{account}', '{{}}', 'week', now() + interval '7 days')
+             returning id
+         )
+         insert into {reports}.\"schedule_reader\" (schedule_id, account_id) select id, '{account}' from sent"
+    )))
+    .execute(site.db.pool())
+    .await
+    .unwrap();
     let groups = format!("/courses/courses/{course}/groups");
     let group = made(site, admin, &groups, json!({ "name": "Morning" })).await;
     let instance = site.enrol(admin, &course, &account, "learner").await;

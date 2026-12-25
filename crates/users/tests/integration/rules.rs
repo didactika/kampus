@@ -35,6 +35,7 @@
 //! One test per behaviour of users, against PostgreSQL: profiles, preferences and system groups.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use kampus_access::{Access, Actor, PrincipalId, ScopeId, ScopeKind};
 use kampus_common::{ErrorKind, PageRequest, Result, SystemClock};
@@ -726,6 +727,33 @@ async fn a_list_of_people_is_read_by_name_a_page_at_a_time() {
         .await
         .unwrap();
     assert_eq!((empty.lines.len(), empty.next, empty.total), (0, None, 0));
+    w.drop().await;
+}
+
+#[tokio::test]
+async fn whoever_is_beside_somebody_is_found_at_once_among_very_many() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    let mut lines: Vec<_> = (0..100_000)
+        .map(|_| (uuid::Uuid::now_v7(), AccountId::generate()))
+        .collect();
+    let who = (uuid::Uuid::now_v7(), ana);
+    for listed in [false, true] {
+        if listed {
+            lines.push(who);
+        }
+        // More times than it takes the database to settle on one plan for any list, on every connection.
+        for time in 1..=12 {
+            let beside = w.users.beside_by_name(&lines, None, who);
+            let beside = tokio::time::timeout(Duration::from_secs(4), beside)
+                .await
+                .unwrap_or_else(|_| panic!("the {time}th time compares each line with all the others"))
+                .unwrap();
+            assert_eq!(beside.previous.map(|line| line.key), Some(lines[99_999].0));
+            assert_eq!(beside.place, listed.then_some(100_001));
+            assert_eq!(beside.total, 100_000 + i64::from(listed));
+        }
+    }
     w.drop().await;
 }
 

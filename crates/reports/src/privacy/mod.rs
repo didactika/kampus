@@ -37,10 +37,9 @@
 
 use kampus_access::PrincipalId;
 use kampus_common::Result;
-use kampus_files::{FileId, Files};
+use kampus_files::Files;
 use kampus_module::{PrivacyFuture, PrivacyHandlerDeclaration, PrivacyRun};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::{Reports, sql};
 
@@ -66,10 +65,11 @@ fn export(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
 fn erase(run: PrivacyRun<'_>) -> PrivacyFuture<'_> {
     Box::pin(async move {
         let files = run.services.service::<Files>()?;
-        run.services
-            .service::<Reports>()?
-            .erase_personal_data(PrincipalId::from_uuid(run.account), &files)
-            .await
+        let reports = run.services.service::<Reports>()?;
+        let person = PrincipalId::from_uuid(run.account);
+        let sent = reports.send_nothing_of(person).await?;
+        let gone = reports.remove_exports_of(person, &files).await?;
+        Ok(json!({ "erased": { "export": gone, "schedule": sent } }))
     })
 }
 
@@ -100,20 +100,9 @@ impl Reports {
         Ok(json!({ "export": rows, "schedule": sent }))
     }
 
-    /// Removes what a person took to a file, with the files, what they have sent, and them from what others do.
-    async fn erase_personal_data(&self, account: PrincipalId, files: &Files) -> Result<Value> {
-        let gone: Vec<Option<Uuid>> = sqlx::query_scalar(sql(format!(
-            "delete from {} where requested_by = $1 returning file_id",
-            self.table("export")
-        )))
-        .bind(account.as_uuid())
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        for file in gone.iter().flatten() {
-            files.remove(FileId::from_uuid(*file)).await.ok();
-        }
-        let sent: i64 = sqlx::query_scalar(sql(format!(
+    /// Removes what a person has sent, and them from what others have sent; returns how many.
+    async fn send_nothing_of(&self, account: PrincipalId) -> Result<i64> {
+        sqlx::query_scalar(sql(format!(
             "with no_more as (delete from {} where owner_id = $1 returning id),
                   left_out as (delete from {} where account_id = $1 returning schedule_id)
              select (select count(*) from no_more) + (select count(*) from left_out)",
@@ -123,7 +112,6 @@ impl Reports {
         .bind(account.as_uuid())
         .fetch_one(self.db.pool())
         .await
-        .map_err(kampus_db::classify)?;
-        Ok(json!({ "erased": { "export": gone.len(), "schedule": sent } }))
+        .map_err(kampus_db::classify)
     }
 }
