@@ -38,7 +38,7 @@
 
 use kampus_common::adapter::{OptionKind, Registration};
 use kampus_module::permission::Value as Grant;
-use kampus_module::{Cells, Module, ValueKind, WidgetDeclaration};
+use kampus_module::{Cells, Module, ReportDeclaration, ValueKind, WidgetDeclaration};
 use serde_json::{Value, json};
 
 /// What a setting accepts, with its default.
@@ -124,6 +124,7 @@ fn learning(m: &Module) -> Value {
             "contract": a.contract,
             "features": a.features,
             "grades": a.grades.iter().map(|g| json!({ "number": g.number, "max": g.max, "pass": g.pass })).collect::<Vec<_>>(),
+            "tells_who_took_part": a.taking_part.is_some(),
             "settings": a.settings.iter().map(|s| json!({ "key": s.key, "accepts": accepts(s.kind) })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "condition_kinds": m.condition_kinds.iter().map(|c| json!({ "code": c.code, "summary": c.summary })).collect::<Vec<_>>(),
@@ -132,6 +133,21 @@ fn learning(m: &Module) -> Value {
             "activity_type": p.activity_type,
             "summary": p.summary,
         })).collect::<Vec<_>>(),
+        "reports": m.reports.iter().map(report).collect::<Vec<_>>(),
+    })
+}
+
+/// The reference of a report.
+fn report(r: &ReportDeclaration) -> Value {
+    json!({
+        "code": r.code,
+        "summary": r.summary,
+        "icon": r.icon,
+        "place": r.place,
+        "permission": r.permission,
+        "filters": r.filters,
+        "columns": r.columns,
+        "writes_to": r.writes_to,
     })
 }
 

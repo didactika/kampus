@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Read a report" as uc {
+  state "Lists the reports the person may read there" as S1
+  state "Shows its first page, a row for each person, month or course, always in the same order" as S2
+  state "Shows only those rows, and says so" as S3
+  state "Shows the rows that follow, in the same time however many there are" as S4
+  [*] --> S1 : Opens the reports of a course, or those of the campus
+  S1 --> S2 : Chooses one
+  S2 --> S3 : Narrows it: a name, some days, a group, an activity or where people stand
+  S3 --> S4 : Goes on to the next page
+  S4 --> [*]
+  state "Tells only of the people of their groups" as A1
+  S1 --> A1 : The groups of the course are separate and the person sees only theirs
+  A1 --> S2
+  state "Says since when it is recorded, and never that it did not happen" as A2
+  S2 --> A2 : Nothing was recorded of somebody
+  A2 --> S3
+  state "Asks for one before it shows any row" as A3
+  S2 --> A3 : The report needs an activity
+  A3 --> S3
+  state "Refuses it and says which part" as A4
+  S3 --> A4 : What was asked is not something the report takes
+  A4 --> [*]
+}
+
+@enduml

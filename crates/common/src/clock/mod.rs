@@ -35,6 +35,8 @@
 //! Instants and the clock: instants are UTC with microsecond precision, exchanged as RFC 3339,
 //! and "now" always comes from a clock that tests and jobs can fix.
 
+mod day;
+
 use std::fmt;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -42,6 +44,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+
+pub use day::Day;
 
 /// An instant in UTC, with the microsecond precision the database keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

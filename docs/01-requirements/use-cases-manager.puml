@@ -37,6 +37,10 @@ rectangle "Kampus" {
     usecase "Define a custom field" as UC_defineCustomField
     usecase "Switch a feature or module on or off" as UC_switchFeature
   }
+  package "reports" {
+    usecase "Read a report" as UC_readReport
+    usecase "Take a report to a file" as UC_exportReport
+  }
 }
 
 A_Manager --> UC_grantRole
@@ -54,5 +58,7 @@ A_Manager --> UC_changeSetting
 A_Manager --> UC_renameTerms
 A_Manager --> UC_defineCustomField
 A_Manager --> UC_switchFeature
+A_Manager --> UC_readReport
+A_Manager --> UC_exportReport
 
 @enduml

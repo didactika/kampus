@@ -52,7 +52,7 @@ pub mod request;
 pub mod text;
 
 pub use adapter::AdapterSettings;
-pub use clock::{Clock, FixedClock, SystemClock, Timestamp};
+pub use clock::{Clock, Day, FixedClock, SystemClock, Timestamp};
 pub use error::{Error, ErrorKind, FieldError, Result};
 pub use kampus_macros::manifest;
 pub use page::{Cursor, Page, PageRequest};

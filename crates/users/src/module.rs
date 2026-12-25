@@ -49,6 +49,11 @@ pub const MODULE: Module = Module {
     templates: crate::permissions::TEMPLATES,
     file_areas: crate::settings::files::FILE_AREAS,
     privacy_handlers: crate::privacy::HANDLERS,
+    reports: crate::settings::reports::REPORTS,
+    strings: &[
+        ("en", include_str!("../web/strings/en.json")),
+        ("es", include_str!("../web/strings/es.json")),
+    ],
     events: crate::events::EVENTS,
     routes: Some(crate::http::routes),
     operations: crate::http::OPERATIONS,

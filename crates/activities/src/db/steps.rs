@@ -378,6 +378,7 @@ pub const STEPS: &[Step] = &[
         })],
     },
     VISITS,
+    VISITS_OF_AN_ACTIVITY,
 ];
 
 /// The step that brings the visits, whose moment is since when they are counted.
@@ -448,6 +449,21 @@ const VISITS: Step = Step {
             ..Table::EMPTY
         }),
     ],
+};
+
+/// The step that finds the last time each person opened an activity without reading all their visits: the key of a visit
+/// starts with the activity, which spares the index it had apart.
+const VISITS_OF_AN_ACTIVITY: Step = Step {
+    sequence: 8,
+    name: "who opened an activity is found by the key of its visits",
+    revert: &[],
+    action: None,
+    changes: &[Change::Postgres {
+        sql: "create unique index \"visit_module_account_day_course_key\" on {schema}.\"visit\" (\"course_module_id\", \"account_id\", \"day\", \"course_id\") nulls not distinct;
+drop index {schema}.\"visit_course_account_day_module_key\";
+drop index {schema}.\"visit_course_module_id_idx\";",
+        reason: "the neutral schema neither removes an index nor makes a unique key treat empty places as equal",
+    }],
 };
 
 /// How the nodes of a tree of conditions combine: every child, any child, the opposite of its only child, or

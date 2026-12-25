@@ -55,6 +55,11 @@ pub const MODULE: Module = Module {
     page_kinds: crate::settings::customise::PAGE_KINDS,
     rule_actions: crate::settings::customise::RULE_ACTIONS,
     privacy_handlers: crate::privacy::HANDLERS,
+    reports: crate::settings::reports::REPORTS,
+    strings: &[
+        ("en", include_str!("../web/strings/en.json")),
+        ("es", include_str!("../web/strings/es.json")),
+    ],
     events: crate::events::EVENTS,
     jobs: crate::jobs::JOBS,
     schedules: crate::jobs::SCHEDULES,

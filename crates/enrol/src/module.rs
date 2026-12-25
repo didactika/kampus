@@ -55,6 +55,7 @@ pub const MODULE: Module = Module {
         ("es", include_str!("../web/strings/es.json")),
     ],
     privacy_handlers: crate::privacy::HANDLERS,
+    reports: crate::settings::reports::REPORTS,
     events: crate::events::EVENTS,
     listeners: crate::observers::LISTENERS,
     jobs: crate::jobs::JOBS,

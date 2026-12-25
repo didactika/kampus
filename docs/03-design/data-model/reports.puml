@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema reports (PostgreSQL)
+
+entity export {
+  id <<PK>>
+  scope_id <<FK>>
+  report
+  requested_by <<FK>>
+  choices
+  state
+  rows
+  file_id <<FK>>
+  error
+  created_at
+  completed_at
+  expires_at
+}
+@enduml

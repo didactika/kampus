@@ -85,3 +85,11 @@ fn pages_serialise_the_next_cursor_as_text() {
         r#"{"items":[],"next":null}"#
     );
 }
+
+#[test]
+fn a_cursor_at_a_day_is_not_one_at_anything_else() {
+    let day = "2026-03-14".parse().unwrap();
+    assert_eq!(Cursor::at_day(day).day().unwrap(), day);
+    let other = Cursor::from_bytes(b"course:0192".to_vec());
+    assert_eq!(other.day().unwrap_err().code(), "common.page_invalid");
+}

@@ -1,0 +1,61 @@
+---
+id: DOM-REPORTS
+status: accepted
+origin: requirements
+sourceOfTruth: model
+---
+
+# Reports
+
+Module `kampus-reports` (level 6, [architecture](../03-design/architecture.md#modules)). A **report** is a list of what happened, or of where people stand, in a campus or in a course. Each one is declared by the module that owns its data, with what it needs, what it may be narrowed by and its columns; this module lists them for whoever may read them, reads them a page at a time and takes them to a file. Requirements RF-082 and RF-083; decision DEC-122.
+
+![Reports domain model](./reports.svg)
+
+## Entities
+
+| Entity | Level | Definition | Key attributes |
+| --- | --- | --- | --- |
+| Report | 1 | A list a module declares, read in a campus or in a course | code, place, permission, filters, columns, whether one may write to its people |
+| Report filter | 3 | Something a report may be narrowed by | kind: name, days between two, days gone by, group, activity, which rows |
+| Report column | 3 | What the cells of a report hold | key, kind: person, activity, course, words, value, number, share, size, day, month, instant |
+| Report export | 2 | A report somebody took to a file | who asked, report, choices, state, File, until when |
+
+## The reports there are
+
+| Report | Where | Permission | Declared by | Tells |
+| --- | --- | --- | --- | --- |
+| `activities.visits` | course | `activities.visits.view` | [activities](./activities.md) | Who opened the course and its activities, day by day, the latest first |
+| `activities.absent` | course | `activities.visits.view` | activities | Who takes part and has not opened the course for some days |
+| `progress.participation` | course | `progress.view_all` | [progress](./progress.md) | Who took part in an activity and who is expected to and did not |
+| `progress.completion` | course | `progress.view_all` | progress | Where everybody stands in the course and when they completed it |
+| `users.absent` | campus | `identity.account.read` | [identity](./identity.md) | Who has not been in for some days, the longest away first |
+| `users.monthly` | campus | `identity.account.read` | identity | The accounts made each month, and how many until then |
+| `enrol.monthly` | campus | `enrol.enrolment.read` | [enrolment](./enrolment.md) | The enrolments made each month, of how many people and in how many courses |
+| `courses.storage` | campus | `files.quota.manage` | [courses](./courses.md) | What the files of each course take, the one that takes most first |
+
+## Business rules
+
+| ID | Rule |
+| --- | --- |
+| RN-326 | A report is offered, in a campus or in a course, to whoever holds its permission **there**, and is read with their rights at that moment, page by page. A view as another role reads what that role reads. |
+| RN-327 | A report of a course tells only of the people its reader may look at: in separate groups, without `courses.groups.access_all`, those of their own groups, whatever the report. An activity the reader does not see is not in it, not even by its title. |
+| RN-328 | What was not recorded is told as such: of whoever has no visit a report says that nothing is recorded, and since when, and never that they did not come in (RN-322). |
+| RN-329 | Each type of activity says who **took part** in it: in an assignment, whoever handed it in; in a choice, whoever chose something. Of a type that does not say, a report tells who opened it, and names it so: opening an activity is never told as taking part. Who opened it is told only to whoever holds `activities.visits.view`. |
+| RN-330 | Taking a report to a file needs `reports.export` besides the permission of the report. The file is written in the background with what the person may read **when it is written**, in their language and with the hours of the campus; one that cannot be written says why and stops no other. Only whoever asked reads it, while they may still read the report, and it goes after a week. A file and what was asked go together: one that cannot be removed stays with it and is tried again. A person has five files waiting at most, and a file 500,000 rows. |
+| RN-331 | The days and the months of a report are those of the time zone of the campus (RN-325). In a report by months a month in which nothing happened is told too, and what was made and deleted since still counts. |
+
+## Contracts
+
+| Kind | Items |
+| --- | --- |
+| Service API | `offered`, `read`, `request_export`, `exports` |
+| Contributed by every module | `Module.reports`: code, place, permission, filters, columns and how a page is read ([how to write one](../03-design/module-layout.md#reports)) |
+| Contributed by a type of activity | `taking_part`: who took part in a course module ([the contract of an activity](../03-design/plugins/activity.md#who-took-part)) |
+| Permissions | `reports.export` |
+| API | [reports.openapi.yaml](../03-design/api/reports.openapi.yaml) |
+| Data | [reports data model](../03-design/data-model/reports.md) |
+
+## Not built
+
+- **Reports a person makes on their own**, choosing what they tell of and their columns. Meanwhile, whoever needs another cut of a report narrows it, takes it to a file and goes on in a spreadsheet.
+- **Reports from installable plugins.** Only the modules and the plugins a campus is built with declare reports: an installable one would need the campus to check, row by row, that it tells nobody what they may not know (RN-327).

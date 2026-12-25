@@ -98,7 +98,8 @@ Priorities: **Must** (tier 1, core), **Should** (tier 2, standard activities and
 | --- | --- | --- | --- | --- | --- |
 | RF-080 | Files are stored once, referenced by scope and area, and served only with permission checks | Must | baseline | | UC-033, UC-034 |
 | RF-081 | Every significant action is recorded as an event, logged and observable by modules and plugins | Must | baseline | | UC-035 |
-| RF-082 | Teachers and managers see logs and activity reports | Should | baseline | | UC-036 |
+| RF-082 | Teachers and managers see logs and activity reports | Should | baseline | | UC-036, UC-100 |
+| RF-083 | A report is taken to a file with what its reader may see | Should | baseline | | UC-101 |
 
 ### Administration
 
