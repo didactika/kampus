@@ -213,6 +213,8 @@ export const TEXTS: Readonly<Record<string, string>> = {
   "activity_assignment.files.add.other": "Añada sus archivos",
   "activity_assignment.files.count.one": "{n} archivo",
   "activity_assignment.files.count.other": "{n} archivos",
+  "activity_assignment.filters": "Filtros",
+  "activity_assignment.filters.reset": "Quitar los filtros",
   "activity_assignment.give_back": "Devolver para que continúe",
   "activity_assignment.give_back.lead": "Podrá modificarlo y volver a entregarlo, aunque haya pasado el último momento para entregar.",
   "activity_assignment.give_back.note": "Qué falta por hacer",

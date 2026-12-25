@@ -40,7 +40,6 @@
  */
 
 import MuiLink from "@mui/material/Link";
-import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -50,8 +49,8 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
 
-import { Button, PillSelect, ScrollRegion, StatusBadge, TextField } from "@kampus/ui";
-import { Failure, type Served, useAddress, useI18n, usePagedRead, useSettled } from "@kampus/web/host/client";
+import { Button, ListToolbar, PillSelect, ScrollRegion, SelectField, StatusBadge } from "@kampus/ui";
+import { Failure, type Served, useAddress, useI18n, usePagedRead } from "@kampus/web/host/client";
 
 import { EVERYBODY, type Rules, SHOWN, STANDING_TONES, standingOf, submissionsAddress, submissionsHref, type Worker, type Workers } from "./assignment";
 
@@ -73,25 +72,36 @@ export interface SubmissionsProps {
 export function Submissions({ list, module, rules, people, first, groups }: SubmissionsProps) {
   const { t, date, number } = useI18n();
   const [asked, ask] = useAddress(EVERYBODY);
-  const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(submissionsAddress(module, asked), people);
   const { counts } = page;
   const contents = (one: Worker) => [one.words ? t("activity_assignment.words", { n: one.words }) : "", one.files ? t("activity_assignment.files.count", { n: one.files }) : ""].filter(Boolean).join(" · ");
   const wide = { display: { xs: "none", md: "table-cell" } } as const;
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("activity_assignment.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <PillSelect label={t("activity_assignment.show")} icon="filter_list" value={asked.show} onChange={(show) => ask({ show })} options={SHOWN.map((value) => ({ value, label: t(`activity_assignment.show.${value}`) }))} />
-        {groups.length ? (
-          <PillSelect label={t("activity_assignment.group")} icon="group" value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
-        ) : null}
-        <Box sx={{ flex: 1 }} />
-        {first ? (
-          <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
-            {t("activity_assignment.grade.go")}
-          </Button>
-        ) : null}
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => ask({ q })}
+        searchLabel={t("activity_assignment.search")}
+        filtersLabel={t("activity_assignment.filters")}
+        resetLabel={t("activity_assignment.filters.reset")}
+        onReset={() => ask({ group: "" })}
+        activeFilters={asked.group ? 1 : 0}
+        filters={
+          groups.length ? (
+            <SelectField label={t("activity_assignment.group")} value={asked.group} onChange={(group) => ask({ group })} options={[{ value: "", label: t("activity_assignment.group.all") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
+          ) : null
+        }
+        view={
+          <PillSelect label={t("activity_assignment.show")} icon="filter_list" value={asked.show} onChange={(show) => ask({ show })} options={SHOWN.map((value) => ({ value, label: t(`activity_assignment.show.${value}`) }))} />
+        }
+        actions={
+          first ? (
+            <Button component={Link} href={submissionsHref(list, { show: "to_grade" }, first)} variant="filled" icon="grading">
+              {t("activity_assignment.grade.go")}
+            </Button>
+          ) : null
+        }
+      />
       <Typography variant="body2" color="text.secondary">
         {t("activity_assignment.counts", { done: number(counts.handed_in), total: number(counts.expected), waiting: number(counts.to_grade) })}
       </Typography>
