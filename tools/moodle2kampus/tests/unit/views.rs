@@ -85,6 +85,36 @@ fn a_list_is_shown_with_the_type_its_example_gives() {
 }
 
 #[test]
+fn two_views_that_have_each_other_inside_do_not_make_one_type_from_the_other_twice() {
+    let model = model(&[
+        (
+            "templates/branch.mustache",
+            "<p>{{title}}</p>{{> local_sample/leaves}}",
+        ),
+        (
+            "templates/leaves.mustache",
+            "<p>{{total}}</p>{{> local_sample/branch}}",
+        ),
+    ]);
+    let written = write::write(&model, &Options::default()).unwrap();
+    let branch = written.beside.get("views/Branch.tsx").unwrap();
+    assert!(
+        branch.contains("export interface BranchData extends LeavesData {"),
+        "{branch}"
+    );
+    let leaves = written.beside.get("views/Leaves.tsx").unwrap();
+    assert!(leaves.contains("export interface LeavesData {"), "{leaves}");
+    assert!(
+        leaves.contains("import { Branch, type BranchData } from \"./Branch\";"),
+        "{leaves}"
+    );
+    assert!(
+        leaves.contains("<Branch data={data as BranchData} />"),
+        "{leaves}"
+    );
+}
+
+#[test]
 fn a_view_without_an_example_is_read_by_what_it_uses() {
     let text = component(
         "{{#hasnotes}}<p>{{intro}}</p>{{/hasnotes}}{{#notes}}<p>{{title}}</p>{{/notes}}{{#words}}<p>{{.}}</p>{{/words}}\

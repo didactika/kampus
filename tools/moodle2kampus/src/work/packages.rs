@@ -272,7 +272,11 @@ fn package(material: &Material<'_>, piece: &Piece) -> Option<Package> {
 fn drawn(material: &Material<'_>, view: &mut Named) -> Vec<Declared> {
     let mut waiting = vec![name::pascal(view.is.rsplit('/').next().unwrap_or_default())];
     let mut found: Vec<Declared> = Vec::new();
+    let mut seen = BTreeSet::new();
     while let Some(component) = waiting.pop() {
+        if !seen.insert(component.clone()) {
+            continue;
+        }
         let inside = format!("web/src/views/{component}.tsx");
         let beside = format!("views/{component}.tsx");
         let (path, text) = if let Some(text) = material.plugin.get(&inside) {
@@ -297,13 +301,11 @@ fn drawn(material: &Material<'_>, view: &mut Named) -> Vec<Declared> {
             let others = others.trim_end_matches([' ', '{']).split(", ");
             waiting.extend(others.filter_map(|o| o.strip_suffix("Data")).map(str::to_owned));
         }
-        if !found.iter().any(|d| d.name == data) {
-            found.push(Declared {
-                name: data,
-                from: path,
-                text: declared.to_owned(),
-            });
-        }
+        found.push(Declared {
+            name: data,
+            from: path,
+            text: declared.to_owned(),
+        });
     }
     found
 }
