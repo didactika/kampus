@@ -35,7 +35,8 @@
 //! Answering: what a person writes is kept while they do, and becomes a response when they send it.
 //!
 //! In an anonymous survey the response is written without its person and without its moment, under an identifier that says
-//! nothing, and what they had written is deleted in the same transaction. That they took part is kept apart.
+//! nothing, and what they had written is deleted in the same transaction. That they took part is kept apart. It waits
+//! there until it comes in with those of others.
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{ModuleId, Opened, Window};
@@ -144,7 +145,6 @@ impl Surveys {
         }
         self.write_response(&mut tx, id, (!kept.anonymous).then_some(me), &answers)
             .await?;
-        self.took_part_in(&mut tx, id, me, again).await?;
         if times == 0 {
             self.progress.notify_submission_in(&mut tx, id, me).await?;
         }
@@ -153,6 +153,14 @@ impl Surveys {
         event.scope = Some(opened.module.scope.as_uuid());
         event.actor = Some(me.as_uuid());
         self.events.publish_in(&mut tx, event).await?;
+        if kept.anonymous {
+            self.one_by_one_in(&mut tx, id).await?;
+        }
+        self.took_part_in(&mut tx, (id, me), (again, kept.anonymous))
+            .await?;
+        if kept.anonymous {
+            self.let_in(&mut tx, id, false).await?;
+        }
         tx.commit().await.map_err(kampus_db::classify)?;
         self.found(actor, &opened).await
     }
@@ -200,7 +208,7 @@ impl Surveys {
             .map_err(kampus_db::classify)
     }
 
-    /// Writes a response with its answers, of somebody or of nobody.
+    /// Writes a response with its answers, of somebody, or of nobody and waiting for others.
     async fn write_response(
         &self,
         conn: &mut PgConnection,
@@ -223,8 +231,9 @@ impl Surveys {
             .collect();
         sqlx::query(sql(format!(
             "with response as (
-                insert into {} (id, course_module_id, account_id, submitted_at)
-                values (gen_random_uuid(), $1, $2, case when $2::uuid is null then null else now() end) returning id
+                insert into {} (id, course_module_id, account_id, submitted_at, waiting)
+                values (gen_random_uuid(), $1, $2, case when $2::uuid is null then null else now() end, $2::uuid is null)
+                returning id
              )
              insert into {} (id, response_id, question_id, option_key, number, text)
              select gen_random_uuid(), r.id, w.question, w.option, w.number, w.text
@@ -247,19 +256,20 @@ impl Surveys {
     async fn took_part_in(
         &self,
         conn: &mut PgConnection,
-        id: ModuleId,
-        account: PrincipalId,
-        again: bool,
+        (id, account): (ModuleId, PrincipalId),
+        (again, waits): (bool, bool),
     ) -> Result<()> {
         sqlx::query(sql(format!(
-            "insert into {} as p (id, course_module_id, account_id, times, last_at)
-             values (gen_random_uuid(), $1, $2, 1, now())
-             on conflict (course_module_id, account_id) do update set times = p.times + $3, last_at = now()",
+            "insert into {} as p (id, course_module_id, account_id, times, last_at, waiting)
+             values (gen_random_uuid(), $1, $2, 1, now(), $4)
+             on conflict (course_module_id, account_id) do update
+                set times = p.times + $3, last_at = now(), waiting = p.waiting or excluded.waiting",
             self.table("participation")
         )))
         .bind(id.as_uuid())
         .bind(account.as_uuid())
         .bind(i32::from(!again))
+        .bind(waits)
         .execute(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;

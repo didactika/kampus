@@ -205,7 +205,7 @@ async fn an_anonymous_survey_shows_nothing_until_enough_people_answer() {
     }
     let few = read(&site, &module, &site.admin, "/results").await;
     assert_eq!(
-        (&few["shown"], &few["responses"], &few["questions"]),
+        (&few["shown"], &few["waiting"], &few["questions"]),
         (&json!("too_few"), &json!(2), &json!([]))
     );
     for what in ["/responses", "/export", &format!("/questions/{CHANGE}/texts")] {

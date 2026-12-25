@@ -49,6 +49,7 @@ mod rules;
 mod sheet;
 pub(crate) mod summary;
 mod templates;
+mod waiting;
 
 pub use responses::Picked;
 pub use sheet::Sheet;
@@ -70,8 +71,8 @@ use sqlx::{PgConnection, Row};
 use crate::module::NAME;
 use crate::permissions::{ANSWER, RESPONSES_VIEW};
 
-/// The fewest responses that are told to learners, and to anybody when they have no name: with fewer, who knows their own
-/// would know those of the others.
+/// The fewest people whose responses are told to learners, and to anybody when they have no name: with fewer, who knows
+/// their own would know those of the others. Those without a name also come in by so many.
 pub const FEWEST: i64 = 3;
 
 /// Who reads what was answered and who is expected to answer.

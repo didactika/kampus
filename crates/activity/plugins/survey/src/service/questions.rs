@@ -107,7 +107,8 @@ impl Surveys {
     /// # Errors
     ///
     /// Those of opening it, `permission_denied`; `validation` (`activity_survey.questions_invalid`); `precondition_failed`
-    /// when somebody else changed them; and `conflict` (`activity_survey.question_answered`).
+    /// when somebody else changed them; and `conflict` (`activity_survey.question_answered`), or
+    /// (`activity_survey.responses_waiting`) to take anything away while responses wait to come in.
     pub async fn set_questions(
         &self,
         actor: &Actor,
@@ -120,6 +121,7 @@ impl Surveys {
             .require(actor, QUESTIONS_MANAGE, opened.module.scope)
             .await?;
         let mut questions = rules::prepared(questions)?;
+        self.settled(&opened).await?;
         let mut tx = self.db.begin().await?;
         let kept = self.kept_in(&mut tx, id, Held::Alone).await?;
         if kept.version != version {
@@ -127,7 +129,7 @@ impl Surveys {
             return Err(changed.with_param("version", kept.version.to_string()));
         }
         let had = self.questions_in(&mut tx, id).await?;
-        self.refuse_answered(&mut tx, &had, &questions).await?;
+        self.refuse_answered(&mut tx, id, (&had, &questions)).await?;
         self.keep_notes(&mut tx, (actor, id), &had, &mut questions, services)
             .await?;
         self.write_questions(&mut tx, id, &questions).await?;
@@ -158,12 +160,13 @@ impl Surveys {
         Ok(rows.iter().map(question).collect())
     }
 
-    /// Refuses to take away what somebody answered to: a question, its kind or an option of it.
+    /// Refuses to take away what somebody answered to: a question, its kind or an option of it. While responses wait,
+    /// nothing goes, answered or not: to refuse only what is in them would tell what they say.
     async fn refuse_answered(
         &self,
         conn: &mut PgConnection,
-        had: &[Question],
-        now: &[Question],
+        id: ModuleId,
+        (had, now): (&[Question], &[Question]),
     ) -> Result<()> {
         let now: BTreeMap<Uuid, &Question> = now.iter().map(|q| (q.id, q)).collect();
         let (mut whole, mut options) = (Vec::new(), Vec::new());
@@ -184,6 +187,9 @@ impl Surveys {
         }
         if whole.is_empty() && options.is_empty() {
             return Ok(());
+        }
+        if self.waiting_in(&mut *conn, id).await? > 0 {
+            return Err(Error::conflict("activity_survey.responses_waiting"));
         }
         let ids: Vec<Uuid> = had.iter().map(|q| q.id).collect();
         let answered: Vec<Uuid> = sqlx::query_scalar(sql(format!(

@@ -36,7 +36,8 @@
 //! again.
 //!
 //! In an anonymous survey nothing here joins a response with whoever gave it: the response has no person and no moment,
-//! its identifier tells neither, and who took part is kept apart.
+//! its identifier tells neither, and who took part is kept apart. A response that waits to come in with others is marked,
+//! and so is the participation of whoever has any.
 
 use kampus_db::Step;
 use kampus_db::schema::{Change, Check, Column, ColumnDefault, ForeignKey, Index, OnDelete, Table, Type};
@@ -115,7 +116,8 @@ const QUESTION: Table = Table {
     ..Table::EMPTY
 };
 
-/// What was answered at once: with its person and its moment, or with neither in an anonymous survey.
+/// What was answered at once: with its person and its moment, or with neither in an anonymous survey, where it waits until
+/// it comes in with others.
 const RESPONSE: Table = Table {
     name: "response",
     columns: &[
@@ -123,9 +125,14 @@ const RESPONSE: Table = Table {
         Column::new("course_module_id", Type::Uuid),
         Column::new("account_id", Type::Uuid).nullable(),
         Column::new("submitted_at", Type::Timestamptz).nullable(),
+        Column::new("waiting", Type::Boolean).default(ColumnDefault::Bool(false)),
     ],
     primary_key: &["id"],
     foreign_keys: &[OF_MODULE, OF_ACCOUNT],
+    indexes: &[Index {
+        columns: &["course_module_id", "waiting"],
+        unique: false,
+    }],
     without_natural_key: Some("a person may answer several times, and an anonymous response is of nobody"),
     ..Table::EMPTY
 };
@@ -150,7 +157,7 @@ const ANSWER: Table = Table {
     ..Table::EMPTY
 };
 
-/// Who took part, how many times and since when, whatever they answered.
+/// Who took part, how many times and since when, whatever they answered, and whether something of theirs waits.
 const PARTICIPATION: Table = Table {
     name: "participation",
     columns: &[
@@ -159,6 +166,7 @@ const PARTICIPATION: Table = Table {
         Column::new("account_id", Type::Uuid),
         Column::new("times", Type::Integer),
         Column::new("last_at", Type::Timestamptz),
+        Column::new("waiting", Type::Boolean).default(ColumnDefault::Bool(false)),
     ],
     primary_key: &["id"],
     unique: &[&["course_module_id", "account_id"]],

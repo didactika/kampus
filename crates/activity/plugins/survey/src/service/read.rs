@@ -105,7 +105,7 @@ impl Surveys {
                 .await
                 .map(|d| d.allowed)
         };
-        let anonymous = self.anonymous(id).await?;
+        let anonymous = self.settled(opened).await?;
         let counting = self.counting(actor, opened, (anonymous, None)).await?;
         let results = self.shown(actor, opened, (&counting, anonymous)).await?;
         let reviews = counting.reviews;

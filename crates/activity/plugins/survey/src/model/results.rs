@@ -104,6 +104,8 @@ pub struct Results {
     pub shown: Shown,
     /// How many responses they are of.
     pub responses: i64,
+    /// How many more there are in an anonymous survey that wait to come in with others.
+    pub waiting: i64,
     /// What each question adds up to, in their order.
     pub questions: Vec<QuestionResults>,
 }
@@ -193,4 +195,6 @@ pub struct Responses {
     pub next: Option<Cursor>,
     /// How many there are in all.
     pub total: i64,
+    /// How many more there are in an anonymous survey that wait to come in with others.
+    pub waiting: i64,
 }

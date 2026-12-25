@@ -108,13 +108,14 @@ impl Surveys {
         services: &ServiceContext,
     ) -> Result<Results> {
         let opened = self.activities.opened(actor, id, NAME, services).await?;
-        let anonymous = self.anonymous(id).await?;
+        let anonymous = self.settled(&opened).await?;
         let counting = self.counting(actor, &opened, (anonymous, group)).await?;
         let shown = self.shown(actor, &opened, (&counting, anonymous)).await?;
         let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
         let people = counting.people.as_deref();
         let responses: i64 = sqlx::query_scalar(sql(format!(
-            "select count(*) from {} where course_module_id = $1 and ($2::uuid[] is null or account_id = any($2))",
+            "select count(*) from {} where course_module_id = $1 and not waiting
+                and ($2::uuid[] is null or account_id = any($2))",
             self.table("response")
         )))
         .bind(id.as_uuid())
@@ -122,10 +123,16 @@ impl Surveys {
         .fetch_one(&mut *conn)
         .await
         .map_err(kampus_db::classify)?;
+        let waiting = if counting.reviews || shown == Shown::Shown {
+            self.waiting_in(&mut conn, id).await?
+        } else {
+            0
+        };
         if shown != Shown::Shown {
             return Ok(Results {
                 shown,
                 responses: if counting.reviews { responses } else { 0 },
+                waiting,
                 questions: Vec::new(),
             });
         }
@@ -152,6 +159,7 @@ impl Surveys {
         Ok(Results {
             shown,
             responses,
+            waiting,
             questions,
         })
     }
@@ -180,7 +188,8 @@ impl Surveys {
         let rows = sqlx::query(sql(format!(
             "with written as (
                 select a.id, a.text, count(*) over () as total from {} a join {} r on r.id = a.response_id
-                where a.question_id = $1 and a.text is not null and ($2::uuid[] is null or r.account_id = any($2))
+                where a.question_id = $1 and a.text is not null and not r.waiting
+                    and ($2::uuid[] is null or r.account_id = any($2))
              )
              select id, text, total from written where $3::uuid is null or id > $3 order by id limit $4",
             self.table("answer"),
@@ -277,7 +286,8 @@ impl Surveys {
                 return Ok(Shown::AfterAnswering);
             }
         }
-        let few = (anonymous || !counting.reviews) && !self.enough(id, counting.people.as_deref()).await?;
+        let people = counting.people.as_deref();
+        let few = (anonymous || !counting.reviews) && !self.enough(id, anonymous, people).await?;
         Ok(if few { Shown::TooFew } else { Shown::Shown })
     }
 
@@ -291,7 +301,7 @@ impl Surveys {
         let rows = sqlx::query(sql(format!(
             "select a.question_id, a.option_key, grouping(a.option_key) as whole, count(distinct a.response_id) as taken
              from {} a join {} r on r.id = a.response_id
-             where r.course_module_id = $1 and ($2::uuid[] is null or r.account_id = any($2))
+             where r.course_module_id = $1 and not r.waiting and ($2::uuid[] is null or r.account_id = any($2))
              group by grouping sets ((a.question_id), (a.question_id, a.option_key))",
             self.table("answer"),
             self.table("response")
@@ -325,7 +335,7 @@ impl Surveys {
                     round((percentile_disc(0.5) within group (order by a.number)
                          + percentile_disc(0.5) within group (order by a.number desc)) / 2, 6) as median
              from {} a join {} r on r.id = a.response_id
-             where r.course_module_id = $1 and a.number is not null
+             where r.course_module_id = $1 and not r.waiting and a.number is not null
                 and ($2::uuid[] is null or r.account_id = any($2)) group by a.question_id",
             self.table("answer"),
             self.table("response")
@@ -368,7 +378,7 @@ impl Surveys {
              from jsonb_to_recordset($3) as s (question uuid, step numeric, most numeric)
              join {} a on a.question_id = s.question and a.number is not null
              join {} r on r.id = a.response_id
-             where r.course_module_id = $1 and ($2::uuid[] is null or r.account_id = any($2))
+             where r.course_module_id = $1 and not r.waiting and ($2::uuid[] is null or r.account_id = any($2))
              group by a.question_id, start order by a.question_id, start",
             self.table("answer"),
             self.table("response")

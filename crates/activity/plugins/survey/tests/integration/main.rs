@@ -50,4 +50,5 @@ mod questions;
 mod reminders;
 mod results;
 mod templates;
+mod waiting;
 mod world;

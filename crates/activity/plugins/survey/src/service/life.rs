@@ -83,6 +83,7 @@ pub(crate) const KEPT: KeptRows = KeptRows {
                 KeptColumn::of("course_module_id", Holds::Known(Identities::MODULE)),
                 KeptColumn::of("account_id", Holds::Known(Identities::ACCOUNT)).optional(),
                 KeptColumn::value("submitted_at").optional(),
+                KeptColumn::value("waiting"),
             ],
         },
         KeptTable {
@@ -106,6 +107,7 @@ pub(crate) const KEPT: KeptRows = KeptRows {
                 KeptColumn::of("account_id", Holds::Known(Identities::ACCOUNT)),
                 KeptColumn::value("times"),
                 KeptColumn::value("last_at"),
+                KeptColumn::value("waiting"),
             ],
         },
     ],
@@ -157,11 +159,11 @@ pub(crate) fn reset(reset: ModuleReset<'_>) -> ActivityFuture<'_, ()> {
     Box::pin(async move {
         let db = reset.services.service::<Database>()?;
         for statement in [
-            format!("delete from {} where course_module_id = $1", table(&db, "draft")),
             format!(
                 "update {} set reminded_at = null where course_module_id = $1",
                 table(&db, "survey")
             ),
+            format!("delete from {} where course_module_id = $1", table(&db, "draft")),
         ] {
             sqlx::query(sql(statement))
                 .bind(reset.module)

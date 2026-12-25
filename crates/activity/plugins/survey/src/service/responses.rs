@@ -75,7 +75,8 @@ pub(super) struct Reading {
 type Page = (Vec<Response>, Option<Cursor>, i64);
 
 impl Surveys {
-    /// A page of the responses, in the order they were given, or in none in an anonymous survey. Needs
+    /// A page of the responses, in the order they were given, or in none in an anonymous survey, where those that wait are
+    /// only counted. Needs
     /// `activity_survey.responses.view`.
     ///
     /// # Errors
@@ -92,7 +93,13 @@ impl Surveys {
         let reading = self.reading(actor, id, picked, services).await?;
         let limit = i64::from(page.limit());
         let (items, next, total) = self.page_of(&reading, (page.after(), limit)).await?;
-        Ok(Responses { items, next, total })
+        let mut conn = self.db.pool().acquire().await.map_err(kampus_db::classify)?;
+        Ok(Responses {
+            items,
+            next,
+            total,
+            waiting: self.waiting_in(&mut conn, id).await?,
+        })
     }
 
     /// Takes a response away for good. In a survey with names its person may answer again; in an anonymous one nobody
@@ -118,7 +125,7 @@ impl Surveys {
             .await?;
         let mut tx = self.db.begin().await?;
         let of: Option<Uuid> = sqlx::query_scalar(sql(format!(
-            "delete from {} where id = $1 and course_module_id = $2 returning account_id",
+            "delete from {} where id = $1 and course_module_id = $2 and not waiting returning account_id",
             self.table("response")
         )))
         .bind(response)
@@ -152,7 +159,7 @@ impl Surveys {
         services: &ServiceContext,
     ) -> Result<Reading> {
         let opened = self.activities.opened(actor, id, NAME, services).await?;
-        let anonymous = self.anonymous(id).await?;
+        let anonymous = self.settled(&opened).await?;
         if anonymous && (picked.group.is_some() || picked.account.is_some()) {
             self.access
                 .require(actor, RESPONSES_VIEW, opened.module.scope)
@@ -166,7 +173,7 @@ impl Surveys {
             let theirs = people.is_none_or(|people| people.contains(&account));
             people = Some(if theirs { vec![account] } else { Vec::new() });
         }
-        if anonymous && !self.enough(id, None).await? {
+        if anonymous && !self.enough(id, true, None).await? {
             return Err(Error::conflict("activity_survey.too_few").with_param("fewest", FEWEST.to_string()));
         }
         Ok(Reading {
@@ -182,15 +189,21 @@ impl Surveys {
         Ok(self.kept_in(&mut conn, id, Held::Not).await?.anonymous)
     }
 
-    /// Whether so many people answered, all or some, that what they add up to does not tell what each one did.
-    pub(super) async fn enough(&self, id: ModuleId, people: Option<&[Uuid]>) -> Result<bool> {
+    /// Whether so many people answered, all or some, that what they add up to does not tell what each one did. Those of
+    /// nobody that came in were enough when they did, and stay so if one is deleted.
+    pub(super) async fn enough(
+        &self,
+        id: ModuleId,
+        anonymous: bool,
+        people: Option<&[Uuid]>,
+    ) -> Result<bool> {
         sqlx::query_scalar(sql(format!(
-            "select count(*) >= $2 from (select 1 from {} where course_module_id = $1
+            "select count(*) >= $2 from (select distinct account_id from {} where course_module_id = $1 and not waiting
                 and ($3::uuid[] is null or account_id = any($3)) limit $2) as enough",
             self.table("response")
         )))
         .bind(id.as_uuid())
-        .bind(FEWEST)
+        .bind(if anonymous { 1 } else { FEWEST })
         .bind(people)
         .fetch_one(self.db.pool())
         .await
@@ -230,7 +243,7 @@ impl Surveys {
                 select id, account_id, submitted_at, coalesce(submitted_at, to_timestamp(0)) as at,
                        row_number() over (order by coalesce(submitted_at, to_timestamp(0)), id) as number,
                        count(*) over () as total
-                from {} where course_module_id = $1 and ($2::uuid[] is null or account_id = any($2))
+                from {} where course_module_id = $1 and not waiting and ($2::uuid[] is null or account_id = any($2))
              )
              select id, account_id, submitted_at, at, number, total from theirs
              where $3::timestamptz is null or (at, id) > ($3, $4) order by at, id limit $5",
