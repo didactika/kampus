@@ -191,7 +191,7 @@ fn file(files: &mut Crate<'_>, module: &str, pieces: &[&Piece]) {
 }
 
 /// The functions that support those of the service, with what each one is.
-const SUPPORT: [(&str, &str); 6] = [
+const SUPPORT: [(&str, &str); 9] = [
     (
         "between",
         "/// The seconds between two instants.\npub(crate) fn between(from: Timestamp, to: Timestamp) -> i64 {\n    \
@@ -210,6 +210,11 @@ const SUPPORT: [(&str, &str); 6] = [
          i64::try_from(list.len()).unwrap_or(i64::MAX)\n}\n\n",
     ),
     (
+        "filled",
+        "/// Whether a text says something other than nothing or zero, which is when it counted as true in the plugin.\n\
+         pub(crate) fn filled(text: &str) -> bool {\n    !text.is_empty() && text != \"0\"\n}\n\n",
+    ),
+    (
         "later",
         "/// An instant some seconds after another one, or before it when they are negative, among those \
          a date holds.\npub(crate) fn later(instant: Timestamp, seconds: i64) -> Timestamp {\n    let first = \
@@ -218,10 +223,21 @@ const SUPPORT: [(&str, &str); 6] = [
          Timestamp::from_offset_date_time(moved.max(first))\n}\n\n",
     ),
     (
+        "only",
+        "/// The only row found, when there is one: several are refused.\npub(crate) fn only<T>(mut found: Vec<T>) -> \
+         Result<Option<T>> {\n    if found.len() > 1 {\n        return Err(Error::conflict(\"COMPONENT.several_rows\"));\n    }\n    \
+         Ok(found.pop())\n}\n\n",
+    ),
+    (
         "person",
         "/// The account of whoever asks.\npub(crate) fn person(actor: &Actor) -> Result<Uuid> {\n    match actor {\n        \
          Actor::Principal(principal) | Actor::ViewAs(principal, _) => Ok(principal.as_uuid()),\n        Actor::Visitor(_) => \
          Err(Error::unauthenticated(\"COMPONENT.sign_in\")),\n    }\n}\n\n",
+    ),
+    (
+        "trimmed",
+        "/// A text without the blanks around it that the plugin took out.\npub(crate) fn trimmed(text: &str) -> &str {\n    \
+         text.trim_matches([' ', '\\t', '\\n', '\\r', '\\0', '\\u{b}'])\n}\n\n",
     ),
     (
         "waiting",
@@ -246,6 +262,9 @@ fn used(code: &str, name: &str) -> bool {
         .filter(|line| !line.trim_start().starts_with("///"))
         .flat_map(|line| [line, "\n"])
         .collect();
+    if name == "filled" && code.contains("(filled)") {
+        return true;
+    }
     outside(&code).lines().any(|line| {
         line.match_indices(&wanted).any(|(at, _)| {
             let before = &line[..at];
@@ -257,11 +276,18 @@ fn used(code: &str, name: &str) -> bool {
     })
 }
 
-/// What is left of a function, for its documentation.
+/// What is left of a function, for its documentation: to read it, when it is written.
 fn left(piece: &Piece) -> String {
     let logic = &piece.logic;
     if logic.state == LogicState::Written {
-        return String::new();
+        let mut draft = format!(
+            "A draft of `{}` (line {} of `{}`): read one against the other before it is used.",
+            piece.source, piece.line, piece.file
+        );
+        if !logic.left.is_empty() {
+            draft.push_str(&format!(" It leaves out {}.", logic.left.join(", ")));
+        }
+        return format!("    ///\n{}", doc(&draft, 4));
     }
     let mut text = "    ///\n".to_owned();
     if !logic.left.is_empty() {
@@ -435,13 +461,18 @@ fn support(files: &mut Crate<'_>) {
         uses.push("use kampus_courses::CourseId;\n");
         uses.push("use kampus_access::PrincipalId;\n");
         uses.push("use uuid::Uuid;\n");
-        body.push_str(
+        body.push_str(&
             "\n    /// The scope of a course.\n    ///\n    /// # Errors\n    ///\n    /// `not_found` for an unknown course.\n    \
              pub async fn course_scope(&self, course: Uuid) -> Result<ScopeId> {\n        \
              Ok(self.courses.course(CourseId::from_uuid(course)).await?.scope)\n    }\n\n    /// Whether somebody takes part in a \
              course.\n    ///\n    /// # Errors\n    ///\n    /// `unavailable` when the database fails.\n    pub async fn \
              takes_part(&self, course: Uuid, account: Uuid) -> Result<bool> {\n        \
-             self.courses.takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account)).await\n    }\n",
+             self.courses.takes_part(CourseId::from_uuid(course), PrincipalId::from_uuid(account)).await\n    }\n\n    /// Fails unless \
+             somebody is let into the course of a scope.\n    ///\n    /// # Errors\n    ///\n    /// `permission_denied` for who is \
+             not.\n    pub async fn enter(&self, actor: &Actor, scope: ScopeId) -> Result<()> {\n        if \
+             self.courses.enters(actor, scope).await? {\n            Ok(())\n        } else {\n            \
+             Err(Error::permission_denied(\"COMPONENT.not_let_in\"))\n        }\n    }\n"
+                .replace("COMPONENT", component),
         );
     }
     ask_settings(model, &mut uses, &mut body);

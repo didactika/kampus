@@ -2868,6 +2868,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kampus-local-traps"
+version = "1.0.0"
+dependencies = [
+ "kampus-access",
+ "kampus-common",
+ "kampus-courses",
+ "kampus-db",
+ "kampus-local",
+ "kampus-module",
+ "serde_json",
+ "sqlx",
+ "uuid",
+]
+
+[[package]]
 name = "kampus-macros"
 version = "0.1.0"
 dependencies = [
@@ -3870,6 +3885,7 @@ dependencies = [
  "kampus-identity",
  "kampus-local-keys",
  "kampus-local-loans",
+ "kampus-local-traps",
  "kampus-module",
  "kampus-notify",
  "kampus-server",

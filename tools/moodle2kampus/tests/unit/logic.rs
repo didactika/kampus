@@ -396,3 +396,38 @@ fn an_error_with_a_sentence_has_its_first_words_as_its_code() {
         assert!(found.contains(expected), "{expected} in {found}");
     }
 }
+
+#[test]
+fn what_is_begun_names_only_what_says_what_it_is() {
+    let model = plugin(
+        "/**
+         * Tells what a note says.
+         *
+         * @param string $value The note.
+         * @param bool $closed Whether it is closed.
+         * @return string
+         */
+        function local_sample_note(string $value, bool $closed): string {
+            $warnings = [];
+            if ($closed) {
+                throw new moodle_exception('closed', 'local_sample');
+            }
+            $first = trim($value);
+            if ($first === '') {
+                $note = null;
+            } else {
+                $note = $first;
+            }
+            return unknown_to_everybody($note, $warnings, $first);
+        }",
+    );
+    let note = piece(&model, "note");
+    assert_eq!(note.logic.state, LogicState::Partly, "{}", note.logic.why);
+    let code = code(note);
+    assert!(!code.contains("Vec::new()"), "{code}");
+    assert!(!code.contains("= None;"), "{code}");
+    assert!(
+        code.contains("let first = ") && code.contains("let note = if"),
+        "{code}"
+    );
+}

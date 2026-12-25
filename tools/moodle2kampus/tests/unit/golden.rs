@@ -140,7 +140,7 @@ fn each_plugin_has_the_model_that_was_kept() {
 
 #[test]
 fn each_plugin_is_written_as_the_crate_that_was_kept() {
-    for plugin in PLUGINS {
+    for plugin in PLUGINS.into_iter().chain(["local_traps"]) {
         let model = model(plugin);
         let mut written = written(&model, Form::Native);
         if !written.notes.is_empty() {

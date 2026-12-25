@@ -45,13 +45,19 @@ const ID: &str = r#"<FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUE
 /// The key every table has.
 const PRIMARY: &str = r#"<KEY NAME="primary" TYPE="primary" FIELDS="id"/>"#;
 
-/// The column a field becomes.
+/// The column a field becomes in a plugin with no code.
 fn column(field: &str) -> Column {
+    used(field, "")
+}
+
+/// The column a field becomes in a plugin with a function that does something with a row.
+fn used(field: &str, body: &str) -> Column {
     let xml = tables(&[(
         "local_sample_thing",
         &format!("<FIELDS>{ID}{field}</FIELDS><KEYS>{PRIMARY}</KEYS>"),
     )]);
-    model(&[("db/install.xml", &xml)]).tables[0].columns[1].clone()
+    let code = format!("<?php\nfunction local_sample_use($row) {{ {body} }}\n");
+    model(&[("db/install.xml", &xml), ("lib.php", &code)]).tables[0].columns[1].clone()
 }
 
 #[test]
@@ -64,11 +70,6 @@ fn a_number_is_what_its_name_and_its_length_say() {
     assert!(instant.nullable && instant.default.is_none());
     let made = column(r#"<FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>"#);
     assert_eq!((made.nullable, made.default), (false, Some(ColumnDefault::Now)));
-    let flag = column(r#"<FIELD NAME="visible" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>"#);
-    assert_eq!(
-        (flag.kind, flag.default),
-        (ColumnKind::Boolean, Some(ColumnDefault::Bool(true)))
-    );
     let count = column(r#"<FIELD NAME="total" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="3"/>"#);
     assert_eq!(
         (count.kind, count.default),
@@ -83,6 +84,38 @@ fn a_number_is_what_its_name_and_its_length_say() {
             precision: 12,
             scale: 3
         }
+    );
+}
+
+#[test]
+fn a_column_of_one_digit_says_yes_or_no_when_the_code_uses_it_so() {
+    let visible = r#"<FIELD NAME="visible" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>"#;
+    let flag = (ColumnKind::Boolean, Some(ColumnDefault::Bool(true)));
+    for body in [
+        "if ($row->visible) { echo 'x'; }",
+        "return $row->visible == 0;",
+        "$row->visible = true;",
+        "$row['visible'] = 1;",
+    ] {
+        let column = used(visible, body);
+        assert_eq!((column.kind, column.default), flag, "{body}");
+    }
+    let number = (ColumnKind::Integer { big: false }, Some(ColumnDefault::Int(1)));
+    for body in [
+        "",
+        "return $row->visible;",
+        "if ($row->visible) { return $row->visible == 2; }",
+        "if ($row->visible) { return $row->visible + 1; }",
+        "if ($row->visible) { return $row->visible == SOME_MODE; }",
+        "if ($row->visible) { switch ($row->visible) { case 3: return 1; } }",
+    ] {
+        let column = used(visible, body);
+        assert_eq!((column.kind, column.default), number, "{body}");
+    }
+    let two = r#"<FIELD NAME="visible" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="2"/>"#;
+    assert_eq!(
+        used(two, "if ($row->visible) { echo 'x'; }").kind,
+        ColumnKind::Integer { big: false }
     );
 }
 
