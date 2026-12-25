@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Hand in an assignment" as uc {
+  state "Shows what is asked for, until when, and the work the person has" as S1
+  state "Keeps them as a draft when the assignment has drafts" as S2
+  state "Checks the dates and what the work lacks, hands it in and writes it down in the history" as S3
+  [*] --> S1 : Opens the assignment
+  S1 --> S2 : Writes the text and adds the files
+  S2 --> S3 : Hands it in
+  S3 --> [*]
+  state "Says what is missing; the draft stays" as A1
+  S3 --> A1 : The work is empty, too long, or is not declared as their own
+  A1 --> S2
+  state "Shows the work without a way to change it, and says why" as A2
+  S1 --> A2 : It is not open yet, or the last moment passed
+  A2 --> [*]
+  state "Refuses it and shows the work as it is" as A3
+  S3 --> A3 : It was changed from another device meanwhile
+  A3 --> S2
+  state "It is a draft again until they hand it in" as A4
+  S3 --> A4 : The person takes it back
+  A4 --> S2
+  state "Shows what is left to do, and is open again" as A5
+  S1 --> A5 : It was given back
+  A5 --> S2
+}
+
+@enduml

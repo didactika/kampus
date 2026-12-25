@@ -6,6 +6,8 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Changed
 
+- Assignments: work each person of a course hands in as files, as text or as both, with drafts, a declaration that it is their own, limits of files and words, a due date and a last moment. Whoever has `activity_assignment.grade` reads it, grades it, with words and files, and gives it back to go on with it; the grade is in the gradebook in the same change. Each time it is handed in, taken back, given back or graded is remembered, with who did it and the grade there was before. A file handed in is read only by its author and by whoever looks at their work.
+- For developers of plugins: `Roster::page_among`, in `kampus_activity::people`, lists the people a type sorts in its own way, and `Activities::effective_values_of_people` tells the dates of a page of people at once.
 - For developers of plugins: installable plugins are written in Rust with `kampus-sdk`, where a widget is one function. The tool `kampus` starts one that works (`kampus plugin new widget notes`), runs its tests in the engine of the campus on a campus in memory, makes its package and signs it. The tool comes with everything in an image that Docker builds with one command, or is compiled with Rust. Two samples, a widget and a local plugin with a form, are in `samples/plugins` ([design](docs/03-design/sdk/README.md#writing-a-plugin)).
 - Web client: plugins are managed from the administration (Administration → Plugins). Every plugin is in one list, those the campus was built with and those installed, grouped by type and each with its own icon; a `.kplugin` file is dropped to install or update one, and what it asks to do is told in plain words with its risk before it is accepted. The page of a plugin says what it is, what it may do, how much it keeps and how it failed, and disables or removes it; the publishers whose packages are accepted have a page of their own.
 - Web client: the page of settings of a module says that it is of settings, in the tabs, the overview and the search, which finds it by either name. The tools of the widgets say on what each button acts: what put the page back as it was now says that it restores the original widgets, and asks first.
@@ -241,6 +243,7 @@ All notable changes to Kampus are recorded here, following [Keep a Changelog](ht
 
 ### Fixed
 
+- For those who work on Kampus: the tools of the tests of the client have no known faults (`vite` 7.3.8, `jsdom` 29.1.1), and the pipeline looks for advisories in the packages of npm as it did in those of Rust.
 - Web client: a section and the head of its course counted different activities, since a text shown in the content itself was counted only while editing. The ways to the activities around are alike on a narrow screen.
 - Web client: what the API answers at an address, such as a download, was asked for as soon as its button was seen.
 - Web client: the content of a course with many activities was cut at the height of its widget, with a second bar to scroll.

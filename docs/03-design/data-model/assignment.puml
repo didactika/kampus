@@ -1,0 +1,70 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema activity_assignment (PostgreSQL)
+
+entity submission {
+  id <<PK>>
+  course_module_id <<FK>>
+  account_id <<FK>>
+  group_id <<FK>>
+  attempt
+  state
+  text
+  words
+  declared_at
+  handed_in_at
+  returned_at
+  changed_at
+  version
+}
+entity submission_file {
+  id <<PK>>
+  submission_id <<FK>>
+  file_id <<FK>>
+  position
+}
+entity grade {
+  id <<PK>>
+  submission_id <<FK>>
+  value
+  feedback
+  graded_by <<FK>>
+  graded_at
+  version
+}
+entity feedback_file {
+  id <<PK>>
+  grade_id <<FK>>
+  file_id <<FK>>
+  position
+}
+entity history {
+  id <<PK>>
+  submission_id <<FK>>
+  what
+  by_id <<FK>>
+  happened_at
+  grade_before
+  grade_after
+  note
+}
+entity "activities.course_module" as course_module
+entity "identity.account" as account
+entity "courses.group" as group
+entity "files.file" as file
+
+submission }o--|| course_module
+submission }o--o| account
+submission }o--o| group
+submission_file }o--|| submission
+submission_file |o--|| file
+grade |o--|| submission
+grade }o--o| account
+feedback_file }o--|| grade
+feedback_file |o--|| file
+history }o--|| submission
+history }o--o| account
+@enduml
