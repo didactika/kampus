@@ -47,7 +47,7 @@ pub(crate) fn report(ask: ReportAsk<'_>) -> ReportFuture<'_> {
 }
 
 impl Enrol {
-    /// The enrolments made in each month there was any, the latest first, whatever became of them since.
+    /// The enrolments made in each month, the latest first and from the first one to now, whatever became of them since.
     async fn monthly(&self, ask: ReportAsk<'_>) -> Result<ReportPage> {
         let courses: Vec<Uuid> = self
             .courses
@@ -60,13 +60,17 @@ impl Enrol {
         let limit = usize::try_from(ask.page.limit()).unwrap_or(usize::MAX);
         let mut rows: Vec<(time::Date, i64, i64, i64)> = sqlx::query_as(sql(format!(
             "with made as (
-                 select date_trunc('month', e.created_at at time zone $2)::date as month, e.account_id, i.course_id
-                 from {} e join {} i on i.id = e.instance_id where i.course_id = any($1)
+                 select date_trunc('month', e.created_at at time zone $2) as month, count(*) as made,
+                        count(distinct e.account_id) as people, count(distinct i.course_id) as courses
+                 from {} e join {} i on i.id = e.instance_id where i.course_id = any($1) group by 1
              )
-             select month, count(*), count(distinct account_id), count(distinct course_id) from made
-             where ($3::date is null or month >= date_trunc('month', $3::date))
-               and ($4::date is null or month <= $4) and ($5::date is null or month < $5)
-             group by month order by month desc limit $6",
+             select m.month::date, coalesce(made, 0), coalesce(people, 0), coalesce(courses, 0)
+             from generate_series((select min(month) from made), date_trunc('month', now() at time zone $2),
+                 interval '1 month') as m (month)
+             left join made on made.month = m.month
+             where ($3::date is null or m.month >= date_trunc('month', $3::date))
+               and ($4::date is null or m.month <= $4) and ($5::date is null or m.month < $5)
+             order by m.month desc limit $6",
             self.table("enrolment"),
             self.table("instance")
         )))
