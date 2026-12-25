@@ -27,13 +27,13 @@ The author of a piece of work is a person or a group, never both; in this versio
 
 | ID | Rule |
 | --- | --- |
-| RN-280 | An assignment asks for files, a text or both, and says how many files, how large and of which kinds, and how many words at most. Settings that do not go together are refused: dates out of order, a kind of file that is none, a grade that passes above the highest. The highest grade is never lowered under one that was given. |
+| RN-280 | An assignment asks for files, a text or both, and says how many files, how large and of which kinds, and how many words at most. Settings that do not go together are refused: dates out of order, a kind of file that is none, a grade that passes above the highest. The highest grade is never lowered under one that was given. What most assignments leave as it comes (the size and the kinds of the files, the words, drafts, the declaration and the grade to pass) waits under *More options*. |
 | RN-281 | Whoever has `activity_assignment.submit` hands in between the dates that apply to them. Work handed in past the due date is late and says so; past the last moment, nothing is handed in. Whether work is late follows the dates its author has now, so more time given afterwards counts. |
 | RN-282 | With drafts, what is saved waits until its author hands it in, and then it no longer changes. Without them, all that is saved is handed in, and it changes until the assignment ends or the work is graded. |
 | RN-283 | The author takes back what they handed in while the assignment is open and nobody graded it: it is a draft again until they hand it in. |
 | RN-284 | What the assignment does not ask for is refused whenever it is saved: a text, more files, a larger one or one of another kind, or the same file twice. When it is handed in every file is looked at; in a draft, only those just sent, so one kept before the assignment asked for less is still saved, and its author corrects it to hand it in. What the work lacks is checked when it is handed in: that it is not empty, its words, and that its author declared it is their own when that is asked. They accept the text of the assignment, or that of the campus. |
 | RN-285 | A draft is only its author's: whoever looks at the work of others reads that there is one, and not what it says, until its author can no longer change it. |
-| RN-286 | The work of a person is read by them and by whoever has `activity_assignment.submissions.view`, of the people whose work they may look at. A file of it is read by the same people and by nobody else, whatever they know of its address. |
+| RN-286 | The work of a person is read by them and by whoever has `activity_assignment.submissions.view`, of the people whose work they may look at, one after another in the order and with the filters of the list. A file of it is read by the same people and by nobody else, whatever they know of its address. |
 | RN-287 | Whoever has `activity_assignment.grade` gives a grade between 0 and the highest, with two decimals at most, what they say of it, and files. The gradebook has it in the same change, or neither does. Who handed nothing in may be graded too, and nobody grades nor gives back their own work, whatever their roles. An assignment without a highest grade has only words and files. |
 | RN-288 | The author reads the grade that counts in the gradebook, whoever put it there, and only when the gradebook shows it to them: with a hidden grade, what was said of it is not told either. Words given without a grade are read in the same way. |
 | RN-289 | Who changes some work, or a grade, says which version they changed; who grades or gives back also says which version of the work they read, which is none while it is a draft they are not shown. When it is no longer the last one, nothing changes and they are told. The same work sent again is not a change. |
@@ -65,7 +65,7 @@ A copy of the assignment has its settings and no work; starting it again deletes
 
 | Kind | Items |
 | --- | --- |
-| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `grade`, `give_back` |
+| Service API | `Assignments`: `assignment`, `save`, `take_back`, `workers`, `work_of`, `around`, `grade`, `give_back` |
 | API | [assignment.openapi.yaml](../03-design/api/assignment.openapi.yaml); its settings are those of its course module |
 | Events | Those of files, records and progress |
 | Permissions | `activity_assignment.submit`, `activity_assignment.submissions.view`, `activity_assignment.grade`, `activity_assignment.declaration.manage` |

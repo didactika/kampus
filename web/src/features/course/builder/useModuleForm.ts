@@ -164,6 +164,7 @@ export function useModuleForm(module: CourseModule | null, type: ModuleType | un
     draft,
     change: (part) => {
       if (part.title !== undefined) forget("title");
+      if (part.settings) for (const [key, value] of Object.entries(part.settings)) if (value !== draft.settings[key]) forget(`settings.${key}`);
       setDraft((now) => ({ ...now, ...part }));
     },
     required,

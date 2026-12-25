@@ -84,7 +84,7 @@ Inter, as Didactika's theme uses it, with its contextual alternates (`calt`, `cv
 | --- | --- |
 | `Button` | `filled` is the main action of an area, and there is one per area; `tonal` and `elevated` are important actions beside it; `outlined` is an ordinary action (the default); `text` is the least. `tone="danger"` removes or stops and always goes through `ConfirmDialog`; `tone="success"` starts a process. `busy` while its action runs, so it is never pressed twice. An icon goes before the text |
 | `ButtonGroup` | Buttons that belong together; `connected` makes them one control (a view switch, a segmented choice) |
-| `TextField`, `SelectField`, `MultiSelectField` | The label is always above the field and never covers its value; the hint and the error sit under it and are tied to it; the error of the server shows until the person types |
+| `TextField`, `SelectField`, `MultiSelectField` | The label is always above the field and never covers its value; the hint and the error sit under it and are tied to it; the error of the server shows until the person types. What is written while the page is still loading is kept |
 | `ConfirmDialog` | Asks before removing or stopping: the title asks, the body says what stays and what is lost, the confirm button takes the tone of the action. When something has to be done before, the body names it and the confirm button is disabled (`ready`) |
 | `VisuallyHidden` | Text that is read out and not shown, for what the page tells by its place or its colour alone |
 | `StatusBadge` | A state or a count, tinted with the colour of its state |

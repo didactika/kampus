@@ -112,6 +112,7 @@ fn copied(copy: ModuleCopy<'_>) -> ActivityFuture<'_, ()> {
             type_code,
             title,
             settings,
+            before: None,
             actor,
             conn: &mut *conn,
             services,

@@ -140,19 +140,19 @@ pub fn problems(settings: &Settings) -> Vec<FieldError> {
     if let (Some(opens), Some(due)) = (opens, due)
         && due <= opens
     {
-        problems.push(FieldError::new("due_at", "after"));
+        problems.push(FieldError::new("settings.due_at", "after"));
     }
     if let Some(cutoff) = cutoff
         && (due.is_some_and(|due| cutoff < due) || opens.is_some_and(|opens| cutoff <= opens))
     {
-        problems.push(FieldError::new("cutoff_at", "after"));
+        problems.push(FieldError::new("settings.cutoff_at", "after"));
     }
     if !kinds(text(settings, FILE_KINDS)).1 {
-        problems.push(FieldError::new(FILE_KINDS, "format"));
+        problems.push(FieldError::new(format!("settings.{FILE_KINDS}"), "format"));
     }
     let max = number(settings, MAX_GRADE);
     if max.is_some_and(|max| number(settings, PASS_GRADE).is_some_and(|pass| pass > max)) {
-        problems.push(FieldError::new(PASS_GRADE, "max"));
+        problems.push(FieldError::new(format!("settings.{PASS_GRADE}"), "max"));
     }
     problems
 }

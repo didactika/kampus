@@ -258,9 +258,9 @@ pub struct Worker {
     pub handed_in_at: Option<Timestamp>,
     /// Whether that was past their due date.
     pub late: bool,
-    /// How many files it has.
+    /// How many files it has; 0 for a draft, whose content is only its author's.
     pub files: i64,
-    /// How many words its text has.
+    /// How many words its text has; 0 for a draft.
     pub words: i64,
     /// Whether it waits for a grade.
     pub to_grade: bool,
@@ -281,6 +281,28 @@ pub struct Workers {
     pub total: i64,
     /// How everybody stands, whatever is asked for.
     pub counts: Counts,
+}
+
+/// Another piece of work of the same list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Neighbour {
+    /// What it is asked for by.
+    pub key: Uuid,
+    /// The name of its author.
+    pub name: String,
+}
+
+/// What comes before and after a piece of work in a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Around {
+    /// The one before.
+    pub previous: Option<Neighbour>,
+    /// The one after.
+    pub next: Option<Neighbour>,
+    /// Which one it is, from 1; none once it is no longer in the list, such as one graded among those that wait.
+    pub place: Option<i64>,
+    /// How many there are in the list.
+    pub total: i64,
 }
 
 /// Somebody, by the name they show.

@@ -73,6 +73,12 @@ export interface UploadFieldProps extends Destination {
   /** The types it takes, as an `accept` attribute does. */
   readonly accept?: string;
   readonly multiple?: boolean;
+  /** Whether each file leaves the list once it is complete, for a form that lists what it keeps. */
+  readonly leaves?: boolean;
+  /** Why a file is not taken, told instead of sending it; nothing for one that is. */
+  readonly refuse?: (file: File) => string | undefined;
+  /** How many files are on their way, each time it changes. */
+  readonly onSending?: (files: number) => void;
   /** Each file once it is complete. */
   readonly onUploaded: (file: FileView) => void;
 }
@@ -80,7 +86,7 @@ export interface UploadFieldProps extends Destination {
 let counter = 0;
 
 /** `<UploadField area="activities.material" scope={course} label="Files" onUploaded={add} multiple />` */
-export function UploadField({ area, scope, label, hint, accept, multiple = false, onUploaded }: UploadFieldProps) {
+export function UploadField({ area, scope, label, hint, accept, multiple = false, leaves = false, refuse, onSending, onUploaded }: UploadFieldProps) {
   const { t, language } = useI18n();
   const viewing = useViewing();
   const [items, setItems] = useState<readonly Item[]>([]);
@@ -97,14 +103,25 @@ export function UploadField({ area, scope, label, hint, accept, multiple = false
     };
   }, []);
 
+  const onTheirWay = items.filter((item) => item.state === "sending").length;
+  const told = useRef(onSending);
+  told.current = onSending;
+  useEffect(() => told.current?.(onTheirWay), [onTheirWay]);
+
   function start(file: File, key = (counter += 1)) {
+    const problem = refuse?.(file);
+    if (problem) {
+      setItems((list) => [...list.filter((i) => i.key !== key), { key, file, share: 0, state: "failed", problem }]);
+      return;
+    }
     const sent = uploadFile(file, { area, scope }, (share) => patch(key, { share }));
     sending.current.set(key, sent.abort);
     setItems((list) => [...list.filter((i) => i.key !== key), { key, file, share: 0, state: "sending", abort: sent.abort }]);
     sent.done.then(
       (made) => {
         sending.current.delete(key);
-        patch(key, { state: "done", share: 1 });
+        if (leaves) setItems((list) => list.filter((item) => item.key !== key));
+        else patch(key, { state: "done", share: 1 });
         onUploaded(made);
       },
       (failure: unknown) => {

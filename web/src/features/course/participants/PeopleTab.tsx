@@ -54,7 +54,7 @@ import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, ConfirmDialog, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast } from "@kampus/ui";
+import { Button, ConfirmDialog, ListToolbar, PillSelect, ScrollRegion, SelectionBar, StatusBadge, TextField, useToast, VisuallyHidden } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import { each } from "../../../api/each";
@@ -66,7 +66,8 @@ import { useAddress } from "../../lists/useAddress";
 import { type Served, usePagedRead } from "../../lists/usePagedRead";
 import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
-import { useRead, useSettled } from "../../shell/useRead";
+import { ItemMenu } from "../../shell/ItemMenu";
+import { useRead } from "../../shell/useRead";
 import { courseHome } from "../../view-as/place";
 import { ViewAsDialog } from "../../view-as/LazyViewAsDialog";
 import { EnrolDialog } from "./EnrolDialog";
@@ -91,7 +92,7 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
   const router = useRouter();
   const toast = useToast();
   const [asked, ask] = useAddress(EVERYONE);
-  const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(course.id, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(peopleAddress(course.id, asked), people);
   const shown = page.items;
   const addresses = visits ? visitAddresses(course.id, [...new Set(shown.map((p) => p.account))]) : [];
   const { data: seen, failure: unseen } = useRead(addresses.length ? addresses.join("\n") : null, (asked) => lastVisits(asked.split("\n")));
@@ -113,6 +114,15 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
     return at ? relative(at) : t("participants.last.none", { date: day(seen?.since ?? "") });
   }
 
+  function view(p: ParticipantView) {
+    setViewing({ name: p.name, role: given.get(p.instance)! });
+  }
+
+  function edit(p: ParticipantView) {
+    setDraft({ active: p.status === "active", starts: dayInput(p.starts_at), ends: dayInput(p.ends_at) });
+    setEditing(p);
+  }
+
   async function change(list: readonly ParticipantView[], run: (p: ParticipantView) => Promise<unknown>, done: string) {
     setBusy(true);
     const failed = await each(list, run);
@@ -131,14 +141,19 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("participants.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <PillSelect label={t("participants.status")} icon="filter_list" value={asked.status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />
-        <Box sx={{ flex: 1 }} />
-        <Button variant="filled" icon="person_add" onClick={() => setEnrolling(true)}>
-          {t("participants.enrol")}
-        </Button>
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => q !== asked.q && ask({ q })}
+        searchLabel={t("participants.search")}
+        filtersLabel={t("catalogue.filters")}
+        resetLabel={t("catalogue.reset")}
+        view={<PillSelect label={t("participants.status")} icon="filter_list" value={asked.status} onChange={(value) => ask({ status: value })} options={[{ value: "all", label: t("participants.status.all") }, { value: "active", label: t("participants.status.active") }, { value: "suspended", label: t("participants.status.suspended") }]} />}
+        actions={
+          <Button variant="filled" icon="person_add" onClick={() => setEnrolling(true)}>
+            {t("participants.enrol")}
+          </Button>
+        }
+      />
       <SelectionBar count={picked.length} label={t("participants.bulk")} message={t("participants.chosen", { n: picked.length })} clearLabel={t("admin.people.unchoose")} onClear={() => setChosen(new Set())}>
         <Button variant="tonal" icon="pause_circle" busy={busy} onClick={() => void change(picked, setStatusOf("suspended"), t("participants.suspended", { n: picked.length }))}>
           {t("participants.suspend")}
@@ -159,11 +174,18 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
                 <Checkbox checked={all} indeterminate={picked.length > 0 && !all} disabled={!shown.length} onChange={() => setChosen(new Set(all ? [] : shown.map((p) => p.id)))} slotProps={{ input: { "aria-label": t("participants.choose.all") } }} />
               </TableCell>
               <TableCell>{t("participants.person")}</TableCell>
-              <TableCell>{t("participants.through")}</TableCell>
+              <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>{t("participants.through")}</TableCell>
               <TableCell>{t("participants.status")}</TableCell>
               <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>{t("participants.period")}</TableCell>
               {visits ? <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>{t("participants.last")}</TableCell> : null}
-              <TableCell align="right">{t("participants.actions")}</TableCell>
+              <TableCell align="right">
+                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+                  {t("participants.actions")}
+                </Box>
+                <Box component="span" sx={{ display: { md: "none" } }}>
+                  <VisuallyHidden>{t("participants.actions")}</VisuallyHidden>
+                </Box>
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -187,14 +209,17 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     {p.name}
                   </Typography>
-                  {/* A narrow screen has no room for the column, so it is told under the name. */}
+                  {/* A narrow screen has no room for these columns, so they are told under the name. */}
+                  <Typography variant="caption" color="text.secondary" component="p" sx={{ display: { sm: "none" } }}>
+                    {names.get(p.instance) ?? ""}
+                  </Typography>
                   {visits && seen ? (
                     <Typography variant="caption" color="text.secondary" component="p" sx={{ display: { sm: "none" } }} suppressHydrationWarning>
                       {seen.at.has(p.account) ? t("participants.last.at", { when: lastOf(p.account) }) : lastOf(p.account)}
                     </Typography>
                   ) : null}
                 </TableCell>
-                <TableCell>{names.get(p.instance) ?? ""}</TableCell>
+                <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>{names.get(p.instance) ?? ""}</TableCell>
                 <TableCell>
                   <StatusBadge label={t(`participants.status.${p.status}`)} tone={p.status === "active" ? "success" : "neutral"} />
                 </TableCell>
@@ -210,24 +235,28 @@ export function PeopleTab({ campus, course, people, instances, viewable, visits 
                     </Typography>
                   </TableCell>
                 ) : null}
-                <TableCell align="right" sx={{ whiteSpace: { md: "nowrap" } }}>
-                  {given.has(p.instance) ? (
-                    <Button variant="text" size="small" icon="visibility" aria-label={t("viewas.of", { name: p.name })} onClick={() => setViewing({ name: p.name, role: given.get(p.instance)! })}>
-                      {t("viewas.action")}
+                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                  <Box sx={{ display: { xs: "none", md: "block" } }}>
+                    {given.has(p.instance) ? (
+                      <Button variant="text" size="small" icon="visibility" aria-label={t("viewas.of", { name: p.name })} onClick={() => view(p)}>
+                        {t("viewas.action")}
+                      </Button>
+                    ) : null}
+                    <Button variant="text" size="small" icon="edit" aria-label={t("participants.edit.of", { name: p.name })} onClick={() => edit(p)}>
+                      {t("participants.edit")}
                     </Button>
-                  ) : null}
-                  <Button
-                    variant="text"
-                    size="small"
-                    icon="edit"
-                    aria-label={t("participants.edit.of", { name: p.name })}
-                    onClick={() => {
-                      setDraft({ active: p.status === "active", starts: dayInput(p.starts_at), ends: dayInput(p.ends_at) });
-                      setEditing(p);
-                    }}
-                  >
-                    {t("participants.edit")}
-                  </Button>
+                  </Box>
+                  {/* A narrow screen has no room for the buttons, so they are in a menu. */}
+                  <Box sx={{ display: { md: "none" } }}>
+                    <ItemMenu
+                      label={t("participants.actions.of", { name: p.name })}
+                      actions={[
+                        given.has(p.instance) && { label: t("viewas.action"), icon: "visibility", onSelect: () => view(p) },
+                        { label: t("participants.edit"), icon: "edit", onSelect: () => edit(p) },
+                        { label: t("participants.remove"), icon: "person_remove", danger: true, onSelect: () => setRemoving([p]) },
+                      ]}
+                    />
+                  </Box>
                 </TableCell>
               </TableRow>
             ))}

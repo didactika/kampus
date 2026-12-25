@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Answer a choice" as uc {
+  state "Shows the question and its options, the places left when they are told, what the person ch" as S1
+  state "Checks the dates and the places, keeps the answer in place of the one before and shows the" as S2
+  [*] --> S1 : Opens the choice
+  S1 --> S2 : Marks an option, or several where it is allowed, and saves
+  S2 --> [*]
+  state "Says so and shows the places as they are; the person keeps what they had" as A1
+  S2 --> A1 : The option was filled meanwhile
+  A1 --> S2
+  state "Shows the options without a way to choose, and says why" as A2
+  S1 --> A2 : It is not open yet, or it closed
+  A2 --> [*]
+  state "Deletes it, frees its place and undoes the progress" as A3
+  S2 --> A3 : The person takes the answer back
+  A3 --> S1
+  state "Shows it without a way to change it" as A4
+  S1 --> A4 : The answer may not change
+  A4 --> [*]
+}
+
+@enduml

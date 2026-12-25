@@ -65,6 +65,7 @@ impl Activities {
         }
         let around = Around {
             course: self.courses.section_in(&mut tx, module.section).await?.course,
+            before: None,
             actor: principal(actor),
             services,
         };

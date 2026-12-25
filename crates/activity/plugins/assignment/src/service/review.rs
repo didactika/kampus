@@ -43,6 +43,7 @@ use kampus_activity::people::Asked;
 use kampus_common::{Clock, Error, PageRequest, Result, SystemClock};
 use kampus_courses::GroupId;
 use kampus_module::ServiceContext;
+use kampus_users::NamedLine;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row};
 use uuid::Uuid;
@@ -54,7 +55,8 @@ use super::{ROSTER, sql};
 use crate::module::NAME;
 use crate::permissions::SUBMISSIONS_VIEW;
 use crate::{
-    Assignments, Counts, HandedInFile, Happened, Mark, Person, Reviewing, Standing, State, Worker, Workers,
+    Around, Assignments, Counts, HandedInFile, Happened, Mark, Neighbour, Person, Reviewing, Standing, State,
+    Worker, Workers,
 };
 
 /// Which people are listed.
@@ -78,6 +80,23 @@ impl Standing {
             Self::Returned => matches!(placed.state, State::Returned),
             Self::Missing => false,
         }
+    }
+}
+
+impl Listing {
+    /// Who is asked for among those who have a piece of work: by their name and their group and, where only the assignment
+    /// knows who they are, those people.
+    fn sorted(&self, placed: &[Placed]) -> (Asked, Option<Vec<Uuid>>) {
+        let asked = Asked {
+            search: self.search.clone(),
+            group: self.group,
+            took_part: (self.standing == Some(Standing::Missing)).then_some(false),
+        };
+        let among = match self.standing {
+            None | Some(Standing::Missing) => None,
+            Some(standing) => Some(authors(placed, |p| standing.has(p))),
+        };
+        (asked, among)
     }
 }
 
@@ -111,15 +130,7 @@ impl Assignments {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<(kampus_activity::people::Participants, Counts)> {
-        let asked = Asked {
-            search: listing.search.clone(),
-            group: listing.group,
-            took_part: (listing.standing == Some(Standing::Missing)).then_some(false),
-        };
-        let among = match listing.standing {
-            None | Some(Standing::Missing) => None,
-            Some(standing) => Some(authors(placed, |p| standing.has(p))),
-        };
+        let (asked, among) = listing.sorted(placed);
         let handed_in = authors(placed, |p| p.state == State::Submitted);
         let found = ROSTER
             .page_among(
@@ -197,6 +208,7 @@ impl Assignments {
             let key = person.account.as_uuid();
             let row = rows.get(&key);
             let state = row.map(|row| state(row));
+            let shown = row.filter(|_| state != Some(State::Draft));
             let handed_in_at = row.and_then(|row| instant(row, "handed_in_at"));
             let values = values.remove(&person.account).unwrap_or_default();
             Worker {
@@ -207,8 +219,8 @@ impl Assignments {
                 state,
                 handed_in_at,
                 late: state == Some(State::Submitted) && late(&values, handed_in_at),
-                files: row.map_or(0, |row| row.get("files")),
-                words: row.map_or(0, |row| i64::from(row.get::<i32, _>("words"))),
+                files: shown.map_or(0, |row| row.get("files")),
+                words: shown.map_or(0, |row| i64::from(row.get::<i32, _>("words"))),
                 to_grade: waiting.contains(&key),
                 grade: row.and_then(|row| number(row, "value")),
                 graded_at: row.and_then(|row| instant(row, "graded_at")),
@@ -219,6 +231,48 @@ impl Assignments {
             next: found.next,
             total: found.total,
             counts,
+        })
+    }
+
+    /// What comes before and after the work of somebody among those [`Assignments::workers`] lists, to go through them one
+    /// by one: also when it is no longer among them, such as once it was graded. Needs
+    /// `activity_assignment.submissions.view`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Assignments::workers`] and of [`Assignments::work_of`].
+    pub async fn around(
+        &self,
+        actor: &Actor,
+        (id, key): (ModuleId, Uuid),
+        listing: &Listing,
+        services: &ServiceContext,
+    ) -> Result<Around> {
+        let opened = self.activities.opened(actor, id, NAME, services).await?;
+        let account = PrincipalId::from_uuid(key);
+        self.require_looks_at(actor, SUBMISSIONS_VIEW, &opened, account)
+            .await?;
+        let placed = self.placed(id).await?;
+        let (asked, among) = listing.sorted(&placed);
+        let handed_in = authors(&placed, |p| p.state == State::Submitted);
+        let beside = ROSTER
+            .beside(
+                actor,
+                (&opened, &handed_in),
+                (&asked, among.as_deref()),
+                account,
+                services,
+            )
+            .await?;
+        let neighbour = |line: NamedLine| Neighbour {
+            key: line.key,
+            name: line.name,
+        };
+        Ok(Around {
+            previous: beside.previous.map(neighbour),
+            next: beside.next.map(neighbour),
+            place: beside.place,
+            total: beside.total,
         })
     }
 

@@ -147,6 +147,7 @@ impl Activities {
         .map_err(kampus_db::classify)?;
         let around = Around {
             course: CourseId::from_uuid(course),
+            before: None,
             actor,
             services,
         };

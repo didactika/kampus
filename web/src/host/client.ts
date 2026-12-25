@@ -42,10 +42,14 @@
  * - Lists: `usePagedRead` shows one a page at a time, however long it is, `useAddress` keeps what is asked of it in the
  *   address and `useSettled` waits until who types stops; `@kampus/web/host/lists` says where its pages are read.
  *   `Failure` tells why something could not be read and asks for it again.
+ * - New things: `identifier` names something new that others will point to.
  * - Texts: `Content` shows the text of a teacher, with the links of its files made for the reader, and `ContentEditor`
  *   writes it; `RichText` and `RichTextEditor` are for the text of anybody, without files inside.
- * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it
- *   and `signedUrl` gives a link that reads it for a few minutes.
+ * - Forms: `useDraft` keeps what the person changes of what the server gave, `useLeaveGuard` asks before it is lost and
+ *   `useGo` goes to another page once it is saved.
+ * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it small and
+ *   `FileInPlace` in the page, when `shownAs` says that a browser can; `signedUrl` gives a link that reads it for a few
+ *   minutes and `downloadUrl` one that saves it.
  * - Seeing as another role: `useViewing` says whether the person sees the page so, when nothing can be changed.
  * - The words of the campus for what its modules name: `useTerms`.
  * - The address of an activity and of the pages of its own: `activityHref`.
@@ -58,6 +62,7 @@ export { RichText } from "../features/editor/RichText";
 export { Content } from "../features/editor/Content";
 export { ContentEditor, RichTextEditor } from "../features/editor/LazyRichTextEditor";
 export { SettingControl, type SettingControlProps } from "../features/admin/settings/SettingControl";
+export { identifier } from "../features/admin/settings/rows";
 export { registerEditorExtension, type EditorButton, type EditorExtension } from "../features/editor/registry";
 export { translated } from "../features/editor/translated";
 export { EmptyState } from "../features/shell/EmptyState";
@@ -68,12 +73,16 @@ export { useRead, useSettled, type Read } from "../features/shell/useRead";
 export { Failure, type FailureProps } from "../features/shell/Failure";
 export { useAddress } from "../features/lists/useAddress";
 export { usePagedRead, type PagedRead, type Served } from "../features/lists/usePagedRead";
+export { useDraft, type UseDraft } from "../features/shell/useDraft";
+export { useGo } from "../features/shell/useGo";
+export { useLeaveGuard } from "../features/shell/LeaveGuard";
 export { usePolling } from "../features/shell/usePolling";
 export { browserApi, versioned } from "../api/browser";
 export { Cancelled, explain, fieldProblems, type Words } from "../api/explain";
 export { ApiError, type ProblemField } from "../api/problem";
 export { UploadField, type UploadFieldProps } from "../features/files/UploadField";
-export { signedUrl } from "../features/files/signed-url";
+export { downloadUrl, signedUrl } from "../features/files/signed-url";
+export { FileInPlace, shownAs, type Shown } from "../features/files/FileInPlace";
 export { linksTo, type LinkedFile } from "../features/files/links";
 export { FileThumbnail } from "../features/files/FileThumbnail";
 export { sizeText, uploadFile, uploadWords, type Destination, type FileView, type Sending } from "../features/files/upload";

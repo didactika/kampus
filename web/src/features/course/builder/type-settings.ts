@@ -32,7 +32,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** How the settings of a type are shown to whoever fills them in: what it is about first, then its dates, then its grade. */
+/** How the settings of a type are shown to whoever fills them in: what it is about first, then its dates, then its grade, and closed those few people change. */
 
 import type { ModuleType } from "./types";
 
@@ -48,11 +48,14 @@ export interface SettingGroup {
   readonly settings: ModuleType["settings"];
 }
 
-/** `groupsOf(type.settings)`: the settings in their groups, without the empty ones. */
+/** `groupsOf(type.settings)`: the settings everybody fills in, in their groups, without the empty ones. */
 export function groupsOf(settings: ModuleType["settings"]): readonly SettingGroup[] {
   const of = (key: string): SettingGroup["code"] => (DATES.includes(key) ? "dates" : GRADES.some((start) => key.startsWith(start)) ? "grade" : "about");
-  return (["about", "dates", "grade"] as const).map((code) => ({ code, settings: settings.filter((setting) => of(setting.key) === code) })).filter((group) => group.settings.length > 0);
+  return (["about", "dates", "grade"] as const).map((code) => ({ code, settings: settings.filter((setting) => !setting.more && of(setting.key) === code) })).filter((group) => group.settings.length > 0);
 }
+
+/** `othersOf(type.settings)`: the settings few people change. */
+export const othersOf = (settings: ModuleType["settings"]): ModuleType["settings"] => settings.filter((setting) => setting.more);
 
 /** What a course module may require of a person, in order. */
 const RULES = ["manual", "view", "submit", "grade", "pass"] as const;

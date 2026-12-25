@@ -54,7 +54,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { Button, Row, RowList, ScrollRegion, SelectField, TextField } from "@kampus/ui";
+import { Button, ListToolbar, Row, RowList, ScrollRegion, SelectField, TextField } from "@kampus/ui";
 
 import { browserApi } from "../../../api/browser";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -63,7 +63,6 @@ import { type Served, usePagedRead } from "../../lists/usePagedRead";
 import { Failure } from "../../shell/Failure";
 import { FormDialog } from "../../shell/FormDialog";
 import { useAction } from "../../shell/useAction";
-import { useSettled } from "../../shell/useRead";
 import { GRADED, gradesAddress } from "../reports";
 import { WhoSelect } from "../WhoSelect";
 import { GradeCell } from "./GradeCell";
@@ -96,7 +95,7 @@ export function GraderReport({ course, records, people, showing }: GraderReportP
   const { t, number, relative } = useI18n();
   const { busy, run } = useAction({ refresh: true, words: { "422": t("grades.invalid"), "records.locked": t("grades.locked") } });
   const [asked, ask] = useAddress(GRADED);
-  const { page, reading, failure, again, pager } = usePagedRead(gradesAddress(course, { ...asked, q: useSettled(asked.q) }), people);
+  const { page, reading, failure, again, pager } = usePagedRead(gradesAddress(course, asked), people);
   const [overriding, setOverriding] = useState<{ readonly record: RecordView; readonly grade: GradeView } | null>(null);
   const [override, setOverride] = useState({ value: "", feedback: "" });
   const [history, setHistory] = useState<History | null>(null);
@@ -118,13 +117,17 @@ export function GraderReport({ course, records, people, showing }: GraderReportP
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-end" }, flexWrap: "wrap" }}>
-        <TextField label={t("grades.search")} type="search" width="medium" value={asked.q} onChange={(event) => ask({ q: event.target.value })} />
-        <WhoSelect value={asked.who} onChange={(who) => ask({ who })} />
-        <Typography variant="body2" color="text.secondary">
-          {t("grades.hint")}
-        </Typography>
-      </Stack>
+      <ListToolbar
+        search={asked.q}
+        onSearch={(q) => q !== asked.q && ask({ q })}
+        searchLabel={t("grades.search")}
+        filtersLabel={t("catalogue.filters")}
+        resetLabel={t("catalogue.reset")}
+        view={<WhoSelect value={asked.who} onChange={(who) => ask({ who })} />}
+      />
+      <Typography variant="body2" color="text.secondary">
+        {t("grades.hint")}
+      </Typography>
       {failure ? <Failure error={failure as Error} onRetry={again} /> : null}
       <ScrollRegion framed tall label={t("grades.report")} busy={reading}>
         <Table size="small" stickyHeader aria-label={t("grades.report")}>

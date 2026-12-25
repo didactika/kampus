@@ -49,7 +49,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::service::{Grading, Listing, Saved};
-use crate::{Assignment, Assignments, Reviewing, Standing, Workers};
+use crate::{Around, Assignment, Assignments, Reviewing, Standing, Workers};
 
 /// The operations of this plugin, in the order the contract lists them.
 pub const OPERATIONS: &[&[Operation]] = &[&[
@@ -79,6 +79,11 @@ pub const OPERATIONS: &[&[Operation]] = &[&[
         "The work of a person with its grade and what happened to it; a draft they may still change is not shown",
     )
     .returns::<Reviewing>(),
+    Operation::get(
+        "/assignments/{id}/submissions/{work}/around",
+        "What comes before and after the work of a person in the list, to go through it one by one (query `search`, `group`, `standing`)",
+    )
+    .returns::<Around>(),
     Operation::put(
         "/assignments/{id}/submissions/{work}/grade",
         "Grade the work of a person and say something of it, or take the grade away with nothing (`If-Match` with the version of the grade, 0 for the first)",
@@ -119,6 +124,17 @@ struct SubmissionsQuery {
     limit: Option<u32>,
 }
 
+impl SubmissionsQuery {
+    /// Which people are listed.
+    fn into_listing(self) -> Listing {
+        Listing {
+            search: self.search,
+            group: self.group,
+            standing: self.standing,
+        }
+    }
+}
+
 /// What the routes share.
 struct Shared {
     /// The service of this plugin.
@@ -148,6 +164,7 @@ pub fn routes(context: &ServiceContext) -> Router {
         .route("/assignments/{id}/work/take-back", post(take_back))
         .route("/assignments/{id}/submissions", get(submissions))
         .route("/assignments/{id}/submissions/{work}", get(submission))
+        .route("/assignments/{id}/submissions/{work}/around", get(around))
         .route("/assignments/{id}/submissions/{work}/grade", put(grade))
         .route("/assignments/{id}/submissions/{work}/return", post(give_back))
         .with_state(shared)
@@ -209,14 +226,15 @@ async fn submissions(
     Query(query): Query<SubmissionsQuery>,
 ) -> ApiResult<Json<Workers>> {
     let page = PageRequest::new(query.limit, query.after.as_deref())?;
-    let listing = Listing {
-        search: query.search,
-        group: query.group,
-        standing: query.standing,
-    };
     let found = shared
         .assignments()?
-        .workers(&caller.actor, id(&module)?, &listing, &page, &shared.context)
+        .workers(
+            &caller.actor,
+            id(&module)?,
+            &query.into_listing(),
+            &page,
+            &shared.context,
+        )
         .await?;
     Ok(Json(found))
 }
@@ -230,6 +248,25 @@ async fn submission(
     let found = shared
         .assignments()?
         .work_of(&caller.actor, (id(&module)?, key(&person)?), &shared.context)
+        .await?;
+    Ok(Json(found))
+}
+
+/// What comes before and after the work of a person.
+async fn around(
+    State(shared): State<Arc<Shared>>,
+    Extension(caller): Extension<Caller>,
+    Path((module, person)): Path<(String, String)>,
+    Query(query): Query<SubmissionsQuery>,
+) -> ApiResult<Json<Around>> {
+    let found = shared
+        .assignments()?
+        .around(
+            &caller.actor,
+            (id(&module)?, key(&person)?),
+            &query.into_listing(),
+            &shared.context,
+        )
         .await?;
     Ok(Json(found))
 }

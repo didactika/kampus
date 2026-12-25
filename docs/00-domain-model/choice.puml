@@ -1,0 +1,38 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+title Kampus choice
+
+class CourseModule <<activities>> {
+  title
+  opens_at
+  closes_at
+}
+class Choice {
+  question
+  several
+  change
+  show_left
+  results : never | after_answering | after_closing | always
+  named
+}
+class Option {
+  text
+  places
+}
+class Answer {
+  answered_at
+}
+class Account <<identity>>
+
+Choice "0..1" --> "1" CourseModule
+Choice "1" *-- "0..100" Option
+Option "1" *-- "*" Answer
+Answer "*" --> "1" Account : who chose
+Answer "*" --> "0..1" Account : who did it for them
+note right of Answer
+  Never more than
+  the places of its option.
+end note
+@enduml

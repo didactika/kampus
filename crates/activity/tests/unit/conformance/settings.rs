@@ -128,6 +128,19 @@ fn a_date_that_is_not_an_instant_or_a_limit_that_is_not_a_number_breaks_the_rule
 }
 
 #[test]
+fn the_options_few_people_change_are_among_its_settings() {
+    let with = |more: &'static [&'static str]| {
+        let types: &'static [ActivityTypeDeclaration] = Box::leak(Box::new([ActivityTypeDeclaration {
+            more,
+            ..poll("activity_poll", &[LABEL])
+        }]));
+        problems(&plugin(types)).len()
+    };
+    assert_eq!(with(&["label"]), 0);
+    assert_eq!(with(&["colour"]), 1);
+}
+
+#[test]
 fn exceptions_need_a_date_or_a_limit_to_move() {
     assert_eq!(wrong_with_grades(&[], &[feature::EXCEPTIONS], &[]).len(), 1);
 }

@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Write the questions of a survey" as uc {
+  state "Shows them in their order, each with its kind" as S1
+  state "Shows them as they will be, and that they are not saved yet" as S2
+  state "Offers the options of the questions before it" as S3
+  state "Checks them all and keeps them together, from the version they were read with" as S4
+  [*] --> S1 : Opens the questions of the survey
+  S1 --> S2 : Adds some, one by one, from a template or from a file, and writes, moves, copies or deletes them
+  S2 --> S3 : Makes a question depend on an answer before it
+  S3 --> S4 : Saves
+  S4 --> [*]
+  state "Opens it and says what is missing" as A1
+  S4 --> A1 : A question is not complete
+  A1 --> S2
+  state "Says so and undoes nothing of theirs" as A2
+  S4 --> A2 : Somebody else saved meanwhile
+  A2 --> S1
+  state "Says so and changes nothing" as A3
+  S4 --> A3 : A question with answers was deleted, or one of its options
+  A3 --> S2
+  state "Asks for a name and where, and keeps them without their files" as A4
+  S1 --> A4 : The teacher keeps the questions as a template
+  A4 --> S1
+}
+
+@enduml

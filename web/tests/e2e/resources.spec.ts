@@ -34,34 +34,11 @@
 
 /** The materials of a course: a folder with its files, a text among the activities, a link, a file and starting again. */
 
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { test } from "./fixtures";
-import { act, change, editMode, expectAccessible, firstCourse, read, remove, stamp, t, tAccount } from "./support";
-
-/** A course module as the API gives it. */
-interface Made {
-  readonly id: string;
-  readonly scope: string;
-}
-
-/** A section of its own in the first course, with what a test adds to it, taken away when the test ends. */
-async function furnished(page: Page, undo: (what: () => Promise<unknown>) => void) {
-  const course = await firstCourse(page);
-  test.skip(!(await editMode(page).isVisible()), "the account does not build this course");
-  const name = `E2E ${stamp()}`;
-  const section = await change<{ readonly id: string }>(page, "POST", `/courses/courses/${course}/sections`, { title: name });
-  undo(() => remove(page, `/courses/sections/${section.id}`));
-  const add = async (type: string, title: string, settings: object = {}): Promise<Made> => {
-    const made = await change<Made>(page, "POST", `/activities/sections/${section.id}/course-modules`, { type, title, settings });
-    undo(async () => {
-      await change(page, "DELETE", `/activities/course-modules/${made.id}`);
-      await change(page, "DELETE", `/activities/course-modules/${made.id}/bin`);
-    });
-    return made;
-  };
-  return { course, name, add, address: (module: Made) => `/courses/${course}/activities/${module.id}` };
-}
+import { furnished } from "./section";
+import { act, change, expectAccessible, read, stamp, t, tAccount } from "./support";
 
 test("a teacher fills a folder where everybody reads it, and it is downloaded whole", async ({ page, undo }) => {
   const { add, address } = await furnished(page, undo);

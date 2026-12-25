@@ -47,14 +47,17 @@ async fn settings_that_do_not_go_together_are_refused() {
     for (settings, field) in [
         (
             json!({ "opens_at": "2027-02-01T00:00:00Z", "due_at": "2027-01-01T00:00:00Z" }),
-            "due_at",
+            "settings.due_at",
         ),
         (
             json!({ "due_at": "2027-02-01T00:00:00Z", "cutoff_at": "2027-01-01T00:00:00Z" }),
-            "cutoff_at",
+            "settings.cutoff_at",
         ),
-        (json!({ "file_kinds": "pdf, not/a kind" }), "file_kinds"),
-        (json!({ "max_grade": 10, "pass_grade": 11 }), "pass_grade"),
+        (json!({ "file_kinds": "pdf, not/a kind" }), "settings.file_kinds"),
+        (
+            json!({ "max_grade": 10, "pass_grade": 11 }),
+            "settings.pass_grade",
+        ),
     ] {
         let answer = site.add(&course, TYPE, "My summer", settings).await;
         refused(&answer, StatusCode::UNPROCESSABLE_ENTITY, "settings_invalid");

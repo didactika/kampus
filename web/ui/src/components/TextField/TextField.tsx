@@ -37,14 +37,18 @@
 /**
  * A text field with its label above it, as Didactika's forms have it, so the label is always read and never covers
  * the value. Its hint and its error sit under it and are tied to the field; an error from the server is shown until
- * the person types. It is a real input, so it takes part in the form around it.
+ * the person types. It is a real input, so it takes part in the form around it, and what is written in it before the
+ * page is alive is not lost.
  */
 
 import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import OutlinedInput, { type OutlinedInputProps } from "@mui/material/OutlinedInput";
-import { useId } from "react";
+import { useForkRef } from "@mui/material/utils";
+import { useId, useRef } from "react";
+
+import { useEarlyText, type Written } from "./useEarlyText";
 
 /**
  * How wide a field is, from what it holds: a number, a short value (a code, a date), a medium one (a name, an email, a
@@ -77,6 +81,9 @@ export interface TextFieldProps extends Omit<OutlinedInputProps, "error" | "labe
 /** `<TextField label="Email" name="email" type="email" required />` */
 export function TextField({ label, hint, error, id, required, disabled, fullWidth = true, width = "full", ...input }: TextFieldProps) {
   const own = useId();
+  const written = useRef<Written>(null);
+  const node = useForkRef(written, input.inputRef);
+  useEarlyText(written, input.value, input.onChange);
   const field = id ?? own;
   const described = [hint ? `${field}-hint` : "", error ? `${field}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
@@ -86,6 +93,7 @@ export function TextField({ label, hint, error, id, required, disabled, fullWidt
         id={field}
         required={required}
         {...input}
+        inputRef={node}
         inputProps={{ ...input.inputProps, "aria-describedby": described, "aria-invalid": error ? true : undefined }}
       />
       {hint ? <FormHelperText id={`${field}-hint`} error={false}>{hint}</FormHelperText> : null}

@@ -305,6 +305,7 @@ impl Activities {
             .await?;
         let around = Around {
             course: section.course,
+            before: None,
             actor: principal(actor),
             services,
         };

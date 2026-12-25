@@ -130,6 +130,9 @@ pub(crate) fn body(operation: &str, ids: &BTreeMap<&str, String>) -> Option<Valu
             "area": "activities.material", "scope": ids["scope"], "name": "syllabus.txt", "size": 8,
         }),
         "POST /files/links" => json!({ "files": [ids["files"]] }),
+        "PUT /activity_choice/choices/{id}/people/answers" => {
+            json!({ "accounts": [ids["account"]], "options": [ids["option"]] })
+        }
         "POST /calendar/entries" => json!({
             "title": "Mine", "starts_at": "2027-01-10T10:00:00Z", "ends_at": "2027-01-10T11:00:00Z",
         }),

@@ -60,6 +60,14 @@ pub(super) fn problems(activity: &ActivityTypeDeclaration) -> Vec<String> {
             problems.extend(rows(setting.key, fields));
         }
     }
+    for key in activity.more {
+        if !activity.settings.iter().any(|s| s.key == *key) {
+            problems.push(format!(
+                "{key} is among the other options of {} and is none of its settings",
+                activity.code
+            ));
+        }
+    }
     let limited = activity
         .settings
         .iter()

@@ -236,6 +236,7 @@ impl Activities {
                         .map(|s| crate::TypeSetting {
                             key: s.key.to_owned(),
                             kind: s.kind.into(),
+                            more: t.more.contains(&s.key),
                         })
                         .collect()
                 });

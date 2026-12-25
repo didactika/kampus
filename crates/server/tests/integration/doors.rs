@@ -317,6 +317,12 @@ async fn the_door_of_a_course_says_what_each_way_in_asks_and_who_is_already_in()
         (&json!(false), &Value::Null)
     );
 
+    assert_eq!(
+        site.read(&door, &admin).await["ways"],
+        json!([]),
+        "who runs the course needs no way in"
+    );
+
     let asked = site
         .call(
             Method::POST,

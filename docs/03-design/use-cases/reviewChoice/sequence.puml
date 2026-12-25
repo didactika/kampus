@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Teacher" as a
+participant "kampus-api" as api
+participant "Choice service" as svc
+database "choice schema + outbox" as db
+
+a -> api : Opens the answers of the choice
+api -> svc : request
+svc -> db : Shows the people by name and in pages, with what each chose, when, and how many answered
+a -> api : Searches a name, or shows those who have not answered, those of an option or of a group
+api -> svc : request
+svc -> db : Shows those people
+a -> api : Marks some and chooses an option for them
+api -> svc : request
+svc -> db : Keeps it for all of them if there are places, whatever the dates (RN-257)
+a -> api : Exports the list
+api -> svc : request
+svc -> db : Gives a CSV with a person in each line
+svc --> a : result
+@enduml

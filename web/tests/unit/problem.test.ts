@@ -89,6 +89,15 @@ describe("a failure told to the person", () => {
     expect(explain(t, new ApiError(409, "customise.feature_off"), {}, "Could not save")).toBe(t("error.feature_off"));
   });
 
+  it("uses what whoever refused it says of it, also under the field when no other rule has words", () => {
+    const own = (key: string) => (key === "activity_poll.refused.names_promised" ? "The votes were secret." : t(key));
+    const refused = new ApiError(422, "activity_poll.names_promised", {}, [{ field: "settings.named", rule: "promised" }]);
+    expect(explain(own, refused, {}, "Could not save")).toBe("The votes were secret.");
+    expect(explain(own, refused, { "422": "Not valid" })).toBe("Not valid");
+    expect(fieldProblems(own, refused)).toEqual({ "settings.named": "The votes were secret." });
+    expect(fieldProblems(t, refused)).toEqual({ "settings.named": t("field.rule.other") });
+  });
+
   it("says a second factor is asked for now, and not only that the session ended", () => {
     const demanded = new ApiError(401, "identity.second_factor_demanded");
     expect(explain(t, demanded)).toBe(t("error.second_factor"));

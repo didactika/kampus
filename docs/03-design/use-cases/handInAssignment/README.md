@@ -21,6 +21,7 @@ Analysis: [README](../../../02-analysis/use-cases/handInAssignment/README.md)
 | --- | --- | --- |
 | Assignment service | service | `crates/activity/plugins/assignment/src/service/work.rs`, `crates/activity/plugins/assignment/src/service/rules.rs`, `crates/activity/plugins/assignment/src/service/files.rs` |
 | `GET /api/v1/activity_assignment/assignments/{id}`, `PUT /work` and `POST /work/take-back` | API endpoints | `crates/activity/plugins/assignment/src/http/mod.rs` |
+| Page of the assignment, where work is written and handed in | component | `crates/activity/plugins/assignment/web/src/AssignmentView.tsx`, `crates/activity/plugins/assignment/web/src/WhereYouStand.tsx`, `crates/activity/plugins/assignment/web/src/MyWork.tsx`, `crates/activity/plugins/assignment/web/src/GivenGrade.tsx` |
 
 ## Sequence
 

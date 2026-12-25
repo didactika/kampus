@@ -46,7 +46,7 @@ export interface ModuleType {
   readonly icon?: string | null;
   readonly features: readonly string[];
   readonly enabled: boolean;
-  readonly settings: readonly { readonly key: string; readonly kind: StoredKind }[];
+  readonly settings: readonly { readonly key: string; readonly kind: StoredKind; /** Whether few people change it. */ readonly more?: boolean }[];
 }
 
 /** An item of the recycle bin of a course. */

@@ -218,6 +218,7 @@ impl Activities {
         let Some(people) = hooks.people else { return Ok(()) };
         let around = Around {
             course: self.course_of_module_in(&mut tx, id).await?,
+            before: None,
             actor: principal(actor),
             services,
         };

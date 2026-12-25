@@ -41,7 +41,7 @@ import Stack from "@mui/material/Stack";
 import type { Schema } from "@kampus/sdk";
 import { type ActivityProps, Content, serverApi } from "@kampus/web/host";
 
-import { FolderFiles } from "./FolderFiles";
+import { FolderFiles } from "./lazy";
 
 /** Reads the folder as the person finds it. */
 export async function FolderView({ module, settings }: ActivityProps) {

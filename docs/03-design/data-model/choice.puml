@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype ortho
+title Schema activity_choice (PostgreSQL)
+
+entity option {
+  course_module_id <<PK, FK>>
+  id <<PK>>
+  text
+  places
+}
+entity answer {
+  id <<PK>>
+  course_module_id <<FK>>
+  option_id <<FK>>
+  account_id <<FK>>
+  by_id <<FK>>
+  answered_at
+}
+entity "activities.course_module" as course_module
+entity "identity.account" as account
+
+option }o--|| course_module
+answer }o--|| option
+answer }o--|| account
+@enduml

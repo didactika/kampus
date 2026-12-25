@@ -42,8 +42,10 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { useState, type AnchorHTMLAttributes, type ReactNode } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 
 import {
   Button,
@@ -53,6 +55,7 @@ import {
   DIDACTIKA,
   Icon,
   KampusThemeProvider,
+  ListToolbar,
   Loading,
   MultiSelectField,
   SelectField,
@@ -116,6 +119,36 @@ describe("form fields", () => {
     expect(described).toEqual(["The code has expired"]);
     const hint = (email.element() as HTMLInputElement).getAttribute("aria-describedby");
     expect(document.getElementById(hint!)?.textContent).toBe("We send the confirmation here");
+  });
+
+  it("keep what is written before the page is alive", async () => {
+    const searched: string[] = [];
+    function Page() {
+      const [name, setName] = useState("");
+      const [note, setNote] = useState("one\r\ntwo");
+      return (
+        <KampusThemeProvider theme={DIDACTIKA}>
+          <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} />
+          <TextField label="Note" multiline value={note} onChange={(event) => setNote(`changed ${event.target.value}`)} />
+          <ListToolbar search="" onSearch={(text) => searched.push(text)} searchLabel="Search courses" filtersLabel="Filters" resetLabel="Reset" />
+          <output>{`Hello ${name}, ${note.startsWith("changed") ? "changed" : "as it was"}`}</output>
+        </KampusThemeProvider>
+      );
+    }
+    const place = document.createElement("div");
+    document.body.append(place);
+    place.innerHTML = renderToString(<Page />);
+    const field = (label: string) => page.getByLabelText(label);
+    await userEvent.fill(field("Name"), "Lea");
+    await userEvent.fill(field("Search courses"), "algebra");
+    expect(place.querySelector("output")!.textContent).toBe("Hello , as it was");
+
+    const root = hydrateRoot(place, <Page />);
+    await expect.poll(() => place.querySelector("output")!.textContent).toBe("Hello Lea, as it was");
+    expect((field("Name").element() as HTMLInputElement).value).toBe("Lea");
+    await expect.poll(() => searched).toEqual(["algebra"]);
+    root.unmount();
+    place.remove();
   });
 });
 

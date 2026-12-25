@@ -44,7 +44,7 @@ use sqlx::Row;
 
 use super::instant;
 use super::participation::active;
-use crate::permissions::SELF;
+use crate::permissions::{ENROLMENT_READ, SELF};
 use crate::{Enrol, InstanceId, RequestId, sql};
 
 /// Whether a way in can be taken now.
@@ -113,9 +113,10 @@ pub struct Door {
     pub request: Option<RequestId>,
     /// The courses they must complete first.
     pub missing: Vec<Missing>,
-    /// The ways in they may take by themselves; none for someone who takes part or may not enrol themselves.
+    /// The ways in they may take by themselves; none for someone who takes part, who runs the course or may not enrol
+    /// themselves.
     pub ways: Vec<WayIn>,
-    /// The way in for guests, when the course has one the caller may use; none for someone who takes part.
+    /// The way in for guests, when the course has one the caller may use; none for someone who takes part or runs the course.
     pub guest: Option<GuestWay>,
 }
 
@@ -146,7 +147,7 @@ fn person(actor: &Actor) -> Result<PrincipalId> {
 
 impl Enrol {
     /// What the actor finds at the door of a course: whether they are in, what they must do first and the ways in
-    /// they may take.
+    /// they may take. Whoever sees its participants runs it, and is offered none.
     ///
     /// # Errors
     ///
@@ -186,12 +187,13 @@ impl Enrol {
         let request = found
             .get::<Option<uuid::Uuid>, _>("request")
             .map(RequestId::from_uuid);
-        let guest = if enrolled {
+        let settled = enrolled || self.access.check(actor, ENROLMENT_READ, scope).await?.allowed;
+        let guest = if settled {
             None
         } else {
             self.guest_way(actor, course, scope).await?
         };
-        if enrolled || !self.access.check(actor, SELF, scope).await?.allowed {
+        if settled || !self.access.check(actor, SELF, scope).await?.allowed {
             return Ok(Door {
                 enrolled,
                 request,

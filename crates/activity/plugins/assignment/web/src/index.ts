@@ -32,14 +32,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ------------------------------------------------------------------------------
 
-/** The assignment, as the web client registers it: its code and its view. */
+/** The assignment, as the web client registers it: its code, its view and the page of what everybody handed in. */
 
-import type { ActivityPlugin } from "@kampus/web/host";
+import { type ActivityPlugin, type ActivityProps, optional } from "@kampus/web/host";
 
+import type { Assignment } from "./assignment";
 import { AssignmentView } from "./AssignmentView";
+import { SubmissionsPage } from "./SubmissionsPage";
+
+/** Whether the person looks at the work of others. */
+const reviews = async ({ module }: ActivityProps) => Boolean((await optional<Assignment | null>(`/activity_assignment/assignments/${module.id}`, null))?.counts);
 
 /** The type of activity of this plugin. */
 export const activity: ActivityPlugin = {
   code: "activity_assignment",
   render: AssignmentView,
+  pages: [{ code: "submissions", label: "activity_assignment.submissions", icon: "inbox", offered: reviews, render: SubmissionsPage }],
 };

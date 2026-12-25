@@ -141,6 +141,8 @@ pub struct TypeSetting {
     pub key: String,
     /// The kind of value it takes, with its default and bounds.
     pub kind: kampus_module::StoredKind,
+    /// Whether few people change it, so the editor offers it closed under *More options*.
+    pub more: bool,
 }
 
 /// A course module in the recycle bin.

@@ -41,6 +41,7 @@ use kampus_courses::CourseId;
 use kampus_module::{
     ActivityFuture, CourseModuleHooks, ModuleChange, ModuleCopy, ModuleReset, ServiceContext,
 };
+use serde_json::Value;
 use sqlx::PgConnection;
 
 use crate::{Activities, Module};
@@ -53,6 +54,8 @@ type ChangeHook = for<'c> fn(ModuleChange<'c>) -> ActivityFuture<'c, ()>;
 pub(crate) struct Around<'c> {
     /// The course of the course module.
     pub(crate) course: CourseId,
+    /// What its type kept before, for one that changes.
+    pub(crate) before: Option<&'c BTreeMap<String, Value>>,
     /// Who does it; none for the platform.
     pub(crate) actor: Option<uuid::Uuid>,
     /// The services of the process.
@@ -73,6 +76,7 @@ impl Around<'_> {
             type_code: module.type_code.as_str(),
             title: module.title.as_str(),
             settings: &module.settings,
+            before: self.before,
             actor: self.actor,
             conn,
             services: self.services,

@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Student" as a
+participant "kampus-api" as api
+participant "Choice service" as svc
+database "choice schema + outbox" as db
+
+a -> api : Opens the choice
+api -> svc : request
+svc -> db : Shows the question and its options, the places left when they are told, what the person chose, and the results or when they are shown (RN-255)
+a -> api : Marks an option, or several where it is allowed, and saves
+api -> svc : request
+svc -> db : Checks the dates and the places, keeps the answer in place of the one before (RN-253, RN-254) and shows the results if they are shown now
+svc --> a : result
+@enduml
