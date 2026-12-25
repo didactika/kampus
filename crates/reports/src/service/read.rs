@@ -168,7 +168,8 @@ impl Reports {
     ///
     /// # Errors
     ///
-    /// `not_found` for a scope that is neither and for a course they do not enter.
+    /// `not_found` for a scope that is neither and for a course they do not enter, `permission_denied` when they may read
+    /// none there.
     pub async fn offered(&self, actor: &Actor, scope: ScopeId) -> Result<Offered> {
         let place = self.place(scope).await?;
         if place.course.is_some() && !self.courses.enters(actor, scope).await? {
@@ -195,7 +196,10 @@ impl Reports {
                 reports.push(told(declared));
             }
         }
-        let exports = !reports.is_empty() && self.access.check(actor, EXPORT, scope).await?.allowed;
+        if reports.is_empty() {
+            return Err(Error::permission_denied("access.denied"));
+        }
+        let exports = self.access.check(actor, EXPORT, scope).await?.allowed;
         Ok(Offered { reports, exports })
     }
 

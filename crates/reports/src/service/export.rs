@@ -47,6 +47,7 @@ use uuid::Uuid;
 
 use super::csv::Sheet;
 use super::read::checked;
+use super::remove::without;
 use crate::jobs::EXPORT_JOB;
 use crate::permissions::EXPORT;
 use crate::settings::files::EXPORT_AREA;
@@ -157,11 +158,11 @@ impl Reports {
     ///
     /// # Errors
     ///
-    /// Those of [`Reports::offered`].
+    /// Those of [`Reports::offered`], and `permission_denied` without `reports.export`.
     pub async fn exports(&self, actor: &Actor, scope: ScopeId) -> Result<Vec<Export>> {
         let offered = self.offered(actor, scope).await?;
         if !offered.exports {
-            return Ok(Vec::new());
+            return Err(Error::permission_denied("access.denied").with_param("permission", EXPORT));
         }
         let codes: Vec<&str> = offered.reports.iter().map(|report| report.code).collect();
         let rows = sqlx::query(sql(format!(
@@ -204,6 +205,7 @@ impl Reports {
                 Ok((file, count)) => (Some(file), i32::try_from(count).ok(), None),
                 Err(error) => (None, None, Some(error.code().to_owned())),
             };
+            let mut tx = self.db.begin().await?;
             let kept = sqlx::query(sql(format!(
                 "update {} set state = $2, file_id = $3, rows = $4, error = $5, completed_at = now(), expires_at = $6
                  where id = $1 and state = 'pending'",
@@ -215,13 +217,14 @@ impl Reports {
             .bind(count)
             .bind(error)
             .bind(time::OffsetDateTime::now_utc() + EXPORT_LIFETIME)
-            .execute(self.db.pool())
+            .execute(&mut *tx)
             .await
             .map_err(kampus_db::classify)?
             .rows_affected();
             if let (0, Some(file)) = (kept, file) {
-                files.remove(file).await.ok();
+                without(files.detach_in(&mut tx, file).await)?;
             }
+            tx.commit().await.map_err(kampus_db::classify)?;
         }
         Ok(u64::try_from(rows.len()).unwrap_or(u64::MAX))
     }
@@ -281,34 +284,6 @@ impl Reports {
         }
         let found = self.settings.resolve(DEFAULT_LANGUAGE, campus).await?;
         Ok(found.value.as_str().unwrap_or("en").to_owned())
-    }
-
-    /// Removes the files whose week ended, with what was asked; returns how many.
-    ///
-    /// # Errors
-    ///
-    /// `unavailable` when the database fails.
-    pub async fn expire_exports(&self, services: &ServiceContext) -> Result<u64> {
-        let due: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as(sql(format!(
-            "select id, file_id from {} where state <> 'pending' and expires_at < now()",
-            self.table("export")
-        )))
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)?;
-        let files = services.service::<Files>()?;
-        for file in due.iter().filter_map(|(_, file)| *file) {
-            files.remove(FileId::from_uuid(file)).await.ok();
-        }
-        sqlx::query(sql(format!(
-            "delete from {} where id = any($1)",
-            self.table("export")
-        )))
-        .bind(due.iter().map(|(id, _)| *id).collect::<Vec<_>>())
-        .execute(self.db.pool())
-        .await
-        .map_err(kampus_db::classify)
-        .map(|gone| gone.rows_affected())
     }
 
     /// Whether a person may read a file: they asked for it, may still take the report to a file and it is still within
