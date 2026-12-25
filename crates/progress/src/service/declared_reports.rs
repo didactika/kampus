@@ -40,7 +40,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use kampus_access::{Actor, PrincipalId, ScopeId};
 use kampus_activities::permissions::VISITS_VIEW;
 use kampus_activities::{ModuleId, Opened};
-use kampus_activity::people::{Asked, Expected, Roster};
+use kampus_activity::people::{Asked, Expected, Roster, Sorted};
 use kampus_common::{Error, Result, Timestamp};
 use kampus_courses::{CourseId, GroupId};
 use kampus_module::{ReportAsk, ReportCell, ReportFuture, ReportPage, TakingPartAsk, TakingPartDeclaration};
@@ -112,7 +112,7 @@ impl Progress {
                 &expected,
                 &actor,
                 (&opened, &did),
-                (&asked, None),
+                (&asked, Sorted::default()),
                 ask.page,
                 ask.services,
             )

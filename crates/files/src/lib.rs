@@ -58,6 +58,7 @@ use kampus_storage::Storage;
 
 pub use model::{File, FileId, LinkedFile, SignedUrl, Upload, UploadId};
 pub use module::MODULE;
+pub use service::archive;
 pub use service::quota::Quota;
 pub use service::serve::Content;
 

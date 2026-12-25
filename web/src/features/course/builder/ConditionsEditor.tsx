@@ -53,8 +53,10 @@ import Alert from "@mui/material/Alert";
 
 import { Button, Icon, SelectField, TextField } from "@kampus/ui";
 
+import { numberIn } from "../../../i18n/decimals";
 import { useI18n } from "../../../i18n/I18nProvider";
 import { momentInput, momentOf } from "../../../i18n/moments";
+import { DecimalField } from "../../shell/DecimalField";
 import { type Condition, KINDS, type Kind, type Listed, PROFILE_FIELDS, PROFILE_OPERATORS, STATES, blank } from "./conditions";
 
 /** What a condition may refer to, in the course. */
@@ -98,8 +100,8 @@ function Params({ condition, refer, onChange }: { readonly condition: Condition;
       return (
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
           <SelectField label={t("conditions.grade.record")} width="long" value={String(p["record"] ?? "")} onChange={(record) => set("record", record)} options={[{ value: "", label: t("conditions.choose"), disabled: true }, ...refer.records.map((r) => ({ value: r.id, label: r.title }))]} />
-          <TextField label={t("conditions.grade.min")} type="number" width="number" value={p["min"] === undefined || p["min"] === null ? "" : String(p["min"])} onChange={(e) => set("min", e.target.value === "" ? null : Number(e.target.value))} />
-          <TextField label={t("conditions.grade.max")} type="number" width="number" value={p["max"] === undefined || p["max"] === null ? "" : String(p["max"])} onChange={(e) => set("max", e.target.value === "" ? null : Number(e.target.value))} />
+          <DecimalField label={t("conditions.grade.min")} value={p["min"] as number | null | undefined} onChange={(value) => set("min", numberIn(value))} />
+          <DecimalField label={t("conditions.grade.max")} value={p["max"] as number | null | undefined} onChange={(value) => set("max", numberIn(value))} />
         </Stack>
       );
   }

@@ -46,8 +46,9 @@ pub mod service;
 pub mod settings;
 
 pub use model::{
-    Around, Assignment, Closed, Counts, Given, HandedInFile, Happened, Mark, Mine, Neighbour, Person,
-    Reviewing, Rules, Standing, State, What, Work, Worker, Workers,
+    Around, Assignment, Change, Closed, Counts, Given, HandedInFile, Happened, Mark, Mine, Neighbour, Order,
+    Outcome, Person, Preview, Problem, Refused, Reviewing, Rules, Standing, State, What, Work, Worker,
+    Workers, Wrong,
 };
 pub use module::MODULE;
-pub use service::Assignments;
+pub use service::{Assignments, Listing};

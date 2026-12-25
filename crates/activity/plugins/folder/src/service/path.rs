@@ -36,43 +36,10 @@
 //! person takes them to.
 
 use kampus_common::{Error, FieldError, Result};
+pub use kampus_files::support::names::{is_name, name_of, numbered};
 
 /// The longest path, in characters.
 pub const MAX_PATH: usize = 1_000;
-
-/// The longest name, in bytes: the most any system takes.
-const MAX_NAME: usize = 255;
-
-/// Whether a file or a folder may have a name.
-#[must_use]
-pub fn is_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= MAX_NAME
-        && name != "."
-        && name != ".."
-        && name.trim() == name
-        && !name.ends_with('.')
-        && !name.contains(|c: char| c.is_control() || "/\\:*?\"<>|".contains(c))
-}
-
-/// A name as a file is kept with, out of one that some system lets it have.
-#[must_use]
-pub fn name_of(name: &str) -> String {
-    let safe: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let safe = safe.trim();
-    let cut = &safe[..safe.floor_char_boundary(MAX_NAME)];
-    let name = cut.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
-    if is_name(name) { name } else { "_" }.to_owned()
-}
 
 /// A path written by a person, checked name by name.
 ///
@@ -108,14 +75,4 @@ pub fn within(folder: &str, name: &str) -> String {
 /// The folders a path is in, from the root.
 pub fn parents(path: &str) -> impl Iterator<Item = &str> {
     path.match_indices('/').map(|(at, _)| &path[..at])
-}
-
-/// The nth name for a file whose own is taken: `Reading.pdf` is `Reading (2).pdf`.
-#[must_use]
-pub fn numbered(path: &str, n: usize) -> String {
-    let name = path.rfind('/').map_or(0, |at| at + 1);
-    match path[name..].rfind('.').filter(|at| *at > 0) {
-        Some(dot) => format!("{} ({n}){}", &path[..name + dot], &path[name + dot..]),
-        None => format!("{path} ({n})"),
-    }
 }

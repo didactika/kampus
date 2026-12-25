@@ -158,6 +158,8 @@ pub(super) struct Placed {
     pub(super) to_grade: bool,
     /// Whether it was graded.
     pub(super) graded: bool,
+    /// When it was handed in.
+    pub(super) handed_in_at: Option<Timestamp>,
 }
 
 /// What is written down of something that happened.
@@ -211,7 +213,7 @@ impl Assignments {
     /// Where the work of everybody in an assignment stands.
     pub(super) async fn placed(&self, id: ModuleId) -> Result<Vec<Placed>> {
         let rows = sqlx::query(sql(format!(
-            "select s.account_id, s.state, g.id is not null as graded,
+            "select s.account_id, s.state, s.handed_in_at, g.id is not null as graded,
                     s.state = 'submitted' and (g.id is null or g.graded_at < s.handed_in_at) as to_grade
              from {} s left join {} g on g.submission_id = s.id
              where s.course_module_id = $1 and s.account_id is not null",
@@ -229,6 +231,7 @@ impl Assignments {
                 state: state(row),
                 to_grade: row.get("to_grade"),
                 graded: row.get("graded"),
+                handed_in_at: instant(row, "handed_in_at"),
             })
             .collect())
     }

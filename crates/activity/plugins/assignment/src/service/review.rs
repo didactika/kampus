@@ -39,7 +39,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use kampus_access::{Actor, PrincipalId};
 use kampus_activities::{ModuleId, Opened, Values};
-use kampus_activity::people::Asked;
+use kampus_activity::people::{Asked, Sorted};
 use kampus_common::{Clock, Error, PageRequest, Result, SystemClock};
 use kampus_courses::GroupId;
 use kampus_module::ServiceContext;
@@ -49,14 +49,14 @@ use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use super::files::OF_WORK;
-use super::rules::{self, closed, late};
+use super::rules::{self, Stand, closed, late};
 use super::store::{Kept, Placed, instant, known, number, state};
 use super::{ROSTER, sql};
 use crate::module::NAME;
 use crate::permissions::SUBMISSIONS_VIEW;
 use crate::{
-    Around, Assignments, Counts, HandedInFile, Happened, Mark, Neighbour, Person, Reviewing, Standing, State,
-    Worker, Workers,
+    Around, Assignments, Counts, HandedInFile, Happened, Mark, Neighbour, Order, Person, Reviewing, Standing,
+    State, Worker, Workers,
 };
 
 /// Which people are listed.
@@ -68,35 +68,42 @@ pub struct Listing {
     pub group: Option<GroupId>,
     /// Where their work stands.
     pub standing: Option<Standing>,
+    /// Their order.
+    pub order: Order,
+}
+
+/// Those a list is made of, besides what the course knows of them.
+struct Chosen {
+    /// What is asked for of all.
+    asked: Asked,
+    /// Those to list, where only the assignment knows who they are.
+    among: Option<Vec<Uuid>>,
+    /// The places of those who do not go by their name.
+    places: Vec<(Uuid, String)>,
+}
+
+impl Chosen {
+    /// What the roster is asked.
+    fn sorted(&self) -> (&Asked, Sorted<'_>) {
+        let sorted = Sorted {
+            among: self.among.as_deref(),
+            places: &self.places,
+        };
+        (&self.asked, sorted)
+    }
 }
 
 impl Standing {
-    /// Whether a piece of work is among those asked for. Who has none is only missing.
+    /// Whether a piece of work is among those asked for, or may be when it is about its date. Who has none is only
+    /// missing.
     const fn has(self, placed: &Placed) -> bool {
         match self {
-            Self::HandedIn => matches!(placed.state, State::Submitted),
+            Self::HandedIn | Self::Late => matches!(placed.state, State::Submitted),
             Self::ToGrade => placed.to_grade,
             Self::Graded => placed.graded,
             Self::Returned => matches!(placed.state, State::Returned),
             Self::Missing => false,
         }
-    }
-}
-
-impl Listing {
-    /// Who is asked for among those who have a piece of work: by their name and their group and, where only the assignment
-    /// knows who they are, those people.
-    fn sorted(&self, placed: &[Placed]) -> (Asked, Option<Vec<Uuid>>) {
-        let asked = Asked {
-            search: self.search.clone(),
-            group: self.group,
-            took_part: (self.standing == Some(Standing::Missing)).then_some(false),
-        };
-        let among = match self.standing {
-            None | Some(Standing::Missing) => None,
-            Some(standing) => Some(authors(placed, |p| standing.has(p))),
-        };
-        (asked, among)
     }
 }
 
@@ -121,6 +128,51 @@ impl Assignments {
         Ok(found.1)
     }
 
+    /// Who is asked for among those who have a piece of work: by their name and their group and, where only the assignment
+    /// knows who they are, those people, in the order they are asked for.
+    async fn chosen(&self, opened: &Opened, placed: &[Placed], listing: &Listing) -> Result<Chosen> {
+        let mut among = match listing.standing {
+            None | Some(Standing::Missing) => None,
+            Some(standing) => Some(authors(placed, |p| standing.has(p))),
+        };
+        if let Some(among) = among
+            .as_mut()
+            .filter(|_| listing.standing == Some(Standing::Late))
+        {
+            let people: Vec<PrincipalId> = among.iter().copied().map(PrincipalId::from_uuid).collect();
+            let values = self
+                .activities
+                .effective_values_of_people(&opened.module, &people)
+                .await?;
+            *among = authors(placed, |p| {
+                p.state == State::Submitted
+                    && values
+                        .get(&PrincipalId::from_uuid(p.account))
+                        .is_some_and(|values| late(values, p.handed_in_at))
+            });
+        }
+        let ordered = match listing.order {
+            Order::Name => Vec::new(),
+            Order::HandedIn => placed
+                .iter()
+                .filter_map(|p| Some((p.account, p.handed_in_at?)))
+                .map(|(account, at)| {
+                    let at = at.as_offset_date_time().unix_timestamp_nanos();
+                    (account, format!("{at:030}"))
+                })
+                .collect(),
+        };
+        Ok(Chosen {
+            asked: Asked {
+                search: listing.search.clone(),
+                group: listing.group,
+                took_part: (listing.standing == Some(Standing::Missing)).then_some(false),
+            },
+            among,
+            places: ordered,
+        })
+    }
+
     /// A page of people, and how everybody stands.
     async fn people(
         &self,
@@ -130,16 +182,10 @@ impl Assignments {
         page: &PageRequest,
         services: &ServiceContext,
     ) -> Result<(kampus_activity::people::Participants, Counts)> {
-        let (asked, among) = listing.sorted(placed);
+        let chosen = self.chosen(opened, placed, listing).await?;
         let handed_in = authors(placed, |p| p.state == State::Submitted);
         let found = ROSTER
-            .page_among(
-                actor,
-                (opened, &handed_in),
-                (&asked, among.as_deref()),
-                page,
-                services,
-            )
+            .page_among(actor, (opened, &handed_in), chosen.sorted(), page, services)
             .await?;
         let seen: Option<BTreeSet<Uuid>> = self
             .activities
@@ -162,8 +208,8 @@ impl Assignments {
         Ok((found, counts))
     }
 
-    /// A page of the people of an assignment with where the work of each stands, by name: those of a search, of a group or
-    /// at one point. Needs `activity_assignment.submissions.view`, and it reaches only the people whose work the actor may
+    /// A page of the people of an assignment with where the work of each stands, by name or by when they handed in: those
+    /// of a search, of a group or at one point. Needs `activity_assignment.submissions.view`, and it reaches only the people whose work the actor may
     /// look at.
     ///
     /// # Errors
@@ -178,14 +224,27 @@ impl Assignments {
         services: &ServiceContext,
     ) -> Result<Workers> {
         let opened = self.activities.opened(actor, id, NAME, services).await?;
+        self.listed(actor, &opened, (listing, page), services).await
+    }
+
+    /// The people of an assignment already opened, as [`Assignments::workers`] tells them.
+    pub(super) async fn listed(
+        &self,
+        actor: &Actor,
+        opened: &Opened,
+        (listing, page): (&Listing, &PageRequest),
+        services: &ServiceContext,
+    ) -> Result<Workers> {
+        let id = opened.module.id;
         let placed = self.placed(id).await?;
         let (found, counts) = self
-            .people(actor, (&opened, &placed), listing, page, services)
+            .people(actor, (opened, &placed), listing, page, services)
             .await?;
         let accounts: Vec<PrincipalId> = found.people.iter().map(|p| p.account).collect();
         let ids: Vec<Uuid> = accounts.iter().map(PrincipalId::as_uuid).collect();
         let rows = sqlx::query(sql(format!(
-            "select s.account_id, s.state, s.handed_in_at, s.words, g.value, g.graded_at,
+            "select s.account_id, s.state, s.handed_in_at, s.returned_at, s.words, s.text is null as no_text, s.version,
+                    g.value, g.graded_at, g.version as grade_version,
                     (select count(*) from {} f where f.submission_id = s.id) as files
              from {} s left join {} g on g.submission_id = s.id
              where s.course_module_id = $1 and s.account_id = any($2)",
@@ -204,11 +263,18 @@ impl Assignments {
             .activities
             .effective_values_of_people(&opened.module, &accounts)
             .await?;
+        let drafts = rules::of(&opened.module.settings).drafts;
         let items = found.people.into_iter().map(|person| {
             let key = person.account.as_uuid();
             let row = rows.get(&key);
             let state = row.map(|row| state(row));
             let shown = row.filter(|_| state != Some(State::Draft));
+            let blank = row.is_none_or(|row| row.get("no_text") && row.get::<i64, _>("files") == 0);
+            let stand = Stand {
+                state,
+                returned_at: row.and_then(|row| instant(row, "returned_at")),
+                graded: false,
+            };
             let handed_in_at = row.and_then(|row| instant(row, "handed_in_at"));
             let values = values.remove(&person.account).unwrap_or_default();
             Worker {
@@ -224,6 +290,12 @@ impl Assignments {
                 to_grade: waiting.contains(&key),
                 grade: row.and_then(|row| number(row, "value")),
                 graded_at: row.and_then(|row| instant(row, "graded_at")),
+                work_version: row
+                    .filter(|_| is_shown(&values, stand, blank, drafts))
+                    .map_or(0, |row| row.get("version")),
+                grade_version: row
+                    .and_then(|row| row.get::<Option<i32>, _>("grade_version"))
+                    .unwrap_or_default(),
             }
         });
         Ok(Workers {
@@ -253,16 +325,10 @@ impl Assignments {
         self.require_looks_at(actor, SUBMISSIONS_VIEW, &opened, account)
             .await?;
         let placed = self.placed(id).await?;
-        let (asked, among) = listing.sorted(&placed);
+        let chosen = self.chosen(&opened, &placed, listing).await?;
         let handed_in = authors(&placed, |p| p.state == State::Submitted);
         let beside = ROSTER
-            .beside(
-                actor,
-                (&opened, &handed_in),
-                (&asked, among.as_deref()),
-                account,
-                services,
-            )
+            .beside(actor, (&opened, &handed_in), chosen.sorted(), account, services)
             .await?;
         let neighbour = |line: NamedLine| Neighbour {
             key: line.key,
@@ -346,7 +412,8 @@ impl Assignments {
     ) -> Result<Seen> {
         let files = self.files_in(conn, OF_WORK, kept.id).await?;
         let blank = kept.state == State::Draft && kept.text.is_none() && files.is_empty();
-        let shown = !blank && (kept.state != State::Draft || is_over(opened, values, kept));
+        let drafts = rules::of(&opened.module.settings).drafts;
+        let shown = is_shown(values, kept.stand(), blank, drafts);
         Ok(Seen {
             state: (!blank).then_some(kept.state),
             files: shown.then_some(files),
@@ -427,6 +494,12 @@ impl Seen {
     pub(super) const fn version(&self, kept: &Kept) -> i32 {
         if self.files.is_some() { kept.version } else { 0 }
     }
+}
+
+/// Whether whoever looks at the work of others reads a piece of work: a draft, once its author can no longer change it.
+fn is_shown(values: &Values, stand: Stand, blank: bool, drafts: bool) -> bool {
+    !blank
+        && (stand.state != Some(State::Draft) || closed(values, SystemClock.now(), stand, drafts).is_some())
 }
 
 /// Whether the author of a piece of work can no longer change it, so whoever looks at the work of others reads it also

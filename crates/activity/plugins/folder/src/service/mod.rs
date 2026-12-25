@@ -55,7 +55,6 @@ use crate::settings::activities::{ARCHIVE, EXPANDED};
 use crate::settings::campus::ARCHIVE_MAX;
 use crate::{Archive, Entry, EntryId, Folder};
 
-pub use archive::Download;
 pub use edit::Added;
 
 /// The most files and folders inside one: a list a person can go through, sent whole.

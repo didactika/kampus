@@ -35,7 +35,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { aroundAddress, EVERYBODY, isOf, lackOf, ownStanding, type Rules, standingOf, submissionsHref, timeLeft, wordsIn } from "../../../crates/activity/plugins/assignment/web/src/assignment";
+import { EVERYBODY, isOf, lackOf, ofListAddress, ownStanding, type Rules, standingOf, submissionsHref, timeLeft, wordsIn } from "../../../crates/activity/plugins/assignment/web/src/assignment";
+import { gradeOf, partsOf } from "../../../crates/activity/plugins/assignment/web/src/grades";
 
 /** What an assignment asks for: a text of three words at most and two files. */
 const RULES: Rules = { text: true, max_words: 3, max_files: 2, max_file_size: 1024, file_kinds: ["pdf"], drafts: true, asks_declaration: true, declaration: null, max_grade: "10", pass_grade: null };
@@ -96,11 +97,23 @@ describe("what is handed in", () => {
   });
 });
 
+describe("the grades of several people", () => {
+  it("are read with a point or a comma, and only between 0 and the highest", () => {
+    expect(["7.5", " 7,5 ", "7,", ",5", "0", "10", ""].map((text) => gradeOf(text, "10")?.value)).toEqual(["7.5", "7.5", "7", "0.5", "0", "10", null]);
+    for (const text of ["11", "-1", "1e1", "seven", "1.2.3", "."]) expect(gradeOf(text, "10"), text).toBeNull();
+  });
+
+  it("are sent in parts", () => {
+    expect(partsOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(partsOf([], 2)).toEqual([]);
+  });
+});
+
 describe("the address of some work", () => {
   it("keeps what was asked of the list, and leaves out what is usual", () => {
     expect(submissionsHref("/list")).toBe("/list");
     expect(submissionsHref("/list", { ...EVERYBODY, q: "ada" }, "k1")).toBe("/list?q=ada&person=k1");
-    expect(aroundAddress("m1", "k1", { ...EVERYBODY, show: "to_grade" })).toBe("/activity_assignment/assignments/m1/submissions/k1/around?standing=to_grade");
-    expect(aroundAddress("m1", "k1", EVERYBODY)).toBe("/activity_assignment/assignments/m1/submissions/k1/around");
+    expect(ofListAddress("m1", "k1/around", { ...EVERYBODY, show: "to_grade", order: "handed_in" })).toBe("/activity_assignment/assignments/m1/submissions/k1/around?standing=to_grade&order=handed_in");
+    expect(ofListAddress("m1", "k1/around", EVERYBODY)).toBe("/activity_assignment/assignments/m1/submissions/k1/around");
   });
 });

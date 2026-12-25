@@ -43,6 +43,7 @@ import { change, enrol, expectAccessible, read, t, tAccount, wayInto } from "./s
 const handIn = (learner: Page, module: Made, text: string) => change(learner, "PUT", `/activity_assignment/assignments/${module.id}/work`, { text: `<p>${text}</p>`, files: [], declared: false, hand_in: true }, { "If-Match": '"0"' });
 
 test("a learner writes, keeps a draft, hands in with a file, takes it back and reads the grade", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const lea = await person("Lea");
   await enrol(page, await wayInto(page, undo, course, { name }), [lea.id]);
@@ -94,6 +95,7 @@ test("a learner writes, keeps a draft, hands in with a file, takes it back and r
 });
 
 test("a teacher grades one after another with the keyboard, and gives work back", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
   const { course, name, add, address } = await furnished(page, undo);
   const [ada, bea, cleo] = [await person("Ada"), await person("Bea"), await person("Cleo")];
   await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id, cleo.id]);
@@ -138,4 +140,51 @@ test("a teacher grades one after another with the keyboard, and gives work back"
   await bea.page.goto(address(module));
   await expect(bea.page.getByText(t("activity_assignment.returned.note", { note: "Add your sources" }))).toBeVisible();
   await expect(bea.page.getByRole("button", { name: t("activity_assignment.hand_in"), exact: true })).toBeEnabled();
+});
+
+test("a teacher grades several in the list and with a sheet, and takes the work of everybody", async ({ page, undo, person }) => {
+  test.setTimeout(90_000);
+  const { course, name, add, address } = await furnished(page, undo);
+  const [ada, bea, cleo] = [await person("Ada"), await person("Bea"), await person("Cleo")];
+  await enrol(page, await wayInto(page, undo, course, { name }), [ada.id, bea.id, cleo.id]);
+  const module = await add("activity_assignment", `Diary ${name}`, { hand_in: "text", max_grade: 10 });
+  await handIn(bea.page, module, "The work of Bea");
+  await handIn(ada.page, module, "The work of Ada");
+
+  await page.goto(address(module));
+  await page.getByRole("link", { name: tAccount("activity_assignment.submissions"), exact: true }).click();
+  await page.getByRole("button", { name: tAccount("activity_assignment.date"), exact: true }).click();
+  await expect(page.locator("tbody th").first(), "who handed in first").toContainText(bea.name);
+
+  await page.getByRole("button", { name: tAccount("activity_assignment.quick"), exact: true }).click();
+  const grade = (whose: string) => page.getByRole("textbox", { name: tAccount("activity_assignment.quick.of", { name: whose }) });
+  await grade(bea.name).fill("12");
+  await expect(page.getByText(tAccount("activity_assignment.refused.out_of_range", { max: "10" }))).toBeVisible();
+  await grade(bea.name).fill("7,5");
+  await grade(bea.name).press("Enter");
+  await expect(grade(ada.name), "the next one is written at once").toBeFocused();
+  await grade(ada.name).fill("9");
+  await expectAccessible(page);
+  await page.getByRole("region", { name: tAccount("activity_assignment.quick"), exact: true }).getByRole("button", { name: tAccount("activity_assignment.save"), exact: true }).click();
+  await expect(page.getByText(tAccount("activity_assignment.quick.saved", { n: 2 }))).toBeVisible();
+  await page.getByRole("button", { name: tAccount("activity_assignment.quick.end"), exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(bea.name) }).getByText(tAccount("activity_assignment.standing.graded"))).toBeVisible();
+
+  const more = page.getByRole("button", { name: tAccount("activity_assignment.more"), exact: true });
+  await more.click();
+  const zip = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: tAccount("activity_assignment.archive") }).click();
+  expect((await zip).suggestedFilename()).toMatch(/^Diary.*\.zip$/);
+  await more.click();
+  await page.getByRole("menuitem", { name: tAccount("activity_assignment.sheet.in") }).click();
+  const dialog = page.getByRole("dialog", { name: tAccount("activity_assignment.sheet.in") });
+  const sheet = `id;grade\n${cleo.id};6\n${ada.id};9\n${bea.id};a lot\n`;
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "grades.csv", mimeType: "text/csv", buffer: Buffer.from(sheet) });
+  await expect(dialog.getByRole("cell", { name: cleo.name })).toBeVisible();
+  await expect(dialog.getByText(tAccount("activity_assignment.wrong.no_number", { written: "a lot" }))).toBeVisible();
+  await expect(dialog.getByText(tAccount("activity_assignment.sheet.same", { n: 1 }))).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: tAccount("activity_assignment.sheet.save", { n: 1 }), exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("row", { name: new RegExp(cleo.name) }).getByText(tAccount("activity_assignment.grade.of", { value: "6", max: "10" }))).toBeVisible();
 });

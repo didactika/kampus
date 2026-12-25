@@ -40,7 +40,7 @@
 import { activityHref, type ActivityPageProps, currentAccount, EmptyState, optional, requestI18n, serverApi } from "@kampus/web/host";
 import { askedOf, TABLE_SIZE } from "@kampus/web/host/lists";
 
-import { type Around, aroundAddress, type Assignment, EVERYBODY, type Reviewing, submissionsAddress, type Workers } from "./assignment";
+import { type Around, type Assignment, EVERYBODY, ofListAddress, type Reviewing, submissionsAddress, type Workers } from "./assignment";
 import { Review, Submissions } from "./lazy";
 
 /** Where it is when nothing is around it, such as when the filter of the address does not say anything. */
@@ -54,7 +54,7 @@ export async function SubmissionsPage({ course, module, asked: params }: Activit
   const person = typeof params["person"] === "string" ? params["person"] : null;
   const [{ rules, grades }, account] = await Promise.all([serverApi<Assignment>(root), currentAccount()]);
   if (person) {
-    const [reviewing, around] = await Promise.all([optional<Reviewing | null>(`${root}/submissions/${person}`, null), optional<Around>(aroundAddress(module.id, person, asked), ALONE)]);
+    const [reviewing, around] = await Promise.all([optional<Reviewing | null>(`${root}/submissions/${person}`, null), optional<Around>(ofListAddress(module.id, `${person}/around`, asked), ALONE)]);
     if (!reviewing) return <EmptyState icon="person_off" message={(await requestI18n()).t("activity_assignment.person_unknown")} />;
     return <Review key={reviewing.key} list={list} module={module.id} scope={module.scope} rules={rules} grades={grades && reviewing.person.account !== account?.id} own={reviewing.person.account === account?.id} reviewing={reviewing} around={around} asked={asked} />;
   }
@@ -69,6 +69,8 @@ export async function SubmissionsPage({ course, module, asked: params }: Activit
       list={list}
       module={module.id}
       rules={rules}
+      grades={grades}
+      own={account?.id ?? null}
       people={{ address, page }}
       first={waiting?.items.find((one) => one.account !== account?.id)?.key ?? null}
       groups={groups.map(({ id, name }) => ({ id, name }))}

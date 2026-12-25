@@ -165,6 +165,8 @@ export interface Formats {
   readonly relative: (iso: string, now?: number) => string;
   /** A number. */
   readonly number: (value: string | number) => string;
+  /** A number as somebody types it in a field: with the decimal mark of the language and all its decimals. */
+  readonly typed: (value: string | number) => string;
   /** The name of a language, with a capital, or its code. */
   readonly languageName: (code: string) => string;
 }
@@ -190,6 +192,7 @@ export function formatsOf(language: string, timeZone: string): Formats {
   const calendar = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
   const relatives = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   const numbers = new Intl.NumberFormat(language, { maximumFractionDigits: 5 });
+  const mark = numbers.formatToParts(0.5).find((part) => part.type === "decimal")?.value ?? ".";
   const names = new Map<string, string>();
   const date = (iso: string) => dates.format(new Date(iso));
   return {
@@ -206,6 +209,7 @@ export function formatsOf(language: string, timeZone: string): Formats {
       return date(iso);
     },
     number: (value) => numbers.format(Number(value)),
+    typed: (value) => String(value).replace(".", mark),
     languageName: (code) => {
       const known = names.get(code) ?? languageNameOf(code, language);
       names.set(code, known);

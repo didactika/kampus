@@ -45,7 +45,8 @@
  * - New things: `identifier` names something new that others will point to.
  * - Texts: `Content` shows the text of a teacher, with the links of its files made for the reader, and `ContentEditor`
  *   writes it; `RichText` and `RichTextEditor` are for the text of anybody, without files inside.
- * - Forms: `useDraft` keeps what the person changes of what the server gave, `useLeaveGuard` asks before it is lost and
+ * - Forms: `DecimalField` takes a number as the language of the page writes it, and `decimalOf` reads one from a text;
+ *   `useDraft` keeps what the person changes of what the server gave, `useLeaveGuard` asks before it is lost and
  *   `useGo` goes to another page once it is saved.
  * - Files: `UploadField` is where the person adds them, `uploadFile` sends one, `FileThumbnail` shows it small and
  *   `FileInPlace` in the page, when `shownAs` says that a browser can; `signedUrl` gives a link that reads it for a few
@@ -56,6 +57,7 @@
  */
 
 export { activityHref } from "./activity";
+export { decimalOf } from "../i18n/decimals";
 export { useI18n } from "../i18n/I18nProvider";
 export { EditableRichText, EditableText } from "../features/editor/EditInPlace";
 export { RichText } from "../features/editor/RichText";
@@ -65,6 +67,7 @@ export { SettingControl, type SettingControlProps } from "../features/admin/sett
 export { identifier } from "../features/admin/settings/rows";
 export { registerEditorExtension, type EditorButton, type EditorExtension } from "../features/editor/registry";
 export { translated } from "../features/editor/translated";
+export { DecimalField, type DecimalFieldProps } from "../features/shell/DecimalField";
 export { EmptyState } from "../features/shell/EmptyState";
 export { ItemMenu, type ItemAction, type ItemMenuProps } from "../features/shell/ItemMenu";
 export { FormDialog, type FormDialogProps } from "../features/shell/FormDialog";
