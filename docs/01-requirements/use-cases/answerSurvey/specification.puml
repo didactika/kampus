@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "Answer a survey" as uc {
+  state "Says whether it is anonymous and shows the first step, with what the person had written" as S1
+  state "Shows the questions that follow from what was answered, and keeps what is written" as S2
+  state "Checks the dates and each answer, keeps the ones that were asked, deletes the draft and th" as S3
+  [*] --> S1 : Opens the survey
+  S1 --> S2 : Answers and goes on
+  S2 --> S3 : Sends the answers
+  S3 --> [*]
+  state "Shows its step and says what is wrong beside it" as A1
+  S3 --> A1 : An answer is missing or is not right
+  A1 --> S2
+  state "Says so" as A2
+  S1 --> A2 : It is not open yet, or it closed
+  A2 --> [*]
+  state "Says when, and offers to change the answers or to answer again where it is allowed" as A3
+  S1 --> A3 : The person answered before
+  A3 --> S2
+  state "Offers them, once three people have answered" as A4
+  S3 --> A4 : The results are shown to whoever answered
+  A4 --> [*]
+}
+
+@enduml
