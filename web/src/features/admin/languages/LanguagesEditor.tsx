@@ -37,19 +37,21 @@
 /**
  * The languages of the site: every language the client has texts for, with how much of it is translated, installed or
  * not; only the installed ones are offered to choose and to write in. English is the base every other falls back to,
- * so it stays installed. The default language of the campus is spoken to whoever has chosen none of them.
+ * so it stays installed. The default language of the campus is spoken to whoever has chosen none of them, and its time
+ * zone tells the dates to whoever has chosen none.
  */
 
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { RowList, Row, SectionCard, SelectField, StatusBadge } from "@kampus/ui";
 
 import { browserApi, versioned } from "../../../api/browser";
 import type { ScopeSetting } from "../../../api/types";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { zoneChoices } from "../../../i18n/moments";
 import { languageNameOf } from "../../../i18n/translator";
 import { PageHeader } from "../../shell/PageHeader";
 import { useAction } from "../../shell/useAction";
@@ -74,13 +76,17 @@ export interface LanguagesEditorProps {
   readonly fallback: ScopeSetting | null;
   /** The default language at the level. */
   readonly current: string;
+  /** The setting of the time zone at the level; null when the person may not choose it there. */
+  readonly zone: ScopeSetting | null;
 }
 
-/** `<LanguagesEditor level={level} levels={["campus"]} available={[{ code: "en", complete: 1 }]} installed={setting} spoken={["en", "es"]} fallback={setting} current="es" />` */
-export function LanguagesEditor({ level, levels, available, installed, spoken, fallback, current }: LanguagesEditorProps) {
+/** `<LanguagesEditor level={level} levels={["campus"]} available={[{ code: "en", complete: 1 }]} installed={setting} spoken={["en", "es"]} fallback={setting} current="es" zone={setting} />` */
+export function LanguagesEditor({ level, levels, available, installed, spoken, fallback, current, zone }: LanguagesEditorProps) {
   const { t, language, number, languageName } = useI18n();
   const { run } = useAction({ refresh: true });
   const [busy, setBusy] = useState<string | null>(null);
+  const at = typeof zone?.value === "string" ? zone.value : "UTC";
+  const zones = useMemo(() => zoneChoices(at), [at]);
 
   const put = (setting: ScopeSetting, value: string, done: string) =>
     run(() => browserApi(`/settings/scopes/${level.scope}/${encodeURIComponent(setting.key)}`, { method: "PUT", headers: versioned(setting.version), body: { value, locked: setting.locked } }), { done });
@@ -97,6 +103,13 @@ export function LanguagesEditor({ level, levels, available, installed, spoken, f
     if (!fallback) return;
     setBusy("default");
     await put(fallback, code, t("admin.languages.default.done", { language: languageNameOf(code) }));
+    setBusy(null);
+  }
+
+  async function place(chosen: string) {
+    if (!zone) return;
+    setBusy("zone");
+    await put(zone, chosen, t("admin.languages.zone.done", { zone: chosen.replaceAll("_", " ") }));
     setBusy(null);
   }
 
@@ -152,6 +165,19 @@ export function LanguagesEditor({ level, levels, available, installed, spoken, f
           options={spoken.map((code) => ({ value: code, label: languageNameOf(code) }))}
         />
       </SectionCard>
+      {zone ? (
+        <SectionCard title={t("admin.languages.zone.title")} lead={t("admin.languages.zone.lead")}>
+          <SelectField
+            label={t("admin.languages.zone.label")}
+            width="medium"
+            value={at}
+            disabled={zone.locked_above || busy !== null}
+            hint={zone.locked_above ? t("admin.languages.locked") : zone.origin.from === "default" ? t("admin.languages.zone.none") : undefined}
+            onChange={(chosen) => void place(chosen)}
+            options={zones}
+          />
+        </SectionCard>
+      ) : null}
     </Stack>
   );
 }

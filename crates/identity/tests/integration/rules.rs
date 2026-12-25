@@ -701,6 +701,31 @@ async fn sessions_are_checked_on_every_request_and_revoked_centrally() {
 }
 
 #[tokio::test]
+async fn when_an_account_was_last_in_is_written_every_few_minutes_at_most() {
+    let w = world().await;
+    let ana = w.person("ana@example.org").await;
+    assert_eq!(w.account(ana).await.last_seen_at, None);
+    let (_, token) = w.session("ana@example.org").await;
+    let entered = w.account(ana).await.last_seen_at.expect("signing in is being in");
+
+    w.advance(time::Duration::minutes(3));
+    w.identity.authenticate(&token).await.unwrap();
+    assert_eq!(
+        w.account(ana).await.last_seen_at,
+        Some(entered),
+        "too soon to write it again"
+    );
+    w.advance(time::Duration::minutes(3));
+    w.identity.authenticate(&token).await.unwrap();
+    let later = w.account(ana).await.last_seen_at.unwrap();
+    assert_eq!(
+        later.as_offset_date_time() - entered.as_offset_date_time(),
+        time::Duration::minutes(6)
+    );
+    w.drop().await;
+}
+
+#[tokio::test]
 async fn sensitive_operations_need_a_recent_strong_authentication() {
     let w = world().await;
     w.person("ana@example.org").await;

@@ -65,6 +65,12 @@ async fn views_and_submissions_move_a_person_through_the_states() {
         1,
         "the same view changes nothing"
     );
+    let visits = w.activities.visits_of(lea).await.unwrap();
+    assert_eq!(
+        visits["visit"][0]["course_module_id"],
+        serde_json::json!(page.id),
+        "opening it is a visit"
+    );
     let done = w.progress.notify_submission(page.id, lea).await.unwrap();
     assert_eq!(done.state, State::Done);
     assert_eq!(done.version, 2);

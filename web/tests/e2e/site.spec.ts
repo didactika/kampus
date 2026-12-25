@@ -77,6 +77,23 @@ test("a language uninstalled is no longer offered, and installed again it is; th
   await expect.poll(async () => (await installed()).installed).toEqual(["en", "es"]);
 });
 
+test("the campus is given its time zone, where whoever chose none reads the dates", async ({ page, undo }) => {
+  const { campus } = await self(page);
+  const zone = async () => (await read<{ readonly time_zone: string | null }>(page, "/customise/languages")).time_zone;
+  test.skip((await zone()) !== null, "the campus has a time zone of its own, which the test leaves alone");
+  const address = `/api/v1/settings/scopes/${campus}/customise.time_zone`;
+  undo(async () => {
+    if ((await zone()) !== null) await page.request.delete(address, { headers: { "X-Kampus": "1" } });
+    await expect.poll(zone).toBeNull();
+  });
+  await page.goto("/admin/appearance/languages");
+  await expect(page.getByText(t("admin.languages.zone.none"))).toBeVisible();
+  await page.getByRole("combobox", { name: t("admin.languages.zone.label") }).click();
+  await page.getByRole("option", { name: "Atlantic/Canary", exact: true }).click();
+  await expect.poll(zone).toBe("Atlantic/Canary");
+  await expect(page.getByText(t("admin.languages.zone.none"))).toBeHidden();
+});
+
 test("the sizes of page of the campus are set in its settings and offered by its lists", async ({ page, undo }) => {
   type Setting = { readonly key: string; readonly value: unknown; readonly version: number; readonly locked: boolean; readonly origin: { readonly scope?: string } };
   const sizes = async () => (await read<{ readonly sizes: readonly number[] }>(page, "/customise/lists")).sizes;

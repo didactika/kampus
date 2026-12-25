@@ -292,6 +292,8 @@ pub struct Account {
     pub status_reason: Option<String>,
     /// When the account last signed in.
     pub last_sign_in_at: Option<Timestamp>,
+    /// When the account was last in, within a few minutes.
+    pub last_seen_at: Option<Timestamp>,
     /// When a scheduled deletion runs.
     pub deletion_due_at: Option<Timestamp>,
     /// The pseudonym of a tombstone.

@@ -100,6 +100,7 @@ impl Identity {
                     "status_reason",
                     "created_at",
                     "last_sign_in_at",
+                    "last_seen_at",
                 ],
                 "id",
             ),

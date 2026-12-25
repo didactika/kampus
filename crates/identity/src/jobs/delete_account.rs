@@ -116,6 +116,7 @@ impl Identity {
         let now = self.now().as_offset_date_time();
         sqlx::query(sql(format!(
             "update {} set username = null, email = null, pending_email = null, email_verified_at = null, last_sign_in_at = null,
+             last_seen_at = null,
              status = 'deleted', status_reason = null, status_changed_at = $2, status_changed_by = null,
              pseudonym = $3, deletion_due_at = null, deleted_at = $2, version = version + 1 where id = $1",
             self.table("account")

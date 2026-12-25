@@ -451,4 +451,24 @@ alter table {schema}.\"sign_in_attempt\" add constraint \"sign_in_attempt_outcom
 alter table {schema}.\"sign_in_attempt\" add constraint \"sign_in_attempt_outcome_check\" check (\"outcome\" in ('success', 'failure', 'throttled', 'second_factor_required', 'message'));",
         reason: "the neutral schema has no change of a check",
     }],
+}, Step {
+    sequence: 6,
+    name: "when each account was last in",
+    revert: &[Change::DropColumn {
+        table: "account",
+        column: "last_seen_at",
+        unused_since: "0.1.0",
+    }],
+    action: None,
+    changes: &[
+        Change::AddColumn {
+            table: "account",
+            column: Column::new("last_seen_at", Type::Timestamptz).nullable(),
+        },
+        Change::Postgres {
+            sql: "update {schema}.\"account\" a set \"last_seen_at\" = greatest(a.\"last_sign_in_at\",
+                 (select max(s.\"last_seen_at\") from {schema}.\"session\" s where s.\"account_id\" = a.\"id\"));",
+            reason: "what the sign-ins and the open sessions already know",
+        },
+    ],
 }];
