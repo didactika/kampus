@@ -183,8 +183,7 @@ async fn what_is_sent_tells_of_the_week_or_the_month_that_ended_and_keeps_the_ot
             .filter(|file| file.report == report)
             .map(|file| {
                 assert!(file.sent);
-                let day =
-                    |day: Option<kampus_common::Day>| day.map_or_default(|day| day.to_string());
+                let day = |day: Option<kampus_common::Day>| day.map_or_default(|day| day.to_string());
                 (
                     day(file.choices.from),
                     day(file.choices.to),

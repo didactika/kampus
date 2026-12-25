@@ -5560,7 +5560,7 @@
             }
           ],
           "summary": "Questions to a group of people, with a name or without one",
-          "tells_who_took_part": false
+          "tells_who_took_part": true
         }
       ],
       "commands": [],
