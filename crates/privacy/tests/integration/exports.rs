@@ -192,7 +192,11 @@ async fn package_file(w: &World, request: kampus_privacy::RequestId) -> Option<u
 
 /// Has the files not found by whoever deletes one, or found again.
 async fn files_answer(w: &World, answer: bool) {
-    let (from, to) = if answer { ("away", "file") } else { ("file", "away") };
+    let (from, to) = if answer {
+        ("away", "file")
+    } else {
+        ("file", "away")
+    };
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "alter table {}.\"{from}\" rename to \"{to}\"",
         w.db.prefix().schema("files")
