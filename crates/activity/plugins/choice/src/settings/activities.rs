@@ -34,12 +34,13 @@
 
 //! The choice as a type of activity.
 
+use kampus_activity::rows::TookPart;
 use kampus_activity::{
     ActivityKind, ActivitySetting, ActivityTypeDeclaration, CourseModuleHooks, PeopleHooks,
-    SummaryDeclaration, ValueKind, feature,
+    SummaryDeclaration, TakingPartDeclaration, ValueKind, feature,
 };
 
-use crate::permissions::ANSWERS_VIEW;
+use crate::permissions::{ANSWER, ANSWERS_VIEW};
 use crate::service::life::{self, KEPT};
 
 /// Its options, each with its text and its places.
@@ -62,6 +63,14 @@ pub const SHOW_LEFT: &str = "show_left";
 
 /// The most options.
 pub const MAX_OPTIONS: usize = 100;
+
+/// Whoever chose something.
+const ANSWERED: TookPart = TookPart {
+    table: "answer",
+    account: "account_id",
+    at: "answered_at",
+    only: None,
+};
 
 /// The type this plugin adds.
 pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration {
@@ -151,6 +160,11 @@ pub const ACTIVITY_TYPES: &[ActivityTypeDeclaration] = &[ActivityTypeDeclaration
     summarise: Some(SummaryDeclaration {
         review: ANSWERS_VIEW,
         read: crate::service::summary::read,
+    }),
+    taking_part: Some(TakingPartDeclaration {
+        review: ANSWERS_VIEW,
+        take_part: ANSWER,
+        read: |ask| Box::pin(KEPT.took_part(&ANSWERED, ask)),
     }),
     ..ActivityTypeDeclaration::EMPTY
 }];

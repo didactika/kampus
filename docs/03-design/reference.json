@@ -5077,7 +5077,8 @@
               "key": "named"
             }
           ],
-          "summary": "A question with options to choose from"
+          "summary": "A question with options to choose from",
+          "tells_who_took_part": true
         }
       ],
       "commands": [],
@@ -5176,6 +5177,7 @@
         }
       ],
       "progress_rules": [],
+      "reports": [],
       "rule_actions": [],
       "settings": [],
       "summary": "A question with options to choose from",
